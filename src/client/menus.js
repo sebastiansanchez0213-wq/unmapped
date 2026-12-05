@@ -65,6 +65,7 @@ function rows(game) {
   if (prefs.botMode >= 3) set('HELPER SPEED', () => AUTO_NAME[prefs.botSpeed], d => { prefs.botSpeed = turn(prefs.botSpeed - 1, AUTO_NAME.length - 1, d) + 1; });
   head('SOUND AND PICTURE');
   set('MUSIC', ...onOff('music'));
+  set('SCORE', () => (prefs.classic ? 'CLASSIC' : 'NEW'), () => { prefs.classic = !prefs.classic; }); // the new music, or the old recordings
   set('MUSIC VOLUME', ...volume('musicVolume'), true);
   set('SOUND VOLUME', ...volume('sfxVolume'), true);
   set('SONG NAMES', ...onOff('names'));

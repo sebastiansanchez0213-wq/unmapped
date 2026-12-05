@@ -16,6 +16,10 @@ import { groundOsseon, drawFight } from './osseonart.js';
 import { paintGambit } from './gambitart.js';
 import { paintTime, skyTime, threeBar } from './pauseart.js';
 import { piece } from './chessart.js';
+import { paintKing } from './shokkingart.js';
+import { paintWardenAt } from './tesseronart.js';
+import { BugDesktop } from './bugdesktop.js';
+import { captain } from './tidemotherart.js';
 
 const MX = W / 2, MY = H / 2; // the camera holds still on the stage: places are measured from its middle
 
@@ -398,7 +402,7 @@ export function paintEnding(g, since) {
   mid(g, 'YOU BEAT UNMAPPED', 112, 5, rgb(255, 232, 150, alpha));
   mid(g, 'EVERY WORLD IS FREE. WELCOME TO HEAVEN.', 180, 2, rgb(255, 255, 255, alpha));
 }
-const TINT = { troupe: [180, 70, 240], duel: [190, 60, 230], pause: [50, 80, 220], maw: [10, 180, 150], king: [225, 40, 60], finale: [220, 40, 160] }; // each act's attack colour
+const TINT = { troupe: [180, 70, 240], duel: [190, 60, 230], pause: [50, 80, 220], maw: [10, 180, 150], king: [225, 40, 60], shokking: [200, 14, 30], warden: [220, 60, 200], bug: [40, 200, 90], inkbeard: [30, 150, 140], finale: [220, 40, 160] }; // each act's attack colour
 const GROUND = { troupe: [[24, 8, 28], [34, 12, 40]], duel: [[20, 6, 30], [32, 10, 44]], finale: [[32, 10, 16], [44, 16, 22]] };
 
 /** His theatre: boards, a spotlight, and the curtains at the sides. */
@@ -455,7 +459,71 @@ function faded(g) {
   g.label('A MEMORY', W - 70, H - 20, 1, '#e8dcc8');
 }
 
+// the four whose own places are not painted here: a floor in the manner of each
+const FLOORS = {
+  shokking: { base: [92, 10, 20], bits: [[116, 16, 28], [70, 6, 16], [146, 34, 42]] },
+  warden: { base: [20, 10, 36], bits: [[34, 18, 58], [60, 30, 92], [14, 6, 26]] },
+  bug: { base: [14, 84, 86], bits: [[12, 72, 74], [20, 110, 110], [40, 200, 120]] },
+  inkbeard: { base: [8, 60, 52], bits: [[12, 84, 66], [6, 44, 44], [90, 190, 120]] },
+};
+function floorOf(g, act) {
+  const F = FLOORS[act];
+  g.color(...F.base); g.fill(0, 0, W, H);
+  if (act === 'warden' || act === 'bug') for (let i = 0; i <= W; i += 64) { g.color(...F.bits[1]); g.fill(i, 0, 3, H); g.fill(0, i, W, 3); }
+  for (let k = 0; k < 520; k++) {
+    g.color(...F.bits[k % 3]);
+    g.fill(Math.round(hash(k, 1, 913) * W / 8) * 8, Math.round(hash(k, 2, 913) * H / 8) * 8, act === 'bug' ? 8 : 8 + (k % 4) * 8, 8);
+  }
+  return true;
+}
+
+let small = null; // the Warden is drawn two screen pixels to its one, as in its own world
+/** An old boss brought back, drawn by its own painter. */
+function oldBoss(g, b, act, clock) {
+  const f = b.foe, x = Math.round(MX + f.x), y = Math.round(MY + f.y), open = f.s === 'open', hurt = b.hurt > 0 && b.hurt % 8 < 4;
+  if (act === 'shokking') {
+    const j = f.leap, k = { x, y, alt: f.alt, state: open ? 'stranded' : j && j.in <= P.LEAP ? 'leap' : j ? 'aim' : 'idle', t: f.t, hits: 3 - b.hp, pain: b.hurt, thud: 0, cut: 0, mood: 0, fx: j?.fx ?? x, fy: j?.fy ?? y, tx: j?.tx ?? x - 100, ty: j?.ty ?? y };
+    if (j) Object.assign(k, { fx: MX + j.fx, fy: MY + j.fy, tx: MX + j.tx, ty: MY + j.ty });
+    if (open) Object.assign(k, { state: 'idle' });
+    g.ctx.save();
+    g.ctx.translate(x, y); g.ctx.scale(0.55, 0.55); g.ctx.translate(-x, -y); // smaller, to leave you room
+    paintKing(g, { king: k }, 0, 0, clock, null);
+    g.ctx.restore();
+  } else if (act === 'warden') {
+    small ??= Object.assign(document.createElement('canvas'), { width: W / 2, height: H / 2 });
+    const ctx = small.getContext('2d');
+    ctx.clearRect(0, 0, small.width, small.height);
+    paintWardenAt(new g.constructor(ctx), x, y, clock, { stuck: open, hit: hurt, hits: 3 - b.hp });
+    g.ctx.imageSmoothingEnabled = false;
+    g.ctx.drawImage(small, 0, 0, W, H);
+  } else if (act === 'bug') {
+    g.ctx.save();
+    g.ctx.translate(x, y); g.ctx.scale(1.7, 1.7);
+    BugDesktop.prototype.drawBug.call({ stunT: open ? 1 : 0, t: clock }, g, 0, 0);
+    g.ctx.restore();
+  } else {
+    const image = captain(Math.floor(clock / 14) % 4, open ? 0 : f.n >= 2 ? 2 : 1), w = image.width * 0.5, h = image.height * 0.5;
+    const bob = open ? 26 : Math.round(Math.sin(clock * 0.05) * 6);
+    g.ctx.imageSmoothingEnabled = false;
+    g.ctx.globalAlpha = hurt ? 0.5 : 1;
+    g.ctx.drawImage(image, Math.round(x - w / 2), Math.round(y + 60 - h + bob), w, h);
+    g.ctx.globalAlpha = 1;
+    g.color(160, 240, 190, 150); // the acid it stands in
+    for (let i = -4; i <= 4; i++) g.fill(x + i * 28 - 12, y + 56 + Math.round(Math.sin(clock * 0.08 + i) * 3) * 2 + bob, 24, 6);
+  }
+  if (open) {
+    g.label('STRIKE (E)', x, y + 76, 2, rgb(255, 236, 170));
+    for (let i = 0; i < 3; i++) spark(g, x + Math.cos(clock * 0.08 + i * 2.1) * 54, y - 84 + Math.sin(clock * 0.08 + i * 2.1) * 12, 10, [255, 232, 160], clock * 0.1);
+  }
+}
+
 function backThere(g, b, act, clock) {
+  if (b.foe) {
+    backdrop(g, act, to => floorOf(to, act));
+    faded(g);
+    oldBoss(g, b, act, clock);
+    return;
+  }
   const [x, y] = act === 'pause' ? PAUSE_AT : act === 'maw' ? RING : KING_AT;
   const [camX, camY] = view(x, y), viewer = { id: 0, x, y, gambitRoom: null };
   if (act === 'pause') {
@@ -650,7 +718,7 @@ function boss(g, b, clock) {
     curtains(g, b, clock, SLIT);
     diamond(g, x, snap(MY + me.y + 70), 80, 16, [0, 0, 0, 120]);
     body(g, x, y, clock);
-    master(g, x, y, 1.5, { hurt: b.hurt, clock, cracks: Math.min(3, b.phase >> 1) });
+    master(g, x, y, 1.5, { hurt: b.hurt, clock, cracks: P.PHASES[b.phase].set });
     if (me.s === 'rest') g.label('DAZED', x, y + 92, 2, rgb(255, 236, 170));
     return;
   }  const down = !b.cut.includes(false), bob = Math.round(Math.sin(clock * 0.05) * 8);

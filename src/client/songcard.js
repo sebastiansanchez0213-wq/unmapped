@@ -6,6 +6,7 @@ import { prefs } from './prefs.js';
 import { soundBlocked } from './audio.js';
 import { drawText, textWidth } from './pixeltext.js';
 import { SONGS } from './songs.js';
+import { titleOf } from './composer.js';
 
 const LIFE = 6600, IN = 280, H = 40, TOP = 52;
 const NOTE = [
@@ -15,7 +16,7 @@ const NOTE = [
 ];
 
 /** The name a song is shown under: from the list, or else made from its file name. */
-export const songTitle = name => SONGS[name] ?? name.replace(/_/g, ' ');
+export const songTitle = name => (!prefs.classic && titleOf(name)) || (SONGS[name] ?? name.replace(/_/g, ' '));
 
 let last = null, since = 0;
 

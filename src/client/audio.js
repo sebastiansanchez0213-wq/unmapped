@@ -1,9 +1,11 @@
-// The game's own songs and effects (copies of sounds/*.wav and *.mp3). Browsers stay silent until the player has
+// Music and effects. The music is the game's own score, written as it is wanted (composer.js); the old recordings
+// (copies of sounds/*.wav and *.mp3) are there under CLASSIC in settings. Browsers stay silent until the player has
 // pressed a key or clicked, so everything starts then.
 
 import { prefs } from './prefs.js';
 import { theme, dirge, ownData, keepSong, dropSong } from './bossmusic.js';
 import { tune } from './tunes.js';
+import { RATE, compose, composed } from './composer.js';
 
 const MUSIC_VOLUME = 0.5;
 // the songs the game keeps as mp3
@@ -15,20 +17,58 @@ let context = null;
 let wanted = null; // the song that should be playing
 let playing = null; // { name, source, gain }
 
+let desk = null; // the worker that writes the music, or false if there cannot be one
+const waiting = new Map(); // name -> who is waiting for it
+
+/** The piece of the score by that name, as a sound. */
+function written(name) {
+  const made = ({ left, right }) => {
+    const buffer = context.createBuffer(2, left.length, RATE);
+    buffer.getChannelData(0).set(left);
+    buffer.getChannelData(1).set(right);
+    return buffer;
+  };
+  if (desk === null) {
+    try {
+      desk = new Worker(new URL('./composer-worker.js', import.meta.url), { type: 'module' });
+      desk.onmessage = ({ data }) => { waiting.get(data.name)?.(data); waiting.delete(data.name); };
+      desk.onerror = () => { // write it here instead
+        desk = false;
+        for (const [wanting, give] of waiting) give(compose(wanting));
+        waiting.clear();
+      };
+    } catch {
+      desk = false;
+    }
+  }
+  if (!desk) return Promise.resolve().then(() => made(compose(name)));
+  return new Promise(done => {
+    waiting.set(name, data => done(made(data)));
+    desk.postMessage(name);
+  });
+}
+
+/** Which music a name means just now. */
+const fresh = name => !prefs.classic && name.startsWith('mus_') && composed(name.slice(4));
+const keyOf = name => (fresh(name) ? `new ${name}` : name);
+
 function load(name) {
-  let sound = buffers.get(name);
+  const key = keyOf(name);
+  let sound = buffers.get(key);
   if (!sound) {
     const get = ext => fetch(`assets/sounds/${name}.${ext}`).then(r => (r.ok ? r.arrayBuffer() : null));
     // the Puppet Master's: your own file if you gave one (and it can be played), or the built-in tune
     const made = () => ownData('boss').then(data => data && context.decodeAudioData(data)).catch(() => null).then(own => own ?? theme(context));
-    sound = (name === 'mus_puppet' ? made() : name === 'mus_puppet_dying' ? Promise.resolve().then(() => dirge(context))
+    sound = (fresh(name) ? written(name.slice(4)) : name === 'mus_puppet' ? made() : name === 'mus_puppet_dying' ? Promise.resolve().then(() => dirge(context))
       : name.startsWith('mus_tune_') ? Promise.resolve().then(() => tune(context, name.slice(4))) : get(MP3.test(name) ? 'mp3' : 'wav').then(data => data && context.decodeAudioData(data)))
       .catch(() => null)
       .then(done => {
-        if (!done) buffers.delete(name); // a song that did not arrive (a restart, a slow link) is asked for again
+        if (!done) buffers.delete(key); // a song that did not arrive (a restart, a slow link) is asked for again
         return done;
       });
-    buffers.set(name, sound);
+    buffers.set(key, sound);
+    const scores = [...buffers.keys()].filter(k => k.startsWith('new '));
+    if (scores.length > 6) buffers.delete(scores[0]); // (a piece is large: only the last few are kept)
   }
   return sound;
 }
@@ -53,12 +93,12 @@ function heard(buffer) {
 }
 
 async function follow() {
-  if (!context || playing?.name === wanted) return;
+  if (!context || (playing?.name === wanted && playing?.classic === !!prefs.classic)) return;
   playing?.source.stop();
   playing = null;
   if (!wanted) return;
   const name = wanted;
-  const mine = playing = { name, source: { stop() {} } };
+  const mine = playing = { name, classic: !!prefs.classic, source: { stop() {} } };
   if (name === 'puppet') load('mus_puppet_dying'); // made ahead of time, so that his death does not stall on it
   const buffer = await load(`mus_${name}`);
   if (playing !== mine) return;

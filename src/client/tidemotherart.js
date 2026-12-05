@@ -80,7 +80,7 @@ function sheet(key, planW, planH, paint) {
 }
 
 /** The captain. `frame` waves the arms; `glare` 0 the eyes nearly shut, 1 lit, 2 blazing with the beard flaring. */
-function captain(frame, glare) {
+export function captain(frame, glare) {
   return sheet(`captain${frame}_${glare}`, W, H, ({ box, oval, poly, line, tube }) => {
     const phase = frame * Math.PI / 2;
     const wave = k => Math.sin(k * 6 + phase) * 4 * k;

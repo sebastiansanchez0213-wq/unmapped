@@ -6,6 +6,8 @@ import { mire } from './mire.js';
 import { midden } from './midden.js';
 import { derma } from './derma.js';
 import { lethe } from './lethe.js';
+import { loom } from './loom.js';
+import { murmur } from './murmur.js';
 import { hollowhall } from './hollowhall.js';
 import { empyrean } from './empyrean.js';
 import { circuitra } from './circuitra.js';
@@ -19,7 +21,7 @@ import { corona } from './corona.js';
 import { tempus } from './tempus.js';
 import { osseon } from './osseon.js';
 
-export const PLAYS = { Primer: primer, Corridor: corridor, Mire: mire, Midden: midden, Derma: derma, Lethe: lethe, Hollowhall: hollowhall, Empyrean: empyrean,
+export const PLAYS = { Primer: primer, Corridor: corridor, Mire: mire, Midden: midden, Derma: derma, Lethe: lethe, Loom: loom, Murmur: murmur, Hollowhall: hollowhall, Empyrean: empyrean,
   Circuitra: circuitra, Doodlum: doodlum, Vigil: vigil, Flesheng: flesheng, Null: nullPlanet,
   Tesseron: tesseron, Gambit: gambit,
   Corona: corona, Tempus: tempus, Osseon: osseon };

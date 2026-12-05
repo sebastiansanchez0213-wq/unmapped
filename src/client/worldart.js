@@ -13,6 +13,9 @@ import { standingBeasts } from './dermabeastart.js';
 import { standingFolk, standingPeaks } from './folkart.js';
 import { standingSwarm } from './dermaswarm.js';
 import { paintLethe, shadeLethe, bannerLethe } from './letheart.js';
+import { standingDread } from './lethedread.js';
+import { paintLoom } from './loomart.js';
+import { paintMurmur, shadeMurmur, inputMurmur } from './murmurart.js';
 import { paintHollow, overHollow, shadeHollow, bannerHollow } from './hollowart.js';
 import { paintNull, overNull, shadeNull } from './nullart.js';
 import { paintCircuit, shadeCircuit } from './circuitart.js';
@@ -55,8 +58,10 @@ export const ART = {
   Lethe: {
     paint: paintLethe, shade: shadeLethe, banner: bannerLethe,
     standing: (g, ws, cx, cy, clock, viewer, keep) => [...standingFolk('Lethe', g, ws, cx, cy, clock, viewer, keep),
-      ...standingWild('Lethe', g, ws, cx, cy, clock, viewer, keep), ...standingCurios('Lethe', g, ws, cx, cy, clock, viewer, keep)],
+      ...standingWild('Lethe', g, ws, cx, cy, clock, viewer, keep), ...standingDread(g, cx, cy, clock, viewer, keep), ...standingCurios('Lethe', g, ws, cx, cy, clock, viewer, keep)],
   },
+  Loom: { paint: paintLoom, banner: ws => `SPOOLS ${ws.spool.filter(Boolean).length} / 3` },
+  Murmur: { paint: paintMurmur, shade: shadeMurmur, input: inputMurmur },
   Doodlum: { paint: wild('Doodlum', paintDoodlum), shade: shadeDoodlum, banner: bannerDoodlum, input: inputDoodlum, hud: hudDoodlum },
   Hollowhall: { paint: paintHollow, over: overHollow, shade: shadeHollow, banner: bannerHollow },
   Circuitra: { paint: wild('Circuitra', paintCircuit), shade: shadeCircuit },

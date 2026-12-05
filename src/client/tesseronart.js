@@ -410,73 +410,175 @@ function drawShrine() {
   }
 }
 
-/** A spider whose body is a diamond that skews as your W slides off its own. */
+/** A thick line, `wide` low-res squares. */
+function beam(x1, y1, x2, y2, wide) {
+  const n = Math.max(1, int(Math.max(Math.abs(x2 - x1), Math.abs(y2 - y1))));
+  for (let i = 0; i <= n; i++) f(int(x1 + (x2 - x1) * i / n - wide / 2), int(y1 + (y2 - y1) * i / n - wide / 2), wide, wide);
+}
+
+/** What it is about to do, and what it has just done, on the floor. */
+function warnings(b) {
+  const phase = T.wardenPhase(b), blink = int(clock / 4) % 2 === 0, [mx, my, mw] = b.mark ?? [b.x, b.y, b.w];
+  const seen = at => Math.max(0.2, frac(W - at, 30)), X = sx(mx), Y = sy(my), arena = [sx(G.shrine[0]), sy(G.shrine[1]), int(T.ARENA_R / 2)];
+  const lines = (colour, wide) => {
+    col(...colour);
+    const R = arena[2], half = int(T.CROSS_W / 2);
+    for (let d = -R; d <= R; d += 3) {
+      for (const [dx, dy] of [[d, 0], [0, d], ...(phase >= 3 ? [[d * 0.7, d * 0.7], [d * 0.7, -d * 0.7]] : [])]) {
+        if (wide) f(int(X + dx - half), int(Y + dy - half), half * 2, half * 2);
+        else f(int(X + dx), int(Y + dy), 2, 2);
+      }
+    }
+  };
+  if (b.state === 1 && b.atk === 'stab') {
+    for (const [x, y, w] of b.stabs) {
+      if (Math.abs(W - w) > 25) continue;
+      const px = sx(x), py = sy(y), r = 35, a = int((blink ? 220 : 90) * seen(w));
+      col(255, 60, 90, int(a / 3)); oval(px - r, py - 28, 2 * r, 56);
+      col(255, 60, 90, a); ring(px - r, py - 28, 2 * r, 56);
+      const close = Math.max(0, 1 - b.t / 62); // a second ring drawing in
+      ring(int(px - r * (1 + close)), int(py - 28 * (1 + close)), int(2 * r * (1 + close)), int(56 * (1 + close)));
+      tiny(`W${int(w)}`, px, py - r, [255, 120, 140, 230]);
+    }
+  } else if (b.state === 1 && b.atk === 'cross') {
+    lines([255, 60, 90, int((blink ? 46 : 22) * seen(mw))], true);
+    lines([255, 130, 160, int(220 * seen(mw))], false);
+    tiny(`W${int(mw)}`, X, Y - 20, [255, 120, 140, 230]);
+  } else if (b.state === 1 && b.atk === 'ring') {
+    for (let k = 0; k < 3; k++) {
+      const r = int(60 - ((b.t + k * 18) % 55));
+      if (r > 3) { col(255, 90, 200, int(200 * seen(mw))); dashedRing(sx(b.x), sy(b.y), r); }
+    }
+    tiny(`RING W${int(mw)}`, sx(b.x), sy(b.y) + 34, [255, 150, 220, 240]);
+  } else if (b.state === 1 && b.atk === 'sweep') {
+    const near = Math.min(1, b.t / 130);
+    col(255, 255, 255, int(20 + near * 60 + (blink ? 20 : 0))); oval(arena[0] - arena[2], arena[1] - arena[2], arena[2] * 2, arena[2] * 2);
+    const r = int(T.SAFE_R / 2);
+    col(60, 255, 150, 130); oval(X - r, Y - r, 2 * r, 2 * r);
+    col(210, 255, 225); ring(X - r, Y - r, 2 * r, 2 * r); dashedRing(X, Y, r + 4 + int((clock / 3) % 6));
+    tiny(`${Math.max(0, Math.ceil((150 - phase * 8 - b.t) / 50))}`, X, Y - 3, [20, 60, 30, 255]);
+  }
+  if (b.state === 4) {
+    const px = sx(b.from[0]), py = sy(b.from[1]), r = int(b.r / 2), a = int(255 * seen(b.w));
+    for (let k = 0; k < 5; k++) {
+      if (r - k * 2 <= 0) continue;
+      hue(b.w + k * 6, 0.7, 1, int(a * (1 - k * 0.18)));
+      ring(px - r + k * 2, py - r + k * 2, 2 * (r - k * 2), 2 * (r - k * 2));
+    }
+  }
+  const since = tick - (b.flash ?? -999);
+  if (since >= 0 && since < 16) {
+    const a = 255 - since * 15;
+    if (b.atk === 'cross') lines([255, 240, 250, a], true);
+    else if (b.atk === 'sweep') { col(255, 240, 255, int(a * 0.7)); oval(arena[0] - arena[2], arena[1] - arena[2], arena[2] * 2, arena[2] * 2); }
+    else for (const [x, y] of b.stabs) { col(255, 220, 235, a); beam(sx(x), sy(y) - 60, sx(x), sy(y), 3); dashedRing(sx(x), sy(y), 20 + since * 3); }
+  }
+}
+
+/** THE TESSERACT WARDEN: a diamond slice of a thing, turning inside a cage of itself, on eight jointed blades. */
 function drawWarden() {
   const b = ws.boss;
   if (!b) return;
-  const dw = W - b.w, vis = frac(dw, 30), inSlice = Math.abs(dw) < 7;
-  if (b.state === 1) {
-    for (const [x, y, w] of b.stabs) {
-      const near = Math.abs(W - w);
-      if (near > 25) continue;
-      const X = sx(x), Y = sy(y), r = 35, a = int(220 - near * 7) * (int(clock / 4) % 2 === 0 ? 1 : 0) + 30;
-      col(255, 60, 90, Math.max(20, int(a / 3))); oval(X - r, Y - 28, 2 * r, 56);
-      col(255, 60, 90, Math.max(40, a)); ring(X - r, Y - 28, 2 * r, 56);
-      tiny(`W${int(w)}`, X, Y - r, [255, 120, 140, 230]);
-    }
-  }
+  const dw = W - b.w, vis = frac(dw, 30), inSlice = Math.abs(dw) < 7, phase = T.wardenPhase(b);
+  warnings(b);
   for (const [x, y, w] of b.lings) {
     const lv = frac(W - w, 15);
     if (lv < 0) continue;
-    const X = sx(x), Y = sy(y), r = Math.max(2, int(4.5 * (0.5 + lv * 0.5)));
-    col(40, 20, 60, int(255 * lv));
-    for (let k = -1; k <= 1; k += 2) { line(X, Y, X + k * r * 2, Y - r); line(X, Y, X + k * r * 2, Y + r); }
-    hue(w, 0.7, 0.9, int(255 * lv)); poly([X, X + r, X, X - r], [Y - r, Y, Y + r, Y]);
-    col(255, 255, 255, int(255 * lv)); f(X - 1, Y - int(r / 2), 1, 1); f(X + 1, Y - int(r / 2), 1, 1);
+    const X = sx(x), Y = sy(y), r = Math.max(3, int(6 * (0.5 + lv * 0.5))), a = int(255 * lv), step = Math.sin(clock * 0.5 + x) * 2;
+    col(40, 20, 60, a);
+    for (const k of [-1, 1]) for (const j of [-1, 0, 1]) { beam(X, Y, X + k * r * 1.4, Y + j * r - 3, 1); beam(X + k * r * 1.4, Y + j * r - 3, X + k * r * 2, Y + j * r + 2 + step * j, 1); }
+    hue(w, 0.7, 0.9, a); poly([X, X + r, X, X - r], [Y - r, Y, Y + r, Y]);
+    col(255, 255, 255, a); f(X - 2, Y - 2, 2, 2); f(X + 1, Y - 2, 2, 2);
   }
   const X = sx(b.x), Y = sy(b.y);
-  if (X < -120 || X > LW + 120 || Y < -120 || Y > LH + 120) return;
-  const moving = b.state === 0 ? 1 : 0, raise = b.state === 1 ? 1 : 0, feet = [];
+  if (X < -160 || X > LW + 160 || Y < -160 || Y > LH + 160) return;
+  const moving = b.state === 0 ? 1 : 0, raise = b.state === 1 ? Math.min(1, b.t / 30) : 0, stuck = b.state === 2, feet = [];
   for (let i = 0; i < 8; i++) {
     const side = i < 4 ? -1 : 1, k = i % 4;
-    feet.push([X + side * (86 + (k === 1 || k === 2 ? 14 : 0)) / 2, Y + ((k - 1.5) * 44 + Math.sin(clock * 0.22 + i * 1.7) * 6 * moving) / 2 + 11]);
-    col(0, 0, 0, 90); f(int(feet[i][0]) - 1, int(feet[i][1]), 3, 2); // you can always see its footprints
+    const step = Math.sin(clock * 0.2 + i * 1.7) * moving;
+    feet.push([X + side * (60 + (k === 1 || k === 2 ? 12 : 0)) + step * 4, Y + (k - 1.5) * 30 + 14 - Math.max(0, step) * 6]);
+    col(0, 0, 0, 100); oval(int(feet[i][0]) - 4, int(feet[i][1]) - 1, 8, 4); // you can always see its footprints
   }
+  col(0, 0, 0, 80); oval(X - 34, Y + 4, 68, 24);
   if (vis < 0) return;
-  const alpha = inSlice ? 255 : int(70 + 90 * vis), size = 0.6 + 0.4 * vis, skew = Math.max(-1, Math.min(1, dw * 0.04));
-  const A = 32 * size, B = 21 * size, cx = X, cy = Y - 9 - Math.sin(clock * 0.1) - raise * 7;
-  for (let i = 0; i < 8; i++) {
-    const side = i < 4 ? -1 : 1, k = i % 4;
-    const rx = cx + side * A * 0.55, ry = cy + (k - 1.5) * B * 0.4;
-    const kx = (rx + feet[i][0]) / 2 + side * 3, ky = Math.min(ry, feet[i][1]) - (14 + raise * 9);
-    const xs = [rx, kx, feet[i][0]].map(int), ys = [ry, ky, feet[i][1]].map(int);
-    col(20, 10, 34, alpha);
-    for (let o = -1; o <= 1; o++) { line(xs[0] + o, ys[0], xs[1] + o, ys[1]); line(xs[1] + o, ys[1], xs[2] + o, ys[2]); }
-    hue(b.w + 50, 0.45, 0.7, alpha); line(xs[0], ys[0], xs[1], ys[1]); line(xs[1], ys[1], xs[2], ys[2]);
-    hue(b.w + k * 8, 0.6, 0.75, alpha); f(xs[1] - 1, ys[1] - 1, 3, 3);
+  const hit = tick - (b.hit ?? -999) < 14, alpha = inSlice ? 255 : int(70 + 90 * vis), size = (0.65 + 0.35 * vis) * (1 + phase * 0.06);
+  const skew = Math.max(-1, Math.min(1, dw * 0.04)), shake = hit ? (int(clock / 2) % 2 ? 3 : -3) : phase >= 3 ? int(Math.sin(clock * 1.3) * 1.5) : 0;
+  const cx = X + shake, cy = Y - 18 - Math.sin(clock * 0.08) * 3 - raise * 12 + (stuck ? 8 : 0), A = 36 * size, B = 28 * size;
+  const rim = hit ? [255, 255, 255] : phase >= 3 ? [255, 80, 110] : hueRgb(b.w, 0.6, 1);
+
+  if (b.state === 3) { // folding away: what it was, left behind along W
+    for (let k = 1; k <= 3; k++) {
+      hue(b.w + k * 14, 0.6, 1, int(alpha * 0.18));
+      const off = k * 12 * Math.sign((b.wTo ?? b.w) - b.w || 1);
+      poly([int(cx - off), int(cx + A - off), int(cx - off), int(cx - A - off)], [int(cy - B), int(cy), int(cy + B), int(cy)]);
+    }
   }
-  const ox = [cx + skew * A * 0.8, cx + A, cx - skew * A * 0.8, cx - A].map(int);
-  const oy = [cy - B, cy + skew * B * 0.3, cy + B, cy - skew * B * 0.3].map(int);
-  const ix0 = cx - skew * A * 0.25;
-  const ix = [ix0 - skew * A * 0.4, ix0 + A * 0.5, ix0 + skew * A * 0.4, ix0 - A * 0.5].map(int);
-  const iy = [cy - B * 0.5, cy, cy + B * 0.5, cy].map(int);
-  col(28, 16, 46, alpha); poly(ox, oy);
-  hue(b.w, 0.5, 0.35, alpha); poly(ix, iy);
-  hue(b.w, 0.7, 1, alpha);
+  // the cage it turns in: its own other three dimensions
+  tesseract(cx, cy, 26 * size, clock * 0.02 * phase, clock * 0.013, [...rim, int(alpha * 0.42)], [255, 255, 255, int(alpha * 0.7)]);
+  // eight blades: hip, a knee thrown high, an ankle, a point
+  for (let i = 0; i < 8; i++) {
+    const side = i < 4 ? -1 : 1, k = i % 4, [fx, fy] = feet[i];
+    const hip = [cx + side * A * 0.5, cy + (k - 1.5) * B * 0.3];
+    const knee = [(hip[0] + fx) / 2 + side * 8, Math.min(hip[1], fy) - 26 - raise * 18 + Math.sin(clock * 0.06 + i) * 2];
+    const ankle = [fx + side * 7, fy - 13];
+    col(14, 6, 26, alpha);
+    beam(...hip, ...knee, 5); beam(...knee, ...ankle, 4); beam(...ankle, fx, fy, 3);
+    hue(b.w + 50, 0.45, 0.62, alpha);
+    beam(...hip, ...knee, 2); beam(...knee, ...ankle, 2);
+    col(...rim, alpha);
+    line(int(ankle[0]), int(ankle[1]), int(fx), int(fy));
+    for (const [px, py] of [knee, ankle]) { col(14, 6, 26, alpha); f(int(px) - 3, int(py) - 3, 6, 6); col(...rim, alpha); f(int(px) - 2, int(py) - 2, 4, 4); col(255, 255, 255, alpha); f(int(px) - 1, int(py) - 1, 1, 1); }
+    col(255, 230, 245, alpha); f(int(fx) - 1, int(fy) - 1, 2, 3);
+  }
+  // the body: three diamonds, one inside another, the inner ones slipping
+  const diamond = (a, h, lean, ox = 0) => [[cx + ox + lean * a * 0.8, cx + ox + a, cx + ox - lean * a * 0.8, cx + ox - a].map(int), [cy - h, cy + lean * h * 0.3, cy + h, cy - lean * h * 0.3].map(int)];
+  const outer = diamond(A, B, skew), mid = diamond(A * 0.68, B * 0.68, -skew * 0.6 + Math.sin(clock * 0.03) * 0.25), core = diamond(A * 0.38, B * 0.38, Math.sin(clock * 0.05) * 0.5);
+  col(14, 6, 28, alpha); poly(...diamond(A + 3, B + 3, skew));
+  col(34, 16, 56, alpha); poly(...outer);
+  hue(b.w, 0.55, 0.34, alpha); poly(...mid);
+  hue(b.w + 30, 0.6, 0.2, alpha); poly(...core);
+  col(...rim, alpha);
   for (let k = 0; k < 4; k++) {
     const n = (k + 1) % 4;
-    line(ox[k], oy[k], ox[n], oy[n]); line(ix[k], iy[k], ix[n], iy[n]); line(ox[k], oy[k], ix[k], iy[k]);
+    for (const [xs, ys] of [outer, mid, core]) line(xs[k], ys[k], xs[n], ys[n]);
+    line(outer[0][k], outer[1][k], mid[0][k], mid[1][k]); line(mid[0][k], mid[1][k], core[0][k], core[1][k]);
   }
-  const open = b.state === 2, cr = int(3 * size) + (open ? int(Math.sin(clock * 0.4) * 2) : 0);
-  if (open) col(255, 230, 255, alpha);
-  else col(200, 60, 200, alpha);
-  poly([int(ix0), int(ix0) + cr, int(ix0), int(ix0) - cr], [int(cy) - cr, int(cy), int(cy) + cr, int(cy)]);
-  if (open && inSlice) { col(255, 200, 255, 60); oval(int(ix0) - cr * 3, int(cy) - cr * 3, cr * 6, cr * 6); }
-  col(255, 255, 255, alpha);
-  for (let k = 0; k < 6; k++) f(ox[0] - 4 + (k % 3) * 3, oy[0] + 3 + int(k / 3) * 2, 1, 1);
-  if (!inSlice) tiny(`W${int(b.w)}`, X, int(cy - B - 8), [255, 140, 180, 220]);
+  // a crown of corners, going round
+  for (let k = 0; k < 6 + phase * 2; k++) {
+    const a = clock * 0.025 + k * Math.PI * 2 / (6 + phase * 2), px = int(cx + Math.cos(a) * (A + 13)), py = int(cy - B * 0.2 + Math.sin(a) * (B * 0.62));
+    col(14, 6, 28, alpha); poly([px, px + 5, px, px - 5], [py - 8, py, py + 8, py]);
+    hue(b.w + k * 9, 0.65, 1, alpha); poly([px, px + 3, px, px - 3], [py - 5, py, py + 5, py]);
+  }
+  // the great eye, shut but for a slit until its legs are stuck; small eyes round it that follow you
+  const open = stuck ? 1 : b.state === 1 ? 0.45 : 0.22, ew = int(13 * size), eh = Math.max(1, int(11 * size * open));
+  col(10, 2, 18, alpha); poly([cx - ew - 2, cx, cx + ew + 2, cx].map(int), [cy, cy - eh - 2, cy, cy + eh + 2].map(int));
+  col(255, 236, 250, alpha); poly([cx - ew, cx, cx + ew, cx].map(int), [cy, cy - eh, cy, cy + eh].map(int));
+  const look = int(Math.sin(clock * 0.04) * 4);
+  col(220, 30, 150, alpha); f(int(cx) + look - 3, int(cy) - int(eh * 0.7), 6, Math.max(1, int(eh * 1.4)));
+  col(10, 2, 18, alpha); f(int(cx) + look - 1, int(cy) - int(eh * 0.6), 2, Math.max(1, int(eh * 1.2)));
+  for (let k = 0; k < 4 + (phase - 1) * 2; k++) {
+    const px = int(cx + [-1, 1, -1, 1, 0, 0, -1, 1][k] * A * [0.42, 0.42, 0.28, 0.28, 0, 0, 0.62, 0.62][k]);
+    const py = int(cy + [-1, -1, 1, 1, -1, 1, 0, 0][k] * B * [0.34, 0.34, 0.46, 0.46, 0.66, 0.66, 0, 0][k]);
+    if (int((clock + k * 37) / 11) % 17 === 0) continue; // (blinking)
+    col(255, 255, 255, alpha); f(px - 2, py - 1, 4, 3);
+    col(200, 20, 90, alpha); f(px - 1 + Math.sign(look), py - 1, 2, 2);
+  }
+  if (stuck && inSlice) {
+    col(255, 200, 255, 55); oval(int(cx) - 30, int(cy) - 24, 60, 48);
+    for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4 - clock * 0.08; col(255, 240, 255, alpha); f(int(cx + Math.cos(a) * 25), int(cy + Math.sin(a) * 20), 2, 2); }
+  }
+  if (phase >= 2) { // cracks of light, and sparks coming off it
+    col(255, 255, 255, int(alpha * 0.8));
+    line(int(cx - A * 0.6), int(cy - 4), int(cx - A * 0.3), int(cy + 3)); line(int(cx - A * 0.3), int(cy + 3), int(cx - A * 0.2), int(cy + B * 0.5));
+    if (phase >= 3) { line(int(cx + A * 0.5), int(cy - B * 0.3), int(cx + A * 0.25), int(cy + 2)); line(int(cx + 4), int(cy - B * 0.7), int(cx + 12), int(cy - B * 0.35)); }
+    for (let k = 0; k < phase * 4; k++) {
+      const t = (clock * 2 + k * 29) % 60;
+      hue(b.w + k * 11, 0.7, 1, int(alpha * (1 - t / 60)));
+      f(int(cx + Math.sin(k * 2.4) * (A + t * 0.6)), int(cy + Math.cos(k * 3.1) * B - t * 0.5), 2, 2);
+    }
+  }
+  if (!inSlice) tiny(`W${int(b.w)}`, X, int(cy - B - 22), [255, 140, 180, 220]);
 }
-
 // ---- the wider Tesseron ----
 
 /** One 4D blob's slice: a circle that grows and shrinks, or nothing. */
@@ -691,6 +793,13 @@ function begin(into, state, cx, cy, at, viewer) {
   W = viewer?.w ?? 50;
 }
 
+/** The Warden by itself, its middle at (x, y) of the screen, onto a picture half the screen's size (for the Puppet Master's memory). */
+export function paintWardenAt(into, x, y, at, { stuck, hit, hits }) {
+  const boss = { x, y, w: 50, wTo: 50, hp: Math.max(1, Math.round(T.WARDEN_HP * (1 - hits / 3))), state: stuck ? 2 : 0, t: 0, atk: null, stabs: [], lings: [], hit: hit ? at : -999 };
+  begin(into, { boss }, 0, 0, at, { w: 50 });
+  drawWarden();
+}
+
 export function paintTesseron(into, state, cx, cy, at, viewer) {
   begin(into, state, cx, cy, at, viewer);
   g.ctx.save();
@@ -798,6 +907,7 @@ export function shadeTesseron(into, state, x, y, at, player) {
     col(255, 120, 160);
     for (const l of b.lings) f(dot(l[2]) - 1, top + 12, 2, 2);
     col(255, 60, 90, 160);
+    if (b.state === 1 && b.mark && (b.atk === 'cross' || b.atk === 'ring')) f(dot(b.mark[2]) - int(w / 9), top + 9, int(w / 4.5), 3);
     if (b.state === 1) for (const [, , sw] of b.stabs) f(dot(sw) - int(w / 10), top + 9, int(w / 5), 2);
   }
   const mx = dot(W), mark = player.blockedT > 0 ? [255, 60, 60] : [255, 255, 255];
@@ -810,7 +920,8 @@ export function shadeTesseron(into, state, x, y, at, player) {
   if (!b) return;
   g.label('THE TESSERACT WARDEN', VIEW_W / 2 + 60, 28, 1, rgb(255, 200, 230));
   col(20, 10, 30, 220); f(VIEW_W / 2 - 40, 40, 200, 8);
-  col(255, 60, 120); f(VIEW_W / 2 - 39, 41, int(198 * b.hp / 6), 6);
+  col(255, 60, 120); f(VIEW_W / 2 - 39, 41, int(198 * b.hp / T.WARDEN_HP), 6);
+  col(20, 10, 30); for (const k of [4, 7]) f(VIEW_W / 2 - 39 + int(198 * k / T.WARDEN_HP), 40, 3, 8); // where it unfolds further
   for (let k = 0; k < 5; k++) {
     col(0, 0, 0); f(VIEW_W / 2 - 40 + k * 14, 54, 11, 10);
     if (k < (player.wardenHp ?? 5)) col(255, 230, 120);

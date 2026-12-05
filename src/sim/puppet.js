@@ -3,7 +3,8 @@
 // helpers are the theatre's beige masks, MIRTH (comedy) and WOE (tragedy): each has four tentacles that grab you and
 // hold you. First you break them, by dropping sandbags on them. Then he steps out of the curtains to kill you himself,
 // and drop by drop throws you back to the world
-// where you met an old boss (the Pause, the Soulmaw, the Black King), to beat it again. After the third the curtains
+// where you met an old boss, to beat it again: the Pause, the Shokking, the Soulmaw, the Tesseract Warden, the Bug,
+// Captain Inkbeard and the Black King, with a duel against him between each few. After the last the curtains
 // tear: cut his four strings, then strike him. No drawing, no input; the state is plain data.
 import { nextRandom } from './rng.js';
 import * as Pause from './pause.js';
@@ -13,7 +14,7 @@ import { RING } from './osseonmap.js';
 export const ARENA = { x: 19200, y: 15000 }; // the middle of the screen while you fight
 export const FLOOR = { x0: -440, x1: 440, y0: -90, y1: 270 }; // where you can stand, from the middle
 const WIDE = { x0: -450, x1: 450, y0: -250, y1: 260 }; // the memories have the whole screen
-const MEMORIES = ['pause', 'maw', 'king'];
+export const MEMORIES = ['pause', 'shokking', 'maw', 'warden', 'bug', 'inkbeard', 'king'];
 export const CURTAIN = { x: 16200, y: 14960 }; // the middle of the great stage, where you wake him
 export const HEARTS = 4, STRING_TICKS = 70, INTRO = 170;
 // The weakness: three sandbags hang over the stage. Pull the rope at a peg (E) and its bag comes down that line. It
@@ -25,9 +26,13 @@ export const PHASES = [
   { kind: 'troupe', name: 'MIRTH AND WOE', hp: HELPER_HP * 2, line: 'The curtain stirs. Meet my helpers. They love to hold things.', hint: 'PULL A ROPE (E) AS A MASK PASSES UNDER ITS SANDBAG' },
   { kind: 'duel', set: 0, name: 'THE PUPPET MASTER STEPS OUT', hp: 2, line: 'You broke them. Very well. I will end you MYSELF.', hint: LEAD },
   { kind: 'pause', name: 'BACK ON TEMPUS: THE PAUSE', hp: 3, line: 'Remember the day time stopped?', hint: '' },
+  { kind: 'shokking', name: 'BACK ON FLESHENG: THE SHOKKING', hp: 3, line: 'Remember what swam in the blood?', hint: '' },
   { kind: 'duel', set: 1, name: 'THE PUPPET MASTER', hp: 2, line: 'You beat it twice. Can you beat me?', hint: LEAD },
   { kind: 'maw', name: 'BACK ON OSSEON: THE SOULMAW', hp: 3, line: 'Remember what hunted under the bones?', hint: '' },
+  { kind: 'warden', name: 'BACK IN TESSERON: THE WARDEN', hp: 3, line: 'Remember the thing with too many sides?', hint: '' },
   { kind: 'duel', set: 2, name: 'THE PUPPET MASTER', hp: 2, line: 'No little doll walks off my stage.', hint: LEAD },
+  { kind: 'bug', name: 'BACK ON CIRCUITRA: THE BUG', hp: 3, line: 'Remember what was eating the machine?', hint: '' },
+  { kind: 'inkbeard', name: 'BACK ON THE ACID SEA: CAPTAIN INKBEARD', hp: 3, line: 'Remember the captain who would not drown?', hint: '' },
   { kind: 'king', name: 'BACK ON GAMBIT: THE BLACK KING', hp: 3, line: 'Your last game on the black board. Finish it again.', hint: '' },
   { kind: 'finale', name: 'THE PUPPET MASTER', hp: 3, line: 'No more memories. Now YOU dance.', hint: 'CUT THE FOUR STRINGS (HOLD E)' },
 ];export const MASK = { x: 0, y: -150 }; // where his face comes out of the curtains, from the middle
@@ -58,7 +63,7 @@ function line(ws, text, ticks = 220) {
   Object.assign(ws.puppet, { line: text, lineT: ticks });
 }
 
-function startPhase(ws, phase) {
+export function startPhase(ws, phase) {
   const b = ws.puppet;
   const act = PHASES[phase].kind;
   const intro = act === 'duel' ? 120 : INTRO;
@@ -68,6 +73,7 @@ function startPhase(ws, phase) {
   b.real = act === 'pause' ? Object.assign(Pause.spawn(ARENA.x, ARENA.y), { state: Pause.IDLE }) : null;
   b.wind = Pause.WIND_TOTAL / 3;
   b.maw = act === 'maw' ? { state: 'chase', t: 0, hits: 0, cycle: MIN_CYCLE - 900, mx: RING[0], my: RING[1] - 200, attack: null, last: null, step: 0, sx: 0, sy: 0 } : null;
+  b.foe = HUNTS[act] ? { x: 0, y: -120, s: 'hunt', t: 0, n: 0, tx: 0, ty: -120, leap: null, alt: 0 } : null;
   b.helpers = act === 'troupe' ? HELPERS.map((name, h) => ({ ...hover(h, 0), walk: 0, hp: HELPER_HP, hurt: 0, tent: [0, 1, 2, 3].map(() => ({ s: 'rest', t: 0, x: 0, y: 0, who: null })) })) : null;
   Object.assign(b, { reach: 120, turn: 0, clock: 0, next: 40, n: 0 });
   line(ws, PHASES[phase].line, intro);
@@ -226,7 +232,7 @@ export function puppetTarget(ws, player) {
     const core = at([b.maw.sx - RING[0], b.maw.sy - RING[1]]);
     if (dist(player, core) <= 110) return { core: true, ...core };
   }
-  if (MEMORIES.includes(kind(b))) return null;
+  if (MEMORIES.includes(kind(b)) && !b.foe) return null;
   if (player.puppet.grip) return { struggle: true, x: player.x, y: player.y };
   if (b.bags) {
     const i = PEGS.findIndex((x, k) => b.bags[k].s === 'up' && dist(player, at([x, PEG_Y])) <= 75);
@@ -333,10 +339,12 @@ function strike(state, ws, out) {
   b.haz = [];
   b.hurt = 30;
   b.next = 40;
+  if (b.foe) Object.assign(b.foe, { s: 'hunt', t: 0, n: 0 }); // it pulls itself free and comes on again
   if (b.hp > 0) {
     for (const p of out) say(p, `A HIT! (${b.hp} LEFT)`);
     return;
   }
+  if (b.foe) return advance(ws, out); // (back to the little stage)
   if (b.phase < FINALE) {
     for (const p of out) {
       say(p, kind(b) === 'duel' ? 'THE MASK CRACKS... AND THROWS YOU BACK TO WHERE YOU FOUGHT' : 'THE MEMORY BREAKS');
@@ -396,9 +404,10 @@ const shard = (b, x, y, vx, vy, r = 11) => b.haz.push({ k: 'shard', x, y, vx, vy
  * string cut makes him wilder.
  */
 export function heat(b) {
-  if (kind(b) === 'finale') return b.phase * 0.7 + b.cut.filter(Boolean).length * 0.4 + (b.cut.includes(false) ? 0 : 2);
+  if (kind(b) === 'finale') return 4.9 + b.cut.filter(Boolean).length * 0.4 + (b.cut.includes(false) ? 0 : 2);
   if (kind(b) === 'troupe') return 0;
-  return b.phase * 0.8 + (b.hp < 2 ? 0.8 : 0);
+  if (b.foe) return 1.5 + (3 - b.hp); // an old boss: angrier with each hit
+  return (1 + PHASES[b.phase].set * 2) * 0.8 + (b.hp < 2 ? 0.8 : 0); // (by which duel it is, not by what came before)
 }/** Time to get out of the way, and how fast things fly, at this heat. */
 const tempo = b => {
   const h = heat(b);
@@ -555,6 +564,148 @@ function prowl(state, b, p) {
   } else if (me.t >= Math.max(30, 62 - k.h * 5)) go('stalk');
 }
 
+// ---- the old bosses he brings back: each throws a few of its own attacks, then is stuck for a while: strike it ----
+
+const keep = (x, y) => [clamp(x, -360, 360), clamp(y, -60, 190)];
+const spike = (b, x, y, r, warn, live = 12, pop = 0) => b.haz.push({ k: 'spike', x, y, r, warn, warned: warn, live, pop });
+/** n shards in a ring from (x, y), leaving out `gap` of them side by side. */
+function burst(state, b, x, y, n, speed, gap = 0) {
+  const from = Math.floor(nextRandom(state) * n);
+  for (let i = 0; i < n; i++) {
+    if ((i - from + n) % n < gap) continue;
+    const a = i * Math.PI * 2 / n;
+    b.haz.push({ k: 'shard', free: true, x, y, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, r: 11, warn: 0, live: 220 });
+  }
+}
+export const LEAP = 30; // ticks the Shokking is in the air before it comes down
+/** `to`: where it goes while it hunts (null: where it is). Each attack lays its hazards and says how long it lasts. */
+export const HUNTS = {
+  shokking: {
+    each: 3, open: 210, cry: 'IT IS STRANDED! STRIKE IT (E)', to: null,
+    attacks: [
+      (state, b, p, k, f) => { // it leaps where you stand, and the blood flies off it
+        const warn = k.warn(62), [x, y] = keep(p.x, p.y);
+        spike(b, x, y, 84, warn);
+        f.leap = { fx: f.x, fy: f.y, tx: x, ty: y, in: warn, ring: true };
+        return warn + 70;
+      },
+      (state, b, p, k) => { // gobbets of blood, coming down one after another
+        const warn = k.warn(46);
+        for (let i = 0; i < 6; i++) {
+          spike(b, clamp(p.x + (i ? (nextRandom(state) - 0.5) * 340 : 0), FLOOR.x0, FLOOR.x1), clamp(p.y + (i ? (nextRandom(state) - 0.5) * 220 : 0), FLOOR.y0, FLOOR.y1), 38, warn + i * 12);
+        }
+        return warn + 90;
+      },
+    ],
+  },
+  warden: {
+    each: 3, open: 190, cry: 'ITS LEGS ARE STUCK! STRIKE IT (E)', to: (p, t) => keep(p.x + Math.sin(t * 0.02) * 220, p.y - 170),
+    attacks: [
+      (state, b, p, k) => { // stabs, one after another where you are and about
+        const warn = k.warn(42);
+        for (const [i, [dx, dy]] of [[0, 0], [95, 60], [-95, -60], [95, -60], [-95, 60]].entries()) spike(b, p.x + dx, p.y + dy, 36, warn + i * 14);
+        return warn + 100;
+      },
+      (state, b, p, k) => { // lines through where you stand, crossing
+        const warn = k.warn(50);
+        for (const a of [0.3, 0.3 + Math.PI / 2]) slash(b, p.x, p.y, a, warn);
+        for (const a of [1.1, 1.1 + Math.PI / 2]) slash(b, p.x, p.y, a, warn + 34);
+        return warn + 80;
+      },
+      (state, b, p, k, f) => { // a ring going out from it, with one way through
+        burst(state, b, f.x, f.y, 22, k.speed(2.3), 3);
+        return 150;
+      },
+    ],
+  },
+  bug: {
+    each: 3, open: 180, cry: 'IT HAS CRASHED! STRIKE IT (E)', to: (p, t) => keep(Math.sin(t * 0.045) * 320, Math.sin(t * 0.071) * 100),
+    attacks: [
+      (state, b, p, k) => { // bad sectors all over the screen, and one under you
+        const warn = k.warn(52);
+        spike(b, p.x, p.y, 44, warn);
+        for (let i = 0; i < 9; i++) spike(b, FLOOR.x0 + 40 + nextRandom(state) * 800, FLOOR.y0 + 30 + nextRandom(state) * 300, 34, warn + (i % 3) * 16);
+        return warn + 70;
+      },
+      (state, b, p, k, f) => { // backups of itself, bouncing about
+        for (let i = 0; i < 4; i++) {
+          const a = Math.PI / 4 + i * Math.PI / 2 + (nextRandom(state) - 0.5) * 0.4, v = k.speed(2.4);
+          b.haz.push({ k: 'shard', x: f.x, y: f.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, bounce: 3, r: 13, warn: 20, live: 420 });
+        }
+        return 190;
+      },
+      (state, b, p, k) => TRICKS.sweep(state, b, p, k), // a scan line crossing, with a gap
+    ],
+  },
+  inkbeard: {
+    each: 3, open: 200, cry: 'THE CAPTAIN HEAVES UP, SPENT! STRIKE (E)', to: (p, t) => keep(Math.sin(t * 0.012) * 260, -60),
+    attacks: [
+      (state, b, p, k) => { // arms bursting up out of the acid, one of them under you
+        const warn = k.warn(50);
+        for (const [i, dx] of [0, -150, 150, -300, 300].entries()) {
+          const x = clamp(p.x + dx, FLOOR.x0, FLOOR.x1);
+          b.haz.push({ k: 'beam', x1: x, y1: FLOOR.y0 - 20, x2: x, y2: FLOOR.y1 + 20, w: 54, warn: warn + (i > 0) * 20 + (i > 2) * 20, warned: warn + (i > 0) * 20 + (i > 2) * 20, live: 12 });
+        }
+        return warn + 100;
+      },
+      (state, b, p, k, f) => { // a broadside
+        const aim = Math.atan2(p.y - f.y, p.x - f.x);
+        for (const [i, turn] of [-0.5, -0.25, 0, 0.25, 0.5].entries()) {
+          const v = k.speed(3.1);
+          b.haz.push({ k: 'shard', free: true, x: f.x, y: f.y, vx: Math.cos(aim + turn) * v, vy: Math.sin(aim + turn) * v, r: 12, warn: 24 + Math.abs(i - 2) * 10, live: 220 });
+        }
+        return 150;
+      },
+      (state, b, p, k, f) => { // the whirlpool: two rings of spray, one after the other
+        burst(state, b, f.x, f.y, 16, k.speed(1.7), 3);
+        burst(state, b, f.x, f.y, 16, k.speed(2.8), 3);
+        return 180;
+      },
+    ],
+  },
+};
+
+/** One tick of an old boss: move, attack in turn, and after a few of them lie open. */
+function hunt(state, ws, b, p) {
+  const f = b.foe, H = HUNTS[kind(b)], k = tempo(b);
+  if (f.s === 'open') {
+    f.alt = 0;
+    if (--f.t > 0) { b.open = f.t; return; }
+    Object.assign(f, { s: 'hunt', t: 0, n: 0 });
+    b.open = 0;
+    b.next = 40;
+    return;
+  }
+  f.t++;
+  if (f.leap) { // up, over, and down where the warning is
+    const j = f.leap;
+    if (--j.in > LEAP) { j.fx = f.x; j.fy = f.y; return; }
+    const u = 1 - Math.max(0, j.in) / LEAP;
+    Object.assign(f, { x: j.fx + (j.tx - j.fx) * u, y: j.fy + (j.ty - j.fy) * u, alt: Math.sin(u * Math.PI) * 130 });
+    if (j.in > 0) return;
+    f.leap = null;
+    if (j.ring) burst(state, b, f.x, f.y, 14, k.speed(2.1), 2);
+    return;
+  }
+  if (H.to) {
+    const [x, y] = H.to(p, b.t + f.n * 90);
+    stride(f, x, y, kind(b) === 'bug' ? 5 : 2.2);
+  }
+  if (--b.next > 0) return;
+  if (f.n >= H.each) { // spent: stuck where it can be reached
+    const [x, y] = keep(f.x, f.y);
+    Object.assign(f, { x, y, s: 'open', t: H.open });
+    b.haz = [];
+    b.open = H.open;
+    b.spot = [Math.round(x), Math.round(y)];
+    line(ws, H.cry, H.open);
+    return;
+  }
+  const attack = H.attacks[(f.n + (3 - b.hp)) % H.attacks.length];
+  f.n++;
+  b.next = attack(state, b, p, k, f) + 12;
+}
+
 /** The bags: falling, striking, and hauled up again. True if one of them ended the act. */
 function bags(state, ws, cast, out) {
   const b = ws.puppet;
@@ -611,8 +762,9 @@ export function puppetTick(state, ws, out) {
   if (b.t < 0) return; // the title card
   const aim = cast[Math.floor(b.t / 90) % cast.length], p = { x: aim.x - ARENA.x, y: aim.y - ARENA.y };
   const act = kind(b);
-  if (MEMORIES.includes(act)) return remember(state, ws, cast, out);
-  if (act === 'troupe' || act === 'duel') {
+  if (MEMORIES.includes(act) && !b.foe) return remember(state, ws, cast, out);
+  if (b.foe) hunt(state, ws, b, p);
+  else if (act === 'troupe' || act === 'duel') {
     if (b.t === 1) line(ws, PHASES[b.phase].hint, 240);
     if (act === 'troupe') jest(state, b, p, ['cards', 'jack', 'bells'], 90); // from behind the curtain, now and then
     else {
@@ -663,7 +815,8 @@ export function puppetTick(state, ws, out) {
       }
       h.x += h.vx;
       h.y += h.vy;
-      if (!h.free && (h.x < FLOOR.x0 - 70 || h.x > FLOOR.x1 + 70 || h.y < FLOOR.y0 - 140 || h.y > FLOOR.y1 + 70)) h.live = 0;
+      if (b.foe && !h.free && (Math.abs(h.x) > 560 || Math.abs(h.y) > 420)) h.live = 0; // (a memory has the whole screen)
+      if (!h.free && !b.foe && (h.x < FLOOR.x0 - 70 || h.x > FLOOR.x1 + 70 || h.y < FLOOR.y0 - 140 || h.y > FLOOR.y1 + 70)) h.live = 0;
     }
   }
   b.haz = b.haz.filter(h => h.live > 0);

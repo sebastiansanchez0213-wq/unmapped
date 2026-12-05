@@ -472,18 +472,25 @@ function ecosystem(state, ws, out) {
   });
 }
 
+/** Whether (dx, dy) from the mark is on one of the crossing lines: straight ones, and slanting too once it is furious. */
+export const crossed = (dx, dy, phase) => Math.abs(dx) < CROSS_W || Math.abs(dy) < CROSS_W || (phase >= 3 && (Math.abs(dx - dy) < CROSS_W || Math.abs(dx + dy) < CROSS_W));
+
 /** Where wildlife may make its home: away from the rocket's pad and the shrine's arena. */
 const wild = G => (x, y) => Math.hypot(x - G.shrine[0], y - G.shrine[1]) > ARENA_R + 400 && Math.hypot(x - PAD.x, y - (G.flip ? PAD.down : PAD.y)) > 700;
 
 // ---- the Tesseract Warden ----
 
 export { summon as wardenSummon }; // hovermode calls it up too
+export const WARDEN_HP = 10, SAFE_R = 90, CROSS_W = 34;
+/** How angry it is: 1, then 2, then 3. */
+export const wardenPhase = b => (b.hp > 7 ? 1 : b.hp > 4 ? 2 : 3);
 function summon(state, ws, player) {
   const [x, y] = geo(ws.flip).shrine;
-  ws.boss = { x, y: y - 260, w: player.w, wTo: player.w, hp: 6, state: 0, t: 0, stabs: [], lings: [] };
+  ws.boss = { x, y: y - 260, w: player.w, wTo: player.w, hp: WARDEN_HP, state: 0, t: 0, stabs: [], lings: [], turn: 0, atk: 'stab', r: 0 };
   for (const p of Object.values(state.players)) Object.assign(p, { wardenHp: 5, hurtT: 0 });
   tell(player, 'The Hollow Tesseract sinks into the shrine and turns itself inside out. Out of it climbs THE TESSERACT WARDEN: a spider whose body is a slice of a four-dimensional diamond, on eight folding legs.',
-    "You can only hurt it when its body is in your slice (match its W: the red mark on the scale). After it stabs, its legs stick for a moment: get close, match its W, and press E to strike its core. Step out of the red rings, or slide W away from them.");
+    "You can only hurt it when its body is in your slice (match its W: the red mark on the scale). After it stabs, its legs stick for a moment: get close, match its W, and press E to strike its core. Step out of the red rings, or slide W away from them.",
+    'It has other ways. Red LINES cross the floor: step off them, or slide W. A RING spreads out from it: be in another W when it reaches you. And when the whole slice turns white, nowhere is safe but the GREEN circle.');
 }
 
 function hurt(state, ws, player, fromX, fromY) {
@@ -512,7 +519,7 @@ function warden(state, ws, out) {
     return;
   }
   const [p, d] = nearestOf(inside, b.x, b.y);
-  const phase = b.hp > 4 ? 1 : b.hp > 2 ? 2 : 3;
+  const phase = wardenPhase(b);
   const random = () => nextRandom(state);
   b.t++;
   if (b.state === 0) { // stalking: it walks at you, and drifts along W after you
@@ -522,24 +529,49 @@ function warden(state, ws, out) {
       b.y += (p.y - b.y) / d * speed;
     }
     b.w += clamp(p.w - b.w, -0.2 * phase, 0.2 * phase);
-    if (b.t > 130 - phase * 25) {
-      b.state = 1;
-      b.t = 0;
-      b.stabs = [];
-      for (let k = 0; k < phase; k++) {
-        const a = random() * Math.PI * 2, r = k === 0 ? 0 : 90 + random() * 90;
-        b.stabs.push([tenth(p.x + Math.cos(a) * r), tenth(p.y + Math.sin(a) * r), tenth(k === 0 ? p.w : clamp(p.w + (random() - 0.5) * 30, 0, 100))]);
+    if (b.t > 120 - phase * 24) {
+      const moves = ['stab', 'cross', phase >= 2 && 'ring', 'stab', phase >= 3 && 'sweep'].filter(Boolean);
+      Object.assign(b, { state: 1, t: 0, stabs: [], r: 0, atk: moves[(b.turn = (b.turn ?? 0) + 1) % moves.length] });
+      b.mark = [tenth(p.x), tenth(p.y), tenth(p.w)];
+      if (b.atk === 'stab') {
+        for (let k = 0; k < phase + 1; k++) {
+          const a = random() * Math.PI * 2, r = k === 0 ? 0 : 90 + random() * 110;
+          b.stabs.push([tenth(p.x + Math.cos(a) * r), tenth(p.y + Math.sin(a) * r), tenth(k === 0 ? p.w : clamp(p.w + (random() - 0.5) * 30, 0, 100))]);
+        }
+      } else if (b.atk === 'sweep') { // one place to stand, near enough to reach
+        const a = random() * Math.PI * 2, x = clamp(p.x + Math.cos(a) * 220, sx - ARENA_R + 110, sx + ARENA_R - 110);
+        b.mark = [tenth(x), tenth(clamp(p.y + Math.sin(a) * 220, sy - ARENA_R + 110, sy + ARENA_R - 110)), b.mark[2]];
+        for (const o of inside) say(o, 'THE WHOLE SLICE IS CLOSING: GET TO THE GREEN CIRCLE');
       }
     }
-  } else if (b.state === 1) { // winding up: red rings where its legs will come down
-    if (b.t > 70 - phase * 8) {
-      for (const o of inside) {
-        for (const [x, y, w] of b.stabs) if (Math.hypot(o.x - x, o.y - y) < 70 && Math.abs(o.w - w) < 10) hurt(state, ws, o, x, y - 10);
+  } else if (b.state === 1) { // winding up: what is coming is marked on the floor
+    const wait = { stab: 70 - phase * 8, cross: 74 - phase * 6, ring: 55, sweep: 150 - phase * 8 }[b.atk ?? 'stab'];
+    if (b.t > wait) {
+      const [mx, my, mw] = b.mark ?? [b.x, b.y, b.w];
+      if (b.atk === 'cross') {
+        for (const o of inside) if (crossed(o.x - mx, o.y - my, phase) && Math.abs(o.w - mw) < 11) hurt(state, ws, o, mx, my - 10);
+        Object.assign(b, { state: 2, t: 0, w: mw, flash: state.tick });
+      } else if (b.atk === 'ring') {
+        Object.assign(b, { state: 4, t: 0, r: 0, w: mw, from: [b.x, b.y] });
+      } else if (b.atk === 'sweep') {
+        for (const o of inside) if (Math.hypot(o.x - mx, o.y - my) > SAFE_R) hurt(state, ws, o, mx, my);
+        Object.assign(b, { state: 2, t: 0, flash: state.tick });
+      } else {
+        for (const o of inside) {
+          for (const [x, y, w] of b.stabs) if (Math.hypot(o.x - x, o.y - y) < 70 && Math.abs(o.w - w) < 10) hurt(state, ws, o, x, y - 10);
+        }
+        const [x, y, w] = b.stabs[0];
+        Object.assign(b, { x, y: y - 40, w, state: 2, t: 0, flash: state.tick });
       }
-      const [x, y, w] = b.stabs[0];
-      Object.assign(b, { x, y: y - 40, w, state: 2, t: 0 });
     }
-  } else if (b.state === 2) { // stuck: its legs are in the ground and its core is open
+  } else if (b.state === 4) { // the ring spreading out
+    const was = b.r, [fx, fy] = b.from;
+    b.r += 5 + phase;
+    for (const o of inside) {
+      const far = Math.hypot(o.x - fx, o.y - fy);
+      if (far >= was && far < b.r && Math.abs(o.w - b.w) < 13) hurt(state, ws, o, fx, fy);
+    }
+    if (b.r > ARENA_R) Object.assign(b, { state: 2, t: 0, r: 0 });  } else if (b.state === 2) { // stuck: its legs are in the ground and its core is open
     if (b.t > 100 - phase * 12) {
       Object.assign(b, { state: 3, t: 0, wTo: clamp(b.w + (random() - 0.5) * 50, 0, 100) });
     }
@@ -563,8 +595,9 @@ function warden(state, ws, out) {
 
 function strike(state, ws, player) {
   const b = ws.boss, [sx, sy] = geo(ws.flip).shrine;
-  const phase = b.hp > 4 ? 1 : b.hp > 2 ? 2 : 3;
+  const phase = wardenPhase(b);
   b.hp--;
+  b.hit = state.tick;
   player.zapped = (player.zapped ?? 0) + 1;
   if (b.hp <= 0) {
     ws.boss = null;
@@ -573,7 +606,7 @@ function strike(state, ws, player) {
       'THE TESSERACT WARDEN IS BEATEN.');
     return;
   }
-  say(player, b.hp > 2 ? `A HIT! (${b.hp} LEFT)  IT FOLDS AWAY ALONG W: FOLLOW IT ON THE SCALE` : `A HIT! (${b.hp} LEFT)  IT'S FURIOUS`);
+  say(player, b.hp === 7 || b.hp === 4 ? `A HIT! (${b.hp} LEFT)  IT UNFOLDS FURTHER: SOMETHING NEW IS COMING` : `A HIT! (${b.hp} LEFT)  IT FOLDS AWAY ALONG W: FOLLOW IT ON THE SCALE`);
   Object.assign(b, { state: 3, t: 0, wTo: (b.w + 35 + nextRandom(state) * 30) % 100 });
   if (phase >= 2) {
     for (let k = 0; k < phase; k++) {

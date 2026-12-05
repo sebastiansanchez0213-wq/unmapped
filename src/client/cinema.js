@@ -560,13 +560,13 @@ const ART = {
 const CREDITS = [
   ['UNMAPPED', 4], [''], ['THE PILOT', 1], ['YOU', 3], [''], ['YOUR TUTOR', 1], ['PIP, A LUSK', 2], [''], ['ON THE OTHER END OF THE STRINGS', 1], ['THE PUPPET MASTER', 2], [''],
   ['THE HELPERS', 1], ['MIRTH AND WOE', 2], [''], ['THE WORLDS', 1],
-  ...['PRIMER', 'VIGIL', 'DOODLUM', 'HOLLOWHALL', 'FLESHENG', 'CORONA', 'TESSERON', 'GAMBIT', 'CIRCUITRA', 'OSSEON', 'TEMPUS', 'NULL', 'CORRIDOR', 'MIRE', 'MIDDEN', 'DERMA', 'LETHE', 'EMPYREAN'].map(n => [n, 2]),
+  ...['PRIMER', 'VIGIL', 'DOODLUM', 'HOLLOWHALL', 'FLESHENG', 'CORONA', 'TESSERON', 'GAMBIT', 'CIRCUITRA', 'OSSEON', 'TEMPUS', 'NULL', 'CORRIDOR', 'MIRE', 'MIDDEN', 'DERMA', 'LOOM', 'MURMUR', 'LETHE', 'EMPYREAN'].map(n => [n, 2]),
   [''], ['MADE IN GREENFOOT, THEN CARRIED INTO YOUR BROWSER', 1], [''], ['THANK YOU FOR PLAYING', 3],
 ];
 
 const FILMS = {
   prologue: { song: 'atmospheric_piano', shots: [
-    ['planets', 'Eighteen worlds are out there, and you have a ship.'],
+    ['planets', 'Twenty worlds are out there, and you have a ship.'],
     ['strings', 'The people on them say they are not quite their own. That something above them decides what stays, and what moves.'],
     ['ship', 'Go and stand on them. Look for yourself.'],
   ] },
@@ -577,7 +577,7 @@ const FILMS = {
   wings: { song: 'horizon', credits: true, title: 'THE GOOD GOD', shots: [
     ['aloft', 'You leave his face where it fell. The wings open, and you are god now.'],
     ['free', 'The first thing you do as god is let go. Every world drifts off its own way, and you let it.'],
-    ['onward', 'You fly among them. You come when somebody calls, you help, and you never once pull.'],
+    ['onward', 'You fly among them. Things grow where you pass, and you never once pull.'],
   ] },
   pen: { song: 'puppet', credits: true, title: 'THE EVIL GOD', shots: [
     ['table', 'His face is still warm. You put it on, and you are god now.'],

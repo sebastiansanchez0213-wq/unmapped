@@ -89,7 +89,7 @@ export function takeChoose(state, ws, player, k) {
   ws.endings = s.endings.filter(e => e !== 'all');
   show(s, end);
   tell(player, what === 'mask' ? 'YOU ARE GOD NOW. Not a kind one: every world hangs from your hand. His face fits. The hat sits exactly where you put it. Press G and his tentacles pour out and carry you, with two yellow strings to catch what you can see and set it down somewhere else; press R and you see every world and boss under your hands; press Q to take it off, or put it on, anywhere.'
-    : 'YOU ARE GOD NOW, and a good one: you hold no strings. The wings open behind you. Hold a way and you fly faster and faster, and flowers come up where you have flown; press R to see who is calling and go to them; press Q to fold your wings away, or open them, anywhere.',
+    : 'YOU ARE GOD NOW, and a good one: you hold no strings. The wings open behind you. Hold a way and you fly faster and faster, and flowers come up where you have flown; press Q to fold your wings away, or open them, anywhere.',
     ...(s.whole ? [] : ['To finish it for good: fill every tube of the Ark (press U).']));
   return true;
 }

@@ -30,6 +30,8 @@ const STYLE = {
   Derma: [c(220, 166, 140), c(180, 110, 96), 'IT LOOKS AT YOU'],
   Lethe: [c(122, 16, 40), c(70, 6, 24), 'YOU WILL FORGET'],
   Empyrean: [c(250, 240, 214), c(120, 24, 14), 'WHAT YOU DID'],
+  Loom: [c(196, 168, 128), c(150, 80, 72), 'THE WOVEN WORLD'],
+  Murmur: [c(54, 62, 84), c(16, 18, 30), 'BE VERY QUIET'],
 };
 const UNKNOWN = [c(66, 104, 224), c(40, 40, 80), ''];
 
@@ -147,6 +149,23 @@ function bones(g, color, ...at) {
 
 /** The flat map of each planet's ground. `r` calls are kept in the Java order so the details match. */
 const GROUND = {
+  Loom() {
+    return fill((x, y) => {
+      const over = (idiv(x, 3) + idiv(y, 3)) & 1, band = idiv(over ? y : x, 14);
+      if (hash(band, over, 71) > 0.8) return hash(band, over, 72) > 0.5 ? c(150, 80, 72) : c(78, 110, 128);
+      return ((over ? x : y) & 1) ? c(176, 148, 110) : c(204, 178, 138);
+    });
+  },
+  Murmur() {
+    return fill((x, y) => {
+      for (const [mx, my] of [[34, 38], [64, 60]]) { // two noises ringing in the dark
+        const dx = Math.abs(x - mx), dy = Math.abs(y - my), d = Math.max(dx, dy, (dx + dy) * 0.72);
+        if (d < 22 && idiv(d, 4) % 2 === 1) return c(150, 206, 232);
+        if (d < 22) return c(62, 70, 90);
+      }
+      return hash(x, y, 73) > 0.9 ? c(26, 30, 46) : c(14, 16, 28);
+    });
+  },
   Osseon(r) {
     const g = fill((x, y) => {
       const h = fbm(x, y, 41) + 0.12 - Math.hypot(x - 44, y - 48) / 260;

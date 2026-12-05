@@ -31,6 +31,8 @@ const LIVES = {
     ['PORELING', 'ghost', [232, 168, 150]], ['SKIN MOTH', 'fly', [236, 190, 170]], ['PORE WORM', 'worm', [210, 120, 130]], ['DUST MITE', 'scuttle', [216, 190, 150]], ['FUZZ HOPPER', 'hop', [200, 150, 120]],
     ['HAND SPIDER', 'spider', [204, 114, 108]], ['EAR CRAWLER', 'scuttle', [224, 140, 128]], ['FINGERLING', 'worm', [240, 172, 158]], ['BLINKER', 'ghost', [204, 114, 108]], ['MOUTHLET', 'hop', [190, 70, 80]], ['TONGUE SLUG', 'snail', [236, 150, 150]],
     ['NAIL BEETLE', 'scuttle', [250, 212, 208]], ['NOSE SNUFFLER', 'beast', [220, 140, 124]], ['TOOTH TICK', 'scuttle', [244, 236, 216]], ['EYELID MOTH', 'fly', [216, 128, 118]], ['SKIN MITE', 'scuttle', [190, 100, 96]]],
+  Loom: [['SPINDLE SPIDER', 'spider', [196, 72, 66]], ['MOTH OF HOLES', 'fly', [214, 196, 160]], ['THREAD WORM', 'worm', [76, 128, 190]], ['BOBBIN BEETLE', 'scuttle', [222, 176, 70]]],
+  Murmur: [['LISTENER KIT', 'beast', [150, 160, 178]], ['EAR BAT', 'fly', [226, 196, 190]], ['STILL TOAD', 'hop', [92, 98, 120]], ['HUSH MOTH', 'fly', [206, 214, 228]]],
   Lethe: [['BONE BIRD', 'fly', [236, 230, 214]], ['KEEPER', 'ghost', [232, 224, 216]], ['PALE MOTH', 'fly', [240, 232, 226]], ['VELVET HARE', 'hop', [170, 50, 66]], ['WICK SNAIL', 'snail', [244, 214, 150]], ['QUIET DEER', 'beast', [214, 196, 190]], ['KEYHOLE BEETLE', 'scuttle', [212, 168, 72]], ['RIBBON ADDER', 'worm', [224, 72, 112]], ['CANDLE WALKER', 'ghost', [236, 224, 204]], ['CLOCK MOUSE', 'hop', [168, 160, 180]], ['AIR KOI', 'fly', [240, 144, 76]], ['PARASOL CRANE', 'beast', [140, 44, 72]], ['BUTTON MITE', 'scuttle', [92, 124, 204]], ['PORCH CAT', 'beast', [90, 70, 110]], ['VELVET STAG', 'beast', [156, 36, 56]]],
 };
 

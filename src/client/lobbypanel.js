@@ -6,6 +6,9 @@ import { visit } from './visit.js';
 
 const $ = id => document.getElementById(id);
 
+/** The link that brings a friend to this lobby: this page, with the code filled in for them. */
+const linkTo = code => `${location.origin}${location.pathname}?join=${code}`;
+
 /** Puts text on the clipboard. The old way is for pages opened by a plain http address on a home network. */
 async function copyText(text) {
   try {
@@ -22,6 +25,15 @@ async function copyText(text) {
   }
 }
 
+/**
+ * Copies the lobby's 'code' or its 'link' and returns what to say about it. A page opened at "localhost" has a link
+ * that only works on this computer, and says so.
+ */
+export async function copyLobby(what, code) {
+  if (what === 'link' && ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)) return 'OPEN YOUR SHARED LINK FIRST';
+  return await copyText(what === 'link' ? linkTo(code) : code) ? 'COPIED!' : 'COULD NOT COPY';
+}
+
 export class LobbyPanel {
   /** `actions` has create(fresh), join(code) and leave(); the first two may throw with a message. */
   constructor(actions) {
@@ -36,14 +48,16 @@ export class LobbyPanel {
       actions.leave();
       this.message('You left the lobby.');
     });
-    $('lobby-copy').addEventListener('click', async () => {
-      const button = $('lobby-copy');
-      const copied = await copyText($('lobby-shown').textContent);
-      button.textContent = copied ? 'COPIED!' : 'COULD NOT COPY';
-      button.blur(); // so that keys go back to the game
-      clearTimeout(this.copyTimer);
-      this.copyTimer = setTimeout(() => { button.textContent = 'COPY CODE'; }, 1500);
-    });
+    for (const [id, what, label] of [['lobby-copy', 'code', 'COPY CODE'], ['lobby-link', 'link', 'COPY LINK']]) {
+      const button = $(id);
+      let timer;
+      button.addEventListener('click', async () => {
+        button.textContent = await copyLobby(what, $('lobby-shown').textContent);
+        button.blur(); // so that keys go back to the game
+        clearTimeout(timer);
+        timer = setTimeout(() => { button.textContent = label; }, 2500);
+      });
+    }
     $('lobby-join').addEventListener('submit', e => {
       e.preventDefault();
       const code = $('lobby-code').value.trim();
@@ -62,6 +76,12 @@ export class LobbyPanel {
       e.target.value = cleanName(e.target.value);
       visit.setItem('unmapped.name', e.target.value);
     });
+    const asked = new URLSearchParams(location.search).get('join'); // somebody's link: the code is already in
+    if (/^\d{6}$/.test(asked ?? '')) {
+      $('lobby-code').value = asked;
+      this.show(true);
+      this.message('Press JOIN to join your friends.');
+    }
     window.addEventListener('keydown', e => {
       if (this.isOpen && e.key === 'Escape') this.show(false);
     });

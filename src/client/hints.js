@@ -118,6 +118,16 @@ const RULES = {
     [['NAMES'], "Once the candles are lit, a glowing bone appears somewhere around the shrine. Look away and it moves."],
     [[''], "Find the candles around the shrine. Only what stands in their light stays where it is."],
   ],
+  Loom: [
+    [['SPOOLS'], 'Each winch drags the strips marked with its colours one square. Seven pulls of a winch changes nothing: try the others between.'],
+    [['GREAT LOOM'], 'The Great Loom stands south of the rocket.'],
+    [[''], 'Loose ends are gold threads going up out of sight.'],
+  ],
+  Murmur: [
+    [['TONGUES'], 'Stand still and listen: each tongue hums now and then. Follow the mark at the edge of the dark.'],
+    [['BELL'], 'The bell is south east. Strike a chime (E) and walk away: what hears it will go there instead.'],
+    [[''], 'SPACE claps. Clap, look, then move somewhere else before they arrive.'],
+  ],
   Empyrean: [
     [['AMENDS'], "Hold E beside an ash-dark marker to amend its record. It turns gold and yields a feather."],
     [['STAGE'], "The great stage is far to the east. Once every record is read, stand in the middle of it and press E. Stay out of the path of MIRTH's and WOE's tentacles (mash E if one grabs you), get off the lit shapes, and press E when his weak spot opens."],

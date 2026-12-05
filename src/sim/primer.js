@@ -7,7 +7,7 @@ import { grab, drag, drop, arm, holdTick, heldUp, asBefore } from './longstrings
 import * as D from './deck.js';
 import { has as helperIs } from './helpers.js';
 import { hoverCommand, outside, SPEEDS } from './hover.js';
-import { goodTick, answer } from './good.js';
+import { goodTick } from './good.js';
 import { WORLDS, BUILT } from './worlds.js';
 import { BAG_LIMIT, TOOL_LIMIT, CARGO_LIMIT, addToBag, itemName } from './bag.js';
 import { TOOL_ITEMS, TOOL_NAME as TIME_TOOL_NAME, TOOL_HOW as TIME_TOOL_HOW } from './tempustime.js';
@@ -325,7 +325,6 @@ export function primerCommand(state, player, c) {
     case 'drag': drag(state, player, c); break;
     case 'letgo': drop(state, player, barred); break; // ('drop' is the bag's)
     case 'arm': arm(state, player, c, barred); break;
-    case 'answer': answer(state, player, c.planet); break; // the good god goes to one who is calling (good.js)
     case 'use': {
       const drop = p.drops.findIndex(d => d.on === state.landed && near(player, d, 55));
       if (p.step >= PICK && p.cubeOut && near(player, CUBE, 55)) {

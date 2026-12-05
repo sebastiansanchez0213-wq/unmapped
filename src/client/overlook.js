@@ -1,12 +1,10 @@
 // What the Puppet Master's mask shows you (R): his own view. Every world hangs under your hands on its strings, each
 // with its boss, and you may look closer at any of them. You only watch: nothing here moves you.
-// The good god's R (the wings) is the same view of every world, showing who is calling (sim/good.js) instead: choose a
-// calling world and you go down to them. Square pixels.
+// Only the mask has it: the wings have no view of their own. Square pixels.
 
 import { VIEW_W as W, VIEW_H as H } from '../sim/space.js';
 import { PLANETS } from '../sim/starchart.js';
 import { took, busy } from '../sim/worn.js';
-import { PLEAS } from '../sim/good.js';
 import { planetPicture, CARDS } from './planetcards.js';
 import { rgb } from './g.js';
 import { textWidth } from './pixeltext.js';
@@ -35,7 +33,7 @@ const BOSSES = {
   Empyrean: [['chair', 'YOUR CHAIR', null]],
 };
 const GOLD = [240, 200, 90], DARK = [34, 10, 50], GLOVE = [232, 224, 236], CUFF = [118, 44, 150];
-const COLS = 6, CW = 156, CH = 172, X0 = (W - COLS * CW) / 2, Y0 = 96;
+const COLS = 7, CW = 134, CH = 172, X0 = (W - COLS * CW) / 2, Y0 = 96;
 const cell = i => ({ x: X0 + (i % COLS) * CW + 3, y: Y0 + Math.floor(i / COLS) * CH + 3, w: CW - 6, h: CH - 6 });
 
 const box = (g, colour, x, y, w, h) => { g.color(...colour); g.fill(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); };
@@ -70,23 +68,20 @@ export class Overlook {
     this.pick = 0;
     this.close = false; // looking closer at the chosen world
     this.clock = 0;
-    this.kind = null; // 'mask' or 'wings': whose view it is
   }
 
   /** Takes this tick's input while it is up (or opens on R). True if you are looking, so you stand still. */
-  update(input, state, player, commands) {
-    this.kind = took(state);
-    const may = !!this.kind && !!player.worn && player.area === 'planet' && !busy(state.worlds?.[state.landed], player);
+  update(input, state, player) {
+    const may = took(state) === 'mask' && !!player.worn && player.area === 'planet' && !busy(state.worlds?.[state.landed], player);
     const { pressed, clicks } = input;
     if (!may) {
-      if (!this.open && pressed.has('r') && this.kind && player.worn && player.area === 'planet') sfx('deny', 60);
+      if (!this.open && pressed.has('r') && took(state) === 'mask' && player.worn && player.area === 'planet') sfx('deny', 60);
       this.open = false;
       return false;
     }
     if (!this.open) {
       if (!pressed.has('r')) return false;
-      const first = this.kind === 'wings' ? state.good?.calls[0]?.planet : null;
-      Object.assign(this, { open: true, close: false, pick: Math.max(0, PLANETS.indexOf(first ?? state.landed)) });
+      Object.assign(this, { open: true, close: false, pick: Math.max(0, PLANETS.indexOf(state.landed)) });
       sfx('open', 70);
       return true;
     }
@@ -106,19 +101,14 @@ export class Overlook {
     const hit = PLANETS.findIndex((_, i) => clicks.some(c => inRect(c, cell(i))));
     if (hit >= 0) this.pick = hit;
     if (hit >= 0 || pressed.has('e') || pressed.has('enter')) {
-      if (this.kind !== 'wings') { this.close = true; sfx('glint', 60); }
-      else if (state.good?.calls.some(c => c.planet === PLANETS[this.pick])) { // down to them
-        commands.push({ type: 'answer', planet: PLANETS[this.pick] });
-        this.open = false;
-        sfx('glint', 90);
-      } else sfx('deny', 50); // nobody there is calling
+      this.close = true;
+      sfx('glint', 60);
     }
     return true;
   }
 
   draw(g, state) {
     if (!this.open) return;
-    if (this.kind === 'wings') return this.drawCalls(g, state);
     box(g, [14, 6, 26], 0, 0, W, H);
     for (let i = 0; i < 90; i++) box(g, [90, 70, 130], (i * 211) % W, (i * 137 + 29) % H, 2, 2); // far lights
     if (this.close) return this.drawClose(g, state, PLANETS[this.pick]);
@@ -149,41 +139,6 @@ export class Overlook {
     });
     const keys = 'ARROWS: LOOK ABOUT    E: LOOK CLOSER    R: LET GO';
     g.text(keys, W / 2 - textWidth(keys) / 2, H - 13, 1, rgb(196, 180, 220));
-  }
-
-  /** The good god's view: every world in a morning light, and the three who are calling. */
-  drawCalls(g, state) {
-    const clock = this.clock, calls = state.good?.calls ?? [];
-    box(g, [40, 62, 110], 0, 0, W, H);
-    for (let i = 0; i < 9; i++) { // light coming down from above
-      for (let y = 0; y < H; y += 8) box(g, [255, 236, 170, 16], i * 120 - 40 + y * 0.35 + Math.sin(clock * 0.02 + i) * 8, y, 34, 8);
-    }
-    g.shadowed('WHO IS CALLING?', W / 2 - textWidth('WHO IS CALLING?', 3) / 2, 22, 3, rgb(255, 246, 150));
-    const count = `ANSWERED: ${state.good?.answered ?? 0}`;
-    g.text(count, W / 2 - textWidth(count) / 2, 54, 1, '#fff');
-    PLANETS.forEach((name, i) => {
-      const r = cell(i), on = i === this.pick, call = calls.find(c => c.planet === name), mid = r.x + r.w / 2;
-      const pulse = Math.floor(clock / 14) % 2;
-      if (on) box(g, [255, 255, 255], r.x - 3, r.y - 3, r.w + 6, r.h + 6);
-      else if (call) box(g, pulse ? [255, 246, 40] : [255, 212, 0], r.x - 2, r.y - 2, r.w + 4, r.h + 4);
-      box(g, call ? [96, 112, 170] : [52, 72, 120], r.x, r.y, r.w, r.h);
-      planetPicture(g, name, mid - 32, r.y + 12, 64);
-      const title = name.toUpperCase();
-      g.shadowed(title, mid - textWidth(title) / 2, r.y + 82, 1, rgb(...(CARDS[name]?.ink ?? [255, 255, 255])));
-      if (name === state.landed) g.text('YOU ARE HERE', mid - textWidth('YOU ARE HERE') / 2, r.y + r.h - 12, 1, rgb(255, 246, 150));
-      if (!call) return;
-      const hop = pulse * 3;
-      box(g, [30, 20, 10], r.x + r.w - 20, r.y + 4 - hop, 13, 27); box(g, [255, 246, 40], r.x + r.w - 17, r.y + 7 - hop, 7, 13); box(g, [255, 246, 40], r.x + r.w - 17, r.y + 23 - hop, 7, 5);
-      const lines = [''];
-      for (const word of PLEAS[call.plea][0].split(' ')) {
-        const last = lines.length - 1, joined = lines[last] ? `${lines[last]} ${word}` : word;
-        if (textWidth(joined) > r.w - 10 && lines[last]) lines.push(word);
-        else lines[last] = joined;
-      }
-      lines.forEach((line, k) => g.text(line, mid - textWidth(line) / 2, r.y + 100 + k * 11, 1, '#fff'));
-    });
-    const keys = 'ARROWS: LOOK ABOUT    E: GO TO THEM    R: LET GO';
-    g.text(keys, W / 2 - textWidth(keys) / 2, H - 13, 1, '#fff');
   }
 
   drawClose(g, state, name) {

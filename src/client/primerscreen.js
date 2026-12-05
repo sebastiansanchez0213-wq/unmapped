@@ -3,7 +3,7 @@
 
 import { drawGeared } from './worngear.js';
 import { Overlook } from './overlook.js';
-import { bloomStanding, lifeStanding, callerStanding, callArrow } from './goodart.js';
+import { bloomStanding, lifeStanding } from './goodart.js';
 import { drawTells, drawMiniTells } from './tells.js';
 import { Strings } from './strings.js';
 import { took } from '../sim/worn.js';
@@ -360,7 +360,7 @@ export class PrimerScreen {
     // the rocket and Pip are things like any other to the strings
     things.push({ id: 'rocket', y: place.console.y, draw: () => this.drawRocket(g, place.console.x - cx, place.console.y - cy) });
     if (primer && !p.pipGone) things.push({ id: 'pip', y: p.tutor.y - 6, draw: () => this.drawPip(g, p, cx, cy, clock) });
-    standing = standing.concat(this.strings.arrange(ctx, state, things, cx, cy), lifeStanding(g, state, cx, cy), callerStanding(g, state, cx, cy)); // moved ones where they were put
+    standing = standing.concat(this.strings.arrange(ctx, state, things, cx, cy), lifeStanding(g, state, cx, cy)); // moved ones where they were put
     standing.sort((a, b) => a.y - b.y).forEach(s => s.draw());
     wildArrow(ctx, state, cx, cy);
     if (primer) apart('sparkbot', () => this.drawBot(g, p, cx, cy, clock));
@@ -400,7 +400,7 @@ export class PrimerScreen {
     }
 
     if (took(state) && player.area === 'planet') {
-      const mine = took(state) === 'mask' ? `Q: MASK AND HAT ${player.worn ? 'ON' : 'OFF'}${player.worn ? (this.strings.out ? '    G: TENTACLES ON  (CLICK LEFT OR RIGHT: THAT STRING CATCHES / SETS DOWN. CLICK YOURSELF: SWING)    R: HIS VIEW' : '    G: TENTACLES    R: HIS VIEW') : ''}` : `Q: WINGS ${player.worn ? 'ON    R: WHO IS CALLING' : 'OFF'}`;
+      const mine = took(state) === 'mask' ? `Q: MASK AND HAT ${player.worn ? 'ON' : 'OFF'}${player.worn ? (this.strings.out ? '    G: TENTACLES ON  (CLICK LEFT OR RIGHT: THAT STRING CATCHES / SETS DOWN. CLICK YOURSELF: SWING)    R: HIS VIEW' : '    G: TENTACLES    R: HIS VIEW') : ''}` : `Q: WINGS ${player.worn ? 'ON' : 'OFF'}`;
       g.shadowed(mine, 14, H - 22, 1, '#ffe08a');
     }
     for (const b of this.bits) { g.color(...b.color, Math.min(255, b.life * 8)); g.fill(Math.round(b.x - cx), Math.round(b.y - cy), 3, 3); }
@@ -409,7 +409,6 @@ export class PrimerScreen {
       g.shadowed(w.text, w.x - cx - textWidth(w.text) / 2, w.y - cy, 1, rgb(...w.color, alpha));
     }
     if (!this.inventory.panel) this.drawArrow(g, state, player, cx, cy);
-    if (!this.inventory.panel) callArrow(g, state, player, cx, cy);
     ctx.restore();
     this.drawBanner(g, state);
     if (!this.inventory.panel && this.talk.length === 0) art?.hud?.(g, state.worlds[state.landed]);

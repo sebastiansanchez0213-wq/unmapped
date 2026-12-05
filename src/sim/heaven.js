@@ -26,10 +26,11 @@ const MEMORIES = {
   Tempus: 'A world where time could be caught, and let go again.', Null: 'What you found where there was nothing.',
   Corridor: 'The same hall again. Not any more.', Mire: 'Dark mud, and a light worth following.', Midden: 'Mountains of what others threw away.',
   Derma: 'One even skin, and every odd thing on it.', Lethe: 'You forgot nothing that mattered.',
+  Loom: 'Somebody was weaving too.', Murmur: 'The bell, and the long quiet before it.',
 };
 
 export const WORLD_NAMES = Object.keys(MEMORIES); // every planet but this one
-export const STARS = WORLD_NAMES.map((name, i) => beside(-800 + (i % 9) * 200 + (i >= 9 ? 100 : 0), i >= 9 ? 920 : 700));
+export const STARS = WORLD_NAMES.map((name, i) => beside(-900 + (i % 10) * 200 + (i >= 10 ? 100 : 0), i >= 10 ? 920 : 700));
 
 const fresh = () => ({ feathers: [], stars: [], greeted: [], pip: false, song: null, sung: false });
 export const sky = ws => (ws.sky ??= fresh());

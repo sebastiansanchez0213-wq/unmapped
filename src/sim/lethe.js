@@ -16,7 +16,6 @@ export const CANDLE = [{ x: 8600, y: 7400 }, { x: 15800, y: 7800 }, { x: 12200, 
 export const SHRINE = { x: 12000, y: 6400 };
 export const HOLD_FOR = 1800, CANDLE_TICKS = 90, SELF_TICKS = 240;
 export const NAMES = ['ODA', 'FENWICK', 'MARIS'];
-export const CLEAR = 150, DARK = 240, GLOW_CLEAR = 260, GLOW_DARK = 340;
 const KEEP = 400; // how many forgettings are remembered
 
 export const TERRAIN = ['RED VELVET', 'THE BONE FIELDS', 'SPILT INK', "A GRANDMOTHER'S RUG", 'FLOORBOARDS', 'UNSENT LETTERS', 'KITCHEN TILES', 'ASHES', 'PRESSED PETALS', 'STILL WATER'];
@@ -94,14 +93,10 @@ function remember(table, k, value) {
   if (keys.length > KEEP) delete table[keys[0]];
 }
 
-const gap = (x0, y0, x1, y1, p) => Math.hypot(Math.max(0, x0 - p.x, p.x - x1), Math.max(0, y0 - p.y, p.y - y1));
-
-/** Can anyone see any of this box: on their screen, and not wholly in the fog? */
+/** Can anyone see any of this box: is it on their screen? (There is no dark: whatever is on it, you see.) */
 function shows(ws, out, x0, y0, x1, y1) {
-  return out.some(p => x1 > p.x - 480 && x0 < p.x + 480 && y1 > p.y - 320 && y0 < p.y + 320
-    && (gap(x0, y0, x1, y1, p) < DARK + 20 || CANDLE.some((c, i) => ws.candle[i] && gap(x0, y0, x1, y1, c) < GLOW_DARK + 20)));
+  return out.some(p => x1 > p.x - 500 && x0 < p.x + 500 && y1 > p.y - 340 && y0 < p.y + 340);
 }
-
 // what was in sight last time, on the machine that runs the game
 const watched = new WeakMap();
 
@@ -200,7 +195,7 @@ export const lethe = {
   solid: (ws, x, y) => x < 40 || y < 40 || x > MW - 40 || y > MH - 40 || Math.abs(x - SHRINE.x) < 80 && y > SHRINE.y - 40 && y < SHRINE.y,
 
   arrive(state, ws, player) {
-    tell(player, 'LETHE: you step out onto red velvet. There was something you meant to do.', 'The fog takes whatever you are not looking at, even the ground, unless a candle is watching. Light the candles.');
+    tell(player, 'LETHE: you step out onto red velvet. There was something you meant to do.', 'Whatever you are not looking at is forgotten, even the ground, unless a candle is watching. Light the candles.');
   },
 
   /** Walking the new ground: its name, the rooms you almost know, and the scraps lying about. */
