@@ -1,5 +1,5 @@
 // The alien who comes with you, drawn in the place a crew member would be: (cx, cy) is the middle of a 60 px box.
-// The Lusk and the Lacunari are the game's own pictures; Wisp and Ember are square pixels of their own.
+// The Lusk and the Lacunari are the game's own pictures; Wisp, Ember and BOLT the robot are square pixels of their own.
 
 import { frame } from './gameart.js';
 import { sprite } from './planetdraw.js';
@@ -19,6 +19,13 @@ const EMBER = [
   ['g....g.....g..', '.g..g.....g...', '...aaaaaaaa...', '..abccccbbba..', '.abccbbbbbbba.', '.abeebbbbeeba.', 'gabfebbbbefbag', '.abbbbhhbbbba.', '.abbbhhhhbbba.', 'gabbbbhhbbbdag', '..addbbbbdda..', '...aaaaaaaa...', '...g.g...g.g..', '..g..g....g.g.'],
 ];
 
+// a outline, b body, c light, d shade, e screen, f eye, g lamp
+const BOLT_PAL = ['#14121c', '#8a96ac', '#cdd8ea', '#525c74', '#101a28', '#6ef0ff', '#ffcf4a'];
+const BOLT = [
+  ['......gg......', '......aa......', '...aaaaaaaa...', '..accccccbba..', '..aeeeeeeeea..', '..aefeeeefea..', '..aeeeeeeeea..', '...aaaaaaaa...', '.aaabbbbbbaaa.', '.abacbggbdaba.', '.abacbbbbdaba.', '.a.abddddba.a.', '....aaaaaa....', '....ab..ba....', '...aaa..aaa...'],
+  ['......gg......', '......aa......', '...aaaaaaaa...', '..accccccbba..', '..aeeeeeeeea..', '..aefeeeefea..', '..aeeeeeeeea..', '...aaaaaaaa...', '.aaabbbbbbaaa.', '.abacbggbdaba.', '.abacbbbbdaba.', '.a.abddddba.a.', '....aaaaaa....', '...ab....ba...', '..aaa....aaa..'],
+];
+
 export function drawHelper(ctx, kind, cx, cy, face = 'down', moving = false, clock = 0) {
   const foot = Math.round(cy + 27), x = Math.round(cx), was = ctx.imageSmoothingEnabled;
   ctx.imageSmoothingEnabled = false;
@@ -27,6 +34,8 @@ export function drawHelper(ctx, kind, cx, cy, face = 'down', moving = false, clo
     const image = frame(`osseon/lacuraniwalk${way}`, 1);
     const bob = moving ? Math.trunc(clock / 8) % 2 * 3 : 0;
     if (image) ctx.drawImage(image, x - 33, foot - 62 - bob, 66, 66);
+  } else if (kind === 'bolt') {
+    sprite({ ctx }, BOLT[moving ? Math.trunc(clock / 7) % 2 : 0], BOLT_PAL, x, foot, 3, face === 'left');
   } else if (kind === 'hushed' || kind === 'corona') {
     const art = kind === 'hushed' ? WISP : EMBER, pal = kind === 'hushed' ? WISP_PAL : EMBER_PAL;
     const k = Math.trunc(clock / (moving ? 9 : 24)) % 2;

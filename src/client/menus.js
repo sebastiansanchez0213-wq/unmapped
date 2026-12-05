@@ -1,7 +1,7 @@
 // The SAVE AND LOAD menu (SaveGame.Menu) and the SETTINGS panel (Settings.Panel), over whatever is on screen.
 
 import { VIEW_W, VIEW_H } from '../sim/space.js';
-import { helperOf, tamedBy, withYou } from '../sim/helpers.js';
+import { helperOf, tamedBy } from '../sim/helpers.js';
 import { drawText, textWidth } from './pixeltext.js';
 import { sfx, refreshVolume, bossSong } from './audio.js';
 import { ownSong } from './bossmusic.js';
@@ -55,14 +55,14 @@ function rows(game) {
   set('AUTOSAVE', ...onOff('autosave'));
   set('SKIP TUTORIAL', ...onOff('skipTutorial'));
   if (state && tamedBy(state).length) { // only those you have tamed can be chosen
-    set('HELPER', () => (withYou(state) ? helperOf(state).name : 'NOBODY'), d => {
+    set('HELPER', () => helperOf(state).name, d => {
       const ids = [...tamedBy(state), 'none'], at = Math.max(0, ids.indexOf(state.companion ?? 'none'));
       state.companion = ids[turn(at, ids.length, d)];
       if (state.companion !== 'none' && !prefs.botMode) prefs.botMode = 2;
     });
   }
   set('HELPER MODE', () => MODE_SHORT[prefs.botMode], d => { prefs.botMode = turn(prefs.botMode, MODE_SHORT.length, d); });
-  if (prefs.botMode >= 3) set('HELPER SPEED', () => AUTO_NAME[prefs.botSpeed], d => { prefs.botSpeed = turn(prefs.botSpeed - 1, AUTO_NAME.length - 1, d) + 1; });
+  if (prefs.botMode === 4) set('SPECTATE SPEED', () => AUTO_NAME[prefs.botSpeed], d => { prefs.botSpeed = turn(prefs.botSpeed - 1, AUTO_NAME.length - 1, d) + 1; });
   head('SOUND AND PICTURE');
   set('MUSIC', ...onOff('music'));
   set('SCORE', () => (prefs.classic ? 'CLASSIC' : 'NEW'), () => { prefs.classic = !prefs.classic; }); // the new music, or the old recordings

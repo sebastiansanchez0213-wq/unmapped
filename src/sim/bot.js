@@ -1,4 +1,4 @@
-// The crewmate (single player): the alien you took along (helpers.js). It is a second player run by the simulation.
+// The crewmate (single player): the alien you took along, or BOLT the robot (helpers.js). It is a second player run by the simulation.
 // Aboard it fights fires, seals breaches, mends shorts, does a duty or two, harvests, and opens its own doors;
 // with nothing to do it keeps you company. Outside it walks with you, only for company: its area is 'ashore',
 // which no planet counts, so it can neither be hurt nor hold up a lift-off.
@@ -61,6 +61,7 @@ const ASKED = {
 
 /** The thing to do now, going by what it has been told. */
 function job(state, bot, me) {
+  if (state.auto) return null; // SPECTATOR is playing: the work is all yours to watch
   const mode = bot.order?.mode ?? 'auto';
   if (ASKED[mode]) { // do what was asked until there is no more of it
     const [find, none] = ASKED[mode], task = find(state, bot, me);

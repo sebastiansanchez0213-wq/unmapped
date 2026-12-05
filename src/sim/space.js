@@ -50,7 +50,7 @@ export function addPlayer(state, id, outfit) {
   else startOnBridge(state, state.players[id]);
 }
 
-/** The alien you took along comes aboard or leaves (single player). */
+/** Your helper (the alien you took along, or BOLT) comes aboard or leaves (single player). */
 export function setBot(state, on) {
   if (state.school) return;
   const bot = state.players[BOT_ID], who = helperOf(state);
@@ -289,8 +289,6 @@ function applyCommand(state, c, events) {
   }
   if (player.id === HOST_ID && hoverCommand(state, player, c)) return;
   if (arkCommand(state, player, c)) return;
-  // in HEAVY LIFTING, walking off yourself takes the planet back
-  if (state.auto?.planetOnly && !c.auto && c.type === 'keys' && (c.x || c.y) && player.id === HOST_ID) setAutoplay(state, 0);
   if (state.auto && !c.auto && c.type === 'keys' && player.id === HOST_ID) return; // BOLT has the keys
   if (player.area === 'planet') {
     primerCommand(state, player, c);

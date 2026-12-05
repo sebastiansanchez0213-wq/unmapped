@@ -21,7 +21,6 @@ import { SideMenu } from './client/sidemenu.js';
 import { loadOutfitArt } from './client/outfitart.js';
 import { BOT_ID } from './sim/bot.js';
 import { HelperPanel } from './client/helperpanel.js';
-import { withYou } from './sim/helpers.js';
 import { skipTutorial } from './sim/primer.js';
 import { setMode, COWORKER, AUTO_SPEED } from './sim/autoplay.js';
 import { LobbyPanel } from './client/lobbypanel.js';
@@ -278,7 +277,7 @@ async function start() {
         owed -= TICK_MS;
         continue;
       }
-      if (session === solo) setBot(solo.state, prefs.botMode > 0 && withYou(solo.state));
+      if (session === solo) setBot(solo.state, prefs.botMode > 0);
       else if (session.state) delete session.state.justTamed; // (lobbies have each other)
       if (prefs.skipTutorial && (session === solo || lobby?.isHost) && session.state) skipTutorial(session.state);
       if (!lobby && session.state) session.state.players[session.me].name = myName;

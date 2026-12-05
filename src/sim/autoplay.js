@@ -3,7 +3,8 @@
 //   COWORKER       shares the work: emergencies, duties when they pile up, ripe crops
 //   HEAVY LIFTING  does most of it: every duty, and the notepad of each planet you step out onto
 //   SPECTATOR      plays the whole game while you watch
-// In auto play BOLT works your astronaut, using the same keys and commands you have. It flies to each planet in level order (the nearest first), lands, walks out, does what the
+// The first three are your helper in a body of its own (bot.js, work.js): it never works yours. Only SPECTATOR does.
+// In auto play (SPECTATOR) the game works your astronaut, using the same keys and commands you have. It flies to each planet in level order (the nearest first), lands, walks out, does what the
 // notepad asks, comes back and lifts off. The level is how fast time runs. A planet it has not been taught yet
 // it flies to and marks done, and says so. `state.auto` is plain data; the running script is kept beside it and
 // starts again from what is already done.
@@ -15,7 +16,7 @@ import { deckLayout } from './deck.js';
 import { canLand } from './space.js';
 import { waypoint, drift } from './bot.js';
 import { makeHands } from './play/hands.js';
-import { helperOf, withYou } from './helpers.js';
+import { helperOf } from './helpers.js';
 import { PLAYS } from './play/index.js';
 
 export const AUTO_NAME = ['OFF', 'CHILL', 'STEADY', 'FAST', 'TURBO'];
@@ -27,7 +28,7 @@ const SAYS = [null, 'I AM AT YOUR SIDE. EMERGENCIES, AND WHATEVER YOU ASK.', 'WE
 export const AUTO_SPEED = [1, 1, 3, 8, 24];
 
 function say(state, text) {
-  state.chat.push({ n: ++state.chatCount, id: 9, name: withYou(state) ? helperOf(state).name : 'AUTO PLAY', text, tick: state.tick });
+  state.chat.push({ n: ++state.chatCount, id: 9, name: state.players[9] && !state.auto ? helperOf(state).name : 'AUTO PLAY', text, tick: state.tick });
   if (state.chat.length > 20) state.chat.shift();
 }
 
@@ -40,7 +41,6 @@ export function setMode(state, mode, speed = state.botSpeed ?? 2) {
   state.botMode = mode;
   state.botSpeed = speed;
   if (changed) {
-    state.heavySkip = null;
     if (state.auto && !(mode === SPECTATOR)) setAutoplay(state, 0);
     if (mode) say(state, `${MODES[mode]} MODE. ${SAYS[mode]}`);
   }
@@ -55,8 +55,7 @@ export function setAutoplay(state, level) {
   const a = state.auto;
   if (!(level >= 1 && level < AUTO_NAME.length)) {
     if (!a) return;
-    if (state.auto.planetOnly) state.heavySkip = state.landed; // not again until the next landing
-    else if (state.botMode === SPECTATOR) state.botMode = COWORKER;
+    if (state.botMode === SPECTATOR) state.botMode = COWORKER;
     state.auto = null;
     running.delete(state);
     const me = state.players[1];
@@ -218,45 +217,19 @@ function* wholeGame(h) {
   }
 }
 
-/** HEAVY LIFTING, on a planet: the notepad only. You fly, and you walk home. */
-function* thisPlanet(h) {
-  const { state } = h, name = state.landed;
-  yield* h.wait(20);
-  yield* PLAYS[name](h);
-  say(state, mayLeave(state) ? `${name.toUpperCase()}: NOTEPAD DONE. HEAD HOME WHEN YOU LIKE.` : `I AM STUCK ON ${name.toUpperCase()}.`);
-  state.heavySkip = name;
-}
-
-/** Does HEAVY LIFTING have a planet to take on? */
-function heavyLifting(state) {
-  if (!state.landed) state.heavySkip = null;
-  if (state.players[9]) return; // your alien does the heavy lifting itself (work.js)
-  if (state.botMode !== HEAVY || state.auto || !state.landed || state.heavySkip === state.landed) return;
-  if (state.players[1]?.area !== 'planet' || mayLeave(state)) return;
-  if (!PLAYS[state.landed]) {
-    state.heavySkip = state.landed;
-    return say(state, `I CANNOT PLAY ${state.landed.toUpperCase()} YET. THIS ONE IS YOURS.`);
-  }
-  state.auto = { level: state.botSpeed ?? 2, planet: state.landed, planetOnly: true };
-  say(state, 'I WILL DO THE NOTEPAD. MOVE OR SAY STOP TO TAKE OVER.');
-}
-
 /** Once a tick, after your own keys: `send` takes your player's commands, `helm` flies. */
 export function tickAutoplay(state, send, helm) {
-  heavyLifting(state);
   if (!state.auto || !state.players[1]) return;
   let script = running.get(state);
   if (!script) {
     const h = makeHands(state, send);
     h.helm = helm;
     h.say = text => say(state, text);
-    running.set(state, script = state.auto.planetOnly ? thisPlanet(h) : wholeGame(h));
+    running.set(state, script = wholeGame(h));
   }
   if (script.next().done) {
-    if (!state.auto.planetOnly) {
-      if (!left(state).length) say(state, 'THE WHOLE GAME IS COMPLETE.');
-      if (state.botMode === SPECTATOR) state.botMode = COWORKER;
-    }
+    if (!left(state).length) say(state, 'THE WHOLE GAME IS COMPLETE.');
+    if (state.botMode === SPECTATOR) state.botMode = COWORKER;
     state.auto = null;
     running.delete(state);
   }
