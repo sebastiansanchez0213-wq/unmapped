@@ -1,0 +1,302 @@
+// CAPTAIN INKBEARD (web only): the pirate squid of Osseon's acid sea. Fishing can bring up the Tide Conch; find the black
+// cave out on the sea, blow it inside and the captain rises. His attacks are what a squid captain would do:
+//   ARMS      an arm rears out of the water and slams down along a line. Step off the line.
+//   CANNON    the guns of his wreck lob shot at you. Get out from under the rings.
+//   SWEEP     from the middle he drags one long arm (later two) right round. Run ahead of it, or get past its reach.
+//   INK       he spits pools of ink that stay. In one you are slowed and cannot see.
+//   WHIRLPOOL the water drags you in toward his claw, past turning wreckage. Row out and thread it.
+//   RAM       he marks a lane and comes down it.
+// After each round he floats, spent, and can be struck (E). Four strikes end it and the Tide Orb he swallowed bobs up.
+// Plain JSON in ws.tide and ws.drop. No drawing, no input.
+
+import { nextRandom } from './rng.js';
+import { gain, spend } from './bag.js';
+import { mouthward, washed, INNER } from './seacave.js';
+
+export const ARENA = 520, RISE = 150, SURFACE = 750, DEATH = 180, HITS = 3;
+/** How worked up he is, 0 to 3: it quickens his attacks. */
+export const anger = hits => [0, 1, 2][Math.min(2, hits)];
+/** What takes each of his three lives, in order, when he floats spent. */
+export const TASKS = ['rope', 'keg', 'gun'];
+export const ROPE_NEAR = 80, ROPE_FAR = 340, KEG_GRAB = 80, KEG_HIT = 140, GUN_REACH = 120, FUSE = 110;
+const TOLD = {
+  rope: 'HE FLOATS, SPENT. RIDE ONE WHOLE CIRCLE ROUND HIM TO ROPE HIS ARMS',
+  keg: 'HE FLOATS, SPENT. TAKE THE POWDER KEG (E) AND TOW IT INTO HIM',
+  gun: 'HE FLOATS, SPENT. GET TO HIS OWN CANNON AND HOLD E TO FIRE IT',
+};
+export const ARM_LEN = 360, ARM_HALF = 34, ARM_LIE = 26, BALL_R = 66, BALL_BOOM = 22, SWEEP_WARN = 80, SWEEP_HALF = 28;
+export const INK_FLY = 46, INK_R = 84, INK_LIFE = 720, JAWS = 130, JUNK_R = 32, LUNGE_WARN = 58, LUNGE_LIVE = 34, LUNGE_HALF = 80;
+/** How long an arm or a shot takes to arrive, and how far the sweep reaches, with `hits` strikes taken. */
+export const armWarn = hits => 60 - anger(hits) * 5;
+export const ballTime = hits => 72 - anger(hits) * 6;
+export const sweepReach = hits => 320 + anger(hits) * 30;
+
+const say = (player, text) => { player.notice = text; player.noticeId++; };
+const tell = (player, ...lines) => { player.talk = { n: (player.talk?.n ?? 0) + 1, lines }; };
+const tenth = v => Math.round(v * 10) / 10;
+const thousandth = v => Math.round(v * 1000) / 1000;
+
+/** It answers inside the sea cave (sim/seacave.js), so the fight is round the middle of the cave. */
+export function summon(ws, player, out, cave) {
+  const { x: cx, y: cy } = cave;
+  ws.tide = {
+    state: 'rise', t: 0, cx, cy, x: cx, y: cy - 260, out: washed(cave), gun: mouthward(cave, -(INNER - 70)),
+    hits: 0, queue: [], arms: [], balls: [], pools: [], junk: [], lane: null, sweep: null,
+  };
+  for (const p of out) say(p, 'YOU SOUND THE TIDE CONCH. SOMETHING YELLS "AHOY" FROM VERY DEEP DOWN...');
+}
+
+/** Can the powder keg be taken in tow from where this player is? (E.) */
+export const kegInReach = (ws, player) => {
+  const k = ws.tide?.state === 'surface' && ws.tide.keg;
+  return !!k && k.by === null && Math.hypot(player.x - k.x, player.y - k.y) < KEG_GRAB;
+};
+export function tow(ws, player) {
+  ws.tide.keg.by = player.id;
+  say(player, 'IN TOW. BRING IT TO HIM');
+}
+/** Standing in one of the ink pools. */
+export const inked = (f, p) => !!f && (f.pools ?? []).some(([x, y, age]) => age >= INK_FLY && Math.hypot(p.x - x, p.y - y) < INK_R);
+
+/** One of his lives goes. */
+function strike(ws, player) {
+  const f = ws.tide;
+  f.hits++;
+  player.zapped = (player.zapped ?? 0) + 1;
+  const done = TASKS[f.hits - 1];
+  Object.assign(f, { t: 0, state: f.hits >= HITS ? 'death' : 'dive', arms: [], balls: [], pools: [], junk: [], lane: null, sweep: null, task: null, keg: null, wound: null, fuse: 0, fired: done === 'gun' });
+  const how = done === 'rope' ? 'THE ROPE BITES TIGHT' : done === 'keg' ? 'THE KEG GOES UP' : 'HIS OWN SHOT TAKES HIM';
+  say(player, f.hits >= HITS ? `${how}. THAT WAS HIS LAST!` : `${how} (${f.hits}/${HITS}). HE DIVES`);
+}
+
+const go = (f, state) => Object.assign(f, { state, t: 0, arms: [], junk: [], lane: null, sweep: null });
+
+/** The attacks of one round, in order. Shot already in the air and ink on the water carry on into the next. */
+const ROUNDS = [
+  ['slam', 'cannon', 'sweep', 'ink'],
+  ['lunge', 'ink', 'whirl', 'slam', 'cannon'],
+  ['whirl', 'sweep', 'lunge', 'slam', 'cannon'],
+];
+const next = f => go(f, f.queue.shift() ?? 'surface');
+/** Swim toward (x, y), easing off as he arrives. He never jumps from one spot to another. */
+function swim(f, x, y, speed) {
+  const dx = x - f.x, dy = y - f.y, d = Math.hypot(dx, dy);
+  if (d < 0.5) return;
+  const v = Math.min(speed, d * 0.09 + 0.4);
+  f.x = tenth(f.x + dx / d * v);
+  f.y = tenth(f.y + dy / d * v);
+}
+/** Where he likes to be while he throws things: to the north, drifting across to stay opposite you. */
+function stalk(f, target) {
+  const across = target ? Math.max(-250, Math.min(250, (target.x - f.cx) * 0.8)) : 0;
+  swim(f, f.cx + across + Math.sin(f.t * 0.031) * 50, f.cy - 260 + Math.sin(f.t * 0.047) * 26, 4.5);
+}
+const begin = f => { f.queue = [...ROUNDS[Math.min(f.hits, ROUNDS.length - 1)]]; next(f); };
+
+export function tickTide(state, ws, out) {
+  const f = ws.tide;
+  if (!f) return;
+  const inside = out.filter(p => Math.hypot(p.x - f.cx, p.y - f.cy) <= ARENA + 60);
+  if (!inside.length && f.state !== 'death') { ws.tide = null; return; }
+  const random = () => nextRandom(state);
+  const target = inside.length ? inside[Math.floor(random() * inside.length)] : null;
+  const kill = (test, how) => {
+    for (const p of inside) {
+      if (p.hover?.on || p.frozen > 0 || !test(p)) continue;
+      Object.assign(p, { x: f.out[0], y: f.out[1], frozen: 60 }); // washed out of the cave's mouth
+      p.zapped = (p.zapped ?? 0) + 1;
+      say(p, `${how}. SOUND THE CONCH TO TRY AGAIN`);
+    }
+  };
+  const within = (x, y, r = ARENA - 40) => {
+    const d = Math.hypot(x - f.cx, y - f.cy);
+    return d <= r ? [Math.round(x), Math.round(y)] : [Math.round(f.cx + (x - f.cx) / d * r), Math.round(f.cy + (y - f.cy) / d * r)];
+  };
+  const shoot = (x, y) => f.balls.push([...within(x, y), 0, ballTime(f.hits)]);
+  const hits = anger(f.hits);
+  f.t++;
+  const wasX = f.x;
+
+  // shot in the air: [x, y, age, how long it flies]
+  for (const b of f.balls) b[2]++;
+  for (const [x, y, age, flight] of f.balls) {
+    if (age >= flight && age < flight + 6) kill(p => Math.hypot(p.x - x, p.y - y) < BALL_R - 6, 'A CANNONBALL FOUND YOU');
+  }
+  f.balls = f.balls.filter(b => b[2] < b[3] + BALL_BOOM);
+  // ink: [x, y, age]
+  for (const p of f.pools) p[2]++;
+  f.pools = f.pools.filter(p => p[2] < INK_LIFE);
+
+  if (f.state === 'rise') {
+    if (f.t === 1) { f.x = f.cx; f.y = f.cy - 260; }
+    if (f.t >= RISE) begin(f);
+  } else if (f.state === 'slam') { // arms: [x, y of the shoulder, which way it falls, age]
+    stalk(f, target);
+    const every = 32 - hits * 4, count = 5 + hits;
+    if (f.t >= 20 && (f.t - 20) % every === 0 && (f.t - 20) / every < count && target) {
+      const a = random() * Math.PI * 2, back = 150 + random() * 90;
+      f.arms.push([Math.round(target.x - Math.cos(a) * back), Math.round(target.y - Math.sin(a) * back), thousandth(a), 0]);
+    }
+    for (const arm of f.arms) arm[3]++;
+    const warn = armWarn(hits);
+    for (const [x, y, a, age] of f.arms) {
+      if (age < warn || age >= warn + 8) continue;
+      const ux = Math.cos(a), uy = Math.sin(a);
+      kill(p => {
+        const along = (p.x - x) * ux + (p.y - y) * uy;
+        return along > -20 && along < ARM_LEN && Math.abs((p.x - x) * -uy + (p.y - y) * ux) < ARM_HALF;
+      }, 'ONE OF HIS ARMS CAME DOWN ON YOU');
+    }
+    f.arms = f.arms.filter(arm => arm[3] < warn + ARM_LIE);
+    if (f.t > 20 + every * count && !f.arms.length) next(f);
+  } else if (f.state === 'cannon') { // volleys from the wreck: one at you, the rest to box you in
+    stalk(f, target);
+    const every = 40 - hits * 4, volleys = 5 + (hits > 1 ? 1 : 0);
+    if (f.t >= 20 && (f.t - 20) % every === 0 && (f.t - 20) / every < volleys && target) {
+      shoot(target.x, target.y);
+      const from = random() * Math.PI * 2, more = 2 + hits;
+      for (let k = 0; k < more; k++) {
+        const a = from + k * Math.PI * 2 / more, r = 140 + random() * 90;
+        shoot(target.x + Math.cos(a) * r, target.y + Math.sin(a) * r);
+      }
+    }
+    if (f.t > 20 + every * volleys + ballTime(hits)) next(f);
+  } else if (f.state === 'sweep') { // sweep: [angle now, which way round, how far it has turned]
+    swim(f, f.cx, f.cy, 10);
+    if (f.t === 1) {
+      const to = target ? Math.atan2(target.y - f.cy, target.x - f.cx) : 0, way = random() < 0.5 ? -1 : 1;
+      f.sweep = [thousandth(to - way * 1.4), way, 0]; // it starts just behind you
+    }
+    const s = f.sweep, reach = sweepReach(hits);
+    if (f.t > SWEEP_WARN) {
+      const turn = 0.015 + hits * 0.0022;
+      s[0] = thousandth(s[0] + s[1] * turn);
+      s[2] = thousandth(s[2] + turn);
+      const arms = hits >= 3 ? 2 : 1;
+      for (let k = 0; k < arms; k++) {
+        const a = s[0] + k * Math.PI, ux = Math.cos(a), uy = Math.sin(a);
+        kill(p => {
+          const along = (p.x - f.cx) * ux + (p.y - f.cy) * uy;
+          return along > 0 && along < reach && Math.abs((p.x - f.cx) * -uy + (p.y - f.cy) * ux) < SWEEP_HALF;
+        }, 'THE SWEEPING ARM CAUGHT YOU');
+      }
+    }
+    if (hits >= 2 && f.t > SWEEP_WARN && f.t % 70 === 0 && target) shoot(target.x, target.y);
+    if (s[2] >= Math.PI * (hits >= 3 ? 1.7 : 2.4)) next(f);
+  } else if (f.state === 'ink') {
+    stalk(f, target);
+    const count = 5 + hits * 2;
+    if (f.t >= 30 && (f.t - 30) % 18 === 0 && (f.t - 30) / 18 < count && target) {
+      const a = random() * Math.PI * 2, r = (f.t - 30) % 54 === 0 ? 0 : 90 + random() * 150;
+      f.pools.push([...within(target.x + Math.cos(a) * r, target.y + Math.sin(a) * r), 0]);
+    }
+    if (f.t > 30 + count * 18 + INK_FLY) next(f);
+  } else if (f.state === 'whirl') { // junk: [how far out, angle, turning speed, kind]
+    swim(f, f.cx, f.cy, 10);
+    if (f.t === 1) {
+      f.junk = Array.from({ length: 7 + hits * 2 }, (_, k) => {
+        const r = 190 + (k % 4) * 78;
+        return [r, thousandth(k * 2.399 + random()), thousandth((k % 2 ? -1 : 1) * (2.4 + hits * 0.3) / r), k % 3];
+      });
+    }
+    for (const j of f.junk) j[1] = thousandth(j[1] + j[2]);
+    if (f.t > 50) {
+      const drag = 1.7 + hits * 0.3;
+      for (const p of inside) {
+        if (p.hover?.on || p.frozen > 0) continue;
+        const dx = f.cx - p.x, dy = f.cy - p.y, d = Math.hypot(dx, dy) || 1;
+        p.x = tenth(p.x + (dx / d - dy / d * 0.5) * drag);
+        p.y = tenth(p.y + (dy / d + dx / d * 0.5) * drag);
+      }
+      kill(p => Math.hypot(p.x - f.cx, p.y - f.cy) < JAWS - 10, 'HIS CLAW SNAPPED YOU UP');
+      for (const [r, a] of f.junk) kill(p => Math.hypot(p.x - f.cx - Math.cos(a) * r, p.y - f.cy - Math.sin(a) * r) < JUNK_R, 'THE WRECKAGE STRUCK YOU');
+    }
+    if (hits >= 3 && f.t > 100 && f.t % 80 === 0 && target) shoot(target.x, target.y);
+    if (f.t >= 380) next(f);
+  } else if (f.state === 'lunge') { // the lane is marked, then he comes down it
+    if (f.t === 1 && target) {
+      const a = random() * Math.PI * 2, dx = Math.cos(a), dy = Math.sin(a);
+      // through where you are, from one edge to the other
+      const along = (target.x - f.cx) * dx + (target.y - f.cy) * dy;
+      f.lane = [Math.round(target.x - dx * (along + ARENA + 100)), Math.round(target.y - dy * (along + ARENA + 100)), thousandth(dx), thousandth(dy)];
+    }
+    if (f.lane) {
+      const [x, y, dx, dy] = f.lane, run = (f.t - LUNGE_WARN) / LUNGE_LIVE * (ARENA * 2 + 200);
+      if (f.t < LUNGE_WARN) { // under the water and round to the head of the lane
+        const left = LUNGE_WARN - f.t;
+        f.x = tenth(f.x + (x - f.x) / left);
+        f.y = tenth(f.y + (y - f.y) / left);
+      }
+      else {
+        f.x = Math.round(x + dx * run);
+        f.y = Math.round(y + dy * run);
+        kill(p => Math.hypot(p.x - f.x, p.y - f.y) < LUNGE_HALF - 6, 'THE CAPTAIN RAMMED YOU');
+      }
+    }
+    if (f.t >= LUNGE_WARN + LUNGE_LIVE) {
+      if (hits >= 3 && !f.again) { f.again = true; go(f, 'lunge'); } // twice, once he is angry
+      else { f.again = false; next(f); }
+    }
+  } else if (f.state === 'surface') { // spent: it floats near the middle, and one of his lives can be taken
+    if (f.t === 1) {
+      const a = random() * Math.PI * 2;
+      f.spot = [Math.round(f.cx + Math.cos(a) * 130), Math.round(f.cy + Math.sin(a) * 130)];
+      f.pools = [];
+      f.task = TASKS[f.hits];
+      f.wound = {};
+      f.fuse = 0;
+      f.keg = f.task === 'keg' ? { x: Math.round(f.cx - Math.cos(a) * 300), y: Math.round(f.cy - Math.sin(a) * 300), by: null } : null;
+      for (const p of inside) say(p, TOLD[f.task]);
+    }
+    if (f.spot) swim(f, f.spot[0], f.spot[1], 8);
+    if (f.t > 40) {
+      const who = task(f, inside);
+      if (who) { strike(ws, who); return; }
+    }
+    if (f.t >= SURFACE) { Object.assign(f, { task: null, keg: null, wound: null, fuse: 0 }); begin(f); }
+  } else if (f.state === 'dive') {
+    if (f.t > 40) swim(f, f.cx, f.cy - 260, 9); // away under the water
+    if (f.t >= 90) begin(f);
+  } else if (f.state === 'death') {
+    if (f.t < DEATH) return;
+    ws.drop = [f.x, f.y];
+    ws.seaBeaten = true;
+    ws.conch = false;
+    spend(state, 'sample_tide_conch');
+    ws.tide = null;
+    for (const p of inside) tell(p, 'CAPTAIN INKBEARD tips its hat, rolls over and goes down for good.', 'Something it had swallowed bobs up where it sank, glowing: THE TIDE ORB.');
+  } else begin(f); // (an attack saved from before there were these)
+  if (ws.tide) f.vx = tenth((f.vx ?? 0) * 0.85 + (f.x - wasX) * 0.15); // which way he is leaning
+}
+
+/** One tick of whatever takes his life this time. Gives the player who has just done it. */
+function task(f, inside) {
+  if (f.task === 'rope') { // wound[id]: [angle last seen, how far round, where they were]
+    for (const p of inside) {
+      const d = Math.hypot(p.x - f.x, p.y - f.y), a = Math.atan2(p.y - f.y, p.x - f.x);
+      if (p.frozen > 0 || d < ROPE_NEAR || d > ROPE_FAR) { delete f.wound[p.id]; continue; }
+      const [was, round] = f.wound[p.id] ?? [a, 0];
+      const now = thousandth(round + Math.atan2(Math.sin(a - was), Math.cos(a - was)));
+      f.wound[p.id] = [thousandth(a), now, Math.round(p.x), Math.round(p.y)];
+      if (Math.abs(now) >= Math.PI * 2) return p;
+    }
+  } else if (f.task === 'keg') {
+    const k = f.keg, holder = k.by === null ? null : inside.find(p => p.id === k.by && !(p.frozen > 0));
+    if (!holder) { k.by = null; return null; }
+    const d = Math.hypot(holder.x - k.x, holder.y - k.y); // it trails behind on its line
+    if (d > 60) { k.x = tenth(k.x + (holder.x - k.x) / d * (d - 60)); k.y = tenth(k.y + (holder.y - k.y) / d * (d - 60)); }
+    if (Math.hypot(k.x - f.x, k.y - f.y) < KEG_HIT) return holder;
+  } else if (f.task === 'gun') {
+    const gunner = inside.find(p => !(p.frozen > 0) && p.keys?.e && Math.hypot(p.x - f.gun[0], p.y - f.gun[1]) < GUN_REACH);
+    f.fuse = gunner ? f.fuse + 1 : Math.max(0, f.fuse - 2);
+    if (f.fuse >= FUSE) return gunner;
+  }
+  return null;
+}
+
+export function takeOrb(state, ws, player) {
+  ws.drop = null;
+  ws.orb = true;
+  gain(state, player, 'sample_tide_orb');
+  say(player, 'THE TIDE ORB!');
+}

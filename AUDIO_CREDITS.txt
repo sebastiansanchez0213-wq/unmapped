@@ -1,0 +1,55 @@
+Third-party music
+
+"Horror ambient soundscape loop" (track name "I want to believe") by ClementPanchout
+Source: https://freesound.org/people/ClementPanchout/sounds/573379/
+License: Creative Commons Attribution 4.0 (CC BY 4.0)
+https://creativecommons.org/licenses/by/4.0/
+Included as sounds/mus_corridor_veil.mp3; FreeSound preview MP3, unmodified.
+
+"Ambient Piano Music #4" by benpm (Benjamin Mastripolito)
+Source: https://freesound.org/people/benpm/sounds/320603/
+License: Creative Commons Attribution 4.0 (CC BY 4.0)
+https://creativecommons.org/licenses/by/4.0/
+Included as sounds/mus_empyrean_dawn.mp3; FreeSound preview MP3, unmodified.
+
+"Ambient, Pad - Ionosphere" by Andrewkn
+Source: https://freesound.org/people/Andrewkn/sounds/825435/
+License: Creative Commons Attribution 4.0 (CC BY 4.0)
+https://creativecommons.org/licenses/by/4.0/
+Included as sounds/mus_ambient_ionosphere.mp3; mirrored from Freesound via Internet Archive.
+
+"Mysteric Milkyway" by dekstromoramid
+Source: https://freesound.org/people/dekstromoramid/sounds/623678/
+License: Creative Commons Attribution 4.0 (CC BY 4.0)
+https://creativecommons.org/licenses/by/4.0/
+Included as sounds/mus_mysteric_milkyway.mp3; mirrored from Freesound via Internet Archive.
+
+"Mellow Atmosphere" by ViraMiller
+Source: https://freesound.org/people/ViraMiller/sounds/744061/
+License: Creative Commons Attribution 4.0 (CC BY 4.0)
+https://creativecommons.org/licenses/by/4.0/
+Included as sounds/mus_mellow_atmosphere.mp3; Freesound public preview MP3, unmodified.
+
+"Atmospheric Piano Soundtrack 07" by Akkaittou
+Source: https://freesound.org/people/Akkaittou/sounds/867157/
+License: Creative Commons Attribution 4.0 (CC BY 4.0)
+https://creativecommons.org/licenses/by/4.0/
+Included as sounds/mus_atmospheric_piano.mp3; mirrored from Freesound via Internet Archive.
+
+"Horizon" by Andrewkn
+Source: https://freesound.org/people/Andrewkn/sounds/509740/
+License: Creative Commons Attribution 4.0 (CC BY 4.0)
+https://creativecommons.org/licenses/by/4.0/
+Included as sounds/mus_horizon.mp3; Freesound public preview MP3, unmodified.
+
+"Rogue Planet (mystery ambient)" by SondreDrakensson
+Source: https://freesound.org/people/SondreDrakensson/sounds/625744/
+License: Creative Commons Attribution 4.0 (CC BY 4.0)
+https://creativecommons.org/licenses/by/4.0/
+Included as sounds/mus_rogue_planet.mp3; Freesound public preview MP3, unmodified.
+
+"Skin Flaking Off", "I Cannot Overcome", "Lackluster Performance", and "Shifting Figures" by Scrap Heap
+Album: The Operation Completed Successfully (2006)
+Source: https://archive.org/details/successfully
+License: Public Domain
+Included as sounds/mus_midden_flaking.mp3, mus_midden_overcome.mp3, mus_midden_lackluster.mp3, and mus_midden_shifting.mp3; VBR MP3 derivatives, unmodified.

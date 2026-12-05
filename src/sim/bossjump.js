@@ -1,0 +1,114 @@
+// HOVERMODE's boss jumps (web only): straight to the start of any boss fight, or to its end. For the fights played on
+// the planet, "end" is the fight one blow from done, so the last blow and what follows can be seen. The two fights
+// played on a screen of their own (the chess game and the Bug) end as won. Plain state; no drawing, no input.
+//
+// `out` is everyone standing on the planet (the ship has just landed there) and `me` the one who asked.
+
+import * as Boss from './puppet.js';
+import * as King from './shokking.js';
+import * as Tide from './tidemother.js';
+import * as Cave from './seacave.js';
+import * as Pause from './pause.js';
+import * as Time from './tempustime.js';
+import { geo, wardenSummon } from './tesseron.js';
+import { kingJump } from './gambit.js';
+import { circuitra, PLACE, at as circuitAt } from './circuitra.js';
+import { mawBegin, RING, SHARDS, seaCave } from './osseon.js';
+import { gain } from './bag.js';
+
+export const FIGHTS = [
+  { id: 'shokking', name: 'THE SHOKKING', planet: 'Flesheng' },
+  { id: 'warden', name: 'TESSERACT WARDEN', planet: 'Tesseron' },
+  { id: 'king', name: 'THE BLACK KING', planet: 'Gambit' },
+  { id: 'bug', name: 'THE BUG', planet: 'Circuitra' },
+  { id: 'soulmaw', name: 'THE SOULMAW', planet: 'Osseon' },
+  { id: 'inkbeard', name: 'CAPTAIN INKBEARD', planet: 'Osseon' },
+  { id: 'pause', name: 'THE PAUSE', planet: 'Tempus' },
+  { id: 'puppet', name: 'THE PUPPET MASTER', planet: 'Empyrean' },
+];
+
+const put = (out, x, y) => out.forEach((p, k) => Object.assign(p, { x: Math.round(x + k * 36), y: Math.round(y), frozen: 0 }));
+const note = (out, text) => { for (const p of out) { p.notice = text; p.noticeId = (p.noticeId ?? 0) + 1; } };
+
+const JUMPS = {
+  shokking(state, ws, out, me, end) {
+    const [x, y] = King.stakeOf(ws);
+    ws.meat = Math.max(ws.meat ?? 0, 1);
+    ws.shokkingBeaten = false;
+    put(out, x, y + 40);
+    King.summon(ws, me, out);
+    if (!end) return;
+    Object.assign(ws.king, { state: 'stranded', t: 0, x, y: y - 150, tx: x, ty: y - 150, hits: 2 });
+    note(out, 'ONE CUT LEFT: HOLD E');
+  },
+
+  warden(state, ws, out, me, end) {
+    const [sx, sy] = geo(ws.flip).shrine;
+    Object.assign(ws, { wardenBeaten: false, hasTess: true, boss: null });
+    put(out, sx, sy + 200);
+    for (const p of out) p.w = 50;
+    wardenSummon(state, ws, me);
+    if (!end) return;
+    // stuck fast beside you, with its core open
+    Object.assign(ws.boss, { x: sx, y: sy + 110, w: 50, wTo: 50, hp: 1, state: 2, t: -600 });
+    note(out, 'ONE STRIKE LEFT: PRESS E');
+  },
+
+  king(state, ws, out, me, end) {
+    kingJump(state, ws, me, end);
+  },
+
+  bug(state, ws, out, me, end) {
+    const [x, y] = circuitAt(ws, PLACE.vault);
+    Object.assign(ws, { rebooted: true, bugBeaten: false });
+    put(out, x, y + 60);
+    if (!state.primer.bag.includes('root_key')) gain(state, me, 'root_key');
+    me.mini = { n: state.tick + 1, id: 'bug' };
+    if (end) circuitra.command(state, ws, me, { type: 'miniDone', won: true });
+  },
+
+  soulmaw(state, ws, out, me, end) {
+    const [x, y] = RING;
+    Object.assign(ws, { slain: false, tide: null });
+    put(out, x, y + 100);
+    mawBegin(ws, out);
+    if (!end) return;
+    Object.assign(ws.fight, { state: 'stuck', t: 0, step: 0, hits: SHARDS - 1, mx: x, my: y, sx: x, sy: y });
+    note(out, 'ONE SHARD LEFT: PRESS E AT ITS CORE');
+  },
+
+  inkbeard(state, ws, out, me, end) {
+    const cave = seaCave();
+    Object.assign(ws, { checkedIn: true, conch: true, orb: false, seaBeaten: false, drop: null, fight: null });
+    if (!state.primer.bag.includes('sample_tide_conch')) gain(state, me, 'sample_tide_conch');
+    put(out, cave.x, cave.y + 120);
+    Tide.summon(ws, me, out, cave);
+    ws.tide.out = Cave.washed(cave);
+    if (!end) return;
+    Object.assign(ws.tide, { state: 'surface', t: 0, hits: Tide.HITS - 1, x: cave.x, y: cave.y });
+    put(out, ws.tide.gun[0], ws.tide.gun[1] + 40);
+    note(out, 'ONE LIFE LEFT: HOLD E AT HIS CANNON');
+  },
+
+  pause(state, ws, out, me, end) {
+    ws.freeze = null;
+    ws.clockBack = 0;
+    Time.startFreeze(state, ws, me, out);
+    if (!end) return;
+    // down over its heart beside you, nearly wound back to midnight
+    ws.clockBack = Pause.WIND_TOTAL - 100;
+    const b = ws.freeze.boss;
+    Object.assign(b, { state: Pause.EXPOSED, t: 0, step: 0, drop: 1, coreX: me.x + 60, coreY: me.y, eyeX: me.x + 60, eyeY: me.y });
+    note(out, 'NEARLY MIDNIGHT: HOLD E AT ITS HEART');
+  },
+
+  puppet(state, ws, out, me, end) {
+    delete ws.puppet;
+    for (const p of out) delete p.puppet;
+    Object.assign(ws, { won: false, after: 0, wonT: 0 });
+    Boss.begin(ws, out);
+    if (end) Boss.toTheEnd(ws, out);
+  },
+};
+
+export const jump = (state, ws, out, me, id, end) => JUMPS[id]?.(state, ws, out, me, end);

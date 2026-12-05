@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Unmapped</title>
+  <link rel="icon" href="data:,">
+  <style>
+    html, body { margin: 0; height: 100%; background: #000; color: #dde; font-family: monospace; }
+    body { display: flex; align-items: center; justify-content: center; }
+    #frame { position: relative; width: min(100vw, 150vh); aspect-ratio: 3 / 2; }
+    #game { display: block; width: 100%; height: 100%; image-rendering: pixelated; touch-action: none; user-select: none; }
+
+    button, input {
+      font: bold 14px monospace; color: #fff0c8; background: #100c1a;
+      border: 2px solid #ffd65a; padding: 6px 10px;
+    }
+    button { cursor: pointer; }
+    [hidden] { display: none !important; }
+    #lobby-open { position: absolute; top: 8px; right: 8px; }
+    #lobby-box {
+      position: absolute; top: 46px; right: 8px; width: 280px; padding: 14px;
+      background: rgba(16, 12, 26, 0.96); border: 2px solid #b0b8dc; line-height: 1.5;
+    }
+    #lobby-box p { margin: 0 0 10px; }
+    #lobby-join { display: flex; gap: 6px; margin: 10px 0; }
+    #lobby-code { width: 100%; min-width: 0; letter-spacing: 4px; }
+    #lobby-name { box-sizing: border-box; width: 100%; margin-bottom: 10px; text-transform: uppercase; }
+    #lobby-shown { display: block; font-size: 34px; letter-spacing: 6px; color: #ffd65a; text-align: center; }
+    #lobby-message { color: #ffb080; min-height: 1.5em; }
+    #avatar-box {
+      position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 260px; padding: 14px;
+      background: rgba(16, 12, 26, 0.98); border: 2px solid #b0b8dc; text-align: center;
+    }
+    #avatar-box h2 { margin: 0 0 8px; font-size: 18px; color: #ffd65a; }
+    #avatar-pick { display: flex; align-items: center; justify-content: space-between; }
+    #avatar-view { width: 150px; height: 150px; image-rendering: auto; }
+    #avatar-outfit { margin: 4px 0 10px; }
+    #avatar-name { box-sizing: border-box; width: 100%; margin-bottom: 10px; text-transform: uppercase; text-align: center; }
+    #chat { position: absolute; right: 6%; bottom: 26%; width: 28%; pointer-events: none; text-align: right; }
+    #chat-log, #chat-form { text-align: left; }
+    #chat button, #chat input { pointer-events: auto; }
+    #chat-log div { background: rgba(16, 12, 26, 0.85); padding: 2px 8px; margin-top: 2px; overflow-wrap: anywhere; font-size: 13px; }
+    #chat-log b { color: #ffd65a; }
+    #chat-text { box-sizing: border-box; width: 100%; margin-top: 4px; }
+  </style>
+</head>
+<body>
+  <div id="frame">
+    <canvas id="game" width="960" height="640"></canvas>
+    <button id="lobby-open" type="button">MULTIPLAYER</button>
+    <div id="avatar-box" hidden>
+      <h2>YOUR AVATAR</h2>
+      <div id="avatar-pick">
+        <button id="avatar-prev" type="button" aria-label="Previous outfit">&lt;</button>
+        <canvas id="avatar-view" width="240" height="240"></canvas>
+        <button id="avatar-next" type="button" aria-label="Next outfit">&gt;</button>
+      </div>
+      <p id="avatar-outfit"></p>
+      <form id="avatar-form" autocomplete="off">
+        <input id="avatar-name" maxlength="12" placeholder="YOUR NAME" aria-label="Your name">
+        <button type="submit">DONE</button>
+        <button id="avatar-close" type="button">CANCEL</button>
+      </form>
+    </div>
+    <div id="chat" hidden>
+      <div id="chat-log" aria-live="polite"></div>
+      <form id="chat-form" autocomplete="off" hidden>
+        <input id="chat-text" maxlength="100" placeholder="Say something, then Enter" aria-label="Chat message">
+      </form>
+      <button id="chat-open" type="button">CHAT (T)</button>
+    </div>
+    <div id="lobby-box" hidden>
+      <div id="lobby-out">
+        <p>You are playing alone. Fly with others by sharing a lobby.</p>
+        <input id="lobby-name" maxlength="12" placeholder="YOUR NAME" aria-label="Your name" autocomplete="off">
+        <button id="lobby-create" type="button">CREATE LOBBY</button>
+        <button id="lobby-new" type="button">NEW GAME LOBBY</button>
+        <p>CREATE LOBBY keeps your game. NEW GAME LOBBY starts again from the beginning.</p>
+        <form id="lobby-join" autocomplete="off">
+          <input id="lobby-code" inputmode="numeric" maxlength="6" placeholder="6-DIGIT" aria-label="Lobby code">
+          <button type="submit">JOIN</button>
+        </form>
+      </div>
+      <div id="lobby-in" hidden>
+        <p>Lobby code:<span id="lobby-shown"></span></p>
+        <button id="lobby-copy" type="button">COPY CODE</button>
+        <p id="lobby-count"></p>
+        <button id="lobby-leave" type="button">LEAVE</button>
+      </div>
+      <p id="lobby-message" role="status"></p>
+      <button id="lobby-close" type="button">CLOSE</button>
+    </div>
+  </div>
+  <noscript>This game needs JavaScript.</noscript>
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>
