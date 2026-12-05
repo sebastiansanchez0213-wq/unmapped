@@ -74,6 +74,32 @@ function solid(ws, x, y) {
   return !cloth(k, ws.at[k], Math.floor((y - g.top - LEDGE) / TILE), Math.floor((x - g.left) / TILE));
 }
 
+/** From where p stands out on gap k, is there still cloth to walk back to the near bank? */
+function home(ws, k, p) {
+  const g = GAPS[k], mouth = g.top + LEDGE;
+  const seen = new Set(), look = [[p.y < mouth ? -1 : Math.floor((p.y - mouth) / TILE), Math.floor((p.x - g.left) / TILE)]]; // row -1: the far ledge
+  while (look.length) {
+    const [r, c] = look.pop(), key = r < 0 ? -1 : r * COLS + c;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    if (r === g.rows - 1) return true;
+    const next = r < 0 ? Array.from({ length: COLS }, (_, i) => [0, i]) : [[r - 1, c], [r + 1, c], [r, c - 1], [r, c + 1]];
+    for (const [nr, nc] of next) if (nr < 0 || (nr < g.rows && cloth(k, ws.at[k], nr, nc))) look.push([nr, nc]);
+  }
+  return false;
+}
+
+/** Somebody else's pull can leave you with no way back, and the winches are all on this side: you are set down there. */
+function catchStranded(ws, everyone) {
+  for (const p of everyone) {
+    if (p.area !== 'planet' || p.hover?.on) continue;
+    const k = gapAt(p.x, p.y);
+    if (k < 0 || p.x < GAPS[k].left || p.x >= GAPS[k].left + WIDE || p.y < GAPS[k].top || home(ws, k, p)) continue;
+    p.y = GAPS[k].bottom + 60;
+    say(p, 'THE CLOTH SLIDES AWAY. A THREAD CATCHES YOU AND SETS YOU BACK.');
+  }
+}
+
 /** Pull winch i of gap k: its strips slide one along, and carry whoever stands on them. */
 function pull(ws, k, i, everyone) {
   const g = GAPS[k];
@@ -86,6 +112,7 @@ function pull(ws, k, i, everyone) {
     p.x += TILE;
     if (p.x >= g.left + WIDE) p.x -= WIDE;
   }
+  catchStranded(ws, everyone);
 }
 
 function inReach(ws, player) {
@@ -116,7 +143,7 @@ export const loom = {
   },
 
   walked() {},
-  tick(state, ws) { ws.ticks++; },
+  tick(state, ws) { if (++ws.ticks % 50 === 0) catchStranded(ws, Object.values(state.players)); },
 
   target(state, ws, player) {
     return inReach(ws, player)[0] ?? null;
