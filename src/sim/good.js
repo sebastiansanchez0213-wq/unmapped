@@ -1,6 +1,7 @@
 // THE GOOD GOD'S POWERS (web only): what the wings give once taken, beyond flying.
-// Bloom: wherever you fly, flowers come up for a while (state.good.blooms[planet]: [x, y, kind, born]), and with them that
-// planet's own wildlife (state.good.life[planet]: [x, y, species, born]).
+// Bloom: wherever you fly, a plant comes up here and there for a while (state.good.blooms[planet]: [x, y, kind, born]). A few
+// of that planet's own wildlife come out when the wings first open, and where a call is answered
+// (state.good.life[planet]: [x, y, species, born]); none come up in the trail.
 // Answer calls: three people on three worlds are always calling (state.good.calls). R shows who (client/overlook.js);
 // choosing one takes the crew down beside them, and reaching them answers it. Then somebody else calls.
 // No drawing, no input.
@@ -24,7 +25,7 @@ export const PLEAS = [
   ['PLEASE. I ONLY WANT TO BE SEEN.', 'YOU SEE ME.'],
 ];
 export const LASTS = 1000; // ticks (20 seconds) before what came up behind you is gone again
-const CALLS = 3, MOST_FLOWERS = 250, MOST_LIFE = 30, STRIDE = 34;
+const CALLS = 3, MOST_FLOWERS = 250, MOST_LIFE = 30, STRIDE = 64;
 // the life of the worlds the Ark takes nothing living from: [name, how it is built, its colour]
 const MORE = {
   Primer: [['MEADOW BUNNY', 'hop', [236, 232, 220]], ['PUFF MOTH', 'fly', [180, 220, 255]], ['GRASS SNAIL', 'snail', [160, 210, 120]]],
@@ -123,12 +124,8 @@ export function goodTick(state, out) {
     const [lx, ly] = p.bloomAt ?? [p.x - STRIDE, p.y];
     if (Math.hypot(p.x - lx, p.y - ly) < STRIDE) continue;
     p.bloomAt = [Math.round(p.x), Math.round(p.y)];
-    for (let k = 0; k < 3; k++) {
-      const a = (state.tick * 13 + k * 131) % 628 / 100, r = 8 + (state.tick * 7 + k * 53) % 34;
-      flower(g, name, p.x + Math.cos(a) * r, p.y + 28 + Math.sin(a) * r * 0.6, state.tick + k * 4);
-    }
-    g.bursts = (g.bursts ?? 0) + 1;
-    if (g.bursts % 3 === 1) creature(g, name, p.x + Math.cos(g.bursts * 2.1) * 120, p.y + 30 + Math.sin(g.bursts * 2.1) * 80, state.tick); // beside you
+    const a = (state.tick * 13) % 628 / 100, r = 8 + (state.tick * 7) % 34; // one plant at a time, and no animals
+    flower(g, name, p.x + Math.cos(a) * r, p.y + 28 + Math.sin(a) * r * 0.6, state.tick);
   }
   const call = g.calls.find(c => c.planet === name);
   if (!call || !out.length) return;
