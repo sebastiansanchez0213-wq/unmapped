@@ -1,4 +1,4 @@
-// THE HAND-WRITTEN SCORE (web only): the engine that plays pieces written out note by note (pieces.js). Chords are named
+﻿// THE HAND-WRITTEN SCORE (web only): the engine that plays pieces written out note by note (pieces.js). Chords are named
 // (Am, F, C/E, Dm7, Bsus2...), the tunes are written as notes with their lengths in sixteenths ("E5:4 G5:2 r:2 |"),
 // and this works out the rest: voice-led chords, bass lines, arpeggios, drums, fills, a room round it all and a
 // sidechain pump. It borrows the instruments and the drum kit from composer.js (passed in as `T`) and adds better
@@ -266,7 +266,7 @@ function room(mix, RATE, hall) {
   const n = mix.send.length, pre = Math.round(RATE * 0.018);
   const x = new Float32Array(n);
   for (let i = pre; i < n; i++) x[i] = mix.send[i - pre];
-  for (const [d, g] of [[149, 0.55], [233, 0.52]]) {
+  for (const [d, g] of [[89, 0.6], [149, 0.55], [233, 0.52], [337, 0.5]]) {
     const line = new Float32Array(d);
     for (let i = 0, k = 0; i < n; i++, k = k + 1 === d ? 0 : k + 1) {
       const delayed = line[k], input = x[i] + delayed * g;
@@ -303,8 +303,12 @@ export function perform(piece, T) {
   const make = () => ({ l: new Float32Array(length + tail), r: new Float32Array(length + tail), send: new Float32Array(length + tail) });
   const main = make(), duck = piece.pump ? make() : main;
   const rng = T.chance(piece.title ?? 'piece');
-  const when = (barNo, step) => Math.round((barNo * bar + (step + (step % 4 === 2 ? swing * 2 : 0)) * six) * RATE);
-  const say = (mix, voice, at, len, note, gain, pan, wet) => VOICES[voice](mix, at, len, note, gain * cal(voice), pan, wet);
+  const feel = piece.feel ?? 1, loopSeconds = total * bar;
+  // the whole band speeds and slackens a little, together, and comes back to where it began for the loop
+  const drift = t => feel * (0.016 * Math.sin(2 * Math.PI * Math.max(1, Math.round(loopSeconds / 9)) * t / loopSeconds + 1.3) + 0.009 * Math.sin(2 * Math.PI * Math.max(1, Math.round(loopSeconds / 3.7)) * t / loopSeconds + 0.4));
+  const when = (barNo, step, shift = 0) => Math.max(0, Math.round((barNo * bar + (step + (step % 4 === 2 ? swing * 2 : 0)) * six + drift(barNo * bar + step * six) + shift * feel) * RATE));
+  const say = (mix, voice, at, len, note, gain, pan, wet) => VOICES[voice](mix, at, len, note + (rng() - 0.5) * 0.14 * feel, gain * cal(voice), pan, wet); // (a few cents either way)
+  const roll = (rng() * 6.28);
   const mixes = piece.mix ?? {};
   const level = role => mixes[role] ?? { lead: 1, counter: 0.55, double: 0.5, pad: 0.5, arp: 0.42, bass: 0.8 }[role];
 
@@ -330,14 +334,15 @@ export function perform(piece, T) {
         const t0 = ci * span, notes = last = voicing(ch, last), n = notes.length;
         const hold = span * six;
         // the chord
-        if (pad === 'whole') notes.forEach((note, k) => say(pump, voices.pad, when(b, t0), hold * 0.98, note, level('pad') * v / Math.sqrt(n), (k - (n - 1) / 2) * 0.35, hall * 1.1));
+        if (pad === 'whole') notes.forEach((note, k) => say(pump, voices.pad, when(b, t0, k * 0.009 + (rng() - 0.5) * 0.008), hold * 0.98, note, level('pad') * v * (0.94 + 0.1 * Math.sin(roll + b * 0.7)) / Math.sqrt(n), (k - (n - 1) / 2) * 0.35, hall * 1.1));
         else if (pad === 'stab' || pad === 'pulse') {
           const hits = pad === 'pulse' ? Array.from({ length: Math.floor(span / 2) }, (_, k) => k * 2) : (s.stab ?? [0, 6, 10]).filter(x => x < span);
-          for (const x of hits) notes.forEach((note, k) => say(pump, voices.pad, when(b, t0 + x), six * (pad === 'pulse' ? 1.6 : 2.2), note, level('pad') * v * (x === 0 ? 1 : 0.8) / Math.sqrt(n), (k - (n - 1) / 2) * 0.3, hall));
+          for (const x of hits) notes.forEach((note, k) => say(pump, voices.pad, when(b, t0 + x, (rng() - 0.5) * 0.008), six * (pad === 'pulse' ? 1.6 : 2.2), note, level('pad') * v * (x === 0 ? 1 : 0.8) * (0.85 + rng() * 0.3) / Math.sqrt(n), (k - (n - 1) / 2) * 0.3, hall));
         }
         // the bass
         const root = lowest(ch.bass), fifth = root + 7;
-        const low = (x, len, note, gain = 0.85) => { if (x < span) say(main, voices.bass, when(b, t0 + x), len * six, note, level('bass') * v * gain, 0, 0.03); };
+        const low = (x, len, note, gain = 0.85) => { if (x < span) say(main, voices.bass, when(b, t0 + x, -0.004 + (rng() - 0.5) * 0.008), len * six * (0.88 + rng() * 0.12), note, level('bass') * v * gain * (0.88 + rng() * 0.24), 0, 0.03); };
+        if (rng() < 0.16 * feel && bassStyle !== 'none' && span >= 8 && ci === chords.length - 1) low(span - 1, 0.9, lowest(ch.bass) + 12, 0.45); // an octave pickup into the next chord
         if (bassStyle === 'root' || bassStyle === 'long') low(0, span * (bassStyle === 'long' ? 0.98 : 0.85), root);
         else if (bassStyle === 'oom') { low(0, span / 2 * 0.9, root); low(span / 2, span / 2 * 0.85, fifth, 0.65); }
         else if (bassStyle === 'pulse') for (let x = 0; x < span; x += 2) low(x, 1.7, x % 8 === 6 ? root + 12 : root, x % 4 === 0 ? 0.9 : 0.62);
@@ -348,7 +353,7 @@ export function perform(piece, T) {
         if (arp[0] !== 'none') {
           const every = +(arp[1] ?? 2), lift = +(arp[2] ?? 0), shape = ARP[arp[0]] ?? ARP.up;
           const pool = [...notes.map(x => x + lift), ...notes.map(x => x + 12 + lift), ...notes.map(x => x + 24 + lift)];
-          for (let x = 0, k = 0; x < span; x += every, k++) say(pump, voices.arp, when(b, t0 + x), every * six * 0.95, pool[shape[k % shape.length]], level('arp') * v * (x % 4 === 0 ? 1 : 0.8), k % 2 ? 0.4 : -0.4, hall);
+          for (let x = 0, k = 0; x < span; x += every, k++) { if (rng() < 0.04 * feel) continue; say(pump, voices.arp, when(b, t0 + x, (rng() - 0.5) * 0.01), every * six * (0.8 + rng() * 0.18), pool[shape[k % shape.length]], level('arp') * v * (x % 4 === 0 ? 1 : 0.74) * (0.8 + rng() * 0.4), k % 2 ? 0.4 : -0.4, hall); }
         }
       });
 
@@ -356,10 +361,12 @@ export function perform(piece, T) {
       for (const [role, voiceName, pan] of [['lead', voices.lead, -0.06], ['counter', voices.counter, 0.28]]) {
         if (!tunes[role]) continue;
         for (const e of tunes[role][i].events) {
-          const jitter = (rng() - 0.5) * 0.012 * RATE, beat = e.at % 4 === 0;
+          const lag = 0.008 + (rng() - 0.5) * 0.018 + (e.len >= 8 ? 0.006 : 0), beat = e.at % 4 === 0;
+          const arc = 1 + 0.14 * Math.sin(Math.PI * (e.at + e.len / 2) / steps) * feel + (i % 4 === 3 ? -0.05 : 0); // each bar swells and settles
+          const hold = e.len * six * (e.len <= 2 ? 0.78 + rng() * 0.12 : 0.9 + rng() * 0.09);
           for (const note of e.notes) {
-            say(role === 'counter' ? pump : main, voiceName, Math.max(0, when(b, e.at) + Math.round(jitter)), e.len * six * 0.98, note, level(role) * v * (beat ? 1 : 0.86) * (0.92 + rng() * 0.16), pan, hall);
-            if (s.double) say(main, s.double.voice, Math.max(0, when(b, e.at) + Math.round(jitter)), e.len * six * 0.98, note + (s.double.shift ?? 12), level('double') * v * (s.double.gain ?? 1), 0.25, hall);
+            say(role === 'counter' ? pump : main, voiceName, when(b, e.at, lag), hold, note, level(role) * v * arc * (beat ? 1 : 0.84) * (0.88 + rng() * 0.22), pan, hall);
+            if (s.double) say(main, s.double.voice, when(b, e.at, lag + 0.004), hold, note + (s.double.shift ?? 12), level('double') * v * arc * (s.double.gain ?? 1) * (0.9 + rng() * 0.2), 0.25, hall);
           }
         }
       }
@@ -371,9 +378,16 @@ export function perform(piece, T) {
             const hit = line[x % line.length];
             if (!hit || hit === '.') continue;
             if (end && s.fill && x >= steps - 4 && ['kick', 'kick2', 'snare', 'snare2', 'clap', 'hat'].includes(name)) continue;
-            DRUMS[name](main, when(b, x), (DRUM_GAIN[name] ?? 0.1) * v * (hit === 'o' ? 0.55 : 1), DRUM_PAN[name] ?? 0);
+            if ((name === 'hat' || name === 'shaker' || name === 'tick') && rng() < 0.06 * feel) continue; // (a hand slips)
+            const sit = ({ kick: -0.003, kick2: -0.003, snare: 0.006, snare2: 0.006, clap: 0.005, taiko: 0.002 })[name] ?? 0;
+            const push = (name === 'hat' || name === 'ohat' || name === 'ride') && x % 4 === 2 ? 1.18 : (name === 'hat' && x % 2 === 1 ? 0.8 : 1);
+            DRUMS[name](main, when(b, x, sit + (rng() - 0.5) * 0.007), (DRUM_GAIN[name] ?? 0.1) * v * push * (hit === 'o' ? 0.55 : 1) * (0.84 + rng() * 0.3), DRUM_PAN[name] ?? 0);
           }
         }
+        for (const snare of ['snare2', 'snare']) { // quiet ghost notes round the backbeat, and now and then a kick before the bar
+          if (drums[snare] && !(end && s.fill)) for (const x of [7, 9, 15, 11]) if (x < steps && drums[snare][x] === '.' && rng() < 0.2 * feel) DRUMS[snare](main, when(b, x, 0.006), (DRUM_GAIN[snare] ?? 0.1) * v * 0.28, 0.1);
+        }
+        for (const kick of ['kick2', 'kick']) if (drums[kick] && !(end && s.fill) && drums[kick][steps - 2] === '.' && rng() < 0.18 * feel) DRUMS[kick](main, when(b, steps - 2, -0.002), (DRUM_GAIN[kick] ?? 0.3) * v * 0.55, 0);
         if (end && s.fill) {
           const kit = piece.fill ?? 'snare2';
           for (let x = steps - 8; x < steps; x++) DRUMS[kit](main, when(b, x), (DRUM_GAIN[kit] ?? 0.1) * (0.35 + 0.65 * (x - steps + 8) / 7) * v, (x % 2 ? 0.2 : -0.2));
@@ -399,3 +413,4 @@ export function perform(piece, T) {
   for (const side of [main.l, main.r]) for (let i = 0; i < tail; i++) side[i] += side[length + i]; // the end rings into the beginning
   return T.level(main.l.subarray(0, length), main.r.subarray(0, length), piece.loud ?? 0.14);
 }
+
