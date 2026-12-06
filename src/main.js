@@ -1,4 +1,4 @@
-// Starts the game and runs the loop: fixed 50 ticks a second for the simulation, drawing every frame.
+﻿// Starts the game and runs the loop: fixed 50 ticks a second for the simulation, drawing every frame.
 // Everyone starts on the title screen. PLAY is single player; the Multiplayer button creates or joins a lobby.
 
 import { bossVoices } from './client/bossvoices.js';
@@ -26,6 +26,7 @@ import { LobbyPanel } from './client/lobbypanel.js';
 import { HoverPanel } from './client/hoverpanel.js';
 import { UpdatesTab } from './client/updatestab.js';
 import { TonguePanel } from './client/tonguepanel.js';
+import { SongPanel } from './client/songpanel.js';
 import { drawRecall } from './client/sparkart.js';
 import { HOST_ID } from './sim/space.js';
 import { ChatBox } from './client/chatbox.js';
@@ -86,6 +87,8 @@ async function start() {
   const hover = new HoverPanel();
   const updates = new UpdatesTab(); // the UPDATES tab, top right
   const tongue = new TonguePanel();
+  const songs = new SongPanel();
+  const hoverIsOn = () => session.me === HOST_ID && !!session.state?.players[session.me]?.hover?.on;
   const death = new DeathScreen();
   // who comes with you: a new voyage asks; the setting, a loaded save and an alien met on the way can change it
   const chooser = new HelperPanel();
@@ -343,8 +346,8 @@ async function start() {
         const blocked = quiet || reading;
         chat.busy = !!(state.players[session.me]?.mini?.id || state.players[session.me]?.nearClock); // T is not the chat key there
         // hovermode (O) is yours when you are playing alone or hosting; its keys come before everything
-        const book = tongue.update(blocked ? noInput : updates.update(input), state, session.me); // the book of tongues (B) takes the keys while open
-        const raw = book.input;
+        const book = tongue.update(blocked ? noInput : updates.update(input), state, session.me); // the book of tongues (L) takes the keys while open
+        const raw = songs.update(book.input, hoverIsOn()); // admin mode's SOUNDTRACKS tab (K)
         const hovering = session.me === HOST_ID ? hover.update(raw, state, session.me) : { input: raw, commands: [] };
         const own = hovering.input;
         const free = blocked ? noInput : guide.filter(side.filter(own, tabsFor(state), state)); // (the tabs get their clicks first)
@@ -444,7 +447,7 @@ async function start() {
     const place = () => session.state.dead ? 'hollowhall' : fanfare(down) ? 'victory'
       : showing === 'planet' && screens.planet.ark.up ? 'ambient_ionosphere' // looking through the Ark
         : !down ? aloft(session.state) : down === 'Primer' && session.state.primer?.king ? 'primer_boss' : WORLDS[down]?.music(session.state.worlds[down], session.state.players[session.me]) ?? 'primer';
-    const tune = () => (session.state.dead ? null : cinema.song) ?? place();
+    const tune = () => songs.playing ?? (session.state.dead ? null : cinema.song) ?? place();
     if (session.state) music(tune());
     bossVoices(session.state, session.me);
     if (session.state) {
@@ -454,6 +457,7 @@ async function start() {
         guide.draw(ctx, session.state, session.me, deck);
         if (tabsFor(session.state)) side.draw(ctx);
         if (session.me === HOST_ID) hover.draw(ctx, session.state, session.me);
+        songs.draw(ctx, hoverIsOn());
         tongue.draw(ctx, session.state, session.me);
         cinema.draw(ctx);
         drawRecall(ctx, session.state);
@@ -494,3 +498,4 @@ start().catch(error => {
   console.error(error);
   document.body.textContent = error.message;
 });
+

@@ -1,4 +1,4 @@
-// MyWorld.java, the title screen: the name hangs over a field of stars that shifts with your mouse while every
+﻿// MyWorld.java, the title screen: the name hangs over a field of stars that shifts with your mouse while every
 // planet circles it. Point at a planet to hear what it is, click it to burst it, point at a letter to make it hop,
 // click empty sky for a shooting star. Here it also holds the update board.
 
@@ -14,7 +14,8 @@ import { visit } from './visit.js';
 
 const NAME = 'UNMAPPED';
 const BUTTON = ['PLAY', 'SETTINGS', 'TUTORIAL', 'UPDATES']; // everything else is in the settings
-const TONE = ['gold', 'blue', 'teal', 'blue'];
+const TONE = ['gold', 'blue', 'teal', 'green'];
+const ICON = ['play', 'gear', 'book', 'star'];
 const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
 
 const button = i => {
@@ -217,7 +218,7 @@ export class TitleScreen {
       drawText(ctx, b, mid - Math.trunc(textWidth(b, 1) / 2), top + 26, 1, 'rgb(200,210,240)');
     }
     this.honours(ctx);
-    BUTTON.forEach((text, i) => pixelButton(ctx, button(i), text, { tone: TONE[i], over: !this.board && inside(this.x, this.y, button(i)), scale: 3 }));
+    BUTTON.forEach((text, i) => pixelButton(ctx, button(i), text, { tone: TONE[i], icon: ICON[i], over: !this.board && inside(this.x, this.y, button(i)), scale: 3 }));
     const foot = 'POINT AT THE PLANETS.  CLICK THE SKY.';
     drawText(ctx, foot, W / 2 - Math.trunc(textWidth(foot, 1) / 2), H - 12, 1, 'rgb(160,175,220)');
     if (this.board) this.drawBoard(ctx);

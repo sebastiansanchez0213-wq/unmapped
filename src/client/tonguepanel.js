@@ -1,4 +1,4 @@
-// THE BOOK (web only): B opens the notebook of tongues, over the game like HoverPanel (update(input, state, me) returns
+﻿// THE BOOK (web only): L opens the notebook of tongues, over the game like HoverPanel (update(input, state, me) returns
 // { input, commands }; draw(ctx, state, me)). Two tabs:
 //   LEXICON  the glyphs you have noticed in each language; click one and press the English letter you think it is (it
 //            shows small above the glyph everywhere from then on). The words you have heard are listed with where you
@@ -57,7 +57,7 @@ export class TonguePanel {
     if (!player || state.phase === 'lobby' || state.school || state.dead) { this.open = false; return { input, commands }; }
     this.mouse = input.mouse;
     if (!this.open) {
-      if (input.pressed.has('b') && !player.mini?.id) { this.show(state, commands); return { input: empty(), commands }; }
+      if (input.pressed.has('l') && !player.mini?.id) { this.show(state, commands); return { input: empty(), commands }; }
       return { input, commands };
     }
     const { pressed, clicks } = input, hit = r => clicks.some(c => inRect(c, r));
@@ -272,7 +272,8 @@ export class TonguePanel {
       ctx.fillRect(x, y, w, 2);
       drawText(ctx, sp.name, x + 12, y + 8, 1, 'rgb(255,214,90)');
       paintLayout(ctx, lay, x + 12, y + 20, {});
-      drawText(ctx, 'B: BOOK', x + w - 56, y + 8, 1, 'rgb(120,120,160)');
-    } else if (t.unread > 0 && state.tick % 100 < 70) drawText(ctx, 'B: SOMEONE SPOKE. OPEN THE BOOK', 14, H - 16, 1, 'rgb(255,214,90)');
+      drawText(ctx, 'L: BOOK', x + w - 56, y + 8, 1, 'rgb(120,120,160)');
+    } else if (t.unread > 0 && state.tick % 100 < 70) drawText(ctx, 'L: SOMEONE SPOKE. OPEN THE BOOK', 14, H - 16, 1, 'rgb(255,214,90)');
   }
 }
+
