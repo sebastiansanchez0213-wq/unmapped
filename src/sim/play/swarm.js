@@ -28,6 +28,6 @@ export function* swarm(h) {
     yield* h.wait(2);
   }
   // the core
-  for (let tries = 0; !ws().clumped && tries < 6; tries++) yield* h.go({ x: CORE.x, y: CORE.y + 120 }, 60);
+  for (let tries = 0; !ws().clumped && tries < 6; tries++) yield* h.go({ x: CORE.x, y: CORE.y + 90 }, 36);
   void island; void R_OUT; void dist;
 }

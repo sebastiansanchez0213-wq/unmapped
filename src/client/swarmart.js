@@ -11,7 +11,11 @@ import { pixels, holdBar } from './planetdraw.js';
 const FLOOR = [rgb(8, 9, 13), rgb(12, 13, 19), rgb(17, 19, 27), rgb(24, 27, 38), rgb(34, 38, 52)];
 const VOID = [rgb(2, 3, 6), rgb(5, 7, 12), rgb(10, 14, 24)];
 const PLATE = [rgb(26, 30, 42), rgb(34, 40, 56), rgb(44, 52, 72)];
-const GLINT = rgb(90, 200, 255), BODY = rgb(14, 15, 22), SIDE = rgb(22, 24, 34), TOP = rgb(56, 62, 84), LIT = rgb(110, 230, 255);
+const BODY = rgb(14, 15, 22), SIDE = rgb(22, 24, 34), TOP = rgb(56, 62, 84);
+// its mood shows in the colour of its glints and lights: cold blue calm, green helpful, red hostile, yellow playful
+const MOOD_RGB = { calm: [90, 200, 255], helpful: [110, 255, 150], hostile: [255, 80, 70], playful: [255, 210, 80] };
+let GLINT = rgb(90, 200, 255), LIT = rgb(110, 230, 255), MOOD = MOOD_RGB.calm;
+const tint = ws => { MOOD = MOOD_RGB[ws.mood?.kind ?? 'calm']; GLINT = rgb(...MOOD); LIT = rgb(...MOOD.map(v => Math.min(255, v + 40))); };
 const S = 6, HS = 4; // a bot's width, and what one step of height is
 
 // ---- the shapes: lists of [gx, gy, z0, z1] bots, in the order they are drawn (back to front) ----
@@ -76,6 +80,7 @@ function drawBeast(g, x, y, grow, t, key, facingLeft) {
 
 export function paintSwarm(g, ws, cx, cy, clock) {
   const t = ws.t ?? clock;
+  tint(ws);
   pixels(g, 8, cx, cy, (i, j) => {
     const x = i * 8 + 4, y = j * 8 + 4;
     const r = Math.hypot(x - M.CORE.x, y - M.CORE.y);
@@ -95,6 +100,19 @@ export function paintSwarm(g, ws, cx, cy, clock) {
     return FLOOR[k];
   });
 
+  // streams of bots, flowing the way they carry you
+  for (const s of ws.streams ?? []) {
+    if (t >= s.until) continue;
+    const fade = Math.min(1, (t - s.at) / 30, (s.until - t) / 30), col = MOOD_RGB[s.mood];
+    for (let k = 0; k < 46; k++) {
+      const along = (k * 53 + (t - s.at) * 4.5) % M.STREAM_LEN, side = (hash(k, 5, 650) - 0.5) * 2 * M.STREAM_HALF;
+      const x = s.x + s.dx * along - s.dy * side - cx, y = s.y + s.dy * along + s.dx * side - cy;
+      if (x < -10 || y < -10 || x > W + 10 || y > H + 10) continue;
+      g.color(...col, Math.round(230 * fade)); g.fill(Math.round(x / 4) * 4, Math.round(y / 4) * 4, 4, 4);
+      g.color(...col, Math.round(90 * fade)); g.fill(Math.round((x - s.dx * 12) / 4) * 4, Math.round((y - s.dy * 12) / 4) * 4, 4, 4);
+    }
+  }
+
   // the nodes
   for (const n of M.NODES) {
     const x = n.x - cx, y = n.y - cy;
@@ -109,8 +127,19 @@ export function paintSwarm(g, ws, cx, cy, clock) {
 }
 
 /** The things that stand and move: formations, the called shapes and the core, sorted in with everyone else. */
-export function standingBots(g, ws, cx, cy, clock) {
+export function standingBots(g, ws, cx, cy, clock, viewer) {
   const t = ws.t ?? clock, out = [];
+  tint(ws);
+  // the walls it throws up when it is in a mood to stop you (red lights run along them)
+  for (const w of ws.walls ?? []) {
+    const grow = Math.max(0, Math.min(1, (t - w.at) / 40, (w.until - t) / 40)), flat = Math.abs(Math.cos(w.ang)) >= Math.abs(Math.sin(w.ang));
+    out.push({ id: `wall${Math.round(w.at)}`, y: w.y, draw: () => { draw(g, flat ? SHAPE.wallH : SHAPE.wallV, w.x - cx, w.y - cy, grow, t, 950); g.color(...MOOD_RGB.hostile); g.fill(Math.round(w.x - cx + Math.sin(t / 8) * 40), Math.round(w.y - cy - 30), 4, 4); } });
+  }
+  // when it is helpful, a guard walks beside you
+  if (viewer && ws.mood?.kind === 'helpful') {
+    const gx = viewer.x + 70 + Math.sin(t / 30) * 10, gy = viewer.y + 20;
+    out.push({ id: 'guard', y: gy, draw: () => drawBeast(g, gx - cx, gy - cy, 1, t, 970, false) });
+  }
   for (let j = Math.floor((cy - 60) / 640); j <= Math.floor((cy + H + 200) / 640); j++) {
     for (let i = Math.floor((cx - 160) / 640); i <= Math.floor((cx + W + 160) / 640); i++) {
       const f = M.formation(ws, i, j);
@@ -147,14 +176,15 @@ export function standingBots(g, ws, cx, cy, clock) {
   return out;
 }
 
-export const bannerSwarm = ws => `NODES ${ws.called.filter(Boolean).length} / ${ws.called.length}`;
+export const bannerSwarm = ws => `${M.MOOD_WORD[ws.mood?.kind ?? "calm"]}   NODES ${ws.called.filter(Boolean).length} / ${ws.called.length}`;
 
 /** The dark of it: a faint cold light round the player on the ground, and nothing else. */
 export function shadeSwarm(g, ws, x, y) {
   const light = g.ctx.createRadialGradient(x, y - 20, 0, x, y - 20, 520);
   light.addColorStop(0, rgb(0, 0, 0, 0));
-  light.addColorStop(0.55, rgb(0, 2, 6, 60));
-  light.addColorStop(1, rgb(0, 0, 4, 190));
+  const tone = { calm: [0, 2, 6], helpful: [0, 8, 4], hostile: [10, 0, 0], playful: [8, 6, 0] }[ws.mood?.kind ?? 'calm'];
+  light.addColorStop(0.55, rgb(...tone, 60));
+  light.addColorStop(1, rgb(...tone.map(v => v / 2), 190));
   g.ctx.fillStyle = light;
   g.ctx.fillRect(0, 0, W, H);
 }
