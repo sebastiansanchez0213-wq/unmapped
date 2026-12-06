@@ -3,7 +3,7 @@
 // it something to eat, and follow it when it scampers off. The third time, it is yours. The state is plain data:
 // ws.wild on that world, state.tamed (who you have) and state.companion (who is with you now).
 
-import { HELPERS, IDS, tamedBy as tamed } from './helpers.js';
+import { HELPERS, IDS, tamedBy as tamed, whatItDoes } from './helpers.js';
 import { shipKeep } from './shipzone.js';
 
 // (the Lusk is won as one of the creatures now: pals.js)
@@ -51,7 +51,8 @@ function win(state, id, player) {
   state.tamed = [...new Set([...tamed(state), id])];
   state.justTamed = id; // the page shows who you have
   if (!IDS.includes(state.companion)) state.companion = id;
-  say(player, `${helper.name} TRUSTS YOU! IT WILL HELP YOU FROM NOW ON.`);
+  say(player, `${helper.name} TRUSTS YOU!`);
+  player.talk = { n: (player.talk?.n ?? 0) + 1, lines: [`${helper.name} TRUSTS YOU!`, `${whatItDoes(helper)}.`] };
   state.chat.push({ n: ++state.chatCount, id: 9, name: helper.name, text: 'I AM WITH YOU.', tick: state.tick });
   if (state.chat.length > 20) state.chat.shift();
 }
@@ -78,7 +79,7 @@ export function withTame(name, spec) {
       const w = wild(state, spec, ws);
       if (!w) return;
       w.done = tamed(state).includes(id);
-      if (w.done || state.auto) return;
+      if (w.done) return;
       if (w.hop > 0) { // in the air, to its next hiding place
         const u = 1 - --w.hop / HOP_TICKS;
         w.x = w.from.x + (w.to.x - w.from.x) * u;

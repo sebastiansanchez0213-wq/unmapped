@@ -301,7 +301,7 @@ function use(state, ws, player) {
 }
 
 function shock(ws, player, fromX, fromY, ticks) {
-  if (player.hitCool > 0 || player.hover?.on) return;
+  if (player.hitCool > 0 || (player.hover?.on || player.untouched)) return;
   player.hitCool = 50;
   player.zapped = (player.zapped ?? 0) + 1;
   const dx = player.x - fromX, dy = player.y - fromY, l = Math.max(1, Math.hypot(dx, dy));
@@ -452,7 +452,7 @@ export const circuitra = {
   walked(state, ws, player) {
     for (const key of ['hitCool', 'mothCool', 'tpCool']) if (player[key] > 0) player[key]--;
     player.zapped ??= 0;
-    if (isSea(ws, player.x, player.y) && !player.hover?.on) {
+    if (isSea(ws, player.x, player.y) && !(player.hover?.on || player.untouched)) {
       Object.assign(player, { x: ws.home.x, y: ws.home.y, zapCharge: 0 });
       player.zapped++;
       say(player, 'THE ELECTRIC SEA. BACK TO THE SHIP.');

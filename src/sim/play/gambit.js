@@ -9,7 +9,7 @@ const SAMPLES = [[120, 120], [120, 190], [120, 50], [50, 120], [190, 120]];
 const tileOf = p => [Math.floor(p.x / TILE), Math.floor(p.y / TILE)];
 
 /** The squares from where you stand to the nearest one `goal(x, y)` likes, as points to walk through. */
-function route(h, goal) {
+export function route(h, goal) {
   const blocked = h.blocked();
   const spot = (x, y) => {
     const s = SAMPLES.find(([i, j]) => !blocked(x * TILE + i, y * TILE + j));
@@ -45,7 +45,7 @@ function route(h, goal) {
   return null;
 }
 
-function* travel(h, points, stop = null) {
+export function* travel(h, points, stop = null) {
   for (const p of points) {
     if (stop?.()) return;
     yield* h.walk(p, 40, stop);

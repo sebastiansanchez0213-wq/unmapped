@@ -5,6 +5,7 @@ import { VIEW_W as W, VIEW_H as H } from '../sim/space.js';
 import * as P from '../sim/pals.js';
 import { rgb } from './g.js';
 import { drawCreature } from './palpics.js';
+import { allOf } from './natives.js';
 import { textWidth } from './pixeltext.js';
 
 const COLOUR = { dig: [236, 226, 196], swim: [90, 180, 240], glow: [240, 150, 210], stride: [210, 150, 100], float: [190, 130, 240], smash: [160, 200, 100], reveal: [255, 200, 90], pull: [232, 198, 106], climb: [180, 230, 255], gnaw: [255, 120, 110], unlock: [110, 240, 170] };
@@ -14,18 +15,28 @@ const alien = (g, kind, x, y, clock, goingLeft = false, trailing = false, wary =
   drawCreature(g, kind, x, y, clock, { goingLeft, trailing, wary, moving });
 };
 
-const trails = new Map(); // player id -> where they have just been
-/** Your creatures, a few steps behind you. */
-export function followers(g, state, player, cx, cy) {
-  const got = state.pals?.got ?? [];
-  let t = trails.get(player.id);
-  if (!t || Math.hypot(t[0].x - player.x, t[0].y - player.y) > 300) trails.set(player.id, t = [{ x: player.x, y: player.y }]);
-  if (Math.hypot(t[0].x - player.x, t[0].y - player.y) > 8) { t.unshift({ x: player.x, y: player.y }); if (t.length > 130) t.pop(); }
+const trails = new Map(); // who is being followed, and where -> where they have just been
+/** Your creatures, a few steps behind you. `inside`: aboard the ship, floating after you, your tamed animals too (on
+ *  the ground those walk by themselves, hover.js). Places are the ship's own aboard, the planet's outside. */
+export function followers(g, state, player, cx, cy, inside = false) {
+  const key = `${player.id} ${inside}`;
   // (a Lusk walking with you as crew is not drawn twice)
-  return got.filter(kind => !(kind === 'climb' && state.players[9]?.kind === 'lusk')).map((kind, i) => {
-    const n = Math.min(t.length - 1, (i + 1) * 10), at = t[n], x = at.x - (t.length <= (i + 1) * 10 ? (i + 1) * 54 : 0);
-    const goingLeft = t[Math.max(0, n - 3)].x < at.x;
-    return { id: `pal-${kind}`, y: at.y, draw: () => alien(g, kind, Math.round(x - cx), Math.round(at.y - cy) + 26, state.tick + i * 4, goingLeft, true, false, player.moving) };
+  const own = (state.pals?.got ?? []).filter(kind => !(kind === 'climb' && state.players[9]?.kind === 'lusk')).map(kind => ({ kind }));
+  if (inside) own.push(...(state.pets ?? []).map(([, , from, which]) => ({ from, which })));
+  let t = trails.get(key);
+  if (!t || Math.hypot(t[0].x - player.x, t[0].y - player.y) > 300) trails.set(key, t = [{ x: player.x, y: player.y }]);
+  if (Math.hypot(t[0].x - player.x, t[0].y - player.y) > 8) { t.unshift({ x: player.x, y: player.y }); if (t.length > 130) t.pop(); }
+  const gap = inside ? 6 : 10;
+  return own.map((one, i) => {
+    const n = Math.min(t.length - 1, (i + 1) * gap), at = t[n], short = t.length <= (i + 1) * gap;
+    // before you have moved far: in a line outside, in a close bunch aboard
+    const x = at.x - (!short ? 0 : inside ? 46 + i % 4 * 40 : (i + 1) * 54), up = short && inside ? Math.floor(i / 4) * 34 : 0;
+    const goingLeft = t[Math.max(0, n - 3)].x < at.x, bob = inside ? Math.round(Math.sin(state.tick * 0.05 + i) * 5) : 0;
+    const sx = Math.round(x - cx), sy = Math.round(at.y - up - cy) + 26 + bob, clock = state.tick + i * 4;
+    const draw = !one.kind ? () => allOf(one.from)[one.which]?.draw(g, sx, sy, clock, goingLeft)
+      : inside ? () => drawCreature(g, one.kind, sx, sy, clock, { goingLeft, trailing: true, moving: player.moving })
+        : () => alien(g, one.kind, sx, sy, clock, goingLeft, true, false, player.moving);
+    return { id: `pal-${one.kind ?? i}`, y: at.y - up, draw };
   });
 }
 
@@ -73,7 +84,11 @@ function wildThing(g, state, w, cx, cy) {
   alien(g, w.kind, x, y, gait === 'run' ? clock * 2 : clock, !!w.left, false, w.kind === 'glow' && w.n < P.CALM, !!gait && gait !== 'stand');
   if (w.kind === 'pull' && w.s === 'tug') tugging(g, state, w, x, y, cx, cy);
   label(g, pal.name, x, y - high, COLOUR[w.kind]);
-  if (Math.hypot(x - W / 2, y - H / 2) < 300) g.shadowed(pal.how, Math.round(x - textWidth(pal.how) / 2), y + 14, 1, '#fff'); // when you are by it, how to win it
+  if (Math.hypot(x - W / 2, y - H / 2) < 300) { // when you are by it: what it does, and how to win it
+    const does = `IT CAN ${P.DOES[w.kind]}`;
+    g.shadowed(does, Math.round(x - textWidth(does) / 2), y + 14, 1, rgb(...COLOUR[w.kind]));
+    g.shadowed(pal.how, Math.round(x - textWidth(pal.how) / 2), y + 28, 1, '#fff');
+  }
   if (w.kind === 'glow') { // how calm it is
     box(g, [16, 12, 20], x - 42, y - high + 22, 84, 10); box(g, [140, 255, 170], x - 40, y - high + 24, Math.round(80 * w.n / P.CALM), 6);
   } else if (w.kind === 'reveal') { // its eyes: open, or shut

@@ -169,8 +169,9 @@ export class PrimerScreen {
     else { // a mini game (the vault's computer, the Black King's board) takes the whole screen
       if (this.mini?.n !== player.mini.n) this.mini = { n: player.mini.n, game: player.mini.id === 'chess' ? new ChessDuel(player.mini.army) : new BugDesktop(), done: false };
       this.keys(player, 0, 0, false, false, commands);
-      const won = this.mini.done ? undefined : this.mini.game.update(input);
-      if (won !== undefined) { this.mini.done = true; commands.push({ type: 'miniDone', won }); }
+      // in auto play the bot works the screen itself, with the same clicks and keys
+      const won = this.mini.done ? undefined : this.mini.game.update(state.auto ? this.mini.game.botInput() : input);
+      if (won !== undefined) { this.mini.done = true; commands.push({ type: 'miniDone', won, auto: !!state.auto }); }
       return commands;
     }
 

@@ -130,7 +130,7 @@ export function strike(state, ws, player) {
 
 export function bite(player) {
   const me = skin(player);
-  if (player.hover?.on || me.inv > 0 || me.down) return false;
+  if ((player.hover?.on || player.untouched) || me.inv > 0 || me.down) return false;
   me.inv = 90;
   player.zapped = (player.zapped ?? 0) + 1;
   if (--me.hp > 0) { say(player, `BITTEN (${me.hp} LEFT)`); return true; }
@@ -247,7 +247,7 @@ export function tick(state, ws, out) {
     } else if (me.hp < most(ws) && state.tick % 360 === 0 && !ws.beasts.some(b => b.awake && dist(p.x, p.y, b.x, b.y) < 900)) me.hp++;
   }
   const keep = shipKeep(state);
-  const cast = state.auto ? [] : out.filter(p => !skin(p).down && !safe(p.x, p.y) && !keep.touches(p.x, p.y, 0, 0));
+  const cast = state.auto && !state.auto.extras ? [] : out.filter(p => !skin(p).down && !safe(p.x, p.y) && !keep.touches(p.x, p.y, 0, 0));
   for (const b of ws.beasts) {
     if (b.dead) continue;
     if (b.hurt > 0) b.hurt--;

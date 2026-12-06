@@ -183,7 +183,7 @@ function helpers(ws, cast) {
       a.t++;
       if (a.s === 'lash' || a.s === 'out') {
         const from = root(helper, i), to = tip(helper, i);
-        const caught = cast.find(c => !c.hover?.on && !c.puppet.grip && !(c.puppet.slip > 0) && near(from, to, c.x - ARENA.x, c.y - ARENA.y) < 16);
+        const caught = cast.find(c => !(c.hover?.on || c.untouched) && !c.puppet.grip && !(c.puppet.slip > 0) && near(from, to, c.x - ARENA.x, c.y - ARENA.y) < 16);
         if (caught) {
           caught.puppet.grip = { h: k, i, t: HOLD, age: 0 };
           caught.frozen = 2;
@@ -823,7 +823,7 @@ export function puppetTick(state, ws, out) {
   for (const c of cast) {
     if (c.puppet.inv > 0) { c.puppet.inv--; continue; }
     const run = b.me && (b.me.s === 'stalk' || b.me.s === 'lunge') && Math.hypot(c.x - ARENA.x - b.me.x, c.y - ARENA.y - b.me.y - 30) < 46; // he runs into you
-    if (c.hover?.on || (!run && !b.haz.some(h => h.warn <= 0 && struck(h, c.x - ARENA.x, c.y - ARENA.y)))) continue;
+    if ((c.hover?.on || c.untouched) || (!run && !b.haz.some(h => h.warn <= 0 && struck(h, c.x - ARENA.x, c.y - ARENA.y)))) continue;
     c.puppet.inv = 60;
     c.zapped = (c.zapped ?? 0) + 1;
     if (--c.puppet.hp <= 0) {

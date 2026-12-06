@@ -238,7 +238,7 @@ function create(state) {
 }
 
 function die(state, ws, player) {
-  if (player.hover?.on) { player.exposure = 0; return; }
+  if ((player.hover?.on || player.untouched)) { player.exposure = 0; return; }
   Object.assign(player, { x: ws.home.x, y: ws.home.y, exposure: 0, calm: 120, frozen: 90, grip: undefined, vesper: null, hold: 0, biome: -2 });
   dismount(ws, player);
   player.zapped = (player.zapped ?? 0) + 1;

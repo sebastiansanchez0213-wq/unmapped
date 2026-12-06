@@ -38,6 +38,12 @@ export function makeHands(state, send, id = 1) { // id: whose walking it is (1 y
     slack: () => Math.max(3, h.pace() * 0.55),
     /** Step toward a point, one axis at a time, for this tick. */
     step(p) {
+      const wing = me().fly;
+      if (wing) { // on wings: steer each way against how fast you are already going
+        const press = (d, v) => (Math.abs(d - v * 10) > 10 ? Math.sign(d - v * 10) : 0);
+        h.keys(press(p.x - me().x, wing.x), press(p.y - me().y, wing.y));
+        return;
+      }
       const way = me().drift, lead = 16; // riding with way on you: steer for where it is already carrying you
       const dx = p.x - me().x - (way ? way.x * lead : 0), dy = p.y - me().y - (way ? way.y * lead : 0), s = h.slack();
       const run = !me().winded && Math.hypot(dx, dy) > h.pace() * 6;
@@ -64,10 +70,10 @@ export function makeHands(state, send, id = 1) { // id: whose walking it is (1 y
         if (!path || (t - planned > 90 && dist(g, aimed) > 120) || (last && dist(me(), last) > 60)) { // moved off, or whisked away
           planned = t;
           aimed = { x: g.x, y: g.y };
-          path = findPath(h.blocked(), me(), aimed, Math.max(24, r - 8), 150000, h.avoid);
+          path = findPath(h.blocked(), me(), aimed, Math.max(24, r - 8), 150000, h.avoid, undefined, tries > 0);
           if (path.length > 1) path.shift();
         }
-        const near = Math.max(6, h.slack() + 1);
+        const near = me().fly ? 44 : Math.max(6, h.slack() + 1);
         while (path.length && Math.abs(me().x - path[0].x) <= near && Math.abs(me().y - path[0].y) <= near) path.shift();
         h.step(path[0] ?? aimed);
         if (last && dist(me(), last) < 0.5) still++;

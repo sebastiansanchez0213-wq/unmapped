@@ -7,7 +7,7 @@
 import { PLANETS } from './starchart.js';
 import { BUILT } from './worlds.js';
 import { visit } from './hover.js';
-import { setAutoplay } from './autoplay.js';
+import { restartAutoplay } from './autoplay.js';
 import { nextRandom } from './rng.js';
 
 export const ARENA = { x0: 1300, x1: 2610, y0: 440, y1: 960 };
@@ -57,8 +57,9 @@ export function recallTick(state) {
   if (!owed(state)) { state.recall = null; return; }
   if (++state.recall.t < RECALL) return;
   state.recall = null;
-  setAutoplay(state, 0); // this one is yours to fight
+  const auto = state.auto; // auto play fights it too: it starts afresh from Primer
   visit(state, 'Primer', 'PIP: Hold on! I have you!');
+  if (auto) restartAutoplay(state, auto);
   begin(state, Object.values(state.players).filter(p => p.area === 'planet' && !p.bot));
 }
 
@@ -126,7 +127,7 @@ export function tickKing(state, out) {
         over = (k.lane.to - k.x) * way <= 0;
       }
     } else over = k.t >= WARN + 30;
-    for (const o of here) if (!o.hover?.on && !(o.zapped > 0) && hit(k, o.x, o.y)) strike(state, o);
+    for (const o of here) if (!(o.hover?.on || o.untouched) && !(o.zapped > 0) && hit(k, o.x, o.y)) strike(state, o);
     if (over) {
       Object.assign(k, { marks: [], lane: null, t: 0 });
       if (++k.n >= ATTACKS) {

@@ -309,7 +309,7 @@ export const BEAST = { RIMJAW: 0, STAR: 1, SIPHON: 2, LEVIATHAN: 3 };
 const BITE = [28, 34, 20, 70];
 
 function kill(state, ws, player) {
-  if (player.hover?.on) return;
+  if ((player.hover?.on || player.untouched)) return;
   Object.assign(player, { x: ws.home.x, y: ws.home.y, coronaDeep: false, vride: null, call: null, frozen: 60, biome: -1 });
   player.zapped = (player.zapped ?? 0) + 1;
   say(player, 'THE BLOODSTREAM TOOK YOU. YOU WAKE BESIDE THE ROCKET');

@@ -29,7 +29,7 @@ function create(state) {
 }
 
 function die(state, ws, player, how) {
-  if (player.hover?.on) { player.eaten = null; return; }
+  if ((player.hover?.on || player.untouched)) { player.eaten = null; return; }
   Object.assign(player, { x: ws.home.x, y: ws.home.y, frozen: 60 });
   reset(player);
   player.zapped = (player.zapped ?? 0) + 1;
@@ -356,14 +356,14 @@ export const flesheng = {
       return;
     }
     // the living ground
-    const patch = L.patchAt(ws.up, player.x, player.y + FEET);
+    const patch = player.untouched ? null : L.patchAt(ws.up, player.x, player.y + FEET);
     if (patch) {
       player.off = 0;
       player.sink = (player.sink ?? 0) + (L.SHAPES[patch.shape][2] && player.moving ? 0.5 : 1);
       if (player.sink >= EAT_AFTER) { player.eaten = { t: 0, x: Math.round(player.x), y: Math.round(player.y) }; return; }
     } else if (player.sink > 0 && ++player.off > 22) player.sink = 0;
     // the sea burns
-    if (L.isSea(player.x, player.y)) {
+    if (L.isSea(player.x, player.y) && !player.untouched) {
       if (player.burn === 0 || !player.burn) say(player, 'THE BLOOD SEA BURNS! GET OUT');
       player.burn = (player.burn ?? 0) + 1;
       if (player.burn >= BURN) return die(state, ws, player, 'THE SEA BURNED YOU ALIVE');
@@ -381,7 +381,7 @@ export const flesheng = {
     const standing = out.filter(p => !p.eaten);
     M.smallLife(state, ws, standing, (x, y) => solid(ws, x, y));
     King.stakeOf(ws);
-    if (ws.king) King.tickKing(state, ws, standing, (p, how) => die(state, ws, p, how), (p, dx, dy) => shove(ws, p, dx, dy, 170, 24));
+    if (ws.king) King.tickKing(state, ws, standing, (p, how) => die(state, ws, p, how), (p, dx, dy, far = 170, stun = 24) => shove(ws, p, dx, dy, far, stun));
     else shok(state, ws, standing);
     wrangler(state, ws, standing);
   },

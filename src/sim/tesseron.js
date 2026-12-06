@@ -496,7 +496,7 @@ function summon(state, ws, player) {
 }
 
 function hurt(state, ws, player, fromX, fromY) {
-  if (player.hurtT > 0 || !ws.boss || player.hover?.on) return;
+  if (player.hurtT > 0 || !ws.boss || (player.hover?.on || player.untouched)) return;
   player.wardenHp = (player.wardenHp ?? 5) - 1;
   player.hurtT = 60;
   player.zapped = (player.zapped ?? 0) + 1;
@@ -802,7 +802,7 @@ export const tesseron = {
     // the W-wisps of the maze
     for (let k = 0; k < 3 && !player.zapT; k++) {
       const [x, y, w] = wisp(G, k, state.tick);
-      if (!player.hover?.on && Math.abs(w - player.w) < 10 && Math.hypot(player.x - x, player.y - y) < 34 * frac(w - player.w, 10) + 8) {
+      if (!(player.hover?.on || player.untouched) && Math.abs(w - player.w) < 10 && Math.hypot(player.x - x, player.y - y) < 34 * frac(w - player.w, 10) + 8) {
         if (held) {
           held.by = 0;
           if (held.t === 1) {

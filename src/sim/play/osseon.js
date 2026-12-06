@@ -259,7 +259,25 @@ export function* osseon(h) {
   }
 
   // ---- Captain Inkbeard ----
-  for (let tries = 0; ws.conch && !ws.orb && tries < 20; tries++) {
+  yield* captain(h, () => ws.conch && !ws.orb);
+  for (let i = 0; ws.drop && i < 4; i++) {
+    yield* h.far(at(ws.drop), 60);
+    yield* h.use();
+  }
+
+  // ---- the Eclipse Stone ----
+  for (let i = 0; !ws.stored && ws.orb && ws.crescent && i < 5; i++) {
+    yield* home(h);
+    yield* h.walk(ws.home, 70);
+    yield* h.use();
+  }
+}
+osseon.home = home;
+
+/** Into the sea cave with the conch, and the fight: for as long as `wanted()`. */
+function* captain(h, wanted) {
+  const ws = h.ws;
+  for (let tries = 0; wanted() && tries < 20; tries++) {
     const cave = seaCave();
     if (!Cave.within(cave, h.me.x, h.me.y, Cave.OUTER)) yield* h.far(at(Cave.entrance(cave)), 60); // round to the outer mouth
     // in by the passages, picking the way up where it stands (washed out, it starts near the middle)
@@ -287,16 +305,17 @@ export function* osseon(h) {
     h.keys();
     yield* h.wait(80);
   }
+}
+
+/** The second round: Captain Inkbeard, if he has not been beaten. The conch is handed over if the sea never gave it up. */
+export function* inkbeard(h) {
+  const ws = h.ws;
+  if (ws.seaBeaten) return;
+  ws.conch = true;
+  ws.checkedIn = true;
+  yield* captain(h, () => !ws.seaBeaten);
   for (let i = 0; ws.drop && i < 4; i++) {
     yield* h.far(at(ws.drop), 60);
     yield* h.use();
   }
-
-  // ---- the Eclipse Stone ----
-  for (let i = 0; !ws.stored && ws.orb && ws.crescent && i < 5; i++) {
-    yield* home(h);
-    yield* h.walk(ws.home, 70);
-    yield* h.use();
-  }
 }
-osseon.home = home;

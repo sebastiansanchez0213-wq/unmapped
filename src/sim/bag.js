@@ -18,7 +18,11 @@ export function gain(state, player, id) {
   if (!at) return;
   const near = p.drops.filter(d => d.on === state.landed).length;
   p.drops.push({ type: id, on: state.landed, x: at.x - 24 + (near % 5) * 12, y: at.y + 16 });
-  if (p.drops.length > 40) p.drops.shift();
+  // (only a spare is ever forgotten: the last of anything, like a key, stays where it fell)
+  if (p.drops.length > 40) {
+    const spare = p.drops.findIndex((d, i) => p.drops.some((e, j) => j > i && e.type === d.type));
+    if (spare >= 0) p.drops.splice(spare, 1);
+  }
 }
 
 /** Something was used up: out of the bag first, then the rocket's cargo, then off the ground. */

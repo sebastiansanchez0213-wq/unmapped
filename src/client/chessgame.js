@@ -210,10 +210,10 @@ export class Engine {
     return alpha;
   }
   /** His move: three deep (four when the board is thin) with the exchanges played out; rarely his second best. */
-  think(blunder) {
+  think(blunder, deeper = 0) {
     const moves = this.ordered(this.legal());
     if (moves.length === 0) return null;
-    const depth = this.sq.filter(Boolean).length <= 12 ? 4 : 3;
+    const depth = (this.sq.filter(Boolean).length <= 12 ? 4 : 3) + deeper;
     let best = -1000000, second = null, pick = null;
     for (const m of moves) {
       const e = this.copy();
@@ -252,6 +252,22 @@ export class ChessDuel {
   }
 
   say(text, ticks) { this.banner = text; this.banT = ticks; }
+
+  /** Auto play: the clicks it would make for your side. */
+  botInput() {
+    const input = { held: new Set(), pressed: new Set(), clicks: [], downs: [], mouse: { x: 0, y: 0, down: false, inside: false } };
+    const click = s => input.downs.push({ x: cx(s) * SCALE, y: cy(s) * SCALE });
+    if (this.state === OVER) input.pressed.add('e');
+    else if (this.state === PLAYER && this.t > 20) {
+      if (this.sel >= 0 && this.plan?.[0] === this.sel) { click(this.plan[1]); this.plan = null; }
+      else if (this.sel >= 0) { this.sel = -1; this.targets = []; }
+      else {
+        this.plan = this.game.think(0);
+        if (this.plan) click(this.plan[0]);
+      }
+    }
+    return input;
+  }
 
   /** One tick. Returns 1 (you won), -1 (he did) or 2 (a draw) when it is over, else undefined. */
   update(input) {

@@ -289,7 +289,7 @@ export { fight as mawFight }; // the Puppet Master's memory of it runs the same 
 export { startFight as mawBegin }; // hovermode calls it up too
 
 const die = (ws, player) => {
-  if (player.hover?.on) return;
+  if ((player.hover?.on || player.untouched)) return;
   const a = Math.atan2(player.y - RING[1], player.x - RING[0]) || 0;
   Object.assign(player, { x: RING[0] + Math.cos(a) * 760, y: RING[1] + Math.sin(a) * 760, frozen: 60 });
   player.zapped = (player.zapped ?? 0) + 1;

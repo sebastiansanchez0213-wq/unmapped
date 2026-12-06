@@ -22,6 +22,12 @@ export const PALS = {
   unlock: pal('CURSOR MOUSE', 'Circuitra', 'UNLOCK', 'CLICK IT 5 TIMES AS IT DARTS', [-700, -500]),
 };
 export const KINDS = Object.keys(PALS);
+// what each does for you, in words
+export const DOES = {
+  stride: 'STRIDE YOU OVER PITS', swim: 'SWIM YOU THROUGH DEEP WATER', glow: 'LIGHT UP THE DARK', float: 'FLOAT YOU OVER GAPS',
+  dig: 'DIG THROUGH SOFT EARTH', smash: 'SMASH CRACKED ROCK', reveal: 'SHOW HIDDEN WAYS', pull: 'PULL LEVERS AND IRON GATES',
+  climb: 'CARRY YOU UP LEDGES', gnaw: 'GNAW THROUGH CORDS', unlock: 'OPEN LOCKED DOORS',
+};
 const depth = (planet, name, needs, off, find) => ({ planet, name, needs, off, find });
 export const DEPTHS = {
   burrows: depth('Midden', 'THE BURROWS', ['dig', 'stride'], [-700, 420], 'A tin crown, buried by somebody who meant to come back for it.'),
@@ -119,12 +125,18 @@ export function award(state, kind) {
   state.companion = state.companion && state.companion !== 'none' ? state.companion : 'lusk';
   state.justTamed = 'lusk';
 }
+/** It tells you what it does, and where that is wanted. */
+export function introduce(state, player, kind) {
+  const name = PALS[kind].name, places = Object.values(DEPTHS).filter(d => d.needs.includes(kind)).map(d => `${d.name} ON ${d.planet.toUpperCase()}`);
+  tell(player, `THE ${name} IS YOURS!`,
+    `${name}: I CAN ${DOES[kind]}.`,
+    `TAKE ME TO THE RINGED HOLES MARKED ${PALS[kind].can}: ${places.join(', ')}.`,
+    ...kind === 'climb' ? ['AND IF I COME WITH YOU AS CREW, YOU WALK FASTER OUTSIDE.'] : [],
+    `YOUR CREATURES: ${stateOf(state).got.length} OF ${KINDS.length}.`);
+}
 function caught(state, player, kind) {
-  const p = stateOf(state), name = PALS[kind].name;
   award(state, kind);
-  tell(player, `THE ${name} IS YOURS! It can ${PALS[kind].can}.`,
-    `Ringed holes marked ${PALS[kind].can} on other worlds will open for it.`,
-    `YOUR CREATURES: ${p.got.length} OF ${KINDS.length}.`);
+  introduce(state, player, kind);
 }
 
 function hopAway(state, w, words, player) {
@@ -410,7 +422,8 @@ export function inReach(state, player) {
   if (dist(player, m.start) <= 60) return { key: 'out', ...m.start };
   const i = m.jobs.findIndex((j, k) => !done.includes(k) && dist(player, j) <= 66);
   if (i >= 0) return { key: 'job', x: m.jobs[i].x, y: m.jobs[i].y, hold: WORK, i, kind: m.jobs[i].kind };
-  if (!state.pals.found.includes(id) && dist(player, m.find) <= 66) return { key: 'find', x: m.find.x, y: m.find.y };
+  const chest = !state.pals.found.includes(id) && dist(player, m.find) <= 66 ? { key: 'find', x: m.find.x, y: m.find.y } : null;
+  if (chest && done.length >= m.jobs.length) return chest;
   // a way to be worked open, just ahead of you or beside you
   for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
     const x = player.x + dx * 56, y = player.y + dy * 56, c = cellAt(state, id, x, y);
@@ -419,7 +432,7 @@ export function inReach(state, player) {
       return { key: 'bar', x: (cx + 0.5) * CELL, y: (cy + 0.5) * CELL, hold: 36, i: cy * COLS + cx, kind: BARS[c] };
     }
   }
-  return null;
+  return chest; // (still locked: it says so, but never in place of a way you could be opening)
 }
 
 const DONE_WORD = { dig: 'DUG UP', swim: 'DIVED', glow: 'LIT', stride: 'STRODE ACROSS', float: 'FLOATED OVER', smash: 'SMASHED', reveal: 'REVEALED', pull: 'PULLED', climb: 'CLIMBED', gnaw: 'GNAWED THROUGH', unlock: 'UNLOCKED' };

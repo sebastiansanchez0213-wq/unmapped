@@ -51,7 +51,7 @@ export function startRoll(b, player) {
 }
 
 function hurt(b, player, down) {
-  if (b.state === DYING || b.state === INTRO || down.has(player.id) || player.hover?.on) return;
+  if (b.state === DYING || b.state === INTRO || down.has(player.id) || (player.hover?.on || player.untouched)) return;
   const r = roller(player);
   if (r.t >= 8 && b.slow === 0) { b.slow = 70; r.flash = 24; return; } // rolled through it at the last moment
   if (r.inv > 0 || r.t > 0) return;

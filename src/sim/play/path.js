@@ -28,9 +28,9 @@ function pop(heap) {
 }
 
 /** Two straight legs with nothing in the way, or null: open ground needs no searching. */
-function openWay(blocked, from, to, avoid) {
+function openWay(blocked, from, to, avoid, fine) {
   const clear = (a, b) => {
-    const steps = Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 16);
+    const steps = Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / (fine ? 4 : 16));
     for (let i = 1; i <= steps; i++) {
       const x = a.x + (b.x - a.x) * i / steps, y = a.y + (b.y - a.y) * i / steps;
       if (blocked(x, y) || avoid?.(x, y)) return false;
@@ -46,9 +46,24 @@ function openWay(blocked, from, to, avoid) {
 /**
  * Points to walk through from `from` to within `r` of `to`, or to the closest place that can be reached.
  * `blocked(x, y)` is the ground's own test; `avoid(x, y)` marks ground to go round if there is any way round.
+ * `fine` looks more closely, so that a thin wall is not stepped over: for when a first way ran into one.
  */
-export function findPath(blocked, from, to, r, limit = 250000, avoid = null, C = CELL) {
-  const open = openWay(blocked, from, to, avoid);
+export function findPath(blocked, from, to, r, limit = 250000, avoid = null, C = CELL, fine = false) {
+  if (fine) { // (if looking closely finds no way all the way there, the ordinary look will do)
+    const close = search(blocked, from, to, r, limit, avoid, C, true), end = close.at(-1);
+    if (end && Math.hypot(end.x - to.x, end.y - to.y) <= r + C) return close;
+  }
+  return search(blocked, from, to, r, limit, avoid, C, false);
+}
+
+/** Is there anything, however thin, between this square of the grid and the next? */
+function thin(blocked, x, y, dx, dy, C) {
+  for (let d = 4; d < C; d += 4) if (blocked(x * C + dx * d, y * C + dy * d)) return true;
+  return false;
+}
+
+function search(blocked, from, to, r, limit, avoid, C, fine) {
+  const open = openWay(blocked, from, to, avoid, fine);
   if (open) return open;
   const sx = Math.round(from.x / C), sy = Math.round(from.y / C);
   const key = (x, y) => y * 100000 + x;
@@ -65,6 +80,7 @@ export function findPath(blocked, from, to, r, limit = 250000, avoid = null, C =
       const nx = x + dx, ny = y + dy, k = key(nx, ny), g = cost.get(key(x, y)) + (avoid?.(nx * C, ny * C) ? 40 : 1);
       if (cost.has(k) && cost.get(k) <= g) continue;
       if (blocked(nx * C, ny * C) || blocked((x + dx / 2) * C, (y + dy / 2) * C)) continue;
+      if (fine && thin(blocked, x, y, dx, dy, C)) continue;
       cost.set(k, g);
       came.set(k, [x, y]);
       push(heap, [g + far(nx, ny) / C * 1.2, nx, ny]);

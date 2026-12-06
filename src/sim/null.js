@@ -361,7 +361,7 @@ function solid(ws, x, y, player) {
     if (x < ROOM_X + 24 || x > ROOM_X + ROOM_W - 24 || y < ROOM_Y + 80 || y > ROOM_Y + ROOM_H - 8) return !doorway(x, y);
     return room(G, player.inside).furn.some(f => x > f[1] - 6 && x < f[1] + f[3] + 6 && y > f[2] && y < f[2] + f[4] + 6);
   }
-  if (isVoid(ws, x, y, ws.now) || inRuin(G, x, y)) return true;
+  if ((!player?.untouched && isVoid(ws, x, y, ws.now)) || inRuin(G, x, y)) return true; // (the untouched walk over what is gone)
   if (inTown(G, x, y)) {
     const [lx, ly] = cellOf(G, x, y);
     if (lx >= 0 && ly >= 0 && lx < CN && ly < RN && (G.cellB[ly * CN + lx] === 2 || G.plan[ly * CN + lx] === 2)) return true;
@@ -406,7 +406,7 @@ function push(state, ws, x, y, m, warn) {
 }
 
 function remove(state, ws, player, why) {
-  if (player.hover?.on) return;
+  if ((player.hover?.on || player.untouched)) return;
   player.deletedT = 90;
   player.zapped = (player.zapped ?? 0) + 1;
   const near = h => Math.hypot(h.x - player.x, h.y - player.y) < 700;
@@ -544,7 +544,7 @@ function elder(ws, player) {
 }
 
 /** The city's own things, when nothing of the story is in the way (and the computer is not playing). */
-const cityReach = (state, ws, player) => (state.auto ? null : City.reach(ws, player));
+const cityReach = (state, ws, player) => (state.auto && !state.auto.extras ? null : City.reach(ws, player));
 /** What E means now: a parcel door or a line in the water first, then the story, then the rest of the city. */
 function pick(state, ws, player) {
   const here = cityReach(state, ws, player);

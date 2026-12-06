@@ -102,7 +102,7 @@ export function tickTide(state, ws, out) {
   const target = inside.length ? inside[Math.floor(random() * inside.length)] : null;
   const kill = (test, how) => {
     for (const p of inside) {
-      if (p.hover?.on || p.frozen > 0 || !test(p)) continue;
+      if ((p.hover?.on || p.untouched) || p.frozen > 0 || !test(p)) continue;
       Object.assign(p, { x: f.out[0], y: f.out[1], frozen: 60 }); // washed out of the cave's mouth
       p.zapped = (p.zapped ?? 0) + 1;
       say(p, `${how}. SOUND THE CONCH TO TRY AGAIN`);
@@ -203,7 +203,7 @@ export function tickTide(state, ws, out) {
     if (f.t > 50) {
       const drag = 1.7 + hits * 0.3;
       for (const p of inside) {
-        if (p.hover?.on || p.frozen > 0) continue;
+        if ((p.hover?.on || p.untouched) || p.frozen > 0) continue;
         const dx = f.cx - p.x, dy = f.cy - p.y, d = Math.hypot(dx, dy) || 1;
         p.x = tenth(p.x + (dx / d - dy / d * 0.5) * drag);
         p.y = tenth(p.y + (dy / d + dx / d * 0.5) * drag);

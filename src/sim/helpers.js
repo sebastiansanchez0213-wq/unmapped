@@ -13,6 +13,8 @@ export const HELPERS = [
   { id: 'corona', name: 'EMBER', kind: 'A CLOTLING OF CORONA', perk: ['WARMTH: THE GARDEN', 'GROWS TWICE AS FAST'] },
 ];
 export const IDS = HELPERS.map(h => h.id);
+/** In words, for when one becomes yours. */
+export const whatItDoes = h => `${h.name} IS YOURS. WHILE IT COMES WITH YOU: ${h.perk.join(' ')}`;
 export const ROBOT = { id: 'bolt', name: 'BOLT' }; // not tamed, not chosen: there when no alien is
 export const HOME_WORLD = { lusk: 'TEMPUS', lacunari: 'OSSEON', hushed: 'NULL', corona: 'CORONA' };
 /** Who this voyage has tamed. (A save from before taming counts whoever was with it.) */

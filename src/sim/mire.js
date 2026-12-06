@@ -90,7 +90,7 @@ export const mire = {
     const me = player.mire ??= { x: player.x, y: player.y, backX: PAD.x + 60, backY: PAD.y + 24, sink: 0 };
     let dx = player.x - me.x, dy = player.y - me.y, moved = Math.hypot(dx, dy);
     if (moved > 20) dx = dy = moved = 0;
-    const safe = player.hover?.on || dry(player.x, player.y), g = ground(player.x, player.y);
+    const safe = (player.hover?.on || player.untouched) || dry(player.x, player.y), g = ground(player.x, player.y);
     if (!safe && moved > 0) { // the mud drags; water slows
       const k = g === 2 ? 0.3 : 0.42, x = player.x - dx * k, y = player.y - dy * k;
       if (!solid(ws, x, y)) Object.assign(player, { x, y });

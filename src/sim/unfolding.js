@@ -49,7 +49,7 @@ export function strike(ws, player) {
 }
 
 function hurt(ws, player, shrine) {
-  if (player.hurtT > 0 || player.hover?.on) return;
+  if (player.hurtT > 0 || (player.hover?.on || player.untouched)) return;
   player.cubeHp = (player.cubeHp ?? HEARTS) - 1;
   player.hurtT = 70;
   player.zapped = (player.zapped ?? 0) + 1;

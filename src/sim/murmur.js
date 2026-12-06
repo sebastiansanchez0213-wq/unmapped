@@ -13,7 +13,7 @@ export const quiet = (x, y) => Math.hypot(x - PAD.x, y - Math.max(PAD.y, Math.mi
 export const TONGUES = [[900, 900], [6300, 1100], [1300, 4600]].map(([x, y]) => ({ x, y }));
 export const BELL = { x: 5700, y: 4400 };
 export const CHIMES = [[2300, 1900], [4700, 1700], [2100, 3600], [4900, 3500], [3500, 900], [3700, 4500]].map(([x, y]) => ({ x, y }));
-export const ECHOES = [[600, 2700], [6700, 2900], [2600, 600], [4300, 5000], [5200, 700]].map(([x, y]) => ({ x, y }));
+export const ECHOES = [[600, 1700], [6700, 1700], [2600, 600], [4300, 5000], [5200, 700]].map(([x, y]) => ({ x, y }));
 const DENS = [[1300, 1500], [2800, 1300], [4500, 900], [5900, 1700], [1100, 3300], [2500, 4400], [4600, 4200], [5900, 3300], [6200, 4800]];
 
 /** Each noise: how far it shows, how long it rings (ticks), how far off it is heard. */
@@ -110,7 +110,7 @@ function listen(state, ws, out) {
       }
     }
     for (const p of out) {
-      if (p.hover?.on || p.frozen > 0 || Math.hypot(p.x - l.x, p.y - l.y) > CATCH || quiet(p.x, p.y)) continue;
+      if ((p.hover?.on || p.untouched) || p.frozen > 0 || Math.hypot(p.x - l.x, p.y - l.y) > CATCH || quiet(p.x, p.y)) continue;
       caught(state, p);
       Object.assign(l, { s: 'drift', t: 0, x: l.hx, y: l.hy, tx: l.hx, ty: l.hy });
     }
@@ -154,7 +154,7 @@ export const murmur = {
   },
 
   walked(state, ws, player) {
-    if (!player.moving || player.hover?.on) return;
+    if (!player.moving || (player.hover?.on || player.untouched)) return;
     const running = player.keys?.shift && !player.winded;
     const feet = (ws.feet[player.id] ?? 0) + 1;
     ws.feet[player.id] = feet;

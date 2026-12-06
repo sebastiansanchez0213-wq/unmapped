@@ -23,7 +23,7 @@ for (const g of GAPS) {
 }
 
 /** The loose ends: threads that go up, and do not stop. */
-export const ENDS = [[900, 3000], [5200, 3100], [1900, 4400], [4300, 4300], [1500, 2200]].map(([x, y]) => ({ x, y }));
+export const ENDS = [[900, 4100], [5200, 4100], [1900, 4400], [4300, 4300], [1500, 1700]].map(([x, y]) => ({ x, y }));
 const END_TEXT = [
   'You tug it. Very far above, something tugs back.',
   'The thread is warm. It is the same gold as a string on a stage you have not stood on yet.',
@@ -92,7 +92,7 @@ function home(ws, k, p) {
 /** Somebody else's pull can leave you with no way back, and the winches are all on this side: you are set down there. */
 function catchStranded(ws, everyone) {
   for (const p of everyone) {
-    if (p.area !== 'planet' || p.hover?.on) continue;
+    if (p.area !== 'planet' || (p.hover?.on || p.untouched)) continue;
     const k = gapAt(p.x, p.y);
     if (k < 0 || p.x < GAPS[k].left || p.x >= GAPS[k].left + WIDE || p.y < GAPS[k].top || home(ws, k, p)) continue;
     p.y = GAPS[k].bottom + 60;

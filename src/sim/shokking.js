@@ -8,6 +8,14 @@ import { gain } from './bag.js';
 
 export const RISE = 150, LEAP = 110, LAND_R = 170, BLOB_R = 62, GAP = 0.9, CUT = 90, STRANDED = 520, DEATH = 170, REACH = 230;
 export const THUD = 28, PAIN = 36; // how long a landing and a cut show on it
+// its own two tricks, once it has been cut: SHOK ARCS (marked lines of current crack out of it) and THE UNDERTOW (whirlpools of blood)
+export const ARC_LEN = 14, ARC_WIDTH = 24, ARC_REACH = 1300, ARC_GAP = 26;
+export const POOL_DRAG = 330, POOL_SWALLOW = 46, POOL_WARN = 44, POOL_T = 230;
+export const arcWarn = hits => (hits >= 2 ? 46 : 60);
+const onRay = (p, k, a) => {
+  const dx = p.x - k.x, dy = p.y - k.y, along = dx * Math.cos(a) + dy * Math.sin(a);
+  return along > 0 && along < ARC_REACH && Math.abs(-dx * Math.sin(a) + dy * Math.cos(a)) < ARC_WIDTH;
+};
 
 const say = (player, text) => { player.notice = text; player.noticeId++; };
 const tell = (player, ...lines) => { player.talk = { n: (player.talk?.n ?? 0) + 1, lines }; };
@@ -56,7 +64,7 @@ export function tickKing(state, ws, out, kill, shove) {
   if (!here.length && k.state !== 'death') { ws.king = null; return; }
   const target = here.reduce((a, b) => (near(a, k) <= near(b, k) ? a : b), here[0]);
   const fatal = (test, how) => {
-    const victim = here.find(p => !(p.frozen > 0) && !p.hover?.on && test(p));
+    const victim = here.find(p => !(p.frozen > 0) && !(p.hover?.on || p.untouched) && test(p));
     if (victim) kill(victim, how);
     return !!victim;
   };
@@ -88,7 +96,38 @@ export function tickKing(state, ws, out, kill, shove) {
         k.blobs.push([Math.round(target.x + Math.cos(a) * d), Math.round(target.y + Math.sin(a) * d), 62 - k.hits * 6]);
       }
     }
-    if (k.t >= every * 4 + 60) go(k, k.hits ? 'wave' : 'aim');
+    if (k.t >= every * 4 + 60) go(k, k.hits ? ['wave', 'arcs', 'pull'][k.alt++ % 3] : 'aim');
+  } else if (k.state === 'arcs') { // SHOK ARCS: it swells, then lines of current crack out of it; two volleys, stand in the gaps
+    const warn = arcWarn(k.hits), per = warn + ARC_LEN + ARC_GAP, at = k.t % per;
+    if (k.t > per * 2) { k.arcs = null; return go(k, 'aim'); }
+    if (at === 1 && target) {
+      const base = Math.atan2(target.y - k.y, target.x - k.x) + (k.t > per ? 0.35 : 0), n = 3 + k.hits;
+      k.arcs = Array.from({ length: n }, (_, i) => Math.round((base + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.82) * 100) / 100);
+    }
+    k.arcT = at;
+    if (at >= warn && at < warn + ARC_LEN && k.arcs && fatal(p => k.arcs.some(a => onRay(p, k, a)), 'THE SHOKKING\'S CURRENT STRUCK YOU')) return;
+    if (at >= warn + ARC_LEN) k.arcs = null;
+  } else if (k.state === 'pull') { // THE UNDERTOW: whirlpools of blood open round you, drag you in and swallow you
+    if (k.t === 1) {
+      for (const q of here) say(q, 'THE UNDERTOW! GET OUT OF THE WHIRLPOOLS (HOLD SHIFT TO RUN)');
+      k.pools = Array.from({ length: 2 + (k.hits >= 2 ? 1 : 0) }, (_, i) => {
+        const a = (i + nextRandom(state) * 0.6) / 2.4 * Math.PI * 2, d = 130 + nextRandom(state) * 200;
+        return [Math.round(target.x + Math.cos(a) * d), Math.round(target.y + Math.sin(a) * d)];
+      });
+    }
+    if (k.t >= POOL_WARN) for (const q of k.pools) { // they crawl towards you
+      const dx = target.x - q[0], dy = target.y - q[1], d = Math.hypot(dx, dy) || 1;
+      q[0] = Math.round((q[0] + dx / d * 0.9) * 100) / 100;
+      q[1] = Math.round((q[1] + dy / d * 0.9) * 100) / 100;
+    }
+    if (k.t >= POOL_WARN && k.t % 3 === 0) {
+      for (const p of here) {
+        if (p.frozen > 0 || p.hover?.on || p.untouched) continue;
+        for (const [x, y] of k.pools) if (Math.hypot(p.x - x, p.y - y) < POOL_DRAG) shove(p, x - p.x, y - p.y, 5, 0);
+      }
+    }
+    if (k.t >= POOL_WARN && fatal(p => k.pools.some(([x, y]) => Math.hypot(p.x - x, p.y - y) < POOL_SWALLOW), 'THE UNDERTOW TOOK YOU UNDER')) return;
+    if (k.t >= POOL_T) { k.pools = null; go(k, 'aim'); }
   } else if (k.state === 'wave') {
     if (k.t === 40) k.ring = [k.x, k.y, Math.round((Math.atan2(target.y - k.y, target.x - k.x) + (nextRandom(state) < 0.5 ? 1.1 : -1.1)) * 100) / 100, 0];
     if (k.t >= 40 && !k.ring) go(k, 'aim');

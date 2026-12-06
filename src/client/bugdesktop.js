@@ -22,6 +22,7 @@ export class BugDesktop {
       fixed: [false, false, false], mx: W / 2, my: H / 2, bx: 420, by: 140, bvx: 0, bvy: 0, dragging: false, binHasBug: false,
       backups: [{ x: 470, y: 60, binned: false }], dragBackup: -1, glitches: [], trail: [], ghostOn: false, gx: -100, gy: -100,
       msg: 'YOU ARE THE MOUSE. DELETE THE BUG!', msgT: 200, wasDown: false,
+      popups: [], copies: [], scan: null, specials: 0, nextSpecial: 420, bot: false,
     });
     sfx('glint', 90);
   }
@@ -41,6 +42,99 @@ export class BugDesktop {
       return this.say('RESTORED FROM BACKUP.ZIP! BIN THE BACKUPS FIRST');
     }
     this.win('THE BUG IS DELETED. THE RECYCLE BIN IS EMPTY.');
+  }
+
+  /**
+   * THE BUG'S OWN TRICKS (it uses them in turn, faster as the code is mended):
+   * ERROR WINDOWS pop up (a dotted outline first): one opening on you hurts, and they cover whatever is under them until their X is clicked;
+   * a FORK BOMB splits it into copies that chase you (click each away; the real one is marked);
+   * a SCAN sweeps the screen as a bar with one gap in it.
+   */
+  special() {
+    const kind = ['popup', 'fork', 'scan'][this.specials++ % 3];
+    this.nextSpecial = Math.max(300, 560 - 70 * (count(this.fixed) + (this.ghostOn ? 1 : 0)));
+    if (kind === 'popup') {
+      const line = this.fixed.indexOf(false), texts = ['ERROR 0X0F', 'NOT RESPONDING', 'BUG.EXE CRASHED', 'DISK FULL', 'UPDATE NOW?'];
+      const spots = [[40 + Math.random() * 380, 40 + Math.random() * 250]];
+      if (line >= 0) spots.push([CODE_X + 30 + Math.random() * 60, lineY(BUG_LINE[line]) - 22]); // right over the line you need
+      for (const [x, y] of spots) this.popups.push({ x: Math.round(x), y: Math.round(y), w: 118, h: 54, t: 0, open: false, text: texts[Math.floor(Math.random() * texts.length)] });
+      this.say('ERROR WINDOWS! CLOSE THEM WITH THEIR X');
+    } else if (kind === 'fork') {
+      for (let k = 0; k < 3; k++) this.copies.push({ x: this.bx, y: this.by, vx: Math.cos(k * 2.1 + this.t) * 3, vy: Math.sin(k * 2.1 + this.t) * 3, life: 560 });
+      this.say('FORK BOMB! CLICK THE COPIES AWAY. THE REAL ONE IS MARKED');
+      sfx('roar', 70);
+    } else {
+      const vertical = this.specials % 2 === 0, span = vertical ? H - 90 : W - 120;
+      this.scan = { vertical, t: 0, gap: 40 + Math.floor(Math.random() * (span - 80)) };
+      this.say('SCAN! GO THROUGH THE GAP IN THE BAR');
+    }
+  }
+
+  /** The tricks, one tick. True if one of them lands on the mouse this tick. */
+  tickSpecials(mx, my) {
+    let hit = false;
+    for (let i = this.popups.length - 1; i >= 0; i--) {
+      const p = this.popups[i];
+      p.t++;
+      if (p.t === 70) {
+        p.open = true;
+        this.shake = Math.max(this.shake, 8);
+        sfx('slam', 50);
+        if (mx > p.x - 4 && mx < p.x + p.w + 4 && my > p.y - 4 && my < p.y + p.h + 4) hit = true;
+      }
+      if (p.t > 1000) this.popups.splice(i, 1);
+    }
+    for (const c of this.copies) {
+      const dx = mx - c.x, dy = my - c.y, d = Math.hypot(dx, dy) + 0.01;
+      c.vx += dx / d * 0.07;
+      c.vy += dy / d * 0.07;
+      const v = Math.hypot(c.vx, c.vy);
+      if (v > 1) { c.vx /= v; c.vy /= v; }
+      c.x = Math.max(40, Math.min(W - 40, c.x + c.vx));
+      c.y = Math.max(40, Math.min(H - 56, c.y + c.vy));
+      c.life--;
+      if (Math.abs(mx - c.x) < 34 && Math.abs(my - c.y) < 28) hit = true;
+    }
+    this.copies = this.copies.filter(c => c.life > 0);
+    const s = this.scan;
+    if (s) {
+      s.t++;
+      const at = this.scanAt();
+      if (at !== null) {
+        const [along, across] = s.vertical ? [mx, my] : [my, mx];
+        if (Math.abs(along - at) < 12 && !(across > s.gap && across < s.gap + 80)) hit = true;
+      }
+      if (s.t > 70 + 230) this.scan = null;
+    }
+    return hit;
+  }
+
+  /** Where the bar is along its way (null while it is only warning). */
+  scanAt() {
+    const s = this.scan;
+    return s && s.t >= 70 ? (s.t - 70) / 230 * (s.vertical ? W : H) : null;
+  }
+
+  /** Auto play: the clicks and keys it would use. It fixes the three lines of code, one letter at a time. */
+  botInput() {
+    const at = (x, y) => ({ x: x * VIEW_W / W, y: y * VIEW_H / H });
+    const input = { held: new Set(), pressed: new Set(), clicks: [], downs: [], mouse: { ...at(8, 8), down: false, inside: true } };
+    this.bot = true; // (auto play is not hurt by the bug's tricks, as nothing is in the second round)
+    const i = this.fixed.indexOf(false);
+    const pop = this.popups.find(p => p.open);
+    if (pop && !this.won && !this.lost && this.t % 8 === 0) { // the error windows first: their X
+      const x = at(pop.x + pop.w - 8, pop.y + 8);
+      input.downs.push(x);
+      Object.assign(input.mouse, x);
+      return input;
+    }
+    if (this.won || this.lost || i < 0 || this.t % 8) return input;
+    if (this.typing !== i) {
+      const line = at(CODE_X + 60, lineY(BUG_LINE[i]) + 3);
+      input.downs.push(line);
+      Object.assign(input.mouse, line);
+    } else input.pressed.add(this.typed.length < RIGHT[i].length ? RIGHT[i][this.typed.length] : 'enter');
+    return input;
   }
 
   /** One tick. Returns true or false when the game is over (won or lost), else undefined. */
@@ -77,7 +171,14 @@ export class BugDesktop {
     }
 
     const { mx, my } = this;
-    if (press) {
+    // an open error window takes the click: only its X does anything
+    const pop = press ? this.popups.findIndex(p => p.open && mx >= p.x && mx < p.x + p.w && my >= p.y && my < p.y + p.h) : -1;
+    if (pop >= 0) {
+      const p = this.popups[pop];
+      if (mx >= p.x + p.w - 16 && my < p.y + 16) { this.popups.splice(pop, 1); sfx('select', 60); this.say(this.popups.length ? 'CLOSED ONE' : 'ALL CLOSED'); }
+      else sfx('deny', 50);
+    }
+    if (press && pop < 0) {
       if ((this.binHasBug || this.backups.some(b => b.binned)) && mx > BIN_X - 34 && mx < BIN_X + 34 && my > BIN_Y + 40 && my < BIN_Y + 56) {
         this.emptyBin();
         return undefined;
@@ -86,7 +187,12 @@ export class BugDesktop {
         if (!this.fixed[i] && mx > CODE_X + 6 && mx < CODE_X + CODE_W - 6 && Math.abs(my - lineY(BUG_LINE[i]) - 3) < 7) { this.typing = i; this.typed = ''; sfx('select', 60); }
       }
       this.backups.forEach((b, i) => { if (!b.binned && Math.abs(mx - b.x) < 20 && Math.abs(my - b.y) < 22) this.dragBackup = i; });
-      if (this.dragBackup < 0 && !this.binHasBug && Math.abs(mx - this.bx) < 48 && Math.abs(my - this.by) < 42) {
+      const copy = this.copies.findIndex(c => Math.abs(mx - c.x) < 44 && Math.abs(my - c.y) < 38);
+      if (this.dragBackup < 0 && copy >= 0) {
+        this.copies.splice(copy, 1);
+        sfx('hit', 60);
+        this.say(this.copies.length ? 'A COPY POPPED' : 'ALL THE COPIES ARE GONE');
+      } else if (this.dragBackup < 0 && !this.binHasBug && Math.abs(mx - this.bx) < 48 && Math.abs(my - this.by) < 42) {
         if (this.stunT > 0) this.dragging = true;
         else {
           this.clicks++;
@@ -94,7 +200,7 @@ export class BugDesktop {
           sfx('hit', 60);
           this.bvx += (this.bx - mx) * 0.08;
           this.bvy += (this.by - my) * 0.08;
-          if (this.clicks >= 4) { this.stunT = 420; this.clicks = 0; this.ghostOn = true; sfx('slam', 80); this.say('STUNNED! DRAG IT TO THE RECYCLE BIN'); }
+          if (this.clicks >= 4) { this.stunT = 420; this.clicks = 0; this.ghostOn = true; this.copies = []; this.scan = null; sfx('slam', 80); this.say('STUNNED! DRAG IT TO THE RECYCLE BIN'); }
           else this.say(`CLICK ${4 - this.clicks} MORE TIMES, FAST!`);
         }
       }
@@ -128,6 +234,7 @@ export class BugDesktop {
       if (this.stunT > 0) { this.stunT--; this.bvx *= 0.8; this.bvy *= 0.8; }
       else {
         const dx = mx - this.bx, dy = my - this.by, d = Math.hypot(dx, dy) + 0.01;
+        if (--this.nextSpecial <= 0) this.special();
         const speed = 0.6 + 0.12 * (count(this.fixed) + (this.ghostOn ? 1 : 0));
         this.bvx += dx / d * 0.12;
         this.bvy += dy / d * 0.12;
@@ -148,6 +255,7 @@ export class BugDesktop {
       }
     }
     this.glitches = this.glitches.filter(g => --g.life > 0);
+    const trick = this.tickSpecials(mx, my);
     // the ghost: a backup of you, three seconds behind
     this.trail.push([mx, my]);
     if (this.trail.length > 150) [this.gx, this.gy] = this.trail.shift();
@@ -155,7 +263,8 @@ export class BugDesktop {
       let hit = !this.binHasBug && !this.dragging && this.stunT === 0 && Math.abs(mx - this.bx) < 40 && Math.abs(my - this.by) < 34;
       if (this.ghostOn && count(this.fixed) + (this.binHasBug ? 1 : 0) >= 2 && this.trail.length >= 150 && Math.hypot(mx - this.gx, my - this.gy) < 8) hit = true;
       if (this.glitches.some(g => Math.abs(mx - g.x) < 14 && Math.abs(my - g.y) < 14)) hit = true;
-      if (hit) {
+      if (trick) hit = true;
+      if (hit && !this.bot) {
         this.lives--;
         this.hurtCool = 150;
         this.shake = 20;
@@ -206,6 +315,25 @@ export class BugDesktop {
     for (const gl of this.glitches) {
       for (let k = 0; k < 4; k++) { g.color(Math.random() * 255, 0, Math.random() * 255); g.fill(gl.x - 12 + Math.random() * 18, gl.y - 12 + Math.random() * 18, 6, 6); }
     }
+    for (const c of this.copies) if (c.life > 90 || Math.trunc(t / 4) % 2) this.drawBug(g, Math.round(c.x) + sx, Math.round(c.y) + sy, true);
+    const s = this.scan;
+    if (s) { // the scan: a dotted line on its first edge, then a bar with a gap
+      const at = this.scanAt(), vert = s.vertical, len = vert ? H - 22 : W;
+      if (at === null) {
+        g.color(255, 80, 80, Math.trunc(t / 5) % 2 ? 230 : 110);
+        for (let k = 0; k < len; k += 16) { if (vert) g.fill(2, k, 4, 8); else g.fill(k, 2, 8, 4); }
+        g.shadowed('SCAN', vert ? 12 : 20, vert ? 40 : 12, 1, '#fff');
+      } else {
+        const span = vert ? H - 22 : W;
+        for (let k = 0; k < span; k += 8) {
+          if (k + 8 > s.gap && k < s.gap + 80) continue;
+          g.color(255, 70, 70, 235);
+          if (vert) g.fill(at - 10, k, 20, 8); else g.fill(k, at - 10, 8, 20);
+          g.color(255, 210, 210);
+          if (vert) g.fill(at - 2, k, 4, 8); else g.fill(k, at - 2, 8, 4);
+        }
+      }
+    }
     if (!this.binHasBug) this.drawBug(g, Math.round(this.bx) + sx, Math.round(this.by) + sy);
     g.color(190, 190, 196); g.fill(0, H - 22, W, 22);
     g.color(240, 240, 244); g.fill(0, H - 22, W, 2);
@@ -222,6 +350,19 @@ export class BugDesktop {
       g.color(255, 255, 255); g.fill(x + 10 + sx, y + 36 + sy, 280, 16);
       g.text(this.typed.toUpperCase() + (Math.trunc(t / 15) % 2 === 0 ? '_' : ' '), x + 14 + sx, y + 40 + sy, 1, rgb(20, 20, 30));
       g.text('TYPE IT, THEN ENTER (ESC TO CLOSE)', x + 10 + sx, y + 56 + sy, 1, rgb(80, 80, 90));
+    }
+    for (const p of this.popups) {
+      if (!p.open) { // about to open: a dotted outline
+        g.color(255, 80, 80, Math.trunc(t / 5) % 2 ? 230 : 120);
+        for (let k = 0; k < p.w; k += 12) { g.fill(p.x + k, p.y, 6, 3); g.fill(p.x + k, p.y + p.h - 3, 6, 3); }
+        for (let k = 0; k < p.h; k += 12) { g.fill(p.x, p.y + k, 3, 6); g.fill(p.x + p.w - 3, p.y + k, 3, 6); }
+        continue;
+      }
+      this.window(g, p.x + sx, p.y + sy, p.w, p.h, 'ERROR');
+      g.color(200, 40, 40); g.fill(p.x + p.w - 14 + sx, p.y + 4 + sy, 10, 10);
+      g.text('X', p.x + p.w - 12 + sx, p.y + 6 + sy, 1, '#fff');
+      g.text(p.text, p.x + 8 + sx, p.y + 26 + sy, 1, rgb(30, 30, 40));
+      g.text('CLICK THE X', p.x + 8 + sx, p.y + 40 + sy, 1, rgb(90, 90, 100));
     }
     if (this.ghostOn && this.trail.length >= 150) this.cursor(g, this.gx, this.gy, [255, 120, 255, 150], 2);
     if (this.msgT > 0) {
@@ -256,12 +397,14 @@ export class BugDesktop {
     }));
   }
 
-  drawBug(g, x, y) {
-    const flipped = this.stunT > 0, t = this.t, u = 6, leg = Math.trunc(t / 5) % 2;
+  drawBug(g, x, y, copy = false) {
+    const flipped = !copy && this.stunT > 0, t = this.t, u = 6, leg = Math.trunc(t / 5) % 2;
     const art = flipped
       ? ['..L.L.L.L.L.L..', '...LLLLLLLLL...', '..SSSSSSSSSSS..', '.SSHHHHHHHHHSS.', '.SHHHHHHHHHHHS.', '.SSHHHHHHHHHSS.', '..SSSSSSSSSSS..', '....SSSSSSS....']
       : ['...A.......A...', '....A.....A....', '.....HHHHH.....', '....HEHHHEH....', '..SSSSSSSSSSS..', '.SSGSSSGSSSGSS.', 'LSSSGGGSGGGSSSL', '.SSGSSSGSSSGSS.', 'LSSSSSSSSSSSSSL', '.SSSGGSSSGGSSS.', 'LSSSSSSSSSSSSSL', '..SSSSSSSSSSS..', '....SSSSSSS....'];
-    const colours = { S: [30, 90, 50], G: [90, 230, 120], H: [20, 40, 30], E: [255, 50, 50], A: [120, 220, 140], L: [20, 30, 24] };
+    const colours = copy // a copy is paler, with yellow eyes
+      ? { S: [70, 120, 110], G: [150, 210, 190], H: [50, 70, 70], E: [255, 230, 60], A: [150, 220, 190], L: [40, 60, 56] }
+      : { S: [30, 90, 50], G: [90, 230, 120], H: [20, 40, 30], E: [255, 50, 50], A: [120, 220, 140], L: [20, 30, 24] };
     const glitch = !flipped && t % 60 < 6;
     art.forEach((row, j) => [...row].forEach((ch, i) => {
       if (ch === '.') return;
@@ -270,7 +413,8 @@ export class BugDesktop {
       g.color(...colours[ch]);
       g.fill(x - 45 + i * u + jolt * 2 + kick * u, y - 40 + j * u, u, u);
     }));
-    if (flipped) g.shadowed(`STUNNED ${Math.trunc(this.stunT / 60) + 1}`, x - 26, y - 54, 1, rgb(255, 230, 120));
+    if (copy) g.shadowed('COPY', x - 12, y - 54, 1, rgb(200, 230, 220));
+    else if (flipped) g.shadowed(`STUNNED ${Math.trunc(this.stunT / 60) + 1}`, x - 26, y - 54, 1, rgb(255, 230, 120));
     else g.shadowed('THE BUG', x - 20, y - 54, 1, rgb(255, 120, 120));
   }
 }

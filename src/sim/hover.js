@@ -13,8 +13,8 @@ import { PLANETS, planetPos } from './starchart.js';
 import { tell, goAboard } from './crew.js';
 import { FIGHTS, jump } from './bossjump.js';
 import { tubes } from './ark.js';
-import { PALS, KINDS, award } from './pals.js';
-import { HELPERS, tamedBy } from './helpers.js';
+import { PALS, KINDS, award, introduce } from './pals.js';
+import { HELPERS, tamedBy, whatItDoes } from './helpers.js';
 import { everythingNow } from './story.js';
 import { HEAVEN } from './empyrean.js';
 
@@ -137,19 +137,19 @@ function spawnTamed(state, player, c, n) {
   const kind = KINDS.find(k => PALS[k].name === (c.name === 'VEYL' ? 'VEYL FLOATER' : c.name));
   if (kind) {
     award(state, kind);
-    return say(player, `THE ${PALS[kind].name} IS YOURS. IT CAN ${PALS[kind].can}`);
+    return introduce(state, player, kind);
   }
   if (ALIEN[c.name]) {
     const id = ALIEN[c.name];
     state.tamed = [...new Set([...tamedBy(state), id])];
     state.companion = id;
     state.justTamed = id; // (the page asks who comes along, as when you tame one)
-    return say(player, ` IS TAMED`);
+    return say(player, whatItDoes(HELPERS.find(h => h.id === id)));
   }
   const pets = (state.pets ??= []);
   for (let k = 0; k < n; k++) pets.push([Math.round(player.x + c.dx), Math.round(player.y + c.dy), c.from, Math.trunc(c.i), state.tick + k * 3, player.id]);
   if (pets.length > MOST_PETS) pets.splice(0, pets.length - MOST_PETS);
-  say(player, `SPAWNED ${n}, TAMED`);
+  say(player, `SPAWNED ${n}, TAMED. THEY FOLLOW YOU (NO POWER OF THEIR OWN)`);
 }
 
 /** Once a tick: your tamed animals keep up with you, each in its own place round you. */

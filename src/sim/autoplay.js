@@ -8,6 +8,7 @@
 // notepad asks, comes back and lifts off. The level is how fast time runs. A planet it has not been taught yet
 // it flies to and marks done, and says so. `state.auto` is plain data; the running script is kept beside it and
 // starts again from what is already done.
+// After that comes the second round (play/extras.js): every optional job, creature, alien, boss and depth, and the Ark.
 
 import { PLANETS, level as planetLevel, planetsOut, planetPos } from './starchart.js';
 import { BUILT, WORLDS } from './worlds.js';
@@ -18,7 +19,9 @@ import { waypoint, drift } from './bot.js';
 import { makeHands } from './play/hands.js';
 import { helperOf } from './helpers.js';
 import { PLAYS } from './play/index.js';
-import { kingUp } from './sparkking.js';
+import { kingUp, begin as kingBegin } from './sparkking.js';
+import { WORLDS as ALL } from './worlds.js';
+import * as Extra from './play/extras.js';
 
 export const AUTO_NAME = ['OFF', 'CHILL', 'STEADY', 'FAST', 'TURBO'];
 export const MODES = ['OFF', 'ASSISTANT', 'COWORKER', 'HEAVY LIFTING', 'SPECTATOR'];
@@ -34,6 +37,11 @@ function say(state, text) {
 }
 
 const left = state => PLANETS.filter(n => BUILT.has(n) && !state.progress.done.includes(n));
+// the second round's order: the homes of the creatures first, so that the depths can be opened afterwards
+const FIRST = ['Osseon', 'Tempus', 'Vigil', 'Mire', 'Lethe', 'Corridor', 'Flesheng', 'Circuitra'];
+let order = null; // (made when first wanted: the planet list may not be loaded yet)
+const round = () => (order ??= [...FIRST, ...PLANETS.filter(n => !FIRST.includes(n))]);
+const more = state => (kingUp(state) ? 'Primer' : round().find(n => Extra.owes(state, n)));
 const running = new WeakMap(); // state -> its script
 
 /** Change what BOLT is to you, or how fast it plays. */
@@ -60,7 +68,10 @@ export function setAutoplay(state, level) {
     state.auto = null;
     running.delete(state);
     const me = state.players[1];
-    if (me) me.keys = { x: 0, y: 0, e: false, shift: false };
+    if (me) {
+      me.keys = { x: 0, y: 0, e: false, shift: false };
+      delete me.untouched;
+    }
     return say(state, 'AUTO PLAY STOPPED. IT IS ALL YOURS.');
   }
   if (a) {
@@ -69,11 +80,16 @@ export function setAutoplay(state, level) {
     return say(state, `AUTO PLAY: ${AUTO_NAME[level]}.`);
   }
   if (state.school) return say(state, 'NOT DURING FLIGHT SCHOOL.');
-  if (!left(state).length) return say(state, 'THE WHOLE GAME IS ALREADY COMPLETE.');
-  if (kingUp(state)) return say(state, 'THE SPARK KING IS YOURS TO FIGHT.');
+  if (!left(state).length && !more(state)) return say(state, 'EVERYTHING THERE IS HAS BEEN DONE.');
   state.auto = { level, planet: null };
   state.target = null;
-  say(state, `AUTO PLAY: ${AUTO_NAME[level]}. ${left(state).length} PLANETS TO GO. SAY STOP TO TAKE OVER.`);
+  say(state, `AUTO PLAY: ${AUTO_NAME[level]}. ${left(state).length ? `${left(state).length} PLANETS TO GO.` : 'NOW EVERYTHING ELSE.'} SAY STOP TO TAKE OVER.`);
+}
+
+/** The ship was pulled away from under the script (the Spark King's call): carry on from where it is now. */
+export function restartAutoplay(state, auto) {
+  state.auto = auto;
+  running.delete(state);
 }
 
 /** The next one: the lowest level that is open, the nearest first. */
@@ -186,53 +202,117 @@ function* liftOffFrom(h) {
   }
 }
 
-/** The whole game, from wherever things stand now. */
+/** One planet of the main game: its notepad. False if it could not be finished. */
+function* mainVisit(h, name) {
+  const { state } = h, play = PLAYS[name];
+  if (state.landed !== name) say(state, `HEADING FOR ${name.toUpperCase()}.`);
+  yield* flyTo(h, name);
+  if (play) {
+    for (let go = 0; go < 3 && !mayLeave(state); go++) { // a ride or a knock can end back aboard: out again
+      yield* stepOutside(h);
+      yield* h.wait(40);
+      yield* play(h);
+    }
+    if (!mayLeave(state)) {
+      say(state, `I AM STUCK ON ${name.toUpperCase()}.`);
+      return false;
+    }
+  } else {
+    say(state, `I CANNOT PLAY ${name.toUpperCase()} YET: MARKING IT DONE.`);
+    if (name === 'Primer') skipTutorial(state);
+    yield* h.wait(100);
+    if (!state.progress.done.includes(name)) state.progress.done.push(name);
+  }
+  yield* liftOffFrom(h);
+  h.never = h.avoid = null; // the next ground has its own dangers
+  say(state, `${name.toUpperCase()} COMPLETE. ${PLANETS.length - left(state).length} OF ${PLANETS.length}.`);
+  return true;
+}
+
+/** Is a main objective of this world still open (it was only marked done)? */
+const unfinished = (state, name) => ALL[name]?.objectives(state.worlds[name]).some(([, done, extra]) => !done && !extra);
+
+/** One planet of the second round: whatever it still owes. */
+function* secondVisit(h, name) {
+  const { state } = h;
+  say(state, `BACK TO ${name.toUpperCase()}.`);
+  yield* flyTo(h, name);
+  yield* stepOutside(h);
+  yield* h.wait(40);
+  state.auto.extras = true;
+  if (name === 'Primer') {
+    if (!state.primer.kingBeaten) {
+      if (!kingUp(state)) kingBegin(state, [h.me]);
+      yield* Extra.within(60000, Extra.spark(h));
+    }
+    Extra.did(state, name, 'extras');
+  } else {
+    if (Extra.wants(state, name, 'extras')) {
+      if (unfinished(state, name) && name !== 'Empyrean') yield* Extra.within(200000, PLAYS[name](h));
+      yield* Extra.extras(h, name);
+      Extra.did(state, name, 'extras');
+    }
+    h.never = h.avoid = null;
+    yield* Extra.within(100000, Extra.depths(h, name));
+    if (state.progress.beaten) {
+      yield* Extra.within(200000, Extra.freeze(h));
+      Extra.did(state, name, 'frozen');
+    }
+  }
+  state.auto.extras = false;
+  if (h.me.deep) { Object.assign(h.me, h.me.deep.back); delete h.me.deep; }
+  yield* liftOffFrom(h);
+  h.never = h.avoid = null;
+}
+
+/** The whole game, from wherever things stand now: the main game, then everything else. */
 function* wholeGame(h) {
   const { state } = h;
   for (;;) {
-    const name = state.landed ?? next(state);
-    if (!name) break;
-    state.auto.planet = name;
-    const play = PLAYS[name];
-    if (state.landed !== name) say(state, `HEADING FOR ${name.toUpperCase()}.`);
-    yield* flyTo(h, name);
-    if (play) {
-      for (let go = 0; go < 3 && !mayLeave(state); go++) { // a ride or a knock can end back aboard: out again
-        yield* stepOutside(h);
-        yield* h.wait(40);
-        yield* play(h);
-      }
-      if (!mayLeave(state)) {
-        say(state, `I AM STUCK ON ${name.toUpperCase()}.`);
-        break;
-      }
-    } else {
-      say(state, `I CANNOT PLAY ${name.toUpperCase()} YET: MARKING IT DONE.`);
-      if (name === 'Primer') skipTutorial(state);
-      yield* h.wait(100);
-      if (!state.progress.done.includes(name)) state.progress.done.push(name);
+    if (kingUp(state)) {
+      state.auto.planet = 'Primer';
+      yield* secondVisit(h, 'Primer');
+      continue;
     }
-    yield* liftOffFrom(h);
-    h.never = h.avoid = null; // the next ground has its own dangers
-    say(state, `${name.toUpperCase()} COMPLETE. ${PLANETS.length - left(state).length} OF ${PLANETS.length}.`);
+    const name = next(state);
+    if (name || (state.landed && !mayLeave(state))) {
+      const here = state.landed && !mayLeave(state) ? state.landed : name;
+      state.auto.planet = here;
+      if (!(yield* mainVisit(h, here))) return;
+    } else {
+      // standing on a planet already: do that one first, rather than fly off and come back
+      const there = state.landed && Extra.owes(state, state.landed) ? state.landed : more(state);
+      if (!there) {
+        if (state.landed) yield* liftOffFrom(h);
+        return;
+      }
+      state.auto.planet = there;
+      yield* secondVisit(h, there);
+    }
     yield* h.wait(50);
   }
 }
 
 /** Once a tick, after your own keys: `send` takes your player's commands, `helm` flies. */
 export function tickAutoplay(state, send, helm) {
-  if (!state.auto || !state.players[1]) return;
+  const me = state.players[1];
+  if (!state.auto || !me) return;
+  if (state.auto.extras) me.untouched = true; // in the second round nothing hurts it
+  else delete me.untouched;
+  delete state.justTamed; // nobody is watching the chooser
   let script = running.get(state);
   if (!script) {
     const h = makeHands(state, send);
     h.helm = helm;
     h.say = text => say(state, text);
+    state.auto.extras = false;
     running.set(state, script = wholeGame(h));
   }
   if (script.next().done) {
-    if (!left(state).length) say(state, 'THE WHOLE GAME IS COMPLETE.');
+    say(state, !left(state).length && !more(state) ? 'EVERYTHING THERE IS HAS BEEN DONE.' : 'I HAVE STOPPED.');
     if (state.botMode === SPECTATOR) state.botMode = COWORKER;
     state.auto = null;
+    delete me.untouched;
     running.delete(state);
   }
 }

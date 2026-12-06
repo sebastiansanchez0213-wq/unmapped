@@ -55,6 +55,36 @@ export function paintKingGround(g, ws, camX, camY, clock) {
     g.color(214, 18, 28); ring(g, rx - camX, ry - camY, r, r, 20, open);
     g.color(255, 130, 110); ring(g, rx - camX, ry - camY, r - 8, r - 8, 8, open);
   }
+  if (k.pools) { // the undertow: dotted where it will drag from, then whirlpools turning in
+    const warn = k.t < K.POOL_WARN, grow = clamp(k.t / 24);
+    for (const [px, py] of k.pools) {
+      const x = px - camX, y = py - camY;
+      if (x < -420 || x > VIEW_W + 420 || y < -420 || y > VIEW_H + 420) continue;
+      if (warn) { g.color(255, 220, 120, 120 + 100 * (Math.floor(clock / 6) % 2)); ring(g, x, y, K.POOL_DRAG, K.POOL_DRAG, 8, a => Math.floor(a / 0.12) % 2); }
+      g.color(70, 4, 12, 200);
+      for (let i = -5; i <= 5; i++) block(g, x - (6 - Math.abs(i)) * 14 * grow, y + i * 9 * grow, (6 - Math.abs(i)) * 28 * grow, 9);
+      for (let r = 1; r <= 4; r++) {
+        g.color(warn ? 150 : 214, 18, 28, warn ? 130 : 235);
+        ring(g, x, y, r * 26 * grow, r * 26 * grow, 10, a => Math.floor((a + clock * 0.05 * (5 - r)) / 0.7) % 2 === 0);
+      }
+    }
+  }
+  if (k.arcs) { // shok arcs: a dotted line, then current
+    const live = k.arcT >= K.arcWarn(k.hits);
+    for (const a of k.arcs) {
+      for (let i = 2; i * 22 < K.ARC_REACH; i++) {
+        const d = i * 22, jit = live ? (((i * 7 + clock) % 5) - 2) * 5 : 0;
+        const x = k.x - camX + Math.cos(a) * d - Math.sin(a) * jit, y = k.y - camY + Math.sin(a) * d + Math.cos(a) * jit;
+        if (x < -40 || x > VIEW_W + 40 || y < -40 || y > VIEW_H + 40) continue;
+        if (live) {
+          g.color(120, 200, 255, 200); block(g, x - 16, y - 16, 32, 32);
+          g.color(255, 255, 200); block(g, x - 8, y - 8, 16, 16);
+        } else if (i % 2) {
+          g.color(255, 220, 120, 110 + 120 * (Math.floor(clock / 5) % 2)); block(g, x - 4, y - 4, 8, 8);
+        }
+      }
+    }
+  }
   if (k.state === 'aim' || k.state === 'leap') {
     g.color(0, 0, 0, 80);
     for (let i = -4; i <= 4; i++) block(g, k.x - camX - (5 - Math.abs(i)) * 28, k.y - camY + i * 16, (5 - Math.abs(i)) * 56, 16);
@@ -86,6 +116,13 @@ function body(k, clock) {
     if (k.t < 30) { squash(-0.16 * k.t / 30); b.dy -= 40 * k.t / 30; tremble(3); } // rears up
     else if (k.t < 40) { squash(-0.16 + 0.44 * (k.t - 30) / 10); b.dy -= 40 * (40 - k.t) / 10; } // and slams down
     else squash(0.28 * Math.max(0, 1 - (k.t - 40) / 24) * Math.cos((k.t - 40) * 0.35));
+  } else if (k.state === 'arcs') {
+    const warn = K.arcWarn(k.hits), at = k.arcT ?? 0;
+    if (at < warn) { squash(0.26 * at / warn); tremble(9 * at / warn); } // swells with current
+    else { squash(-0.2 * Math.max(0, 1 - (at - warn) / K.ARC_LEN)); b.dy -= 14; tremble(5); }
+  } else if (k.state === 'pull') {
+    if (k.t < K.POOL_WARN) { squash(0.2 * k.t / K.POOL_WARN); tremble(5 * k.t / K.POOL_WARN); } // draws a breath
+    else { squash(-0.08 + Math.sin(clock * 0.2) * 0.06); tremble(2); }
   } else if (k.state === 'aim') {
     const p = clamp(k.t / [34, 26, 20][k.hits]);
     squash(0.3 * p); // crouches to spring

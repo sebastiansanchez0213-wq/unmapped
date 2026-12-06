@@ -267,7 +267,7 @@ function ghosts(state, ws, out) {
     g.y = round(Math.max(100, Math.min(MH - 100, g.y + g.vy)));
     g.vx = Math.round(g.vx * 100) / 100;
     g.vy = Math.round(g.vy * 100) / 100;
-    if (!calm && pd < 26 && !(p.spooked > 0) && !p.hover?.on) {
+    if (!calm && pd < 26 && !(p.spooked > 0) && !(p.hover?.on || p.untouched)) {
       p.spooked = 90;
       p.zapped = (p.zapped ?? 0) + 1;
       const x = p.x + (p.x - g.x) / Math.max(1, pd) * 70, y = p.y + (p.y - g.y) / Math.max(1, pd) * 70;

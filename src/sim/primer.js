@@ -232,7 +232,7 @@ export function primerCommand(state, player, c) {
   const p = state.primer;
   const world = WORLDS[state.landed];
   // the three aliens and the places below them have first say on E; down there, the planet's own keys do nothing
-  if (c.type === 'use' && !c.past && !c.auto && player.area === 'planet' && usePal(state, player)) return;
+  if (c.type === 'use' && !c.past && (!c.auto || c.pal) && player.area === 'planet' && usePal(state, player)) return;
   if (c.type === 'palClick') return clickPal(state, player, c);
   if (player.deep && !['keys', 'drop', 'analyze', 'wear', 'bag'].includes(c.type)) return;
   if (world?.command?.(state, state.worlds[state.landed], player, c)) return;
@@ -242,7 +242,7 @@ export function primerCommand(state, player, c) {
   }
   switch (c.type) {
     case 'wear':
-      if (took(state)) { player.worn = !player.worn; delete player.fly; say(player, ` ${player.worn ? 'ON' : 'OFF'}`); }
+      if (took(state)) { player.worn = !player.worn; delete player.fly; say(player, `${took(state).toUpperCase()} ${player.worn ? 'ON' : 'OFF'}`); }
       break;
     case 'keys': {
       const axis = v => (v === 1 || v === -1 ? v : 0);

@@ -318,7 +318,7 @@ function talkMuse(state, ws, player) {
 }
 
 function bite(state, ws, player, fx, fy, ticks) {
-  if (player.hitCool > 0 || player.hover?.on) return;
+  if (player.hitCool > 0 || (player.hover?.on || player.untouched)) return;
   player.hitCool = 50;
   player.zapped = (player.zapped ?? 0) + 1;
   player.frozen = ticks;

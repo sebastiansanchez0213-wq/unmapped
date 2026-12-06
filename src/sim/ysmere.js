@@ -359,7 +359,7 @@ export function tick(state, ws, out, find, sinkRate, back) {
       }
     }
     if (s.gotHeart && !s.heartSet && cityDist(x, y) > MOAT_IN + MOAT_W + 30) s.heartSet = true;
-    if (sinking(s, x, y) && !(player.rewinding) && !player.hover?.on) {
+    if (sinking(s, x, y) && !(player.rewinding) && !(player.hover?.on || player.untouched)) {
       me.sink += sinkRate(player);
       if (me.sink >= SINK_MAX) {
         me.sink = 0;

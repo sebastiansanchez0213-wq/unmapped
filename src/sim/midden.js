@@ -109,7 +109,7 @@ export const midden = {
     let moved = Math.hypot(player.x - me.x, player.y - me.y);
     if (moved > 20) moved = 0;
     if (me.flash > 0) me.flash--;
-    const safe = player.hover?.on || fresh(ws, player.x, player.y), sinking = !safe && soggy(player.x, player.y);
+    const safe = (player.hover?.on || player.untouched) || fresh(ws, player.x, player.y), sinking = !safe && soggy(player.x, player.y);
     me.stink = safe ? Math.max(0, me.stink - 1.4) : me.stink + (ws.folk?.owned.mask ? 0.028 : 0.055);
     me.sink = sinking && moved < 0.5 ? me.sink + 1 : Math.max(0, me.sink - (safe ? 6 : 2.5));
     Object.assign(me, { x: player.x, y: player.y });

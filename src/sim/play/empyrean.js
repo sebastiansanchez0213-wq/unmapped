@@ -67,7 +67,7 @@ function* puppet(h) {
       yield* h.use();
     }
     let heading = null; // where it is dodging to: kept while it stays as good, so that it does not dither
-    let asked = null; // the chess game it has already handed to you
+    let asked = null; // the chess game it has already spoken of
     for (let t = 0; t < 60000 && Boss.fighting(ws) && h.me.puppet; t++) {
       const b = ws.puppet, me = h.me, from = { x: me.x - Boss.ARENA.x, y: me.y - Boss.ARENA.y };
       if (me.puppet.grip) { // held by a tentacle: struggle
@@ -76,8 +76,8 @@ function* puppet(h) {
         yield;
         continue;
       }
-      if (me.mini?.id) { // the chess is yours to play, as on Gambit: it waits as long as you like
-        if (asked !== me.mini.n) { asked = me.mini.n; h.say('THE CHESS IS YOURS. WIN IT AND I TAKE OVER AGAIN.'); }
+      if (me.mini?.id) { // the chess is played on the screen, by the bot's own hand (client/chessgame.js)
+        if (asked !== me.mini.n) { asked = me.mini.n; h.say(h.state.auto ? 'NOW THE CHESS.' : 'THE CHESS IS YOURS: PLAY IT ON THE SCREEN. (I CANNOT.)'); }
         h.keys();
         t--;
         yield;

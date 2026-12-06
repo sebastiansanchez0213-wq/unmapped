@@ -343,7 +343,7 @@ function rogues(state, ws, out) {
 }
 
 function strike(ws, p, fx, fy) {
-  if (p.hover?.on) return;
+  if ((p.hover?.on || p.untouched)) return;
   const dx = p.x - fx, dy = p.y - fy, l = Math.max(1, Math.hypot(dx, dy));
   for (let k = 3; k >= 1; k--) {
     const x = p.x + dx / l * k * 30, y = p.y + dy / l * k * 30;
@@ -637,7 +637,7 @@ export const gambit = {
       say(player, BOARD_NAME[reg]);
     }
     // caught on a sentry's diagonal when it fires: back to the bottom of the board
-    if (reg !== CATHEDRAL_B || (player.sentryCool ?? 0) > ws.t || player.hover?.on) return;
+    if (reg !== CATHEDRAL_B || (player.sentryCool ?? 0) > ws.t || (player.hover?.on || player.untouched)) return;
     for (let k = 0; k < SENTRY.length; k++) {
       if (!sentryFiring(ws.t, k) || !sentryRays(k).some(q => q[0] === tx && q[1] === ty)) continue;
       burst(ws, player.x, player.y, 30, [255, 250, 220]);
