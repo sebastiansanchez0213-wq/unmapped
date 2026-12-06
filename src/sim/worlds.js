@@ -23,9 +23,10 @@ import { withWilds } from './wilds.js';
 import { withFolk } from './folk.js';
 import { osseon } from './osseon.js';
 import { withTame } from './tame.js';
+import { swarm } from './swarm.js';
 
 export const WORLDS = { Corridor: corridor, Mire: withCurios('Mire', mire), Midden: withCurios('Midden', withFolk('Midden', midden)), Derma: withCurios('Derma', withFolk('Derma', derma)),
-Lethe: withCurios('Lethe', withFolk('Lethe', lethe)), Loom: loom, Murmur: murmur, Doodlum: withWilds('Doodlum', doodlum), Hollowhall: hollowhall, Circuitra: withWilds('Circuitra', circuitra), Null: withTame('Null', nullWorld), Tesseron: tesseron, Gambit: withWilds('Gambit', gambit), Corona: withTame('Corona', corona), Vigil: vigil, Flesheng: flesheng, Empyrean: empyrean, Tempus: withTame('Tempus', tempus), Osseon: withTame('Osseon', osseon) };
+Lethe: withCurios('Lethe', withFolk('Lethe', lethe)), Loom: loom, Murmur: murmur, Doodlum: withWilds('Doodlum', doodlum), Hollowhall: hollowhall, Circuitra: withWilds('Circuitra', circuitra), Null: withTame('Null', nullWorld), Tesseron: tesseron, Gambit: withWilds('Gambit', gambit), Corona: withTame('Corona', corona), Vigil: vigil, Flesheng: flesheng, Empyrean: empyrean, Tempus: withTame('Tempus', tempus), Osseon: withTame('Osseon', osseon), Swarm: swarm };
 
 /** The names the level system counts: a level opens when the built planets below it are finished. */
 export const BUILT = new Set(['Primer', ...Object.keys(WORLDS)]);

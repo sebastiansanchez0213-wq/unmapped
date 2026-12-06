@@ -16,7 +16,7 @@ const SIZE = { inv: [220, 396], bag: [270, 400], console: [300, 236], cargo: [56
 const PLANET_RGB = { Primer: [86, 176, 132], Vigil: [158, 116, 196], Doodlum: [236, 232, 214], Hollowhall: [84, 46, 124], Flesheng: [170, 44, 73],
   Corona: [200, 60, 60], Tesseron: [52, 140, 136], Gambit: [232, 224, 200], Circuitra: [24, 52, 40], Osseon: [0, 140, 186], Tempus: [214, 184, 128],
   Null: [60, 60, 72], Corridor: [206, 184, 140], Mire: [116, 84, 52], Midden: [128, 120, 100], Derma: [220, 166, 140], Lethe: [122, 16, 40], Loom: [196, 168, 128], Murmur: [54, 62, 84],
-  Empyrean: [250, 240, 214] };
+  Empyrean: [250, 240, 214], Swarm: [24, 26, 36] };
 const PLANET_ORDER = [...PLANETS].sort((a, b) => level(a) - level(b)); // easiest first
 const LIST_ROWS = 8, LIST_Y = 58, ROW = 26, LIST_MAX = PLANET_ORDER.length - LIST_ROWS;
 const SLOT_X = [55, 95, 136, 177, 216], SLOT_Y = 171;

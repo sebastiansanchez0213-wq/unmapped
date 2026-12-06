@@ -32,6 +32,7 @@ const STYLE = {
   Empyrean: [c(250, 240, 214), c(120, 24, 14), 'WHAT YOU DID'],
   Loom: [c(196, 168, 128), c(150, 80, 72), 'THE WOVEN WORLD'],
   Murmur: [c(54, 62, 84), c(16, 18, 30), 'BE VERY QUIET'],
+  Swarm: [c(24, 26, 36), c(6, 7, 11), 'IT NEVER KEEPS STILL'],
 };
 const UNKNOWN = [c(66, 104, 224), c(40, 40, 80), ''];
 
@@ -357,6 +358,12 @@ const GROUND = {
     bones(g, c(244, 238, 224), 18, 30, 52, 22, 60, 52, 28, 62, 48, 72);
     g.color = c(244, 238, 224); g.oval(38, 36, 15, 13); g.rect(42, 46, 8, 6);
     g.color = c(96, 8, 28); g.rect(41, 41, 4, 4); g.rect(48, 41, 4, 4);
+    return g;
+  },
+  Swarm() {
+    const g = fill((x, y) => hash(idiv(x, 2), idiv(y, 2), 90) > 0.93 ? c(70, 170, 220) : fbm(x + 20, y, 91) > 0.55 ? c(34, 38, 52) : c(14, 15, 22));
+    g.color = c(4, 5, 9); g.rect(0, 40, T, 7);
+    for (let k = 0; k < 6; k++) { g.color = c(44, 50, 70); g.rect(10 + k * 14, 52 - (k % 3) * 6, 5, 6 + (k % 3) * 6); }
     return g;
   },
   Empyrean() {

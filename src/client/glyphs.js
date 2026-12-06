@@ -1,7 +1,7 @@
 // THE ALPHABETS (web only). Every people has its own writing: a glyph for each letter, drawn as hard square pixels,
 // 7 wide and 9 tall. GRANFORD is hand made (the first glyph written beside each letter; it has no Q, X or Z: Q is
 // written as K, Z as S and X as K then S). The others are made from a seed in their own style, so each looks like
-// a different hand: HUSHED (thin combs), CLOTLING (fat blocks), LUSK (stars joined by lines). Only drawing data and
+// a different hand: HUSHED (thin combs), CLOTLING (fat blocks), LUSK (stars joined by lines), SCRATCH (the Lacunari's claw strokes in bone). Only drawing data and
 // shapes live here; what a player has learned is plain data in sim/tongue.js.
 
 export const GLYPH_W = 7, GLYPH_H = 9;
@@ -89,7 +89,27 @@ function stars(r) {
   for (const [x, y] of pts) { put(g, x, y); if (r() < 0.5) put(g, x + 1, y); }
   return g;
 }
-const STYLE = { hushed: comb, clotling: lump, lusk: stars };
+/** Scratches: the Lacunari cut their words into bone with a claw: two or three long strokes, one nicked across. */
+function scratch(r) {
+  const g = blank(), edge = () => {
+    const side = whole(r, 0, 3);
+    return side < 2 ? [whole(r, 0, 6), side ? 8 : 0] : [side === 2 ? 0 : 6, whole(r, 0, 8)];
+  };
+  const strokes = [];
+  for (let k = whole(r, 2, 3); k > 0; k--) {
+    const a = edge(), b = edge();
+    if (Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) < 5) continue;
+    strokes.push([a, b]);
+    line(g, ...a, ...b);
+  }
+  if (strokes.length) { // a short nick across one of them
+    const [a, b] = strokes[whole(r, 0, strokes.length - 1)], t = 0.3 + r() * 0.4;
+    const x = Math.round(a[0] + (b[0] - a[0]) * t), y = Math.round(a[1] + (b[1] - a[1]) * t);
+    line(g, x - 1, y - 1, x + 1, y + 1);
+  }
+  return g;
+}
+const STYLE = { hushed: comb, clotling: lump, lusk: stars, scratch };
 const ink = g => g.flat().reduce((a, b) => a + b, 0);
 const apart = (a, b) => a.flat().reduce((n, v, i) => n + (v !== b.flat()[i] ? 1 : 0), 0);
 
@@ -106,7 +126,7 @@ function made(lang) {
   return out;
 }
 
-export const LANGS = ['granford', 'hushed', 'clotling', 'lusk'];
+export const LANGS = ['granford', 'hushed', 'clotling', 'lusk', 'scratch'];
 const cache = {};
 
 /** The glyph for a letter in a language: nine strings of seven characters, '#' where it is inked. */

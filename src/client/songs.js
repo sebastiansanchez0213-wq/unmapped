@@ -97,4 +97,7 @@ export const SONGS = {
   'midden_lackluster': 'Lackluster Performance',
   'midden_shifting': 'Shifting Figures',
   'lethe': 'Leaves in a Forgotten Room',
+  'circuitra_swarm': 'A Million Small Hands',
+  'circuitra_swarmfield': 'Rebuilding Itself',
+  'circuitra_swarmcore': 'The Core Hums',
 };

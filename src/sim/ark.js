@@ -50,6 +50,7 @@ const FROM = {
   Gambit: 'ebony_shard black_crown chess_map marble_chip lost_crown',
   Doodlum: 'crayon_stub graphite_chunk paint_tube',
   Null: 'null_heart',
+  Swarm: 'microbot_clump',
 };
 
 const home = id => Object.keys(FROM).find(world => FROM[world].split(' ').includes(id)) ?? 'Empyrean';

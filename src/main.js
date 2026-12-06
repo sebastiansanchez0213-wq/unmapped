@@ -25,6 +25,7 @@ import { setMode, COWORKER, AUTO_SPEED } from './sim/autoplay.js';
 import { LobbyPanel } from './client/lobbypanel.js';
 import { HoverPanel } from './client/hoverpanel.js';
 import { UpdatesTab } from './client/updatestab.js';
+import { TonguePanel } from './client/tonguepanel.js';
 import { drawRecall } from './client/sparkart.js';
 import { HOST_ID } from './sim/space.js';
 import { ChatBox } from './client/chatbox.js';
@@ -84,6 +85,7 @@ async function start() {
   const messages = new Messages();
   const hover = new HoverPanel();
   const updates = new UpdatesTab(); // the UPDATES tab, top right
+  const tongue = new TonguePanel();
   const death = new DeathScreen();
   // who comes with you: a new voyage asks; the setting, a loaded save and an alien met on the way can change it
   const chooser = new HelperPanel();
@@ -341,7 +343,8 @@ async function start() {
         const blocked = quiet || reading;
         chat.busy = !!(state.players[session.me]?.mini?.id || state.players[session.me]?.nearClock); // T is not the chat key there
         // hovermode (O) is yours when you are playing alone or hosting; its keys come before everything
-        const raw = blocked ? noInput : updates.update(input);
+        const book = tongue.update(blocked ? noInput : updates.update(input), state, session.me); // the book of tongues (B) takes the keys while open
+        const raw = book.input;
         const hovering = session.me === HOST_ID ? hover.update(raw, state, session.me) : { input: raw, commands: [] };
         const own = hovering.input;
         const free = blocked ? noInput : guide.filter(side.filter(own, tabsFor(state), state)); // (the tabs get their clicks first)
@@ -354,7 +357,7 @@ async function start() {
           owed -= TICK_MS;
           continue;
         }
-        commands = hovering.commands.concat(screen.update(free, state, session.me), pipSays.commands, chat.take());
+        commands = book.commands.concat(hovering.commands,screen.update(free, state, session.me), pipSays.commands, chat.take());
         if (!panel.isOpen) messages.update(input);
         for (const c of commands) if (c.type === 'setOutfit') visit.setItem('unmapped.outfit', c.outfit);
       }
@@ -451,6 +454,7 @@ async function start() {
         guide.draw(ctx, session.state, session.me, deck);
         if (tabsFor(session.state)) side.draw(ctx);
         if (session.me === HOST_ID) hover.draw(ctx, session.state, session.me);
+        tongue.draw(ctx, session.state, session.me);
         cinema.draw(ctx);
         drawRecall(ctx, session.state);
       }
