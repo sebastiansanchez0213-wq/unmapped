@@ -62,15 +62,20 @@ export function standingPeaks(g, cx, cy) {
 function house(g, name, x, y, h, clock) {
   shade(g, x, y, 170);
   const warm = [255, 214, 120];
-  if (name === 'Midden') { // a fridge, a barrel and a tin roof
-    const body = [[150, 152, 140], [126, 88, 62], [84, 108, 122]][(h.village + h.k) % 3];
-    box(g, darker(body), x - 66, y - 62, 132, 66);
-    box(g, body, x - 63, y - 59, 126, 60);
-    poly(g, [96, 100, 104], [[x - 81, y - 57], [x - 42, y - 99], [x + 54, y - 90], [x + 81, y - 57]]);
-    for (let i = -60; i < 60; i += 18) box(g, [70, 74, 80], x + i, y - 90, 6, 33);
-    box(g, [40, 28, 22], x - 15, y - 39, 30, 42);
-    box(g, warm, x + 27, y - 45, 21, 18);
-    box(g, [200, 70, 50], x - 51, y - 48, 18, 6);
+  if (name === 'Midden') { // an alien hive-pod: a fat bulb of fused tin on three jointed legs, glowing slits, a spire and a feeler
+    const k = (h.village * 5 + h.k) % 4, tall = 70 + k * 22 + (h.k % 3) * 14;
+    const hue = [[120, 70, 150], [60, 130, 120], [150, 90, 70], [80, 100, 160]][k], glow = [[190, 255, 120], [255, 120, 220], [120, 240, 255], [255, 230, 90]][k];
+    const sway = Math.sin(clock * 0.03 + h.k * 1.3);
+    shade(g, x, y, 230);
+    for (const [dx, lean] of [[-72, -9], [0, 0], [72, 9]]) { box(g, [50, 44, 56], x + dx - 6 + lean, y - 36, 12, 39); box(g, [90, 80, 96], x + dx - 12 + lean * 2, y - 6, 24, 9); } // the legs
+    [[184, 0], [168, 18], [138, 36], [100, 54], [60, 66]].forEach(([w, up], i) => box(g, i % 2 ? hue : darker(hue, 0.82), x - w / 2, y - 24 - tall + up * tall / 66 - (i ? 0 : 0), w, tall / 3 + 6)); // the bulb
+    box(g, darker(hue, 0.55), x - 92, y - 24 - tall / 3, 184, 12); // a band round it
+    for (let i = -2; i <= 2; i++) box(g, glow, x + i * 33 - 9, y - 30 - tall * 0.62, 18, 6 + (Math.floor(clock / 20 + i + h.k) % 3 === 0 ? 6 : 0)); // slits that blink
+    box(g, [30, 16, 40], x - 18, y - 60, 36, 36); box(g, glow, x - 9, y - 51, 18, 9); // the round door, with an eye in it
+    box(g, darker(hue, 0.7), x - 6, y - 24 - tall - 54, 12, 54); // the spire
+    box(g, glow, x - 9 + sway * 12, y - 24 - tall - 66, 18, 12); // the feeler's light
+    box(g, darker(hue, 0.7), x - 3 + sway * 6, y - 24 - tall - 60, 6, 9);
+    for (const side of [-1, 1]) { box(g, [96, 86, 104], x + side * 96 - 6, y - 24 - tall * 0.5, 12, 6); box(g, glow, x + side * 111 - 6, y - 30 - tall * 0.5, 12, 12); } // side lamps
   } else if (name === 'Derma') { // a dome over a pore
     const body = [216, 150, 132];
     [[132, 0], [120, 18], [96, 36], [66, 54], [36, 66]].forEach(([w, up], i) => box(g, i % 2 ? body : darker(body, 0.88), x - w / 2, y - up - 18, w, 21));
@@ -93,15 +98,20 @@ function person(g, name, x, y, p, clock) {
   shade(g, x, y, 34);
   y -= bob;
   const coat = [[150, 90, 60], [70, 110, 130], [120, 100, 150], [90, 130, 80]][(p.village * 2 + p.k) % 4];
-  if (name === 'Midden') { // hooded, goggled, with a pack of finds
-    box(g, [70, 56, 40], x - f * 21, y - 36, 15, 24);
-    box(g, [200, 180, 90], x - f * 18, y - 45, 6, 9);
-    box(g, darker(coat), x - 15, y - 33, 30, 30);
-    box(g, coat, x - 12, y - 33, 24, 27);
-    box(g, coat, x - 15, y - 54, 30, 21);
-    box(g, [30, 24, 20], x - 9 + f * 3, y - 48, 18, 12);
-    for (const dx of [-8, 3]) box(g, [190, 255, 170], x + dx + f * 3, y - 45, 6, 6);
-    for (const dx of [-12, 6]) box(g, [40, 30, 24], x + dx, y - 3, 6, 6);
+  if (name === 'Midden') { // a Sifter: tall teardrop, three eyes, four arms, two feelers, no legs (it hovers on little tendrils)
+    const sk = [[110, 190, 150], [190, 120, 200], [220, 170, 90], [120, 160, 220]][(p.village * 2 + p.k) % 4], float = Math.floor(clock / 14 + p.k) % 2 * 3;
+    y -= 9 + float;
+    for (const dx of [-9, 0, 9]) box(g, darker(sk, 0.5), x + dx - 1 + Math.sin(clock * 0.1 + dx) * 2, y, 3, 12); // tendrils
+    box(g, darker(sk, 0.7), x - 21, y - 33, 42, 36); box(g, sk, x - 18, y - 36, 36, 36); // the belly
+    box(g, sk, x - 12, y - 60, 24, 27); box(g, sk, x - 9, y - 78, 18, 21); // narrowing up to the head
+    box(g, darker(sk, 0.8), x - 18, y - 24, 36, 6); // a sash of finds
+    for (const dx of [-6, 0, 6]) box(g, [255, 255, 200], x + dx - 1 + f * 2, y - 72 + (dx === 0 ? -6 : 0), 6, 6), box(g, [30, 10, 40], x + dx + 1 + f * 2, y - 70 + (dx === 0 ? -6 : 0), 3, 3); // three eyes
+    for (const s of [-1, 1]) { // two pairs of arms
+      box(g, darker(sk, 0.75), x + s * 21, y - 51, 12, 6); box(g, darker(sk, 0.75), x + s * 30, y - 45, 6, 12);
+      box(g, darker(sk, 0.75), x + s * 21, y - 30, 12, 6); box(g, [220, 220, 200], x + s * 30, y - 27, 6, 6);
+    }
+    for (const s of [-1, 1]) { box(g, darker(sk, 0.6), x + s * 6 - 1, y - 99, 3, 21); box(g, [255, 240, 120], x + s * 6 - 3 + Math.sin(clock * 0.06 + s) * 3, y - 105, 6, 6); } // feelers
+    box(g, coat, x - 6, y - 15, 12, 6);
   } else if (name === 'Derma') { // round and pink, with a tuft
     const body = [232, 168, 150];
     box(g, darker(body, 0.7), x - 18, y - 33, 36, 33);
@@ -171,8 +181,8 @@ export function standingFolk(name, screen, ws, cx, cy, clock, viewer, keep) {
 
   for (const [n, v] of P.villages.entries()) { // the village's own ground, and its name
     add(undefined, v.x, v.y, 760, (g, x, y) => {
-      const ground = name === 'Midden' ? [96, 86, 60, 90] : name === 'Derma' ? [150, 84, 80, 70] : [200, 160, 150, 50];
-      for (let k = -4; k <= 4; k++) { const half = 330 - k * k * 14; box(g, ground, x - half, y + k * 48 - 24, half * 2, 48); }
+      const ground = name === 'Midden' ? [70, 60, 90, 90] : name === 'Derma' ? [150, 84, 80, 70] : [200, 160, 150, 50];
+      for (let k = -6; k <= 6; k++) { const half = name === 'Midden' ? 520 - k * k * 12 : 330 - k * k * 14; if (name !== 'Midden' && Math.abs(k) > 4) continue; box(g, ground, x - half, y + k * 48 - 24, half * 2, 48); }
       nameplate(screen, kit.villages[n], x, y - 216, rgb(255, 224, 150));
     }, v.y - 400);
     add(`village fire ${n}`, v.x, v.y, 120, (g, x, y) => {

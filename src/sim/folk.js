@@ -113,7 +113,10 @@ export const helped = f => (f.errand === 2 ? 1 : 0) + (f.kid.s === 2 ? 1 : 0) + 
 // ---- the villages ----
 
 const HOUSES = [[-300, -150], [-40, -250], [250, -170], [-310, 150], [300, 140]];
-export const houses = name => PLACES[name].villages.flatMap((v, n) => HOUSES.map(([dx, dy], k) => ({ x: v.x + dx, y: v.y + dy, village: n, k })));
+// Midden's Sifters are aliens that live in great hive-pods, so there are more of them, and they are wide
+const POD_HOUSES = [[-300, -150], [-40, -260], [250, -170], [-310, 150], [300, 140], [-440, -10], [440, -20], [-190, -350], [150, -380], [-150, 320], [130, 310], [370, 290], [-420, 300], [0, 60]];
+export const houseHalf = name => (name === 'Midden' ? 105 : 70);
+export const houses = name => PLACES[name].villages.flatMap((v, n) => (name === 'Midden' ? POD_HOUSES : HOUSES).map(([dx, dy], k) => ({ x: v.x + dx, y: v.y + dy, village: n, k })));
 export const lamps = name => [[-180, 40], [20, -120], [190, 30]].map(([dx, dy]) => ({ x: PLACES[name].villages[1].x + dx, y: PLACES[name].villages[1].y + dy }));
 /** The signpost by the ship. */
 export const signpost = name => {
@@ -368,7 +371,7 @@ export function withFolk(name, spec) {
     solid(ws, x, y, player) {
       if (spec.solid(ws, x, y, player)) return true;
       if (!inVillage(name, x, y)) return false;
-      const inside = (a, b, h) => Math.abs(a - h.x) < 70 && b > h.y - 62 && b < h.y + 8;
+      const inside = (a, b, h) => Math.abs(a - h.x) < houseHalf(name) && b > h.y - 62 && b < h.y + 8;
       return houses(name).some(h => inside(x, y, h) && !(player && inside(player.x, player.y, h)));
     },
     arrive(state, ws, player) {
