@@ -4,6 +4,7 @@
 
 import { PLANETS } from './starchart.js';
 import { ask } from './choice.js';
+import { RANKS } from './haul.js';
 
 export const ENDINGS = { // one for each thing you can take from him (see TAKES below)
   pen: { name: 'THE EVIL GOD', thing: 'HIS MASK AND HAT', ask: 'TAKE HIS MASK AND HAT AND BE GOD AS HE WAS, EVERY WORLD ON YOUR STRINGS? (NO WINGS FOR YOU)' },
@@ -37,7 +38,8 @@ export function storyTick(state) {
     s.called = true;
     show(s, 'onelast');
   }
-  if (!s.whole && state.ark?.done) {
+  // the true ending needs the Ark full AND every planet mapped to its last rank (the Long Haul, haul.js)
+  if (!s.whole && state.ark?.done && PLANETS.every(n => n === 'Primer' || (state.worlds[n]?.haul?.rank ?? 0) >= RANKS)) {
     s.whole = true;
     s.endings.push('all');
     show(s, 'all');

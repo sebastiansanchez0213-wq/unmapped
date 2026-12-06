@@ -96,7 +96,7 @@ export function createSpaceState({ unlockAll = false, seed = 1, outfit = 0 } = {
     timeMs: 0,
     tick: 0,
     rngSeed: seed | 0,
-    progress: { done: [], unlockAll },
+    progress: { done: [], unlockAll, strict: true },
     ship: { x: 0, y: 0, dirX: 1, dirY: 0, wantX: 1, wantY: 0, speed: 0, throttle: 0 },
     systems: { oxygen: 100, power: 100, hull: 100, crewHealth: 100, fuel: 100, shield: 100, supplyCrates: 2, greenhouseOn: true },
     timers: { oxygen: 0, power: 0, hull: 0, crew: 0, fuel: 0, greenhouse: 0, shield: 0 },

@@ -3,6 +3,9 @@
 // do not hurt the bot (player.untouched). All of it goes through the same commands your own keys send.
 
 import { WORLDS } from '../worlds.js';
+import * as Haul from '../haul.js';
+import { swarmAll } from './swarm.js';
+import { puppet as puppetFight } from './empyrean.js';
 import * as Q from '../pals.js';
 import * as Ark from '../ark.js';
 import { WILD_ON } from '../tame.js';
@@ -722,6 +725,8 @@ function* paradise(h) {
     yield* h.walk(xy(Sky.BELLS[bell]), 40);
     yield* h.use();
   }
+  if (!ws.encored) yield* within(400000, puppetFight(h, true)); // the encore: the Puppet Master once more
+  if (ws.encored && !ws.took) yield* tap(h, xy(Story.TAKES.wings), () => ws.took, 50); // and the wings lie by the gates again
 }
 
 // ---- the Spark King ----
@@ -757,6 +762,7 @@ const OWN = {
   Gambit: [chess],
   Corona: [strider, h => tame(h, 'Corona')],
   Tempus: [ysmere],
+  Swarm: [swarmAll],
   Osseon: [inkbeard, h => tame(h, 'Osseon')],
   Empyrean: [paradise],
 };
@@ -870,12 +876,34 @@ const depthsToDo = (state, name) => Object.entries(Q.DEPTHS)
   .filter(([id, d]) => d.planet === name && !state.pals?.found.includes(id) && d.needs.every(k => Q.has(state, k))
     && !(state.round?.[name]?.tries?.[id] >= 2));
 
+// ---- the Long Haul ----
+
+/** Read every survey station of this planet, rank by rank (haul.js), for as long as that takes. */
+export function* haulWork(h, name) {
+  const spec = WORLDS[name];
+  for (let n = 0; n < 100000; n++) {
+    const ws = h.ws;
+    if (!ws || !spec || Haul.complete(ws)) return;
+    const s = Haul.open(name, spec, ws, h.me)[0];
+    if (!s) { yield* h.wait(10); continue; }
+    if (dist(h.me, s) > Haul.REACH - 60) yield* within(30000, h.far(s, 70));
+    if (dist(h.me, s) > Haul.REACH - 40) { // it cannot be reached: it counts as read (the spare stations make up for it)
+      h.send({ type: 'haulSkip', key: s.key });
+      yield* h.wait(2);
+      continue;
+    }
+    const rank = ws.haul.rank, until = Haul.holdTicks(rank) + 400;
+    for (let t = 0; t < until && ws.haul.rank === rank && !ws.haul.done[s.key]; t += 20) yield* h.wait(20);
+  }
+}
+
 /** Does this planet still hold something for the second round? */
 export function owes(state, name) {
   if (state.school) return false;
   if (name === 'Primer') return !state.primer?.kingBeaten && !state.round?.Primer?.extras && !!state.progress.beaten;
   const did = state.round?.[name] ?? {};
   if (!did.extras) return true;
+  if (!did.haulDone && WORLDS[name]?.mapW && !Haul.complete(state.worlds[name])) return true;
   if (depthsToDo(state, name).length) return true;
   return Ark.open(state) && !did.frozen && Ark.leftOn(state, name).length > 0;
 }

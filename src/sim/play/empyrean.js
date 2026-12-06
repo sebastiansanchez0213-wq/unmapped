@@ -59,9 +59,9 @@ function willMeet(b, x) {
   });
 }
 
-function* puppet(h) {
+export function* puppet(h, again = false) {
   const ws = h.ws;
-  for (let tries = 0; !Boss.beaten(ws) && tries < 6; tries++) {
+  for (let tries = 0; (again ? !ws.encored : !Boss.beaten(ws)) && tries < 6; tries++) {
     if (!Boss.fighting(ws)) {
       yield* h.walk(Boss.CURTAIN, 80);
       yield* h.use();

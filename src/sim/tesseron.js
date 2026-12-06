@@ -886,7 +886,7 @@ export const tesseron = {
     return [
       [n >= 4 ? 'THE HYPERCUBE IS WHOLE' : `BRING 4 W-SHARDS TO THE HYPERCUBE (${n}/4)`, n >= 4],
       ...wings.map((text, k) => [`  ${text}`, ws.socketed[k]]),
-      ['SLIDE ALONG W WITH Z AND X: THINGS APPEAR AND VANISH', false, true],
+      ['SLIDE ALONG W WITH Z AND X: THINGS APPEAR AND VANISH', n >= 4, true], // a hint: it counts once the hypercube is whole
     ];
   },
 

@@ -158,6 +158,6 @@ export function objectives(ws, deeds) {
     [s.sung ? 'MIRTH AND WOE: THEIR SONG IS BACK' : 'LEARN MIRTH AND WOE\'S SONG', s.sung],
   ];
   if (all.length) rows.push([`FRIENDS GREETED: ${all.filter(f => s.greeted.includes(f.id)).length}/${all.length}`, all.every(f => s.greeted.includes(f.id))]);
-  rows.push(['AN ENCORE: THE GREAT STAGE (E)', false, true]);
+  rows.push(['AN ENCORE: BEAT HIM AGAIN ON THE GREAT STAGE (E)', !!ws.encored, true]);
   return rows;
 }

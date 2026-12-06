@@ -146,10 +146,20 @@ export function skipTutorial(state) {
 
 /** Is everything on this planet's notepad done? */
 export function mayLeave(state) {
+  if (state.progress.done.includes(state.landed) || state.progress.waived?.includes(state.landed)) return true; // finished before (or given up by auto play)
+  return rowsLeft(state).length === 0;
+}
+
+/**
+ * The notepad rows still open on this planet. A game begun in version 2.2 or later (progress.strict) counts EVERY row,
+ * the optional ones too: you cannot lift off until the whole list is done. Rows of the Long Haul (4th item 'haul') never
+ * hold you back, and an older save keeps the old rule (optional rows are not needed).
+ */
+export function rowsLeft(state, viewer) {
   const world = WORLDS[state.landed];
-  if (state.progress.done.includes(state.landed)) return true; // finished before (or by auto play)
-  if (world) return world.objectives(state.worlds[state.landed]).every(([, done, extra]) => done || extra);
-  return !state.primer || state.primer.step >= DONE;
+  if (!world) return !state.primer || state.primer.step >= DONE ? [] : [['FINISH PIP\'S LESSONS']];
+  const strict = !!state.progress.strict || !!state.auto?.strict;
+  return world.objectives(state.worlds[state.landed], viewer).filter(([, done, extra, kind]) => !done && kind !== 'haul' && (strict || !extra));
 }
 
 /** Why the ship cannot leave yet, or null. */
@@ -157,7 +167,10 @@ export function liftProblem(state) {
   if (Object.values(state.players).some(p => p.area === 'planet' && !p.bot)) return 'WAIT: CREW ARE STILL OUTSIDE.';
   if (state.landed === 'Primer' && kingUp(state)) return 'THE SPARK KING WILL NOT LET YOU LEAVE.';
   if (mayLeave(state)) return null;
-  return state.landed === 'Primer' ? "FINISH PIP'S LESSONS BEFORE LIFTING OFF." : 'FINISH THE NOTEPAD BEFORE LIFTING OFF.';
+  if (state.landed === 'Primer') return "FINISH PIP'S LESSONS BEFORE LIFTING OFF.";
+  const left = rowsLeft(state);
+  const first = left.slice(0, 3).map(r => String(r[0]).replace(/\s+/g, ' ').slice(0, 48)).join(' / ');
+  return `FINISH EVERYTHING ON THE NOTEPAD FIRST (${left.length} LEFT): ${first}${left.length > 3 ? ' ...' : ''}`;
 }
 
 export function liftOff(state) {

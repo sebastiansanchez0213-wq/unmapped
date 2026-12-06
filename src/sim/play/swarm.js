@@ -5,6 +5,18 @@ import { NODES, CORE, R_IN, R_OUT, extent } from '../swarm.js';
 
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
+/** The optional row: every node called, the bridge nodes too (a bridge is called, then walked). */
+export function* swarmAll(h) {
+  const ws = () => h.ws;
+  for (let round = 0; round < 3; round++) {
+    for (const n of NODES.filter(k => !ws().called[k.i]).sort((a, b) => dist(h.me, a) - dist(h.me, b))) {
+      if (ws().called[n.i]) continue;
+      yield* h.work(n, 70, () => ws().called[n.i], 300);
+    }
+    if (ws().called.every(Boolean)) return;
+  }
+}
+
 export function* swarm(h) {
   const ws = () => h.ws, called = () => ws().called.filter(Boolean).length;
   // three forms out in the wild, the nearest first

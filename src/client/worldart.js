@@ -4,6 +4,7 @@
 
 import { paintCorridor, shadeCorridor } from './corridorart.js';
 import { standingWild } from './wildlife.js';
+import { standingHaul } from './haulart.js';
 import { standingCurios } from './curioart.js';
 import { standingBrutes } from './dermabruteart.js';
 import { paintMire, shadeMire, overMire } from './mireart.js';
@@ -80,3 +81,9 @@ export const ART = {
   Swarm: { paint: paintSwarm, standing: standingBots, shade: shadeSwarm, banner: bannerSwarm },
   Osseon: { paint: paintOsseon, under: underOsseon, riding: ridingOsseon, over: overOsseon, shade: shadeOsseon, banner: bannerOsseon, input: inputOsseon, hud: hudOsseon, captures: osseonMapUp },
 };
+
+// every planet also shows the survey stations of the Long Haul (sim/haul.js)
+for (const name of Object.keys(ART)) {
+  const own = ART[name].standing;
+  ART[name].standing = (g, ws, cx, cy, clock, viewer, keep) => [...(own?.(g, ws, cx, cy, clock, viewer, keep) ?? []), ...standingHaul(name, g, ws, cx, cy, clock, viewer)];
+}

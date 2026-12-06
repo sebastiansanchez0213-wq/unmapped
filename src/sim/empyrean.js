@@ -181,6 +181,7 @@ export const empyrean = {
     Boss.puppetTick(state, ws, out);
     if (Boss.beaten(ws) && ws.encore) { // beaten again: what you took lies there to be chosen once more
       ws.encore = false;
+      ws.encored = true; // the encore row of the notepad is done
       delete ws.took;
       delete state.progress.took;
       for (const p of Object.values(state.players)) p.worn = false;

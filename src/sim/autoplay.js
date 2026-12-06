@@ -12,7 +12,7 @@
 
 import { PLANETS, level as planetLevel, planetsOut, planetPos } from './starchart.js';
 import { BUILT, WORLDS } from './worlds.js';
-import { skipTutorial, mayLeave, shipPlace, deconSpot } from './primer.js';
+import { skipTutorial, mayLeave, rowsLeft, shipPlace, deconSpot } from './primer.js';
 import { deckLayout } from './deck.js';
 import { canLand } from './space.js';
 import { waypoint, drift } from './bot.js';
@@ -202,20 +202,40 @@ function* liftOffFrom(h) {
   }
 }
 
+/** The rows the notepad has always needed are done (the optional ones may still be open). */
+const mainDone = state => state.progress.done.includes(state.landed) || !rowsLeft(state).some(r => !r[2]);
+
 /** One planet of the main game: its notepad. False if it could not be finished. */
 function* mainVisit(h, name) {
   const { state } = h, play = PLAYS[name];
   if (state.landed !== name) say(state, `HEADING FOR ${name.toUpperCase()}.`);
   yield* flyTo(h, name);
   if (play) {
-    for (let go = 0; go < 3 && !mayLeave(state); go++) { // a ride or a knock can end back aboard: out again
+    for (let go = 0; go < 3 && !mainDone(state); go++) { // a ride or a knock can end back aboard: out again
       yield* stepOutside(h);
       yield* h.wait(40);
       yield* play(h);
     }
-    if (!mayLeave(state)) {
+    if (!mainDone(state)) {
       say(state, `I AM STUCK ON ${name.toUpperCase()}.`);
       return false;
+    }
+    // the whole notepad counts now, the optional rows too: finish them before the ship may lift off
+    for (let go = 0; go < 3 && rowsLeft(state).length; go++) {
+      say(state, `${rowsLeft(state).length} ROWS LEFT ON ${name.toUpperCase()}: NOW THE REST.`);
+      if (h.me.area !== 'planet') yield* stepOutside(h);
+      state.auto.extras = true;
+      yield* Extra.within(150000, Extra.extras(h, name));
+      h.never = h.avoid = null;
+      if (rowsLeft(state).length) yield* Extra.within(100000, Extra.depths(h, name));
+      if (rowsLeft(state).length && PLAYS[name] && unfinished(state, name)) yield* Extra.within(150000, PLAYS[name](h));
+      state.auto.extras = false;
+      h.never = h.avoid = null;
+    }
+    if (rowsLeft(state).length) { // it cannot be done from here (it may need something from another planet): leave it for the second round
+      const todo = rowsLeft(state).map(r => String(r[0])).join(' / ');
+      say(state, `I COULD NOT FINISH ${name.toUpperCase()} YET (${todo.slice(0, 80)}): THE SHIP MAY GO, I WILL COME BACK.`);
+      (state.progress.waived ??= []).includes(name) || state.progress.waived.push(name);
     }
   } else {
     say(state, `I CANNOT PLAY ${name.toUpperCase()} YET: MARKING IT DONE.`);
@@ -258,6 +278,9 @@ function* secondVisit(h, name) {
       yield* Extra.within(200000, Extra.freeze(h));
       Extra.did(state, name, 'frozen');
     }
+    h.never = h.avoid = null;
+    yield* Extra.within(3e8, Extra.haulWork(h, name)); // the Long Haul: every rank of survey stations
+    Extra.did(state, name, 'haulDone');
   }
   state.auto.extras = false;
   if (h.me.deep) { Object.assign(h.me, h.me.deep.back); delete h.me.deep; }
@@ -308,6 +331,9 @@ export function tickAutoplay(state, send, helm) {
     state.auto.extras = false;
     running.set(state, script = wholeGame(h));
   }
+  // a game on the screen (chess, the vault's bug) that nobody finished in time: the bot wins it, so that a run
+  // with no screen to play it on (headless, or too fast to watch) never stalls
+  if (me.mini?.id && state.tick - me.mini.n > 30000) send({ type: 'miniDone', won: me.mini.id === 'chess' ? 1 : true, auto: true });
   if (script.next().done) {
     say(state, !left(state).length && !more(state) ? 'EVERYTHING THERE IS HAS BEEN DONE.' : 'I HAVE STOPPED.');
     if (state.botMode === SPECTATOR) state.botMode = COWORKER;
