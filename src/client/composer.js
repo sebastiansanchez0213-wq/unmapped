@@ -2,6 +2,9 @@
 // metre, instruments and percussion), and each place in a world its own tune in that voice. The same name always makes
 // the same piece. Pure arithmetic: no sound is played here (composer-worker.js runs it, audio.js plays it).
 
+import { PIECES } from './pieces.js';
+import { perform } from './score.js';
+
 export const RATE = 32000;
 
 // ---- chance, the same every time ----
@@ -223,10 +226,10 @@ const NAMED = {
   midden_flaking: ['midden', 'Tin Can Shuffle'], midden_overcome: ['midden', 'Heap upon Heap'], midden_lackluster: ['midden', 'Fog on the Mountain'], midden_shifting: ['midden', 'Things that Slide'],
   SunlightsCanvas: ['SunlightsCanvas', null],
 };
-export const titleOf = name => NAMED[name]?.[1] ?? null;
+export const titleOf = name => PIECES[name]?.title ?? NAMED[name]?.[1] ?? null;
 
 /** Whether the score has this piece (his own two themes stay as they are). */
-export const composed = name => name !== 'puppet' && name !== 'puppet_dying' && !!(NAMED[name] || WORLDS[name.split('_')[0]]);
+export const composed = name => name !== 'puppet' && name !== 'puppet_dying' && !!(PIECES[name] || NAMED[name] || WORLDS[name.split('_')[0]]);
 
 const FIGHT = /(boss|warden|duel|storm)/;
 
@@ -255,6 +258,8 @@ export function voiceOf(name) {
 
 /** The whole piece: { left, right } of one loop. */
 export function compose(name) {
+  // the pieces written out by hand (pieces.js) are played by score.js, with this file's instruments and kit
+  if (PIECES[name]) return perform(PIECES[name], { RATE, VOICES, DRUMS, put, hz, sin, rise, fall, noise, chance, level });
   const v = voiceOf(name), rng = chance(name), pick = list => list[Math.floor(rng() * list.length)];
   const six = 60 / v.bpm / 4, bar = v.steps * six, beat = v.steps % 4 === 0 ? 4 : v.steps === 14 ? 2 : 3;
   const sections = bar > 3 ? ['intro', 'a', 'b', 'a2'] : ['intro', 'a', 'a2', 'b', 'a3'];

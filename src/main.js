@@ -24,6 +24,7 @@ import { skipTutorial } from './sim/primer.js';
 import { setMode, COWORKER, AUTO_SPEED } from './sim/autoplay.js';
 import { LobbyPanel } from './client/lobbypanel.js';
 import { HoverPanel } from './client/hoverpanel.js';
+import { UpdatesTab } from './client/updatestab.js';
 import { drawRecall } from './client/sparkart.js';
 import { HOST_ID } from './sim/space.js';
 import { ChatBox } from './client/chatbox.js';
@@ -82,6 +83,7 @@ async function start() {
   const screens = { flight: new FlightScreen({ sky, rocket }), deck, planet: new PrimerScreen(rocket, pip, deck), lobby: new WaitingRoom() };
   const messages = new Messages();
   const hover = new HoverPanel();
+  const updates = new UpdatesTab(); // the UPDATES tab, top right
   const death = new DeathScreen();
   // who comes with you: a new voyage asks; the setting, a loaded save and an alien met on the way can change it
   const chooser = new HelperPanel();
@@ -339,7 +341,7 @@ async function start() {
         const blocked = quiet || reading;
         chat.busy = !!(state.players[session.me]?.mini?.id || state.players[session.me]?.nearClock); // T is not the chat key there
         // hovermode (O) is yours when you are playing alone or hosting; its keys come before everything
-        const raw = blocked ? noInput : input;
+        const raw = blocked ? noInput : updates.update(input);
         const hovering = session.me === HOST_ID ? hover.update(raw, state, session.me) : { input: raw, commands: [] };
         const own = hovering.input;
         const free = blocked ? noInput : guide.filter(side.filter(own, tabsFor(state), state)); // (the tabs get their clicks first)
@@ -455,6 +457,7 @@ async function start() {
       soundHint();
       songCard(ctx, tune(), session.state.landed);
       if (saved > 0) drawText(ctx, 'AUTOSAVED', VIEW_W - textWidth('AUTOSAVED', 1) - 12, VIEW_H - 18, 1, 'rgb(150,226,255)');
+      updates.draw(ctx);
       menus.draw(ctx);
       messages.draw(ctx);
     } else {
