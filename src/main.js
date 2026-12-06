@@ -21,7 +21,7 @@ import { loadOutfitArt } from './client/outfitart.js';
 import { BOT_ID } from './sim/bot.js';
 import { HelperPanel } from './client/helperpanel.js';
 import { skipTutorial } from './sim/primer.js';
-import { setMode, COWORKER, AUTO_SPEED } from './sim/autoplay.js';
+import { setMode, COWORKER, SPECTATOR, AUTO_SPEED } from './sim/autoplay.js';
 import { LobbyPanel } from './client/lobbypanel.js';
 import { HoverPanel } from './client/hoverpanel.js';
 import { UpdatesTab } from './client/updatestab.js';
@@ -173,13 +173,19 @@ async function start() {
     if (area === 'planet') return screens.planet.inventory.panel || player.choice ? null : 'planet';
     return screens.flight.chart || state.asking ? null : 'seat';
   }
+  let crab = false; // TurboBot was started from the title screen
   let saved = 0; // how long AUTOSAVED stays up
   const title = new TitleScreen(sky, {
-    play: () => { // this page's own game: a new one, unless you have loaded a save
+    play: turbo => { // this page's own game: a new one, unless you have loaded a save
       session = solo;
       guide.reset();
       atTitle = false;
       showing = '';
+      crab = !!turbo;
+      if (turbo) { // typing CRAB on the title screen: the bot plays the whole game, at TURBO
+        skipTutorial(solo.state);
+        setMode(solo.state, SPECTATOR, 4);
+      }
     },
     tutorial: () => { // a ship of its own, so your flight is left alone and nothing of the school is kept
       session = new LocalSession(createSchoolState(savedOutfit(), Date.now()));
@@ -298,7 +304,7 @@ async function start() {
         }
         modeWas = now.join(' ');
       } else {
-        if (session === solo && solo.state?.auto) setMode(solo.state, 0);
+        if (session === solo && solo.state?.auto && !crab) setMode(solo.state, 0); // (CRAB on the title screen starts TurboBot without the setting)
         modeWas = '';
       }
 

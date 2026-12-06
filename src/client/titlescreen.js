@@ -64,6 +64,8 @@ export class TitleScreen {
 
   /** Back to a fresh title screen. */
   reset() {
+    this.typed = '';
+    this.turbo = false;
     this.tick = 0;
     this.spin = 0;
     this.bits = []; // x, y, vx, vy, life, colour
@@ -109,7 +111,7 @@ export class TitleScreen {
     for (const p of this.bits) { p[0] += p[2]; p[1] += p[3]; p[4]--; }
     this.bits = this.bits.filter(p => p[4] > 0);
     if (this.fade) {
-      if (++this.fade >= 30) this.actions.play();
+      if (++this.fade >= 30) this.actions.play(this.turbo);
       return;
     }
     if (this.board) {
@@ -127,6 +129,11 @@ export class TitleScreen {
         else if (inside(x, y, DOWN)) this.scroll(3);
       }
       return;
+    }
+    for (const k of input.pressed) { // type CRAB and TurboBot plays the whole game
+      if (k.length !== 1) continue;
+      this.typed = (this.typed + k).slice(-4);
+      if (this.typed === 'crab') { this.typed = ''; this.turbo = true; this.start(); }
     }
     const planet = this.pointed();
     if (planet < 0) this.spin += 0.0035; // they wait while you look at one
