@@ -13,12 +13,12 @@ import { pixelButton } from './buttons.js';
 import { visit } from './visit.js';
 
 const NAME = 'UNMAPPED';
-const BUTTON = ['PLAY', 'SETTINGS', 'TUTORIAL']; // everything else is in the settings
-const TONE = ['gold', 'blue', 'teal'];
+const BUTTON = ['PLAY', 'SETTINGS', 'TUTORIAL', 'UPDATES']; // everything else is in the settings
+const TONE = ['gold', 'blue', 'teal', 'blue'];
 const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
 
 const button = i => {
-  const w = 210, gap = 26, x0 = W / 2 - Math.trunc((BUTTON.length * w + (BUTTON.length - 1) * gap) / 2);
+  const w = 200, gap = 22, x0 = W / 2 - Math.trunc((BUTTON.length * w + (BUTTON.length - 1) * gap) / 2);
   return [x0 + i * (w + gap), H - 82, w, 52];
 };
 const inside = (x, y, [bx, by, bw, bh]) => x >= bx && x < bx + bw && y >= by && y < by + bh;
@@ -143,6 +143,7 @@ export class TitleScreen {
       if (name === 'PLAY') this.start();
       else if (name === 'SETTINGS') this.actions.settings();
       else if (name === 'TUTORIAL') { this.actions.tutorial(); sfx('select'); }
+      else if (name === 'UPDATES') this.showUpdates();
       else if (planet >= 0) {
         const [ox, oy] = this.orbit(planet);
         for (let k = 0; k < 40; k++) {
