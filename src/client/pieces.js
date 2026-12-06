@@ -77,9 +77,66 @@ const SKY_B = bars('A5:6 C6:2 F6:8', 'G6:6 E6:2 C6:8', 'D6:6 G6:2 B5:8', 'C6:6 E
 const LETHE_A = bars('B4:12 C5:4', 'A4:8 C5:8', 'G4:12 F#4:4', 'F4:8 D5:8', 'E4:16', 'C5:12 B4:4', 'F4:6 B4:2 D5:8', 'B4:16');
 const LETHE_B = bars('A5:12 G5:4', 'B5:8 G5:8', 'D6:12 B5:4', 'G5:8 B5:8', 'E6:12 C6:4', 'B5:8 G5:8', 'A5:6 C6:2 F6:8', 'B5:16');
 
+// ======================================================================= Flesheng, the feast
+const FEAST_A = bars(
+  'E5:2 E5:2 r:2 G5:2 F#5:2 E5:2 r:2 B4:2', 'E5:2 E5:2 r:2 G5:2 A5:2 B5:2 r:2 E6:2', 'F5:2 F5:2 r:2 A5:2 G5:2 F5:2 r:2 C5:2', 'E5:4 G5:4 B5:4 D#6:4',
+  'B5:2 B5:2 r:2 E6:2 D6:2 B5:2 r:2 G5:2', 'E6:2 E6:2 r:2 G6:2 F#6:2 E6:2 r:2 B5:2', 'A5:2 C6:2 F6:4 E6:2 C6:2 A5:4', 'B5:2 D6:2 F6:2 B6:2 A6:4 F6:4');
+const FEAST_B = bars('A5:6 C6:2 E6:8', 'G5:6 B5:2 E6:8', 'F5:6 A5:2 C6:8', 'E5:4 G5:4 B5:4 E6:4', 'A5:6 C6:2 E6:4 A6:4', 'G6:6 E6:2 B5:8', 'C6:4 A5:4 F5:4 A5:4', 'B5:2 D6:2 F6:2 B6:2 F6:8');
+
+// ======================================================================= Tempus, the Pause
+const STOP_A = bars(
+  'D5:2 D5:2 F5:2 A5:2 D6:4 A5:4', 'D6:2 D6:2 C6:2 A5:2 F5:4 A5:4', 'Bb5:2 Bb5:2 D6:2 F6:2 D6:4 Bb5:4', 'C#6:2 C#6:2 E6:2 A6:2 G6:4 E6:4',
+  'D6:2 F6:2 A6:2 F6:2 D6:4 A5:4', 'G5:2 Bb5:2 D6:2 G6:2 F6:4 D6:4', 'F6:4 D6:4 Bb5:4 D6:4', 'E6:2 C#6:2 A5:2 E5:2 A5:8');
+const STOP_B = bars('G5:6 Bb5:2 D6:8', 'D6:6 F6:2 A6:8', 'Bb5:6 D6:2 F6:8', 'C#6:6 E6:2 A6:8', 'G6:4 F6:4 D6:4 Bb5:4', 'A5:4 D6:4 F6:4 A6:4', 'E6:2 C#6:2 E6:2 A6:2 G6:8', 'A6:2 G6:2 F6:2 E6:2 D6:8');
+
+// ======================================================================= Primer, the Spark King
+const SPARK_A = bars(
+  'G5:2 G5:2 Bb5:2 D6:2 G6:4 D6:4', 'Eb6:2 Eb6:2 D6:2 Bb5:2 G5:4 Bb5:4', 'C6:2 Eb6:2 G6:4 F6:2 Eb6:2 C6:4', 'D6:2 F#6:2 A6:4 F#6:4 D6:4',
+  'G5:2 Bb5:2 D6:2 G6:2 Bb6:4 G6:4', 'G6:4 Eb6:4 Bb5:4 Eb6:4', 'F#6:2 A6:2 F#6:2 D6:2 A5:8', 'A5:2 D6:2 F#6:2 A6:2 G6:2 F#6:2 D6:4');
+const SPARK_B = bars('C6:6 Eb6:2 G6:8', 'D6:6 G6:2 Bb6:8', 'Eb6:6 G6:2 Bb6:8', 'D6:6 F#6:2 A6:8', 'C6:4 Eb6:4 G6:8', 'Bb5:4 D6:4 G6:8', 'F#6:4 A6:4 D6:8', 'A6:2 G6:2 F#6:2 E6:2 D6:8');
+
 const soft = { kick: 'x.......x.......', shaker: '..o...o...o...o.' };
 
 export const PIECES = {
+  flesheng_boss: {
+    title: 'Feast of the Blood Sea', bpm: 164, hall: 0.28, loud: 0.19, fill: 'snare2', voices: { lead: 'brass', pad: 'strings', bass: 'moog', arp: 'pluck', counter: 'choir' },
+    drums: {
+      hunt: { kick2: 'x..x..x.x..x..x.', snare2: '....x.......x...', hat: 'o.o.o.o.o.o.o.o.', taiko: 'x.......x.......' },
+      frenzy: { kick2: 'x.x.x.x.x.x.x.x.', snare2: '....x...x...x.x.', ohat: '..x...x...x...x.', taiko: 'x...x...x...x...' },
+    },
+    sections: [
+      { name: 'intro', prog: 'Em Em F Bdim', pad: 'pulse', bass: 'gallop', drums: 'hunt', hit: 'boom', arp: 'up:1:0', vol: 0.9 },
+      { name: 'a', prog: 'Em Em F Em Em Em F Bdim', lead: FEAST_A, double: { voice: 'strings', shift: 12, gain: 0.5 }, pad: 'pulse', bass: 'gallop', drums: 'hunt', hit: 'crash', fill: true, riser: true, vol: 1.05 },
+      { name: 'b', prog: 'Am Em F Em Am Em F Bdim', lead: FEAST_B, counter: bars('A4:16', 'E4:16', 'F4:16', 'G4:16', 'A4:16', 'G4:16', 'F4:16', 'F4:16'), v: { lead: 'violin', counter: 'choir' }, double: { voice: 'brass', shift: -12, gain: 0.6 }, pad: 'pulse', bass: 'gallop', drums: 'frenzy', hit: 'crash', fill: true, riser: true, vol: 1.12 },
+      { name: 'a2', prog: 'Em Em F Em Em Em F Bdim', lead: FEAST_A, double: { voice: 'violin', shift: 12, gain: 0.6 }, pad: 'pulse', bass: 'gallop', drums: 'frenzy', hit: 'crash', fill: true, vol: 1.18, ramp: 1.1 },
+    ],
+  },
+
+  pause_boss: {
+    title: 'Stop the Clock', bpm: 168, hall: 0.24, loud: 0.19, fill: 'snare2', voices: { lead: 'brass', pad: 'strings', bass: 'moog', arp: 'marimba', counter: 'cello' },
+    drums: {
+      tick: { tick: 'x.x.x.x.x.x.x.x.', tock: '..o...o...o...o.', kick2: 'x.......x.......', taiko: 'x...............' },
+      chase: { kick2: 'x..x..x.x..x..x.', snare2: '....x.......x...', tick: 'x.x.x.x.x.x.x.x.', hat: 'o.o.o.o.o.o.o.o.', taiko: 'x.......x.......' },
+    },
+    sections: [
+      { name: 'intro', prog: 'Dm Dm Bb A', pad: 'pulse', bass: 'gallop', drums: 'tick', hit: 'boom', arp: 'up:1:0', vol: 0.9 },
+      { name: 'a', prog: 'Dm Dm Bb A Dm Gm Bb A', lead: STOP_A, double: { voice: 'strings', shift: 12, gain: 0.5 }, pad: 'pulse', bass: 'gallop', drums: 'chase', hit: 'crash', fill: true, riser: true, vol: 1.05 },
+      { name: 'b', prog: 'Gm Dm Bb A Gm Dm A A', lead: STOP_B, v: { lead: 'violin' }, counter: bars('G4:16', 'F4:16', 'D4:16', 'E4:16', 'D4:16', 'F4:16', 'E4:16', 'D4:16'), double: { voice: 'brass', shift: -12, gain: 0.6 }, pad: 'pulse', bass: 'gallop', drums: 'chase', hit: 'crash', fill: true, riser: true, vol: 1.12 },
+      { name: 'a2', prog: 'Dm Dm Bb A Dm Gm Bb A', lead: STOP_A, double: { voice: 'violin', shift: 12, gain: 0.6 }, pad: 'pulse', bass: 'gallop', drums: 'chase', hit: 'crash', fill: true, vol: 1.18, ramp: 1.1 },
+    ],
+  },
+
+  primer_boss: {
+    title: 'The Spark King', bpm: 152, hall: 0.2, loud: 0.18, pump: 0.4, fill: 'snare2', voices: { lead: 'synth', pad: 'super', bass: 'moog', arp: 'pluck', counter: 'epiano' },
+    drums: { four: { kick2: 'x...x...x...x...', snare2: '....x.......x...', hat: 'o.o.o.o.o.o.o.o.', ohat: '..x...x...x...x.' } },
+    sections: [
+      { name: 'intro', prog: 'Gm Eb Cm D', pad: 'pulse', bass: 'gallop', drums: 'four', hit: 'boom', arp: 'up:1:0', vol: 0.9 },
+      { name: 'a', prog: 'Gm Eb Cm D Gm Eb D D', lead: SPARK_A, double: { voice: 'synth', shift: 12, gain: 0.4 }, pad: 'pulse', bass: 'gallop', drums: 'four', hit: 'crash', fill: true, riser: true, vol: 1.05 },
+      { name: 'b', prog: 'Cm Gm Eb D Cm Gm D D', lead: SPARK_B, v: { lead: 'epiano' }, double: { voice: 'synth', shift: -12, gain: 0.5 }, pad: 'pulse', bass: 'gallop', drums: 'four', hit: 'crash', fill: true, riser: true, vol: 1.12 },
+      { name: 'a2', prog: 'Gm Eb Cm D Gm Eb D D', lead: SPARK_A, double: { voice: 'brass', shift: 0, gain: 0.5 }, pad: 'pulse', bass: 'gallop', drums: 'four', hit: 'crash', fill: true, vol: 1.18, ramp: 1.1 },
+    ],
+  },
+
   title: {
     title: 'Unmapped', bpm: 88, hall: 0.45, loud: 0.13, voices: { lead: 'piano', pad: 'strings', bass: 'cello', arp: 'nylon', counter: 'violin' },
     drums: { soft, full: { kick2: 'x.......x.....x.', snare2: '....x.......x...', hat: 'o.o.o.o.o.o.o.o.', shaker: '..o...o...o...o.' } },

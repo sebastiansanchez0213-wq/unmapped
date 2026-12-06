@@ -1,4 +1,4 @@
-// The SOUNDTRACKS tab of admin (hover) mode: K opens a list of every song in the game, each by its title; click one to
+﻿// The SOUNDTRACKS tab of admin (hover) mode: K opens a list of every song in the game, each by its title; click one to
 // hear it now (it plays until you click STOP or another one), up and down or the wheel scroll. A star marks the pieces
 // that were written by hand (pieces.js). It takes the K key and its own clicks; the game's music follows `playing`.
 
@@ -9,7 +9,7 @@ import { songTitle } from './songcard.js';
 import { PIECES } from './pieces.js';
 import { sfx } from './audio.js';
 
-const NAMES = ['title', 'space', 'primer', 'victory', 'horizon', 'puppet', 'tune_road', 'tune_breeze', 'tune_neon', 'ambient_ionosphere', 'atmospheric_piano', 'circuitra', 'circuitra_online', 'corona_bloodstream', 'corona_bruise', 'corona_muscle', 'corona_scar', 'corona_veinride', 'corona_veins', 'corridor_veil', 'doodlum', 'doodlum_canyon', 'doodlum_gallery', 'doodlum_hills', 'doodlum_ink', 'doodlum_marsh', 'doodlum_origami', 'doodlum_splatter', 'empyrean_dawn', 'flesheng', 'flesheng_boss', 'flesheng_fields', 'flesheng_groves', 'flesheng_shore', 'flesheng_village', 'gambit', 'gambit_cathedral', 'gambit_court', 'gambit_duel', 'gambit_gardens', 'gambit_great', 'gambit_wastes', 'hollowhall', 'hollowhall_lit', 'hollowhall_manor', 'hollowhall_torch', 'lethe', 'mellow_atmosphere', 'midden_flaking', 'midden_lackluster', 'midden_overcome', 'midden_shifting', 'mysteric_milkyway', 'null', 'null_city', 'null_home', 'null_ruins', 'osseon_acidsea', 'osseon_boss', 'osseon_dunes', 'osseon_eastbone', 'osseon_gloamhold', 'osseon_marrowgate', 'osseon_plains', 'osseon_shore', 'osseon_soulreach', 'osseon_soulsand', 'pause_boss', 'rogue_planet', 'SunlightsCanvas', 'tempus_desert', 'tempus_frozen', 'tempus_time', 'tesseron', 'tesseron_amber', 'tesseron_coral', 'tesseron_far', 'tesseron_frost', 'tesseron_lime', 'tesseron_prism', 'tesseron_rose', 'tesseron_sky', 'tesseron_violet', 'tesseron_warden', 'vigil', 'vigil_crystal', 'vigil_iris', 'vigil_lake', 'vigil_storm', 'ysmere', 'ysmere_tower'];
+const NAMES = ['title', 'space', 'primer', 'victory', 'primer_boss', 'horizon', 'puppet', 'tune_road', 'tune_breeze', 'tune_neon', 'ambient_ionosphere', 'atmospheric_piano', 'circuitra', 'circuitra_online', 'corona_bloodstream', 'corona_bruise', 'corona_muscle', 'corona_scar', 'corona_veinride', 'corona_veins', 'corridor_veil', 'doodlum', 'doodlum_canyon', 'doodlum_gallery', 'doodlum_hills', 'doodlum_ink', 'doodlum_marsh', 'doodlum_origami', 'doodlum_splatter', 'empyrean_dawn', 'flesheng', 'flesheng_boss', 'flesheng_fields', 'flesheng_groves', 'flesheng_shore', 'flesheng_village', 'gambit', 'gambit_cathedral', 'gambit_court', 'gambit_duel', 'gambit_gardens', 'gambit_great', 'gambit_wastes', 'hollowhall', 'hollowhall_lit', 'hollowhall_manor', 'hollowhall_torch', 'lethe', 'mellow_atmosphere', 'midden_flaking', 'midden_lackluster', 'midden_overcome', 'midden_shifting', 'mysteric_milkyway', 'null', 'null_city', 'null_home', 'null_ruins', 'osseon_acidsea', 'osseon_boss', 'osseon_dunes', 'osseon_eastbone', 'osseon_gloamhold', 'osseon_marrowgate', 'osseon_plains', 'osseon_shore', 'osseon_soulreach', 'osseon_soulsand', 'pause_boss', 'rogue_planet', 'SunlightsCanvas', 'tempus_desert', 'tempus_frozen', 'tempus_time', 'tesseron', 'tesseron_amber', 'tesseron_coral', 'tesseron_far', 'tesseron_frost', 'tesseron_lime', 'tesseron_prism', 'tesseron_rose', 'tesseron_sky', 'tesseron_violet', 'tesseron_warden', 'vigil', 'vigil_crystal', 'vigil_iris', 'vigil_lake', 'vigil_storm', 'ysmere', 'ysmere_tower'];
 
 const PANEL = { x: 60, y: 44, w: W - 120, h: H - 70 };
 const COLS = 3, ROW = 20;
@@ -71,3 +71,4 @@ export class SongPanel {
     });
   }
 }
+
