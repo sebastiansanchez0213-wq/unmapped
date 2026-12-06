@@ -430,8 +430,30 @@ function warnings(b) {
       }
     }
   };
+  if (b.atk === 'spin' && (b.state === 1 || b.state === 5)) { // blades of light along the floor
+    const live = b.state === 5, a = int((live ? 235 : blink ? 150 : 60) * seen(b.w)), wide = live ? T.ARM_W : 3;
+    for (const turn of T.armsOf(b)) {
+      for (let r = 40; r < T.ARENA_R; r += 14) {
+        const x = sx(b.x + Math.cos(turn) * r), y = sy(b.y + Math.sin(turn) * r);
+        col(255, 60, 90, a); f(x - int(wide / 2), y - int(wide / 2), wide, wide);
+        if (live) { col(255, 230, 240, a); f(x - 2, y - 2, 4, 4); }
+      }
+    }
+    tiny(`W${int(b.w)}`, sx(b.x), sy(b.y) + 34, [255, 150, 160, 240]);
+  }
+  if (b.atk === 'wall' && (b.state === 1 || b.state === 6)) { // red, or green while you are in its gap
+    const top = sy(G.shrine[1] - T.ARENA_R), high = sy(G.shrine[1] + T.ARENA_R) - top;
+    for (const wall of b.walls) {
+      if (Math.abs(wall.x - G.shrine[0]) > T.ARENA_R + 20) continue;
+      const x = sx(wall.x), open = Math.abs(W - wall.gap) <= T.GAP_W, c = open ? [60, 255, 150] : [255, 60, 90];
+      col(...c, open ? 60 : 130); f(x - 5, top, 10, high);
+      col(...c, 255); f(x - 1, top, 2, high);
+      for (let y = top; y < top + high; y += 50) tiny(`W${int(wall.gap)}`, x, y + int(clock % 50), [255, 255, 255, 240]);
+    }
+  }
   if (b.state === 1 && b.atk === 'stab') {
     for (const [x, y, w] of b.stabs) {
+
       if (Math.abs(W - w) > 25) continue;
       const px = sx(x), py = sy(y), r = 35, a = int((blink ? 220 : 90) * seen(w));
       col(255, 60, 90, int(a / 3)); oval(px - r, py - 28, 2 * r, 56);
@@ -471,7 +493,7 @@ function warnings(b) {
     const a = 255 - since * 15;
     if (b.atk === 'cross') lines([255, 240, 250, a], true);
     else if (b.atk === 'sweep') { col(255, 240, 255, int(a * 0.7)); oval(arena[0] - arena[2], arena[1] - arena[2], arena[2] * 2, arena[2] * 2); }
-    else for (const [x, y] of b.stabs) { col(255, 220, 235, a); beam(sx(x), sy(y) - 60, sx(x), sy(y), 3); dashedRing(sx(x), sy(y), 20 + since * 3); }
+    else if (b.atk === 'stab') for (const [x, y] of b.stabs) { col(255, 220, 235, a); beam(sx(x), sy(y) - 60, sx(x), sy(y), 3); dashedRing(sx(x), sy(y), 20 + since * 3); }
   }
 }
 
@@ -908,6 +930,10 @@ export function shadeTesseron(into, state, x, y, at, player) {
     for (const l of b.lings) f(dot(l[2]) - 1, top + 12, 2, 2);
     col(255, 60, 90, 160);
     if (b.state === 1 && b.mark && (b.atk === 'cross' || b.atk === 'ring')) f(dot(b.mark[2]) - int(w / 9), top + 9, int(w / 4.5), 3);
+    if (b.walls?.length) { // the hole in the next wall, in green
+      const next = b.walls.reduce((m, o) => (o.x > m.x ? o : m));
+      col(60, 255, 150); f(dot(next.gap) - int(w / 10), top + 8, int(w / 5), 5);
+    }
     if (b.state === 1) for (const [, , sw] of b.stabs) f(dot(sw) - int(w / 10), top + 9, int(w / 5), 2);
   }
   const mx = dot(W), mark = player.blockedT > 0 ? [255, 60, 60] : [255, 255, 255];

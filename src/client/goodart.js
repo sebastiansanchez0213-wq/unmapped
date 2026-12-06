@@ -3,7 +3,7 @@
 
 import { VIEW_W as W, VIEW_H as H } from '../sim/space.js';
 import { LASTS } from '../sim/good.js';
-import { nativesOf } from './natives.js';
+import { nativesOf, allOf } from './natives.js';
 import { floraOf } from './floraart.js';
 
 const EDGE = [24, 34, 20], STEM = [74, 170, 70], LEAF = [128, 214, 92];
@@ -71,11 +71,16 @@ export function critter(g, animal, x, y, seed, age, clock, cx, cy) {
   c.restore();
 }
 
-/** The wildlife that came up where you flew, as things that stand on the ground. */
+/** The wildlife that came up where you flew, and what hovermode spawned, as things that stand on the ground. */
 export function lifeStanding(g, state, cx, cy) {
-  const animals = nativesOf(state.landed), clock = state.tick;
-  return (state.good?.life?.[state.landed] ?? []).filter(([x, y]) => x - cx > -80 && x - cx < W + 80 && y - cy > -60 && y - cy < H + 80)
-    .map(([x, y, which, born]) => ({ y, draw: () => {
-      if (clock >= born) critter(g, animals[which % animals.length], x, y, born, clock - born, clock, cx, cy);
-    } }));
+  const clock = state.tick, seen = ([x, y]) => x - cx > -80 && x - cx < W + 80 && y - cy > -60 && y - cy < H + 80;
+  const stand = (planet, x, y, which, born, list = nativesOf) => ({ y, draw: () => {
+    const animals = list(planet);
+    if (clock >= born) critter(g, animals[which % animals.length], x, y, born, clock - born, clock, cx, cy);
+  } });
+  return [
+    ...(state.good?.life?.[state.landed] ?? []).filter(seen).map(([x, y, which, born]) => stand(state.landed, x, y, which, born)),
+    ...(state.spawned?.[state.landed] ?? []).filter(seen).map(([x, y, from, which, born]) => stand(from, x, y, which, born, allOf)),
+    ...(state.pets ?? []).filter(seen).map(([x, y, from, which, born]) => stand(from, x, y, which, born, allOf)), // tamed: they come with you
+  ];
 }

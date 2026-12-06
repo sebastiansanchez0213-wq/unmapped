@@ -10,6 +10,7 @@ import * as Tide from './tidemother.js';
 import * as Cave from './seacave.js';
 import * as Pause from './pause.js';
 import * as Time from './tempustime.js';
+import * as Spark from './sparkking.js';
 import { geo, wardenSummon } from './tesseron.js';
 import { kingJump } from './gambit.js';
 import { circuitra, PLACE, at as circuitAt } from './circuitra.js';
@@ -25,6 +26,7 @@ export const FIGHTS = [
   { id: 'inkbeard', name: 'CAPTAIN INKBEARD', planet: 'Osseon' },
   { id: 'pause', name: 'THE PAUSE', planet: 'Tempus' },
   { id: 'puppet', name: 'THE PUPPET MASTER', planet: 'Empyrean' },
+  { id: 'spark', name: 'THE SPARK KING', planet: 'Primer' },
 ];
 
 const put = (out, x, y) => out.forEach((p, k) => Object.assign(p, { x: Math.round(x + k * 36), y: Math.round(y), frozen: 0 }));
@@ -100,6 +102,16 @@ const JUMPS = {
     const b = ws.freeze.boss;
     Object.assign(b, { state: Pause.EXPOSED, t: 0, step: 0, drop: 1, coreX: me.x + 60, coreY: me.y, eyeX: me.x + 60, eyeY: me.y });
     note(out, 'NEARLY MIDNIGHT: HOLD E AT ITS HEART');
+  },
+
+  spark(state, ws, out, me, end) { // (its `ws` is state.primer)
+    state.recall = null;
+    ws.kingBeaten = false;
+    Spark.begin(state, out);
+    if (!end) return;
+    Object.assign(ws.king, { s: 'spent', t: 0, cuts: Spark.CUTS - 1, x: Spark.START.x + 70, y: Spark.START.y });
+    for (const p of out) p.talk = null;
+    note(out, 'ONE STRING LEFT: PRESS E');
   },
 
   puppet(state, ws, out, me, end) {

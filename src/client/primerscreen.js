@@ -23,6 +23,9 @@ import { textWidth } from './pixeltext.js';
 import { drawCrewMember } from './outfitart.js';
 import { wildStanding, wildArrow } from './tameart.js';
 import { drawHelper } from './helperart.js';
+import { drawKingGround, kingStanding } from './sparkart.js';
+import { drawDepth, palStanding, followers, palBar } from './palsart.js';
+import { palRows } from '../sim/pals.js';
 import { drawDialogue, inRect, dialogueOver } from './widgets.js';
 import { Inventory, picture } from './inventory.js';
 import { ChoiceBox } from './choicebox.js';
@@ -195,7 +198,7 @@ export class PrimerScreen {
     }
     // Pip speaks up once she has reached the next lesson
     const [tx, ty] = P.STATION[Math.min(p.step, P.DONE)];
-    if (primer && !p.pipGone && this.heard !== p.step && Math.hypot(tx - p.tutor.x, ty - p.tutor.y) < 40) {
+    if (primer && !p.pipGone && !p.king && this.heard !== p.step && Math.hypot(tx - p.tutor.x, ty - p.tutor.y) < 40) {
       this.heard = p.step;
       this.talk = [...SAY[p.step]];
       this.typed = 0;
@@ -278,6 +281,7 @@ export class PrimerScreen {
     for (const click of missed) {
       const c = unzoom(click);
       if (inv.panel || ART[state.landed]?.captures?.()) break;
+      if (state.landed === 'Circuitra' && player.area === 'planet') commands.push({ type: 'palClick', x: c.x + this.camera.x, y: c.y + this.camera.y });
       if (inRect(c, { x: px - 30, y: py - 30, w: 60, h: 60 })) inv.toggle(commands);
       else if (inRect(c, { x: rx - 32, y: ry - 92, w: 64, h: 98 })) { sfx('open', 70); inv.open('console', commands); }
     }
@@ -290,7 +294,7 @@ export class PrimerScreen {
 
     if (pressed.has('e') && !wasOpen) {
       const toPip = Math.hypot(player.x - p.tutor.x, player.y - p.tutor.y - 30);
-      if (primer && !p.pipGone && toPip < 70) {
+      if (primer && !p.pipGone && !p.king && toPip < 70) {
         this.talk = [...SAY[p.step]];
         this.typed = 0;
       } else commands.push({ type: 'use' });
@@ -313,12 +317,17 @@ export class PrimerScreen {
     // who is looking, as a place on the planet: aboard, the ship's own coordinates are shifted onto it
     this.viewer = mine.area === 'planet' ? mine : { x: mine.x + place.x, y: mine.y + place.y };
 
+    if (mine.deep) { // below the ground: nothing of the planet shows
+      drawDepth(g, state, mine, cx, cy, (o, x, y) => drawCrewMember(ctx, o.outfit, x, y, 60, o.face, false, o.moving ? Math.trunc(clock / 15) % 2 : 0));
+      return;
+    }
     ctx.save();
     ctx.globalAlpha = fade;
     this.strings.begin(ctx, state, cx, cy);
     if (primer) {
       this.drawGround(g, p, cx, cy);
-      this.drawThings(g, p, cx, cy, clock);
+      if (p.king) drawKingGround(g, p.king, cx, cy, clock);
+      else this.drawThings(g, p, cx, cy, clock);
     } else ART[state.landed].paint(g, state.worlds[state.landed], cx, cy, clock, this.viewer);
     this.drawDrops(g, state, cx, cy);
     this.deck.drawHull(g, state, sx, sy);
@@ -328,6 +337,7 @@ export class PrimerScreen {
     // everyone and everything that stands up, back to front
     const crew = Object.values(state.players);
     let standing = crew.map(o => {
+      if (o.deep) return { y: 0, draw: () => {} }; // down a hole
       const outside = o.area === 'planet' || o.area === 'ashore'; // (ashore: the bot, only for company)
       const at = outside ? { x: o.x, y: o.y } : o.area === 'seat' ? null : { x: o.x + place.x, y: o.y + place.y };
       if (!at) return { y: 0, draw: () => {} };
@@ -357,13 +367,17 @@ export class PrimerScreen {
     const things = primer ? [] : [...ART[state.landed].standing?.(g, state.worlds[state.landed], cx, cy, clock, this.viewer, shipKeep(state)) ?? [],
       ...arkStanding(g, state, this.viewer, cx, cy, clock), ...wildStanding(ctx, state, cx, cy, clock)];
     things.push(...bloomStanding(g, state, cx, cy)); // what came up where you flew
+    things.push(...palStanding(g, state, cx, cy));
+    if (mine.area === 'planet') things.push(...followers(g, state, mine, cx, cy));
     // the rocket and Pip are things like any other to the strings
     things.push({ id: 'rocket', y: place.console.y, draw: () => this.drawRocket(g, place.console.x - cx, place.console.y - cy) });
-    if (primer && !p.pipGone) things.push({ id: 'pip', y: p.tutor.y - 6, draw: () => this.drawPip(g, p, cx, cy, clock) });
+    if (primer && p.king) things.push(kingStanding(g, p.king, cx, cy, clock));
+    if (primer && !p.pipGone && !p.king) things.push({ id: 'pip', y: p.tutor.y - 6, draw: () => this.drawPip(g, p, cx, cy, clock) });
     standing = standing.concat(this.strings.arrange(ctx, state, things, cx, cy), lifeStanding(g, state, cx, cy)); // moved ones where they were put
     standing.sort((a, b) => a.y - b.y).forEach(s => s.draw());
     wildArrow(ctx, state, cx, cy);
-    if (primer) apart('sparkbot', () => this.drawBot(g, p, cx, cy, clock));
+    if (mine.area === 'planet') palBar(g, mine, cx, cy);
+    if (primer && !p.king) apart('sparkbot', () => this.drawBot(g, p, cx, cy, clock));
     this.strings.end();
   }
 
@@ -394,9 +408,11 @@ export class PrimerScreen {
     }
     if (zoom >= 1) {
       this.drawWorld(ctx, g, state, me, cx, cy);
-      art?.shade?.(g, ws, player.x - cx, player.y - cy, state.tick, player);
-      drawTells(g, state, cx, cy); // small signs of who holds the bosses' strings
-      this.strings.draw(g, state, me, cx, cy);
+      if (!player.deep) {
+        art?.shade?.(g, ws, player.x - cx, player.y - cy, state.tick, player);
+        drawTells(g, state, cx, cy); // small signs of who holds the bosses' strings
+        this.strings.draw(g, state, me, cx, cy);
+      }
     }
 
     if (took(state) && player.area === 'planet') {
@@ -408,11 +424,11 @@ export class PrimerScreen {
       const alpha = Math.min(255, w.life * 6);
       g.shadowed(w.text, w.x - cx - textWidth(w.text) / 2, w.y - cy, 1, rgb(...w.color, alpha));
     }
-    if (!this.inventory.panel) this.drawArrow(g, state, player, cx, cy);
+    if (!this.inventory.panel && !player.deep) this.drawArrow(g, state, player, cx, cy);
     ctx.restore();
-    this.drawBanner(g, state);
-    if (!this.inventory.panel && this.talk.length === 0) art?.hud?.(g, state.worlds[state.landed]);
-    if (this.notes && !this.inventory.panel && !held) this.drawNotes(g, state);
+    if (!player.deep) this.drawBanner(g, state);
+    if (!player.deep && !this.inventory.panel && this.talk.length === 0) art?.hud?.(g, state.worlds[state.landed]);
+    if (this.notes && !this.inventory.panel && !held && !player.deep) this.drawNotes(g, state);
     if (!this.inventory.panel && !held && this.talk.length === 0) arkHud(g, state, player);
     if (this.inventory.panel) this.inventory.draw(ctx, state, player);
     else if (this.talk.length > 0) drawDialogue(ctx, this.talk[0], this.typed);
@@ -465,6 +481,7 @@ export class PrimerScreen {
     const p = state.primer;
     let lesson;
     if (state.landed !== 'Primer') lesson = ART[state.landed].banner?.(state.worlds[state.landed]);
+    else if (p.king) lesson = `THE SPARK KING    STRINGS LEFT: ${4 - p.king.cuts}`;
     else if (p.step < 8) lesson = `LESSON ${p.step + 1}/${LESSON.length}: ${LESSON[p.step]}`; // the lesson, at the top
     if (!lesson) return;
     const lw = textWidth(lesson);
@@ -479,6 +496,8 @@ export class PrimerScreen {
     if (state.landed !== 'Primer') {
       const t = WORLDS[state.landed].target(state, state.worlds[state.landed], player);
       if (t) at = [t.x, t.y - 40];
+    } else if (p.king) {
+      if (p.king.s === 'spent' && near(p.king.x, p.king.y, 130)) at = [p.king.x, p.king.y - 160];
     } else if (!p.pipGone && near(p.tutor.x, p.tutor.y + 30, 70)) at = [p.tutor.x, p.tutor.y - 50];
     else if (p.cubeOut && near(P.CUBE.x, P.CUBE.y, 55)) at = [P.CUBE.x, P.CUBE.y - 10];
     else if (p.step === P.CRATE && near(P.CRATE_AT.x, P.CRATE_AT.y + 24, 60)) at = [P.CRATE_AT.x, P.CRATE_AT.y - 40];
@@ -627,11 +646,13 @@ export class PrimerScreen {
     const p = state.primer;
     const goals = [];
     if (state.landed !== 'Primer') goals.push(...WORLDS[state.landed].objectives(state.worlds[state.landed], this.viewer, state.tick));
+    else if (p.king) goals.push(['KEEP OFF THE MARKED GROUND', false], ['WHEN IT SAGS: E CUTS A STRING', false]);
     else {
       if (p.step > 0) goals.push([`LESSONS DONE: ${Math.min(p.step, LESSON.length)}/${LESSON.length}`, true]);
       for (let k = p.step; k < Math.min(LESSON.length, p.step + 3); k++) goals.push([`${k + 1}. ${LESSON[k]}`, false]);
     }
     goals.push(['THEN LIFT OFF FROM THE PILOT SEAT', false]);
+    goals.push(...palRows(state));
     if (Ark.open(state) && state.landed) { // after the end: what is left to finish it for good (no hints for these lines)
       if (Ark.tubes().some(t => t.world === state.landed)) {
         const left = Ark.leftOn(state, state.landed).length;

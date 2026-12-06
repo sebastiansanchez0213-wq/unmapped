@@ -18,6 +18,8 @@ import { ShipGame } from './shipgame.js';
 import { textWidth } from './pixeltext.js';
 import { drawCrewMember } from './outfitart.js';
 import { drawHelper } from './helperart.js';
+import { drawCreature } from './palpics.js';
+import { allOf } from './natives.js';
 import { outfitCommands, drawPicker } from './wardrobe.js';
 import { inRect } from './widgets.js';
 import { target as school } from '../sim/school.js';
@@ -280,8 +282,10 @@ export class DeckScreen {
     } else {
       this.drawSpace(g, deck, cx, cy);
       this.drawShip(g, state, cx, cy, clock);
+      this.drawAboard(g, state, cx, cy);
       this.drawCrew(g, state, me, cx, cy);
     }
+    if (state.landed && player.area === 'deck') this.drawAboard(g, state, cx, cy);
     this.drawFire(g, state, cx, cy, clock, true);
     this.drawBits(g, cx, cy);
     this.drawSpray(g, state, player, cx, cy, clock);
@@ -374,6 +378,20 @@ export class DeckScreen {
     else if (pilots > 0) lines.push(`IN THE PILOT SEAT: ${pilots}`);
     if (state.notice.ticks > 0) lines.push(state.notice.text);
     lines.forEach((line, i) => g.shadowed(line, W - 10 - textWidth(line), 70 + i * 14, 1, rgb(170, 210, 255)));
+  }
+
+  /** The creatures you have won, and your tamed animals, riding along: each drifts about a room of its own. */
+  drawAboard(g, state, cx, cy) {
+    const rooms = D.deckLayout(state.aboard.layout).walled, t = state.tick;
+    const own = [
+      ...(state.pals?.got ?? []).filter(kind => !(kind === 'climb' && state.players[9]?.kind === 'lusk')).map(kind => (x, y, left) => drawCreature(g, kind, x, y, t, { goingLeft: left, trailing: true })),
+      ...(state.pets ?? []).map(([, , from, which]) => (x, y, left) => allOf(from)[which]?.draw(g, x, y, t, left)),
+    ];
+    own.forEach((draw, i) => {
+      const r = rooms[(i * 4 + 1) % rooms.length], u = t * 0.004 + i * 2.1, v = t * 0.0053 + i * 3.7;
+      const x = Math.round(r.x + r.w * (0.5 + 0.32 * Math.sin(u)) - cx), y = Math.round(r.y + r.h * (0.66 + 0.18 * Math.sin(v)) - cy);
+      if (x > -80 && x < W + 80 && y > -60 && y < H + 140) draw(x, y, Math.cos(u) < 0);
+    });
   }
 
   drawCrew(g, state, me, cx, cy) {

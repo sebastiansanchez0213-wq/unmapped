@@ -13,6 +13,7 @@ import { cleanName, cleanChat, displayName } from './names.js';
 import { BOT_ID, tickBot, botHear } from './bot.js';
 import { helperOf } from './helpers.js';
 import { setAutoplay, tickAutoplay } from './autoplay.js';
+import { recallTick } from './sparkking.js';
 import { tickWork } from './work.js';
 import { createAboard, resetSystems, tickShip, breakOut, die, sheltered, BREACH } from './shipsim.js';
 import { BUILT, land, tickLanded, primerCommand } from './primer.js';
@@ -173,6 +174,7 @@ export function step(state, commands = []) {
   const ship = state.ship;
   tickSchool(state);
   storyTick(state);
+  recallTick(state);
 
   if (state.landed) { // standing on a planet: no flight, and the ship's systems rest
     state.moving = false;

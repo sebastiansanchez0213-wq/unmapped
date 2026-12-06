@@ -16,7 +16,10 @@ const MORE = {
   Null: [['GREY GHOST', 'ghost', [190, 190, 200]], ['GREY HOPPER', 'hop', [140, 140, 150]], ['STATIC MOTH', 'fly', [230, 120, 200]]],
   Empyrean: [['DOVE', 'fly', [250, 250, 255]], ['WHITE STAG', 'beast', [240, 232, 214]], ['HALO MOTH', 'fly', [255, 224, 120]], ['LAMB', 'hop', [250, 246, 236]], ['SKY KOI', 'fish', [255, 196, 90]], ['PEARL SNAIL', 'snail', [236, 214, 240]]],
 };
-const NOT_WILD = ['THE PAUSE', 'SOULMAW', 'LEVIATHAN']; // (nobody wants these coming up out of the ground)
+// (nobody wants the first three coming up out of the ground; the rest are drawn by their own worlds, or not at all)
+const NOT_WILD = ['THE PAUSE', 'SOULMAW', 'LEVIATHAN', 'CLOTLING', 'PEST', 'IVORY WORM', 'VESPER', 'SHEETBACK', 'FOLD STALKER', 'LATTICE CRAB', 'SPARK DRIFTER', 'DUNE FOLDER',
+  'GHOST STAG', 'SPIRIT MOUSE', 'GRAVE CROW', 'GHOST MOLE', 'HOOKNECK', 'BELLBACK', 'LAMPLOOKER', 'HALO STRIDER', 'SERAPH JELLY', 'EYE WHEEL', 'CHOIR WORM', 'TOWER SNAIL', 'WINGED KNOT',
+  'GRINNER', 'FIVE LEGS', 'LONG NECK', 'EAR MOTH', 'THE LOOKERS', 'BACKWARDS ONE', 'PALE FEEDERS', 'WRONG STAG'];
 const kinds = new Map();
 /** The living things of one planet, as [name, shape, colour]. */
 export function speciesOf(planet) {

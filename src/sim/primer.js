@@ -6,8 +6,10 @@ import { took, winging, canReach, reached } from './worn.js';
 import { grab, drag, drop, arm, holdTick, heldUp, asBefore } from './longstrings.js';
 import * as D from './deck.js';
 import { has as helperIs } from './helpers.js';
-import { hoverCommand, outside, SPEEDS } from './hover.js';
+import { hoverCommand, outside, SPEEDS, petTick } from './hover.js';
 import { goodTick } from './good.js';
+import { kingUp, tickKing, cut, ARENA } from './sparkking.js';
+import { usePal, tickPal, walkDeep, clickPal } from './pals.js';
 import { WORLDS, BUILT } from './worlds.js';
 import { BAG_LIMIT, TOOL_LIMIT, CARGO_LIMIT, addToBag, itemName } from './bag.js';
 import { TOOL_ITEMS, TOOL_NAME as TIME_TOOL_NAME, TOOL_HOW as TIME_TOOL_HOW } from './tempustime.js';
@@ -152,6 +154,7 @@ export function mayLeave(state) {
 /** Why the ship cannot leave yet, or null. */
 export function liftProblem(state) {
   if (Object.values(state.players).some(p => p.area === 'planet' && !p.bot)) return 'WAIT: CREW ARE STILL OUTSIDE.';
+  if (state.landed === 'Primer' && kingUp(state)) return 'THE SPARK KING WILL NOT LET YOU LEAVE.';
   if (mayLeave(state)) return null;
   return state.landed === 'Primer' ? "FINISH PIP'S LESSONS BEFORE LIFTING OFF." : 'FINISH THE NOTEPAD BEFORE LIFTING OFF.';
 }
@@ -168,6 +171,7 @@ export function liftOff(state) {
 /** Hedge, crate, fences, the gate and the rocket. */
 export function solid(primer, x, y, console) {
   if (x < 160 || y < NORTH || x > MAP_W - 160 || y > SOUTH) return true;
+  if (primer.king && x > ARENA.x0 - 40) return false; // the yard is cleared for the fight: no fences, no gate
   if (!primer.crateBroken && Math.abs(x - CRATE_AT.x) < 30 && y > CRATE_AT.y - 20 && y < CRATE_AT.y + 6) return true;
   if (Math.abs(x - YARD_X0) < 8 && (y < 600 || y > 800)) return true;
   if (Math.abs(x - GATE_X) < 10 && primer.step < DANGER) return true;
@@ -190,7 +194,7 @@ function keepOffShip(state, player, was) {
 function stepOut(state, player, place) {
   const first = !player.beenOut;
   Object.assign(player, {
-    beenOut: true, area: 'planet', x: player.x + place.x, y: player.y + place.y, vx: 0, vy: 0, tumble: 0,
+    beenOut: true, deep: undefined, area: 'planet', x: player.x + place.x, y: player.y + place.y, vx: 0, vy: 0, tumble: 0,
     stamina: 1, winded: false, frozen: 0, zapped: 0, hidNotes: false, bagSeen: false, sprinted: false,
   });
   if (first && state.landed === 'Primer') say(player, 'PRIMER.  WALK: WASD / ARROWS.  E USES THINGS.');
@@ -227,6 +231,10 @@ export function primerCommand(state, player, c) {
   if (c.type === 'use' && !player.reach && player.area === 'planet' && asBefore(state, player, () => primerCommand(state, player, c))) return;
   const p = state.primer;
   const world = WORLDS[state.landed];
+  // the three aliens and the places below them have first say on E; down there, the planet's own keys do nothing
+  if (c.type === 'use' && !c.past && !c.auto && player.area === 'planet' && usePal(state, player)) return;
+  if (c.type === 'palClick') return clickPal(state, player, c);
+  if (player.deep && !['keys', 'drop', 'analyze', 'wear', 'bag'].includes(c.type)) return;
   if (world?.command?.(state, state.worlds[state.landed], player, c)) return;
   if (world && c.type === 'use' && (c.past || !p.drops.some(d => d.on === state.landed && near(player, d, 55)))) { // past: auto play, reaching over what lies there
     world.use(state, state.worlds[state.landed], player);
@@ -326,6 +334,7 @@ export function primerCommand(state, player, c) {
     case 'letgo': drop(state, player, barred); break; // ('drop' is the bag's)
     case 'arm': arm(state, player, c, barred); break;
     case 'use': {
+      if (state.landed === 'Primer' && cut(state, player)) break;
       const drop = p.drops.findIndex(d => d.on === state.landed && near(player, d, 55));
       if (p.step >= PICK && p.cubeOut && near(player, CUBE, 55)) {
         if (addToBag(p, CUBE_ITEM)) {
@@ -353,6 +362,7 @@ function walk(state, player) {
   const p = state.primer;
   const { x: kx, y: ky, shift } = player.keys;
   if (heldUp(state, player)) { player.moving = false; return; } // up on somebody's strings
+  if (player.deep) return walkDeep(state, player);
   if (player.frozen > 0) player.frozen--;
   const free = !!WORLDS[state.landed]?.free?.(state.worlds[state.landed], player); // some fights, and the ray, go any of 8 ways
   const dx = (ky !== 0 && !free) || player.frozen > 0 ? 0 : kx; // else one direction at a time, as in the game
@@ -497,17 +507,25 @@ export function tickLanded(state) {
     if (stopped || p.known.includes(item)) for (const player of Object.values(state.players)) say(player, stopped ?? `Analysis done: ${name}.`);
   }
   goodTick(state, out);
+  petTick(state);
   const world = WORLDS[state.landed];
   if (world) {
     for (const player of out) {
       walk(state, player);
-      if (player.area !== 'planet' || heldUp(state, player)) continue; // that step took you inside, or you hang in the air
+      if (!player.bot) tickPal(state, player);
+      if (player.area !== 'planet' || player.deep || heldUp(state, player)) continue; // that step took you inside, or you hang in the air
       const was = { x: player.x, y: player.y };
       world.walked(state, state.worlds[state.landed], player);
       if (!player.hover?.on) keepOffShip(state, player, was);
     }
-    pulling(state, out, () => world.tick?.(state, state.worlds[state.landed], out.filter(p => p.area === 'planet')));
+    pulling(state, out, () => world.tick?.(state, state.worlds[state.landed], out.filter(p => p.area === 'planet' && !p.deep)));
     holdTick(state);
+    return;
+  }
+  if (p.king) { // school is not in: only the Spark King
+    for (const player of out) walk(state, player);
+    holdTick(state);
+    tickKing(state, out);
     return;
   }
   // Pip slips you another cube if you have lost yours before analysing it

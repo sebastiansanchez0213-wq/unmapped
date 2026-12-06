@@ -142,6 +142,15 @@ const VOICES = {
     const f = hz(m);
     put(mix, at, 0.45, g, p, w, t => sin(f * t + f * 0.025 * (1 - Math.exp(-t * 28)) + 8) * Math.exp(-t * 7) * rise(t, 0.004));
   },
+  grit(mix, at, len, m, g, p, w) { // a bass driven until it snarls: for fights
+    const f = hz(m);
+    let low = 0;
+    put(mix, at, len + 0.05, g, p, w, t => {
+      const saw = ((f * t) % 1) + ((f * 1.011 * t + 0.4) % 1) - 1 + (((f * 0.5 * t) % 1) < 0.5 ? 0.35 : -0.35);
+      low += (Math.max(-0.7, Math.min(0.7, saw * 3)) - low) * (0.08 + 0.3 * Math.exp(-t * 14));
+      return low * rise(t, 0.004) * fall(t, len, 0.04);
+    });
+  },
   sub(mix, at, len, m, g, p, w) {
     const f = hz(m);
     put(mix, at, len + 0.1, g, p, w, t => (sin(f * t) + 0.25 * sin(f * 2 * t) + 0.08 * sin(f * 3 * t)) * rise(t, 0.012) * fall(t, len, 0.08) * (0.7 + 0.3 * Math.exp(-t * 3)));
@@ -160,6 +169,9 @@ const DRUMS = {
   tom: (mix, at, g, p) => put(mix, at, 0.4, g, p, 0.15, t => sin(90 * t + 1.4 * (1 - Math.exp(-t * 18)) + 8) * Math.exp(-t * 8)),
   heart: (mix, at, g) => { for (const [d, s] of [[0, 1], [0.17, 0.7]]) put(mix, at + Math.round(d * RATE), 0.22, g * s, 0, 0.05, t => sin(44 * t + 0.9 * (1 - Math.exp(-t * 20)) + 8) * Math.exp(-t * 16)); },
   drip: (mix, at, g, p) => put(mix, at, 0.2, g, p, 0.7, t => sin(900 * t + 5000 * t * t + 8) * Math.exp(-t * 24)),
+  crash: (mix, at, g, p) => { const h = noise(0.5); let was = 0; put(mix, at, 1.6, g, p, 0.3, t => { const v = h(), out = v - was * 0.6; was = v; return out * 0.7 * Math.exp(-t * 2.6); }); },
+  timpani: (mix, at, g, p) => { const h = noise(0.9); put(mix, at, 0.9, g, p, 0.35, t => (sin(58 * t + 1.1 * (1 - Math.exp(-t * 9)) + 8) + 0.5 * sin(87 * t + 8) * Math.exp(-t * 7) + h() * 0.4 * Math.exp(-t * 60)) * Math.exp(-t * 4.2)); },
+  riser: (mix, at, g, p, seconds) => { const h = noise(0.2); let low = 0; put(mix, at, seconds, g, p, 0.2, t => { const u = t / seconds; low += (h() - low) * (0.02 + 0.6 * u * u); return low * u * u; }); },
   clank: (mix, at, g, p) => put(mix, at, 0.35, g, p, 0.2, t => (sin(523 * t) + sin(877 * t) + sin(1393 * t) + sin(2087 * t)) * Math.exp(-t * 14) * 0.28),
 };
 
@@ -232,9 +244,9 @@ export function voiceOf(name) {
   if (FIGHT.test(name)) {
     const n = base.steps;
     const line = hits => Array.from({ length: n }, (_, i) => (hits(i) ? 'x' : '.')).join('');
-    Object.assign(v, { bpm: Math.max(132, Math.round(base.bpm * 1.35)), lead: 'brass', arp: base.lead, back: 'strings', bass: 'pulse', busy: 0.75, hall: 0.22,
-      scale: base.scale === MAJOR || base.scale === LYDIAN ? HARMONIC : base.scale,
-      drums: { ...base.drums, kick: line(i => i % 4 === 0 || i % 8 === 3), snare: line(i => i % 8 === 4), hat: line(i => i % 2 === 0), tom: line(i => i >= n - 3) } });
+    Object.assign(v, { fight: true, bpm: Math.min(172, Math.max(150, Math.round(base.bpm * 1.45))), lead: 'brass', arp: base.lead, back: 'strings', bass: 'drive', busy: 0.8, hall: 0.24, swing: 0,
+      scale: [MAJOR, LYDIAN, MIXO, ACOUSTIC, PENTA, WHOLE].includes(base.scale) ? HARMONIC : base.scale === DORIAN || base.scale === MINPENTA ? PHRYGIAN : base.scale,
+      drums: { ...base.drums, kick: line(i => i % 4 === 0 || i % 8 === 3 || i % 16 === 14), snare: line(i => i % 8 === 4), hat: line(() => true), tom: line(i => i >= n - 3), timpani: line(i => i === 0) } });
   }
   return v;
 }
@@ -257,7 +269,9 @@ export function compose(name) {
   // chords are built every other step of the scale on these degrees
   const moves = n >= 7 ? [[0, 5, 3, 4], [0, 3, 5, 4], [0, 4, 5, 3], [0, 2, 3, 4], [0, 6, 5, 4], [0, 1, 4, 0], [0, 5, 1, 4]]
     : [[0, 2, 3, 1], [0, 3, 1, 2], [0, 1, 3, 2], [0, 4, 2, 3]];
-  const chordsA = pick(moves), chordsB = pick(moves).map((d, i) => (i === 0 ? (chordsA[2] || 3) : d));
+  // (a fight leans on the step just above home, and on the fifth: it never settles)
+  const grim = n >= 7 ? [[0, 1, 0, 4], [0, 5, 6, 4], [0, 0, 5, 4], [0, 1, 5, 4]] : moves;
+  const chordsA = pick(v.fight ? grim : moves), chordsB = pick(v.fight ? grim : moves).map((d, i) => (i === 0 ? (chordsA[2] || 3) : d));
   const tones = d => [d, d + 2, d + 4];
 
   // a motif: two bars of rhythm and steps, kept and said again
@@ -304,7 +318,25 @@ export function compose(name) {
       // the bass
       const low = d => note(d) - (v.root > 58 ? 24 : 12);
       const bass = (step, len, d, g = 0.2) => VOICES.sub(mix, when(barNo, step), len * six, low(d), g, 0, 0.04);
-      if (!intro || i >= 2) {
+      if (v.fight) { // the engine: a gallop that never stops, stabs against it, and a blow on every fourth bar
+        for (let s = 0; s < v.steps; s++) {
+          if (s % 4 === 1) continue;
+          VOICES.grit(mix, when(barNo, s), six * 0.8, low(chord + (s % 8 === 6 ? n : s === v.steps - 1 ? 1 : 0)), s % 4 === 0 ? 0.15 : 0.1, 0, 0.03);
+        }
+        bass(0, v.steps * 0.5, chord, 0.15);
+        if (!intro || i >= 2) {
+          for (const s of [0, 3, 6, 10]) if (s < v.steps) tones(chord).forEach((d, k) => VOICES.brass(mix, when(barNo, s), six * 1.4, note(d), s ? 0.045 : 0.065, (k - 1) * 0.5, v.hall));
+        }
+        if (i % 4 === 0) {
+          DRUMS.crash(mix, when(barNo, 0), 0.1, -0.3);
+          [0, 4, 7].forEach((d, k) => VOICES.choir(mix, when(barNo, 0), bar * 1.5, note(chord + d), 0.07, (k - 1) * 0.6, 0.5));
+        }
+        if (last) { // winding up for what is next
+          DRUMS.riser(mix, when(barNo, 0), 0.2, 0, bar);
+          for (let s = v.steps / 2; s < v.steps; s++) DRUMS.snare(mix, when(barNo, Math.floor(s)), 0.04 + 0.09 * (s - v.steps / 2) / (v.steps / 2), 0.1);
+        }
+      }
+      if (v.bass !== 'drive' && (!intro || i >= 2)) {
         if (v.bass === 'long') bass(0, v.steps * 0.9, chord, 0.17);
         else if (v.bass === 'oom') for (let s = 0; s < v.steps; s += beat * 2) { bass(s, beat * 0.8, chord); if (s + beat < v.steps) bass(s + beat, beat * 0.7, chord + 4, 0.13); }
         else if (v.bass === 'walk') for (let s = 0, k = 0; s < v.steps; s += beat, k++) bass(s, beat * 0.85, s + beat >= v.steps ? chords[(i + 1) % 4] - 1 : chord + [0, 2, 4, 2, 5][k % 5], 0.17);
@@ -319,13 +351,13 @@ export function compose(name) {
         }
       }
       // percussion: nothing at first, and a fill at the end of a section
-      if (!intro || i >= 2) {
+      if (v.fight || !intro || i >= 2) {
         for (const [drum, line] of Object.entries(v.drums)) {
           for (let s = 0; s < v.steps; s++) {
             const hit = line[s % line.length];
             if (hit === '.' || hit === undefined) continue;
-            if (section === 'a' && i < 4 && !['kick', 'heart', 'tick', 'tock', 'drip', 'wood'].includes(drum)) continue;
-            const g = { kick: 0.3, snare: 0.13, hat: 0.05, shaker: 0.05, wood: 0.1, tick: 0.075, tock: 0.065, tom: 0.17, heart: 0.34, drip: 0.06, clank: 0.07 }[drum];
+            if (!v.fight && section === 'a' && i < 4 && !['kick', 'heart', 'tick', 'tock', 'drip', 'wood'].includes(drum)) continue;
+            const g = { kick: 0.3, snare: 0.13, hat: 0.05, shaker: 0.05, wood: 0.1, tick: 0.075, tock: 0.065, tom: 0.17, heart: 0.34, drip: 0.06, clank: 0.07, timpani: 0.26 }[drum];
             DRUMS[drum](mix, when(barNo, s), g * (hit === 'o' ? 0.55 : 1), { hat: 0.35, shaker: -0.4, wood: 0.25, tick: -0.25, tock: 0.25, drip: pick([-0.7, 0.7]), clank: -0.5 }[drum] ?? 0);
           }
         }
@@ -337,7 +369,8 @@ export function compose(name) {
       const phrases = section === 'b' ? [B, B2, B, null] : [A, answer, A, null];
       phrases.forEach((phrase, p) => {
         const k = p * 2, barNo = at + k;
-        if (phrase) sing(barNo, phrase, chords, k, v.lead, 0.17, -0.08, section === 'b' ? 2 : 0);
+        if (v.fight && phrase) sing(barNo, phrase, chords, k, 'strings', 0.07, 0.3, n + (section === 'b' ? 2 : 0)); // the tune again, an octave up
+        if (phrase) sing(barNo, phrase, chords, k, v.lead, v.fight ? 0.22 : 0.17, -0.08, section === 'b' ? 2 : 0);
         else { // home: the first half of the motif, then a long note on the root
           const half = (section === 'b' ? B : A).filter(x => x.at < v.steps);
           sing(barNo, half, chords, k, v.lead, 0.17, -0.08);
@@ -354,7 +387,7 @@ export function compose(name) {
 
   hall(mix, six);
   for (const side of [mix.l, mix.r]) for (let i = 0; i < tail; i++) side[i] += side[length + i]; // the end rings into the beginning
-  return level(mix.l.subarray(0, length), mix.r.subarray(0, length));
+  return level(mix.l.subarray(0, length), mix.r.subarray(0, length), v.fight ? 0.19 : 0.14);
 }
 
 /** A room round it all: four combs and an echo that answers from side to side. */
@@ -379,11 +412,11 @@ function hall(mix, six) {
   }
 }
 
-/** The same loudness for every piece, and nothing over the top. */
-function level(left, right) {
+/** The same loudness for every piece (a fight's a notch up), and nothing over the top. */
+function level(left, right, loud) {
   let sum = 0;
   for (let i = 0; i < left.length; i++) sum += left[i] * left[i] + right[i] * right[i];
-  const gain = 0.14 / Math.sqrt(sum / (left.length * 2) || 1);
+  const gain = loud / Math.sqrt(sum / (left.length * 2) || 1);
   for (const side of [left, right]) {
     for (let i = 0; i < side.length; i++) {
       const v = side[i] * gain;

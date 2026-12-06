@@ -18,6 +18,7 @@ import { waypoint, drift } from './bot.js';
 import { makeHands } from './play/hands.js';
 import { helperOf } from './helpers.js';
 import { PLAYS } from './play/index.js';
+import { kingUp } from './sparkking.js';
 
 export const AUTO_NAME = ['OFF', 'CHILL', 'STEADY', 'FAST', 'TURBO'];
 export const MODES = ['OFF', 'ASSISTANT', 'COWORKER', 'HEAVY LIFTING', 'SPECTATOR'];
@@ -69,6 +70,7 @@ export function setAutoplay(state, level) {
   }
   if (state.school) return say(state, 'NOT DURING FLIGHT SCHOOL.');
   if (!left(state).length) return say(state, 'THE WHOLE GAME IS ALREADY COMPLETE.');
+  if (kingUp(state)) return say(state, 'THE SPARK KING IS YOURS TO FIGHT.');
   state.auto = { level, planet: null };
   state.target = null;
   say(state, `AUTO PLAY: ${AUTO_NAME[level]}. ${left(state).length} PLANETS TO GO. SAY STOP TO TAKE OVER.`);

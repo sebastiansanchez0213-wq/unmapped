@@ -13,6 +13,8 @@ import { PLANETS, planetPos } from './starchart.js';
 import { tell, goAboard } from './crew.js';
 import { FIGHTS, jump } from './bossjump.js';
 import { tubes } from './ark.js';
+import { PALS, KINDS, award } from './pals.js';
+import { HELPERS, tamedBy } from './helpers.js';
 import { everythingNow } from './story.js';
 import { HEAVEN } from './empyrean.js';
 
@@ -76,7 +78,7 @@ function boss(state, player, id, at) {
   const fight = FIGHTS.find(f => f.id === id);
   if (!fight) return;
   visit(state, fight.planet);
-  const ws = state.worlds[fight.planet];
+  const ws = fight.planet === 'Primer' ? state.primer : state.worlds[fight.planet];
   const out = Object.values(state.players).filter(p => p.area === 'planet');
   if (!ws || !out.includes(player)) return say(player, 'COULD NOT GET THERE');
   for (const p of out) p.talk = null;
@@ -91,7 +93,7 @@ function everything(state, player) {
   say(player, 'EVERYTHING, ALL AT ONCE');
 }
 
-/** The title screen's AUTO TP button: straight up to heaven's gates, with the Puppet Master already beaten. */
+/** Hovermode's AUTO TP button: straight up to heaven's gates, with the Puppet Master already beaten. */
 function heaven(state, player) {
   visit(state, 'Empyrean');
   const ws = state.worlds.Empyrean;
@@ -126,10 +128,62 @@ function settle(state, player) {
 export const outside = (landed, x, y) => x < 20 || y < 20 || x > (WORLDS[landed]?.mapW ?? MAP_W) - 20 || y > (WORLDS[landed]?.mapH ?? MAP_H) - 20;
 
 /** Hovermode's commands. True if this was one. */
+const MOST_SPAWNED = 100, MOST_PETS = 20;
+// animals in the menu that are one of the aliens who come with you
+const ALIEN = { LUSK: 'lusk', LACUNARI: 'lacunari', HUSHED: 'hushed', CLOTLING: 'corona' };
+
+/** Spawned already tamed: a creature you can win is simply won, an alien comes with you, any other follows you. */
+function spawnTamed(state, player, c, n) {
+  const kind = KINDS.find(k => PALS[k].name === (c.name === 'VEYL' ? 'VEYL FLOATER' : c.name));
+  if (kind) {
+    award(state, kind);
+    return say(player, `THE ${PALS[kind].name} IS YOURS. IT CAN ${PALS[kind].can}`);
+  }
+  if (ALIEN[c.name]) {
+    const id = ALIEN[c.name];
+    state.tamed = [...new Set([...tamedBy(state), id])];
+    state.companion = id;
+    state.justTamed = id; // (the page asks who comes along, as when you tame one)
+    return say(player, ` IS TAMED`);
+  }
+  const pets = (state.pets ??= []);
+  for (let k = 0; k < n; k++) pets.push([Math.round(player.x + c.dx), Math.round(player.y + c.dy), c.from, Math.trunc(c.i), state.tick + k * 3, player.id]);
+  if (pets.length > MOST_PETS) pets.splice(0, pets.length - MOST_PETS);
+  say(player, `SPAWNED ${n}, TAMED`);
+}
+
+/** Once a tick: your tamed animals keep up with you, each in its own place round you. */
+export function petTick(state) {
+  state.pets?.forEach((pet, k) => {
+    const owner = state.players[pet[5]];
+    if (!owner || owner.area !== 'planet' || owner.deep) return;
+    const a = k * 2.4, r = 90 + 18 * Math.sqrt(k) * 3;
+    const tx = owner.x + Math.cos(a) * r, ty = owner.y + Math.sin(a) * r * 0.6, d = Math.hypot(tx - pet[0], ty - pet[1]);
+    if (d > 600) { pet[0] = Math.round(tx); pet[1] = Math.round(ty); return; } // (you have gone somewhere else)
+    if (d < 24) return;
+    const step = Math.min(d, 2 + d / 40);
+    pet[0] = Math.round((pet[0] + (tx - pet[0]) / d * step) * 10) / 10;
+    pet[1] = Math.round((pet[1] + (ty - pet[1]) / d * step) * 10) / 10;
+  });
+}
+
+/** The animal menu: `n` of one planet's animal (its place in that planet's list, natives.js), where you clicked. */
+function spawn(state, player, c) {
+  if (!state.landed || player.area !== 'planet' || !PLANETS.includes(c.from) || ![c.i, c.n, c.dx, c.dy].every(Number.isFinite)) return;
+  const n = Math.max(1, Math.min(20, Math.trunc(c.n)));
+  if (c.tamed) return spawnTamed(state, player, c, n);
+  const list = ((state.spawned ??= {})[state.landed] ??= []);
+  for (let k = 0; k < n; k++) { // the first just there, the rest round it
+    const a = k * 2.4, r = 26 * Math.sqrt(k);
+    list.push([Math.round(player.x + c.dx + Math.cos(a) * r), Math.round(player.y + c.dy + Math.sin(a) * r), c.from, Math.trunc(c.i), state.tick + k * 3]);
+  }
+  if (list.length > MOST_SPAWNED) list.splice(0, list.length - MOST_SPAWNED);
+  say(player, `SPAWNED ${n}`);
+}
+
 export function hoverCommand(state, player, c) {
   if (typeof c.type !== 'string' || !c.type.startsWith('hover')) return false;
   if (state.school) return true;
-  if (c.type === 'hoverHeaven') { heaven(state, player); return true; } // (the title's button, no hovermode needed)
   const hover = (player.hover ??= { on: false, zoom: NORMAL_ZOOM, size: NORMAL_SIZE, speed: NORMAL_SPEED });
   hover.zoom ??= NORMAL_ZOOM; // (saved before there was zoom)
   if (c.type === 'hover') {
@@ -142,6 +196,7 @@ export function hoverCommand(state, player, c) {
     return true;
   }
   if (!hover.on) return true;
+  if (c.type === 'hoverHeaven') { heaven(state, player); return true; }
   const step = (value, d, list) => Math.max(0, Math.min(list.length - 1, value + Math.sign(d)));
   if (c.type === 'hoverZoom') hover.zoom = step(hover.zoom, c.d, ZOOMS);
   else if (c.type === 'hoverSize') hover.size = step(hover.size, c.d, SIZES);
@@ -149,6 +204,8 @@ export function hoverCommand(state, player, c) {
   else if (c.type === 'hoverReset') Object.assign(hover, { zoom: NORMAL_ZOOM, size: NORMAL_SIZE, speed: NORMAL_SPEED });
   else if (c.type === 'hoverGive') give(state, player, c.item);
   else if (c.type === 'hoverVisit') visit(state, c.planet);
+  else if (c.type === 'hoverSpawn') spawn(state, player, c);
+  else if (c.type === 'hoverSpawnClear') { delete state.spawned?.[state.landed]; delete state.good?.life?.[state.landed]; delete state.pets; say(player, 'ALL ANIMALS REMOVED'); }
   else if (c.type === 'hoverBoss') boss(state, player, c.boss ?? 'puppet', c.at);
   else if (c.type === 'hoverEverything') everything(state, player);
   else if (c.type === 'hoverComplete' && PLANETS.includes(c.planet) && !state.progress.done.includes(c.planet)) {

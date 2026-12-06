@@ -1,5 +1,6 @@
 // Hovermode's screen (Hover.java): O switches it on and off anywhere in a game. While it is on, 1, 2 and 3 pick ZOOM,
-// SIZE or SPEED, + and - change it, 0 resets; click yourself for things to give yourself; P lists the planets (easiest
+// SIZE or SPEED, + and - change it, 0 resets; click yourself for the animals to spawn and the things to give yourself:
+// click an animal, + and - say how many, then click the ground where they go. P lists the planets (easiest
 // first, one long bar each in its own colours, scrolled by the wheel, the arrows or the bar at the side). A bar visits
 // its planet, marks it complete, and has START and END for each boss that lives there; the skip to the Everything
 // ending (V) is at the top.
@@ -13,10 +14,12 @@ import { G, rgb } from './g.js';
 import { textWidth } from './pixeltext.js';
 import { picture } from './inventory.js';
 import { inRect } from './widgets.js';
+import { allOf } from './natives.js';
 import { sfx } from './audio.js';
 
 const BOXES = [-1, 0, 1].map(k => ({ x: W / 2 - 66 + k * 138, y: 28, w: 132, h: 22 })); // zoom, size, speed
 const CLOSE = { x: W - 40, y: 12, w: 28, h: 26 };
+const TP = { x: W - 200, y: 28, w: 156, h: 22 }; // AUTO TP: straight to heaven's gates
 const COLS = 17, CELL = 52;
 const cell = i => ({ x: 38 + (i % COLS) * CELL, y: 62 + Math.floor(i / COLS) * CELL, w: CELL - 4, h: CELL - 4 });
 // the planet list: one bar under another, seen through LIST
@@ -40,15 +43,38 @@ const PIPS = [[110, 220, 110], [180, 220, 90], [240, 214, 80], [250, 158, 70], [
 const easiestFirst = () => [...PLANETS].sort((a, b) => level(a) - level(b));
 const YOU = { x: W / 2 - 30, y: H / 2 - 30, w: 60, h: 60 }; // outside, the view is centred on you
 
+// the two tabs of the menu you get by clicking yourself, and the animals' grid
+const TAB_A = { x: 38, y: 18, w: 104, h: 24 }, TAB_I = { x: 148, y: 18, w: 104, h: 24 };
+const NONE = { x: 700, y: 18, w: 196, h: 24 }; // remove all animals
+const TAME = { x: 470, y: 18, w: 214, h: 24 }; // spawn them wild, or already tamed
+const HERD = { x: 26, y: 52, w: 908, h: H - 96 }, ACROSS = 7, WIDE = 128, TALL = 92;
+let every = null;
+/** Every animal of every world, each once. */
+function herd() {
+  if (!every) {
+    const named = new Map();
+    for (const planet of PLANETS) allOf(planet).forEach((a, i) => { if (!named.has(a.name)) named.set(a.name, { from: planet, i, name: a.name }); });
+    every = [...named.values()];
+  }
+  return every;
+}
+const pen = (k, scroll) => ({ x: HERD.x + 6 + (k % ACROSS) * WIDE, y: HERD.y + 4 + Math.floor(k / ACROSS) * TALL - scroll, w: WIDE - 6, h: TALL - 6 });
+const lowest = () => Math.max(0, Math.ceil(herd().length / ACROSS) * TALL + 8 - HERD.h);
+
 export class HoverPanel {
   constructor() {
-    this.menu = null; // 'items' | 'planets'
+    this.menu = null; // 'animals' | 'items' | 'planets'
+    this.placing = null; // an animal picked, waiting for a click on the ground: { from, i, name, n }
+    this.tamed = false; // spawn it already tamed
+    this.down = 0; // how far down the animals
     this.pick = 0; // 0: zoom, 1: size, 2: speed
     this.row = 0; // the chosen planet bar (easiest first)
     this.scroll = 0; // how far down the list, in pixels
     this.mouse = { x: 0, y: 0 };
     globalThis.window?.addEventListener('wheel', e => {
-      if (this.menu === 'planets') this.slide(this.scroll + e.deltaY * (e.deltaMode === 1 ? 30 : 1));
+      const d = e.deltaY * (e.deltaMode === 1 ? 30 : 1);
+      if (this.menu === 'planets') this.slide(this.scroll + d);
+      if (this.menu === 'animals') this.down = Math.round(Math.max(0, Math.min(lowest(), this.down + d)));
     }, { passive: true });
   }
 
@@ -71,17 +97,30 @@ export class HoverPanel {
       this.menu = null;
       sfx('glint', 90);
     }
-    if (!player.hover?.on) { this.menu = null; return none; }
+    if (!player.hover?.on) { this.menu = null; this.placing = null; return none; }
     const { pressed, clicks } = input;
     const hit = r => clicks.some(c => inRect(c, r));
 
     if (pressed.has('p')) {
       this.menu = this.menu === 'planets' ? null : 'planets';
+      this.placing = null;
       if (this.menu) this.show();
     }
     if (this.menu) {
       if (pressed.has('x') || pressed.has('escape') || hit(CLOSE)) this.menu = null;
-      else if (this.menu === 'items') {
+      else if (this.menu === 'animals') {
+        const step = (pressed.has('arrowdown') || pressed.has('s') ? TALL : 0) - (pressed.has('arrowup') || pressed.has('w') ? TALL : 0);
+        this.down = Math.max(0, Math.min(lowest(), this.down + step));
+        if (hit(TAB_I)) this.menu = 'items';
+        else if (hit(TAME) || pressed.has('f')) { this.tamed = !this.tamed; sfx('select', 60); }
+        else if (hit(NONE)) { commands.push({ type: 'hoverSpawnClear' }); this.menu = null; sfx('pop', 60); }
+        else {
+          const seen = clicks.filter(c => inRect(c, HERD));
+          const k = herd().findIndex((a, i) => seen.some(c => inRect(c, pen(i, this.down))));
+          if (k >= 0) { this.placing = { ...herd()[k], n: 1 }; this.menu = null; sfx('select', 60); }
+        }
+      } else if (this.menu === 'items') {
+        if (hit(TAB_A)) this.menu = 'animals';
         GIVE.forEach((item, i) => { if (hit(cell(i))) { commands.push({ type: 'hoverGive', item }); sfx('select', 60); } });
       } else {
         const order = easiestFirst(), n = order.length, was = this.row;
@@ -120,18 +159,35 @@ export class HoverPanel {
       return { input: { held: new Set(), pressed: new Set(), clicks: [], downs: [], mouse: { x: 0, y: 0, down: false, inside: false } }, commands };
     }
 
+    if (this.placing) { // + and - say how many; the next click on the ground puts them there
+      const p = this.placing, d = pressed.has('=') || pressed.has('+') ? 1 : pressed.has('-') ? -1 : 0;
+      p.n = Math.max(1, Math.min(20, p.n + d));
+      if (pressed.has('f')) this.tamed = !this.tamed;
+      const at = clicks.find(c => !BOXES.some(box => inRect(c, box)) && !inRect(c, TP));
+      if (pressed.has('x') || pressed.has('escape')) this.placing = null;
+      else if (at) {
+        const zoom = ZOOMS[player.hover.zoom ?? 5]; // (the view is centred on you)
+        commands.push({ type: 'hoverSpawn', from: p.from, i: p.i, n: p.n, name: p.name, tamed: this.tamed, dx: (at.x - W / 2) / zoom, dy: (at.y - H / 2) / zoom });
+        this.placing = null;
+        sfx('open', 70);
+      }
+      const mine = new Set(['x', 'escape', '+', '-', '=', 'f']);
+      return { input: { ...input, held: new Set([...input.held].filter(k => !mine.has(k))), pressed: new Set([...pressed].filter(k => !mine.has(k))), clicks: [], downs: [] }, commands };
+    }
+
     if (pressed.has('1')) this.pick = 0;
     if (pressed.has('2')) this.pick = 1;
     if (pressed.has('3')) this.pick = 2;
     BOXES.forEach((box, i) => { if (hit(box)) this.pick = i; });
+    if (hit(TP)) { commands.push({ type: 'hoverHeaven' }); sfx('open', 70); }
     const d = pressed.has('=') || pressed.has('+') ? 1 : pressed.has('-') ? -1 : 0;
     if (d) commands.push({ type: ['hoverZoom', 'hoverSize', 'hoverSpeed'][this.pick], d });
     if (pressed.has('0')) commands.push({ type: 'hoverReset' });
     if (pressed.has('n')) { commands.push({ type: 'hoverBoss' }); sfx('open', 70); }
-    if (player.area === 'planet' && !player.choice && hit(YOU)) this.menu = 'items';
+    if (player.area === 'planet' && !player.choice && hit(YOU)) this.menu = 'animals';
 
     const mine = new Set(['o', 'p', 'n', '0', '1', '2', '3', '+', '-', '=']);
-    const keep = c => !BOXES.some(box => inRect(c, box)) && !(player.area === 'planet' && inRect(c, YOU));
+    const keep = c => ![...BOXES, TP].some(box => inRect(c, box)) && !(player.area === 'planet' && inRect(c, YOU));
     return {
       input: {
         held: new Set([...input.held].filter(k => !mine.has(k))),
@@ -156,18 +212,55 @@ export class HoverPanel {
     if (!this.menu) {
       const names = [`ZOOM ${ZOOMS[player.hover.zoom ?? 5]}X`, `SIZE ${SIZES[player.hover.size]}X`, `SPEED ${SPEEDS[player.hover.speed]}X`];
       BOXES.forEach((box, i) => button(box, names[i], i === this.pick ? [96, 72, 30] : [30, 24, 28], i === this.pick ? gold : grey, 2));
-      const hint = 'HOVERMODE   1/2/3 PICK  +/- CHANGE  0 RESET   CLICK YOURSELF: ITEMS   P: PLANETS + BOSSES   N: ENDING  O: OFF';
+      button(TP, 'AUTO TP: HEAVEN', inRect(this.mouse, TP) ? [150, 116, 36] : [96, 72, 30], gold);
+      const hint = 'HOVERMODE   1/2/3 PICK  +/- CHANGE  0 RESET   CLICK YOURSELF: ANIMALS + ITEMS   P: PLANETS + BOSSES   N: ENDING  O: OFF';
       const w = textWidth(hint) + 12;
       g.color(10, 8, 14, 200); g.fill(W / 2 - w / 2, 54, w, 14);
       g.text(hint, W / 2 - w / 2 + 6, 58, 1, gold);
+      if (this.placing) {
+        const text = `CLICK THE GROUND: ${this.placing.n} X ${this.placing.name}${this.tamed ? ', TAMED' : ''}`;
+        const keys = 'F: TAMED OR WILD    + - HOW MANY    X CANCEL', wide = Math.max(textWidth(text, 2), textWidth(keys)) + 16;
+        g.color(10, 8, 14, 220); g.fill(W / 2 - wide / 2, 74, wide, 38);
+        g.text(text, W / 2 - textWidth(text, 2) / 2, 79, 2, this.tamed ? rgb(140, 255, 170) : '#fff');
+        g.text(keys, W / 2 - textWidth(keys) / 2, 99, 1, gold);
+      }
       return;
     }
 
     g.color(12, 10, 18, 240); g.fill(10, 8, W - 20, H - 16);
     g.color(255, 214, 90); g.fill(10, 8, W - 20, 2);
     button(CLOSE, 'X', [120, 50, 44]);
+    if (this.menu !== 'planets') {
+      button(TAB_A, 'ANIMALS', this.menu === 'animals' ? [120, 96, 50] : [60, 52, 64], gold, 2);
+      button(TAB_I, 'ITEMS', this.menu === 'items' ? [120, 96, 50] : [60, 52, 64], gold, 2);
+    }
+    if (this.menu === 'animals') {
+      g.text('CLICK ONE, THEN THE GROUND', 270, 26, 1, gold);
+      button(TAME, this.tamed ? 'F: SPAWN TAMED' : 'F: SPAWN WILD', this.tamed ? [50, 120, 70] : [60, 52, 64], '#fff', 2);
+      button(NONE, 'REMOVE ALL ANIMALS', [120, 50, 44]);
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(HERD.x, HERD.y, HERD.w, HERD.h);
+      ctx.clip();
+      herd().forEach((a, k) => {
+        const r = pen(k, this.down);
+        if (r.y + r.h < HERD.y || r.y > HERD.y + HERD.h) return;
+        const on = inRect(this.mouse, r) && inRect(this.mouse, HERD);
+        g.color(...(on ? [84, 66, 34] : [36, 32, 42])); g.fill(r.x, r.y, r.w, r.h);
+        ctx.save();
+        ctx.translate(r.x + r.w / 2, r.y + r.h - 16);
+        ctx.scale(0.7, 0.7);
+        allOf(a.from)[a.i].draw(g, 0, 0, state.tick, false);
+        ctx.restore();
+        g.text(a.name, r.x + Math.round((r.w - textWidth(a.name)) / 2), r.y + r.h - 11, 1, on ? gold : '#fff');
+      });
+      ctx.restore();
+      const more = 'WHEEL OR UP / DOWN FOR MORE';
+      g.text(more, W / 2 - textWidth(more) / 2, H - 28, 1, grey);
+      return;
+    }
     if (this.menu === 'items') {
-      g.text('CLICK A THING TO GIVE IT TO YOURSELF', 38, 22, 2, gold);
+      g.text('CLICK A THING TO GIVE IT TO YOURSELF', 270, 26, 1, gold);
       let over = null;
       GIVE.forEach((item, i) => {
         const r = cell(i), on = inRect(this.mouse, r);

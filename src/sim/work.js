@@ -30,7 +30,7 @@ function wanted(state, bot) {
 /** Out on the ground, beside you. */
 function setOut(state, bot, me) {
   const ws = state.worlds[state.landed], place = shipPlace(state);
-  const at = me.area === 'planet' ? { x: me.x, y: me.y } : { x: place.doorX, y: place.ground + (place.up ? -40 : 40) };
+  const at = me.area === 'planet' && !me.deep ? { x: me.x, y: me.y } : { x: place.doorX, y: place.ground + (place.up ? -40 : 40) };
   Object.assign(bot, {
     area: 'planet', ...at, vx: 0, vy: 0, tumble: 0, stamina: 1, winded: false, frozen: 0, zapped: 0, face: 'down', working: true,
     keys: { x: 0, y: 0, e: false, shift: false },
@@ -38,7 +38,7 @@ function setOut(state, bot, me) {
   if (!bot.arrived) {
     bot.arrived = true;
     WORLDS[state.landed].arrive(state, ws, bot);
-    if (me.area === 'planet') Object.assign(bot, at);
+    if (me.area === 'planet' && !me.deep) Object.assign(bot, at);
   }
 }
 

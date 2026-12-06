@@ -10,7 +10,6 @@ import { DeckScreen } from './client/deckscreen.js';
 import { PrimerScreen } from './client/primerscreen.js';
 import { WaitingRoom } from './client/waitingroom.js';
 import { TitleScreen } from './client/titlescreen.js';
-import { hoverCommand } from './sim/hover.js';
 import { Cinema } from './client/cinema.js';
 import { DeathScreen } from './client/deathscreen.js';
 import { doom, URGENT } from './sim/shipsim.js';
@@ -25,6 +24,7 @@ import { skipTutorial } from './sim/primer.js';
 import { setMode, COWORKER, AUTO_SPEED } from './sim/autoplay.js';
 import { LobbyPanel } from './client/lobbypanel.js';
 import { HoverPanel } from './client/hoverpanel.js';
+import { drawRecall } from './client/sparkart.js';
 import { HOST_ID } from './sim/space.js';
 import { ChatBox } from './client/chatbox.js';
 import { drawText, textWidth } from './client/pixeltext.js';
@@ -168,9 +168,8 @@ async function start() {
   }
   let saved = 0; // how long AUTOSAVED stays up
   const title = new TitleScreen(sky, {
-    play: toHeaven => { // this page's own game: a new one, unless you have loaded a save
+    play: () => { // this page's own game: a new one, unless you have loaded a save
       session = solo;
-      if (toHeaven) hoverCommand(solo.state, solo.state.players[solo.me], { type: 'hoverHeaven' }); // the title's AUTO TP
       guide.reset();
       atTitle = false;
       showing = '';
@@ -439,7 +438,7 @@ async function start() {
     const down = session.state?.landed; // one place once down: no change at the hatch
     const place = () => session.state.dead ? 'hollowhall' : fanfare(down) ? 'victory'
       : showing === 'planet' && screens.planet.ark.up ? 'ambient_ionosphere' // looking through the Ark
-        : !down ? aloft(session.state) : WORLDS[down]?.music(session.state.worlds[down], session.state.players[session.me]) ?? 'primer';
+        : !down ? aloft(session.state) : down === 'Primer' && session.state.primer?.king ? 'primer_boss' : WORLDS[down]?.music(session.state.worlds[down], session.state.players[session.me]) ?? 'primer';
     const tune = () => (session.state.dead ? null : cinema.song) ?? place();
     if (session.state) music(tune());
     bossVoices(session.state, session.me);
@@ -451,6 +450,7 @@ async function start() {
         if (tabsFor(session.state)) side.draw(ctx);
         if (session.me === HOST_ID) hover.draw(ctx, session.state, session.me);
         cinema.draw(ctx);
+        drawRecall(ctx, session.state);
       }
       soundHint();
       songCard(ctx, tune(), session.state.landed);

@@ -13,21 +13,27 @@ const say = (player, text) => { player.notice = text; player.noticeId++; };
 const tell = (player, ...lines) => { player.talk = { n: (player.talk?.n ?? 0) + 1, lines }; };
 const near = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
-/** Dry ground with the blood close by, as near the rocket as can be found. */
+/** Well away from the landed ship (which is long, and lies above or below its pad): the fight never starts beside it. */
+export const clearOfShip = ([x, y]) => Math.abs(x - L.PAD.x) > 7600 || Math.abs(y - L.PAD.y) > 4200;
+
+/** Dry ground with the blood close by, as near as can be found while well clear of the rocket. */
 export function stakeOf(ws) {
-  if (ws.stake || !ws.home) return ws.stake;
+  // (a voyage saved with its stake beside the ship gets a new one, though never in the middle of the fight)
+  if (ws.stake && (ws.king || clearOfShip(ws.stake)) || !ws.home) return ws.stake;
   const round = Array.from({ length: 24 }, (_, k) => [Math.cos(k * Math.PI / 12), Math.sin(k * Math.PI / 12)]);
-  for (let r = 300; r <= 4000; r += 60) {
-    for (const [cx, cy] of round) {
+  const shore = Array.from({ length: 48 }, (_, k) => [Math.cos(k * Math.PI / 24), Math.sin(k * Math.PI / 24)]);
+  let dry = null; // far enough off, if no shore is
+  for (let r = 2400; r <= 24000; r += 120) {
+    for (const [cx, cy] of shore) {
       const x = Math.round(ws.home.x + cx * r), y = Math.round(ws.home.y + cy * r);
-      if (x < 400 || y < 400 || x > L.MW - 400 || y > L.MH - 400 || L.isSea(x, y)) continue;
+      if (x < 400 || y < 400 || x > L.MW - 400 || y > L.MH - 400 || !clearOfShip([x, y]) || L.isSea(x, y)) continue;
       if (round.some(([i, j]) => L.isSea(x + i * 60, y + j * 60) || L.isSea(x + i * 30, y + j * 30))) continue;
+      dry ??= [x, y];
       if (round.some(([i, j]) => L.isSea(x + i * 200, y + j * 200))) return (ws.stake = [x, y]);
     }
   }
-  return (ws.stake = [Math.round(ws.home.x + 300), Math.round(ws.home.y)]);
+  return (ws.stake = dry ?? [Math.round(L.PAD.x), Math.round(L.PAD.y + 4400)]);
 }
-
 export const atStake = (ws, player) => !ws.king && ws.stake && Math.hypot(player.x - ws.stake[0], player.y - ws.stake[1]) <= 80;
 
 export function summon(ws, player, out) {

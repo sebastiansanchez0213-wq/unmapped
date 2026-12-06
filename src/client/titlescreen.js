@@ -24,7 +24,6 @@ const button = i => {
 const inside = (x, y, [bx, by, bw, bh]) => x >= bx && x < bx + bw && y >= by && y < by + bh;
 const letterX = i => W / 2 - NAME.length * 46 / 2 + i * 46;
 
-const HEAVEN = [W - 172, 66, 160, 30]; // AUTO TP, top right under the MULTIPLAYER button: play, straight to heaven
 
 // the board and its controls
 const BOARD = [150, 50, 660, 540];
@@ -49,7 +48,7 @@ const pretty = date => {
 };
 
 export class TitleScreen {
-  /** `actions` has tutorial(), play(toHeaven), settings(), avatar(then) and chosen(). */
+  /** `actions` has tutorial(), play(), settings(), avatar(then) and chosen(). */
   constructor(sky, actions) {
     this.sky = sky;
     this.actions = actions;
@@ -109,7 +108,7 @@ export class TitleScreen {
     for (const p of this.bits) { p[0] += p[2]; p[1] += p[3]; p[4]--; }
     this.bits = this.bits.filter(p => p[4] > 0);
     if (this.fade) {
-      if (++this.fade >= 30) this.actions.play(this.toHeaven);
+      if (++this.fade >= 30) this.actions.play();
       return;
     }
     if (this.board) {
@@ -141,8 +140,7 @@ export class TitleScreen {
     for (const { x, y } of input.clicks) {
       const which = BUTTON.findIndex((_, i) => inside(x, y, button(i)));
       const name = BUTTON[which];
-      if (inside(x, y, HEAVEN)) this.start(true);
-      else if (name === 'PLAY') this.start();
+      if (name === 'PLAY') this.start();
       else if (name === 'SETTINGS') this.actions.settings();
       else if (name === 'TUTORIAL') { this.actions.tutorial(); sfx('select'); }
       else if (planet >= 0) {
@@ -166,10 +164,9 @@ export class TitleScreen {
     sfx('open');
   }
 
-  start(toHeaven = false) {
+  start() {
     if (this.fade) return;
-    if (!this.actions.chosen()) return this.actions.avatar(() => this.start(toHeaven)); // first time: who are you?
-    this.toHeaven = toHeaven;
+    if (!this.actions.chosen()) return this.actions.avatar(() => this.start()); // first time: who are you?
     this.fade = 1;
     sfx('launch', 70);
   }
@@ -220,7 +217,6 @@ export class TitleScreen {
     }
     this.honours(ctx);
     BUTTON.forEach((text, i) => pixelButton(ctx, button(i), text, { tone: TONE[i], over: !this.board && inside(this.x, this.y, button(i)), scale: 3 }));
-    pixelButton(ctx, HEAVEN, 'AUTO TP: HEAVEN', { tone: 'gold', over: !this.board && inside(this.x, this.y, HEAVEN), scale: 1 });
     const foot = 'POINT AT THE PLANETS.  CLICK THE SKY.';
     drawText(ctx, foot, W / 2 - Math.trunc(textWidth(foot, 1) / 2), H - 12, 1, 'rgb(160,175,220)');
     if (this.board) this.drawBoard(ctx);
