@@ -290,7 +290,7 @@ export class TitleScreen {
       lines.forEach((line, j) => drawText(ctx, line, x + 30, top + 25 + j * 11, 1, 'rgb(200,210,240)'));
       top += tall;
     }
-    const count = `VERSION ${VERSION}.  ${list.length} UPDATES.`;
+    const count = `VERSION ${VERSION}.  ${list.length} UPDATE${list.length === 1 ? '' : 'S'}.`;
     drawText(ctx, count, x + w - 20 - textWidth(count, 1), y + h - 17, 1, 'rgb(160,175,220)');
   }
 }
