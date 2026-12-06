@@ -34,9 +34,6 @@ import { standingEmpyrean, hudBiome } from './empyreanwild.js';
 import { endWash } from './doodletint.js';
 import { paintDoodlum, shadeDoodlum, bannerDoodlum, inputDoodlum, hudDoodlum } from './doodleart.js';
 
-import { FRONTIER } from '../sim/frontier/specs.js';
-import { paintFrontier, bannerFrontier } from './frontierart.js';
-
 /** A planet's own ground, then its rocks and animals. */
 const wild = (name, paint) => (g, ws, cx, cy, clock, viewer) => {
   paint(g, ws, cx, cy, clock, viewer);
@@ -84,9 +81,6 @@ export const ART = {
   Swarm: { paint: paintSwarm, standing: standingBots, shade: shadeSwarm, banner: bannerSwarm },
   Osseon: { paint: paintOsseon, under: underOsseon, riding: ridingOsseon, over: overOsseon, shade: shadeOsseon, banner: bannerOsseon, input: inputOsseon, hud: hudOsseon, captures: osseonMapUp },
 };
-
-// the frontier planets (sim/frontier): one painter, each planet's own colours
-for (const spec of FRONTIER) ART[spec.name] = { paint: paintFrontier(spec), banner: bannerFrontier };
 
 // every planet also shows the survey stations of the Long Haul (sim/haul.js)
 for (const name of Object.keys(ART)) {

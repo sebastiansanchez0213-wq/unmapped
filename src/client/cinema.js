@@ -6,7 +6,7 @@ import { visit } from './visit.js';
 import { VIEW_W as W, VIEW_H as H } from '../sim/space.js';
 import * as S from '../sim/story.js';
 import * as A from '../sim/ark.js';
-import { CORE_PLANETS as PLANETS } from '../sim/starchart.js';
+import { PLANETS } from '../sim/starchart.js';
 import { G, rgb, wrap } from './g.js';
 import { textWidth } from './pixeltext.js';
 import { pixelled } from './pixelled.js';

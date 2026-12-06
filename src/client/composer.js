@@ -215,13 +215,6 @@ const WORLDS = {
   lethe: style(46, PHRYGIAN, 49, 'theremin', 'pad', 'box', 'long', {}, { steps: 12, busy: 0.2, hall: 0.65 }),
   mire: style(74, MINPENTA, 50, 'flute', 'pad', 'blip', 'long', { drip: '...o.....o....o.', tom: 'x.........x.....' }, { swing: 0.2, busy: 0.35, hall: 0.4 }),
   puppet: style(96, HARMONIC, 50, 'box', 'organ', 'pluck', 'oom', {}, { steps: 12 }),
-  // the galaxies of the frontier: a voice each (the planets of a galaxy are tunes of its voice)
-  gxa: style(80, LYDIAN, 60, 'bell', 'strings', 'harp', 'long', { shaker: '....o.......o...' }, { busy: 0.4, hall: 0.5 }),
-  gxb: style(92, PHRYGIAN, 50, 'organ', 'choir', 'pluck', 'pulse', { tom: 'x.......x...o...', clank: '....o.......o...' }, { busy: 0.45, hall: 0.4 }),
-  gxc: style(62, PENTA, 57, 'flute', 'pad', 'kalimba', 'long', { drip: '...o.......o....' }, { busy: 0.3, hall: 0.55 }),
-  gxd: style(112, DORIAN, 62, 'box', 'organ', 'pluck', 'walk', { tick: 'x...x...x...x...', tock: '..x...x...x...x.' }, { busy: 0.6, hall: 0.3 }),
-  gxe: style(70, ACOUSTIC, 59, 'choir', 'pad', 'glass', 'long', { drip: 'o.....o.....o...' }, { busy: 0.35, hall: 0.65 }),
-  gxf: style(118, MIXO, 60, 'marimba', 'strings', 'pluck', 'oom', { wood: 'x...o...x...o...', shaker: 'o.o.o.o.o.o.o.o.' }, { swing: 0.25, busy: 0.65, hall: 0.25 }),
   tune: style(124, MAJOR, 60, 'chip', 'strings', 'pluck', 'walk', { kick: 'x...x...x...x...', snare: '....x.......x...', hat: 'x.o.x.o.x.o.x.o.' }, { busy: 0.65, hall: 0.2 }),
 };
 

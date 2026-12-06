@@ -13,7 +13,6 @@ import { Inventory } from './inventory.js';
 import { BadgeBook, medal } from './badgebook.js';
 import { BADGES } from '../sim/badges.js';
 import { sfx } from './audio.js';
-import { frontierTriples } from './frontierstyle.js';
 
 // PlanetStyle: main, second and trim colours
 const STYLE = {
@@ -29,7 +28,6 @@ const STYLE = {
   Lethe: [[122, 16, 40], [70, 6, 24], [244, 238, 224]], Empyrean: [[250, 240, 214], [120, 24, 14], [255, 220, 120]],
   Loom: [[196, 168, 128], [150, 80, 72], [255, 214, 90]], Murmur: [[54, 62, 84], [16, 18, 30], [150, 206, 232]], Swarm: [[24, 26, 36], [6, 7, 11], [110, 230, 255]],
 };
-Object.assign(STYLE, frontierTriples());
 
 const BUTTON = ['SAVE / LOAD', 'SETTINGS', 'QUESTS', 'PLANETS', 'BACK TO THE GAME'];
 const TW = 30, EXT = 10, BW = 300, BH = 300;

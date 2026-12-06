@@ -1,12 +1,7 @@
 // The corner map and the full star chart (StarChart.java).
 
 import { VIEW_W, VIEW_H } from '../sim/space.js';
-import { PLANETS, FINAL, RING, level, label, isDone, maxLevel, unlocked, planetsOut as allOut, planetPos, reach, regionOf, regionAt, regionOrigin, regionName, REGIONS } from '../sim/starchart.js';
-import { GALAXIES, specOf } from '../sim/frontier/specs.js';
-const specSystem = name => specOf(name)?.system;
-
-/** The planets out there in one part of space (the first system, or a galaxy). */
-const planetsOut = (progress, region = 'HOME') => allOut(progress).filter(n => regionOf(n) === region);
+import { PLANETS, FINAL, RING, level, label, isDone, maxLevel, unlocked, planetsOut, planetPos, reach } from '../sim/starchart.js';
 import { drawText, drawShadowed, textWidth } from './pixeltext.js';
 import { globe, brightColor, mainColor, blurb, css } from './planetart.js';
 
@@ -60,12 +55,11 @@ export function drawCorner(ctx, state) {
   ctx.strokeStyle = 'rgb(110,130,220)';
   ctx.lineWidth = 1;
   ctx.strokeRect(0.5, 0.5, CORNER.w - 1, CORNER.h - 1);
-  const region = regionAt(ship.x, ship.y), o = regionOrigin(region);
-  const k = (S / 2 - 5) / reach(progress, region);
-  if (region === 'HOME') for (let l = 1; l <= maxLevel(progress); l++) ring(ctx, progress, l, S / 2, S / 2, k, 1, 150);
-  for (const name of planetsOut(progress, region)) {
+  const k = (S / 2 - 5) / reach(progress);
+  for (let l = 1; l <= maxLevel(progress); l++) ring(ctx, progress, l, S / 2, S / 2, k, 1, 150);
+  for (const name of planetsOut(progress)) {
     const p = planetPos(name);
-    const x = S / 2 + Math.trunc((p.x - o.x) * k), y = S / 2 + Math.trunc((p.y - o.y) * k);
+    const x = S / 2 + Math.trunc(p.x * k), y = S / 2 + Math.trunc(p.y * k);
     dot(ctx, x, y, 3, css(mainColor(name)));
     if (!isDone(progress, name) && Math.trunc(state.tick / 25) % 2 === 0) {
       ctx.strokeStyle = '#fff';
@@ -75,8 +69,7 @@ export function drawCorner(ctx, state) {
       ctx.stroke();
     }
   }
-  const clamp = v => Math.max(5, Math.min(S - 5, v));
-  shipArrow(ctx, clamp(S / 2 + Math.trunc((ship.x - o.x) * k)), clamp(S / 2 + Math.trunc((ship.y - o.y) * k)), ship.dirX, ship.dirY);
+  shipArrow(ctx, S / 2 + Math.trunc(ship.x * k), S / 2 + Math.trunc(ship.y * k), ship.dirX, ship.dirY);
   const hint = 'M: STAR CHART';
   drawText(ctx, hint, (S - textWidth(hint)) / 2, S + 2, 1, 'rgb(170,185,240)');
   ctx.restore();
@@ -90,22 +83,14 @@ export class StarChartScreen {
     this.lastMouse = null;
     this.focus = null;
     this.age = 0;
-    this.region = null; // which part of space is shown: the first system, or a galaxy (Tab changes it)
   }
-
-  /** The part of space on show: where the ship is, until Tab picks another. */
-  where(state) { return this.region ?? regionAt(state.ship.x, state.ship.y); }
 
   /** Returns { close: true, course: name | null } when the chart should go away, otherwise null. */
   update(input, state) {
     this.age++;
     const { pressed, mouse } = input;
     if (pressed.has('m') || pressed.has('escape')) return { close: true, course: null };
-    if (pressed.has('tab')) { // on to the next part of space that has a planet out
-      const open = REGIONS.filter(r => planetsOut(state.progress, r).length), at = open.indexOf(this.where(state));
-      this.region = open[(at + 1) % open.length]; this.selected = 0;
-    }
-    const planets = planetsOut(state.progress, this.where(state));
+    const planets = planetsOut(state.progress);
     if (planets.length === 0) return null;
 
     const back = pressed.has('arrowup') || pressed.has('arrowleft');
@@ -118,28 +103,28 @@ export class StarChartScreen {
       this.lastMouse = { x: mouse.x, y: mouse.y };
     }
 
-    const hover = !this.keyboardFocus && mouse.inside ? this.planetAt(state.progress, mouse, this.where(state)) : null;
+    const hover = !this.keyboardFocus && mouse.inside ? this.planetAt(state.progress, mouse) : null;
     this.focus = hover || planets[Math.min(this.selected, planets.length - 1)];
     if (this.age <= 2) return null;
     if (pressed.has('enter') || pressed.has('e')) return { close: true, course: this.focus };
-    if (input.clicks.length > 0) return { close: true, course: this.planetAt(state.progress, input.clicks[0], this.where(state)) };
+    if (input.clicks.length > 0) return { close: true, course: this.planetAt(state.progress, input.clicks[0]) };
     return null;
   }
 
-  scale(progress, region) {
-    return (CHART_H / 2 - 30) / reach(progress, region);
+  scale(progress) {
+    return (CHART_H / 2 - 30) / reach(progress);
   }
 
-  planetAt(progress, point, region) {
-    const k = this.scale(progress, region), o = regionOrigin(region);
-    return planetsOut(progress, region).find(name => {
+  planetAt(progress, point) {
+    const k = this.scale(progress);
+    return planetsOut(progress).find(name => {
       const p = planetPos(name);
-      return Math.hypot(point.x - CHART_X - (CHART_W / 2 + (p.x - o.x) * k), point.y - CHART_Y - (CHART_H / 2 + (p.y - o.y) * k)) < 12;
+      return Math.hypot(point.x - CHART_X - (CHART_W / 2 + p.x * k), point.y - CHART_Y - (CHART_H / 2 + p.y * k)) < 12;
     }) || null;
   }
 
   draw(ctx, state) {
-    const progress = state.progress, region = this.where(state), planets = planetsOut(progress, region), k = this.scale(progress, region), o = regionOrigin(region);
+    const progress = state.progress, planets = planetsOut(progress), k = this.scale(progress);
     const focus = this.focus || planets[0];
     const mx = CHART_W / 2, my = CHART_H / 2;
     ctx.save();
@@ -150,7 +135,7 @@ export class StarChartScreen {
     ctx.fillStyle = css([6, 8, 22], 240);
     ctx.fillRect(0, 0, CHART_W, CHART_H);
 
-    for (let l = 1; region === 'HOME' && l <= maxLevel(progress); l++) {
+    for (let l = 1; l <= maxLevel(progress); l++) {
       ring(ctx, progress, l, mx, my, k, 2, 170);
       const r = Math.trunc(l * RING * k);
       const tag = l === FINAL ? 'FINAL' : `LV ${l}`;
@@ -161,7 +146,7 @@ export class StarChartScreen {
     for (const name of planets) {
       const p = planetPos(name);
       const active = name === focus;
-      const x = mx + Math.trunc((p.x - o.x) * k), y = my + Math.trunc((p.y - o.y) * k), s = active ? 22 : 16;
+      const x = mx + Math.trunc(p.x * k), y = my + Math.trunc(p.y * k), s = active ? 22 : 16;
       if (active) {
         ctx.strokeStyle = 'rgb(255,220,92)';
         ctx.lineWidth = 1;
@@ -174,11 +159,9 @@ export class StarChartScreen {
       if (isDone(progress, name)) dot(ctx, x + s / 2, y - s / 2, 3.5, 'rgb(110,255,140)');
     }
 
-    this.drawLevels(ctx, progress, focus, region);
-    const sx = mx + Math.trunc((state.ship.x - o.x) * k), sy = my + Math.trunc((state.ship.y - o.y) * k);
-    if (sx > 6 && sy > 6 && sx < CHART_W - 6 && sy < CHART_H - 6) shipArrow(ctx, sx, sy, state.ship.dirX, state.ship.dirY);
+    this.drawLevels(ctx, progress, focus);
+    shipArrow(ctx, mx + Math.trunc(state.ship.x * k), my + Math.trunc(state.ship.y * k), state.ship.dirX, state.ship.dirY);
     drawText(ctx, 'STAR CHART', 12, 10, 3, 'rgb(200,210,255)');
-    drawShadowed(ctx, regionName(region) + (REGIONS.filter(r => planetsOut(progress, r).length).length > 1 ? '   TAB: NEXT PART OF SPACE' : ''), 12, 34, 1, 'rgb(255,224,130)');
     drawText(ctx, 'ARROWS SELECT   ENTER / E CONFIRM   CLICK TO SET COURSE   M CLOSES', 12, CHART_H - 16, 1, 'rgb(160,170,220)');
     if (focus) {
       const line = `${focus.toUpperCase()}  ${label(focus)}  ${blurb(focus)}`;
@@ -188,26 +171,10 @@ export class StarChartScreen {
   }
 
   /** The side list: every level, its planets in their own colours. */
-  drawLevels(ctx, progress, focus, region = 'HOME') {
-    let y = 54;
-    if (region !== 'HOME') { // a galaxy: its systems, and the planets of each
-      const g = GALAXIES.find(x => x.id === region);
-      for (const system of g.systems) {
-        drawShadowed(ctx, system, 14, y, 1, '#fff');
-        y += 11;
-        for (const name of planetsOut(progress, region).filter(n => PLANETS.includes(n) && specSystem(n) === system)) {
-          const color = brightColor(name);
-          if (name === focus) { ctx.fillStyle = css(color, 60); ctx.fillRect(12, y - 2, 150, 11); }
-          ctx.fillStyle = css(color); ctx.fillRect(16, y, 7, 7);
-          drawShadowed(ctx, name + (isDone(progress, name) ? '  DONE' : ''), 28, y, 1, css(color));
-          y += 11;
-        }
-        y += 5;
-      }
-      return;
-    }
+  drawLevels(ctx, progress, focus) {
+    let y = 42;
     for (let l = 0; l <= FINAL; l++) {
-      const mine = PLANETS.filter(n => level(n) === l && regionOf(n) === 'HOME');
+      const mine = PLANETS.filter(n => level(n) === l);
       const open = mine.filter(n => unlocked(progress, n) || isDone(progress, n));
       const head = (l === 0 ? 'TRAINING' : l === FINAL ? 'FINAL LEVEL' : `LEVEL ${l}`) + (open.length ? '' : '  (LOCKED)');
       drawShadowed(ctx, head, 14, y, 1, open.length ? '#fff' : 'rgb(110,116,150)');
