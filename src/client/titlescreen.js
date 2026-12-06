@@ -1,10 +1,10 @@
-﻿// MyWorld.java, the title screen: the name hangs over a field of stars that shifts with your mouse while every
+// MyWorld.java, the title screen: the name hangs over a field of stars that shifts with your mouse while every
 // planet circles it. Point at a planet to hear what it is, click it to burst it, point at a letter to make it hop,
 // click empty sky for a shooting star. Here it also holds the update board.
 
 import { seenEndings } from './cinema.js';
 import { VIEW_W as W, VIEW_H as H } from '../sim/space.js';
-import { PLANETS, label } from '../sim/starchart.js';
+import { CORE_PLANETS as PLANETS, label } from '../sim/starchart.js';
 import { globe, mainColor, blurb, css } from './planetart.js';
 import { drawText, drawShadowed, textWidth } from './pixeltext.js';
 import { sfx } from './audio.js';

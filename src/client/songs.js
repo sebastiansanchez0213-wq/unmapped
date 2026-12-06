@@ -1,5 +1,8 @@
 // Music.java: every song's title. Taken from the game's list.
 
+import { FRONTIER } from '../sim/frontier/specs.js';
+import { songsOf } from '../sim/frontier/world.js';
+
 export const SONGS = {
   'puppet': 'The Hand Above',
   'puppet_dying': 'The Strings Come Down',
@@ -101,3 +104,6 @@ export const SONGS = {
   'circuitra_swarmfield': 'Rebuilding Itself',
   'circuitra_swarmcore': 'The Core Hums',
 };
+
+// the frontier planets: a song for each, and another once the altar is awake
+for (const spec of FRONTIER) for (const [id, title] of songsOf(spec)) SONGS[id] = title;

@@ -3,7 +3,7 @@
 // Only the mask has it: the wings have no view of their own. Square pixels.
 
 import { VIEW_W as W, VIEW_H as H } from '../sim/space.js';
-import { PLANETS } from '../sim/starchart.js';
+import { CORE_PLANETS as PLANETS } from '../sim/starchart.js';
 import { took, busy } from '../sim/worn.js';
 import { planetPicture, CARDS } from './planetcards.js';
 import { rgb } from './g.js';

@@ -5,6 +5,7 @@
 import { WORLDS } from '../worlds.js';
 import * as Haul from '../haul.js';
 import { swarmAll } from './swarm.js';
+import { FRONTIER_EXTRAS } from './frontier.js';
 import { puppet as puppetFight } from './empyrean.js';
 import * as Q from '../pals.js';
 import * as Ark from '../ark.js';
@@ -765,6 +766,7 @@ const OWN = {
   Swarm: [swarmAll],
   Osseon: [inkbeard, h => tame(h, 'Osseon')],
   Empyrean: [paradise],
+  ...FRONTIER_EXTRAS,
 };
 
 /** Everything optional on the planet you stand on. */

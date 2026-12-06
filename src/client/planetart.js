@@ -2,6 +2,7 @@
 // (PlanetStyle.java). Drawn pixel by pixel into small buffers so the squares stay hard-edged.
 
 import { JavaRandom, javaHash } from '../sim/rng.js';
+import { frontierStyle } from './frontierstyle.js';
 
 const N = 48;
 const T = 96;
@@ -34,6 +35,7 @@ const STYLE = {
   Murmur: [c(54, 62, 84), c(16, 18, 30), 'BE VERY QUIET'],
   Swarm: [c(24, 26, 36), c(6, 7, 11), 'IT NEVER KEEPS STILL'],
 };
+Object.assign(STYLE, frontierStyle());
 const UNKNOWN = [c(66, 104, 224), c(40, 40, 80), ''];
 
 export const css = ([r, g, b, a = 255], alpha = a) => `rgba(${r},${g},${b},${alpha / 255})`;
