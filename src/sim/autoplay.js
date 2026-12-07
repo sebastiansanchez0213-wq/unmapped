@@ -21,6 +21,7 @@ import { helperOf } from './helpers.js';
 import { PLAYS } from './play/index.js';
 import { kingUp, begin as kingBegin } from './sparkking.js';
 import { WORLDS as ALL } from './worlds.js';
+import * as Haul from './haul.js';
 import * as Extra from './play/extras.js';
 
 export const AUTO_NAME = ['OFF', 'CHILL', 'STEADY', 'FAST', 'TURBO'];
@@ -280,7 +281,9 @@ function* secondVisit(h, name) {
     }
     h.never = h.avoid = null;
     yield* Extra.within(3e8, Extra.haulWork(h, name)); // the Long Haul: every rank of survey stations
-    Extra.did(state, name, 'haulDone');
+    // finished, or given up on after three visits (so that one planet it cannot map never keeps it from the rest)
+    const tries = state.round[name].haulTries = (state.round[name].haulTries ?? 0) + 1;
+    if (Haul.complete(h.ws) || tries >= 3) Extra.did(state, name, 'haulDone');
   }
   state.auto.extras = false;
   if (h.me.deep) { Object.assign(h.me, h.me.deep.back); delete h.me.deep; }
