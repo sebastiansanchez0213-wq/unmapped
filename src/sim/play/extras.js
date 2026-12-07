@@ -1,4 +1,4 @@
-// Auto play, the second round: everything the notepads leave optional. Every creature and alien, every side job and
+﻿// Auto play, the second round: everything the notepads leave optional. Every creature and alien, every side job and
 // boss, every depth, and (once the game is beaten) a place in the Ark for everything. While it does these, hazards
 // do not hurt the bot (player.untouched). All of it goes through the same commands your own keys send.
 
@@ -900,7 +900,7 @@ export function* haulWork(h, name) {
 /** Does this planet still hold something for the second round? */
 export function owes(state, name) {
   if (state.school) return false;
-  if (name === 'Primer') return !state.primer?.kingBeaten && !state.round?.Primer?.extras && !!state.progress.beaten;
+  if (name === 'Primer') return false && !state.primer?.kingBeaten && !state.round?.Primer?.extras && !!state.progress.beaten;
   const did = state.round?.[name] ?? {};
   if (!did.extras) return true;
   if (!did.haulDone && WORLDS[name]?.mapW && !Haul.complete(state.worlds[name])) return true;
