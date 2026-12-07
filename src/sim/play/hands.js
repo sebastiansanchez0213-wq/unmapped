@@ -2,6 +2,7 @@
 // through the same commands your own keys send. Each is a generator: one `yield` is one tick.
 
 import { findPath } from './path.js';
+import { NAV } from './nav.js';
 import { WORLDS } from '../worlds.js';
 import { shipPlace, inHull, solid as primerSolid } from '../primer.js';
 
@@ -62,6 +63,8 @@ export function makeHands(state, send, id = 1) { // id: whose walking it is (1 y
     /** Walk until within `r` of `to` (a point, or a function giving one). `stop()` ends it early. */
     *walk(to, r = 50, stop = null) {
       const goal = () => (typeof to === 'function' ? to() : to);
+      const nav = NAV[state.landed];
+      if (nav && goal() && nav.should(h, goal())) return yield* nav.go(h, goal, r, stop);
       let path = null, aimed = null, last = null, still = 0, tries = 0, planned = 0;
       for (let t = 0; t < 60000; t++) {
         const g = goal();

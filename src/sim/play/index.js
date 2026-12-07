@@ -21,8 +21,10 @@ import { corona } from './corona.js';
 import { tempus } from './tempus.js';
 import { osseon } from './osseon.js';
 import { swarm } from './swarm.js';
+import { slant } from './slant.js';
+import { foldrock } from './foldrock.js';
 
 export const PLAYS = { Primer: primer, Corridor: corridor, Mire: mire, Midden: midden, Derma: derma, Lethe: lethe, Loom: loom, Murmur: murmur, Hollowhall: hollowhall, Empyrean: empyrean,
   Circuitra: circuitra, Doodlum: doodlum, Vigil: vigil, Flesheng: flesheng, Null: nullPlanet,
   Tesseron: tesseron, Gambit: gambit,
-  Corona: corona, Tempus: tempus, Osseon: osseon, Swarm: swarm };
+  Corona: corona, Tempus: tempus, Osseon: osseon, Swarm: swarm, Slant: slant, Foldrock: foldrock };

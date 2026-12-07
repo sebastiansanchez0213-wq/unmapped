@@ -1,4 +1,4 @@
-﻿// BOLT'S MODES, AND AUTO PLAY (web only).
+// BOLT'S MODES, AND AUTO PLAY (web only).
 //   ASSISTANT      at your side: emergencies, and whatever you ask
 //   COWORKER       shares the work: emergencies, duties when they pile up, ripe crops
 //   HEAVY LIFTING  does most of it: every duty, and the notepad of each planet you step out onto
