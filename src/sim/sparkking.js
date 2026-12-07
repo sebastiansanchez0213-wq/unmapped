@@ -1,4 +1,4 @@
-﻿// THE SPARK KING (web only): the little sparkbot of Primer's yard, grown as big as a house and hung from four gold
+// THE SPARK KING (web only): the little sparkbot of Primer's yard, grown as big as a house and hung from four gold
 // strings. It comes when everything but Empyrean is done: you are called back to Primer, wherever you are. It charges
 // along a marked lane, drops sparks on marked squares and (once cut) strikes a whole cross. After three of those it
 // is spent and sinks within reach: E cuts one string. Four cuts end it. Being hit only sends you back to the start.
@@ -22,7 +22,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const inside = (x, y) => ({ x: Math.round(clamp(x, ARENA.x0 + 60, ARENA.x1 - 60)), y: Math.round(clamp(y, ARENA.y0 + 40, ARENA.y1 - 40)) });
 
 /** Is the fight on (here or waiting for you to come back to it)? */
-export const kingUp = state => !!state.primer?.king;
+export const kingUp = state => { if (state.primer?.king) state.primer.king = null; return false; }; // (the Spark King is out of the game, even in old saves)
 
 /** Everything but Empyrean is done, and the King has not been beaten. */
 export function owed(state) {
