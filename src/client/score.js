@@ -241,8 +241,8 @@ function extend(T) {
 }
 
 // the drums' loudness and place in the room
-const DRUM_GAIN = { kick: 0.3, kick2: 0.34, snare: 0.13, snare2: 0.16, clap: 0.12, hat: 0.05, ohat: 0.05, shaker: 0.05, wood: 0.1, tick: 0.075, tock: 0.065, tom: 0.17, heart: 0.34, drip: 0.06, clank: 0.07, timpani: 0.26, taiko: 0.3, ride: 0.05, rim: 0.07, boom: 0.3, crash: 0.1 };
-const DRUM_PAN = { hat: 0.35, ohat: -0.3, shaker: -0.4, wood: 0.25, tick: -0.25, tock: 0.25, drip: 0.6, clank: -0.5, ride: 0.4, rim: -0.2, clap: 0.05 };
+const DRUM_GAIN = { kick: 0.3, kick2: 0.34, snare: 0.13, snare2: 0.16, clap: 0.12, hat: 0.05, ohat: 0.05, shaker: 0.05, wood: 0.1, tick: 0.075, tock: 0.065, tom: 0.17, heart: 0.34, drip: 0.06, clank: 0.07, timpani: 0.26, taiko: 0.3, ride: 0.05, rim: 0.07, boom: 0.3, crash: 0.1, brush: 0.07, conga: 0.2, bongo: 0.12, cowbell: 0.05, triangle: 0.05, tamb: 0.06, gong: 0.3, k808: 0.34, snap: 0.1, cajon: 0.2 };
+const DRUM_PAN = { hat: 0.35, ohat: -0.3, shaker: -0.4, wood: 0.25, tick: -0.25, tock: 0.25, drip: 0.6, clank: -0.5, ride: 0.4, rim: -0.2, clap: 0.05, conga: -0.3, bongo: 0.3, tamb: 0.3, triangle: 0.4, cowbell: -0.2, brush: -0.15 };
 
 // ---- balancing the instruments: every voice is measured once, so a gain of 1 means about the same loudness ----
 

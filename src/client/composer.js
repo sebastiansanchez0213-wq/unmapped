@@ -1,4 +1,4 @@
-// THE SCORE (web only): every place's music, written here from nothing. Each world has a voice of its own (its scale,
+﻿// THE SCORE (web only): every place's music, written here from nothing. Each world has a voice of its own (its scale,
 // metre, instruments and percussion), and each place in a world its own tune in that voice. The same name always makes
 // the same piece. Pure arithmetic: no sound is played here (composer-worker.js runs it, audio.js plays it).
 
@@ -158,6 +158,70 @@ const VOICES = {
     const f = hz(m);
     put(mix, at, len + 0.1, g, p, w, t => (sin(f * t) + 0.25 * sin(f * 2 * t) + 0.08 * sin(f * 3 * t)) * rise(t, 0.012) * fall(t, len, 0.08) * (0.7 + 0.3 * Math.exp(-t * 3)));
   },
+  // ---- the wider band (each place picks its own) ----
+  accordion(mix, at, len, m, g, p, w) { // a musette: two reeds a hair apart, the bellows breathing
+    const f = hz(m);
+    put(mix, at, len + 0.12, g * 0.42, p, w, t => {
+      let v = 0;
+      for (let k = 1; k <= 6; k++) v += (sin(f * k * t + 8) + sin(f * 1.0042 * k * t + 8.4)) * (k % 2 ? 1 : 0.55) / k;
+      return v * (0.88 + 0.12 * sin(5.7 * t)) * rise(t, 0.035) * fall(t, len, 0.1);
+    });
+  },
+  oboe(mix, at, len, m, g, p, w) { // a nasal reed with a vibrato that arrives late
+    const f = hz(m);
+    put(mix, at, len + 0.15, g * 0.7, p, w, t => {
+      const v = f * t + 0.005 * f / 5.3 * sin(5.3 * t) * rise(t, 0.35) + 8;
+      return (sin(v) + 0.85 * sin(v * 2) + 0.62 * sin(v * 3) + 0.38 * sin(v * 4) + 0.2 * sin(v * 5) + 0.1 * sin(v * 7)) * rise(t, 0.05) * fall(t, len, 0.12) * 0.55;
+    });
+  },
+  steel(mix, at, len, m, g, p, w) { // a steel pan
+    const f = hz(m);
+    put(mix, at, 0.9, g, p, w, t => (sin(f * t + 8) * Math.exp(-t * 3.2) + 0.55 * sin(f * 2 * t + 8) * Math.exp(-t * 4.5) + 0.22 * sin(f * 3.01 * t + 8) * Math.exp(-t * 7) + 0.1 * sin(f * 4.2 * t + 8) * Math.exp(-t * 12)) * rise(t, 0.002));
+  },
+  banjo(mix, at, len, m, g, p, w) { // a short bright string with a twang
+    const n = Math.max(2, Math.round(RATE / hz(m))), line = new Float32Array(n), hiss = noise(m / 111);
+    for (let i = 0; i < n; i++) line[i] = hiss() * (i % 2 ? 1 : 0.6);
+    let k = 0;
+    put(mix, at, Math.min(0.9, len + 0.15), g * 0.95, p, w, () => { const v = line[k]; line[k] = (v + line[(k + 1) % n]) * 0.48; k = (k + 1) % n; return v; });
+  },
+  glassharm(mix, at, len, m, g, p, w) { // a glass harmonica: wet fingers on turning glass
+    const f = hz(m);
+    put(mix, at, len + 1.1, g, p, w, t => (sin(f * t + 8) + 0.28 * sin(f * 2.003 * t + 8) + 0.09 * sin(f * 3 * t + 8) + 0.6 * sin(f * 1.003 * t + 9)) * rise(t, 0.28) * fall(t, len, 1) * (1 + 0.05 * sin(3.7 * t)) * 0.6);
+  },
+  dx(mix, at, len, m, g, p, w) { // an FM bell, glassy
+    const f = hz(m);
+    put(mix, at, Math.min(3, len + 1.2), g, p, w, t => sin(f * t + 2.2 * Math.exp(-t * 5) * sin(f * 3.5 * t + 8) + 8) * Math.exp(-t * 1.5) * rise(t, 0.002));
+  },
+  upright(mix, at, len, m, g, p, w) { // a plucked double bass
+    const f = hz(m), thud = noise(m / 53);
+    put(mix, at, Math.min(1.3, len + 0.25), g, p, w, t => (sin(f * t + 8) * Math.exp(-t * 3.2) + 0.5 * sin(f * 2 * t + 8) * Math.exp(-t * 6) + 0.2 * sin(f * 3 * t + 8) * Math.exp(-t * 9) + thud() * 0.05 * Math.exp(-t * 80)) * rise(t, 0.004) * 1.2);
+  },
+  contra(mix, at, len, m, g, p, w) { // a bowed double bass, slow to speak
+    const f = hz(m);
+    let low = 0;
+    put(mix, at, len + 0.3, g, p, w, t => {
+      const saw = ((f * t) % 1) * 2 - 1 + (((f * 1.004 * t + 0.5) % 1) * 2 - 1);
+      low += (saw * 0.5 - low) * 0.05;
+      return low * 2.2 * rise(t, 0.1) * fall(t, len, 0.3) * (0.92 + 0.08 * sin(4.4 * t));
+    });
+  },
+  dsaw(mix, at, len, m, g, p, w) { // a detuned synth lead, the filter breathing
+    const f = hz(m);
+    let low = 0;
+    put(mix, at, len + 0.12, g, p, w, t => {
+      const saw = ((f * 0.992 * t) % 1) + ((f * t + 0.3) % 1) + ((f * 1.009 * t + 0.6) % 1) - 1.5;
+      low += (saw - low) * (0.05 + 0.2 * Math.exp(-t * 6) + 0.04 * sin(t * 1.3));
+      return low * 1.4 * rise(t, 0.01) * fall(t, len, 0.1);
+    });
+  },
+  koto(mix, at, len, m, g, p, w) { // a plucked board of strings, the note bent as it is struck
+    const f = hz(m);
+    put(mix, at, Math.min(1.8, len + 0.6), g, p, w, t => { const b = f * t * (1 + 0.025 * Math.exp(-t * 16)); return (sin(b + 8) * Math.exp(-t * 2.6) + 0.5 * sin(b * 2 + 8) * Math.exp(-t * 4) + 0.3 * sin(b * 3 + 8) * Math.exp(-t * 7) + 0.15 * sin(b * 5 + 8) * Math.exp(-t * 12)) * rise(t, 0.002); });
+  },
+  pizz(mix, at, len, m, g, p, w) { // pizzicato strings
+    const f = hz(m);
+    put(mix, at, 0.5, g, p, w, t => (sin(f * t + 8) + 0.5 * sin(f * 2 * t + 8) * Math.exp(-t * 14) + 0.3 * sin(f * 3 * t + 8) * Math.exp(-t * 25)) * Math.exp(-t * 9) * rise(t, 0.002));
+  },
 };
 
 // each: (mix, at, loudness, pan)
@@ -176,6 +240,16 @@ const DRUMS = {
   timpani: (mix, at, g, p) => { const h = noise(0.9); put(mix, at, 0.9, g, p, 0.35, t => (sin(58 * t + 1.1 * (1 - Math.exp(-t * 9)) + 8) + 0.5 * sin(87 * t + 8) * Math.exp(-t * 7) + h() * 0.4 * Math.exp(-t * 60)) * Math.exp(-t * 4.2)); },
   riser: (mix, at, g, p, seconds) => { const h = noise(0.2); let low = 0; put(mix, at, seconds, g, p, 0.2, t => { const u = t / seconds; low += (h() - low) * (0.02 + 0.6 * u * u); return low * u * u; }); },
   clank: (mix, at, g, p) => put(mix, at, 0.35, g, p, 0.2, t => (sin(523 * t) + sin(877 * t) + sin(1393 * t) + sin(2087 * t)) * Math.exp(-t * 14) * 0.28),
+  brush: (mix, at, g, p) => { const h = noise(0.37); let low = 0; put(mix, at, 0.3, g, p, 0.1, t => { low += (h() - low) * 0.35; return low * rise(t, 0.07) * Math.exp(-t * 9); }); },
+  conga: (mix, at, g, p) => { const h = noise(0.44); put(mix, at, 0.35, g, p, 0.15, t => (sin(215 * t + 22 * (1 - Math.exp(-t * 50)) + 8) * Math.exp(-t * 13) + h() * 0.25 * Math.exp(-t * 90))); },
+  bongo: (mix, at, g, p) => { const h = noise(0.58); put(mix, at, 0.2, g, p, 0.12, t => (sin(390 * t + 30 * (1 - Math.exp(-t * 60)) + 8) * Math.exp(-t * 24) + h() * 0.2 * Math.exp(-t * 120))); },
+  cowbell: (mix, at, g, p) => put(mix, at, 0.3, g, p, 0.1, t => (sin(562 * t) + sin(845 * t) * 0.8) * Math.exp(-t * 17) * 0.45),
+  triangle: (mix, at, g, p) => put(mix, at, 1.4, g, p, 0.3, t => (sin(4860 * t) + 0.5 * sin(7340 * t + 1) + 0.25 * sin(9700 * t + 2)) * Math.exp(-t * 3.5) * 0.35),
+  tamb: (mix, at, g, p) => { const h = noise(0.66); let was = 0; put(mix, at, 0.25, g, p, 0.1, t => { const v = h(), out = v - was; was = v; return (out * 0.5 + sin(7400 * t) * 0.25 * Math.exp(-t * 30)) * Math.exp(-t * 16); }); },
+  gong: (mix, at, g) => put(mix, at, 4, g, 0, 0.6, t => (sin(97 * t) + 0.8 * sin(143 * t + 1) + 0.6 * sin(211 * t + 2) + 0.4 * sin(305 * t + 3) + 0.25 * sin(447 * t + 4)) * Math.exp(-t * 0.9) * rise(t, 0.02) * 0.3),
+  k808: (mix, at, g) => put(mix, at, 1.0, g, 0, 0.02, t => sin(41 * t + 5 * (1 - Math.exp(-t * 16)) + 8) * Math.exp(-t * 3.2)),
+  snap: (mix, at, g, p) => { const h = noise(0.29); put(mix, at, 0.12, g, p, 0.2, t => (h() * 0.5 + sin(1900 * t) * 0.6) * Math.exp(-t * 70)); },
+  cajon: (mix, at, g, p) => { const h = noise(0.52); put(mix, at, 0.25, g, p, 0.14, t => (sin(110 * t + 30 * (1 - Math.exp(-t * 40)) + 8) * Math.exp(-t * 16) + h() * 0.4 * Math.exp(-t * 38))); },
 };
 
 // ---- the voices of the worlds ----
@@ -195,25 +269,25 @@ const WORLDS = {
   space: style(64, LYDIAN, 57, 'glass', 'pad', 'bell', 'long', {}, { busy: 0.2, hall: 0.55 }),
   primer: style(104, PENTA, 60, 'kalimba', 'pad', 'marimba', 'oom', { kick: 'x.......x.......', shaker: '..o...o...o...o.', wood: '....x.......x..o' }),
   victory: style(116, MAJOR, 60, 'brass', 'strings', 'bell', 'walk', { kick: 'x.......x.......', snare: '....x.......x.oo', hat: 'o.o.o.o.o.o.o.o.' }, { busy: 0.55 }),
-  osseon: style(88, PHRYGIAN, 52, 'flute', 'choir', 'marimba', 'long', { wood: 'x..o..x...x.o...', tom: 'x.........o.....', shaker: '..o...o...o...o.' }, { busy: 0.45, hall: 0.36 }),
-  tempus: style(112, DORIAN, 62, 'box', 'pad', 'pluck', 'pulse', { tick: 'x.......x.......', tock: '....x.......x...' }, { steps: 14, busy: 0.55 }),
-  ysmere: style(96, LYDIAN, 64, 'pluck', 'strings', 'box', 'oom', { tick: 'x.....x.....', tock: '...x.....x..' }, { steps: 12, busy: 0.6 }),
-  corona: style(72, HARMONIC, 50, 'strings', 'organ', 'pluck', 'long', { heart: 'x.......x.......' }, { busy: 0.4, hall: 0.34 }),
-  flesheng: style(94, MINOR, 48, 'blip', 'choir', 'blip', 'pulse', { tom: 'x..x..o.x..x.o..', heart: 'x...............', drip: '.......o.....o..' }, { busy: 0.6 }),
-  vigil: style(68, WHOLE, 58, 'theremin', 'pad', 'glass', 'long', { drip: '....o...........' }, { busy: 0.25, hall: 0.55 }),
-  gambit: style(128, HARMONIC, 57, 'harp', 'strings', 'harp', 'walk', { wood: 'x...o...o...' }, { steps: 12, busy: 0.75, hall: 0.24 }),
-  circuitra: style(138, MINPENTA, 57, 'chip', 'pad', 'chip', 'pulse', { kick: 'x...x...x...x...', hat: '..x...x...x...xo', clank: '............o...' }, { busy: 0.7, hall: 0.18 }),
-  doodlum: style(108, MIXO, 60, 'marimba', 'organ', 'pluck', 'walk', { kick: 'x.......x.......', shaker: 'o.ooo.ooo.ooo.oo', wood: '....x.......x...' }, { swing: 0.3, busy: 0.65, hall: 0.2 }),
+  osseon: style(88, PHRYGIAN, 52, 'oboe', 'choir', 'koto', 'long', { conga: 'x..o..x...x.o...', tom: 'x.........o.....', shaker: '..o...o...o...o.' }, { busy: 0.45, hall: 0.36 }),
+  tempus: style(112, DORIAN, 62, 'dx', 'pad', 'pizz', 'pulse', { tick: 'x.......x.......', tock: '....x.......x...', triangle: '............o...' }, { steps: 14, busy: 0.55 }),
+  ysmere: style(96, LYDIAN, 64, 'accordion', 'strings', 'pizz', 'oom', { tick: 'x.....x.....', tock: '...x.....x..' }, { steps: 12, busy: 0.6 }),
+  corona: style(72, HARMONIC, 50, 'oboe', 'strings', 'koto', 'long', { heart: 'x.......x.......' }, { busy: 0.4, hall: 0.34 }),
+  flesheng: style(94, MINOR, 48, 'accordion', 'choir', 'blip', 'pulse', { cajon: 'x..x..o.x..x.o..', heart: 'x...............', drip: '.......o.....o..' }, { busy: 0.6 }),
+  vigil: style(68, WHOLE, 58, 'glassharm', 'pad', 'dx', 'long', { drip: '....o...........' }, { busy: 0.25, hall: 0.55 }),
+  gambit: style(128, HARMONIC, 57, 'harp', 'strings', 'pizz', 'walk', { wood: 'x...o...o...', triangle: '........o...' }, { steps: 12, busy: 0.75, hall: 0.24 }),
+  circuitra: style(138, MINPENTA, 57, 'dsaw', 'pad', 'chip', 'pulse', { k808: 'x..x....x.x.....', snap: '....x.......x...', hat: '..x...x...x...xo', cowbell: '............o...' }, { busy: 0.7, hall: 0.18 }),
+  doodlum: style(108, MIXO, 60, 'steel', 'accordion', 'banjo', 'walk', { cajon: 'x.......x.......', tamb: 'o.ooo.ooo.ooo.oo', snap: '....x.......x...' }, { swing: 0.3, busy: 0.65, hall: 0.2 }),
   SunlightsCanvas: style(92, MAJOR, 65, 'flute', 'strings', 'harp', 'long', {}, { steps: 12, busy: 0.4, hall: 0.4 }),
   hollowhall: style(86, HARMONIC, 62, 'box', 'choir', 'box', 'oom', { tick: '....o...o...' }, { steps: 12, busy: 0.45, hall: 0.5 }),
-  tesseron: style(100, ACOUSTIC, 61, 'glass', 'pad', 'chip', 'pulse', { kick: 'x.....x...x.........', hat: '..o.o...o.o...o.o.o.', wood: '........x.........x.' }, { steps: 20, busy: 0.5, hall: 0.4 }),
-  null: style(60, HIRA, 55, 'box', 'pad', 'glass', 'long', { drip: '..........o.....' }, { busy: 0.16, hall: 0.6 }),
-  corridor: style(76, LOCRIAN, 60, 'bell', 'organ', 'box', 'long', { tick: 'x...x...x...' }, { steps: 12, busy: 0.28, hall: 0.55 }),
+  tesseron: style(100, ACOUSTIC, 61, 'dx', 'glassharm', 'marimba', 'pulse', { conga: 'x.....x...x.........', cowbell: '..o.o...o.o...o.o.o.', wood: '........x.........x.' }, { steps: 20, busy: 0.5, hall: 0.4 }),
+  null: style(60, HIRA, 55, 'koto', 'pad', 'glassharm', 'long', { drip: '..........o.....' }, { busy: 0.16, hall: 0.6 }),
+  corridor: style(76, LOCRIAN, 60, 'glassharm', 'organ', 'box', 'long', { tick: 'x...x...x...' }, { steps: 12, busy: 0.28, hall: 0.55 }),
   empyrean: style(70, MAJOR, 60, 'choir', 'strings', 'harp', 'long', {}, { busy: 0.3, hall: 0.6 }),
-  midden: style(90, BLUES, 50, 'organ', 'pad', 'marimba', 'walk', { clank: 'x.....o...x.....', tom: '....x.......x.o.', hat: '..o...o...o...o.' }, { swing: 0.35, busy: 0.45 }),
-  derma: style(66, DORIAN, 55, 'kalimba', 'choir', 'kalimba', 'long', { heart: 'x...............' }, { busy: 0.3, hall: 0.4 }),
+  midden: style(90, BLUES, 50, 'accordion', 'pad', 'banjo', 'walk', { clank: 'x.....o...x.....', cajon: '....x.......x.o.', cowbell: '..o...o...o...o.' }, { swing: 0.35, busy: 0.45 }),
+  derma: style(66, DORIAN, 55, 'kalimba', 'choir', 'dx', 'long', { heart: 'x...............' }, { busy: 0.3, hall: 0.4 }),
   lethe: style(46, PHRYGIAN, 49, 'theremin', 'pad', 'box', 'long', {}, { steps: 12, busy: 0.2, hall: 0.65 }),
-  mire: style(74, MINPENTA, 50, 'flute', 'pad', 'blip', 'long', { drip: '...o.....o....o.', tom: 'x.........x.....' }, { swing: 0.2, busy: 0.35, hall: 0.4 }),
+  mire: style(74, MINPENTA, 50, 'oboe', 'pad', 'blip', 'long', { drip: '...o.....o....o.', tom: 'x.........x.....' }, { swing: 0.2, busy: 0.35, hall: 0.4 }),
   puppet: style(96, HARMONIC, 50, 'box', 'organ', 'pluck', 'oom', {}, { steps: 12 }),
   tune: style(124, MAJOR, 60, 'chip', 'strings', 'pluck', 'walk', { kick: 'x...x...x...x...', snare: '....x.......x...', hat: 'x.o.x.o.x.o.x.o.' }, { busy: 0.65, hall: 0.2 }),
 };
@@ -241,6 +315,7 @@ export function voiceOf(name) {
     v.bpm = Math.round(base.bpm * (0.9 + rng() * 0.22));
     v.root = base.root + [0, 2, -2, 3, -3, 5][Math.floor(rng() * 6)];
     v.busy = Math.max(0.15, Math.min(0.8, base.busy + rng() * 0.3 - 0.15));
+    if (base.steps === 16 && !FIGHT.test(name)) { const r = rng(); if (r < 0.22) v.steps = 12; else if (r < 0.3) v.steps = 20; }
     if (rng() < 0.4) v.arp = base.lead === 'brass' ? base.arp : base.lead;
     if (rng() < 0.3) v.lead = base.arp === 'chip' ? base.lead : base.arp;
   }
@@ -362,8 +437,8 @@ export function compose(name) {
             const hit = line[s % line.length];
             if (hit === '.' || hit === undefined) continue;
             if (!v.fight && section === 'a' && i < 4 && !['kick', 'heart', 'tick', 'tock', 'drip', 'wood'].includes(drum)) continue;
-            const g = { kick: 0.3, snare: 0.13, hat: 0.05, shaker: 0.05, wood: 0.1, tick: 0.075, tock: 0.065, tom: 0.17, heart: 0.34, drip: 0.06, clank: 0.07, timpani: 0.26 }[drum];
-            DRUMS[drum](mix, when(barNo, s), g * (hit === 'o' ? 0.55 : 1), { hat: 0.35, shaker: -0.4, wood: 0.25, tick: -0.25, tock: 0.25, drip: pick([-0.7, 0.7]), clank: -0.5 }[drum] ?? 0);
+            const g = { kick: 0.3, snare: 0.13, hat: 0.05, shaker: 0.05, wood: 0.1, tick: 0.075, tock: 0.065, tom: 0.17, heart: 0.34, drip: 0.06, clank: 0.07, timpani: 0.26, brush: 0.07, conga: 0.2, bongo: 0.12, cowbell: 0.05, triangle: 0.05, tamb: 0.06, gong: 0.3, k808: 0.34, snap: 0.1, cajon: 0.2 }[drum] ?? 0.1;
+            DRUMS[drum](mix, when(barNo, s), g * (hit === 'o' ? 0.55 : 1), { hat: 0.35, shaker: -0.4, wood: 0.25, tick: -0.25, tock: 0.25, drip: pick([-0.7, 0.7]), clank: -0.5, conga: -0.3, bongo: 0.3, tamb: 0.3, triangle: 0.4 }[drum] ?? 0);
           }
         }
         if (last && v.drums.kick) for (let k = 0; k < 4; k++) DRUMS.tom(mix, when(barNo, v.steps - 4 + k), 0.1 + k * 0.035, (k - 1.5) * 0.3);

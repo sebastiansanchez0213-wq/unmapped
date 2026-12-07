@@ -1,4 +1,4 @@
-// THE PIECES (web only): music written out by hand, tune by tune, for the places that are heard most. Everywhere else
+﻿// THE PIECES (web only): music written out by hand, tune by tune, for the places that are heard most. Everywhere else
 // the game still writes its own (composer.js). Notation: see score.js. Lengths are sixteenths (4 is a beat).
 // Every piece is a loop: the last bar leads back into the first.
 
@@ -105,7 +105,7 @@ const soft = { kick: 'x.......x.......', shaker: '..o...o...o...o.' };
 
 export const PIECES = {
   flesheng_boss: {
-    title: 'Feast of the Blood Sea', bpm: 164, hall: 0.28, loud: 0.19, fill: 'snare2', voices: { lead: 'brass', pad: 'strings', bass: 'moog', arp: 'pluck', counter: 'choir' },
+    title: 'Feast of the Blood Sea', bpm: 164, hall: 0.28, loud: 0.19, fill: 'snare2', voices: { lead: 'violin', pad: 'choir', bass: 'grit', arp: 'blip', counter: 'accordion' },
     drums: {
       hunt: { kick2: 'x..x..x.x..x..x.', snare2: '....x.......x...', hat: 'o.o.o.o.o.o.o.o.', taiko: 'x.......x.......' },
       frenzy: { kick2: 'x.x.x.x.x.x.x.x.', snare2: '....x...x...x.x.', ohat: '..x...x...x...x.', taiko: 'x...x...x...x...' },
@@ -119,7 +119,7 @@ export const PIECES = {
   },
 
   pause_boss: {
-    title: 'Stop the Clock', bpm: 168, hall: 0.24, loud: 0.19, fill: 'snare2', voices: { lead: 'brass', pad: 'strings', bass: 'moog', arp: 'marimba', counter: 'cello' },
+    title: 'Stop the Clock', bpm: 168, hall: 0.24, loud: 0.19, fill: 'snare2', voices: { lead: 'vibes', pad: 'organ', bass: 'moog', arp: 'marimba', counter: 'cello' },
     drums: {
       tick: { tick: 'x.x.x.x.x.x.x.x.', tock: '..o...o...o...o.', kick2: 'x.......x.......', taiko: 'x...............' },
       chase: { kick2: 'x..x..x.x..x..x.', snare2: '....x.......x...', tick: 'x.x.x.x.x.x.x.x.', hat: 'o.o.o.o.o.o.o.o.', taiko: 'x.......x.......' },
@@ -199,7 +199,7 @@ export const PIECES = {
   },
 
   osseon_boss: {
-    title: 'The Marrow King', bpm: 160, hall: 0.26, loud: 0.19, fill: 'snare2', voices: { lead: 'brass', pad: 'strings', bass: 'moog', arp: 'pluck', counter: 'violin' },
+    title: 'The Marrow King', bpm: 160, hall: 0.26, loud: 0.19, fill: 'snare2', voices: { lead: 'horn', pad: 'choir', bass: 'grit', arp: 'koto', counter: 'violin' },
     drums: {
       war: { kick2: 'x..x..x.x..x..x.', snare2: '....x.......x...', hat: 'o.o.o.o.o.o.o.o.', ohat: '.......x.......x', taiko: 'x.......x.......' },
       wall: { kick2: 'x.x.x.x.x.x.x.x.', snare2: '....x.......x.x.', ride: 'o.o.o.o.o.o.o.o.', taiko: 'x...x...x...x...' },
@@ -235,7 +235,7 @@ export const PIECES = {
   },
 
   gambit_duel: {
-    title: 'Mate in Nine', bpm: 140, hall: 0.3, loud: 0.17, fill: 'snare2', voices: { lead: 'violin', pad: 'strings', bass: 'cello', arp: 'pluck', counter: 'horn' },
+    title: 'Mate in Nine', bpm: 140, hall: 0.3, loud: 0.17, fill: 'snare2', voices: { lead: 'organ', pad: 'strings', bass: 'contra', arp: 'harp', counter: 'horn' },
     drums: { tense: { timpani: 'x.......x.......', rim: '....x.......x...' }, hard: { kick2: 'x.....x.x.......', snare2: '....x.......x...', hat: 'o.o.o.o.o.o.o.o.', timpani: 'x.......x.......' } },
     sections: [
       { name: 'a', prog: 'Am F Dm E7 Am F E7 E7', lead: DUEL_A, arp: 'up:2:-12', pad: 'stab', stab: [0, 6, 10], bass: 'gallop', drums: 'tense', hit: 'boom', vol: 0.95 },
@@ -321,3 +321,6 @@ export const PIECES = {
   },
 
 };
+
+import { MORE } from './pieces_more.js';
+Object.assign(PIECES, MORE);
