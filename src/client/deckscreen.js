@@ -1,4 +1,4 @@
-﻿// Aboard the ship (the drawing and keys of ShipInterior.java). The camera follows this player; the rest of the
+// Aboard the ship (the drawing and keys of ShipInterior.java). The camera follows this player; the rest of the
 // crew are drawn where they are. Panels (status board, mini-games, wardrobe) and loose particles are this
 // player's own and never go into the shared state.
 
@@ -253,28 +253,6 @@ export class DeckScreen {
     const plate = hull();
     for (let x = -mod(cx, 160); x < W; x += 160) for (let y = -mod(cy, 160); y < H; y += 160) g.image(plate, x, y);
     ctx.restore();
-  }
-
-  /** Outside, the landed ship is a small compact hull with its hatch on the ground (cx, cy: the planet's view). */
-  drawPad(g, state, cx, cy) {
-    const place = P.shipPlace(state), r = P.hullRect(place), ctx = g.ctx;
-    const x = Math.round(r.x0 - cx), y = Math.round(r.y0 - cy), w = r.x1 - r.x0, h = r.y1 - r.y0;
-    if (x > W || y > H || x + w < 0 || y + h < 0) return;
-    g.color(0, 0, 0, 70); g.fill(x + 8, y + 10, w, h); // its shadow
-    g.color(41, 41, 41); g.fill(x, y, w, h);
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(x + 4, y + 4, w - 8, h - 8);
-    ctx.clip();
-    const plate = hull();
-    for (let px = x + 4; px < x + w; px += 160) for (let py = y + 4; py < y + h; py += 160) g.image(plate, px, py);
-    ctx.restore();
-    // the hatch, in the middle of the face on the ground line, with its step
-    const hx = Math.round(place.doorX - cx) - 24, hy = place.up ? y : y + h - 14;
-    g.color(20, 20, 26); g.fill(hx - 4, hy - 2, 56, 16);
-    g.color(185, 185, 185); g.fill(hx, hy, 48, 12);
-    g.color(244, 204, 92); g.fill(hx - 4, hy, 4, 12); g.fill(hx + 48, hy, 4, 12);
-    g.color(196, 170, 120); g.fill(hx + 12, place.up ? hy + 14 : hy - 4, 24, 4); // the step
   }
 
   draw(ctx, state, me, code) {

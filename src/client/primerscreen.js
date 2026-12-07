@@ -1,4 +1,4 @@
-﻿// Standing on PRIMER (the drawing of Primer.java). The camera follows this player. The rocket console, tools
+// Standing on PRIMER (the drawing of Primer.java). The camera follows this player. The rocket console, tools
 // menu, bag, detector, notepad and Pip's speech box are this player's own; the lessons are shared.
 
 import { drawGeared } from './worngear.js';
@@ -333,19 +333,15 @@ export class PrimerScreen {
       else this.drawThings(g, p, cx, cy, clock);
     } else ART[state.landed].paint(g, state.worlds[state.landed], cx, cy, clock, this.viewer);
     this.drawDrops(g, state, cx, cy);
-    // outside, only the compact hull shows; the whole deck is drawn once you are aboard
-    const outsideView = mine.area === 'planet' || mine.area === 'ashore';
-    if (outsideView) this.deck.drawPad(g, state, cx, cy);
-    else this.deck.drawHull(g, state, sx, sy);
+    this.deck.drawHull(g, state, sx, sy);
     ctx.restore();
-    if (!outsideView) this.deck.drawShip(g, state, sx, sy, clock);
+    this.deck.drawShip(g, state, sx, sy, clock);
 
     // everyone and everything that stands up, back to front
     const crew = Object.values(state.players);
     let standing = crew.map(o => {
       if (o.deep) return { y: 0, draw: () => {} }; // down a hole
       const outside = o.area === 'planet' || o.area === 'ashore'; // (ashore: the bot, only for company)
-      if (outsideView && !outside) return { y: 0, draw: () => {} }; // aboard, out of sight through the hull
       const at = outside ? { x: o.x, y: o.y } : o.area === 'seat' ? null : { x: o.x + place.x, y: o.y + place.y };
       if (!at) return { y: 0, draw: () => {} };
       return {

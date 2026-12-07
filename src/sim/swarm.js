@@ -18,6 +18,10 @@ export const BRIDGE_LEN = R_OUT - R_IN + 40, BRIDGE_HALF = 55;
 export const BRIDGE_TICKS = 1500, GROW_TICKS = 80, MELT_TICKS = 90, HOLD_TICKS = 90, CALL_TICKS = 900;
 export const NEED = 3; // forms to call
 const REACH = 90, CORE_REACH = 170;
+// the current: the whole planet flows toward what the story needs next, and your own steps barely count against it
+export const CURRENT = 3.4, CURRENT_STOP = 70, SLOW = 0.4, GRIP = 0.12;
+export const FREE_TICKS = 150, SHOVE_REST = 600, SHOVE_RANGE = 260, BAIT_TICKS = 700, BAIT_RANGE = 520;
+const baited = new WeakSet(); // drops that have already drawn the swarm to them (this session only)
 
 ITEMS.microbot_clump = ['Planet Clump', 'A clump of the black swarm, kept like a little planet of its own. It never keeps still, and it listens. On any planet, press G: it spreads under your feet for a few seconds, so mud, sinking sand, sparks and bites cannot hold you, and it carries you a little faster.'];
 
@@ -153,14 +157,64 @@ const wallBlocks = (ws, w, x, y) => {
 /** Ground the swarm keeps out of: round the nodes, the rocket and the core and its moat. */
 const sacred = (x, y) => Math.hypot(x - PAD.x, y - PAD.y) < 520 || radius(x, y) < R_OUT + 300 || NODES.some(n => Math.hypot(x - n.x, y - n.y) < 330);
 
-/** Where this player needs to go next. */
-function goalFor(ws, player) {
+/** Where the current runs to right now, the same for everyone: the next wild node, the south bank (then the island once its bridge stands), the core, then the rocket once every node is called. Null while the story is done and you are free to roam and call the rest. */
+export function flowGoal(ws) {
   if (count(ws.called) < NEED) {
-    const wild = NODES.filter(n => n.bridge === undefined && !ws.called[n.i]);
-    if (wild.length) return wild.reduce((a, b) => (dist(player, a) <= dist(player, b) ? a : b));
+    const wild = NODES.find(n => n.bridge === undefined && !ws.called[n.i]);
+    if (wild) return wild;
   }
-  if (!ws.crossed) return NODES[2];
-  return ws.clumped ? PAD : CORE;
+  if (!ws.crossed) return extent(ws, 1) > 0 ? NODES[3] : NODES[2];
+  if (!ws.clumped) return CORE;
+  return count(ws.called) >= NODES.length ? PAD : null;
+}
+
+/** Which band of the planet a point is in: 0 the island, 1 the moat, 2 the outside. The current never carries anyone across the moat. */
+const band = (x, y) => { const r = radius(x, y); return r < R_IN ? 0 : r > R_OUT ? 2 : 1; };
+
+/** A drop that has drawn the swarm to it, if one is near enough to pull you. */
+const nearestBait = (ws, player) => {
+  let best = null, bd = BAIT_RANGE;
+  for (const b of ws.bait ?? []) { const d = dist(player, b); if (d < bd) { bd = d; best = b; } }
+  return best;
+};
+
+/** Stuck against something for a while: the current carries you round it, to the nearest free spot on your side of the moat. */
+function sidestep(ws, player, goal) {
+  const side = band(player.x, player.y), fx = goal.x - player.x, fy = goal.y - player.y, d = Math.hypot(fx, fy) || 1;
+  for (let r = 40; r <= 260; r += 20) {
+    for (const s of [1, -1]) {
+      const x = player.x - fy / d * r * s + fx / d * r * 0.5, y = player.y + fx / d * r * s + fy / d * r * 0.5;
+      if (!solid(ws, x, y) && band(x, y) === side) { Object.assign(player, { x, y }); say(player, 'THE SWARM CARRIES YOU ROUND IT'); return; }
+    }
+  }
+}
+
+/** The current on one player, once a tick: it carries them toward the goal unless they are pushing back, and they fight it only a little. */
+function ride(ws, player) {
+  if (player.shoveRest > 0) player.shoveRest--;
+  if (player.hover?.on) return;
+  if (player.freed > 0) { player.freed--; return; } // you pushed it back: free to walk for a little while
+  const goal = nearestBait(ws, player) ?? flowGoal(ws);
+  if (!goal) return; // roaming: the story is done
+  const d = dist(player, goal);
+  if (d <= CURRENT_STOP) { player.stuck = 0; return; } // at the place, where you can press E
+  const strength = CURRENT * (ws.mood?.kind === 'hostile' ? 1.35 : 1), k = strength / d;
+  const x0 = player.x, y0 = player.y;
+  if (!solid(ws, player.x + (goal.x - player.x) * k, player.y)) player.x += (goal.x - player.x) * k;
+  if (!solid(ws, player.x, player.y + (goal.y - player.y) * k)) player.y += (goal.y - player.y) * k;
+  if (Math.hypot(player.x - x0, player.y - y0) < 0.2) {
+    player.stuck = (player.stuck ?? 0) + 1;
+    if (player.stuck > 90) { player.stuck = 0; sidestep(ws, player, goal); }
+  } else player.stuck = 0;
+}
+
+/** E on open ground: the swarm parts round you for a moment, and you can walk where you like. */
+function shove(ws, player) {
+  if (player.shoveRest > 0) return say(player, 'THE SWARM IS STILL SETTLING FROM YOUR LAST PUSH.');
+  player.shoveRest = SHOVE_REST;
+  player.freed = FREE_TICKS;
+  (ws.shoves ??= []).push({ x: player.x, y: player.y, at: ws.t, until: ws.t + FREE_TICKS });
+  say(player, 'YOU PUSH THE SWARM BACK. IT PARTS AROUND YOU.');
 }
 
 const FACE = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
@@ -179,7 +233,7 @@ function act(ws, player, kind) {
     ws.streams.push({ x: player.x - Math.cos(a) * 60, y: player.y - Math.sin(a) * 60, dx: Math.cos(a), dy: Math.sin(a), at: ws.t, until: ws.t + STREAM_TICKS, mood: 'playful' });
     say(player, 'THE SWARM SWEEPS YOU UP');
   } else if (kind === 'helpful') {
-    const goal = goalFor(ws, player), d = dist(player, goal);
+    const goal = flowGoal(ws) ?? CORE, d = dist(player, goal);
     if (count(ws.called) >= NEED && !ws.crossed && d < 420 && extent(ws, 1) <= 0) { // the moat: a bridge as you come to it
       ws.bridge[1] = { at: ws.t, until: ws.t + BRIDGE_TICKS, from: 0 };
       say(player, 'THE SWARM BUILDS YOU A BRIDGE');
@@ -239,13 +293,18 @@ export const swarm = {
   pad: PAD,
   create(state) {
     return { mood: { n: 0, kind: 'calm' }, walls: [], streams: [], seed: 1 + Math.floor(nextRandom(state) * 60000), t: 0, bridge: [null, null, null, null], called: NODES.map(() => false), calls: NODES.map(() => -99999), held: NODES.map(() => 0),
-      crossed: false, clumped: false, taken: 0 };
+      crossed: false, clumped: false, taken: 0, bait: [], shoves: [] };
   },
   solid,
 
+  /** Walking is slow here (the current does most of the moving); a shove lets you go where you like for a moment. */
+  speed: (ws, player) => (player.freed > 0 || !flowGoal(ws) ? 1 : SLOW),
+  heavy: (ws, player) => (player.freed > 0 || !flowGoal(ws) ? 0 : GRIP),
+
   arrive(state, ws, player) {
     tell(player, 'SWARM: the ground is black and it is moving. Every grain of it is a tiny machine, and they gather into towers, walls and arches, then let go.',
-      'A ring of loose swarm lies to the north-east round the core. Nodes glow beside it: hold E at one, and the swarm will pour into a bridge.');
+      'It flows, and it will carry you where the story goes: follow the streams of bots. You can barely steer against it.',
+      'Hold E at a node to call the swarm. Press E on open ground to push it back for a moment. Drop an item to bait it.');
   },
 
   /** Once a tick for one player outside: if the swarm closed over you, it lets you out. */
@@ -255,6 +314,7 @@ export const swarm = {
       say(player, 'THE SWARM SHIFTED UNDER YOU');
     }
     if (!ws.crossed && radius(player.x, player.y) < R_IN - 30) ws.crossed = true;
+    ride(ws, player);
     if (!player.hover?.on) { // a stream of bots carries you
       for (const s of ws.streams ?? []) {
         if (ws.t >= s.until) continue;
@@ -272,6 +332,17 @@ export const swarm = {
     ws.walls ??= []; ws.streams ??= []; ws.mood ??= { n: 0, kind: 'calm' };
     ws.walls = ws.walls.filter(w => ws.t < w.until);
     ws.streams = ws.streams.filter(s => ws.t < s.until);
+    ws.shoves = (ws.shoves ?? []).filter(s => ws.t < s.until);
+    // a drop on the ground draws the swarm to it, until someone takes it back up
+    ws.bait ??= [];
+    const drops = state.primer?.drops ?? [];
+    ws.bait = ws.bait.filter(b => ws.t < b.until && drops.some(d => d.on === state.landed && d.x === b.x && d.y === b.y));
+    for (const d of drops) {
+      if (d.on !== state.landed || baited.has(d)) continue;
+      baited.add(d);
+      ws.bait.push({ x: d.x, y: d.y, at: ws.t, until: ws.t + BAIT_TICKS });
+      for (const p of out) say(p, 'THE SWARM GATHERS ON YOUR DROP');
+    }
     const m = moodAt(ws);
     if (m.n !== ws.mood.n) {
       ws.mood = m;
@@ -293,7 +364,8 @@ export const swarm = {
 
   use(state, ws, player) {
     const t = inReach(ws, player)[0];
-    if (!t || t.node !== undefined) return; // nodes are held, not pressed
+    if (!t) return shove(ws, player); // open ground: push it back
+    if (t.node !== undefined) return; // nodes are held, not pressed
     if (ws.clumped && have(state, 'microbot_clump')) {
       tell(player, 'The core hums. Your clump is the size of a fist now, and it will not stay still.', 'Press G with it on any planet.');
       return;

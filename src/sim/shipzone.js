@@ -1,15 +1,18 @@
-﻿// The ground the landed ship covers. Nothing alive that lives on a planet may walk, crawl or fly into it.
+// The ground the landed ship covers. Nothing alive that lives on a planet may walk, crawl or fly into it.
 // A creature is a box about its feet: `half` to either side, `tall` upward.
 
-import { shipPlace, hullRect } from './primer.js';
+import { shipPlace, HULL_EDGE } from './primer.js';
+import { deckLayout } from './deck.js';
 
 const HALF = 34, TALL = 70, FOOT = 10;
 
-/** The compact hull of the parked ship, as a box on the planet; null if no ship is down. */
+/** The walled rooms of the parked ship, as places on the planet, grown by the hull; null if no ship is down. */
 function boxes(state) {
   if (!state.landed || !state.aboard) return null;
-  const r = hullRect(shipPlace(state));
-  return [{ x0: r.x0, y0: r.y0, x1: r.x1, y1: r.y1 }];
+  const place = shipPlace(state);
+  return deckLayout(state.aboard.layout).walled.map(r => ({
+    x0: place.x + r.x - HULL_EDGE, y0: place.y + r.y - HULL_EDGE, x1: place.x + r.x + r.w + HULL_EDGE, y1: place.y + r.y + r.h + HULL_EDGE,
+  }));
 }
 
 const hit = (b, x, y, half, tall) => x + half > b.x0 && x - half < b.x1 && y + FOOT > b.y0 && y - tall < b.y1;

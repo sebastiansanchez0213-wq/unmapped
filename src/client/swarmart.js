@@ -113,6 +113,44 @@ export function paintSwarm(g, ws, cx, cy, clock) {
     }
   }
 
+  // the current: chevrons of bots that flow toward the next thing the story needs, on a fixed grid of the ground
+  const goal = M.flowGoal(ws), col = MOOD_RGB[ws.mood?.kind ?? 'calm'];
+  const GRID = 110;
+  for (let j = goal ? Math.floor(cy / GRID) - 1 : 0; goal && j <= Math.floor((cy + H) / GRID) + 1; j++) {
+    for (let i = Math.floor(cx / GRID) - 1; i <= Math.floor((cx + W) / GRID) + 1; i++) {
+      const wx = i * GRID + hash(i, j, 610) * 60, wy = j * GRID + hash(j, i, 611) * 60;
+      const dx = goal.x - wx, dy = goal.y - wy, d = Math.hypot(dx, dy);
+      if (d < M.CURRENT_STOP + 90 || d < 1) continue;
+      const ux = dx / d, uy = dy / d, along = ((t * 2.4 + hash(i, j, 612) * GRID) % GRID);
+      const hx = wx + ux * along - cx, hy = wy + uy * along - cy;
+      if (hx < -12 || hy < -12 || hx > W + 12 || hy > H + 12) continue;
+      const fade = Math.min(1, along / 30, (GRID - along) / 30);
+      g.color(...col, Math.round(200 * fade)); g.fill(Math.round(hx / 4) * 4, Math.round(hy / 4) * 4, 4, 4);
+      g.color(...col, Math.round(70 * fade)); g.fill(Math.round((hx - ux * 10) / 4) * 4, Math.round((hy - uy * 10) / 4) * 4, 4, 4);
+    }
+  }
+
+  // a drop on the ground: the bots pile up round it, and grow into a mound
+  for (const b of ws.bait ?? []) {
+    const grow = Math.min(1, (t - b.at) / 60), bx = b.x - cx, by = b.y - cy;
+    if (bx < -90 || by < -90 || bx > W + 90 || by > H + 90) continue;
+    for (let k = 0; k < 40; k++) {
+      const a = hash(k, 1, 660) * Math.PI * 2, r = Math.sqrt(hash(k, 2, 661)) * 46 * grow + 4;
+      const x = bx + Math.cos(a + t / 40) * r, y = by + Math.sin(a + t / 40) * r * 0.5;
+      g.color(k % 4 ? BODY : GLINT); g.fill(Math.round(x / 4) * 4, Math.round(y / 4) * 4 - Math.round((1 - r / 50) * 5), 6, 4);
+    }
+  }
+
+  // a shove: the swarm parts in a ring of bright bots that widens out from you
+  for (const s of ws.shoves ?? []) {
+    if (t >= s.until) continue;
+    const age = (t - s.at) / (s.until - s.at), r = age * M.SHOVE_RANGE, fade = 1 - age, sx = s.x - cx, sy = s.y - cy;
+    for (let k = 0; k < 36; k++) {
+      const a = k / 36 * Math.PI * 2;
+      g.color(150, 240, 255, Math.round(230 * fade)); g.fill(Math.round((sx + Math.cos(a) * r) / 4) * 4, Math.round((sy + Math.sin(a) * r * 0.5) / 4) * 4, 8, 8);
+    }
+  }
+
   // the nodes
   for (const n of M.NODES) {
     const x = n.x - cx, y = n.y - cy;
