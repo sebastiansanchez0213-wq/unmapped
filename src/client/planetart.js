@@ -32,7 +32,7 @@ const STYLE = {
   Empyrean: [c(250, 240, 214), c(120, 24, 14), 'WHAT YOU DID'],
   Loom: [c(196, 168, 128), c(150, 80, 72), 'THE WOVEN WORLD'],
   Murmur: [c(54, 62, 84), c(16, 18, 30), 'BE VERY QUIET'],
-  Swarm: [c(24, 26, 36), c(6, 7, 11), 'IT NEVER KEEPS STILL'], Slant: [c(110, 84, 70), c(40, 36, 78), 'DOWN IS SIDEWAYS'], Foldrock: [c(238, 230, 208), c(120, 150, 190), 'PAPER THIN'],
+  Swarm: [c(24, 26, 36), c(6, 7, 11), 'IT NEVER KEEPS STILL'], Slant: [c(110, 84, 70), c(40, 36, 78), 'THE WORLD ON ITS SIDE'],
 };
 const UNKNOWN = [c(66, 104, 224), c(40, 40, 80), ''];
 
@@ -364,11 +364,6 @@ const GROUND = {
     const g = fill((x, y) => (y % 14 < 7 ? (fbm(x, y, 95) > 0.5 ? c(120, 92, 76) : c(92, 70, 62)) : (hash(idiv(x, 2), idiv(y, 2), 96) > 0.9 ? c(200, 160, 110) : c(74, 56, 52))));
     g.color = c(40, 36, 78); g.rect(44, 0, 20, T);
     for (let k = 0; k < 5; k++) { g.color = c(255, 196, 96); g.rect(40, 8 + k * 11, 4, 4); }
-    return g;
-  },
-  Foldrock() {
-    const g = fill((x, y) => ((x + y) % 16 < 1 || Math.abs(x - y * 0.6 - 18) < 1 ? c(150, 170, 200) : fbm(x, y, 97) > 0.55 ? c(246, 240, 224) : c(232, 222, 196)));
-    for (let k = 0; k < 4; k++) { g.color = c(120, 150, 190); g.rect(0, 10 + k * 14, T, 1); }
     return g;
   },
   Swarm() {

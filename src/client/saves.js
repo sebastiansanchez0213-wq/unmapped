@@ -72,9 +72,15 @@ function ready(state) {
     player.keys = { x: 0, y: 0, e: false, shift: false };
     delete player.holding;
   }
+  if (state.landed && state.landed !== 'Primer' && !WORLDS[state.landed]) { // saved on a planet that was taken out: lifted off
+    state.landed = null; state.airlock = null; state.hatch = false;
+    for (const player of Object.values(state.players)) if (player.area === 'planet' || player.area === 'ashore') player.area = 'deck';
+  }
   // a save from before a planet gained something new still opens
   for (const [name, ws] of Object.entries(state.worlds ?? {})) {
+    if (!WORLDS[name]) { delete state.worlds[name]; continue; } // a planet that was taken out (Foldrock): its saved state is dropped
     const fresh = WORLDS[name]?.create(structuredClone({ ...state, worlds: {} }));
+    if (fresh?.ver && ws.ver !== fresh.ver) for (const k of Object.keys(ws)) delete ws[k]; // a planet that was rebuilt (Slant): start it again
     if (fresh) for (const k of Object.keys(fresh)) if (!(k in ws)) ws[k] = fresh[k];
   }
   return state;

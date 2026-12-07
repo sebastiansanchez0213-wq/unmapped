@@ -6,7 +6,6 @@ import { WORLDS } from '../worlds.js';
 import * as Haul from '../haul.js';
 import { swarmAll } from './swarm.js';
 import { slantAll } from './slant.js';
-import { foldrockAll } from './foldrock.js';
 import { puppet as puppetFight } from './empyrean.js';
 import * as Q from '../pals.js';
 import * as Ark from '../ark.js';
@@ -770,7 +769,6 @@ const OWN = {
   Tempus: [ysmere],
   Swarm: [swarmAll],
   Slant: [slantAll],
-  Foldrock: [foldrockAll],
   Osseon: [inkbeard, h => tame(h, 'Osseon')],
   Empyrean: [paradise],
 };

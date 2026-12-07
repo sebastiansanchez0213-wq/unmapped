@@ -1,4 +1,4 @@
-﻿// Standing on PRIMER (the drawing of Primer.java). The camera follows this player. The rocket console, tools
+// Standing on PRIMER (the drawing of Primer.java). The camera follows this player. The rocket console, tools
 // menu, bag, detector, notepad and Pip's speech box are this player's own; the lessons are shared.
 
 import { drawGeared } from './worngear.js';
@@ -269,6 +269,7 @@ export class PrimerScreen {
     if (held.has('w') || held.has('arrowup')) y = -1;
     else if (held.has('s') || held.has('arrowdown')) y = 1;
     if (inv.holds) { x = 0; y = 0; }
+    if (this.turnAng != null && player.area === 'planet') [x, y] = [-y || 0, x]; // the camera is turned a quarter: up on the screen is east in the world
     this.keys(player, x, y, held.has('e') && !wasOpen, held.has('shift') || held.has(' '), commands);
 
     if (pressed.has('f')) inv.toggle(commands);
@@ -282,7 +283,8 @@ export class PrimerScreen {
     const rx = console.x - this.camera.x, ry = console.y - this.camera.y;
     const px = player.x - this.camera.x, py = player.y - this.camera.y;
     for (const click of missed) {
-      const c = unzoom(click);
+      let c = unzoom(click);
+      if (this.turnAng != null && player.area === 'planet') c = { x: W / 2 - (c.y - H / 2), y: H / 2 + (c.x - W / 2) }; // back into the world's own direction
       if (inv.panel || ART[state.landed]?.captures?.()) break;
       if (state.landed === 'Circuitra' && player.area === 'planet') commands.push({ type: 'palClick', x: c.x + this.camera.x, y: c.y + this.camera.y });
       if (inRect(c, { x: px - 30, y: py - 30, w: 60, h: 60 })) inv.toggle(commands);
@@ -405,6 +407,15 @@ export class PrimerScreen {
     const zoom = player.hover?.on && !held ? ZOOMS[player.hover.zoom ?? 5] : 1;
     this.zoom = zoom;
     const art = ART[state.landed], ws = state.worlds[state.landed];
+    // a world drawn with the camera turned (Slant): the angle eases to what the planet wants, and the art is told
+    const turnWant = art?.turn ? (art.turn(ws) ? -Math.PI / 2 : 0) : null;
+    if (turnWant == null) this.turnAng = null;
+    else {
+      if (this.turnAng == null) this.turnAng = turnWant;
+      else { const d = turnWant - this.turnAng; this.turnAng += Math.abs(d) < 0.02 ? d : Math.sign(d) * 0.02; }
+      art.setAngle?.(this.turnAng);
+    }
+    const ang = this.turnAng ?? null;
     ctx.save();
     if (zoom < 1) this.drawWide(ctx, state, me, cx, cy, zoom); // already shrunk, so it goes down before the scaling
     else this.wide = null;
@@ -414,11 +425,14 @@ export class PrimerScreen {
       ctx.translate(-W / 2, -H / 2);
     }
     if (zoom >= 1) {
-      this.drawWorld(ctx, g, state, me, cx, cy);
+      if (ang != null && !player.deep) this.drawTurned(ctx, g, state, me, cx, cy, ang);
+      else this.drawWorld(ctx, g, state, me, cx, cy);
       if (!player.deep) {
-        art?.shade?.(g, ws, player.x - cx, player.y - cy, state.tick, player);
+        if (ang != null) this.turnBegin(ctx, ang);
         drawTells(g, state, cx, cy); // small signs of who holds the bosses' strings
         this.strings.draw(g, state, me, cx, cy);
+        if (ang != null) ctx.restore();
+        art?.shade?.(g, ws, player.x - cx, player.y - cy, state.tick, player);
       }
     }
 
@@ -426,12 +440,18 @@ export class PrimerScreen {
       const mine = took(state) === 'mask' ? `Q: MASK AND HAT ${player.worn ? 'ON' : 'OFF'}${player.worn ? (this.strings.out ? '    G: TENTACLES ON  (CLICK LEFT OR RIGHT: THAT STRING CATCHES / SETS DOWN. CLICK YOURSELF: SWING)    R: HIS VIEW' : '    G: TENTACLES    R: HIS VIEW') : ''}` : `Q: WINGS ${player.worn ? 'ON' : 'OFF'}`;
       g.shadowed(mine, 14, H - 22, 1, '#ffe08a');
     }
+    if (ang != null) this.turnBegin(ctx, ang);
     for (const b of this.bits) { g.color(...b.color, Math.min(255, b.life * 8)); g.fill(Math.round(b.x - cx), Math.round(b.y - cy), 3, 3); }
+    if (ang != null) ctx.restore();
     for (const w of this.words) {
       const alpha = Math.min(255, w.life * 6);
-      g.shadowed(w.text, w.x - cx - textWidth(w.text) / 2, w.y - cy, 1, rgb(...w.color, alpha));
+      let wx = w.x - cx, wy = w.y - cy;
+      if (ang != null) [wx, wy] = this.turnPoint(wx, wy, ang); // the words stay upright, at the turned place
+      g.shadowed(w.text, wx - textWidth(w.text) / 2, wy, 1, rgb(...w.color, alpha));
     }
+    if (ang != null) this.turnBegin(ctx, ang);
     if (!this.inventory.panel && !player.deep) this.drawArrow(g, state, player, cx, cy);
+    if (ang != null) ctx.restore();
     ctx.restore();
     if (!player.deep) this.drawBanner(g, state);
     if (!player.deep && !this.inventory.panel && this.talk.length === 0) art?.hud?.(g, state.worlds[state.landed]);
@@ -442,6 +462,38 @@ export class PrimerScreen {
     else if (player.choice && state.landed !== 'Primer') this.choice.draw(g, player.choice);
     this.ark.draw(g, state, state.tick);
     this.overlook.draw(g, state);
+  }
+  /** The screen's own turn about its middle, for a world drawn with the camera turned. */
+  turnBegin(ctx, ang) {
+    ctx.save();
+    ctx.translate(W / 2, H / 2);
+    ctx.rotate(ang);
+    ctx.translate(-W / 2, -H / 2);
+  }
+  /** Where a point of the unturned view lands on the turned screen. */
+  turnPoint(x, y, ang) {
+    const u = x - W / 2, v = y - H / 2, c = Math.cos(ang), s = Math.sin(ang);
+    return [W / 2 + u * c - v * s, H / 2 + u * s + v * c];
+  }
+  /**
+   * The world with the camera turned: the ordinary view is painted in as many screen-sized pieces as it takes to cover the
+   * turned screen (the screen is wider than it is tall, so a quarter turn wants a taller piece of the world), then turned.
+   */
+  drawTurned(ctx, g, state, me, cx, cy, ang) {
+    const quarter = Math.abs(Math.abs(Math.sin(ang)) - 1) < 0.001 || Math.abs(Math.sin(ang)) < 0.001;
+    this.turnBegin(ctx, ang);
+    for (const dx of quarter ? [0] : [-W, 0, W]) {
+      for (const dy of [0, -H, H]) {
+        ctx.save();
+        ctx.translate(dx, dy);
+        ctx.beginPath();
+        ctx.rect(0, 0, W, H);
+        ctx.clip();
+        this.drawWorld(ctx, g, state, me, cx + dx, cy + dy);
+        ctx.restore();
+      }
+    }
+    ctx.restore();
   }
   /**
    * Zoomed out there are up to 25 screenfuls on show, too many to draw every frame. They are painted a few at a time

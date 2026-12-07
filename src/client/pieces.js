@@ -77,15 +77,11 @@ const SKY_B = bars('A5:6 C6:2 F6:8', 'G6:6 E6:2 C6:8', 'D6:6 G6:2 B5:8', 'C6:6 E
 const LETHE_A = bars('B4:12 C5:4', 'A4:8 C5:8', 'G4:12 F#4:4', 'F4:8 D5:8', 'E4:16', 'C5:12 B4:4', 'F4:6 B4:2 D5:8', 'B4:16');
 const LETHE_B = bars('A5:12 G5:4', 'B5:8 G5:8', 'D6:12 B5:4', 'G5:8 B5:8', 'E6:12 C6:4', 'B5:8 G5:8', 'A5:6 C6:2 F6:8', 'B5:16');
 
-// ======================================================================= Slant, Foldrock
+// ======================================================================= Slant
 const SLANT_A = bars('D5:4 F#5:4 A5:6 G5:2', 'E5:6 G5:2 C6:8', 'B5:4 G5:4 D5:4 G5:4', 'F#5:8 A5:4 D6:4', 'D6:4 C6:4 A5:4 G5:4', 'E5:4 G5:4 C6:8', 'B5:6 A5:2 G5:4 B5:4', 'A5:12 r:4');
 const SLANT_B = bars('A5:4 D6:4 F#6:8', 'G5:4 C6:4 E6:8', 'D6:6 B5:2 G5:8', 'F#6:6 E6:2 D6:8', 'E6:4 D6:4 C6:4 A5:4', 'G5:4 C6:4 E6:8', 'D6:4 B5:4 G5:4 A5:4', 'D6:16');
 const SUMP_A = bars('D5:8 F5:4 E5:4', 'D5:6 C5:2 Bb4:8', 'G4:8 Bb4:4 D5:4', 'A4:12 C#5:4', 'D5:6 F5:2 A5:8', 'G5:6 F5:2 D5:8', 'Bb4:8 D5:4 G5:4', 'A4:16');
 const SUMP_B = bars('F5:8 A5:8', 'G5:8 Bb5:8', 'D6:12 C6:4', 'A5:16', 'Bb5:8 A5:4 G5:4', 'F5:8 D5:8', 'E5:8 G5:4 A5:4', 'D5:16');
-const FOLD_A = bars('E5:2 G5:2 C6:4 B5:2 G5:2 E5:4', 'F5:2 A5:2 C6:4 A5:2 F5:2 A5:4', 'G5:2 B5:2 D6:4 C6:2 B5:2 G5:4', 'E5:4 G5:4 C6:8', 'E5:2 G5:2 C6:4 D6:2 E6:2 C6:4', 'C6:2 A5:2 F5:4 A5:2 C6:2 F6:4', 'D6:2 B5:2 G5:4 B5:2 D6:2 G6:4', 'C6:12 r:4');
-const FOLD_B = bars('G5:4 E6:4 D6:4 C6:4', 'A5:4 F6:4 E6:4 D6:4', 'B5:4 G6:4 F6:4 D6:4', 'C6:6 E6:2 G6:8', 'F6:4 E6:4 D6:4 C6:4', 'A5:4 C6:4 F6:8', 'G5:4 B5:4 D6:4 F6:4', 'E6:12 C6:4');
-const ROOMS_A = bars('E5:4 B4:4 G5:4 B4:4', 'A5:4 E5:4 C5:4 E5:4', 'F#5:4 D#5:4 B4:4 D#5:4', 'E5:8 G5:8', 'G5:4 B5:4 E6:4 B5:4', 'A5:4 C6:4 E6:4 C6:4', 'D#6:4 B5:4 F#5:4 B5:4', 'E6:12 r:4');
-const ROOMS_B = bars('B5:8 G5:8', 'A5:8 C6:8', 'D#6:8 F#6:8', 'E6:8 B5:8', 'G5:6 B5:2 E6:8', 'C6:6 E6:2 A6:8', 'F#6:8 D#6:4 B5:4', 'E5:16');
 
 // ======================================================================= Flesheng, the feast
 const FEAST_A = bars(
@@ -324,21 +320,4 @@ export const PIECES = {
     ],
   },
 
-  foldrock_paper: {
-    title: 'Creaseton Folds a Crane', bpm: 112, hall: 0.3, loud: 0.13, voices: { lead: 'box', pad: 'super', bass: 'cello', arp: 'pluck', counter: 'nylon' },
-    drums: { lite: { kick2: 'x.......x.......', hat: '..o...o...o...o.' } },
-    sections: [
-      { name: 'a', prog: 'C F G C Am F G C', lead: FOLD_A, pad: 'whole', bass: 'oom', arp: 'up:2:0', drums: 'lite' },
-      { name: 'b', prog: 'C Dm G C F Am G C', lead: FOLD_B, v: { lead: 'glass' }, arp: 'up:1:0', pad: 'whole', bass: 'oom', drums: 'lite', vol: 1.05 },
-    ],
-  },
-
-  foldrock_rooms: {
-    title: 'The Other Side of the Page', bpm: 84, hall: 0.5, loud: 0.12, voices: { lead: 'vibes', pad: 'drone', bass: 'sub', arp: 'bell', counter: 'cello' },
-    drums: {}, mix: { pad: 0.4 },
-    sections: [
-      { name: 'a', prog: 'Em Am B7 Em Em Am B7 Em', lead: ROOMS_A, pad: 'whole', bass: 'long', arp: 'broken:4:12' },
-      { name: 'b', prog: 'Em Am B7 Em C Am B7 Em', lead: ROOMS_B, v: { lead: 'glass' }, pad: 'whole', bass: 'long', arp: 'ping:2:12', vol: 1.05 },
-    ],
-  },
 };

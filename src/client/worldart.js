@@ -29,8 +29,7 @@ import { paintEmpyrean, shadeEmpyrean, bannerEmpyrean, hudEmpyrean, cameraEmpyre
 import { paintTempus, shadeTempus, inputTempus, hudTempus, tempusMapUp, standingTempus } from './tempusart.js';
 import { paintOsseon, underOsseon, ridingOsseon, overOsseon, shadeOsseon, bannerOsseon, inputOsseon, hudOsseon, osseonMapUp } from './osseonart.js';
 import { paintWilds } from './wildsart.js';
-import { paintSlant, standingSlant, bannerSlant, shadeSlant } from './slantart.js';
-import { paintFoldrock, standingFoldrock, bannerFoldrock } from './foldrockart.js';
+import { paintSlant, standingSlant, bannerSlant, shadeSlant, turnSlant, setSlantAngle } from './slantart.js';
 import { paintSwarm, standingBots, shadeSwarm, bannerSwarm } from './swarmart.js';
 import { standingEmpyrean, hudBiome } from './empyreanwild.js';
 import { endWash } from './doodletint.js';
@@ -80,8 +79,7 @@ export const ART = {
     hud: (g, ws) => { hudEmpyrean(g, ws); hudBiome(g); }, camera: cameraEmpyrean,
   },
   Tempus: { paint: paintTempus, standing: standingTempus, shade: shadeTempus, input: inputTempus, hud: hudTempus, captures: tempusMapUp },
-  Slant: { paint: paintSlant, standing: standingSlant, banner: bannerSlant, shade: shadeSlant },
-  Foldrock: { paint: paintFoldrock, standing: standingFoldrock, banner: bannerFoldrock },
+  Slant: { paint: paintSlant, standing: standingSlant, banner: bannerSlant, shade: shadeSlant, turn: turnSlant, setAngle: setSlantAngle },
   Swarm: { paint: paintSwarm, standing: standingBots, shade: shadeSwarm, banner: bannerSwarm },
   Osseon: { paint: paintOsseon, under: underOsseon, riding: ridingOsseon, over: overOsseon, shade: shadeOsseon, banner: bannerOsseon, input: inputOsseon, hud: hudOsseon, captures: osseonMapUp },
 };

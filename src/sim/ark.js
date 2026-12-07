@@ -51,8 +51,7 @@ const FROM = {
   Doodlum: 'crayon_stub graphite_chunk paint_tube',
   Null: 'null_heart',
   Swarm: 'microbot_clump',
-  Slant: 'slant_knot slant_glint plumb_charm',
-  Foldrock: 'fold_crease fold_scrap paper_crown',
+  Slant: 'slant_moss slant_tooth slant_hook plumb_charm',
 };
 
 const home = id => Object.keys(FROM).find(world => FROM[world].split(' ').includes(id)) ?? 'Empyrean';
