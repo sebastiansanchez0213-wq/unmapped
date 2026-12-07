@@ -40,6 +40,8 @@ export function* slant(h) {
   yield* talk(h, 'wick', () => ws.lamp >= 1);
   for (let i = 0; i < 3; i++) if (ws.lamp === 1) yield* tap(h, S.LAMPS[i], () => ws.lamps[i], 40, 3);
   yield* talk(h, 'level', () => ws.riddle === 1, 0);
+  ws.stones ??= [false, false, false];
+  for (let i = 0; i < 3; i++) yield* tap(h, S.STONES[i], () => ws.stones[i], 40, 4);
   if (ws.kid.s === 0) yield* tap(h, S.ROLLO, () => ws.kid.s !== 0, 50);
   for (let i = 0; i < 6 && ws.kid.s === 1; i++) {
     yield* h.far(S.HOME, 150);

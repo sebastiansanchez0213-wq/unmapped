@@ -54,6 +54,7 @@ function rows(game) {
   if (!title) press('SAVE AND LOAD', menus => menus.show('save'), 'green');
   set('AUTOSAVE', ...onOff('autosave'));
   set('SKIP TUTORIAL', ...onOff('skipTutorial'));
+  set('PLAY TIMER', ...onOff('clock')); // how long you have been playing, in real time (CRAB shows it too)
   if (state && tamedBy(state).length) { // only those you have tamed can be chosen
     set('HELPER', () => helperOf(state).name, d => {
       const ids = [...tamedBy(state), 'none'], at = Math.max(0, ids.indexOf(state.companion ?? 'none'));

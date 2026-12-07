@@ -1,4 +1,4 @@
-﻿// Starts the game and runs the loop: fixed 50 ticks a second for the simulation, drawing every frame.
+// Starts the game and runs the loop: fixed 50 ticks a second for the simulation, drawing every frame.
 // Everyone starts on the title screen. PLAY is single player; the Multiplayer button creates or joins a lobby.
 
 import { bossVoices } from './client/bossvoices.js';
@@ -174,6 +174,7 @@ async function start() {
     return screens.flight.chart || state.asking ? null : 'seat';
   }
   let crab = false; // TurboBot was started from the title screen
+  let playSince = Date.now(); // when this game began, by the real clock (never sped up, slowed down or paused by anything in the game)
   let saved = 0; // how long AUTOSAVED stays up
   const title = new TitleScreen(sky, {
     play: turbo => { // this page's own game: a new one, unless you have loaded a save
@@ -182,6 +183,7 @@ async function start() {
       atTitle = false;
       showing = '';
       crab = !!turbo;
+      playSince = Date.now();
       if (turbo) { // typing CRAB on the title screen: the bot plays the whole game, at TURBO
         skipTutorial(solo.state);
         setMode(solo.state, SPECTATOR, 4);
@@ -470,6 +472,10 @@ async function start() {
       }
       soundHint();
       songCard(ctx, tune(), session.state.landed);
+      if ((prefs.clock || crab) && !atTitle) { // the play timer, in real time
+        const sec = Math.floor((Date.now() - playSince) / 1000), tm = `TIME ${String(Math.floor(sec / 3600)).padStart(2, '0')}:${String(Math.floor(sec / 60) % 60).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`;
+        drawText(ctx, tm, VIEW_W - textWidth(tm, 1) - 12, VIEW_H - 32, 1, 'rgb(255,236,170)');
+      }
       if (saved > 0) drawText(ctx, 'AUTOSAVED', VIEW_W - textWidth('AUTOSAVED', 1) - 12, VIEW_H - 18, 1, 'rgb(150,226,255)');
       updates.draw(ctx);
       menus.draw(ctx);

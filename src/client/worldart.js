@@ -79,7 +79,7 @@ export const ART = {
     hud: (g, ws) => { hudEmpyrean(g, ws); hudBiome(g); }, camera: cameraEmpyrean,
   },
   Tempus: { paint: paintTempus, standing: standingTempus, shade: shadeTempus, input: inputTempus, hud: hudTempus, captures: tempusMapUp },
-  Slant: { paint: paintSlant, standing: standingSlant, banner: bannerSlant, shade: shadeSlant, turn: turnSlant, setAngle: setSlantAngle },
+  Slant: { paint: paintSlant, standing: standingSlant, banner: bannerSlant, shade: shadeSlant, turn: turnSlant, setAngle: setSlantAngle, sideways: true },
   Swarm: { paint: paintSwarm, standing: standingBots, shade: shadeSwarm, banner: bannerSwarm },
   Osseon: { paint: paintOsseon, under: underOsseon, riding: ridingOsseon, over: overOsseon, shade: shadeOsseon, banner: bannerOsseon, input: inputOsseon, hud: hudOsseon, captures: osseonMapUp },
 };

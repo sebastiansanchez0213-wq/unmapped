@@ -432,7 +432,8 @@ export class PrimerScreen {
         drawTells(g, state, cx, cy); // small signs of who holds the bosses' strings
         this.strings.draw(g, state, me, cx, cy);
         if (ang != null) ctx.restore();
-        art?.shade?.(g, ws, player.x - cx, player.y - cy, state.tick, player);
+        if (ang != null && art?.sideways) { this.turnBegin(ctx, ang); art?.shade?.(g, ws, player.x - cx, player.y - cy, state.tick, player); ctx.restore(); } // (the words lie on their side too)
+        else art?.shade?.(g, ws, player.x - cx, player.y - cy, state.tick, player);
       }
     }
 
@@ -446,6 +447,7 @@ export class PrimerScreen {
     for (const w of this.words) {
       const alpha = Math.min(255, w.life * 6);
       let wx = w.x - cx, wy = w.y - cy;
+      if (ang != null && art?.sideways) { this.turnBegin(ctx, ang); g.shadowed(w.text, wx - textWidth(w.text) / 2, wy, 1, rgb(...w.color, alpha)); ctx.restore(); continue; }
       if (ang != null) [wx, wy] = this.turnPoint(wx, wy, ang); // the words stay upright, at the turned place
       g.shadowed(w.text, wx - textWidth(w.text) / 2, wy, 1, rgb(...w.color, alpha));
     }
@@ -453,15 +455,35 @@ export class PrimerScreen {
     if (!this.inventory.panel && !player.deep) this.drawArrow(g, state, player, cx, cy);
     if (ang != null) ctx.restore();
     ctx.restore();
-    if (!player.deep) this.drawBanner(g, state);
-    if (!player.deep && !this.inventory.panel && this.talk.length === 0) art?.hud?.(g, state.worlds[state.landed]);
-    if (this.notes && !this.inventory.panel && !held && !player.deep) this.drawNotes(g, state);
+    const ui = (c, gg) => { // the banner, the notepad, what people say and the question boxes
+      if (!player.deep) this.drawBanner(gg, state);
+      if (!player.deep && !this.inventory.panel && this.talk.length === 0) art?.hud?.(gg, state.worlds[state.landed]);
+      if (this.notes && !this.inventory.panel && !held && !player.deep) this.drawNotes(gg, state);
+      if (!this.inventory.panel && this.talk.length > 0) drawDialogue(c, this.talk[0], this.typed);
+      else if (!this.inventory.panel && player.choice && state.landed !== 'Primer') this.choice.draw(gg, player.choice);
+    };
+    if (ang != null && art?.sideways) this.sidewaysUi(ctx, ang, ui); else ui(ctx, g);
     if (!this.inventory.panel && !held && this.talk.length === 0) arkHud(g, state, player);
     if (this.inventory.panel) this.inventory.draw(ctx, state, player);
-    else if (this.talk.length > 0) drawDialogue(ctx, this.talk[0], this.typed);
-    else if (player.choice && state.landed !== 'Primer') this.choice.draw(g, player.choice);
     this.ark.draw(g, state, state.tick);
     this.overlook.draw(g, state);
+  }
+  /** The words and boxes of the screen, drawn upright on a spare picture and then laid on their side with the world (a world that lies sideways has sideways words). */
+  sidewaysUi(ctx, ang, draw) {
+    if (!this.sideCanvas) { this.sideCanvas = Object.assign(document.createElement('canvas'), { width: W, height: H }); this.sideCtx = this.sideCanvas.getContext('2d'); }
+    const o = this.sideCtx;
+    o.setTransform(1, 0, 0, 1, 0, 0);
+    o.clearRect(0, 0, W, H);
+    o.imageSmoothingEnabled = false;
+    draw(o, new G(o));
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    ctx.translate(W / 2, H / 2);
+    ctx.rotate(ang);
+    ctx.scale(H / W, H / W); // (a screen turned a quarter is only as wide as the old one was tall)
+    ctx.translate(-W / 2, -H / 2);
+    ctx.drawImage(this.sideCanvas, 0, 0);
+    ctx.restore();
   }
   /** The screen's own turn about its middle, for a world drawn with the camera turned. */
   turnBegin(ctx, ang) {
