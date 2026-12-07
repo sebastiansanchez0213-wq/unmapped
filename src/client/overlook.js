@@ -15,7 +15,6 @@ import { sfx } from './audio.js';
 const INK = { k: [18, 10, 24], r: [196, 62, 66], d: [120, 34, 48], w: [238, 232, 222], g: [255, 214, 90], p: [136, 82, 176], v: [86, 50, 120], t: [70, 200, 190], b: [120, 90, 64], n: [92, 220, 130], s: [150, 150, 168] };
 const SPRITES = {
   shokking: ['......kkkk......', '....kkrrrrkk....', '...krrwrrwrrk...', '..krrrkrrkrrrk..', '.krrrrrrrrrrrrk.', '.krwkwkwkwkwkrk.', '.krkkkkkkkkkkrk.', '.krkwkwkwkwkwrk.', '..krrrrrrrrrrk..', '...kdk.kk.kdk...', '..kdk.kdk..kdk..', '..kk...kk...kk..'],
-  warden: ['kkkkkkkkkkkk....', 'kpppppppppppk...', 'kpkkkkkkkkkpk...', 'kpk.kkkkkkkpkkkk', 'kpk.kvvvvvkpk.vk', 'kpk.kvwwvvkpk.vk', 'kpk.kvwwvvkpk.vk', 'kpk.kkkkkkkpk.vk', 'kpkkkkkkkkkpk.vk', 'kpppppppppppk.vk', 'kkkkkkkkkkkkk.vk', '...kvvvvvvvvvvvk'],
   king: ['.......kk.......', '.....kkggkk.....', '.......kk.......', '....kkvvvvkk....', '...kvvvvvvvvk...', '...kvvwvvwvvk...', '....kvvvvvvk....', '.....kvvvvk.....', '....kggggggk....', '....kvvvvvvk....', '..kkvvvvvvvvkk..', '..kkkkkkkkkkkk..'],
   bug: ['..k..........k..', '...k........k...', '....kk.kk.kk....', '.....knnnnk.....', '.k..knwnnwnk..k.', '..kkkkkkkkkkkk..', '....knnkknnk....', '.kkkknnkknnkkkk.', '....knnkknnk....', '..kkknnkknnkkk..', '.k...kkkkkk...k.', '................'],
   soulmaw: ['...kkkkkkkkkk...', '..kwwwwwwwwwwk..', '.kwwkkwwwwkkwwk.', '.kwwktwwwwktwwk.', '.kwwwwwkkwwwwwk.', '.kkwwwwwwwwwwkk.', '.kwkwkwkwkwkwkk.', '..kkkkkkkkkkkk..', '..kkkkttttkkkk..', '..kwkwkwkwkwkk..', '...kwwwwwwwwk...', '....kkkkkkkk....'],
@@ -25,7 +24,6 @@ const SPRITES = {
 };
 const BOSSES = {
   Flesheng: [['shokking', 'THE SHOKKING', 'shokkingBeaten']],
-  Tesseron: [['warden', 'TESSERACT WARDEN', 'wardenBeaten']],
   Gambit: [['king', 'THE BLACK KING', 'kingBeaten']],
   Circuitra: [['bug', 'THE BUG', 'bugBeaten']],
   Osseon: [['soulmaw', 'THE SOULMAW', 'slain'], ['inkbeard', 'CAPTAIN INKBEARD', 'seaBeaten']],

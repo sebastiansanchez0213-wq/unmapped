@@ -11,7 +11,6 @@ import * as Cave from './seacave.js';
 import * as Pause from './pause.js';
 import * as Time from './tempustime.js';
 import * as Spark from './sparkking.js';
-import { geo, wardenSummon } from './tesseron.js';
 import { kingJump } from './gambit.js';
 import { circuitra, PLACE, at as circuitAt } from './circuitra.js';
 import { mawBegin, RING, SHARDS, seaCave } from './osseon.js';
@@ -19,7 +18,6 @@ import { gain } from './bag.js';
 
 export const FIGHTS = [
   { id: 'shokking', name: 'THE SHOKKING', planet: 'Flesheng' },
-  { id: 'warden', name: 'TESSERACT WARDEN', planet: 'Tesseron' },
   { id: 'king', name: 'THE BLACK KING', planet: 'Gambit' },
   { id: 'bug', name: 'THE BUG', planet: 'Circuitra' },
   { id: 'soulmaw', name: 'THE SOULMAW', planet: 'Osseon' },
@@ -42,18 +40,6 @@ const JUMPS = {
     if (!end) return;
     Object.assign(ws.king, { state: 'stranded', t: 0, x, y: y - 150, tx: x, ty: y - 150, hits: 2 });
     note(out, 'ONE CUT LEFT: HOLD E');
-  },
-
-  warden(state, ws, out, me, end) {
-    const [sx, sy] = geo(ws.flip).shrine;
-    Object.assign(ws, { wardenBeaten: false, hasTess: true, boss: null });
-    put(out, sx, sy + 200);
-    for (const p of out) p.w = 50;
-    wardenSummon(state, ws, me);
-    if (!end) return;
-    // stuck fast beside you, with its core open
-    Object.assign(ws.boss, { x: sx, y: sy + 110, w: 50, wTo: 50, hp: 1, state: 2, t: -600 });
-    note(out, 'ONE STRIKE LEFT: PRESS E');
   },
 
   king(state, ws, out, me, end) {

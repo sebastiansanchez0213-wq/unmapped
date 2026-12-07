@@ -3,7 +3,7 @@
 // helpers are the theatre's beige masks, MIRTH (comedy) and WOE (tragedy): each has four tentacles that grab you and
 // hold you. First you break them, by dropping sandbags on them. Then he steps out of the curtains to kill you himself,
 // and drop by drop throws you back to the world
-// where you met an old boss, to beat it again: the Pause, the Shokking, the Soulmaw, the Tesseract Warden, the Bug,
+// where you met an old boss, to beat it again: the Pause, the Shokking, the Soulmaw, the Bug,
 // Captain Inkbeard and the Black King, with a duel against him between each few. After the last the curtains
 // tear: cut his four strings, then strike him. No drawing, no input; the state is plain data.
 import { nextRandom } from './rng.js';
@@ -14,7 +14,7 @@ import { RING } from './osseonmap.js';
 export const ARENA = { x: 19200, y: 15000 }; // the middle of the screen while you fight
 export const FLOOR = { x0: -440, x1: 440, y0: -90, y1: 270 }; // where you can stand, from the middle
 const WIDE = { x0: -450, x1: 450, y0: -250, y1: 260 }; // the memories have the whole screen
-export const MEMORIES = ['pause', 'shokking', 'maw', 'warden', 'bug', 'inkbeard', 'king'];
+export const MEMORIES = ['pause', 'shokking', 'maw', 'bug', 'inkbeard', 'king'];
 export const CURTAIN = { x: 16200, y: 14960 }; // the middle of the great stage, where you wake him
 export const HEARTS = 4, STRING_TICKS = 70, INTRO = 170;
 // The weakness: three sandbags hang over the stage. Pull the rope at a peg (E) and its bag comes down that line. It
@@ -29,7 +29,6 @@ export const PHASES = [
   { kind: 'shokking', name: 'BACK ON FLESHENG: THE SHOKKING', hp: 3, line: 'Remember what swam in the blood?', hint: '' },
   { kind: 'duel', set: 1, name: 'THE PUPPET MASTER', hp: 2, line: 'You beat it twice. Can you beat me?', hint: LEAD },
   { kind: 'maw', name: 'BACK ON OSSEON: THE SOULMAW', hp: 3, line: 'Remember what hunted under the bones?', hint: '' },
-  { kind: 'warden', name: 'BACK IN TESSERON: THE WARDEN', hp: 3, line: 'Remember the thing with too many sides?', hint: '' },
   { kind: 'duel', set: 2, name: 'THE PUPPET MASTER', hp: 2, line: 'No little doll walks off my stage.', hint: LEAD },
   { kind: 'bug', name: 'BACK ON CIRCUITRA: THE BUG', hp: 3, line: 'Remember what was eating the machine?', hint: '' },
   { kind: 'inkbeard', name: 'BACK ON THE ACID SEA: CAPTAIN INKBEARD', hp: 3, line: 'Remember the captain who would not drown?', hint: '' },
@@ -598,26 +597,6 @@ export const HUNTS = {
       },
     ],
   },
-  warden: {
-    each: 3, open: 190, cry: 'ITS LEGS ARE STUCK! STRIKE IT (E)', to: (p, t) => keep(p.x + Math.sin(t * 0.02) * 220, p.y - 170),
-    attacks: [
-      (state, b, p, k) => { // stabs, one after another where you are and about
-        const warn = k.warn(42);
-        for (const [i, [dx, dy]] of [[0, 0], [95, 60], [-95, -60], [95, -60], [-95, 60]].entries()) spike(b, p.x + dx, p.y + dy, 36, warn + i * 14);
-        return warn + 100;
-      },
-      (state, b, p, k) => { // lines through where you stand, crossing
-        const warn = k.warn(50);
-        for (const a of [0.3, 0.3 + Math.PI / 2]) slash(b, p.x, p.y, a, warn);
-        for (const a of [1.1, 1.1 + Math.PI / 2]) slash(b, p.x, p.y, a, warn + 34);
-        return warn + 80;
-      },
-      (state, b, p, k, f) => { // a ring going out from it, with one way through
-        burst(state, b, f.x, f.y, 22, k.speed(2.3), 3);
-        return 150;
-      },
-    ],
-  },
   bug: {
     each: 3, open: 180, cry: 'IT HAS CRASHED! STRIKE IT (E)', to: (p, t) => keep(Math.sin(t * 0.045) * 320, Math.sin(t * 0.071) * 100),
     attacks: [
@@ -753,6 +732,7 @@ function bags(state, ws, cast, out) {
 export function puppetTick(state, ws, out) {
   const b = ws.puppet;
   if (!b || b.state !== 'fight') return;
+  if (b.phase >= PHASES.length) b.phase = PHASES.length - 1; // (an older save, from when the Warden's memory was an act)
   const cast = out.filter(p => p.puppet);
   if (b.dying !== undefined) return cast.length ? dies(ws, cast, out) : over(ws, out);
   if (!cast.length) { delete ws.puppet; return; } // everyone left: it waits behind the curtain

@@ -7,7 +7,6 @@ import { voiced } from './audio.js';
 /** What each beast is made of. Hz for pitches; the rest from 0 to 1. */
 const BEASTS = {
   shokking: { low: 62, saw: 1, rough: 31, noise: 0.35, bubble: 0.8, throat: 520 }, // a wet, gargling worm
-  warden: { low: 190, saw: 0.3, rough: 47, noise: 0.25, click: 38, clickAt: 2600, hiss: 0.6, throat: 1900 }, // a spider
   king: { low: 74, saw: 1, rough: 19, noise: 0.2, throat: 380 }, // something very old and large
   bug: { low: 340, saw: 0.8, rough: 118, noise: 0.15, click: 24, clickAt: 3400, throat: 2400 }, // buzzing and chittering
   soulmaw: { low: 260, saw: 0.25, rough: 13, noise: 0.2, click: 55, clickAt: 1300, hiss: 0.35, throat: 1100, waver: 0.12 }, // rattling skulls that wail
@@ -79,7 +78,6 @@ function look(state, me) {
     const k = ws.king;
     seen.shokking = { act: `${k.state}${k.state === 'stranded' && k.mood === 2 ? ' lash' : ''}${k.thud > 0 ? ' thud' : ''}`, hits: k.hits, dying: k.state === 'death' };
   }
-  if (at === 'Tesseron' && ws.boss) seen.warden = { act: String(ws.boss.state), hits: -ws.boss.hp, quiet: ws.boss.state === 0 };
   if (at === 'Osseon' && ws.fight) seen.soulmaw = { act: `${ws.fight.state} ${ws.fight.attack ?? ''}`, hits: ws.fight.hits, dying: ws.fight.state === 'death', quiet: ws.fight.state === 'chase' };
   if (at === 'Osseon' && ws.tide) seen.inkbeard = { act: ws.tide.state, hits: ws.tide.hits, dying: ws.tide.state === 'death', quiet: ws.tide.state === 'rise' };
   if (at === 'Tempus' && ws.freeze?.boss) seen.pause = { act: String(ws.freeze.boss.state), hits: Math.floor((ws.clockBack ?? 0) / 200), dying: ws.freeze.boss.state === 6, quiet: ws.freeze.boss.state === 1 };
@@ -100,7 +98,7 @@ export function bossVoices(state, me, play = voiced, now = performance.now()) {
     const is = seen[who], was = memory.get(who);
     if (!is) {
       // some are gone from the state the moment they are beaten
-      if (was && !was.dying && state && !state.dead && ((who === 'warden' && state.worlds?.Tesseron?.wardenBeaten) || (who === 'pause' && state.worlds?.Tempus?.pauseBeaten))) say(who, 'die');
+      if (was && !was.dying && state && !state.dead && (who === 'pause' && state.worlds?.Tempus?.pauseBeaten)) say(who, 'die');
       memory.delete(who);
       continue;
     }

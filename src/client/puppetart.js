@@ -17,7 +17,6 @@ import { paintGambit } from './gambitart.js';
 import { paintTime, skyTime, threeBar } from './pauseart.js';
 import { piece } from './chessart.js';
 import { paintKing } from './shokkingart.js';
-import { paintWardenAt } from './tesseronart.js';
 import { BugDesktop } from './bugdesktop.js';
 import { captain } from './tidemotherart.js';
 
@@ -402,7 +401,7 @@ export function paintEnding(g, since) {
   mid(g, 'YOU BEAT UNMAPPED', 112, 5, rgb(255, 232, 150, alpha));
   mid(g, 'EVERY WORLD IS FREE. WELCOME TO HEAVEN.', 180, 2, rgb(255, 255, 255, alpha));
 }
-const TINT = { troupe: [180, 70, 240], duel: [190, 60, 230], pause: [50, 80, 220], maw: [10, 180, 150], king: [225, 40, 60], shokking: [200, 14, 30], warden: [220, 60, 200], bug: [40, 200, 90], inkbeard: [30, 150, 140], finale: [220, 40, 160] }; // each act's attack colour
+const TINT = { troupe: [180, 70, 240], duel: [190, 60, 230], pause: [50, 80, 220], maw: [10, 180, 150], king: [225, 40, 60], shokking: [200, 14, 30], bug: [40, 200, 90], inkbeard: [30, 150, 140], finale: [220, 40, 160] }; // each act's attack colour
 const GROUND = { troupe: [[24, 8, 28], [34, 12, 40]], duel: [[20, 6, 30], [32, 10, 44]], finale: [[32, 10, 16], [44, 16, 22]] };
 
 /** His theatre: boards, a spotlight, and the curtains at the sides. */
@@ -462,14 +461,13 @@ function faded(g) {
 // the four whose own places are not painted here: a floor in the manner of each
 const FLOORS = {
   shokking: { base: [92, 10, 20], bits: [[116, 16, 28], [70, 6, 16], [146, 34, 42]] },
-  warden: { base: [20, 10, 36], bits: [[34, 18, 58], [60, 30, 92], [14, 6, 26]] },
   bug: { base: [14, 84, 86], bits: [[12, 72, 74], [20, 110, 110], [40, 200, 120]] },
   inkbeard: { base: [8, 60, 52], bits: [[12, 84, 66], [6, 44, 44], [90, 190, 120]] },
 };
 function floorOf(g, act) {
   const F = FLOORS[act];
   g.color(...F.base); g.fill(0, 0, W, H);
-  if (act === 'warden' || act === 'bug') for (let i = 0; i <= W; i += 64) { g.color(...F.bits[1]); g.fill(i, 0, 3, H); g.fill(0, i, W, 3); }
+  if (act === 'bug') for (let i = 0; i <= W; i += 64) { g.color(...F.bits[1]); g.fill(i, 0, 3, H); g.fill(0, i, W, 3); }
   for (let k = 0; k < 520; k++) {
     g.color(...F.bits[k % 3]);
     g.fill(Math.round(hash(k, 1, 913) * W / 8) * 8, Math.round(hash(k, 2, 913) * H / 8) * 8, act === 'bug' ? 8 : 8 + (k % 4) * 8, 8);
@@ -477,7 +475,6 @@ function floorOf(g, act) {
   return true;
 }
 
-let small = null; // the Warden is drawn two screen pixels to its one, as in its own world
 /** An old boss brought back, drawn by its own painter. */
 function oldBoss(g, b, act, clock) {
   const f = b.foe, x = Math.round(MX + f.x), y = Math.round(MY + f.y), open = f.s === 'open', hurt = b.hurt > 0 && b.hurt % 8 < 4;
@@ -489,13 +486,6 @@ function oldBoss(g, b, act, clock) {
     g.ctx.translate(x, y); g.ctx.scale(0.55, 0.55); g.ctx.translate(-x, -y); // smaller, to leave you room
     paintKing(g, { king: k }, 0, 0, clock, null);
     g.ctx.restore();
-  } else if (act === 'warden') {
-    small ??= Object.assign(document.createElement('canvas'), { width: W / 2, height: H / 2 });
-    const ctx = small.getContext('2d');
-    ctx.clearRect(0, 0, small.width, small.height);
-    paintWardenAt(new g.constructor(ctx), x, y, clock, { stuck: open, hit: hurt, hits: 3 - b.hp });
-    g.ctx.imageSmoothingEnabled = false;
-    g.ctx.drawImage(small, 0, 0, W, H);
   } else if (act === 'bug') {
     g.ctx.save();
     g.ctx.translate(x, y); g.ctx.scale(1.7, 1.7);

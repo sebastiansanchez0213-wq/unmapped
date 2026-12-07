@@ -16,7 +16,7 @@ const RULES = {
   ],
   Tesseron: [
     [['WILDLIFE', 'CREATURE', 'ANIMAL'], "Things live here in W as well. Sheetbacks graze the blooms in herds. Fold stalkers sneak up on them from further along W: a pink dashed outline means one is close by in W. Crabs clean up after, drifters bring blooms back. Stand close in a creature's slice and press E to see what it is doing."],
-    [['WARDEN', 'SHRINE', 'TESSERACT'], "The altar in the middle of the Sliced Temple gives you the Hollow Tesseract. The Shrine of Folding is far to the south-east. In the fight, keep your W on the red mark. When the red rings appear, step out of them or slide W away. When it stabs and its core glows, run in, match its W and press E."],
+    [['TESSERA', 'SHRINE', 'TESSERACT', 'CELL'], "The altar in the middle of the Sliced Temple gives you the Hollow Tesseract. Set it on the Shrine of Folding, far to the south-east. Eight cubes turn on its pillars, swinging through W. Wake them in order: slide to the gold mark on the W-scale, stand by that cube and press E. The cubes move, so slide to catch them."],
     [['SLIDE'], "Hold X to slide up the W-scale (the rainbow bar at the bottom), Z to slide down. Hold SHIFT too to slide faster."],
     [['PHASE'], "EAST wing. The doorway wall only exists from W 0 to 60: slide above 60 and walk in. The inner wall only exists from W 55 to 100: stand between them, slide below 55, walk on. The shard sits at W 30."],
     [['TWO PLATES'], "WEST wing. Two cubes wait east of its door, at W 50. The top plate only exists at W 10-25, the bottom one at W 70-85. Carry a cube onto each plate, slide into its range, and drop it (E). Both at once open the door. The shard is at W 60."],

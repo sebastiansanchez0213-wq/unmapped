@@ -7,7 +7,6 @@ import { VIEW_W as W } from '../sim/space.js';
 // where each fight's boss is, and the flag that says it is beaten
 const FIGHTS = [
   { planet: 'Flesheng', flag: 'shokkingBeaten', at: ws => ws.king && [ws.king.x, ws.king.y - 40] },
-  { planet: 'Tesseron', flag: 'wardenBeaten', at: ws => ws.boss && [ws.boss.x, ws.boss.y - 30] },
   { planet: 'Osseon', flag: 'slain', at: ws => ws.fight && [ws.fight.mx, ws.fight.my - 50] },
   { planet: 'Osseon', flag: 'seaBeaten', at: ws => ws.tide && [ws.tide.x, ws.tide.y - 60] },
   { planet: 'Tempus', flag: 'pauseBeaten', at: ws => ws.freeze?.boss && [ws.freeze.boss.coreX, ws.freeze.boss.coreY - 40] },

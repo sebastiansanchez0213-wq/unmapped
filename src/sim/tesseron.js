@@ -1,6 +1,6 @@
 // TESSERON (Tesseron.java), the 4D world. Everything goes on in one more direction, W (0 to 100): you only touch the
 // slice at your own W, and each of the crew has their own (player.w; Z and X slide it). Bring the four W-shards to
-// the hypercube. Extras: relics, glimmerwings, tumblers, the Great Fold, the Sliced Temple and the Tesseract Warden.
+// the hypercube. Extras: relics, glimmerwings, tumblers, the Great Fold, the Sliced Temple and the Tessera.
 // No drawing, no input. The world is built the same on every screen from fixed seeds; only what changes is state.
 //
 // The Java map is shifted east by SX so the grounded ship stays on it, and the pad moved south of the maze. When the
@@ -376,7 +376,7 @@ function create(state) {
     grazers: round(G.grazers.map(z => [z[0], z[1], z[2], 0, -1, 200])), cats: round(G.cats.map(c => [c[0], c[1], c[2], 0, -1, 0])),
     eaten: {}, grazersSaved: 0,
     chests: new Array(HOUSES).fill(false), relics: new Array(RELICS).fill(false),
-    fed: 0, fruit: 0, templeKey: false, altarLit: false, hasTess: false, wardenBeaten: false, boss: null,
+    fed: 0, fruit: 0, templeKey: false, altarLit: false, hasTess: false, tessera: null, tesseraFree: false,
   };
 }
 
@@ -472,178 +472,41 @@ function ecosystem(state, ws, out) {
   });
 }
 
-/** Whether (dx, dy) from the mark is on one of the crossing lines: straight ones, and slanting too once it is furious. */
-export const crossed = (dx, dy, phase) => Math.abs(dx) < CROSS_W || Math.abs(dy) < CROSS_W || (phase >= 3 && (Math.abs(dx - dy) < CROSS_W || Math.abs(dx + dy) < CROSS_W));
-
 /** Where wildlife may make its home: away from the rocket's pad and the shrine's arena. */
 const wild = G => (x, y) => Math.hypot(x - G.shrine[0], y - G.shrine[1]) > ARENA_R + 400 && Math.hypot(x - PAD.x, y - (G.flip ? PAD.down : PAD.y)) > 700;
 
-// ---- the Tesseract Warden ----
+// ---- the Tessera ----
+// Set the Hollow Tesseract on the Shrine of Folding and a hypercube that has been folded far too small to sleep in
+// comes undone: its eight cubes (cells) each go round on one of the shrine's eight pillars, turning in and out of your slice
+// of W as they go. You only see a cell while it is near your W. Wake them in order by matching W with each and pressing E.
+export const CELLS = 8, CELL_REACH = 70, CELL_SLICE = 7;
+/** Which pillar of the shrine each cell turns on, in the order they wake (the long way round). */
+export const CELL_PILLAR = [0, 3, 6, 1, 4, 7, 2, 5];
+/** Where along W cell k is at this tick: all of them swing through the whole scale, a little out of step. */
+export const cellW = (k, tick) => tenth(50 + 44 * Math.sin(tick * 0.006 + k * 0.9));
+/** Where cell k stands on the floor. */
+export const cellAt = (G, k) => {
+  const a = CELL_PILLAR[k] * Math.PI / 4;
+  return [G.shrine[0] + Math.cos(a) * ARENA_R * 0.92, G.shrine[1] + Math.sin(a) * ARENA_R * 0.82];
+};
 
-export { summon as wardenSummon }; // hovermode calls it up too
-export const WARDEN_HP = 10, SAFE_R = 90, CROSS_W = 34;
-export const ARM_W = 24, GAP_W = 10; // half a spinning blade; half the hole in a wall, along W
-export const armsOf = b => Array.from({ length: wardenPhase(b) + 1 }, (_, k) => b.angle + k * Math.PI * 2 / (wardenPhase(b) + 1));
-/** How angry it is: 1, then 2, then 3. */
-export const wardenPhase = b => (b.hp > 7 ? 1 : b.hp > 4 ? 2 : 3);
 function summon(state, ws, player) {
-  const [x, y] = geo(ws.flip).shrine;
-  ws.boss = { x, y: y - 260, w: player.w, wTo: player.w, hp: WARDEN_HP, state: 0, t: 0, stabs: [], lings: [], turn: 0, atk: 'stab', r: 0 };
-  for (const p of Object.values(state.players)) Object.assign(p, { wardenHp: 5, hurtT: 0 });
-  tell(player, 'The Hollow Tesseract turns inside out. Out climbs THE TESSERACT WARDEN.',
-    'When it stops, get close, match its W (red mark on the scale) and press E. Red things hurt: step out of them, or slide to another W (SHIFT is faster).',
-    'Green means safe: the green circle, and the green gap on the scale when walls come.');
+  ws.tessera = { lit: new Array(CELLS).fill(false), next: 0 };
+  tell(player, 'The Hollow Tesseract turns inside out. What comes out is a cube, and a cube, and a cube: EIGHT of them, one on every pillar, each going round through W.',
+    'This is THE TESSERA, a hypercube folded too small to sleep in. Match W with a cube (the gold mark on the scale), stand close and press E to wake it.',
+    'Wake them in order. The gold mark shows the next one.');
 }
 
-function hurt(state, ws, player, fromX, fromY) {
-  if (player.hurtT > 0 || !ws.boss || (player.hover?.on || player.untouched)) return;
-  player.wardenHp = (player.wardenHp ?? 5) - 1;
-  player.hurtT = 60;
-  player.zapped = (player.zapped ?? 0) + 1;
-  const G = geo(ws.flip), [sx, sy] = G.shrine;
-  const d = Math.max(1, Math.hypot(player.x - fromX, player.y - fromY));
-  const nx = player.x + (player.x - fromX) / d * 70, ny = player.y + (player.y - fromY) / d * 70;
-  if (Math.hypot(nx - sx, ny - sy) < ARENA_R && !solidAt(ws, nx, ny, player.w, state.tick)) Object.assign(player, { x: nx, y: ny });
-  if (player.wardenHp <= 0) {
-    Object.assign(player, { x: sx, y: sy + ARENA_R + 200, wardenHp: 5 });
-    say(player, 'THE WARDEN THROWS YOU OUT OF ITS SLICE. E AT THE SHRINE TO TRY AGAIN');
-  }
-}
-
-function warden(state, ws, out) {
-  const b = ws.boss;
-  if (!b) return;
-  const G = geo(ws.flip), [sx, sy] = G.shrine;
-  const inside = out.filter(p => Math.hypot(p.x - sx, p.y - sy) <= ARENA_R + 160);
-  if (inside.length === 0) {
-    ws.boss = null;
-    for (const p of out) say(p, 'THE WARDEN FOLDS AWAY (E AT THE SHRINE TO TRY AGAIN)');
-    return;
-  }
-  const [p, d] = nearestOf(inside, b.x, b.y);
-  const phase = wardenPhase(b);
-  const random = () => nextRandom(state);
-  b.t++;
-  if (b.state === 0) { // stalking: it walks at you, and drifts along W after you
-    if (d > 150) {
-      const speed = 1.1 + phase * 0.55;
-      b.x += (p.x - b.x) / d * speed;
-      b.y += (p.y - b.y) / d * speed;
-    }
-    b.w += clamp(p.w - b.w, -0.2 * phase, 0.2 * phase);
-    if (b.t > 100 - phase * 22) {
-      const moves = [['stab', 'cross', 'stab', 'spin'], ['stab', 'wall', 'ring', 'spin', 'cross'], ['stab', 'wall', 'sweep', 'spin', 'ring', 'cross']][phase - 1];
-      Object.assign(b, { state: 1, t: 0, stabs: [], walls: [], hold: 0, r: 0, atk: moves[(b.turn = (b.turn ?? 0) + 1) % moves.length] });
-      b.mark = [tenth(p.x), tenth(p.y), tenth(p.w)];
-      if (b.atk === 'spin') { // you start between two of its blades
-        b.dir = random() < 0.5 ? -1 : 1;
-        b.angle = Math.atan2(p.y - b.y, p.x - b.x) + Math.PI / (phase + 1);
-        for (const o of inside) say(o, 'SPINNING BLADES: GET TO ANOTHER W, OR RUN WITH THEM');
-      } else if (b.atk === 'wall') { // one after another, each with a hole at its own W
-        let gap = p.w;
-        for (let k = 0; k <= phase; k++) {
-          gap = gap > 55 ? gap - 22 - random() * 22 : gap < 45 ? gap + 22 + random() * 22 : gap + (random() < 0.5 ? -30 : 30);
-          b.walls.push({ x: sx - ARENA_R - k * 520, gap: tenth(clamp(gap, 8, 92)) });
-        }
-        for (const o of inside) say(o, 'WALLS: PUT YOUR W IN THE GREEN GAP BEFORE EACH ONE REACHES YOU');
-      } else if (b.atk === 'stab') {
-        for (let k = 0; k < phase + 1; k++) {
-          const a = random() * Math.PI * 2, r = k === 0 ? 0 : 90 + random() * 110;
-          b.stabs.push([tenth(p.x + Math.cos(a) * r), tenth(p.y + Math.sin(a) * r), tenth(k === 0 ? p.w : clamp(p.w + (random() - 0.5) * 30, 0, 100))]);
-        }
-      } else if (b.atk === 'sweep') { // one place to stand, near enough to reach
-        const a = random() * Math.PI * 2, x = clamp(p.x + Math.cos(a) * 220, sx - ARENA_R + 110, sx + ARENA_R - 110);
-        b.mark = [tenth(x), tenth(clamp(p.y + Math.sin(a) * 220, sy - ARENA_R + 110, sy + ARENA_R - 110)), b.mark[2]];
-        for (const o of inside) say(o, 'THE WHOLE SLICE IS CLOSING: GET TO THE GREEN CIRCLE');
-      }
-    }
-  } else if (b.state === 1) { // winding up: what is coming is marked on the floor
-    const wait = { stab: 62 - phase * 8, cross: 66 - phase * 6, ring: 48, sweep: 140 - phase * 10, spin: 55, wall: 60 }[b.atk ?? 'stab'];
-    if (b.t > wait) {
-      const [mx, my, mw] = b.mark ?? [b.x, b.y, b.w];
-      if (b.atk === 'spin') Object.assign(b, { state: 5, t: 0 });
-      else if (b.atk === 'wall') Object.assign(b, { state: 6, t: 0 });
-      else if (b.atk === 'cross') {
-        for (const o of inside) if (crossed(o.x - mx, o.y - my, phase) && Math.abs(o.w - mw) < 11) hurt(state, ws, o, mx, my - 10);
-        Object.assign(b, { state: 2, t: 0, w: mw, flash: state.tick });
-      } else if (b.atk === 'ring') {
-        Object.assign(b, { state: 4, t: 0, r: 0, w: mw, from: [b.x, b.y] });
-      } else if (b.atk === 'sweep') {
-        for (const o of inside) if (Math.hypot(o.x - mx, o.y - my) > SAFE_R) hurt(state, ws, o, mx, my);
-        Object.assign(b, { state: 2, t: 0, flash: state.tick });
-      } else {
-        for (const o of inside) {
-          for (const [x, y, w] of b.stabs) if (Math.hypot(o.x - x, o.y - y) < 70 && Math.abs(o.w - w) < 10) hurt(state, ws, o, x, y - 10);
-        }
-        const [x, y, w] = b.stabs[0];
-        Object.assign(b, { x, y: y - 40, w, state: 2, t: 0, flash: state.tick });
-      }
-    }
-  } else if (b.state === 5) { // the pinwheel
-    b.angle += b.dir * (0.008 + phase * 0.0025);
-    for (const o of inside) {
-      const dx = o.x - b.x, dy = o.y - b.y, far = Math.hypot(dx, dy);
-      if (far > 40 && Math.abs(o.w - b.w) < 11 && armsOf(b).some(a => Math.cos(a) * dx + Math.sin(a) * dy > 0 && Math.abs(Math.sin(a) * dx - Math.cos(a) * dy) < ARM_W)) hurt(state, ws, o, b.x, b.y);
-    }
-    if (b.t > 170 + phase * 30) Object.assign(b, { state: 2, t: 0, hold: 130 });
-  } else if (b.state === 6) { // the walls going over
-    const speed = 6 + phase;
-    for (const wall of b.walls) {
-      wall.x += speed;
-      for (const o of inside) if (Math.abs(wall.x - o.x) <= speed / 2 + 4 && Math.abs(o.w - wall.gap) > GAP_W) hurt(state, ws, o, wall.x - 100, o.y);
-    }
-    b.walls = b.walls.filter(wall => wall.x < sx + ARENA_R);
-    if (!b.walls.length) Object.assign(b, { state: 2, t: 0, hold: 130 });
-  } else if (b.state === 4) { // the ring spreading out
-    const was = b.r, [fx, fy] = b.from;
-    b.r += 5 + phase;
-    for (const o of inside) {
-      const far = Math.hypot(o.x - fx, o.y - fy);
-      if (far >= was && far < b.r && Math.abs(o.w - b.w) < 13) hurt(state, ws, o, fx, fy);
-    }
-    if (b.r > ARENA_R) Object.assign(b, { state: 2, t: 0, r: 0 });  } else if (b.state === 2) { // stuck: its legs are in the ground and its core is open
-    if (b.t > (b.hold || 90 - phase * 12)) {
-      Object.assign(b, { state: 3, t: 0, wTo: clamp(b.w + (random() - 0.5) * 50, 0, 100) });
-    }
-  } else { // folding away along W
-    b.w += (b.wTo - b.w) * 0.08;
-    if (b.t > 45) Object.assign(b, { state: 0, t: 0 });
-  }
-  b.x = tenth(clamp(b.x, sx - ARENA_R + 60, sx + ARENA_R - 60));
-  b.y = tenth(clamp(b.y, sy - ARENA_R + 60, sy + ARENA_R - 60));
-  b.w = tenth(b.w);
-  // its little ones creep after you, and bite when they're in your slice
-  for (let i = b.lings.length - 1; i >= 0; i--) {
-    const l = b.lings[i], [o, od] = nearestOf(inside, l[0], l[1]), ld = Math.max(1, od);
-    l[0] = tenth(l[0] + (o.x - l[0]) / ld * 1.7);
-    l[1] = tenth(l[1] + (o.y - l[1]) / ld * 1.7);
-    l[2] = tenth(l[2] + clamp(o.w - l[2], -0.12, 0.12));
-    if (ld < 22 && Math.abs(o.w - l[2]) < 6) { b.lings.splice(i, 1); hurt(state, ws, o, l[0], l[1]); continue; }
-    if (--l[3] <= 0) b.lings.splice(i, 1);
-  }
-}
-
-function strike(state, ws, player) {
-  const b = ws.boss, [sx, sy] = geo(ws.flip).shrine;
-  const phase = wardenPhase(b);
-  b.hp--;
-  b.hit = state.tick;
-  player.zapped = (player.zapped ?? 0) + 1;
-  if (b.hp <= 0) {
-    ws.boss = null;
-    ws.wardenBeaten = true;
-    tell(player, "The Warden's diamond body cracks along all four of its directions at once, and falls apart into sixteen glowing corners that fade away along W.",
-      'THE TESSERACT WARDEN IS BEATEN.');
-    return;
-  }
-  say(player, b.hp === 7 || b.hp === 4 ? `A HIT! (${b.hp} LEFT)  IT UNFOLDS FURTHER: SOMETHING NEW IS COMING` : `A HIT! (${b.hp} LEFT)  IT FOLDS AWAY ALONG W: FOLLOW IT ON THE SCALE`);
-  Object.assign(b, { state: 3, t: 0, wTo: (b.w + 35 + nextRandom(state) * 30) % 100 });
-  if (phase >= 2) {
-    for (let k = 0; k < phase; k++) {
-      const a = nextRandom(state) * Math.PI * 2;
-      b.lings.push([tenth(sx + Math.cos(a) * ARENA_R * 0.7), tenth(sy + Math.sin(a) * ARENA_R * 0.7), tenth(nextRandom(state) * 100), 900]);
-    }
-  }
+function wake(state, ws, player, k) {
+  const t = ws.tessera;
+  if (k !== t.next) return say(player, 'THAT CELL IS NOT READY YET. THE NEXT ONE IS THE GOLD MARK ON THE SCALE');
+  t.lit[k] = true;
+  t.next = k + 1;
+  if (t.next < CELLS) return say(player, `A CELL WAKES AND STAYS LIT (${t.next}/${CELLS})  THE NEXT ONE IS GOLD ON THE SCALE`);
+  ws.tesseraFree = true;
+  tell(player, 'The eighth cube lights, and all eight fold together along W into one cube you can walk around: THE TESSERA, whole, turning slowly on the shrine.',
+    'It was never a guardian. It was a hypercube that had been folded too small to sleep in, and every cell you woke was a side of itself it had forgotten.',
+    'THE TESSERA IS UNFOLDED.');
 }
 
 // ---- using things ----
@@ -670,9 +533,14 @@ function inReach(state, ws, player) {
   const [tx, ty] = G.temple;
   if (!ws.altarLit || !ws.hasTess) add(tx, ty, 80, { altar: true }, 60, tx, ty + 30);
   const [sx, sy] = G.shrine;
-  if (!ws.boss && !ws.wardenBeaten) add(sx, sy, 90, { shrine: true }, 70, sx, sy + 20);
-  const b = ws.boss;
-  if (b && b.state === 2 && Math.abs(W - b.w) < 7) add(b.x, b.y, 120, { strike: true }, 80);
+  if (!ws.tessera) add(sx, sy, 90, { shrine: true }, 70, sx, sy + 20);
+  else if (!ws.tesseraFree) {
+    ws.tessera.lit.forEach((on, j) => {
+      if (on) return;
+      const [ox, oy] = cellAt(G, j);
+      if (Math.abs(cellW(j, tick) - W) < CELL_SLICE) add(ox, oy, CELL_REACH, { cell: j }, 40);
+    });
+  }
   G.relics.forEach(([x, y, w], k) => { if (!ws.relics[k] && Math.abs(w - W) <= 8) add(x, y, 55, { relic: k }, 40); });
   if (!list.length) { // nothing to do here but watch what lives here
     const beast = Life.watchable(ws, player);
@@ -748,7 +616,7 @@ function use(state, ws, player) {
   } else if (t.shrine) {
     if (!ws.hasTess) say(player, "A SOCKET SHAPED LIKE A CUBE INSIDE A CUBE. THE TEMPLE'S ALTAR MIGHT HAVE WHAT FITS");
     else summon(state, ws, player);
-  } else if (t.strike) strike(state, ws, player);
+  } else if (t.cell !== undefined) wake(state, ws, player, t.cell);
   else if (t.relic !== undefined) {
     ws.relics[t.relic] = true;
     say(player, `RELIC: ${RELIC_NAME[t.relic % RELIC_NAME.length]} (${count(ws.relics)}/${RELICS})`);
@@ -764,7 +632,7 @@ export const tesseron = {
   solid,
 
   arrive(state, ws, player) {
-    Object.assign(player, { w: 50, wVel: 0, wKey: 0, zapT: 0, blockedT: 0, wardenHp: 5, hurtT: 0, biome: -1 });
+    Object.assign(player, { w: 50, wVel: 0, wKey: 0, zapT: 0, blockedT: 0, biome: -1 });
     tell(player, "TESSERON: the 4D world. Everything here goes on in one more direction than you're used to: W.",
       'You only see one slice of it at a time. Hold X to slide up the W-SCALE, Z to slide down. A little square by the rocket is waving at you.');
   },
@@ -774,7 +642,6 @@ export const tesseron = {
     player.w ??= 50;
     if (player.zapT > 0) player.zapT--;
     if (player.blockedT > 0) player.blockedT--;
-    if (player.hurtT > 0) player.hurtT--;
     // the W-scale
     const speed = player.keys?.shift ? 1.3 : 0.55;
     player.wVel = (player.wVel ?? 0) + (((player.wKey ?? 0) * speed) - (player.wVel ?? 0)) * 0.3;
@@ -825,6 +692,10 @@ export const tesseron = {
 
   tick(state, ws, out) {
     ws.now = state.tick;
+    if ('boss' in ws || 'wardenBeaten' in ws) { // a save from when the Tesseract Warden stalked the shrine
+      if (ws.wardenBeaten) { ws.tessera = { lit: new Array(CELLS).fill(true), next: CELLS }; ws.tesseraFree = true; }
+      delete ws.boss; delete ws.wardenBeaten;
+    }
     const G = geo(ws.flip), tick = state.tick;
     // someone who goes aboard leaves what they carry where they stood
     for (const it of ws.items) if (it.by && !out.some(p => p.id === it.by)) it.by = 0;
@@ -871,7 +742,6 @@ export const tesseron = {
     });
     ecosystem(state, ws, out);
     Life.tickLife(state, ws, G, out, move, wild(G));
-    warden(state, ws, out);
   },
 
   target(state, ws, player) {
@@ -887,13 +757,13 @@ export const tesseron = {
       [n >= 4 ? 'THE HYPERCUBE IS WHOLE' : `BRING 4 W-SHARDS TO THE HYPERCUBE (${n}/4)`, n >= 4],
       ...wings.map((text, k) => [`  ${text}`, ws.socketed[k]]),
       ['SLIDE ALONG W WITH Z AND X: THINGS APPEAR AND VANISH', n >= 4, true], // a hint: it counts once the hypercube is whole
+      ...(ws.hasTess || ws.tessera ? [[ws.tesseraFree ? 'THE TESSERA IS UNFOLDED' : `SHRINE OF FOLDING: WAKE THE TESSERA (${ws.tessera ? ws.tessera.next : 0}/${CELLS})`, !!ws.tesseraFree, true]] : [['THE TEMPLE ALTAR HAS A HOLLOW TESSERACT FOR THE SHRINE', false, true]]),
     ];
   },
 
   music(ws, player) {
     if (!player) return 'tesseron';
     const G = geo(ws.flip);
-    if (ws.boss && Math.hypot(player.x - G.shrine[0], player.y - G.shrine[1]) < ARENA_R + 160) return 'tesseron_warden';
     if (Math.abs((player.w ?? 50) - 50) > 30) return 'tesseron_far';
     return Math.hypot(player.x - PAD.x, player.y - (ws.flip ? PAD.down : PAD.y)) > 1400 ? `tesseron_${BIOME_SONG[G.biome(player.x, player.y)]}` : 'tesseron';
   },
