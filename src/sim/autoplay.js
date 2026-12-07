@@ -1,4 +1,4 @@
-﻿// BOLT'S MODES, AND AUTO PLAY (web only).
+// BOLT'S MODES, AND AUTO PLAY (web only).
 //   ASSISTANT      at your side: emergencies, and whatever you ask
 //   COWORKER       shares the work: emergencies, duties when they pile up, ripe crops
 //   HEAVY LIFTING  does most of it: every duty, and the notepad of each planet you step out onto
@@ -261,7 +261,7 @@ function* secondVisit(h, name) {
   yield* h.wait(40);
   state.auto.extras = true;
   if (name === 'Primer') {
-    if (!state.primer.kingBeaten) {
+    if (false && !state.primer.kingBeaten) { // (the Spark King is out of the game)
       if (!kingUp(state)) kingBegin(state, [h.me]);
       yield* Extra.within(60000, Extra.spark(h));
     }

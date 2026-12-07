@@ -904,7 +904,7 @@ export function* haulWork(h, name) {
 /** Does this planet still hold something for the second round? */
 export function owes(state, name) {
   if (state.school) return false;
-  if (name === 'Primer') return !state.primer?.kingBeaten && !state.round?.Primer?.extras && !!state.progress.beaten;
+  if (name === 'Primer') return false && !state.primer?.kingBeaten && !state.round?.Primer?.extras && !!state.progress.beaten;
   const did = state.round?.[name] ?? {};
   if (!did.extras) return true;
   if (!did.haulDone && WORLDS[name]?.mapW && !Haul.complete(state.worlds[name])) return true;
