@@ -1,4 +1,4 @@
-// PRIMER, the training planet (from Primer.java), and the way down to it: land, stand in the airlock's
+﻿// PRIMER, the training planet (from Primer.java), and the way down to it: land, stand in the airlock's
 // decontamination chamber, wait for the hatch, walk out. The crew share one set of lessons, tools and bag.
 // No drawing, no input; the state is plain data.
 
@@ -76,10 +76,20 @@ export function shipPlace(state) {
   };
 }
 
+// Outside, the landed ship is only a compact hull on the ground: its hatch sits in the middle of the face on the
+// ground line, and the hull reaches away from you. The full deck is drawn (and walked) only once you are inside.
+export const HULL_W = 190, HULL_H = 110; // the outside footprint, in planet pixels
+
+/** The ground the compact hull covers, on the planet. */
+export function hullRect(place) {
+  const x0 = place.doorX - HULL_W / 2, x1 = place.doorX + HULL_W / 2;
+  return place.up ? { x0, x1, y0: place.ground, y1: place.ground + HULL_H } : { x0, x1, y0: place.ground - HULL_H, y1: place.ground };
+}
+
 /** Is this spot on the planet taken up by the ship? */
 export function inHull(state, place, x, y) {
-  const deck = D.deckLayout(state.aboard.layout);
-  return deck.walled.some(r => D.inside(r, -HULL_EDGE, x - place.x, y - place.y));
+  const r = hullRect(place);
+  return x >= r.x0 && x <= r.x1 && y >= r.y0 && y <= r.y1;
 }
 
 /** The way through the hull, from just inside the airlock to its outer face (deck coordinates). */
