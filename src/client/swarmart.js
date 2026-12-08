@@ -100,6 +100,24 @@ export function paintSwarm(g, ws, cx, cy, clock) {
     return FLOOR[k];
   });
 
+  // the carpet is made of bots: a grid of 12 px machines on the dry ground, each with a lit top, a dark seam and (now and
+  // then) a blinking eye, creeping about by a pixel as the swarm settles. (Not over the moat: that is loose.)
+  {
+    const B = 12, ctx = g.ctx;
+    for (let j = Math.floor(cy / B); j <= (cy + H) / B; j++) {
+      for (let i = Math.floor(cx / B); i <= (cx + W) / B; i++) {
+        const wx = i * B + 6, wy = j * B + 6, r = Math.hypot(wx - M.CORE.x, wy - M.CORE.y);
+        if (r > M.R_IN - 30 && r < M.R_OUT + 30) continue;
+        const n = hash(i, j, 611), shuffle = Math.floor(t / 20 + n * 9) % 5 === 0 ? 3 : 0;
+        const px = i * B - cx + (n > 0.5 ? shuffle : 0), py = j * B - cy + (n <= 0.5 ? shuffle : 0);
+        ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(px + B - 3, py, 3, B); ctx.fillRect(px, py + B - 3, B, 3); // the seams
+        ctx.fillStyle = n > 0.7 ? 'rgba(60,70,96,0.55)' : 'rgba(40,46,66,0.5)'; ctx.fillRect(px, py, B - 3, 3); // the lit top
+        if (n > 0.93) { ctx.fillStyle = Math.floor(t / 14 + n * 50) % 6 < 2 ? LIT : GLINT; ctx.fillRect(px + 3, py + 6, 3, 3); } // an eye
+        else if (n < 0.05) { ctx.fillStyle = 'rgba(70,80,110,0.6)'; ctx.fillRect(px + 3, py + 3, 3, 3); } // a plate
+      }
+    }
+  }
+
   // streams of bots, flowing the way they carry you
   for (const s of ws.streams ?? []) {
     if (t >= s.until) continue;
