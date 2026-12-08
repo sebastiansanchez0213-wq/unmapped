@@ -186,12 +186,68 @@ function onDone(state, ws, player, t) {
   }
 }
 
+// ---- auto play: round the catacombs and through them ----
+// The walker's long-way planner looks at a coarse grid and steps over thin walls, so it must not plan inside the maze.
+// Out in the moor the whole maze is ground to go round; inside, the way is read straight off the maze's own walls.
+
+const inCat = (x, y) => x > CAT.x - 60 && x < CAT.x + CAT.cols * CAT.cell + 60 && y > CAT.y - 40 && y < CAT.y + CAT.rows * CAT.cell + 60;
+const cellOf = (x, y) => [Math.min(CAT.cols - 1, Math.max(0, Math.floor((x - CAT.x) / CAT.cell))), Math.min(CAT.rows - 1, Math.max(0, Math.floor((y - CAT.y) / CAT.cell)))];
+const ENTRIES = [3, 21]; // the squares on the top row whose roof is open
+
+/** Cells from (c, r) to the nearest entrance square (or to `goal` cell), by flood fill over the maze's open sides. */
+function mazeRoute(from, goal) {
+  const key = (c, r) => r * 100 + c, came = new Map([[key(...from), null]]), q = [from];
+  for (let i = 0; i < q.length; i++) {
+    const [c, r] = q[i];
+    if (goal ? (c === goal[0] && r === goal[1]) : (r === 0 && ENTRIES.includes(c))) {
+      const out = [];
+      for (let at = [c, r]; at; at = came.get(key(...at))) out.push(at);
+      return out.reverse();
+    }
+    for (const [dc, dr, wall] of [[1, 0, !CATS.v[r][c + 1]], [-1, 0, !CATS.v[r][c]], [0, 1, !CATS.h[r + 1][c]], [0, -1, r > 0 && !CATS.h[r][c]]]) {
+      const n = [c + dc, r + dr];
+      if (wall && n[0] >= 0 && n[1] >= 0 && n[0] < CAT.cols && n[1] < CAT.rows && !came.has(key(...n))) { came.set(key(...n), [c, r]); q.push(n); }
+    }
+  }
+  return [from];
+}
+
+function* trek(h, to, r) {
+  const ws = h.ws, me = () => ({ x: h.me.x, y: Y(ws, h.me.y) }), goal = { x: to.x, y: Y(ws, to.y) };
+  const old = h.avoid, back = (x, y) => ({ x, y: Y(ws, y) });
+  const around = (x, y) => inCat(x, Y(ws, y));
+  const cell = (c, rr) => back(CAT.x + c * CAT.cell + CAT.cell / 2, CAT.y + rr * CAT.cell + CAT.cell / 2);
+  const mouth = c => back(CAT.x + c * CAT.cell + CAT.cell / 2, CAT.y - 90);
+  try {
+    if (inCat(me().x, me().y)) { // out of the maze first
+      const route = mazeRoute(cellOf(me().x, me().y));
+      for (const [c, rr] of route) yield* h.walk(cell(c, rr), 36);
+      yield* h.walk(mouth(route.at(-1)[0]), 40);
+    }
+    if (inCat(goal.x, goal.y)) { // then to its mouth and in along the maze
+      const g = cellOf(goal.x, goal.y);
+      const a = mazeRoute(g).at(-1)[0];
+      h.avoid = around;
+      yield* h.far(mouth(a), 80);
+      h.avoid = old;
+      const route = mazeRoute(g, null).slice(0).reverse();
+      // from the mouth down to the goal's square: the same route read backwards
+      for (const [c, rr] of route) yield* h.walk(cell(c, rr), 36);
+      yield* h.walk(to, r);
+    } else {
+      h.avoid = around;
+      yield* h.far(to, r);
+    }
+  } finally { h.avoid = old; }
+}
+
 // ---- the def ----
 
 export const DEF = {
   name: 'Hollowhall', mapW: M.MW, mapH: M.MH, Y, items: ITEMS, things, chains: CHAINS, regions: REGIONS, mobs: MOBS, ai: AI, wake: 1200,
-  solidAt: (ws, x, y) => catSolid(x, y),
-  solid: (ws, x, y) => catSolid(x, y),
+  solidAt: (ws, x, y) => catSolid(x, Y(ws, y)),
+  solid: (ws, x, y) => catSolid(x, Y(ws, y)),
+  far: trek,
   tick: widow,
   onDone,
   music(ws, player) {

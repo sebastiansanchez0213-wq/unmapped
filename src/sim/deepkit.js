@@ -182,7 +182,7 @@ export function* deepJob(h, def) {
     if (t.bot) { yield* t.bot(h, t, def); continue; }
     const at = { x, y: y + (t.stand ?? 0) }, close = Math.min(40, (t.reach ?? 70) * 0.5);
     if (t.torch && !h.me.torch) yield* def.getTorch?.(h);
-    yield* h.far(at, close);
+    yield* (def.far ? def.far(h, at, close) : h.far(at, close));
     if (t.hold) yield* h.work(at, close, () => dp(ws).done[t.id], t.hold + 160);
     else yield* h.use();
     yield* h.wait(6);
@@ -191,7 +191,7 @@ export function* deepJob(h, def) {
     const r = def.regions[i];
     for (const [ax, ay] of r.stops ?? [[(r.box[0] + r.box[2]) / 2, (r.box[1] + r.box[3]) / 2]]) {
       if (dp(ws).seen[i]) break;
-      yield* h.far({ x: ax, y: def.Y ? def.Y(ws, ay) : ay }, 160, () => dp(ws).seen[i]);
+      yield* (def.far ? def.far(h, { x: ax, y: def.Y ? def.Y(ws, ay) : ay }, 160) : h.far({ x: ax, y: def.Y ? def.Y(ws, ay) : ay }, 160, () => dp(ws).seen[i]));
     }
   }
 }
