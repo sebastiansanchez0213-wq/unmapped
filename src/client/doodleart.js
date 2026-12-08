@@ -161,27 +161,31 @@ const doodle = (kind, colour, frame) => kept(`dd${kind}:${colour}:${frame}`, () 
   return c.done(col);
 });
 
+// the SCRIBBLE KNOT: a ball of angry pencil lines that rolls. It has no legs or head: a ring of pencil-stub spokes turns round
+// it, three eyes open on its own time, and a zipper runs across it that is its mouth.
 const hound = frame => kept(`hd${frame}`, () => {
   const r = new JavaRandom(frame * 31 + 7), c = new Canvas(24, 18);
-  for (let q = 0; q < 150; q++) { const a = r.nextDouble() * Math.PI * 2, d = Math.sqrt(r.nextDouble()); c.set(12 + Math.trunc(Math.cos(a) * d * 9), 8 + Math.trunc(Math.sin(a) * d * 6), INK); }
-  for (let q = 0; q < 6; q++) { const a = r.nextDouble() * Math.PI * 2; c.line(12, 8, 12 + Math.trunc(Math.cos(a) * 11), 8 + Math.trunc(Math.sin(a) * 7), INK); }
-  for (let q = 0; q < 4; q++) c.vline(6 + q * 4, 12, 16 - (frame + q) % 2, INK);
-  c.rect(15, 5, 2, 2, PAPER); c.rect(19, 5, 2, 2, PAPER);
-  for (let i = 15; i < 22; i += 2) { c.set(i, 10, PAPER); c.set(i + 1, 11, PAPER); }
-  c.set(2, 4 + frame % 2, INK); c.set(1, 3, INK);
+  for (let q = 0; q < 170; q++) { const a = r.nextDouble() * Math.PI * 2, d = Math.sqrt(r.nextDouble()); c.set(12 + Math.trunc(Math.cos(a) * d * 8), 9 + Math.trunc(Math.sin(a) * d * 7), INK); }
+  for (let q = 0; q < 7; q++) { const a = r.nextDouble() * Math.PI * 2; c.line(12, 9, 12 + Math.trunc(Math.cos(a) * 10), 9 + Math.trunc(Math.sin(a) * 8), INK); }
+  for (let q = 0; q < 8; q++) { // the spokes, turning a little every frame
+    const a = (q / 8 + frame / 32) * Math.PI * 2, x0 = 12 + Math.cos(a) * 8, y0 = 9 + Math.sin(a) * 7;
+    c.line(x0, y0, 12 + Math.cos(a) * 11, 9 + Math.sin(a) * 8.5, INK);
+    c.set(12 + Math.cos(a) * 11, 9 + Math.sin(a) * 8.5, q % 2 ? [220, 90, 70] : PAPER);
+  }
+  [[8, 6], [14, 5], [12, 11]].forEach(([ex, ey], i) => { if ((frame + i) % 4 !== 3) { c.rect(ex, ey, 3, 3, PAPER); c.set(ex + 1, ey + 1, INK); } }); // the eyes
+  for (let i = 6; i < 18; i++) c.set(i, 14 + (i % 2), PAPER); // the zipper
+  c.set(11 + frame % 3, 13, INK); c.set(11 + frame % 3, 16, INK);
   return c.done(false);
 });
 
+// the KITE EYE: a flat diamond of ink with one great eye, flying on a long looping tail of thread that it never stops writing.
 const bat = frame => kept(`bt${frame}`, () => {
   const c = new Canvas(22, 14);
-  c.blob(11, 6, 3, 3, INK);
-  for (let i = 0; i < 8; i++) {
-    const y = frame === 0 ? 3 + Math.trunc(i / 3) : 8 - Math.trunc(i / 3);
-    c.vline(10 - i - 1, y, y + 2 - i % 2, INK);
-    c.vline(12 + i + 1, y, y + 2 - i % 2, INK);
-  }
-  c.set(10, 5, PAPER); c.set(12, 5, PAPER);
-  c.vline(11, 9, 12, INK); c.set(11, 13, [90, 80, 120]);
+  for (let j = 0; j < 9; j++) { const w = j < 5 ? j + 1 : 9 - j; c.hline(11 - w - frame, 11 + w + frame, j + (frame ? 0 : 1), INK); }
+  c.rect(9, 3 + (frame ? 0 : 1), 5, 3, PAPER); c.rect(11, 4 + (frame ? 0 : 1), 2, 1, INK);
+  c.set(11, 3 + (frame ? 0 : 1), PAPER);
+  for (let i = 0; i < 6; i++) c.set(11 + Math.round(Math.sin(i * 1.3 + frame * 1.5) * 3), 9 + i * 0.8, [90, 80, 120]); // the thread
+  c.set(8, 5, [220, 90, 70]); c.set(14, 5, [220, 90, 70]);
   return c.done(false);
 });
 

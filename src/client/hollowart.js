@@ -110,35 +110,41 @@ function fire(x, y, strength, sd, k = 1) {
   light(x, y - 10, 60 + strength * 110 * k, 120, 110, 255, 0.5 + strength * 0.5);
 }
 
+// THE TALLOW HERD: a colony of three fused candles that has no legs. It travels by melting forward and pulling itself after
+// its own puddle. A wick flame crowns each candle; the middle one has two dark pits in it that watch which way it is going.
 function stag(x, y, face, walking) {
-  const X = even(sx(x)), Yy = even(sy(y)), leg = walking ? Math.trunc(clock / 8) % 2 : 0;
-  col(0, 0, 0, 70); rect(X - 8, Yy - 1, 16, 2);
-  col(170, 160, 170); rect(X - 6, Yy - 6 + leg, 1, 6 - leg); rect(X - 3, Yy - 6, 1, 6); rect(X + 3, Yy - 6 + (1 - leg), 1, 6 - (1 - leg)); rect(X + 5, Yy - 6, 1, 6);
-  col(225, 216, 214); rect(X - 7, Yy - 11, 14, 6);
-  col(245, 240, 236); rect(X - 7, Yy - 11, 14, 1);
-  col(200, 190, 196); rect(X - 7, Yy - 6, 14, 1);
-  for (let q = 0; q < 3; q++) rect(X - 5 + q * 5, Yy - 5, 1, 1 + q % 2);
-  const head = X + face * 7;
-  col(225, 216, 214); rect(head - 1, Yy - 15, 3, 5); rect(head + (face > 0 ? 1 : -3), Yy - 15, 3, 3);
-  col(40, 30, 60); rect(head + face, Yy - 14, 1, 1);
-  for (let a = -1; a <= 1; a += 2) {
-    for (let c = 0; c < 2; c++) {
-      const x0 = head + a * (2 + c * 2), tall = 3 + c;
-      col(235, 230, 236); rect(x0, Yy - 15 - tall, 1, tall);
-      const flicker = (Math.trunc(clock / 5) + c + a + 3) % 3;
-      col(120, 150, 255); rect(x0, Yy - 17 - tall - (flicker === 0 ? 1 : 0), 1, 2);
-      col(230, 236, 255); rect(x0, Yy - 16 - tall, 1, 1);
-    }
-  }
-  light(x, y - 30, 70, 120, 140, 255, 0.5);
+  const X = even(sx(x)), Yy = even(sy(y)), t = Math.trunc(clock / (walking ? 5 : 12)), spread = walking ? (t % 4) : Math.trunc(t / 2) % 2;
+  col(0, 0, 0, 70); rect(X - 9, Yy - 1, 18, 2);
+  col(190, 178, 190); rect(X - 8 - spread, Yy - 3, 16 + spread * 2, 3); // the puddle it is dragging
+  col(226, 218, 222); rect(X - 7 - spread, Yy - 4, 14 + spread * 2, 1);
+  if (walking) { col(190, 178, 190); rect(X - face * (10 + spread), Yy - 2, 3, 2); rect(X - face * (14 + spread), Yy - 1, 2, 1); } // drips left behind
+  [[-5, 8, 0], [0, 14, 1], [5, 10, 2]].forEach(([dx, h, i]) => {
+    const lean = walking ? face * ((t + i) % 2) : 0;
+    col(226, 218, 220); rect(X + dx - 2 + lean, Yy - 4 - h, 4, h);
+    col(246, 242, 240); rect(X + dx - 2 + lean, Yy - 4 - h, 1, h);
+    col(196, 186, 194); rect(X + dx + 1 + lean, Yy - 4 - h, 1, h);
+    for (let d = 0; d < 2; d++) rect(X + dx - 2 + lean + d * 3, Yy - 4 - h + 1 + ((t + i + d) % 3), 1, 2 + (i + d) % 2); // runnels of wax
+    const flick = (t + i * 2) % 3;
+    col(110, 140, 255); rect(X + dx - 1 + lean, Yy - 7 - h - flick, 2, 3 + flick);
+    col(220, 232, 255); rect(X + dx - 1 + lean, Yy - 6 - h, 1, 2);
+    light(x + dx, y - 24 - h, 38, 120, 140, 255, 0.35);
+  });
+  col(30, 20, 50); rect(X - 2 + face, Yy - 14, 1, 2); rect(X + 1 + face, Yy - 14, 1, 2); // the pits
+  col(120, 150, 255); rect(X - 2 + face * 2, Yy - 14, 1, 1);
 }
 
+// THE WICKWORM: a loose coil of burnt wick that is alive only at its tip. It unspools and respools, and the lit end leans out
+// and tests the air like a thought it has not finished.
 function mouse(x, y, k) {
-  const X = even(sx(x)), Yy = even(sy(y));
-  col(210, 200, 206); rect(X - 2, Yy - 3, 4, 3); rect(X + 2, Yy - 2, 1, 1);
-  col(170, 160, 170); rect(X - 4, Yy - 1, 2, 1);
-  col(120, 150, 255); rect(X, Yy - 5 - (Math.trunc(clock / 4) + k) % 2, 1, 2);
-  col(230, 236, 255); rect(X, Yy - 4, 1, 1);
+  const X = even(sx(x)), Yy = even(sy(y)), t = Math.trunc(clock / 4) + k;
+  col(0, 0, 0, 60); rect(X - 4, Yy - 1, 8, 1);
+  col(70, 60, 80);
+  for (let q = 0; q < 6; q++) rect(X - 4 + q + (q > 3 ? 1 : 0), Yy - 1 - ((q + t) % 6 < 3 ? 1 : 0) - (q % 2), 2, 2);
+  col(120, 110, 130); rect(X - 3, Yy - 3, 4, 1);
+  const lean = Math.round(Math.sin(clock * 0.07 + k * 3) * 2);
+  col(70, 60, 80); rect(X + 3, Yy - 4, 1, 3); rect(X + 3 + lean, Yy - 6, 1, 2);
+  col(120, 150, 255); rect(X + 2 + lean, Yy - 8 - t % 2, 2, 2);
+  col(230, 236, 255); rect(X + 3 + lean, Yy - 7, 1, 1);
 }
 
 function ghost(x, y, kind, seed, k, calm) {
@@ -226,22 +232,31 @@ function grave(x, y, k, dug) {
   light(x, y - 20 - rise / S, 40, 180, 220, 255, a / 255);
 }
 
+// THE SNUFFER: a pale bell with one slit in it that rises out of the dirt over a grave, rocking, looking for a flame to put out.
 function mole(x, y, t) { // t runs 0 to 120 while it is up
   const X = even(sx(x)), Yy = even(sy(y));
-  const up = Math.max(0, Math.min(5, Math.trunc(Math.min(t, 120 - t) / 4)));
-  col(30, 12, 44); rect(X - 5, Yy - 2, 10, 3);
-  col(120, 110, 130); rect(X - 3, Yy - 2 - up, 6, up + 1);
-  col(160, 150, 170); rect(X - 3, Yy - 2 - up, 6, 1);
-  if (up > 2) { col(255, 120, 180); rect(X - 1, Yy - up, 2, 1); col(20, 10, 30); rect(X - 2, Yy - up - 1, 1, 1); rect(X + 1, Yy - up - 1, 1, 1); }
+  const up = Math.max(0, Math.min(8, Math.trunc(Math.min(t, 120 - t) / 3))), rock = Math.round(Math.sin(t * 0.25) * (up > 3 ? 1 : 0));
+  col(30, 12, 44); rect(X - 6, Yy - 2, 12, 3);
+  if (!up) return;
+  col(150, 140, 160); rect(X - 4 + rock, Yy - 2 - up, 8, up);
+  col(200, 192, 210); rect(X - 3 + rock, Yy - 3 - up, 6, 1); rect(X - 2 + rock, Yy - 4 - up, 4, 1);
+  col(210, 202, 218); rect(X - 4 + rock, Yy - 2 - up, 1, up);
+  col(110, 100, 124); rect(X + 3 + rock, Yy - 2 - up, 1, up);
+  if (up > 3) { col(20, 10, 30); rect(X - 3 + rock, Yy - 1 - up, 6, 1); col(255, 120, 180); rect(X - 1 + rock + (t % 20 < 10 ? 0 : 1), Yy - 1 - up, 1, 1); } // the slit, and what is looking out
+  if (up > 6) { col(255, 255, 255, 60); rect(X - 5 + rock, Yy - 12, 1, 3); rect(X + 5 + rock, Yy - 11, 1, 2); } // the smoke it breathes
 }
 
+// THE CINDER-SHEET: a flat black flake of burnt paper with embers in it, that flies by flapping its whole self in half.
 function crow(x, y, k, flying) {
-  const X = even(sx(x)), Yy = even(sy(y - (flying ? 50 : 0))), f = (Math.trunc(clock / 4) + k) % 2;
-  if (flying) { col(0, 0, 0, 50); rect(sx(x) - 2, sy(y), 5, 2); }
-  col(16, 10, 22); rect(X - 2, Yy - 3, 5, 3);
-  if (flying) { rect(X - 6, Yy - 4 - f * 2, 4, 2); rect(X + 3, Yy - 4 - f * 2, 4, 2); } else rect(X - 3, Yy - 1, 1, 2);
-  col(220, 214, 226); rect(X + 2, Yy - 4 - ((Math.trunc(clock / 30) + k) % 4 === 0 ? 1 : 0), 2, 2);
-  col(255, 80, 120); rect(X + 3, Yy - 4, 1, 1);
+  const X = even(sx(x)), Yy = even(sy(y - (flying ? 50 : 0))), f = (Math.trunc(clock / 4) + k) % 3;
+  if (flying) { col(0, 0, 0, 50); rect(sx(x) - 3, sy(y), 7, 2); }
+  col(16, 10, 22);
+  if (f === 0) { rect(X - 5, Yy - 3, 10, 3); rect(X - 3, Yy - 4, 6, 1); }
+  else if (f === 1) { rect(X - 4, Yy - 5, 3, 4); rect(X + 1, Yy - 5, 3, 4); rect(X - 1, Yy - 3, 2, 2); }
+  else { rect(X - 2, Yy - 7, 4, 6); rect(X - 1, Yy - 8, 2, 1); }
+  col(60, 50, 70); rect(X - 4, Yy - 3, 1, 1); rect(X + 3, Yy - 2, 1, 1);
+  for (let e = 0; e < 3; e++) { col(255, ((clock >> 3) + e + k) % 3 ? 90 : 160, 40); rect(X - 3 + e * 3, Yy - 3 - (e % 2) - (f === 2 ? 2 : 0), 1, 1); }
+  if (flying) { col(80, 70, 90, 140); rect(X - 1, Yy + 1 + (Math.trunc(clock / 5) + k) % 3, 1, 1); } // ash trailing down
 }
 
 function waxwright(ws) {
