@@ -1,7 +1,7 @@
 // EMPYREAN: read the records of help, face (and amend) the harm, then wake the Puppet Master on the great stage and
 // beat him.
 
-import { NONE, HELPED, HURT, heaven, spot } from '../empyrean.js';
+import { NONE, HELPED, HURT, heaven, spot, trialSpot, trialsLeft, TRIALS, TRIAL_TICKS } from '../empyrean.js';
 import { nearest } from '../smallplanet.js';
 import * as Boss from '../puppet.js';
 import * as Pause from '../pause.js';
@@ -23,6 +23,15 @@ export function* empyrean(h) {
     for (let tries = 0; tries < 4 && ws.deed[i] === HELPED && !ws.met[i]; tries++) yield* h.go(at(ws, i), 90);
     for (let tries = 0; tries < 4 && ws.deed[i] === HURT && !ws.faced[i]; tries++) yield* h.go(at(ws, i), 90);
     if (ws.deed[i] === HURT && !ws.atoned[i]) yield* h.work(at(ws, i), 90, () => ws.atoned[i], 400);
+  }
+  // the eight trials, far apart: walk to each (the long way round the vents) and hold E until it is done
+  for (let round = 0; round < 4 && trialsLeft(ws) > 0; round++) {
+    for (let i = 0; i < TRIALS.length; i++) {
+      if (ws.trial[i]) continue;
+      const spotOf = () => { const [x, y] = trialSpot(ws, i); return { x, y }; };
+      yield* h.far(spotOf(), 90);
+      yield* h.work(spotOf(), 90, () => ws.trial[i], TRIAL_TICKS * 3);
+    }
   }
   h.avoid = null;
   yield* puppet(h);
