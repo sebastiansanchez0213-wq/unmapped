@@ -1,6 +1,7 @@
 // LETHE: light the candles, carry three names from where the bone is to the shrine, then remember your own.
 
 import { CANDLE, SHRINE } from '../lethe.js';
+import { deeperMain } from './deeper.js';
 
 export function* lethe(h) {
   for (let tries = 0; h.ws.candle.includes(false) && tries < 12; tries++) {
@@ -19,4 +20,5 @@ export function* lethe(h) {
     }
   }
   for (let tries = 0; !h.ws.self && tries < 6; tries++) yield* h.work(door, 60, () => h.ws.self, 400);
+  yield* deeperMain(h, 'Lethe');
 }

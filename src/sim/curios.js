@@ -12,6 +12,7 @@ import { inVillage, PLACES } from './villages.js';
 import { shipKeep } from './shipzone.js';
 import { bearing } from './folk.js';
 import { ODD } from './derma.js';
+import { withDeeper, DEEP } from './deeper.js';
 
 export const SORTS = ['launch', 'door', 'gift', 'guide', 'show'];
 export const CURIOS = {
@@ -144,7 +145,8 @@ function use(name, spec, state, ws, player, hit) {
   say(player, `${title} PERFORMS`);
 }
 
-export function withCurios(name, spec) {
+export function withCurios(name, base) {
+  const spec = DEEP[name] ? withDeeper(name, base) : base;
   return {
     ...spec,
     create: state => ({ ...spec.create(state), curio: { used: {}, on: {} } }),

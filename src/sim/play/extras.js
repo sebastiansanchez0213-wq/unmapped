@@ -35,6 +35,7 @@ import { things } from '../vigil.js';
 import { findPath } from './path.js';
 import { inkbeard } from './osseon.js';
 import { route, travel } from './gambit.js';
+import { deeperAll } from './deeper.js';
 
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const xy = ([x, y], dy = 0) => ({ x, y: y + dy });
@@ -707,8 +708,8 @@ export function* spark(h) {
 // ---- each planet ----
 
 const OWN = {
-  Derma: [oddities, skin, h => folk(h, 'Derma')],
-  Lethe: [memories, h => folk(h, 'Lethe')],
+  Derma: [oddities, skin, h => folk(h, 'Derma'), h => deeperAll(h, 'Derma')],
+  Lethe: [memories, h => folk(h, 'Lethe'), h => deeperAll(h, 'Lethe')],
   Circuitra: [vault],
   Flesheng: [shokking],
   Null: [h => tame(h, 'Null'), lanterns, nothing],

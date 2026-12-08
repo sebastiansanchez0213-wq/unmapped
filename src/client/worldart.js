@@ -10,6 +10,7 @@ import { standingBrutes } from './dermabruteart.js';
 import { paintDerma, shadeDerma } from './dermaart.js';
 import { standingBeasts } from './dermabeastart.js';
 import { standingFolk } from './folkart.js';
+import { standingDeeper } from './deeperart.js';
 import { standingSwarm } from './dermaswarm.js';
 import { paintLethe, shadeLethe, bannerLethe } from './letheart.js';
 import { standingDread } from './lethedread.js';
@@ -41,12 +42,12 @@ export const ART = {
   Derma: {
     paint: paintDerma, shade: shadeDerma, banner: ws => `ODDITIES ${ws.odd.filter(Boolean).length} / 9`,
     standing: (g, ws, cx, cy, clock, viewer, keep) => [...standingBeasts(g, ws, cx, cy, clock, viewer), ...standingBrutes(g, ws, cx, cy, clock, viewer),
-      ...standingFolk('Derma', g, ws, cx, cy, clock, viewer, keep), ...standingSwarm(g, cx, cy, clock, viewer, keep), ...standingCurios('Derma', g, ws, cx, cy, clock, viewer, keep)],
+      ...standingFolk('Derma', g, ws, cx, cy, clock, viewer, keep), ...standingSwarm(g, cx, cy, clock, viewer, keep), ...standingCurios('Derma', g, ws, cx, cy, clock, viewer, keep), ...standingDeeper('Derma', g, ws, cx, cy, clock, viewer)],
   },
   Lethe: {
     paint: paintLethe, shade: shadeLethe, banner: bannerLethe,
     standing: (g, ws, cx, cy, clock, viewer, keep) => [...standingFolk('Lethe', g, ws, cx, cy, clock, viewer, keep),
-      ...standingWild('Lethe', g, ws, cx, cy, clock, viewer, keep), ...standingDread(g, cx, cy, clock, viewer, keep), ...standingCurios('Lethe', g, ws, cx, cy, clock, viewer, keep)],
+      ...standingWild('Lethe', g, ws, cx, cy, clock, viewer, keep), ...standingDread(g, cx, cy, clock, viewer, keep), ...standingCurios('Lethe', g, ws, cx, cy, clock, viewer, keep), ...standingDeeper('Lethe', g, ws, cx, cy, clock, viewer)],
   },
   Doodlum: { paint: wild('Doodlum', paintDoodlum), standing: standingDoodleDeep, shade: shadeDoodlum, banner: bannerDoodlum, input: inputDoodlum, hud: hudDoodlum },
   Hollowhall: { paint: paintHollow, over: overHollow, shade: shadeHollow, banner: bannerHollow },
