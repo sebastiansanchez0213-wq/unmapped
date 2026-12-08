@@ -7,7 +7,9 @@ let SEEN = null;
 /** Which 400 px squares of this world the ship's side of the sea reaches on foot (so nothing waits on an island). */
 function reachable() {
   if (SEEN) return SEEN;
-  const C = 600, W = Math.ceil(L.MW / C), H = Math.ceil(L.MH / C), seen = new Uint8Array(W * H), land = (i, j) => i >= 1 && j >= 1 && i < W - 1 && j < H - 1 && !L.isSea((i + 0.5) * C, (j + 0.5) * C);
+  const C = 200, W = Math.ceil(L.MW / C), H = Math.ceil(L.MH / C), seen = new Uint8Array(W * H);
+  // a square counts as dry only if its middle and its four corners are: no river is thin enough to slip between the samples
+  const land = (i, j) => i >= 1 && j >= 1 && i < W - 1 && j < H - 1 && [[0.5, 0.5], [0.05, 0.05], [0.95, 0.05], [0.05, 0.95], [0.95, 0.95]].every(([a, b]) => !L.isSea((i + a) * C, (j + b) * C));
   const stack = [[Math.floor(L.PAD.x / C), Math.floor(L.PAD.y / C)]];
   while (stack.length) {
     const [i, j] = stack.pop();
