@@ -1,4 +1,4 @@
-﻿// Aboard the ship (the drawing and keys of ShipInterior.java). The camera follows this player; the rest of the
+// Aboard the ship (the drawing and keys of ShipInterior.java). The camera follows this player; the rest of the
 // crew are drawn where they are. Panels (status board, mini-games, wardrobe) and loose particles are this
 // player's own and never go into the shared state.
 
@@ -260,21 +260,40 @@ export class DeckScreen {
     const place = P.shipPlace(state), r = P.hullRect(place), ctx = g.ctx;
     const x = Math.round(r.x0 - cx), y = Math.round(r.y0 - cy), w = r.x1 - r.x0, h = r.y1 - r.y0;
     if (x > W || y > H || x + w < 0 || y + h < 0) return;
-    g.color(0, 0, 0, 70); g.fill(x + 8, y + 10, w, h); // its shadow
-    g.color(41, 41, 41); g.fill(x, y, w, h);
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(x + 4, y + 4, w - 8, h - 8);
-    ctx.clip();
-    const plate = hull();
-    for (let px = x + 4; px < x + w; px += 160) for (let py = y + 4; py < y + h; py += 160) g.image(plate, px, py);
-    ctx.restore();
-    // the hatch, in the middle of the face on the ground line, with its step
-    const hx = Math.round(place.doorX - cx) - 24, hy = place.up ? y : y + h - 14;
+    const clock = state.tick, up = place.up, B = 3; // (everything on a 3 px grid, like the rest of the game)
+    const cut = [[0, 0], [1, 0], [0, 1]]; // the rounded corners: cells left out
+    const rect = (c, rx, ry, rw, rh) => { g.color(...c); g.fill(x + rx, y + ry, rw, rh); };
+    // its shadow, stepped
+    g.color(0, 0, 0, 70); g.fill(x + 9, y + 12, w - 6, h - 3); g.fill(x + 12, y + 9, w - 12, 3);
+    // landing struts and their pads
+    for (const sx of [12, w - 24]) { rect([60, 60, 66], sx, up ? 0 : h - 6, 12, 12); rect([96, 96, 104], sx, up ? 0 : h - 6, 12, 3); }
+    // the hull: outline, body, light edge and dark edge, with corners cut square-round
+    rect([26, 26, 32], 0, 3, w, h - 6); rect([26, 26, 32], 3, 0, w - 6, h);
+    rect([78, 80, 90], 3, 6, w - 6, h - 12); rect([78, 80, 90], 6, 3, w - 12, h - 6);
+    rect([118, 122, 134], 6, 6, w - 12, 3); rect([150, 156, 170], 9, 6, w - 18, 3); // the lit top edge
+    rect([52, 54, 64], 6, h - 12, w - 12, 6); // the shaded underside
+    // plating: seams every 48 px, rivets, and scuffs
+    for (let sx = 48; sx < w - 6; sx += 48) { rect([44, 46, 56], sx, 9, 3, h - 21); rect([104, 108, 120], sx + 3, 9, 3, h - 21); }
+    for (let sx = 12; sx < w - 9; sx += 24) for (const sy of [12, h - 18]) rect([150, 156, 170], sx, sy, 3, 3);
+    for (let k = 0; k < 7; k++) rect([62, 64, 74], 9 + ((k * 37 + 11) % (w - 30)), 15 + ((k * 23) % (h - 36)), 6 + (k % 3) * 3, 3);
+    // two small windows, lit warm, with a glint
+    for (const wx of [w * 0.2, w * 0.74]) {
+      const wxr = Math.round(wx / 3) * 3, wy = up ? h - 36 : 15;
+      rect([20, 22, 30], wxr - 3, wy - 3, 36, 24); rect([255, 214, 120], wxr, wy, 30, 18); rect([255, 240, 190], wxr, wy, 30, 3); rect([255, 252, 232], wxr + 3, wy + 3, 6, 3);
+      rect([60, 40, 20], wxr + 14, wy, 3, 18);
+    }
+    // a hazard stripe along the ground edge, and a beacon that blinks
+    for (let sx = 6; sx < w - 12; sx += 12) { rect([244, 204, 92], sx, up ? 3 : h - 9, 6, 3); rect([30, 30, 36], sx + 6, up ? 3 : h - 9, 6, 3); }
+    const blink = Math.floor(clock / 30) % 2;
+    rect([36, 36, 44], w / 2 - 6, up ? h - 3 : -9, 12, 12); rect(blink ? [255, 90, 70] : [120, 40, 36], w / 2 - 3, up ? h : -6, 6, 6);
+    // the hatch, in the middle of the face on the ground line, with its step and a lamp over it
+    const hx = Math.round(place.doorX - cx) - 24, hy = up ? y : y + h - 14;
     g.color(20, 20, 26); g.fill(hx - 4, hy - 2, 56, 16);
     g.color(185, 185, 185); g.fill(hx, hy, 48, 12);
+    g.color(122, 122, 132); g.fill(hx + 21, hy, 6, 12); // the two leaves of the door meet
     g.color(244, 204, 92); g.fill(hx - 4, hy, 4, 12); g.fill(hx + 48, hy, 4, 12);
-    g.color(196, 170, 120); g.fill(hx + 12, place.up ? hy + 14 : hy - 4, 24, 4); // the step
+    g.color(196, 170, 120); g.fill(hx + 12, up ? hy + 14 : hy - 4, 24, 4); // the step
+    g.color(150, 255, 170, blink ? 255 : 140); g.fill(hx + 21, up ? hy + 20 : hy - 10, 6, 6); // the lamp
   }
 
   draw(ctx, state, me, code) {

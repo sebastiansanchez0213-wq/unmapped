@@ -566,7 +566,7 @@ const CREDITS = [
 
 const FILMS = {
   prologue: { song: 'atmospheric_piano', shots: [
-    ['planets', 'Twenty worlds are out there, and you have a ship.'],
+    ['planets', 'Fifteen worlds are out there, and you have a ship.'],
     ['strings', 'The people on them say they are not quite their own. That something above them decides what stays, and what moves.'],
     ['ship', 'Go and stand on them. Look for yourself.'],
   ] },
