@@ -20,20 +20,44 @@ const label = (screen, text, x, y, col = [255, 236, 170]) => {
   screen.text(text, x - w / 2, y, 1, rgb(...col));
 };
 
+// Four odd body plans for the people (no bodies with heads and limbs): look 0 a tower of hollow rings, 1 a colony of
+// cells round a lit core, 2 a bell that is mostly sound, 3 a small weather with a lantern in it.
 export function npc(g, x, y, P, look, clock) {
-  const bob = Math.round(Math.sin(clock * 0.07 + x * 0.01) * 1.2) * CELL;
-  poly(g, dark(P.main), [[x - 27, y], [x - 18, y - 60 + bob], [x + 18, y - 60 + bob], [x + 27, y]]);
-  poly(g, P.main, [[x - 21, y - 3], [x - 15, y - 57 + bob], [x + 15, y - 57 + bob], [x + 21, y - 3]]);
-  box(g, P.second, x - 21, y - 9, 42, 6);
-  box(g, P.skin ?? [236, 200, 170], x - 12, y - 84 + bob, 24, 24);
-  box(g, [20, 12, 20], x - 7, y - 75 + bob, 4, 6); box(g, [20, 12, 20], x + 4, y - 75 + bob, 4, 6);
-  box(g, dark(P.main), x - 33, y - 54 + bob, 9, 24); box(g, dark(P.main), x + 24, y - 54 + bob, 9, 24);
-  if (look === 0) { poly(g, P.second, [[x - 18, y - 60 + bob], [x - 15, y - 93 + bob], [x + 15, y - 93 + bob], [x + 18, y - 60 + bob]]); box(g, P.skin ?? [236, 200, 170], x - 9, y - 81 + bob, 18, 18); box(g, [20, 12, 20], x - 6, y - 75 + bob, 3, 6); box(g, [20, 12, 20], x + 3, y - 75 + bob, 3, 6); }
-  else if (look === 1) { box(g, P.second, x - 30, y - 90 + bob, 60, 6); box(g, P.second, x - 15, y - 108 + bob, 30, 18); box(g, P.glow, x - 15, y - 93 + bob, 30, 3); }
-  else if (look === 2) { box(g, [244, 240, 232], x - 13, y - 78 + bob, 26, 9); for (let k = 0; k < 4; k++) box(g, [214, 208, 198], x - 12 + k * 7, y - 78 + bob, 3, 9); box(g, [244, 240, 232], x - 15, y - 60 + bob, 30, 6); }
-  else { box(g, lift(P.main, 0.7), x - 12, y - 90 + bob, 24, 30); box(g, [20, 12, 20], x - 6, y - 80 + bob, 4, 4); box(g, [20, 12, 20], x + 3, y - 80 + bob, 4, 4); box(g, [255, 226, 150, 120 + Math.sin(clock * 0.1) * 60], x + 33, y - 54 + bob, 12, 18); box(g, [255, 240, 190], x + 36, y - 51 + bob, 6, 9); }
+  const c = clock * 0.07 + x * 0.01, hov = Math.round(Math.sin(c) * 2) * CELL, base = y - 18 + hov;
+  box(g, [10, 6, 12, 90], x - 30, y - 6, 60, 6); box(g, [10, 6, 12, 60], x - 18, y - 12, 36, 6);
+  const eye = (ex, ey, s = 1) => { box(g, [20, 12, 20], ex, ey, 6 * s, 9 * s); box(g, P.glow, ex + (Math.sin(c * 2) > 0 ? 3 : 0) * s, ey + 3 * s, 3 * s, 3 * s); };
+  if (look === 0) { // the ring tower: five hollow rings leaning on each other
+    for (let i = 0; i < 5; i++) {
+      const w = 54 - i * 7, sx = Math.round(Math.sin(c * 1.3 + i * 0.8) * 4) * 2, ry = base - i * 21, col = i % 2 ? P.main : P.second;
+      box(g, dark(col, 0.55), x - w / 2 + sx - 3, ry - 21, w + 6, 24); box(g, col, x - w / 2 + sx, ry - 18, w, 18);
+      box(g, [14, 8, 18], x - w / 2 + sx + 9, ry - 12, w - 18, 6);
+      if ((i + (clock >> 5)) % 5 === 0) box(g, P.glow, x - w / 2 + sx + 12, ry - 12, w - 24, 6);
+    }
+    eye(x - 3 + Math.round(Math.sin(c * 1.3 + 3.2) * 4) * 2, base - 4 * 21 - 12);
+  } else if (look === 1) { // the colony: cells on threads orbiting a lit core
+    box(g, [...P.glow, 70 + Math.sin(c * 2) * 30], x - 27, base - 78, 54, 54);
+    for (let i = 0; i < 9; i++) {
+      const a = c * (i % 2 ? 1 : -1.3) + i * 0.7, r = 18 + (i % 3) * 14, cx2 = x + Math.cos(a) * r * 1.2, cy2 = base - 51 + Math.sin(a) * r * 0.8, s = 9 + (i % 3) * 3;
+      box(g, [...dark(P.second, 0.5), 160], x + Math.cos(a) * r * 0.5 - 1, base - 51 + Math.sin(a) * r * 0.3, 3, 3);
+      box(g, dark(P.main), cx2 - s / 2 - 3, cy2 - s / 2 - 3, s + 6, s + 6); box(g, i % 2 ? P.main : P.second, cx2 - s / 2, cy2 - s / 2, s, s); box(g, P.glow, cx2 - 1, cy2 - 1, 3, 3);
+    }
+    box(g, lift(P.glow, 0.5), x - 9, base - 60, 18, 18); eye(x - 3, base - 57, 0.8);
+  } else if (look === 2) { // the bell: a hollow shell with the sound rippling off it
+    for (let i = 0; i < 4; i++) { const rr = ((clock * 0.8 + i * 18) % 72), al = 150 - rr * 2; if (al > 0) { box(g, [...P.glow, al], x - 12 - rr, base - 66 - rr * 0.2, 3, 30 + rr * 0.4); box(g, [...P.glow, al], x + 9 + rr, base - 66 - rr * 0.2, 3, 30 + rr * 0.4); } }
+    poly(g, dark(P.main), [[x - 33, base], [x - 21, base - 78], [x + 21, base - 78], [x + 33, base]]);
+    poly(g, P.main, [[x - 27, base - 3], [x - 18, base - 75], [x + 18, base - 75], [x + 27, base - 3]]);
+    box(g, [14, 8, 18], x - 21, base - 6, 42, 9); const sw = Math.round(Math.sin(c * 3) * 6); box(g, P.second, x - 3 + sw, base - 9, 6, 15);
+    eye(x - 15, base - 54, 0.8); eye(x + 9, base - 54, 0.8);
+    box(g, P.second, x - 6, base - 90, 12, 12);
+  } else { // the weather: a small cloud that rains, with a lantern swinging inside
+    for (const [dx, dy, w, h] of [[-30, -78, 36, 24], [-9, -90, 42, 33], [12, -75, 33, 21], [-18, -66, 45, 21]]) { box(g, dark(lift(P.main, 0.3), 0.7), x + dx - 3, base + dy - 3, w + 6, h + 6); }
+    for (const [dx, dy, w, h] of [[-30, -78, 36, 24], [-9, -90, 42, 33], [12, -75, 33, 21], [-18, -66, 45, 21]]) { box(g, lift(P.main, 0.3), x + dx, base + dy, w, h); }
+    const sw2 = Math.round(Math.sin(c * 2) * 6); box(g, dark(P.second), x - 1 + sw2 / 2, base - 48, 3, 18);
+    box(g, [255, 226, 150, 110 + Math.sin(c * 4) * 50], x - 12 + sw2, base - 33, 24, 27); box(g, [255, 240, 190], x - 6 + sw2, base - 27, 12, 15);
+    for (let i = 0; i < 7; i++) { const dy2 = (clock * 1.6 + i * 23) % 60; box(g, [...lift(P.glow, 0.4), 200 - dy2 * 2.5], x - 33 + i * 11, base - 48 + dy2, 3, 6); }
+    eye(x - 15, base - 72, 0.8); eye(x + 6, base - 72, 0.8);
+  }
 }
-
 export function relic(g, x, y, P, clock, k) {
   const fl = Math.round(Math.sin(clock * 0.06 + k) * 4) * 1.5, g2 = 130 + Math.sin(clock * 0.1 + k) * 70;
   box(g, [...P.glow, 40], x - 24, y - 54 + fl, 48, 48);
@@ -86,30 +110,31 @@ export function foe(g, f, T, P, clock) {
   const ph = clock * (moving ? 0.35 : 0.06) + (f.hx % 13);
   const bx = (c, ox, oy, w, h) => { const xx = x + shake + (dir < 0 ? -ox - w : ox) * k; box(g, c, Math.round(xx), Math.round(y + oy * k * vy), Math.round(w * k) || 1, Math.round(h * k * vy) || 1); };
   const body = flash ? lift(tint, 0.35) : tint;
-  if (sil === 'worm') {
-    for (let i = 5; i >= 0; i--) {
-      const sx = (i * 11 + Math.sin(ph + i * 0.9) * (moving ? 8 : 3)) * -1, w = 14 - i, sy = -w - (up ? -4 : Math.abs(Math.sin(ph + i)) * 4);
+  if (sil === 'worm') { // a ribbon of beads with a ring mouth at each end and no head
+    for (let i = 7; i >= 0; i--) {
+      const sx = (i * 10 + Math.sin(ph + i * 0.9) * (moving ? 8 : 3)) * -1, w = 15 - (i % 4 === 0 ? 0 : 3), sy = -w - (up ? -4 : Math.abs(Math.sin(ph + i)) * 5);
       bx(dark(body, 0.6), sx - 1, sy - 1, w + 2, w + 2); bx(i % 2 ? body : lift(body, 0.12), sx, sy, w, w);
+      if (i % 3 === 1) { bx([20, 8, 14], sx + 4, sy + 4, 6, 6); bx(hi, sx + 6 + Math.round(Math.sin(ph + i)), sy + 6, 3, 3); }
     }
-    bx(up ? lift(hi, 0.3) : [20, 8, 14], 4, -20, 14, 12); bx(hi, 6, -18, 3, 3); bx(hi, 12, -18, 3, 3);
-    bx([244, 236, 228], 17, -14, 3, 6); bx([244, 236, 228], 17, -22, 3, 3);
-  } else if (sil === 'quad') {
-    const leg = Math.round(Math.sin(ph) * 4);
-    bx(dark(body, 0.6), -22, -35, 46, 26); bx(body, -20, -33, 42, 22);
-    for (const [lx, s] of [[-18, 0], [-8, 1], [8, 1], [18, 0]]) bx(dark(body, 0.5), lx, -12, 6, 12 + (s ? leg : -leg));
-    bx(body, 18, -45, 21, 18); bx([20, 8, 14], 36, -39, 6, 6); bx(hi, 27, -42, 4, 4);
-    bx(dark(body, 0.5), 21, -51, 6, 8); bx(dark(body, 0.5), 30, -51, 6, 8);
-    for (let j = 0; j < 3; j++) bx([240, 232, 220], 31 + j * 3, -33, 2, 5);
-    bx(dark(body, 0.6), -30, -42, 9, 6); bx(dark(body, 0.6), -36, -48, 9, 6);
-  } else if (sil === 'giant') {
-    const walk = Math.round(Math.sin(ph) * 5);
-    bx(dark(body, 0.5), -14, -30 + walk, 11, 30 - walk); bx(dark(body, 0.5), 3, -30 - walk, 11, 30 + walk);
-    poly(g, dark(body, 0.6), [[x + shake - 22 * k, y - 28 * k * vy], [x + shake - 17 * k, y - 78 * k * vy], [x + shake + 17 * k, y - 78 * k * vy], [x + shake + 22 * k, y - 28 * k * vy]]);
-    poly(g, body, [[x + shake - 17 * k, y - 31 * k * vy], [x + shake - 13 * k, y - 75 * k * vy], [x + shake + 13 * k, y - 75 * k * vy], [x + shake + 17 * k, y - 31 * k * vy]]);
-    bx(P.second, -27, -84, 54, 12); bx(P.second, -33, -78, 12, 24);
-    const sw = flash ? -3 : 0; bx(lift(hi, 0.5), 24, -90 + sw, 6, 51); bx(dark(hi, 0.6), 21, -45, 12, 6);
-    bx(dark(body, 0.4), -13, -108, 26, 26); bx([20, 8, 14], 2, -98, 6, 6); bx(hi, 3, -97, 3, 3);
-    bx(P.second, -15, -114, 30, 6);
+    for (const [mx, my] of [[4, -22], [-82 + Math.sin(ph + 7 * 0.9) * 3, -16]]) { bx(up ? lift(hi, 0.3) : [20, 8, 14], mx, my, 15, 15); bx(body, mx + 4, my + 4, 7, 7); bx(hi, mx + 6, my + 6, 3, 3); for (let r = 0; r < 4; r++) bx([244, 236, 228], mx + (r % 2 ? 15 : -3), my + r * 3, 3, 3); }
+  } else if (sil === 'quad') { // a swarm: hollow-hearted cloud of shards that is one animal
+    const n = 9, spread = moving ? 34 : 24;
+    bx([...hi, 60 + Math.sin(ph) * 30], -spread, -54 - spread * 0.4, spread * 2, spread * 1.5);
+    for (let i = 0; i < n; i++) {
+      const a = ph * (i % 2 ? 1 : -1.2) + i * 0.7, r = 18 + (i % 3) * 10 + (moving ? 8 : 0), sx = Math.cos(a) * r * 1.2, sy = -34 + Math.sin(a) * r * 0.75, s = 9 + (i % 3) * 3;
+      bx(dark(body, 0.5), sx - s / 2 - 1, sy - s / 2 - 1, s + 2, s + 2); bx(i % 2 ? body : lift(body, 0.15), sx - s / 2, sy - s / 2, s, s);
+      if (i % 3 === 0) { bx([20, 8, 14], sx - 2, sy - 2, 5, 5); bx(hi, sx - 1, sy - 1, 3, 3); }
+      bx(dark(body, 0.45), sx * 0.45 - 1, -34 + (sy + 34) * 0.45, 3, 3);
+    }
+    for (let j = 0; j < 3; j++) bx([240, 232, 220], -3 + j * 4, -36, 2, 6);
+  } else if (sil === 'giant') { // a totem of hollow blocks that slide against each other round one tall eye
+    for (let i = 0; i < 6; i++) {
+      const w = 54 - (i % 2) * 10, sxo = Math.round(Math.sin(ph * 0.7 + i * 0.9) * (flash ? 8 : 4)), ry = -i * 18 - 18;
+      bx(dark(body, 0.5), -w / 2 + sxo - 2, ry - 2, w + 4, 20); bx(i % 2 ? body : P.second, -w / 2 + sxo, ry, w, 16); bx([14, 8, 20], -w / 2 + 8 + sxo, ry + 5, w - 16, 6);
+      if ((i + (clock >> 4)) % 6 === 0) bx(hi, -w / 2 + 14 + sxo, ry + 5, w - 28, 6);
+    }
+    const ex = Math.max(-6, Math.min(6, (f.dx ?? 0) * 6)); bx(lift(hi, flash ? 0.7 : 0.2), -9, -78, 18, 21); bx([14, 8, 20], ex - 3, -72, 6, 12);
+    for (let j = 0; j < 5; j++) bx([...hi, 190], 24 + Math.sin(ph + j) * 3, -96 + j * 18 + (flash ? -6 : 0), 3, 9);
   } else if (sil === 'bulb') {
     const open = f.st === 'aim' || f.st === 'wind';
     for (let i = 0; i < 7; i++) {
@@ -129,13 +154,16 @@ export function foe(g, f, T, P, clock) {
     const r = 1 + Math.sin(ph) * 0.1;
     for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4 + ph * 0.1; for (let j = 1; j <= 4; j++) bx(i % 2 ? dark(body, 0.6) : body, Math.cos(a) * j * 9 * r - 3, -36 + Math.sin(a) * j * 9 * r - 3, 7, 7); }
     bx(lift(hi, 0.3), -9, -45, 18, 18); bx([14, 8, 20], -3, -39, 6, 6);
-  } else { // moth
-    const fl = Math.round(Math.sin(ph * 2) * 6);
-    bx(dark(body, 0.6), -6, -45, 12, 33); bx(body, -3, -42, 6, 27);
-    for (const s of [-1, 1]) { const wy = -54 + (s > 0 ? 0 : 0); poly(g, dark(body, 0.7), [[x + shake, y - 42 * k * vy], [x + shake + s * 42 * k, y + (wy + fl) * k * vy], [x + shake + s * 33 * k, y - 15 * k * vy]]); poly(g, lift(body, 0.15), [[x + shake, y - 39 * k * vy], [x + shake + s * 33 * k, y + (wy + 6 + fl) * k * vy], [x + shake + s * 27 * k, y - 18 * k * vy]]); }
-    bx(hi, -3, -48, 3, 3); bx(hi, 1, -48, 3, 3);
-  }
-  if (up) { const w = 64; box(g, [20, 10, 20, 210], x - w / 2, y - Math.round(100 * k) - 12, w, 7); box(g, [255, 226, 92], x - w / 2 + 1, y - Math.round(100 * k) - 11, Math.round((w - 2) * Math.min(1, f.hold / T.cut)), 5); }
+  } else { // three panels of light that fold and unfold, trailing dust
+    const fl = Math.round(Math.sin(ph * 2) * 8);
+    for (const [i, s] of [[0, -1], [1, 0], [2, 1]]) {
+      const ox = s * 24, h2 = 30 + Math.abs(fl) * (i === 1 ? 0.5 : 1), sk = s * fl * 0.6;
+      poly(g, dark(body, 0.7), [[x + shake + ox * k, y - (51 + h2) * k * vy], [x + shake + (ox + 12 + sk) * k, y - 30 * k * vy], [x + shake + (ox - 12 + sk) * k, y - 30 * k * vy]]);
+      poly(g, i === 1 ? lift(body, 0.3) : body, [[x + shake + ox * k, y - (48 + h2) * k * vy], [x + shake + (ox + 8 + sk) * k, y - 33 * k * vy], [x + shake + (ox - 8 + sk) * k, y - 33 * k * vy]]);
+    }
+    bx(hi, -3, -40, 6, 6);
+    for (let j = 0; j < 5; j++) bx([...hi, 170 - j * 30], Math.sin(ph + j) * 9, -26 + j * 6, 3, 3);
+  }  if (up) { const w = 64; box(g, [20, 10, 20, 210], x - w / 2, y - Math.round(100 * k) - 12, w, 7); box(g, [255, 226, 92], x - w / 2 + 1, y - Math.round(100 * k) - 11, Math.round((w - 2) * Math.min(1, f.hold / T.cut)), 5); }
 }
 
 export function standingDeep(name, screen, ws, cx, cy, clock, viewer, keep) {
