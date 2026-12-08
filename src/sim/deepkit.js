@@ -195,3 +195,40 @@ export function* deepJob(h, def) {
     }
   }
 }
+
+// ---- mazes (shared): a perfect maze from a fixed seed, thin walls, openings cut where the planet wants them ----
+
+import { JavaRandom } from './rng.js';
+
+/** { v, h, cols, rows }: v[row][c] is the wall left of square c, h[row][c] the wall above square (c, row). `open` is a list of ['v'|'h', row, c]. */
+export function makeMaze(seed, cols, rows, from, open = []) {
+  const r = new JavaRandom(seed);
+  const v = Array.from({ length: rows }, () => Array(cols + 1).fill(true));
+  const h = Array.from({ length: rows + 1 }, () => Array(cols).fill(true));
+  const seen = Array.from({ length: rows }, () => Array(cols).fill(false));
+  const stack = [[from[0], from[1]]];
+  seen[from[1]][from[0]] = true;
+  while (stack.length) {
+    const [c, w] = stack[stack.length - 1];
+    const opts = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => [c + a, w + b, a, b]).filter(([a, b]) => a >= 0 && b >= 0 && a < cols && b < rows && !seen[b][a]);
+    if (!opts.length) { stack.pop(); continue; }
+    const [a, b, dc, dr] = opts[r.nextInt(opts.length)];
+    if (dc === 1) v[w][c + 1] = false; else if (dc === -1) v[w][c] = false; else if (dr === 1) h[w + 1][c] = false; else h[w][c] = false;
+    seen[b][a] = true;
+    stack.push([a, b]);
+  }
+  for (const [k, row, c] of open) (k === 'v' ? v : h)[row][c] = false;
+  return { v, h, cols, rows };
+}
+
+/** Is the point in a wall of this maze, whose top-left corner is (ox, oy)? */
+export function mazeHit(m, ox, oy, cell, half, x, y) {
+  const { cols, rows } = m;
+  if (x < ox - half || x > ox + cols * cell + half || y < oy - half || y > oy + rows * cell + half) return false;
+  const fx = (x - ox) / cell, fy = (y - oy) / cell, c = Math.round(fx), r = Math.round(fy);
+  const nearV = Math.abs(x - (ox + c * cell)) < half, nearH = Math.abs(y - (oy + r * cell)) < half;
+  if (!nearV && !nearH) return false;
+  if (nearV && nearH) return !!(m.v[r - 1]?.[c] || m.v[r]?.[c] || m.h[r]?.[c - 1] || m.h[r]?.[c]);
+  if (nearV) return !!m.v[Math.min(rows - 1, Math.max(0, Math.floor(fy)))]?.[c];
+  return !!m.h[r]?.[Math.min(cols - 1, Math.max(0, Math.floor(fx)))];
+}

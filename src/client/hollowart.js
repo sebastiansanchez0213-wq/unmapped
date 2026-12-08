@@ -5,6 +5,7 @@ import * as M from '../sim/hollowhall.js';
 import { textWidth } from './pixeltext.js';
 import { rgb } from './g.js';
 import { apart } from './apart.js';
+import { deepGround, deepOrder } from './hollowdeepart.js';
 
 const LW = W / 2, LH = H / 2, S = 0.5;
 const small = (w, h) => {
@@ -24,6 +25,8 @@ const sy = y => Math.round((y - cy) * S);
 const even = v => v & ~1;
 const light = (x, y, r, cr, cg, cb, k) => lights.push([sx(x), sy(y), r * S, cr, cg, cb, k]);
 const onScreen = (x, y, m) => x > cx - m && x < cx + W + m && y > cy - m && y < cy + H + m + 120;
+/** What the second round (hollowdeepart.js) borrows: the pen, the lights and where the screen is. */
+const api = { col, rect, sx, sy, even, light, onScreen, S, W, H, get cx() { return cx; }, get cy() { return cy; }, get clock() { return clock; } };
 
 // ---- the things of the moor ----
 
@@ -315,6 +318,7 @@ export function paintHollow(screen, ws, camX, camY, tick, viewer) {
   clock = tick; cx = camX; cy = camY; lights = [];
   const m = M.land(), at = y => M.Y(ws, y);
   sand();
+  deepGround(api, ws);
 
   const order = [];
   const inLow = { ctx: g, k: W / LW };
@@ -354,6 +358,7 @@ export function paintHollow(screen, ws, camX, camY, tick, viewer) {
     if (t < 120 && onScreen(x, at(y), 20)) order.push([at(y), () => mole(x, at(y), t), `mole ${x},${y}`]);
   }
   if (onScreen(M.HUT[0], at(M.HUT[1]), 200)) order.push([at(M.HUT[1]), () => waxwright(ws), 'waxwright']);
+  deepOrder(api, ws, viewer, order);
   order.sort((a, b) => a[0] - b[0]).forEach(o => apart(o[2], o[1], inLow));
 
   // moths round the brightest fires

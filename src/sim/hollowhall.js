@@ -12,8 +12,10 @@
 import { JavaRandom, nextRandom } from './rng.js';
 import { airlockRoom, farSideUp } from './deck.js';
 import { ask } from './choice.js';
+import { ALL as KEEP, CAT } from './hollowspots.js';
 
-export const MW = 10000, MH = 8000;
+export const MW = 14000, MH = 11000;
+const OW = 10000, OH = 8000; // the first moor; the new lands lie east and south of it (hollowdeep.js)
 const PAD_Y = 5520;
 export const PAD = { x: 5000, y: PAD_Y, down: MH - PAD_Y };
 export const Y = (ws, y) => (ws.flip ? MH - y : y); // its own inverse
@@ -32,7 +34,7 @@ const SOUL_SAY = ['OH! THE SKY!', 'HOW LONG WAS I DOWN THERE?', 'TELL MY WIFE I 
 
 // ---- the moor, built once (unmirrored) ----
 
-const FB = 400, FBW = MW / FB + 1, FBH = MH / FB + 1;
+const FB = 400, FBW = Math.floor(MW / FB) + 1, FBH = Math.floor(MH / FB) + 1;
 let moor = null;
 
 export function land() {
@@ -55,12 +57,12 @@ export function land() {
     .some(([a, b, d]) => Math.hypot(x - a, y - b) < d + m);
   const anywhere = (edge, clear, also) => {
     let x, y;
-    do { x = edge + r.nextDouble() * (MW - 2 * edge); y = edge + r.nextDouble() * (MH - 2 * edge); } while (blocked(x, y, clear) || also?.(x, y));
+    do { x = edge + r.nextDouble() * (OW - 2 * edge); y = edge + r.nextDouble() * (OH - 2 * edge); } while (blocked(x, y, clear) || also?.(x, y));
     return [x, y];
   };
   // graveyards: clusters of stones and crosses inside little fences
   for (let n = 0; n < 60; n++) {
-    const cx = 700 + r.nextDouble() * (MW - 1400), cy = 700 + r.nextDouble() * (MH - 1400);
+    const cx = 700 + r.nextDouble() * (OW - 1400), cy = 700 + r.nextDouble() * (OH - 1400);
     if (blocked(cx, cy, 380)) continue;
     const rows = 3 + r.nextInt(3), cols = 4 + r.nextInt(4);
     for (let i = 0; i < cols; i++) {
@@ -74,15 +76,15 @@ export function land() {
     }
   }
   for (let k = 0; k < 11000; k++) { // dead trees, candles, gourds, bones
-    const x = 200 + r.nextDouble() * (MW - 400), y = 200 + r.nextDouble() * (MH - 400);
+    const x = 200 + r.nextDouble() * (OW - 400), y = 200 + r.nextDouble() * (OH - 400);
     const kind = k < 5200 ? 0 : k < 7800 ? 3 : k < 9000 ? 5 : k < 10000 ? 6 : 1;
     if (blocked(x, y, kind === 0 ? 100 : 60) || nearScen(x, y, kind === 0 ? 50 : 24)) continue;
     add([kind, x, y, kind === 0 ? 120 + r.nextInt(150) : 10 + r.nextInt(8), r.nextInt(1 << 20)]);
   }
   const fires = Array.from({ length: 520 }, () => { const [x, y] = anywhere(150, 60); return [x, y, 0.4 + r.nextDouble() * 0.6, r.nextInt(1000)]; });
   const ghosts = Array.from({ length: 220 }, () => {
-    let x = r.nextDouble() * MW;
-    const y = r.nextDouble() * MH;
+    let x = r.nextDouble() * OW;
+    const y = r.nextDouble() * OH;
     if (Math.hypot(x - PAD.x, y - PAD_Y) < 600) x += 1500;
     return [x, y, r.nextInt(10) < 5 ? 0 : r.nextInt(3) < 2 ? 1 : 2, r.nextInt(1000)]; // x, y, kind, seed
   });
@@ -90,8 +92,34 @@ export function land() {
   const mice = Array.from({ length: 160 }, (_, k) => [k % 44, r.nextInt(1000)]);
   const sticks = Array.from({ length: 50 }, (_, k) => (k < 4 ? [PAD.x + 160 + k * 60, PAD_Y + 90 - 320 + (k % 2) * 30] : anywhere(300, 20)));
   const souls = Array.from({ length: 60 }, () => anywhere(300, 40, (x, y) => nearScen(x, y, 40)));
-  const spread = n => Array.from({ length: n }, () => [300 + r.nextDouble() * (MW - 600), 300 + r.nextDouble() * (MH - 600), r.nextInt(1000)]);
-  moor = { scen, FB, FBW, FBH, fires, ghosts, stags, mice, sticks, souls, crows: spread(70), moles: spread(40) };
+  const spread = n => Array.from({ length: n }, () => [300 + r.nextDouble() * (OW - 600), 300 + r.nextDouble() * (OH - 600), r.nextInt(1000)]);
+  const crows = spread(70), moles = spread(40);
+  // the new lands: the same sorts of scenery, drawn from the stream after everything above (so the first moor is unchanged)
+  const fresh = (edge, clear, also) => {
+    let x, y, t = 0;
+    do { x = edge + r.nextDouble() * (MW - 2 * edge); y = edge + r.nextDouble() * (MH - 2 * edge); } while ((!(x >= OW || y >= OH)
+      || (y > CAT.y - 80 && x < CAT.x + CAT.cols * CAT.cell + 80 && y < CAT.y + CAT.rows * CAT.cell + 80) || Math.hypot(x - 10500, y - 9500) < 800
+      || blocked(x, y, clear) || KEEP.some(([a, b]) => Math.abs(a - x) < 130 && Math.abs(b - y) < 130) || also?.(x, y)) && ++t < 400);
+    return [x, y];
+  };
+  for (let n = 0; n < 34; n++) {
+    const [cx, cy] = fresh(700, 380);
+    const rows = 3 + r.nextInt(3), cols = 4 + r.nextInt(4);
+    for (let i = 0; i < cols; i++) {
+      for (let j = 0; j < rows; j++) {
+        if (r.nextInt(5) !== 0) add([r.nextInt(4) === 0 ? 2 : 1, cx + i * 64 - cols * 32 + r.nextInt(10), cy + j * 70 - rows * 35 + r.nextInt(8), 14 + r.nextInt(6), r.nextInt(1 << 20)]);
+      }
+    }
+  }
+  for (let k = 0; k < 8000; k++) {
+    const kind = k < 3800 ? 0 : k < 5800 ? 3 : k < 6800 ? 5 : k < 7500 ? 6 : 1;
+    const [x, y] = fresh(200, kind === 0 ? 100 : 60, (a, b) => nearScen(a, b, kind === 0 ? 50 : 24));
+    add([kind, x, y, kind === 0 ? 120 + r.nextInt(150) : 10 + r.nextInt(8), r.nextInt(1 << 20)]);
+  }
+  for (let k = 0; k < 420; k++) { const [x, y] = fresh(150, 60); fires.push([x, y, 0.4 + r.nextDouble() * 0.6, r.nextInt(1000)]); }
+  for (let k = 0; k < 170; k++) { const [x, y] = fresh(100, 0); ghosts.push([x, y, r.nextInt(10) < 5 ? 0 : r.nextInt(3) < 2 ? 1 : 2, r.nextInt(1000)]); }
+  for (let k = 0; k < 50; k++) { const [x, y] = fresh(300, 0); crows.push([x, y, r.nextInt(1000)]); }
+  moor = { scen, FB, FBW, FBH, fires, ghosts, stags, mice, sticks, souls, crows, moles };
   return moor;
 }
 
