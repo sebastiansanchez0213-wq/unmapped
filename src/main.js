@@ -259,6 +259,29 @@ async function start() {
   window.addEventListener('pagehide', () => lobby?.leave());
   window.unmapped = { get state() { return session.state; } }; // for looking at in the browser console
 
+  // the game ticks 50 times a second but is drawn as often as the screen can: each player is drawn a fraction of the way
+  // from where it stood before the last tick, so a walk runs smooth at any refresh rate (a jump of more than a step is not blended)
+  const glide = {
+    state: null, from: new Map(), saved: [],
+    before(state) {
+      if (!state) return;
+      if (this.state !== state) { this.state = state; this.from.clear(); }
+      for (const [id, p] of Object.entries(state.players ?? {})) this.from.set(id, { x: p.x, y: p.y, area: p.area });
+    },
+    on(state, k) {
+      this.saved = [];
+      if (!state || this.state !== state || !(k > 0 && k < 1)) return;
+      for (const [id, p] of Object.entries(state.players ?? {})) {
+        const o = this.from.get(id);
+        if (!o || o.area !== p.area || !Number.isFinite(p.x) || Math.hypot(p.x - o.x, p.y - o.y) > 90) continue;
+        this.saved.push([p, p.x, p.y]);
+        p.x = o.x + (p.x - o.x) * k;
+        p.y = o.y + (p.y - o.y) * k;
+      }
+    },
+    off() { for (const [p, x, y] of this.saved) { p.x = x; p.y = y; } this.saved = []; },
+  };
+
   let skipping = prefs.skipTutorial;
   let modeWas = ''; // the mode and speed last agreed between the setting and the game
   let last = performance.now();
@@ -372,9 +395,11 @@ async function start() {
         if (!panel.isOpen) messages.update(input);
         for (const c of commands) if (c.type === 'setOutfit') visit.setItem('unmapped.outfit', c.outfit);
       }
+      glide.before(session.state);
       for (const event of session.tick(commands)) messages.notify(event);
       // while BOLT plays, time runs faster by its speed
       for (let i = 1; session === solo && solo.state?.auto && i < AUTO_SPEED[solo.state.auto.level]; i++) {
+        glide.before(session.state);
         for (const event of session.tick([])) messages.notify(event);
       }
       if (session.state) noises.tick(session.state, session.me);
@@ -461,7 +486,10 @@ async function start() {
     if (session.state) {
       if (session.state.dead) death.draw(ctx, session.state, session.me === HOST_ID, session === solo);
       else {
-        screenFor(session.state).draw(ctx, session.state, session.me, lobby?.code);
+        glide.on(session.state, owed / TICK_MS);
+        try {
+          screenFor(session.state).draw(ctx, session.state, session.me, lobby?.code);
+        } finally { glide.off(); }
         guide.draw(ctx, session.state, session.me, deck);
         if (tabsFor(session.state)) side.draw(ctx);
         if (session.me === HOST_ID) hover.draw(ctx, session.state, session.me);
