@@ -38,44 +38,45 @@ function* fightFoe(h, ws, name, f, until) {
 }
 
 export function* questPlay(h, name) {
-  const cfg = CFG[name], ws = h.ws;
+  const cfg = CFG[name], ws = h.ws, stop = cfg.stop ? () => cfg.stop(h) : null;
   for (let guard = 0; guard < 600000; guard++) {
     const D = deepOf(ws);
     if (!D.sites) { h.keys(); yield; continue; }
     const st = stepOf(cfg, D);
     if (!st) break;
     const i0 = D.i, S = D.sites;
+    if (stop && stop()) { yield* cfg.shelter(h); continue; }
     if (h.me.area !== 'planet' || cfg.away?.(h.me)) { if (cfg.back) yield* cfg.back(h); else { h.keys(); yield; } continue; }
     if (st.t === 'talk') {
-      yield* h.far(S[st.who], 50);
+      yield* h.far(S[st.who], 50, stop);
       yield* h.use();
       if (D.i === i0) yield* h.wait(20);
     } else if (st.t === 'gather') {
       const key = Object.keys(S).find(k => S[k].grp === st.grp && !D.taken[k]);
       if (!key) { yield* h.wait(10); continue; }
-      yield* h.far(S[key], 40);
+      yield* h.far(S[key], 40, stop);
       yield* h.hold(() => D.taken[key] || D.i !== i0, 260);
     } else if (st.t === 'read') {
       const key = Object.keys(S).find(k => S[k].grp === st.grp && !D.taken[k]);
       if (!key) { yield* h.wait(10); continue; }
-      yield* h.far(S[key], 50);
+      yield* h.far(S[key], 50, stop);
       yield* h.use();
     } else if (st.t === 'visit') {
-      yield* h.far(S[st.at], Math.max(60, S[st.at].r * 0.4));
+      yield* h.far(S[st.at], Math.max(60, S[st.at].r * 0.4), stop);
       yield* h.wait(20);
     } else if (st.t === 'pylons') {
       const key = st.keys[D.n];
-      yield* h.far(S[key], 45);
+      yield* h.far(S[key], 45, stop);
       yield* h.use();
     } else if (st.t === 'fight') {
       const f = D.foes[st.foe];
-      if (dist(h.me, f) > 1100) yield* h.far(f, 900);
-      yield* fightFoe(h, ws, name, f, () => D.i !== i0);
+      if (dist(h.me, f) > 1100) yield* h.far(f, 900, stop);
+      yield* fightFoe(h, ws, name, f, () => D.i !== i0 || stop?.());
     } else if (st.t === 'hunt') {
       const f = Object.values(D.foes).filter(q => q.def === st.den && !q.dead).sort((a, b) => dist(h.me, a) - dist(h.me, b))[0];
       if (!f) { yield* h.wait(30); continue; }
-      if (dist(h.me, f) > 900) yield* h.far(f, 700);
-      yield* fightFoe(h, ws, name, f, () => D.i !== i0 || D.n >= st.total);
+      if (dist(h.me, f) > 900) yield* h.far(f, 700, stop);
+      yield* fightFoe(h, ws, name, f, () => D.i !== i0 || D.n >= st.total || stop?.());
     } else yield* h.wait(30);
     if (D.i === i0) yield;
   }

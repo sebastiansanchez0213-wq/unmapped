@@ -23,10 +23,11 @@ import { withHaul } from './haul.js';
 import { withDeep } from './deep.js';
 import { FLESH_DEEP } from './fleshdeep.js';
 import { CORONA_DEEP } from './coronadeep.js';
+import { VIGIL_DEEP } from './vigildeep.js';
 
 // Every planet below gets its survey stations (haul.js) from the line after the list: nothing to do for a new planet.
 const PLAIN = { Derma: withCurios('Derma', withFolk('Derma', derma)),
-Lethe: withCurios('Lethe', withFolk('Lethe', lethe)), Doodlum: withWilds('Doodlum', deepDoodlum(doodlum)), Hollowhall: hollowhall, Circuitra: withWilds('Circuitra', circuitra), Null: withTame('Null', nullWorld), Gambit: withWilds('Gambit', gambit), Corona: withDeep('Corona', withTame('Corona', corona), CORONA_DEEP), Vigil: vigil, Flesheng: withDeep('Flesheng', flesheng, FLESH_DEEP), Empyrean: empyrean, Tempus: withTame('Tempus', tempus), Osseon: withTame('Osseon', osseon), Swarm: swarm };
+Lethe: withCurios('Lethe', withFolk('Lethe', lethe)), Doodlum: withWilds('Doodlum', deepDoodlum(doodlum)), Hollowhall: hollowhall, Circuitra: withWilds('Circuitra', circuitra), Null: withTame('Null', nullWorld), Gambit: withWilds('Gambit', gambit), Corona: withDeep('Corona', withTame('Corona', corona), CORONA_DEEP), Vigil: withDeep('Vigil', vigil, VIGIL_DEEP), Flesheng: withDeep('Flesheng', flesheng, FLESH_DEEP), Empyrean: empyrean, Tempus: withTame('Tempus', tempus), Osseon: withTame('Osseon', osseon), Swarm: swarm };
 export const WORLDS = Object.fromEntries(Object.entries(PLAIN).map(([name, spec]) => [name, withHaul(name, spec)]));
 
 /** The names the level system counts: a level opens when the built planets below it are finished. */
