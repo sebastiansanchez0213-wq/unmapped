@@ -36,7 +36,7 @@ const strHash = s => [...s].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 100003
 export function ensure(def, ws) {
   if (def.pos) return def.pos;
   const spec = def.spec, probe = def.probe ? def.probe(ws) : ws, pos = (def.pos = {});
-  const clear = (x, y) => [[0, 0], [46, 0], [-46, 0], [0, 46], [0, -46]].every(([i, j]) => !spec.solid(probe, x + i, y + j, NOBODY));
+  const clear = (x, y) => !def.reject?.(x, y) && [[0, 0], [46, 0], [-46, 0], [0, 46], [0, -46]].every(([i, j]) => !spec.solid(probe, x + i, y + j, NOBODY));
   const placed = [];
   const near = (x, y, gap) => placed.some(([a, b]) => dist(a, b, x, y) < gap);
   for (const t of def.things) {
@@ -433,7 +433,7 @@ export function withQuest(def) {
       },
       tick(state, ws, out) {
         spec.tick?.(state, ws, out);
-        if (!out.length) { ws.qk && (ws.qk.tr = null); return; }
+        if (!out.length || def.off?.(ws)) { ws.qk && (ws.qk.tr = null); return; }
         const d = qk(ws);
         ensure(def, ws);
         for (const p of out) if (p.qkHit > 0 && state.tick % 2 === 0) p.qkHit--;
@@ -449,6 +449,7 @@ export function withQuest(def) {
         }
       },
       target(state, ws, player) {
+        if (def.off?.(ws)) return spec.target?.(state, ws, player) ?? null;
         if (ws.qk?.tr) return (ws.qk.tr.phase === 'core' && dist(player.x, player.y, ws.qk.tr.cx, ws.qk.tr.cy) < 110 ? { what: 'core', x: ws.qk.tr.cx, y: ws.qk.tr.cy, d: 0 } : null);
         const mine = near(ws, player), own = spec.target?.(state, ws, player) ?? null;
         if (!mine) return own;
@@ -456,6 +457,7 @@ export function withQuest(def) {
         return mine;
       },
       use(state, ws, player) {
+        if (def.off?.(ws)) return spec.use(state, ws, player);
         if (ws.qk?.tr) return;
         const mine = near(ws, player), own = spec.target?.(state, ws, player) ?? null;
         if (own && (!mine || (own.d !== undefined && own.d < mine.d))) return spec.use(state, ws, player);
@@ -469,3 +471,12 @@ export function withQuest(def) {
 }
 
 
+
+// ---- small makers, so that a planet's table stays short ----
+export const make = (id, kind, chain, x, y, name, text, o = {}) => ({ id, kind, chain, x, y, name, text, ...o });
+export const npc = (id, chain, x, y, name, text, o) => make(id, 'npc', chain, x, y, name, text, o);
+export const cache = (id, chain, x, y, name, text, o) => make(id, 'cache', chain, x, y, name, text, o);
+export const read = (id, chain, x, y, name, text, o) => make(id, 'read', chain, x, y, name, text, o);
+export const rite = (id, chain, x, y, name, text, o) => make(id, 'rite', chain, x, y, name, text, o);
+/** A set of collectibles counted together: `spots` are [x, y], `lines` the words said in turn. */
+export const relicSet = (chain, prefix, label, spots, lines, item, look = 'relic') => spots.map(([x, y], i) => cache(`${prefix}${i + 1}`, chain, x, y, `${label} ${i + 1}`, [lines[i % lines.length]], { look, msg: `${label} ${i + 1} OF ${spots.length}`, gives: { [item]: 1 } }));

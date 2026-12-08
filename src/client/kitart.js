@@ -104,6 +104,35 @@ const LOOKS = {
     const won = done(c.ws, c.t); box(g, won ? c.pal.mid : c.pal.glow, x - 6, y - 28, 12, 12); if (!won && c.clock % 50 < 25) box(g, lt(c.pal.glow, 0.6), x - 2, y - 24, 4, 4);
   },
 };
+LOOKS.clock = (g, x, y, c) => {
+  const on = done(c.ws, c.t), a = c.clock * (on ? 0.12 : 0), pal = c.pal;
+  shadow(g, x, y, 54); box(g, pal.dark, x - 20, y - 8, 40, 8); box(g, pal.mid, x - 14, y - 70, 28, 64); box(g, pal.light, x - 14, y - 70, 6, 64);
+  box(g, pal.dark, x - 18, y - 76, 36, 8); box(g, pal.light, x - 11, y - 62, 22, 22); box(g, pal.ink, x - 9, y - 60, 18, 18);
+  box(g, on ? pal.glow : pal.mid, x - 1, y - 51, 2, 2);
+  const hx = on ? Math.round(Math.cos(a) * 6) : 0, hy = on ? Math.round(Math.sin(a) * 6) : -6;
+  box(g, on ? pal.glow : pal.mid, x - 1 + hx, y - 51 + hy, 2, 2); box(g, on ? pal.glow : pal.mid, x - 1 + Math.round(hx / 2), y - 51 + Math.round(hy / 2), 2, 2);
+  const sw = on ? Math.round(Math.sin(c.clock / 9) * 8) : 0; box(g, pal.warm, x - 2 + sw, y - 28, 4, 4); box(g, pal.dark, x - 1 + Math.round(sw / 2), y - 38, 2, 10);
+};
+LOOKS.hourglass = (g, x, y, c) => {
+  const pal = c.pal, on = done(c.ws, c.t), k = Math.floor(c.clock / 8) % 6;
+  shadow(g, x, y, 30); box(g, pal.dark, x - 12, y - 4, 24, 4); box(g, pal.dark, x - 12, y - 40, 24, 4);
+  box(g, [150, 210, 230, 190], x - 9, y - 36, 18, 6); box(g, [150, 210, 230, 190], x - 6, y - 30, 12, 6); box(g, [150, 210, 230, 190], x - 2, y - 24, 4, 4);
+  box(g, [150, 210, 230, 190], x - 6, y - 20, 12, 6); box(g, [150, 210, 230, 190], x - 9, y - 14, 18, 10);
+  box(g, pal.warm, x - 6, y - 8, 12, 4); box(g, pal.warm, x - 3, y - 12, 6, 4); box(g, pal.warm, x - 1, y - 26 + (k % 3) * 2, 2, 3);
+  if (on) box(g, pal.glow, x - 4, y - 46 - Math.round(Math.sin(c.clock / 10) * 2), 8, 3);
+};
+LOOKS.spring = (g, x, y, c) => {
+  const pal = c.pal; shadow(g, x, y, 28);
+  for (let i = 0; i < 6; i++) { box(g, i % 2 ? pal.light : pal.mid, x - 12 + (i % 2) * 2, y - 4 - i * 4, 24 - (i % 2) * 4, 3); }
+  box(g, pal.glow, x - 1, y - 32 - Math.round(Math.abs(Math.sin(c.clock / 18)) * 3), 3, 3);
+};
+LOOKS.gear = (g, x, y, c) => {
+  const pal = c.pal, a = c.clock / 40, on = done(c.ws, c.t);
+  shadow(g, x, y, 30); box(g, pal.warm, x - 10, y - 24, 20, 20); box(g, pal.dark, x - 4, y - 18, 8, 8);
+  for (let k = 0; k < 4; k++) { const q = a + k * Math.PI / 2; box(g, pal.warm, x - 2 + Math.round(Math.cos(q) * 14), y - 15 + Math.round(Math.sin(q) * 14), 4, 4); }
+  if (on) box(g, pal.glow, x - 3, y - 34, 6, 3);
+};
+LOOKS.letter = (g, x, y, c) => { shadow(g, x, y, 22); box(g, c.pal.light, x - 9, y - 12 + Math.round(Math.sin(c.clock / 17) * 1), 18, 12); box(g, [90, 130, 220], x - 2, y - 8, 4, 4); box(g, c.pal.dark, x - 9, y - 12, 18, 2); };
 LOOKS.cache = (g, x, y, c) => (done(c.ws, c.t) ? LOOKS.chest(g, x, y, c) : LOOKS.chest(g, x, y, { ...c, ws: { qk: { done: {} } } }));
 
 const PEOPLE = new Set(['npc']);
