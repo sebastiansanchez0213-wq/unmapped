@@ -281,7 +281,7 @@ function beamDist(h, age, x, y) {
 }
 
 function spawnWave(def, ws, T, t, combo, k) {
-  const L = t.level ?? 2, n = T.n++, mercy = Math.min(26, T.fails * 4), at = (tick, hz) => { if (tick === k) T.hz.push({ age: 0, ...hz, w: (hz.w ?? 0) + mercy }); };
+  const L = t.level ?? 2, n = T.n++, mercy = Math.min(40, T.fails * 4), ease = 1 - Math.min(0.5, T.fails * 0.04), at = (tick, hz) => { if (tick === k) T.hz.push({ age: 0, ...hz, w: (hz.w ?? 0) + mercy }); };
   const cx = T.cx, cy = T.cy, me = T.who ?? { x: cx, y: cy };
   const r = (i, j = 0) => hash(strHash(t.id), T.wave * 31 + n, i * 7 + j);
   for (const name of combo) {
@@ -292,7 +292,7 @@ function spawnWave(def, ws, T, t, combo, k) {
       }
     } else if (name === 'ring') {
       const rings = L >= 5 ? 2 : 1;
-      for (let i = 0; i < rings; i++) at(40 + i * 150, { k: 'ring', x: cx, y: cy, v: 1.8 + L * 0.15, w: 64, g: 0, aim: 3, gj: (r(i, 3) - 0.5) * (0.5 + L * 0.2), gap: Math.max(0.8, 1.35 - L * 0.1), max: T.r + 60 });
+      for (let i = 0; i < rings; i++) at(40 + i * 150, { k: 'ring', x: cx, y: cy, v: (1.8 + L * 0.15) * (0.6 + 0.4 * ease), w: 64, g: 0, aim: 3, gj: (r(i, 3) - 0.5) * (0.5 + L * 0.2), gap: Math.max(0.8, 1.35 - L * 0.1), max: T.r + 60 });
     } else if (name === 'lanes') {
       const count = 2 + Math.floor(L / 2);
       for (let i = 0; i < count; i++) {
@@ -300,10 +300,10 @@ function spawnWave(def, ws, T, t, combo, k) {
         at(30 + i * 85, { k: 'lane', ax, p: 0, w: 74, a: 22, aim: 2, off: (r(i, 5) - 0.5) * 140 });
       }
     } else if (name === 'sweep') {
-      at(30, { k: 'beam', x: cx, y: cy, a0: Math.round(r(0, 6) * 628) / 100, om: (r(1, 6) < 0.5 ? 1 : -1) * (0.0035 + L * 0.0008), w: 80, life: 280 + L * 30 });
+      at(30, { k: 'beam', x: cx, y: cy, a0: Math.round(r(0, 6) * 628) / 100, om: (r(1, 6) < 0.5 ? 1 : -1) * (0.0035 + L * 0.0008) * ease, w: 80, life: 280 + L * 30 });
     } else if (name === 'orb') {
       const a = r(0, 7) * 6.28;
-      at(50, { k: 'orb', x: Math.round(cx + Math.cos(a) * (T.r - 40)), y: Math.round(cy + Math.sin(a) * (T.r - 40)), v: 1.35 + L * 0.12, life: 380 });
+      at(50, { k: 'orb', x: Math.round(cx + Math.cos(a) * (T.r - 40)), y: Math.round(cy + Math.sin(a) * (T.r - 40)), v: (1.35 + L * 0.12) * ease, life: 380 });
     }
   }
 }

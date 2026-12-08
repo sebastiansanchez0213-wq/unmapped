@@ -4,6 +4,9 @@
 
 import { TILE, TX, TY, AREAS, PAWN_T, regionAt } from '../gambit.js';
 import { shipPlace } from '../primer.js';
+import { DEF } from '../gambitquest.js';
+import { questJob } from './kitplay.js';
+import { NAV } from './nav.js';
 
 const SAMPLES = [[120, 120], [120, 190], [120, 50], [50, 120], [190, 120]];
 const tileOf = p => [Math.floor(p.x / TILE), Math.floor(p.y / TILE)];
@@ -99,5 +102,23 @@ export function* gambit(h) {
       yield* h.walk({ x: tx * TILE + 120, y: ty * TILE + 120 }, 60, () => ws.seen[want]);
     }
   }
+  yield* questJob(h, DEF);
 }
+// Long walks here go square by square (the map is chasms and boards); the last stretch is the ordinary walk.
+NAV.Gambit = {
+  should: (h, to) => Math.hypot(h.me.x - to.x, h.me.y - to.y) > 1400,
+  *go(h, goal, r, stop) {
+    for (let tries = 0; tries < 8; tries++) {
+      const g = goal();
+      if (!g || stop?.() || h.me.area !== 'planet' || Math.hypot(h.me.x - g.x, h.me.y - g.y) <= 1400) break;
+      const [gx, gy] = tileOf(g);
+      const points = route(h, (x, y) => Math.abs(x - gx) <= 1 && Math.abs(y - gy) <= 1);
+      if (!points) { yield* h.wait(20); continue; }
+      yield* travel(h, points, () => stop?.() || Math.hypot(h.me.x - g.x, h.me.y - g.y) <= 1400);
+    }
+    const g = goal();
+    return g && Math.hypot(h.me.x - g.x, h.me.y - g.y) <= 1400 ? yield* h.walk(goal, r, stop) : false;
+  },
+};
+
 gambit.home = home;

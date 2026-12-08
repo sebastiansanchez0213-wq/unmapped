@@ -20,6 +20,7 @@ import { withFolk } from './folk.js';
 import { osseon } from './osseon.js';
 import { withBoneRoads } from './osseonquest.js';
 import { withTimeRoads } from './tempusquest.js';
+import { withLongGame } from './gambitquest.js';
 import { withTame } from './tame.js';
 import { swarm } from './swarm.js';
 import { withHaul } from './haul.js';
@@ -36,6 +37,7 @@ Lethe: withCurios('Lethe', withFolk('Lethe', lethe)), Doodlum: withWilds('Doodlu
 PLAIN.Osseon = withBoneRoads(PLAIN.Osseon);
 PLAIN.Null = withDeep('Null', PLAIN.Null, NULL_DEEP);
 PLAIN.Tempus = withTimeRoads(PLAIN.Tempus);
+PLAIN.Gambit = withLongGame(PLAIN.Gambit);
 export const WORLDS = Object.fromEntries(Object.entries(PLAIN).map(([name, spec]) => [name, withHaul(name, spec)]));
 
 /** The names the level system counts: a level opens when the built planets below it are finished. */
