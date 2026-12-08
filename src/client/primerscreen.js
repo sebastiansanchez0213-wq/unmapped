@@ -608,23 +608,70 @@ export class PrimerScreen {
     g.ctx.fillText('E', x + 10, y + 15);
   }
   drawGround(g, p, cx, cy) {
-    const T = 40;
+    // the school grounds, on a 6 px grid (the same fineness as everything else): mown grass with tufts, a sandy path with
+    // pebbles, the concrete yard with painted lines and cracks, a hedge along the edge of the course, and night beyond it
+    const T = 6, ctx = g.ctx;
+    const hs = (a, b, c = 0) => { let h = (a * 374761393 + b * 668265263 + c * 2147483647) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+    const rgbOf = (c, k) => `rgb(${Math.max(0, Math.min(255, c[0] + k))},${Math.max(0, Math.min(255, c[1] + k))},${Math.max(0, Math.min(255, c[2] + k))})`;
+    const isOut = (wx, wy) => wx < 160 || wy < 420 || wx > P.MAP_W - 160 || wy > 980;
+    const clock = Math.floor(performance.now() / 600);
     for (let y = Math.floor(cy / T); y <= (cy + H) / T; y++) {
       for (let x = Math.floor(cx / T); x <= (cx + W) / T; x++) {
-        const wx = x * T + 20, wy = y * T + 20, odd = (x + y) % 2 === 0;
-        const out = wx < 160 || wy < 420 || wx > P.MAP_W - 160 || wy > 980;
-        const path = !out && Math.abs(wy - 690) < 50;
-        const yard = !out && !path && wx > P.YARD_X0 && wx < P.YARD_X1;
-        g.color(...(out ? (odd ? [46, 40, 86] : [52, 44, 94]) : path ? (odd ? [196, 170, 120] : [186, 160, 112])
-          : yard ? (odd ? [120, 120, 128] : [110, 110, 118]) : odd ? [98, 170, 96] : [90, 160, 88]));
-        g.fill(x * T - cx, y * T - cy, T, T);
-        if (out && mod(x * 7 + y * 3, 5) === 0) { g.color(90, 50, 120); g.oval(x * T - cx + 6, y * T - cy + 6, 27, 27); }
+        const wx = x * T + 3, wy = y * T + 3, r = hs(x, y), px = x * T - cx, py = y * T - cy;
+        let col, k = Math.floor(r * 3) * 5 - 5;
+        if (isOut(wx, wy)) {
+          const edge = !isOut(wx + 30, wy) || !isOut(wx - 30, wy) || !isOut(wx, wy + 30) || !isOut(wx, wy - 30);
+          col = edge ? [26, 22, 52] : [34, 28, 66];
+          ctx.fillStyle = rgbOf(col, k);
+          ctx.fillRect(px, py, T, T);
+          if (!edge && r > 0.965) { // stars, some of which twinkle
+            const tw = (clock + x * 3 + y) % 7 === 0;
+            ctx.fillStyle = tw ? '#fff6c8' : '#9a90d8';
+            ctx.fillRect(px + 3, py + 3, 3, 3);
+            if (tw) { ctx.fillRect(px, py + 3, 3, 3); ctx.fillRect(px + 6, py + 3, 3, 3); ctx.fillRect(px + 3, py, 3, 3); ctx.fillRect(px + 3, py + 6, 3, 3); }
+          }
+          continue;
+        }
+        const path = Math.abs(wy - 690) < 50, yard = !path && wx > P.YARD_X0 && wx < P.YARD_X1;
+        const nearEdge = isOut(wx + 24, wy) || isOut(wx - 24, wy) || isOut(wx, wy + 24) || isOut(wx, wy - 24);
+        if (nearEdge && !path) { // the hedge, leafy
+          col = [46, 108, 62];
+          ctx.fillStyle = rgbOf(col, (r < 0.3 ? -14 : r > 0.8 ? 20 : 0));
+          ctx.fillRect(px, py, T, T);
+          if (r > 0.55 && r < 0.62) { ctx.fillStyle = '#e8708a'; ctx.fillRect(px + 3, py + 3, 3, 3); } // a blossom
+          continue;
+        }
+        if (path) {
+          col = [194, 166, 116];
+          ctx.fillStyle = rgbOf(col, k);
+          ctx.fillRect(px, py, T, T);
+          if (Math.abs(wy - 690) > 41) { ctx.fillStyle = 'rgb(150,124,84)'; ctx.fillRect(px, py, T, T); } // the kerb
+          else if (r > 0.9) { ctx.fillStyle = 'rgb(160,134,94)'; ctx.fillRect(px + 3, py + 3, 3, 3); } // pebbles
+          else if (r < 0.04) { ctx.fillStyle = 'rgb(214,190,140)'; ctx.fillRect(px, py, 3, 3); }
+        } else if (yard) {
+          col = [118, 118, 126];
+          ctx.fillStyle = rgbOf(col, k + ((x + y) % 2 ? 3 : -3));
+          ctx.fillRect(px, py, T, T);
+          if (wy % 120 < T) { ctx.fillStyle = 'rgb(226,220,170)'; ctx.fillRect(px, py + 2, T, 2); } // painted lines
+          if (r > 0.93) { ctx.fillStyle = 'rgb(86,86,96)'; ctx.fillRect(px, py + (r > 0.96 ? 3 : 0), 6, 3); } // cracks
+        } else {
+          col = [92, 164, 90];
+          ctx.fillStyle = rgbOf(col, k + (Math.floor(wy / 48) % 2 ? 4 : -2)); // mown in stripes
+          ctx.fillRect(px, py, T, T);
+          if (r > 0.86) { ctx.fillStyle = 'rgb(66,134,70)'; ctx.fillRect(px + 3, py + 3, 3, 3); ctx.fillRect(px, py + 6, 3, 3); } // a tuft
+          else if (r > 0.82) { ctx.fillStyle = 'rgb(126,196,112)'; ctx.fillRect(px, py, 3, 3); }
+        }
       }
     }
     const petals = [[250, 240, 120], [250, 150, 170], [230, 230, 250], [250, 180, 90]];
     for (const [x, y, kind] of FLOWERS) {
       if (x < 160 || y < 420 || x > P.MAP_W - 160 || y > 980 || Math.abs(y - 690) < 55) continue;
-      apart(`flower ${x},${y}`, () => { g.color(...petals[kind]); g.fill(Math.trunc(x - cx), Math.trunc(y - cy), 4, 4); });
+      apart(`flower ${x},${y}`, () => {
+        const fx = Math.round((x - cx) / 3) * 3, fy = Math.round((y - cy) / 3) * 3, c = petals[kind];
+        g.color(60, 130, 60); g.fill(fx, fy + 3, 3, 6);
+        g.color(...c); g.fill(fx - 3, fy, 3, 3); g.fill(fx + 3, fy, 3, 3); g.fill(fx, fy - 3, 3, 3); g.fill(fx, fy + 0, 3, 3);
+        g.color(255, 244, 190); g.fill(fx, fy, 3, 3);
+      });
     }
   }
 

@@ -24,17 +24,34 @@ export class G {
     this.ctx.strokeRect(x + 0.5, y + 0.5, w, h);
   }
 
+  // Round shapes are drawn as steps of the game's pixel size (3 px; finer for tiny ones), so nothing in the game has a smooth edge.
   oval(x, y, w, h) {
-    this.ctx.beginPath();
-    this.ctx.ellipse(x + w / 2, y + h / 2, Math.max(0, w / 2), Math.max(0, h / 2), 0, 0, Math.PI * 2);
-    this.ctx.fill();
+    if (w <= 0 || h <= 0) return;
+    const S = Math.min(w, h) >= 15 ? 3 : Math.min(w, h) >= 8 ? 2 : 1, rx = w / 2, ry = h / 2, ctx = this.ctx;
+    const x0 = Math.round(x), y0 = Math.round(y);
+    for (let dy = 0; dy < h; dy += S) {
+      const t = (dy + S / 2 - ry) / ry, half = rx * Math.sqrt(Math.max(0, 1 - t * t)), l = Math.round((x0 + rx - half) / S) * S, r = Math.round((x0 + rx + half) / S) * S;
+      if (r > l) ctx.fillRect(l, y0 + dy, r - l, Math.min(S, h - dy));
+    }
   }
 
   ring(x, y, w, h) {
-    this.ctx.lineWidth = 1;
-    this.ctx.beginPath();
-    this.ctx.ellipse(x + w / 2, y + h / 2, Math.max(0, w / 2), Math.max(0, h / 2), 0, 0, Math.PI * 2);
-    this.ctx.stroke();
+    if (w <= 0 || h <= 0) return;
+    const S = Math.min(w, h) >= 15 ? 3 : Math.min(w, h) >= 8 ? 2 : 1, rx = w / 2, ry = h / 2, ctx = this.ctx;
+    const x0 = Math.round(x), y0 = Math.round(y);
+    let prevL = null, prevR = null;
+    for (let dy = 0; dy < h; dy += S) {
+      const t = (dy + S / 2 - ry) / ry, half = rx * Math.sqrt(Math.max(0, 1 - t * t)), l = Math.round((x0 + rx - half) / S) * S, r = Math.round((x0 + rx + half) / S) * S;
+      if (r <= l) continue;
+      const edge = prevL === null || dy + S >= h; // the top and bottom rows are whole spans
+      if (edge) ctx.fillRect(l, y0 + dy, r - l, S);
+      else {
+        const a = Math.min(l, prevL), b = Math.max(l + S, prevL), c = Math.min(r - S, prevR), d = Math.max(r, prevR);
+        ctx.fillRect(a, y0 + dy, Math.min(b, r) - a, S);
+        ctx.fillRect(Math.max(c, l), y0 + dy, d - Math.max(c, l), S);
+      }
+      prevL = l; prevR = r;
+    }
   }
 
   line(x1, y1, x2, y2) {
@@ -45,11 +62,23 @@ export class G {
     this.ctx.stroke();
   }
 
+  /** A filled polygon, as rows of pixels of the game's size (no smoothed edge). */
   poly(xs, ys) {
-    this.ctx.beginPath();
-    xs.forEach((x, i) => (i === 0 ? this.ctx.moveTo(x, ys[i]) : this.ctx.lineTo(x, ys[i])));
-    this.ctx.closePath();
-    this.ctx.fill();
+    const n = xs.length, ctx = this.ctx;
+    const top = Math.min(...ys), bottom = Math.max(...ys), left = Math.min(...xs), right = Math.max(...xs);
+    const S = Math.min(bottom - top, right - left) >= 15 ? 3 : Math.min(bottom - top, right - left) >= 8 ? 2 : 1;
+    for (let y = Math.floor(top / S) * S; y < bottom; y += S) {
+      const yc = y + S / 2, hits = [];
+      for (let i = 0; i < n; i++) {
+        const j = (i + 1) % n, y1 = ys[i], y2 = ys[j];
+        if ((y1 <= yc && y2 > yc) || (y2 <= yc && y1 > yc)) hits.push(xs[i] + (yc - y1) / (y2 - y1) * (xs[j] - xs[i]));
+      }
+      hits.sort((a, b) => a - b);
+      for (let k = 0; k + 1 < hits.length; k += 2) {
+        const l = Math.round(hits[k] / S) * S, r = Math.round(hits[k + 1] / S) * S;
+        if (r > l) ctx.fillRect(l, y, r - l, S);
+      }
+    }
   }
 
   image(image, x, y) {
