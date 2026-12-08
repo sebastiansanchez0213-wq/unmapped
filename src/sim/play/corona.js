@@ -5,6 +5,7 @@ import * as M from '../coronamap.js';
 import { TG, DY, PACEMAKER, growth } from '../corona.js';
 import { findPath } from './path.js';
 import { shipPlace } from '../primer.js';
+import { questPlay } from './questplay.js';
 
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
@@ -98,6 +99,7 @@ export function* corona(h) {
     yield* h.use();
     yield* h.wait(30);
   }
+  yield* questPlay(h, 'Corona');
 }
 
 /** The cave mouth with the easiest way through the blood to `spot` (or from it, when `out`): swimming with the

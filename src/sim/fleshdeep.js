@@ -7,7 +7,7 @@ let SEEN = null;
 /** Which 400 px squares of this world the ship's side of the sea reaches on foot (so nothing waits on an island). */
 function reachable() {
   if (SEEN) return SEEN;
-  const C = 400, W = Math.ceil(L.MW / C), H = Math.ceil(L.MH / C), seen = new Uint8Array(W * H), land = (i, j) => i >= 1 && j >= 1 && i < W - 1 && j < H - 1 && !L.isSea((i + 0.5) * C, (j + 0.5) * C);
+  const C = 600, W = Math.ceil(L.MW / C), H = Math.ceil(L.MH / C), seen = new Uint8Array(W * H), land = (i, j) => i >= 1 && j >= 1 && i < W - 1 && j < H - 1 && !L.isSea((i + 0.5) * C, (j + 0.5) * C);
   const stack = [[Math.floor(L.PAD.x / C), Math.floor(L.PAD.y / C)]];
   while (stack.length) {
     const [i, j] = stack.pop();

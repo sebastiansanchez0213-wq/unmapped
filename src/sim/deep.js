@@ -39,11 +39,11 @@ export const deepOf = ws => (ws.deep ??= { sites: null, i: 0, n: 0, taken: {}, s
 function layout(spec, ws, cfg) {
   const D = deepOf(ws), sites = {}, list = [], pad = { x: spec.pad.x, y: spec.pad.down ?? spec.pad.y };
   const M = 500, ring = [[0, 0], [70, 0], [-70, 0], [0, 70], [0, -70], [50, 50], [-50, -50], [50, -50], [-50, 50]];
-  const okay = (x, y, sep, keepOut) => {
+  const okay = (x, y, sep, keepOut, def) => {
     if (x < M || y < M || x > (cfg.mapW ?? spec.mapW) - M || y > (cfg.mapH ?? spec.mapH) - M) return false;
     if (cfg.reach && !cfg.reach(x, y)) return false;
     for (const [dx, dy] of ring) if (spec.solid(ws, x + dx, y + dy, NOBODY)) return false;
-    if (cfg.ok && !cfg.ok(ws, x, y)) return false;
+    if (cfg.ok && !cfg.ok(ws, x, y, def)) return false;
     if (Math.hypot(x - pad.x, y - pad.y) < 1400) return false;
     return !list.some(s => Math.hypot(s.x - x, s.y - y) < Math.min(sep, s.sep ?? sep) + keepOut);
   };
@@ -60,7 +60,7 @@ function layout(spec, ws, cfg) {
         x = pad.x + Math.cos(a) * d; y = pad.y + Math.sin(a) * d;
       }
       x = Math.round(x); y = Math.round(y);
-      if (!okay(x, y, t > 600 ? sep / 3 : sep, 0)) continue;
+      if (!okay(x, y, t > 600 ? sep / 3 : sep, 0, def)) continue;
       const s = { key, kind, x, y, name: def.name, r: def.r ?? 0, sep };
       list.push(s);
       return s;
