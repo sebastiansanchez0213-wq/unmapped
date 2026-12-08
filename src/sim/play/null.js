@@ -1,6 +1,7 @@
 // Auto play on Null: meet Elder Marrow, lead the four little ones back to the spire, tell the Elder.
 
 import { geo } from '../null.js';
+import { questPlay } from './questplay.js';
 
 export function* nullPlanet(h) {
   const ws = h.ws;
@@ -21,4 +22,5 @@ export function* nullPlanet(h) {
   }
   yield* h.go(spire(), 40);
   yield* h.wait(30);
+  yield* questPlay(h, 'Null');
 }

@@ -25,7 +25,7 @@ import * as G from '../gambit.js';
 import { SWITCHES, RUINS, clocks } from '../tempus.js';
 import * as Y from '../ysmere.js';
 import * as Pause from '../pause.js';
-import { trees, onRoute, BULBS_TO_TAME } from '../corona.js';
+import { trees, onRoute, underShip, BULBS_TO_TAME } from '../corona.js';
 import * as Sky from '../heaven.js';
 import { DEEDS } from '../empyrean.js';
 import * as Story from '../story.js';
@@ -552,7 +552,7 @@ function* strider(h) {
     for (let r = 0; r < 4; r++) {
       for (let d = 0; d < 60000; d += 300) {
         const [x, y] = onRoute(r, d);
-        const side = around({ x, y }, 110, 8).find(p => !h.blocked()(p.x, p.y));
+        const side = around({ x, y }, 110, 8).find(p => !h.blocked()(p.x, p.y) && !underShip(ws.up, p.x, p.y));
         if (side && (!best || dist(h.me, side) < dist(h.me, best))) best = side;
       }
     }

@@ -36,15 +36,35 @@ export const deepOf = ws => (ws.deep ??= { sites: null, i: 0, n: 0, taken: {}, s
 
 // ---- where everything stands ----
 
+/** A flood of open ground from the ship, on the same 32 px grid auto play walks, inside a box: so nothing is put in a shut courtyard. */
+function floodFrom(spec, ws, pad, box, cell = 32) {
+  const W = Math.ceil((box.x1 - box.x0) / cell), H = Math.ceil((box.y1 - box.y0) / cell), seen = new Uint8Array(W * H), open = (i, j) => !spec.solid(ws, box.x0 + (i + 0.5) * cell, box.y0 + (j + 0.5) * cell, NOBODY);
+  let si = Math.floor((pad.x - box.x0) / cell), sj = Math.floor((pad.y - box.y0) / cell);
+  for (let r = 0; r < 40 && !(si >= 0 && sj >= 0 && si < W && sj < H && open(si, sj)); r++) { si += r % 2 ? 1 : -1; sj += r % 3 ? 1 : 0; }
+  const stack = [si + sj * W];
+  while (stack.length) {
+    const k = stack.pop(), i = k % W, j = (k - i) / W;
+    if (i < 0 || j < 0 || i >= W || j >= H || seen[k] || !open(i, j)) continue;
+    seen[k] = 1;
+    if (i + 1 < W) stack.push(k + 1);
+    if (i > 0) stack.push(k - 1);
+    if (j + 1 < H) stack.push(k + W);
+    if (j > 0) stack.push(k - W);
+  }
+  return (x, y) => { const i = Math.floor((x - box.x0) / cell), j = Math.floor((y - box.y0) / cell); return i >= 0 && j >= 0 && i < W && j < H && !!seen[i + j * W]; };
+}
+
 function layout(spec, ws, cfg) {
   const D = deepOf(ws), sites = {}, list = [], pad = { x: spec.pad.x, y: spec.pad.down ?? spec.pad.y };
-  const M = 500, ring = [[0, 0], [70, 0], [-70, 0], [0, 70], [0, -70], [50, 50], [-50, -50], [50, -50], [-50, 50]];
+  const flood = cfg.flood ? floodFrom(spec, ws, pad, cfg.flood(ws, pad)) : null;
+  const M = cfg.margin ?? 500, ring = [[0, 0], [70, 0], [-70, 0], [0, 70], [0, -70], [50, 50], [-50, -50], [50, -50], [-50, 50]];
   const okay = (x, y, sep, keepOut, def) => {
     if (x < M || y < M || x > (cfg.mapW ?? spec.mapW) - M || y > (cfg.mapH ?? spec.mapH) - M) return false;
     if (cfg.reach && !cfg.reach(x, y)) return false;
+    if (flood && !flood(x, y)) return false;
     for (const [dx, dy] of ring) if (spec.solid(ws, x + dx, y + dy, NOBODY)) return false;
     if (cfg.ok && !cfg.ok(ws, x, y, def)) return false;
-    if (Math.hypot(x - pad.x, y - pad.y) < 1400) return false;
+    if (Math.hypot(x - pad.x, y - pad.y) < (cfg.keep ?? 1400)) return false;
     return !list.some(s => Math.hypot(s.x - x, s.y - y) < Math.min(sep, s.sep ?? sep) + keepOut);
   };
   const put = (key, kind, def, idx, first) => {
