@@ -149,6 +149,21 @@ LOOKS.throne = (g, x, y, c) => {
   box(g, c.pal.dark, x - 14, y - 8, 28, 8); box(g, c.pal.mid, x - 10, y - 30, 20, 24); box(g, c.pal.light, x - 10, y - 30, 4, 24); box(g, c.pal.mid, x - 12, y - 44, 24, 16); box(g, c.pal.light, x - 12, y - 44, 24, 3);
   if (on) for (let k = 0; k < 4; k++) { const a = c.clock / 30 + k * 1.57; box(g, c.pal.glow, x + Math.cos(a) * 20 - 1, y - 30 + Math.sin(a) * 12 - 1, 3, 3); }
 };
+LOOKS.fuse = (g, x, y, c) => { shadow(g, x, y, 20); box(g, c.pal.dark, x - 3, y - 20, 6, 4); box(g, [170, 220, 230, 200], x - 4, y - 16, 8, 14); box(g, c.pal.warm, x - 1, y - 14 + (Math.floor(c.clock / 6) % 3), 2, 8); box(g, c.pal.dark, x - 4, y - 3, 8, 3); };
+LOOKS.cabinet = (g, x, y, c) => {
+  const on = done(c.ws, c.t); shadow(g, x, y, 44);
+  box(g, c.pal.dark, x - 16, y - 8, 32, 8); box(g, c.pal.mid, x - 14, y - 48, 28, 42); box(g, c.pal.light, x - 14, y - 48, 4, 42); box(g, c.pal.ink, x - 8, y - 42, 16, 12);
+  for (let k = 0; k < 3; k++) box(g, on ? c.pal.glow : c.pal.dark, x - 8 + k * 6, y - 26, 4, 4);
+  if (on) box(g, c.pal.glow, x - 6, y - 40 + (Math.floor(c.clock / 10) % 3) * 2, 12, 2);
+};
+LOOKS.mast = (g, x, y, c) => {
+  const on = done(c.ws, c.t); shadow(g, x, y, 34); box(g, c.pal.dark, x - 8, y - 8, 16, 8); box(g, c.pal.mid, x - 3, y - (on ? 110 : 30), 6, on ? 104 : 24);
+  if (on) { for (let k = 0; k < 5; k++) box(g, c.pal.light, x - 8 + (k % 2) * 8, y - 100 + k * 18, 8, 2); const a = Math.floor(c.clock / 12) % 4; box(g, c.pal.glow, x - 6 + a * 3, y - 116, 6, 4); }
+};
+LOOKS.chip = (g, x, y, c) => { shadow(g, x, y, 26); box(g, c.pal.ink, x - 10, y - 16, 20, 14); box(g, c.pal.mid, x - 8, y - 14, 16, 10); for (let k = 0; k < 4; k++) { box(g, c.pal.warm, x - 12, y - 14 + k * 3, 3, 2); box(g, c.pal.warm, x + 9, y - 14 + k * 3, 3, 2); } box(g, c.pal.glow, x - 2, y - 10, 4, 3); };
+LOOKS.seg = (g, x, y, c) => { shadow(g, x, y, 36); box(g, c.pal.dark, x - 16, y - 10, 32, 10); box(g, c.pal.mid, x - 14, y - 12, 28, 8); box(g, c.pal.light, x - 14, y - 12, 28, 2); for (let k = 0; k < 3; k++) box(g, c.pal.ink, x - 8 + k * 8, y - 8, 3, 3); };
+LOOKS.fin = (g, x, y, c) => { shadow(g, x, y, 22); for (let k = 0; k < 4; k++) { box(g, k % 2 ? c.pal.warm : [200, 130, 70], x - 8 + k * 4, y - 22, 3, 22); } box(g, c.pal.dark, x - 10, y - 3, 20, 3); };
+LOOKS.packet = (g, x, y, c) => { shadow(g, x, y, 22); box(g, c.pal.mid, x - 8, y - 16, 16, 14); box(g, c.pal.light, x - 8, y - 16, 16, 3); box(g, c.pal.glow, x - 2 + (Math.floor(c.clock / 20) % 2) * 3, y - 10, 3, 3); };
 LOOKS.cache = (g, x, y, c) => (done(c.ws, c.t) ? LOOKS.chest(g, x, y, c) : LOOKS.chest(g, x, y, { ...c, ws: { qk: { done: {} } } }));
 
 const PEOPLE = new Set(['npc']);

@@ -1,6 +1,8 @@
 // CIRCUITRA: the terminal, the grounding rod and the circuit tiles, the data shards, the antenna's pads, ROOT;
 // then six bugs and a look at every node. (The bug in the vault is a game on your own screen: that one is yours.)
 
+import { DEF } from '../circuitraquest.js';
+import { questJob } from './kitplay.js';
 import { PLACE, at, grid, simonPad, isSea, rot, GW, GH, GT } from '../circuitra.js';
 
 const SIDES = [[0, -1, 1, 4], [1, 0, 2, 8], [0, 1, 4, 1], [-1, 0, 8, 2]]; // dx, dy, bit, the neighbour's bit
@@ -84,5 +86,6 @@ export function* circuitra(h) {
     yield* h.use();
   }
   for (let k = 0; k < 5; k++) if (!ws.seen[k]) yield* h.walk(spot(ws, Object.values(PLACE)[k], 120), 120, () => ws.seen[k]);
+  yield* questJob(h, DEF);
   h.never = null;
 }

@@ -34,10 +34,15 @@ const strHash = s => [...s].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 100003
 // ---- where things really are (the wish, snapped to clear ground) ----
 
 export function ensure(def, ws) {
-  if (def.pos) return def.pos;
+  const flip = def.flipOf?.(ws) ? 1 : 0;
+  if (def.pos && def.posFlip === flip) return def.pos;
+  def.posFlip = flip; // a planet that can be mirrored north to south (Circuitra) lays everything out again
+  def.regions0 ??= def.regions;
+  def.regions = flip ? def.regions0.map(r => ({ ...r, box: [r.box[0], def.mapH - r.box[3], r.box[2], def.mapH - r.box[1]], stops: (r.stops ?? []).map(([x, y]) => [x, def.mapH - y]) })) : def.regions0;
   const spec = def.spec, probe = def.probe ? def.probe(ws) : ws, pos = (def.pos = {});
-  const clear = (x, y) => !def.reject?.(x, y) && [[0, 0], [46, 0], [-46, 0], [0, 46], [0, -46]].every(([i, j]) => !spec.solid(probe, x + i, y + j, NOBODY));
+  const clear = (x, y) => (!walked || walked(x, y)) && !def.reject?.(x, y, probe) && [[0, 0], [46, 0], [-46, 0], [0, 46], [0, -46]].every(([i, j]) => !spec.solid(probe, x + i, y + j, NOBODY));
   const placed = [];
+  const walked = def.reachFrom ? reachGrid(def, spec, probe, def.reachFrom(ws)) : null; // only ground you can really walk to counts
   const near = (x, y, gap) => placed.some(([a, b]) => dist(a, b, x, y) < gap);
   for (const t of def.things) {
     let at = null;
@@ -45,27 +50,45 @@ export function ensure(def, ws) {
     const inMap = (x, y) => x > edge && y > edge && x < def.mapW - edge && y < def.mapH - edge;
     // a trial likes natural flat ground all round; failing that, any clear spot (its arena is then laid over the water)
     for (const flat of t.kind === 'trial' ? [true, false] : [false]) {
-      const free = (x, y) => inMap(x, y) && clear(x, y) && !near(x, y, gap) && (!flat || arenaClear(spec, probe, x, y, t.r ?? 460));
-      if (free(t.x, t.y)) { at = [t.x, t.y]; break; }
+      const free = (x, y) => inMap(x, y) && clear(x, y) && !near(x, y, gap) && (!flat || arenaClear(spec, probe, x, y, t.r ?? 460, def));
+      const wx = t.x, wy = flip ? def.mapH - t.y : t.y;
+      if (free(wx, wy)) { at = [wx, wy]; break; }
       search: for (let r = 70; r < (flat ? 2600 : 6000); r += 70) {
         const n = Math.ceil(r / 35);
         for (let k = 0; k < n; k++) {
-          const a = (k + (r % 3) / 3) * Math.PI * 2 / n, x = Math.round(t.x + Math.cos(a) * r), y = Math.round(t.y + Math.sin(a) * r);
+          const a = (k + (r % 3) / 3) * Math.PI * 2 / n, x = Math.round(wx + Math.cos(a) * r), y = Math.round(wy + Math.sin(a) * r);
           if (free(x, y)) { at = [x, y]; break search; }
         }
       }
       if (at) break;
     }
-    at ??= [t.x, t.y];
+    at ??= [t.x, flip ? def.mapH - t.y : t.y];
     pos[t.id] = at;
     placed.push(at);
   }
   def.arenas = def.things.filter(t => t.kind === 'trial').map(t => [...pos[t.id], (t.r ?? 460) + 40]);
   return pos;
 }
+/** A flood fill from a start point over coarse cells: is a spot joined to it by open ground? */
+function reachGrid(def, spec, ws, [sx, sy]) {
+  const C = 50, W = Math.ceil(def.mapW / C), H = Math.ceil(def.mapH / C), seen = new Uint8Array(W * H);
+  const open = (i, j) => i >= 0 && j >= 0 && i < W && j < H && !spec.solid(ws, i * C + C / 2, j * C + C / 2, NOBODY) && !def.reject?.(i * C + C / 2, j * C + C / 2, ws);
+  let si = Math.floor(sx / C), sj = Math.floor(sy / C);
+  for (let r = 0; r < 40 && !open(si, sj); r++) { const k = r % 4; si += k === 0 ? 1 : k === 2 ? -1 : 0; sj += k === 1 ? 1 : k === 3 ? -1 : 0; if (r > 8 && !open(si, sj)) { si = Math.floor(sx / C) + r; sj = Math.floor(sy / C) + r; } }
+  const q = [sj * W + si]; seen[q[0]] = 1;
+  for (let a = 0; a < q.length; a++) {
+    const i = q[a] % W, j = Math.floor(q[a] / W);
+    for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const ni = i + di, nj = j + dj, n = nj * W + ni;
+      if (ni < 0 || nj < 0 || ni >= W || nj >= H || seen[n] || !open(ni, nj)) continue;
+      seen[n] = 1; q.push(n);
+    }
+  }
+  return (x, y) => { const i = Math.floor(x / C), j = Math.floor(y / C); return i >= 0 && j >= 0 && i < W && j < H && seen[j * W + i] === 1; };
+}
 /** Is a whole arena of open ground (no wall, no water) round here? */
-function arenaClear(spec, ws, cx, cy, r) {
-  for (let a = 0; a < 24; a++) for (const f of [0.25, 0.5, 0.75, 1.05]) if (spec.solid(ws, cx + Math.cos(a * Math.PI / 12) * r * f, cy + Math.sin(a * Math.PI / 12) * r * f, NOBODY)) return false;
+function arenaClear(spec, ws, cx, cy, r, def) {
+  for (let a = 0; a < 24; a++) for (const f of [0.25, 0.5, 0.75, 1.05]) { const px = cx + Math.cos(a * Math.PI / 12) * r * f, py = cy + Math.sin(a * Math.PI / 12) * r * f; if (spec.solid(ws, px, py, NOBODY) || def?.reject?.(px, py, ws)) return false; }
   return true;
 }
 export const placeOf = (def, ws, t) => ensure(def, ws)[t.id] ?? [t.x, t.y];
@@ -453,14 +476,14 @@ export function withQuest(def) {
         if (ws.qk?.tr) return (ws.qk.tr.phase === 'core' && dist(player.x, player.y, ws.qk.tr.cx, ws.qk.tr.cy) < 110 ? { what: 'core', x: ws.qk.tr.cx, y: ws.qk.tr.cy, d: 0 } : null);
         const mine = near(ws, player), own = spec.target?.(state, ws, player) ?? null;
         if (!mine) return own;
-        if (own && own.d !== undefined && own.d < mine.d) return own;
+        if (own && own.d !== undefined && own.d + 60 < mine.d) return own; // (an errand takes the key when both are in reach)
         return mine;
       },
       use(state, ws, player) {
         if (def.off?.(ws)) return spec.use(state, ws, player);
         if (ws.qk?.tr) return;
         const mine = near(ws, player), own = spec.target?.(state, ws, player) ?? null;
-        if (own && (!mine || (own.d !== undefined && own.d < mine.d))) return spec.use(state, ws, player);
+        if (own && (!mine || (own.d !== undefined && own.d + 60 < mine.d))) return spec.use(state, ws, player);
         if (mine) return useThing(def, state, ws, player, mine.thing);
         return spec.use(state, ws, player);
       },
