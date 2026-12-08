@@ -53,12 +53,6 @@ const CURLS = ['.aaa......', 'a...a.aaa.', 'a.a.aa...a', '.a..a..a.a', '....a...
 const TAG_BUD = ['..bbb..', '.beecb.', '.becdb.', '.bccdb.', '..bcb..', '...c...', '...c...', '.bbcbb.'];
 const HAIR_TREE = ['a..a.a..a..a', '.a.a.a.a..a.', '..a.aa.a.a..', 'a..a.aa.a..a', '.aa..aa..aa.', '...a.aa.a...', '....aaaa....', '.....aa.....', '.....aa.....', '....baab....', '...bccccb...', '..bcccccbb..'];
 
-// Corridor: the school's pot plants, doing badly. a outline, b pot, c leaf, d light leaf, e dead, f paper, g red
-const SCHOOL = shades([[40, 40, 46], [164, 96, 62], [80, 128, 78], [136, 176, 112], [146, 122, 78], [230, 226, 208], [184, 60, 50]]);
-const POT = ['..d...d..', '.dcd.dcd.', '..ccdcc..', 'dd.ccc.dd', '.ccccccc.', '....c....', '.aaaaaaa.', '.abbbbba.', '..abbba..', '..aaaaa..'];
-const WILTED = ['...eee...', '..e..eee.', '.ee..e.ee', '.e...e..e', '.....e...', '.aaaaaaa.', '.abbbbba.', '..abbba..', '..aaaaa..'];
-const PAPER_BLOOM = ['..fff..', '.ffgff.', '.fgggf.', '.ffgff.', '..fff..', '...c...', '.d.c...', '..dc.d.', '...cd..'];
-const POT_TREE = ['....cccc....', '..ccddcccc..', '.cddccccccc.', '.ccccccddcc.', 'ccccccccccc.', '.ccacccacc..', '...cceecc...', '.....ee.....', '.....ee.....', '.aaaaaaaaaa.', '.abbbbbbbba.', '..abbbbbba..', '..aaaaaaaa..'];
 
 // Null: pale and quiet. a dark, b grey, c pale, d faint blue
 const HUSH = shades([[44, 42, 62], [128, 128, 152], [226, 226, 240], [150, 194, 236]]);
@@ -79,7 +73,6 @@ const own = (pal, a, b, c, big) => () => [a, b, c].flatMap(art => [letters(art, 
 const BUILD = {
   Midden: own(JUNK, CAN_SPROUT, WIRE_WEED, TIP_CAPS, BAG_TREE),
   Derma: own(FLESH, HAIR_TUFT, CURLS, TAG_BUD, HAIR_TREE),
-  Corridor: own(SCHOOL, POT, WILTED, PAPER_BLOOM, POT_TREE),
   Null: own(HUSH, STATIC, QUIET_BUD, STATIC, BLANK_TREE),
   Primer: own(FIRST, FERN, BERRIES, DAISY, FIRST_TREE),
   Gambit: () => [...wild(0, 6, 0), ...wild(0, 7, 2), ...wild(0, 10, 2), ...wild(0, 2, 0)],
@@ -100,8 +93,6 @@ const BUILD = {
     letters(REED_ART, MIRE_PAL, 5), letters(TUSSOCK_ART, MIRE_PAL, 6), letters(PAD_ART, MIRE_PAL, 5), letters(REED_ART, MIRE_PAL, 4),
     letters(TREE_A, MIRE_PAL, 8, true), letters(TREE_B, MIRE_PAL, 8, true),
   ],
-  Loom: () => [letters(['.a.a.', '.aaa.', '..a..', '..a..', 'a.a.a', '.aaa.'], [rgb(196, 72, 66)], 5), letters(['a.a.a', 'a.a.a', '.aaa.', '..a..'], [rgb(255, 214, 90)], 5),
-    letters(['...a...', '..aaa..', '.a.a.a.', 'a..a..a', '.a.a.a.', '...a...', '...a...', '..aaa..'], [rgb(76, 128, 190)], 8, true)],
   Murmur: () => [letters(['.aaa.', 'a...a', 'a.a.a', '..a..', '..a..'], [rgb(206, 214, 228)], 5), letters(['a...a', '.a.a.', '..a..', '..a..'], [rgb(150, 160, 178)], 5),
     letters(['.aaaaa.', 'a.....a', 'a.aaa.a', '..a.a..', '...a...', '...a...', '...a...', '..aaa..'], [rgb(180, 206, 226)], 8, true)],
   Lethe: () => [letters(LETHE_ART[23], LETHE_PAL, 5), letters(LETHE_ART[23], LETHE_PAL, 4), letters(LETHE_ART[9], LETHE_PAL, 8, true)],

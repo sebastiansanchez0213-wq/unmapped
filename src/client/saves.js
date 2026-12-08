@@ -76,6 +76,7 @@ function ready(state) {
     state.landed = null; state.airlock = null; state.hatch = false;
     for (const player of Object.values(state.players)) if (player.area === 'planet' || player.area === 'ashore') player.area = 'deck';
   }
+  if (state.progress?.done) state.progress.done = state.progress.done.filter(n => n === 'Primer' || WORLDS[n]); // planets that were taken out (Corridor, Loom, Slant) no longer count
   // a save from before a planet gained something new still opens
   for (const [name, ws] of Object.entries(state.worlds ?? {})) {
     if (!WORLDS[name]) { delete state.worlds[name]; continue; } // a planet that was taken out (Foldrock): its saved state is dropped

@@ -5,7 +5,6 @@
 import { WORLDS } from '../worlds.js';
 import * as Haul from '../haul.js';
 import { swarmAll } from './swarm.js';
-import { slantAll } from './slant.js';
 import { puppet as puppetFight } from './empyrean.js';
 import * as Q from '../pals.js';
 import * as Ark from '../ark.js';
@@ -16,7 +15,6 @@ import { PLACES } from '../villages.js';
 import { ODD } from '../derma.js';
 import * as Beasts from '../dermabeasts.js';
 import { scrapOn, middle, stretch } from '../lethe.js';
-import { ENDS } from '../loom.js';
 import { ECHOES } from '../murmur.js';
 import * as King from '../shokking.js';
 import * as Flesh from '../fleshland.js';
@@ -380,7 +378,7 @@ function* skin(h) {
   }
 }
 
-// ---- Lethe, Loom, Murmur ----
+// ---- Lethe, Murmur ----
 
 function* memories(h) {
   const ws = h.ws, skip = new Set();
@@ -402,9 +400,6 @@ function* memories(h) {
     yield* h.far(best, 30, () => ws.memory.filter(Boolean).length > had);
     if (ws.memory.filter(Boolean).length === had) skip.add(best.key);
   }
-}
-function* looseEnds(h) {
-  for (let i = 0; i < ENDS.length; i++) yield* tap(h, ENDS[i], () => h.ws.end[i], 60);
 }
 function* voices(h) {
   const heard = () => Number(/\((\d+)\/5\)/.exec(WORLDS.Murmur.objectives(h.ws).map(r => r[0]).join(' '))?.[1] ?? 5);
@@ -758,7 +753,6 @@ const OWN = {
   Midden: [h => folk(h, 'Midden')],
   Derma: [oddities, skin, h => folk(h, 'Derma')],
   Lethe: [memories, h => folk(h, 'Lethe')],
-  Loom: [looseEnds],
   Murmur: [voices],
   Circuitra: [vault],
   Flesheng: [shokking],
@@ -768,7 +762,6 @@ const OWN = {
   Corona: [strider, h => tame(h, 'Corona')],
   Tempus: [ysmere],
   Swarm: [swarmAll],
-  Slant: [slantAll],
   Osseon: [inkbeard, h => tame(h, 'Osseon')],
   Empyrean: [paradise],
 };

@@ -24,15 +24,13 @@ const STYLE = {
   Osseon: [c(0, 140, 186), c(52, 36, 28), 'THE BONE WORLD'],
   Tempus: [c(214, 184, 128), c(86, 102, 88), 'THE TIME WORLD'],
   Null: [c(60, 60, 72), c(14, 12, 20), 'BEING DELETED'],
-  Corridor: [c(206, 184, 140), c(80, 120, 110), 'ENDLESS SCHOOL HALLS'],
   Mire: [c(116, 84, 52), c(64, 46, 30), 'NEVER STAND STILL'],
   Midden: [c(128, 120, 100), c(78, 110, 60), 'JUST TRASH. IT STINKS'],
   Derma: [c(220, 166, 140), c(180, 110, 96), 'IT LOOKS AT YOU'],
   Lethe: [c(122, 16, 40), c(70, 6, 24), 'YOU WILL FORGET'],
   Empyrean: [c(250, 240, 214), c(120, 24, 14), 'WHAT YOU DID'],
-  Loom: [c(196, 168, 128), c(150, 80, 72), 'THE WOVEN WORLD'],
   Murmur: [c(54, 62, 84), c(16, 18, 30), 'BE VERY QUIET'],
-  Swarm: [c(24, 26, 36), c(6, 7, 11), 'IT NEVER KEEPS STILL'], Slant: [c(110, 84, 70), c(40, 36, 78), 'THE WORLD ON ITS SIDE'],
+  Swarm: [c(24, 26, 36), c(6, 7, 11), 'IT NEVER KEEPS STILL'],
 };
 const UNKNOWN = [c(66, 104, 224), c(40, 40, 80), ''];
 
@@ -150,13 +148,6 @@ function bones(g, color, ...at) {
 
 /** The flat map of each planet's ground. `r` calls are kept in the Java order so the details match. */
 const GROUND = {
-  Loom() {
-    return fill((x, y) => {
-      const over = (idiv(x, 3) + idiv(y, 3)) & 1, band = idiv(over ? y : x, 14);
-      if (hash(band, over, 71) > 0.8) return hash(band, over, 72) > 0.5 ? c(150, 80, 72) : c(78, 110, 128);
-      return ((over ? x : y) & 1) ? c(176, 148, 110) : c(204, 178, 138);
-    });
-  },
   Murmur() {
     return fill((x, y) => {
       for (const [mx, my] of [[34, 38], [64, 60]]) { // two noises ringing in the dark
@@ -309,13 +300,6 @@ const GROUND = {
     }
     return g;
   },
-  Corridor() {
-    return fill((x, y) => {
-      const a = x % 24, b = y % 24;
-      if ((a > 8 && a < 16) || (b > 8 && b < 16)) return (idiv(x, 3) + idiv(y, 3)) % 2 === 0 ? c(214, 198, 164) : c(196, 180, 146);
-      return x % 4 === 0 ? c(52, 94, 88) : (b > 5 && b <= 8) || b > 21 ? c(80, 134, 122) : c(64, 78, 88);
-    });
-  },
   Mire(r) {
     const g = fill((x, y) => {
       const h = fbm(x, y, 24);
@@ -358,12 +342,6 @@ const GROUND = {
     bones(g, c(244, 238, 224), 18, 30, 52, 22, 60, 52, 28, 62, 48, 72);
     g.color = c(244, 238, 224); g.oval(38, 36, 15, 13); g.rect(42, 46, 8, 6);
     g.color = c(96, 8, 28); g.rect(41, 41, 4, 4); g.rect(48, 41, 4, 4);
-    return g;
-  },
-  Slant() {
-    const g = fill((x, y) => (y % 14 < 7 ? (fbm(x, y, 95) > 0.5 ? c(120, 92, 76) : c(92, 70, 62)) : (hash(idiv(x, 2), idiv(y, 2), 96) > 0.9 ? c(200, 160, 110) : c(74, 56, 52))));
-    g.color = c(40, 36, 78); g.rect(44, 0, 20, T);
-    for (let k = 0; k < 5; k++) { g.color = c(255, 196, 96); g.rect(40, 8 + k * 11, 4, 4); }
     return g;
   },
   Swarm() {

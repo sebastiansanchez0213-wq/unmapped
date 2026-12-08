@@ -2,7 +2,6 @@
 // view of someone standing outside, `over` for what covers each person standing on it, and for planets with their own
 // controls, `input` and `hud`.
 
-import { paintCorridor, shadeCorridor } from './corridorart.js';
 import { standingWild } from './wildlife.js';
 import { standingHaul } from './haulart.js';
 import { standingCurios } from './curioart.js';
@@ -15,7 +14,6 @@ import { standingFolk, standingPeaks } from './folkart.js';
 import { standingSwarm } from './dermaswarm.js';
 import { paintLethe, shadeLethe, bannerLethe } from './letheart.js';
 import { standingDread } from './lethedread.js';
-import { paintLoom } from './loomart.js';
 import { paintMurmur, shadeMurmur, inputMurmur } from './murmurart.js';
 import { paintHollow, overHollow, shadeHollow, bannerHollow } from './hollowart.js';
 import { paintNull, overNull, shadeNull } from './nullart.js';
@@ -29,7 +27,6 @@ import { paintEmpyrean, shadeEmpyrean, bannerEmpyrean, hudEmpyrean, cameraEmpyre
 import { paintTempus, shadeTempus, inputTempus, hudTempus, tempusMapUp, standingTempus } from './tempusart.js';
 import { paintOsseon, underOsseon, ridingOsseon, overOsseon, shadeOsseon, bannerOsseon, inputOsseon, hudOsseon, osseonMapUp } from './osseonart.js';
 import { paintWilds } from './wildsart.js';
-import { paintSlant, standingSlant, bannerSlant, shadeSlant, turnSlant, setSlantAngle } from './slantart.js';
 import { paintSwarm, standingBots, shadeSwarm, bannerSwarm } from './swarmart.js';
 import { standingEmpyrean, hudBiome } from './empyreanwild.js';
 import { endWash } from './doodletint.js';
@@ -43,7 +40,6 @@ const wild = (name, paint) => (g, ws, cx, cy, clock, viewer) => {
 };
 
 export const ART = {
-  Corridor: { paint: paintCorridor, shade: shadeCorridor, banner: ws => (ws.loops > 0 ? `LOOP ${ws.loops}` : null) },
   Mire: {
     paint: paintMire, shade: shadeMire, over: overMire,
     standing: (g, ws, cx, cy, clock, viewer, keep) => [...standingWild('Mire', g, ws, cx, cy, clock, viewer, keep), ...standingCurios('Mire', g, ws, cx, cy, clock, viewer, keep)],
@@ -63,7 +59,6 @@ export const ART = {
     standing: (g, ws, cx, cy, clock, viewer, keep) => [...standingFolk('Lethe', g, ws, cx, cy, clock, viewer, keep),
       ...standingWild('Lethe', g, ws, cx, cy, clock, viewer, keep), ...standingDread(g, cx, cy, clock, viewer, keep), ...standingCurios('Lethe', g, ws, cx, cy, clock, viewer, keep)],
   },
-  Loom: { paint: paintLoom, banner: ws => `SPOOLS ${ws.spool.filter(Boolean).length} / 3` },
   Murmur: { paint: paintMurmur, shade: shadeMurmur, input: inputMurmur },
   Doodlum: { paint: wild('Doodlum', paintDoodlum), shade: shadeDoodlum, banner: bannerDoodlum, input: inputDoodlum, hud: hudDoodlum },
   Hollowhall: { paint: paintHollow, over: overHollow, shade: shadeHollow, banner: bannerHollow },
@@ -79,7 +74,6 @@ export const ART = {
     hud: (g, ws) => { hudEmpyrean(g, ws); hudBiome(g); }, camera: cameraEmpyrean,
   },
   Tempus: { paint: paintTempus, standing: standingTempus, shade: shadeTempus, input: inputTempus, hud: hudTempus, captures: tempusMapUp },
-  Slant: { paint: paintSlant, standing: standingSlant, banner: bannerSlant, shade: shadeSlant, turn: turnSlant, setAngle: setSlantAngle, sideways: true },
   Swarm: { paint: paintSwarm, standing: standingBots, shade: shadeSwarm, banner: bannerSwarm },
   Osseon: { paint: paintOsseon, under: underOsseon, riding: ridingOsseon, over: overOsseon, shade: shadeOsseon, banner: bannerOsseon, input: inputOsseon, hud: hudOsseon, captures: osseonMapUp },
 };

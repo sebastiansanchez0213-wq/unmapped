@@ -39,7 +39,7 @@ function say(state, text) {
 
 const left = state => PLANETS.filter(n => BUILT.has(n) && !state.progress.done.includes(n));
 // the second round's order: the homes of the creatures first, so that the depths can be opened afterwards
-const FIRST = ['Osseon', 'Tempus', 'Vigil', 'Mire', 'Lethe', 'Corridor', 'Flesheng', 'Circuitra'];
+const FIRST = ['Osseon', 'Tempus', 'Vigil', 'Mire', 'Lethe', 'Flesheng', 'Circuitra'];
 let order = null; // (made when first wanted: the planet list may not be loaded yet)
 const round = () => (order ??= [...FIRST, ...PLANETS.filter(n => !FIRST.includes(n))]);
 const more = state => (kingUp(state) ? 'Primer' : round().find(n => Extra.owes(state, n)));

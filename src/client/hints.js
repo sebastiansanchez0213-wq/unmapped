@@ -106,7 +106,6 @@ const RULES = {
     [['FLOATER'], "Feed a floater three levledges to bond with it, then you can ride it."],
     [['SHRINE'], "Storm shrines stand on the high ground. Walk into one and rest there."],
   ],
-  Corridor: [[[''], "Use the room names in the notepad and the hallway signs. Walking off the school's edge brings you round again."]],
   Mire: [
     [['LANTERN'], "There are four sunken lanterns; the engine needs three. Mud sinks you if you stand still, water only slows you."],
     [[''], "Rest on moss islands and tussocks; the reeds and lily pads mark the wet ground."],
@@ -117,11 +116,6 @@ const RULES = {
     [['MEMORIES'], "Walk away from a place and it comes back as somewhere else. Pale scraps lie on some of the new ground: walk onto them."],
     [['NAMES'], "Once the candles are lit, a glowing bone appears somewhere around the shrine. Look away and it moves."],
     [[''], "Find the candles around the shrine. Only what stands in their light stays where it is."],
-  ],
-  Loom: [
-    [['SPOOLS'], 'Each winch drags the strips marked with its colours one square. Seven pulls of a winch changes nothing: try the others between.'],
-    [['GREAT LOOM'], 'The Great Loom stands south of the rocket.'],
-    [[''], 'Loose ends are gold threads going up out of sight.'],
   ],
   Murmur: [
     [['TONGUES'], 'Stand still and listen: each tongue hums now and then. Follow the mark at the edge of the dark.'],

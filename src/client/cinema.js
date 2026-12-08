@@ -178,7 +178,7 @@ const ART = {
   },
   strings(g, p, t) {
     stars(p, t, 0);
-    const names = ['Vigil', 'Gambit', 'Osseon', 'Tempus', 'Corridor', 'Doodlum', 'Mire'];
+    const names = ['Vigil', 'Gambit', 'Osseon', 'Tempus', 'Midden', 'Doodlum', 'Mire'];
     const spots = names.map((n, i) => [150 + i * 110, 330 + (i % 2) * 70]);
     strings(p, MX, 130, spots, t);
     hand(p, MX, 110, t);
@@ -299,7 +299,7 @@ const ART = {
   kindle(g, p, t, scene) {
     bands(p, [10, 6, 18], [60, 20, 24], 0, 420);
     stars(p, t, 0);
-    const names = ['Vigil', 'Gambit', 'Derma', 'Corridor', 'Tempus', 'Doodlum', 'Mire'];
+    const names = ['Vigil', 'Gambit', 'Derma', 'Midden', 'Tempus', 'Doodlum', 'Mire'];
     const spots = names.map((n, i) => [150 + i * 110, 62 + Math.abs(i - 3) * 30]);
     strings(p, MX, 384, spots, t);
     box(p, [30, 14, 16], 0, 412, W, H - 412);
@@ -326,7 +326,7 @@ const ART = {
   },
   blaze(g, p, t, scene) {
     bands(p, [34, 6, 12], [150, 48, 18], 0, 430);
-    const three = [['Corridor', 190, 150], ['Gambit', MX, 96], ['Derma', 770, 150]];
+    const three = [['Midden', 190, 150], ['Gambit', MX, 96], ['Derma', 770, 150]];
     three.forEach(([name, x, y], i) => {
       for (let n = -1; n <= 1; n++) {
         const end = [x + n * 40, y + 40];
@@ -560,7 +560,7 @@ const ART = {
 const CREDITS = [
   ['UNMAPPED', 4], [''], ['THE PILOT', 1], ['YOU', 3], [''], ['YOUR TUTOR', 1], ['PIP, A LUSK', 2], [''], ['ON THE OTHER END OF THE STRINGS', 1], ['THE PUPPET MASTER', 2], [''],
   ['THE HELPERS', 1], ['MIRTH AND WOE', 2], [''], ['THE WORLDS', 1],
-  ...['PRIMER', 'VIGIL', 'DOODLUM', 'HOLLOWHALL', 'FLESHENG', 'CORONA', 'TESSERON', 'GAMBIT', 'CIRCUITRA', 'OSSEON', 'TEMPUS', 'NULL', 'CORRIDOR', 'MIRE', 'MIDDEN', 'DERMA', 'LOOM', 'MURMUR', 'SLANT', 'LETHE', 'EMPYREAN'].map(n => [n, 2]),
+  ...['PRIMER', 'VIGIL', 'DOODLUM', 'HOLLOWHALL', 'FLESHENG', 'CORONA', 'TESSERON', 'GAMBIT', 'CIRCUITRA', 'OSSEON', 'TEMPUS', 'NULL', 'MIRE', 'MIDDEN', 'DERMA', 'MURMUR', 'LETHE', 'EMPYREAN'].map(n => [n, 2]),
   [''], ['MADE IN GREENFOOT, THEN CARRIED INTO YOUR BROWSER', 1], [''], ['THANK YOU FOR PLAYING', 3],
 ];
 

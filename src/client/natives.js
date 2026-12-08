@@ -64,9 +64,8 @@ const mine = (name, kind, fly = false) => ({ name, fly, draw: (g, x, y, clock, f
 const CORONA = ['RIBROLLER', 'CRESTWHEEL', 'NEEDLEFIN', 'TWIN ORRERY', 'IRISPOD', 'SKITTERLEG', 'STALKCOIL', 'LANTERN ORRERY', 'SPIRAL SENTINEL'];
 
 const BUILD = {
-  Corridor: () => [...speciesOf('Corridor').map(shaped), mine('HOOKNECK', 'pull')],
   Mire: () => [...WILD.Mire.map(k => letters(k.name, k.art, k.pal, k.px, k.move === 'fly')), mine('BELLBACK', 'smash')],
-  Midden: () => WILD.Midden.map(k => letters(k.name, k.art, k.pal, k.px, k.move === 'fly')),
+  Midden: () => [...WILD.Midden.map(k => letters(k.name, k.art, k.pal, k.px, k.move === 'fly')), mine('HOOKNECK', 'pull')],
   Lethe: () => [...WILD.Lethe.map(k => letters(k.name, k.art, k.pal, k.px, k.move === 'fly')), mine('LAMPLOOKER', 'reveal')],
   Derma: () => SKIN.map(k => letters(k.name, k.art, SKIN_PAL, 3, k.move === 'fly')),
   Gambit: () => wilds(0, ['PAWNLING', 'CHECKER BEETLE', 'KNIGHT MOTH', 'ROOK CRAB', 'BOARD PIGEON'], [2]),

@@ -25,14 +25,12 @@ const LIVES = {
     ['PAINT BUG', 'scuttle', [140, 220, 90]], ['DOODLE HOUND', 'beast', [80, 76, 90]], ['INK BAT', 'fly', [50, 44, 80]]],
   Tesseron: [['HYPER MOTH', 'fly', [255, 170, 250]], ['SHEETBACK', 'beast', [120, 220, 255]], ['FOLD STALKER', 'spider', [230, 90, 160]], ['LATTICE CRAB', 'scuttle', [150, 240, 190]], ['SPARK DRIFTER', 'fly', [255, 240, 130]], ['DUNE FOLDER', 'hop', [220, 180, 130]]],
   Hollowhall: [['CANDLE SOUL', 'ghost', [255, 220, 150]], ['GHOST STAG', 'beast', [225, 216, 214]], ['SPIRIT MOUSE', 'hop', [200, 196, 230]], ['GRAVE CROW', 'fly', [96, 90, 130]], ['GHOST MOLE', 'hop', [170, 160, 170]]],
-  Corridor: [['PAPER BIRD', 'fly', [240, 236, 220]], ['CHALK MOUSE', 'hop', [220, 220, 230]], ['ERASER BEETLE', 'scuttle', [230, 130, 150]], ['HOOKNECK', 'beast', [88, 110, 160]]],
   Mire: [['MIRE TOAD', 'hop', [110, 150, 80]], ['BOG HOPPER', 'hop', [92, 140, 60]], ['WILL MOTH', 'fly', [168, 232, 136]], ['REED HERON', 'beast', [140, 152, 164]], ['MUD EEL', 'worm', [70, 100, 90]], ['LEECH KNOT', 'worm', [120, 50, 70]], ['PAD TURTLE', 'snail', [76, 112, 72]], ['NEEDLEWING', 'fly', [60, 156, 196]], ['MOSS BOAR', 'beast', [106, 128, 70]], ['DEEP EYES', 'hop', [60, 90, 70]], ['BELLBACK', 'scuttle', [140, 170, 90]]],
   Midden: [['MIDDEN RAT', 'beast', [130, 116, 100]], ['SIFTER', 'ghost', [170, 120, 80]], ['CAN GULL', 'fly', [196, 200, 190]], ['TRASH CRAB', 'scuttle', [190, 120, 60]], ['TIN HOPPER', 'hop', [150, 170, 110]], ['SLUDGE SLUG', 'snail', [120, 160, 70]], ['RUBBISH ROACH', 'scuttle', [138, 74, 44]], ['BOTTLE HERMIT', 'snail', [90, 154, 106]], ['TIN FOX', 'beast', [184, 116, 44]], ['RAG KITE', 'fly', [122, 74, 134]], ['SPRING RAT', 'hop', [132, 120, 108]], ['LAMP GNAT', 'fly', [216, 208, 112]], ['OLD BOILER BADGER', 'beast', [140, 144, 152]], ['PEEPING CAN', 'hop', [160, 76, 64]]],
   Derma: [['KNUCKLE HULK', 'beast', [200, 112, 108]], ['GAPING MOUND', 'snail', [170, 84, 92]], ['BRISTLE BULL', 'beast', [150, 90, 80]], ['DERMA TICK', 'scuttle', [190, 130, 100]], ['CRAWLING SPINE', 'worm', [214, 120, 112]], ['STARER', 'spider', [200, 112, 108]], ['LISTENER', 'ghost', [220, 148, 134]], ['LEAPER', 'scuttle', [200, 96, 100]],
     ['PORELING', 'ghost', [232, 168, 150]], ['SKIN MOTH', 'fly', [236, 190, 170]], ['PORE WORM', 'worm', [210, 120, 130]], ['DUST MITE', 'scuttle', [216, 190, 150]], ['FUZZ HOPPER', 'hop', [200, 150, 120]],
     ['HAND SPIDER', 'spider', [204, 114, 108]], ['EAR CRAWLER', 'scuttle', [224, 140, 128]], ['FINGERLING', 'worm', [240, 172, 158]], ['BLINKER', 'ghost', [204, 114, 108]], ['MOUTHLET', 'hop', [190, 70, 80]], ['TONGUE SLUG', 'snail', [236, 150, 150]],
     ['NAIL BEETLE', 'scuttle', [250, 212, 208]], ['NOSE SNUFFLER', 'beast', [220, 140, 124]], ['TOOTH TICK', 'scuttle', [244, 236, 216]], ['EYELID MOTH', 'fly', [216, 128, 118]], ['SKIN MITE', 'scuttle', [190, 100, 96]]],
-  Loom: [['SPINDLE SPIDER', 'spider', [196, 72, 66]], ['MOTH OF HOLES', 'fly', [214, 196, 160]], ['THREAD WORM', 'worm', [76, 128, 190]], ['BOBBIN BEETLE', 'scuttle', [222, 176, 70]]],
   Murmur: [['LISTENER KIT', 'beast', [150, 160, 178]], ['EAR BAT', 'fly', [226, 196, 190]], ['STILL TOAD', 'hop', [92, 98, 120]], ['HUSH MOTH', 'fly', [206, 214, 228]]],
   Lethe: [['BONE BIRD', 'fly', [236, 230, 214]], ['KEEPER', 'ghost', [232, 224, 216]], ['PALE MOTH', 'fly', [240, 232, 226]], ['VELVET HARE', 'hop', [170, 50, 66]], ['WICK SNAIL', 'snail', [244, 214, 150]], ['QUIET DEER', 'beast', [214, 196, 190]], ['KEYHOLE BEETLE', 'scuttle', [212, 168, 72]], ['RIBBON ADDER', 'worm', [224, 72, 112]], ['CANDLE WALKER', 'ghost', [236, 224, 204]], ['CLOCK MOUSE', 'hop', [168, 160, 180]], ['AIR KOI', 'fly', [240, 144, 76]], ['PARASOL CRANE', 'beast', [140, 44, 72]], ['BUTTON MITE', 'scuttle', [92, 124, 204]], ['PORCH CAT', 'beast', [90, 70, 110]], ['VELVET STAG', 'beast', [156, 36, 56]], ['LAMPLOOKER', 'scuttle', [190, 60, 80]],
     ['GRINNER', 'beast', [214, 200, 196]], ['FIVE LEGS', 'spider', [200, 180, 186]], ['LONG NECK', 'beast', [190, 150, 150]], ['EAR MOTH', 'fly', [224, 170, 170]], ['THE LOOKERS', 'ghost', [232, 224, 216]], ['BACKWARDS ONE', 'beast', [150, 110, 130]], ['PALE FEEDERS', 'worm', [236, 228, 220]], ['WRONG STAG', 'beast', [120, 50, 66]]],
@@ -51,7 +49,6 @@ const FROM = {
   Doodlum: 'crayon_stub graphite_chunk paint_tube',
   Null: 'null_heart',
   Swarm: 'microbot_clump',
-  Slant: 'slant_moss slant_tooth slant_hook plumb_charm',
 };
 
 const home = id => Object.keys(FROM).find(world => FROM[world].split(' ').includes(id)) ?? 'Empyrean';

@@ -24,9 +24,9 @@ const MEMORIES = {
   Tesseron: 'Where there was one more way to turn than there should be.', Gambit: 'Black and cream, and a king who played to the end.',
   Circuitra: 'The old terminal is still talking to whoever will listen.', Osseon: 'Bones, soul sand, and the cities of the Lacunari.',
   Tempus: 'A world where time could be caught, and let go again.', Null: 'What you found where there was nothing.',
-  Corridor: 'The same hall again. Not any more.', Mire: 'Dark mud, and a light worth following.', Midden: 'Mountains of what others threw away.',
+  Mire: 'Dark mud, and a light worth following.', Midden: 'Mountains of what others threw away.',
   Derma: 'One even skin, and every odd thing on it.', Lethe: 'You forgot nothing that mattered.',
-  Swarm: 'Black bots, and they built whatever you needed.', Slant: 'Every way up was a rope somebody left for you.', Loom: 'Somebody was weaving too.', Murmur: 'The bell, and the long quiet before it.',
+  Swarm: 'Black bots, and they built whatever you needed.', Murmur: 'The bell, and the long quiet before it.',
 };
 
 export const WORLD_NAMES = Object.keys(MEMORIES); // every planet but this one

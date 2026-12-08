@@ -16,7 +16,7 @@ export const PALS = {
   dig: pal('IVORY WORM', 'Tempus', 'DIG', 'GO NEAR, THEN GET CLEAR OF ITS STRIKE 3 TIMES', [800, 500]),
   smash: pal('BELLBACK', 'Mire', 'SMASH', 'E: HEAR ITS TUNE, THEN RING IT BACK', [-800, 600]),
   reveal: pal('LAMPLOOKER', 'Lethe', 'REVEAL', 'MOVE ONLY WHILE ITS EYES ARE SHUT', [900, -500]),
-  pull: pal('HOOKNECK', 'Corridor', 'PULL', 'E: TAKE ITS HOOK, AND WIN THE TUG OF WAR', [700, 520]),
+  pull: pal('HOOKNECK', 'Midden', 'PULL', 'E: TAKE ITS HOOK, AND WIN THE TUG OF WAR', [700, 520]),
   climb: pal('LUSK', 'Tempus', 'CLIMB', 'DO AS IT DOES: STAND, WALK, RUN (SHIFT)', [-800, 500]),
   gnaw: pal('MEATMITE', 'Flesheng', 'GNAW', 'E: THEN DROP TREATS ALL THE WAY TO YOUR SHIP', [900, -600]),
   unlock: pal('CURSOR MOUSE', 'Circuitra', 'UNLOCK', 'CLICK IT 5 TIMES AS IT DARTS', [-700, -500]),
@@ -31,7 +31,6 @@ export const DOES = {
 const depth = (planet, name, needs, off, find) => ({ planet, name, needs, off, find });
 export const DEPTHS = {
   burrows: depth('Midden', 'THE BURROWS', ['dig', 'stride'], [-700, 420], 'A tin crown, buried by somebody who meant to come back for it.'),
-  roots: depth('Corridor', 'UNDER THE FLOORBOARDS', ['smash'], [420, 380], 'A report card with your name on it, dated tomorrow.'),
   sinks: depth('Mire', 'THE SINKWATER', ['swim'], [820, 380], 'A ferry bell that still rings under water.'),
   tears: depth('Vigil', 'UNDER THE EYE', ['float'], [-900, -500], 'One drop, as big as your fist, that never dries.'),
   vessels: depth('Derma', 'BENEATH THE SKIN', ['stride'], [-760, 480], 'A little drum that beats when you hold it.'),
