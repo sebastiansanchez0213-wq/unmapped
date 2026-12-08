@@ -218,13 +218,20 @@ export const bannerSwarm = ws => `${M.MOOD_WORD[ws.mood?.kind ?? "calm"]}   NODE
 
 /** The dark of it: a faint cold light round the player on the ground, and nothing else. */
 export function shadeSwarm(g, ws, x, y) {
-  const light = g.ctx.createRadialGradient(x, y - 20, 0, x, y - 20, 520);
-  light.addColorStop(0, rgb(0, 0, 0, 0));
+  // the same falloff as a smooth gradient, but in 6 px cells with a few steps of darkness (no smooth shading anywhere)
   const tone = { calm: [0, 2, 6], helpful: [0, 8, 4], hostile: [10, 0, 0], playful: [8, 6, 0] }[ws.mood?.kind ?? 'calm'];
-  light.addColorStop(0.55, rgb(...tone, 60));
-  light.addColorStop(1, rgb(...tone.map(v => v / 2), 190));
-  g.ctx.fillStyle = light;
-  g.ctx.fillRect(0, 0, W, H);
+  const T = 6, cx0 = x, cy0 = y - 20, ctx = g.ctx;
+  for (let j = 0; j < H; j += T) {
+    for (let i = 0; i < W; i += T) {
+      const d = Math.hypot(i + 3 - cx0, j + 3 - cy0) / 520;
+      let a = d < 0.55 ? 0 : d < 1 ? 60 + (d - 0.55) / 0.45 * 130 : 190;
+      a = Math.round(a / 24) * 24;
+      if (a <= 0) continue;
+      const k = d < 1 ? 1 : 0.5;
+      ctx.fillStyle = rgb(tone[0] * k, tone[1] * k, tone[2] * k, a);
+      ctx.fillRect(i, j, T, T);
+    }
+  }
 }
 
 /** The Planet Clump, spread under someone's feet (any planet): a dark carpet of bots. Drawn under them at (x, y). */
