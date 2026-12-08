@@ -85,6 +85,7 @@ export class PrimerScreen {
     this.hintY = 0;
     this.choosing = false; // picking the notepad line to get a hint about
     this.rowsAt = []; // where each objective line sits on the notepad
+    this.notePage = 0; this.notePages = 1; // a long list is turned over a page at a time
     this.enter();
   }
 
@@ -216,6 +217,11 @@ export class PrimerScreen {
       return commands;
     }
     const hint = { x: 8 + 49, y: 92 + this.hintY, w: 70, h: 15 };
+    if (this.notes && !this.inventory.panel && this.notePages > 1 && clicks.some(c => inRect(c, { x: 8 + 106, y: 92 + 10, w: 44, h: 18 }))) { // the page corner
+      this.notePage = (this.notePage + 1) % this.notePages;
+      sfx('select', 60);
+      return commands;
+    }
     const inv = this.inventory;
     const spent = !!p.hinted?.includes(state.landed);
     if (!this.notes || inv.panel || spent) this.choosing = false;
@@ -758,8 +764,11 @@ export class PrimerScreen {
       if (line) rows.push([line, done, info ? null : text]);
       rows.push(null);
     }
-    while (rows.length > 15) rows.pop();
-    const high = Math.min(268, Math.max(W0 - 30, 34 + rows.length * 12 + 10) + 22);
+    const PER = 14;
+    this.notePages = Math.max(1, Math.ceil(rows.length / PER));
+    if (this.notePage >= this.notePages) this.notePage = 0;
+    const shown = rows.slice(this.notePage * PER, this.notePage * PER + PER);
+    const high = Math.min(268, Math.max(W0 - 30, 34 + shown.length * 12 + 10) + 22);
     const x = 8, y = 92;
     g.color(60, 44, 30); g.fill(x, y + 4, W0, high - 4);
     g.color(240, 232, 206); g.fill(x + 2, y + 6, W0 - 4, high - 8);
@@ -772,7 +781,11 @@ export class PrimerScreen {
     g.text('OBJECTIVES', x + 20, y + 16, 2, ink);
     g.text('J', x + W0 - 14, y + 18, 1, rgb(120, 110, 120));
     this.rowsAt = [];
-    rows.forEach((row, i) => {
+    if (this.notePages > 1) {
+      g.color(60, 110, 170); g.fill(x + W0 - 52, y + 12, 36, 14);
+      g.text(`/ >`, x + W0 - 49, y + 16, 1, '#fff');
+    }
+    shown.forEach((row, i) => {
       if (!row) return;
       const [text, done, whole] = row, ry = y + 34 + i * 12;
       if (!done && whole !== null) this.rowsAt.push({ x: x + 16, y: ry - 2, w: W0 - 22, h: 12, line: whole });

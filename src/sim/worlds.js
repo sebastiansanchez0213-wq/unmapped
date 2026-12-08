@@ -18,6 +18,7 @@ import { tempus } from './tempus.js';
 import { withWilds } from './wilds.js';
 import { withFolk } from './folk.js';
 import { osseon } from './osseon.js';
+import { withBoneRoads } from './osseonquest.js';
 import { withTame } from './tame.js';
 import { swarm } from './swarm.js';
 import { withHaul } from './haul.js';
@@ -29,6 +30,8 @@ import { VIGIL_DEEP } from './vigildeep.js';
 // Every planet below gets its survey stations (haul.js) from the line after the list: nothing to do for a new planet.
 const PLAIN = { Derma: withCurios('Derma', withFolk('Derma', derma)),
 Lethe: withCurios('Lethe', withFolk('Lethe', lethe)), Doodlum: withWilds('Doodlum', deepDoodlum(doodlum)), Hollowhall: deepHollow(hollowhall), Circuitra: withWilds('Circuitra', circuitra), Null: withTame('Null', nullWorld), Gambit: withWilds('Gambit', gambit), Corona: withDeep('Corona', withTame('Corona', corona), CORONA_DEEP), Vigil: withDeep('Vigil', vigil, VIGIL_DEEP), Flesheng: withDeep('Flesheng', flesheng, FLESH_DEEP), Empyrean: empyrean, Tempus: withTame('Tempus', tempus), Osseon: withTame('Osseon', osseon), Swarm: swarm };
+// the second-round quest kit wraps (kept off the long line above so that nobody's edit of it clashes)
+PLAIN.Osseon = withBoneRoads(PLAIN.Osseon);
 export const WORLDS = Object.fromEntries(Object.entries(PLAIN).map(([name, spec]) => [name, withHaul(name, spec)]));
 
 /** The names the level system counts: a level opens when the built planets below it are finished. */
