@@ -2,6 +2,7 @@
 // between lashes), then three white trees in the grove, dodging the Wrangler and cutting it when it sprawls.
 
 import * as L from '../fleshland.js';
+import { questPlay } from './questplay.js';
 
 const FEET = 14;
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -118,5 +119,7 @@ export function* flesheng(h) {
       if (!there && !angry()) yield* h.wait(30);
     } else { h.keys(0, 0, true); yield; }
   }
+  h.keys();
+  yield* questPlay(h, 'Flesheng');
   h.keys();
 }
