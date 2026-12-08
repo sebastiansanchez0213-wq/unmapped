@@ -3,6 +3,7 @@
 // do not hurt the bot (player.untouched). All of it goes through the same commands your own keys send.
 
 import { WORLDS } from '../worlds.js';
+import { DEEP_OWN } from './dpjobs.js';
 import * as Haul from '../haul.js';
 import { swarmAll } from './swarm.js';
 import { puppet as puppetFight } from './empyrean.js';
@@ -727,7 +728,7 @@ export function* extras(h, name) {
     yield* within(60000, CATCH[kind](h));
     h.keys();
   }
-  for (const job of OWN[name] ?? []) {
+  for (const job of [...(OWN[name] ?? []), ...(DEEP_OWN[name] ?? [])]) {
     yield* within(150000, job(h));
     h.keys();
     h.never = h.avoid = null;

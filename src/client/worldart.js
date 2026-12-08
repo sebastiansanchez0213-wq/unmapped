@@ -27,6 +27,7 @@ import { paintWilds } from './wildsart.js';
 import { paintSwarm, standingBots, shadeSwarm, bannerSwarm } from './swarmart.js';
 import { standingEmpyrean, hudBiome } from './empyreanwild.js';
 import { endWash } from './doodletint.js';
+import { standingDoodleDeep } from './doodledeepart.js';
 import { paintDoodlum, shadeDoodlum, bannerDoodlum, inputDoodlum, hudDoodlum } from './doodleart.js';
 
 /** A planet's own ground, then its rocks and animals. */
@@ -47,7 +48,7 @@ export const ART = {
     standing: (g, ws, cx, cy, clock, viewer, keep) => [...standingFolk('Lethe', g, ws, cx, cy, clock, viewer, keep),
       ...standingWild('Lethe', g, ws, cx, cy, clock, viewer, keep), ...standingDread(g, cx, cy, clock, viewer, keep), ...standingCurios('Lethe', g, ws, cx, cy, clock, viewer, keep)],
   },
-  Doodlum: { paint: wild('Doodlum', paintDoodlum), shade: shadeDoodlum, banner: bannerDoodlum, input: inputDoodlum, hud: hudDoodlum },
+  Doodlum: { paint: wild('Doodlum', paintDoodlum), standing: standingDoodleDeep, shade: shadeDoodlum, banner: bannerDoodlum, input: inputDoodlum, hud: hudDoodlum },
   Hollowhall: { paint: paintHollow, over: overHollow, shade: shadeHollow, banner: bannerHollow },
   Circuitra: { paint: wild('Circuitra', paintCircuit), shade: shadeCircuit },
   Null: { paint: paintNull, over: overNull, shade: shadeNull },

@@ -11,7 +11,8 @@
 import { JavaRandom, nextRandom } from './rng.js';
 import { airlockRoom, farSideUp } from './deck.js';
 
-export const MW = 8000, MH = 6000, PC = 4, PW = MW / PC, PH = MH / PC;
+export const MW = 12000, MH = 9000, PC = 4, PW = MW / PC, PH = MH / PC;
+const OW = 8000, OH = 6000; // the first eight pages; the four new ones lie east and south of them (doodlumdeep.js)
 const PAD_Y = 2440;
 export const PAD = { x: 2000, y: PAD_Y, down: MH - PAD_Y };
 export const COL_NAME = ['BLACK', 'RED', 'YELLOW', 'BLUE', 'ORANGE', 'GREEN', 'PURPLE'];
@@ -19,13 +20,15 @@ export const COL = ['rgb(38,34,48)', 'rgb(224,64,60)', 'rgb(244,200,48)', 'rgb(6
 export const TOOL_NAME = ['PENCIL', 'BRUSH', 'SPRAY', 'BUCKET', 'ERASER', 'STAMP'];
 export const BLANK_W = 360, BLANK_H = 220, RIVER_HALF = 46;
 const LOG_MAX = 12000;
-export const PAGE = ['THE NOTEBOOK', 'THE SKETCH HILLS', 'THE WATERCOLOUR MARSH', 'THE INK RIVER', 'THE GALLERY GROUNDS', 'THE SPLATTER PLAINS', 'THE ORIGAMI WOODS', 'THE CRAYON CANYON'];
+export const PAGE = ['THE NOTEBOOK', 'THE SKETCH HILLS', 'THE WATERCOLOUR MARSH', 'THE INK RIVER', 'THE GALLERY GROUNDS', 'THE SPLATTER PLAINS', 'THE ORIGAMI WOODS', 'THE CRAYON CANYON',
+  'THE GRAPH PAPER MAZE', 'THE SMUDGE FLATS', 'THE SCRAPBOOK', 'THE ERASED EDGE'];
 
 /** Mirrors a y for this ship's orientation (its own inverse). */
 export const Y = (ws, y) => (ws.flip ? MH - y : y);
 
 // ---- the lie of the land, in the game's own (unmirrored) places ----
 
+export const OLD = { w: OW, h: OH };
 export const SPOT = {
   muse: [2200, 2360], red: [800, 1800], yellow: [3250, 1850], blue: [2600, 600], gallery: [1500, 520],
   heart: [560, 1760], star: [3500, 1800], blank: [1500, 780],
@@ -36,10 +39,12 @@ export const riverAt = x => {
   const at = Math.trunc(Math.max(0, Math.min(MW / 10, x / 10))) * 10;
   return 1120 + Math.sin(at / 520) * 90 + Math.sin(at / 170 + 1.3) * 26;
 };
-const inRiver0 = (x, y) => Math.abs(y - riverAt(x)) < RIVER_HALF;
+const inRiver0 = (x, y) => x < OW && Math.abs(y - riverAt(x)) < RIVER_HALF;
 export const inRiver = (ws, x, y) => inRiver0(x, Y(ws, y));
 
 export function pageOf(x, y) { // unmirrored
+  if (y >= OH) return x < 6000 ? 10 : 11;
+  if (x >= OW) return y < 3000 ? 8 : 9;
   const r = riverAt(x);
   if (Math.abs(y - r) < RIVER_HALF + 60) return 3;
   if (y < r) return 4;
@@ -65,14 +70,14 @@ export const SCENERY = (() => {
   const r = new JavaRandom(2468);
   const trees = [], blots = [], spires = [], crumples = [];
   for (let k = 0; k < 260; k++) {
-    const x = 150 + r.nextDouble() * (MW - 300), y = 150 + r.nextDouble() * (MH - 300);
+    const x = 150 + r.nextDouble() * (OW - 300), y = 150 + r.nextDouble() * (OH - 300);
     if (inRiver0(x, y + 30) || inRiver0(x, y - 30) || near(x, y, 220) || pageOf(x, y) === 7) continue;
     trees.push([x, y, r.nextInt(1000)]);
   }
   const pencils = [[1200, 2300], [2900, 2600], [3700, 1500], [400, 800], [3400, 500], [5000, 2600], [6900, 1600], [7600, 600], [2200, 5200], [600, 4600]]
     .map(([x, y]) => [x, y, r.nextInt(5)]);
   for (let k = 0; k < 60; k++) {
-    const x = 200 + r.nextDouble() * (MW - 400), y = 200 + r.nextDouble() * (MH - 400);
+    const x = 200 + r.nextDouble() * (OW - 400), y = 200 + r.nextDouble() * (OH - 400);
     if (!inRiver0(x, y) && !near(x, y, 200)) blots.push([x, y, 14 + r.nextInt(26), r.nextInt(1000)]);
   }
   for (let k = 0; k < 70; k++) {
@@ -407,7 +412,8 @@ function checkBlank(state, ws, out) {
   }
 }
 
-const MUSIC = ['doodlum', 'doodlum_hills', 'doodlum_marsh', 'doodlum_ink', 'doodlum_gallery', 'doodlum_splatter', 'doodlum_origami', 'doodlum_canyon'];
+const MUSIC = ['doodlum', 'doodlum_hills', 'doodlum_marsh', 'doodlum_ink', 'doodlum_gallery', 'doodlum_splatter', 'doodlum_origami', 'doodlum_canyon',
+  'doodlum_origami', 'doodlum_ink', 'doodlum_gallery', 'doodlum_canyon'];
 
 export const doodlum = {
   name: 'Doodlum',

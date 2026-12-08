@@ -9,6 +9,7 @@ import { JavaRandom } from '../sim/rng.js';
 import { sfx } from './audio.js';
 import { textWidth } from './pixeltext.js';
 import { apart } from './apart.js';
+import { paintDoodleDeep } from './doodledeepart.js';
 
 const INK = [38, 34, 48], PAPER = [252, 250, 244], HATCH = [170, 164, 176], GREY = [206, 202, 210];
 const S = 3, BAR_Y = H - 34, BAR_W = 400;
@@ -395,6 +396,7 @@ export function paintDoodlum(g, ws, cx, cy, clock) {
   paper(g, ws, cx, cy);
   river(g, ws, cx, cy, clock);
   puzzles(g, ws, cx, cy, clock);
+  paintDoodleDeep(g, ws, cx, cy, clock);
   paintLayer(g, ws, cx, cy);
   const standing = [];
   let named = null;
