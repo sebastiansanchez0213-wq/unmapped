@@ -178,7 +178,7 @@ const ART = {
   },
   strings(g, p, t) {
     stars(p, t, 0);
-    const names = ['Vigil', 'Gambit', 'Osseon', 'Tempus', 'Midden', 'Doodlum', 'Mire'];
+    const names = ['Vigil', 'Gambit', 'Osseon', 'Tempus', 'Derma', 'Doodlum', 'Lethe'];
     const spots = names.map((n, i) => [150 + i * 110, 330 + (i % 2) * 70]);
     strings(p, MX, 130, spots, t);
     hand(p, MX, 110, t);
@@ -211,7 +211,7 @@ const ART = {
   depart(g, p, t, scene) {
     bands(p, [8, 8, 24], [60, 40, 82], 0, 380);
     stars(p, t, 0);
-    ['Vigil', 'Gambit', 'Tempus', 'Doodlum', 'Mire', 'Derma', 'Corona'].forEach((name, i) => { // let go, drifting as they like
+    ['Vigil', 'Gambit', 'Tempus', 'Doodlum', 'Lethe', 'Derma', 'Corona'].forEach((name, i) => { // let go, drifting as they like
       planet(g, name, 100 + i * 112, 60 + Math.abs(i - 3) * 24 + Math.sin(t * 0.02 + i * 2) * 10, 46);
     });
     poly(p, [38, 26, 58], [[0, 392], [150, 306], [300, 366], [470, 296], [640, 372], [820, 300], [960, 346], [960, 400], [0, 400]]);
@@ -260,7 +260,7 @@ const ART = {
   window(g, p, t, scene) {
     bands(p, [6, 8, 22], [44, 34, 78], 0, 420);
     stars(p, t, 0.12);
-    [['Tempus', 200, 150, 90, 0.5], ['Flesheng', 360, 300, 40, 0.8], ['Lethe', 560, 110, 56, 0.35], ['Osseon', 730, 250, 110, 0.2], ['Mire', 480, 230, 26, 0.9]]
+    [['Tempus', 200, 150, 90, 0.5], ['Flesheng', 360, 300, 40, 0.8], ['Lethe', 560, 110, 56, 0.35], ['Osseon', 730, 250, 110, 0.2], ['Derma', 480, 230, 26, 0.9]]
       .forEach(([name, x, y, s, f], i) => planet(g, name, x + Math.sin(t * 0.006 * (1 + f) + i) * 26, y + Math.cos(t * 0.008 + i * 2) * 10, s));
     box(p, [86, 56, 40], 0, 0, W, 40);
     for (const x of [0, 850]) box(p, [86, 56, 40], x, 0, 110, 420);
@@ -288,7 +288,7 @@ const ART = {
       const x = Math.round((noise(i) * (W + 300) + t * (1 + i % 3)) % (W + 300)) - 150, y = 372 + (i % 4) * 34;
       box(p, [255, 244, 224, 190], x, y, 150, 14); box(p, [255, 244, 224, 190], x + 28, y - 12, 80, 12);
     }
-    ['Vigil', 'Gambit', 'Tempus', 'Mire', 'Derma'].forEach((name, i) => planet(g, name, 110 + i * 185, 74 + Math.abs(i - 2) * 26, 38 - Math.abs(i - 2) * 4));
+    ['Vigil', 'Gambit', 'Tempus', 'Lethe', 'Derma'].forEach((name, i) => planet(g, name, 110 + i * 185, 74 + Math.abs(i - 2) * 26, 38 - Math.abs(i - 2) * 4));
     const y = 262 + Math.sin(t * 0.04) * 8 - Math.min(40, t * 0.1), flap = Math.sin(t * 0.09);
     you(g, scene, MX, y, 170, 'up'); // seen from behind, going away from the one watching
     drawWings(g, MX, y - 6, 3.4, flap);
@@ -299,7 +299,7 @@ const ART = {
   kindle(g, p, t, scene) {
     bands(p, [10, 6, 18], [60, 20, 24], 0, 420);
     stars(p, t, 0);
-    const names = ['Vigil', 'Gambit', 'Derma', 'Midden', 'Tempus', 'Doodlum', 'Mire'];
+    const names = ['Vigil', 'Gambit', 'Derma', 'Lethe', 'Tempus', 'Doodlum', 'Osseon'];
     const spots = names.map((n, i) => [150 + i * 110, 62 + Math.abs(i - 3) * 30]);
     strings(p, MX, 384, spots, t);
     box(p, [30, 14, 16], 0, 412, W, H - 412);
@@ -326,7 +326,7 @@ const ART = {
   },
   blaze(g, p, t, scene) {
     bands(p, [34, 6, 12], [150, 48, 18], 0, 430);
-    const three = [['Midden', 190, 150], ['Gambit', MX, 96], ['Derma', 770, 150]];
+    const three = [['Lethe', 190, 150], ['Gambit', MX, 96], ['Derma', 770, 150]];
     three.forEach(([name, x, y], i) => {
       for (let n = -1; n <= 1; n++) {
         const end = [x + n * 40, y + 40];
@@ -560,7 +560,7 @@ const ART = {
 const CREDITS = [
   ['UNMAPPED', 4], [''], ['THE PILOT', 1], ['YOU', 3], [''], ['YOUR TUTOR', 1], ['PIP, A LUSK', 2], [''], ['ON THE OTHER END OF THE STRINGS', 1], ['THE PUPPET MASTER', 2], [''],
   ['THE HELPERS', 1], ['MIRTH AND WOE', 2], [''], ['THE WORLDS', 1],
-  ...['PRIMER', 'VIGIL', 'DOODLUM', 'HOLLOWHALL', 'FLESHENG', 'CORONA', 'TESSERON', 'GAMBIT', 'CIRCUITRA', 'OSSEON', 'TEMPUS', 'NULL', 'MIRE', 'MIDDEN', 'DERMA', 'MURMUR', 'LETHE', 'EMPYREAN'].map(n => [n, 2]),
+  ...['PRIMER', 'VIGIL', 'DOODLUM', 'HOLLOWHALL', 'FLESHENG', 'CORONA', 'GAMBIT', 'CIRCUITRA', 'OSSEON', 'TEMPUS', 'NULL', 'DERMA', 'LETHE', 'EMPYREAN'].map(n => [n, 2]),
   [''], ['MADE IN GREENFOOT, THEN CARRIED INTO YOUR BROWSER', 1], [''], ['THANK YOU FOR PLAYING', 3],
 ];
 

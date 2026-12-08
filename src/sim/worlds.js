@@ -1,16 +1,12 @@
 // The planets you can walk on, besides Primer (which has its own lessons in primer.js).
 
-import { mire } from './mire.js';
 import { withCurios } from './curios.js';
-import { midden } from './midden.js';
 import { derma } from './derma.js';
 import { lethe } from './lethe.js';
-import { murmur } from './murmur.js';
 import { doodlum } from './doodlum.js';
 import { hollowhall } from './hollowhall.js';
 import { circuitra } from './circuitra.js';
 import { nullWorld } from './null.js';
-import { tesseron } from './tesseron.js';
 import { gambit } from './gambit.js';
 import { corona } from './corona.js';
 import { vigil } from './vigil.js';
@@ -25,9 +21,10 @@ import { swarm } from './swarm.js';
 import { withHaul } from './haul.js';
 
 // Every planet below gets its survey stations (haul.js) from the line after the list: nothing to do for a new planet.
-const PLAIN = { Mire: withCurios('Mire', mire), Midden: withCurios('Midden', withFolk('Midden', midden)), Derma: withCurios('Derma', withFolk('Derma', derma)),
-Lethe: withCurios('Lethe', withFolk('Lethe', lethe)), Murmur: murmur, Doodlum: withWilds('Doodlum', doodlum), Hollowhall: hollowhall, Circuitra: withWilds('Circuitra', circuitra), Null: withTame('Null', nullWorld), Tesseron: tesseron, Gambit: withWilds('Gambit', gambit), Corona: withTame('Corona', corona), Vigil: vigil, Flesheng: flesheng, Empyrean: empyrean, Tempus: withTame('Tempus', tempus), Osseon: withTame('Osseon', osseon), Swarm: swarm };
+const PLAIN = { Derma: withCurios('Derma', withFolk('Derma', derma)),
+Lethe: withCurios('Lethe', withFolk('Lethe', lethe)), Doodlum: withWilds('Doodlum', doodlum), Hollowhall: hollowhall, Circuitra: withWilds('Circuitra', circuitra), Null: withTame('Null', nullWorld), Gambit: withWilds('Gambit', gambit), Corona: withTame('Corona', corona), Vigil: vigil, Flesheng: flesheng, Empyrean: empyrean, Tempus: withTame('Tempus', tempus), Osseon: withTame('Osseon', osseon), Swarm: swarm };
 export const WORLDS = Object.fromEntries(Object.entries(PLAIN).map(([name, spec]) => [name, withHaul(name, spec)]));
 
 /** The names the level system counts: a level opens when the built planets below it are finished. */
 export const BUILT = new Set(['Primer', ...Object.keys(WORLDS)]);
+

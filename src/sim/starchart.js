@@ -4,10 +4,10 @@
 import { JavaRandom, javaHash } from './rng.js';
 import { BUILT } from './worlds.js';
 
-export const PLANETS = ['Primer', 'Vigil', 'Doodlum', 'Hollowhall', 'Flesheng', 'Corona', 'Tesseron', 'Gambit', 'Circuitra', 'Osseon', 'Tempus', 'Null',
-  'Mire', 'Midden', 'Derma', 'Lethe', 'Murmur', 'Swarm', 'Empyrean'];
-const LEVELS = [0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 5,
-  2, 3, 4, 4, 4, 3, 6];
+export const PLANETS = ['Primer', 'Vigil', 'Doodlum', 'Hollowhall', 'Flesheng', 'Corona', 'Gambit', 'Circuitra', 'Osseon', 'Tempus', 'Null',
+  'Derma', 'Lethe', 'Swarm', 'Empyrean'];
+const LEVELS = [0, 1, 1, 2, 2, 3, 4, 4, 5, 5, 5,
+  4, 4, 3, 6];
 export const FINAL = 6;
 const WORD = ['TUTORIAL', 'EASY', 'GENTLE', 'MEDIUM', 'HARD', 'VERY HARD', 'FINAL'];
 

@@ -1,4 +1,4 @@
-// CURIOS (web only): odd things standing about on Mire, Midden, Derma and Lethe that do something when you press E.
+// CURIOS (web only): odd things standing about on Derma and Lethe that do something when you press E.
 // Five sorts, each planet dressing them its own way:
 //   launch  flings you far off the way you are facing
 //   door    puts you out of another one of them, a long way away
@@ -11,17 +11,14 @@ import { spot, hash } from './smallplanet.js';
 import { inVillage, PLACES } from './villages.js';
 import { shipKeep } from './shipzone.js';
 import { bearing } from './folk.js';
-import { LANTERN, ENGINE } from './mire.js';
 import { ODD } from './derma.js';
 
 export const SORTS = ['launch', 'door', 'gift', 'guide', 'show'];
 export const CURIOS = {
-  Mire: { launch: 'A GAS VENT', door: 'A HOLLOW STUMP', gift: 'A SUNKEN CHEST', guide: 'A WISP POST', show: 'A DROWNED BELL' },
-  Midden: { launch: 'A SPRING MATTRESS', door: 'A FRIDGE DOOR', gift: 'A VENDING MACHINE', guide: 'A BENT PERISCOPE', show: 'A JUKEBOX' },
   Derma: { launch: 'A SNEEZING PORE', door: 'A SWALLOWING MOUTH', gift: 'A FAT BLISTER', guide: 'A POINTING FINGER', show: 'A YAWNING LUMP' },
   Lethe: { launch: 'A LONG SWING', door: 'A STANDING DOOR', gift: 'A WISHING WELL', guide: 'A WEATHERVANE', show: 'A MUSIC BOX' },
 };
-const SEED = { Mire: 8100, Midden: 8200, Derma: 8300, Lethe: 8400 };
+const SEED = { Derma: 8300, Lethe: 8400 };
 const CELL = 2100, MW = 24000, MH = 18000;
 export const FLIGHT = 42, REACH = 90, SHOW = 400;
 const AGAIN = 50 * 180; // a gift comes back after three minutes
@@ -81,10 +78,6 @@ function reach(name, spec, state, ws, player) {
 
 /** The unfinished things of this planet, for the guides. */
 function wanted(name, ws) {
-  if (name === 'Mire') {
-    return [...LANTERN.filter((l, i) => !ws.lantern[i]).map(l => [l, 'A SUNKEN LANTERN']),
-      ...(ws.stones < 5 && !ws.fed ? ws.shards.map(s => [s, 'A GLOWSTONE']) : []), ...(ws.fed ? [] : [[ENGINE, 'THE LANTERN ENGINE']])];
-  }
   if (name === 'Derma' && ws.odd.some(o => !o)) return ODD.filter((o, i) => !ws.odd[i]).map(o => [o, 'AN ODDITY']);
   const sights = PLACES[name].sights.filter((s, i) => !ws.folk?.seen[i]).map(s => [s, 'A WONDER YOU HAVE NOT SEEN']);
   return sights.length ? sights : PLACES[name].villages.map(v => [v, 'A VILLAGE']);

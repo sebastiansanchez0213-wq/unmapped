@@ -5,7 +5,6 @@
 import { frame } from './gameart.js';
 import { sprite } from './planetdraw.js';
 import { LANDS } from './empyreanwild.js';
-import { PAL as MIRE_PAL, REED_ART, TUSSOCK_ART, TREE_A, TREE_B, PAD_ART } from './mireart.js';
 import { PAL as LETHE_PAL, ART as LETHE_ART } from './letheart.js';
 import { lashImage } from './vigilart.js';
 import { rgb } from './g.js';
@@ -71,7 +70,6 @@ const FIRST_TREE = ['...aaaaaa...', '..accccbba..', '.accbbbbbba.', 'accbbbdbbbb
 const own = (pal, a, b, c, big) => () => [a, b, c].flatMap(art => [letters(art, pal, 4), letters(art, pal, 5)]).concat(letters(big, pal, 7, true));
 
 const BUILD = {
-  Midden: own(JUNK, CAN_SPROUT, WIRE_WEED, TIP_CAPS, BAG_TREE),
   Derma: own(FLESH, HAIR_TUFT, CURLS, TAG_BUD, HAIR_TREE),
   Null: own(HUSH, STATIC, QUIET_BUD, STATIC, BLANK_TREE),
   Primer: own(FIRST, FERN, BERRIES, DAISY, FIRST_TREE),
@@ -89,15 +87,8 @@ const BUILD = {
   ],
   Osseon: () => ['osseon/sample_fen_coral', 'osseon/sample_soul_cap', 'items/sample_stalkcoil'].map(path => plant(() => frame(path, 1), 40)),
   Vigil: () => [-10, 0, 10].map(sway => plant(() => lashImage(0, sway, false), 96)),
-  Mire: () => [
-    letters(REED_ART, MIRE_PAL, 5), letters(TUSSOCK_ART, MIRE_PAL, 6), letters(PAD_ART, MIRE_PAL, 5), letters(REED_ART, MIRE_PAL, 4),
-    letters(TREE_A, MIRE_PAL, 8, true), letters(TREE_B, MIRE_PAL, 8, true),
-  ],
-  Murmur: () => [letters(['.aaa.', 'a...a', 'a.a.a', '..a..', '..a..'], [rgb(206, 214, 228)], 5), letters(['a...a', '.a.a.', '..a..', '..a..'], [rgb(150, 160, 178)], 5),
-    letters(['.aaaaa.', 'a.....a', 'a.aaa.a', '..a.a..', '...a...', '...a...', '...a...', '..aaa..'], [rgb(180, 206, 226)], 8, true)],
   Lethe: () => [letters(LETHE_ART[23], LETHE_PAL, 5), letters(LETHE_ART[23], LETHE_PAL, 4), letters(LETHE_ART[9], LETHE_PAL, 8, true)],
   Hollowhall: () => [letters(CANDLES, MOOR, 4), letters(DEAD_TREE, MOOR, 8, true)],
-  Tesseron: () => [letters(TUBES, FOLD, 4), letters(BULBS, FOLD, 4), letters(SPIRAL, FOLD, 7, true)],
   Empyrean: () => Object.values(LANDS).slice(0, 4).flatMap(land => land.grows.map(([art, colours, px]) => letters(art, colours, px - 2, art.length > 8))),
 };
 

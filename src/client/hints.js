@@ -14,19 +14,6 @@ const RULES = {
     [['SPARKBOT'], "The sparkbot goes up and down the middle of the yard. Wait until it's at the far top or bottom, then sprint straight across."],
     [['TELEPORT'], "The ring is just past the gate. Stand in the middle of it and press E."],
   ],
-  Tesseron: [
-    [['WILDLIFE', 'CREATURE', 'ANIMAL'], "Things live here in W as well. Sheetbacks graze the blooms in herds. Fold stalkers sneak up on them from further along W: a pink dashed outline means one is close by in W. Crabs clean up after, drifters bring blooms back. Stand close in a creature's slice and press E to see what it is doing."],
-    [['TESSERA', 'SHRINE', 'TESSERACT', 'CELL'], "The altar in the middle of the Sliced Temple gives you the Hollow Tesseract. Set it on the Shrine of Folding, far to the south-east. Eight cubes turn on its pillars, swinging through W. Wake them in order: slide to the gold mark on the W-scale, stand by that cube and press E. The cubes move, so slide to catch them."],
-    [['SLIDE'], "Hold X to slide up the W-scale (the rainbow bar at the bottom), Z to slide down. Hold SHIFT too to slide faster."],
-    [['PHASE'], "EAST wing. The doorway wall only exists from W 0 to 60: slide above 60 and walk in. The inner wall only exists from W 55 to 100: stand between them, slide below 55, walk on. The shard sits at W 30."],
-    [['TWO PLATES'], "WEST wing. Two cubes wait east of its door, at W 50. The top plate only exists at W 10-25, the bottom one at W 70-85. Carry a cube onto each plate, slide into its range, and drop it (E). Both at once open the door. The shard is at W 60."],
-    [['PLATE'], "NORTH wing. The cube by the door is at W 75 (slide up to see it). Carry it onto the plate west of the door, slide to W 30-45 so the plate appears under you, and drop it there. The shard is at W 40."],
-    [['MAZE'], "SOUTH wing. Gate 1: pass above W 40. Gate 2: below W 50. Gate 3: between W 20 and 60. Gate 4: above W 88. The pink dots under the scale are the wisps' W: keep your W away from theirs. The shard is at W 95."],
-    [['GLIMMER'], "Glimmerwings drift out in the wide country east and south of the hypercube. You only ever see a slice of one: when its wings blink in and out, slide W until its round body is in your slice too, then walk up and press E."],
-    [['FOLD', 'FRUIT'], "The hyperhouses are small buildings scattered far and wide. Their doorway has a door that's only there near one W: slide past it. Inside, a chest holds a W-fruit. The Great Fold lies across a plain south of the middle, spread all along W: at any W you see a few of its bodies. Walk up to one and press E."],
-    [['TEMPLE', 'ALTAR'], "The Sliced Temple is in the very middle of the map. Its four doors each open in a different band of W (north 10-20, east 35-45, south 60-70, west 85-95). The ring in the middle opens with the Great Fold's key; the gate is on its east side."],
-    [['SHARD', 'HYPERCUBE'], "Each wing (east, north, west, south) hides one shard at its own W. Near one, a gold dot shows on the scale: slide to it. Carry shards to the hypercube in the middle and press E."],
-  ],
   Null: [
     [['CORE', 'DRIVE', 'ESCAPE'], "Find the five beacon-lit cores in the dunes and carry them back to the rocket. When sand flickers, step away fast: it's about to go. Keep away from the black wandering nulls."],
     [['ECHO'], "Echoes are little flickering lights by the ruins, the half-deleted walls out in the dunes. Walk up and press E."],
@@ -106,21 +93,11 @@ const RULES = {
     [['FLOATER'], "Feed a floater three levledges to bond with it, then you can ride it."],
     [['SHRINE'], "Storm shrines stand on the high ground. Walk into one and rest there."],
   ],
-  Mire: [
-    [['LANTERN'], "There are four sunken lanterns; the engine needs three. Mud sinks you if you stand still, water only slows you."],
-    [[''], "Rest on moss islands and tussocks; the reeds and lily pads mark the wet ground."],
-  ],
-  Midden: [[[''], "Fans clean the air round them: go fan to fan. The rocket's air is clean too."]],
   Derma: [[['FOUR THINGS'], "Each one has a soft spot: read the line at the top while it hunts you, and strike with E."], [['ODDIT'], "Look for oddities marked by a pale ring."], [[''], "The pressure valve is in the central skin fields, near the rocket."]],
   Lethe: [
     [['MEMORIES'], "Walk away from a place and it comes back as somewhere else. Pale scraps lie on some of the new ground: walk onto them."],
     [['NAMES'], "Once the candles are lit, a glowing bone appears somewhere around the shrine. Look away and it moves."],
     [[''], "Find the candles around the shrine. Only what stands in their light stays where it is."],
-  ],
-  Murmur: [
-    [['TONGUES'], 'Stand still and listen: each tongue hums now and then. Follow the mark at the edge of the dark.'],
-    [['BELL'], 'The bell is south east. Strike a chime (E) and walk away: what hears it will go there instead.'],
-    [[''], 'SPACE claps. Clap, look, then move somewhere else before they arrive.'],
   ],
   Empyrean: [
     [['AMENDS'], "Hold E beside an ash-dark marker to amend its record. It turns gold and yields a feather."],

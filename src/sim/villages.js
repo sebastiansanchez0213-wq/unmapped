@@ -1,15 +1,9 @@
-// Where the new places of Midden, Derma and Lethe are (web only): two villages each, six sights, seven errand finds and
+// Where the new places of Derma and Lethe are (web only): two villages each, six sights, seven errand finds and
 // a child who has wandered off. Only numbers, so that the worlds themselves can keep these spots clear and safe.
 
 const at = list => list.map(([x, y]) => ({ x, y }));
 
 export const PLACES = {
-  Midden: {
-    villages: at([[13800, 9300], [5200, 13600]]),
-    sights: at([[6200, 9000], [18800, 9200], [13600, 6600], [9000, 5000], [19000, 14800], [10800, 12900]]),
-    parts: at([[5600, 5400], [21200, 11200], [3000, 10200], [16400, 4200], [13200, 15800], [8200, 16200], [19000, 13400]]),
-    child: { x: 18800, y: 5200 },
-  },
   Derma: {
     villages: at([[10300, 11500], [18800, 15600]]), // (the first is well clear of where the landed ship can lie across the pad)
     sights: at([[5600, 9600], [16600, 10400], [12600, 4000], [3600, 15400], [21600, 4200], [13600, 13000]]),

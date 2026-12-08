@@ -15,14 +15,11 @@ import { PLACES } from '../villages.js';
 import { ODD } from '../derma.js';
 import * as Beasts from '../dermabeasts.js';
 import { scrapOn, middle, stretch } from '../lethe.js';
-import { ECHOES } from '../murmur.js';
 import * as King from '../shokking.js';
 import * as Flesh from '../fleshland.js';
 import { PLACE, at as circuitAt } from '../circuitra.js';
 import { geo as nullGeo, ROOM_X, ROOM_Y, ROOM_W, ROOM_H } from '../null.js';
 import * as City from '../nullcity.js';
-import * as T from '../tesseron.js';
-import { geo as tessGeo } from '../tesseron.js';
 import * as G from '../gambit.js';
 import { SWITCHES, RUINS, clocks } from '../tempus.js';
 import * as Y from '../ysmere.js';
@@ -313,7 +310,7 @@ function* tame(h, name) {
   }
 }
 
-// ---- the people of Midden, Derma and Lethe ----
+// ---- the people of Derma and Lethe ----
 
 function* folk(h, name) {
   const ws = h.ws, f = folkOf(name, ws), F = FOLK[name], P = PLACES[name];
@@ -378,7 +375,7 @@ function* skin(h) {
   }
 }
 
-// ---- Lethe, Murmur ----
+// ---- Lethe ----
 
 function* memories(h) {
   const ws = h.ws, skip = new Set();
@@ -399,14 +396,6 @@ function* memories(h) {
     const had = ws.memory.filter(Boolean).length;
     yield* h.far(best, 30, () => ws.memory.filter(Boolean).length > had);
     if (ws.memory.filter(Boolean).length === had) skip.add(best.key);
-  }
-}
-function* voices(h) {
-  const heard = () => Number(/\((\d+)\/5\)/.exec(WORLDS.Murmur.objectives(h.ws).map(r => r[0]).join(' '))?.[1] ?? 5);
-  for (const e of ECHOES) {
-    const had = heard();
-    if (had >= 5) break;
-    yield* tap(h, e, () => heard() > had, 50, 6);
   }
 }
 
@@ -485,40 +474,7 @@ function* nothing(h) {
   if (!ws.saved) yield* holdAt(h, xy(geo.spire, 90), () => ws.saved, 50, 2200);
 }
 
-// ---- Tesseron: the Tessera ----
 
-function* tessera(h) {
-  const ws = h.ws, G = tessGeo(ws.flip);
-  const [sx, sy] = G.shrine;
-  function* slide(to) {
-    for (let t = 0; t < 600 && Math.abs((h.me.w ?? 50) - to) > 1; t++) {
-      h.keys(0, 0, false, true);
-      h.send({ type: 'wslide', v: Math.sign(to - h.me.w) });
-      yield;
-    }
-    h.send({ type: 'wslide', v: 0 });
-  }
-  if (ws.tesseraFree) return;
-  ws.hasTess = true; // handed to it, in place of the Great Fold's errand
-  if (!ws.tessera) {
-    yield* slide(50);
-    yield* h.far({ x: sx, y: sy + 60 }, 40);
-    yield* h.use();
-  }
-  for (let k = ws.tessera?.next ?? 0; k < T.CELLS && !ws.tesseraFree; k++) {
-    const [cx, cy] = T.cellAt(G, k);
-    for (let t = 0; t < 6000 && ws.tessera.next === k; t++) {
-      const gap = T.cellW(k, h.state.tick) - (h.me.w ?? 50), d = Math.hypot(cx - h.me.x, cy - h.me.y);
-      h.send({ type: 'wslide', v: Math.abs(gap) > 3 ? Math.sign(gap) : 0 });
-      if (d > 50) creep(h, { x: cx, y: cy });
-      else h.keys(0, 0, false, Math.abs(gap) > 8);
-      if (d < 60 && Math.abs(gap) < 4 && t % 4 === 0) h.send({ type: 'use', past: true });
-      yield;
-    }
-  }
-  h.send({ type: 'wslide', v: 0 });
-  yield* h.wait(40);
-}
 // ---- Gambit's story ----
 
 function* chessWalk(h, to, r = 50) {
@@ -750,14 +706,11 @@ export function* spark(h) {
 // ---- each planet ----
 
 const OWN = {
-  Midden: [h => folk(h, 'Midden')],
   Derma: [oddities, skin, h => folk(h, 'Derma')],
   Lethe: [memories, h => folk(h, 'Lethe')],
-  Murmur: [voices],
   Circuitra: [vault],
   Flesheng: [shokking],
   Null: [h => tame(h, 'Null'), lanterns, nothing],
-  Tesseron: [tessera],
   Gambit: [chess],
   Corona: [strider, h => tame(h, 'Corona')],
   Tempus: [ysmere],

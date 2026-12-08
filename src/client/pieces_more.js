@@ -379,12 +379,4 @@ export const MORE = {
       sec('a2', 'Dm7 G Cmaj7 A Dm7 G Em7 A', CITY_A, { v: { lead: 'oboe' }, pad: 'stab', stab: [0, 10], bass: 'walk', drums: 'late', vol: 1.04 }),
     ],
   },
-  tesseron: {
-    title: 'Four Dimensions of Quiet', bpm: 96, steps: 20, hall: 0.45, loud: 0.12, voices: { lead: 'dx', pad: 'glassharm', bass: 'upright', arp: 'marimba', counter: 'cello' },
-    drums: { fold: { conga: 'x.....x...x.........', cowbell: '..o.o...o.o...o.o.o.' } }, mix: { pad: 0.4 },
-    sections: [
-      sec('a', 'Cmaj7 D Em7 F#m7b5 G A7 D C', FOUR_A, { pad: 'whole', bass: 'sync', arp: 'broken:4:0', drums: 'fold' }),
-      sec('a2', 'Cmaj7 D Em7 F#m7b5 G A7 D C', FOUR_A, { v: { lead: 'glassharm' }, pad: 'whole', bass: 'sync', arp: 'up:2:0', drums: 'fold', vol: 1.05 }),
-    ],
-  },
 };

@@ -1,5 +1,5 @@
 // THE CREATURES (web only): big creatures you can win over, each with one thing it can do, and each won in its own
-// way (sim state.pals.wild). With them you open the DEPTHS, places under nine worlds, each with jobs to do (hold E)
+// way (sim state.pals.wild). With them you open the DEPTHS, places under the worlds, each with jobs to do (hold E)
 // and something to find. A player down there has player.deep = { id, back } and x, y of that place; the planet above
 // does not touch them. State: state.pals. No drawing, no input.
 
@@ -14,9 +14,9 @@ export const PALS = {
   glow: pal('VESPER', 'Vigil', 'GLOW', 'STAY NEAR. DO NOT RUN', [700, -600]),
   float: pal('VEYL FLOATER', 'Vigil', 'FLOAT', 'BRING 3 LEVLEDGE (HOLD E)', [-700, -500]),
   dig: pal('IVORY WORM', 'Tempus', 'DIG', 'GO NEAR, THEN GET CLEAR OF ITS STRIKE 3 TIMES', [800, 500]),
-  smash: pal('BELLBACK', 'Mire', 'SMASH', 'E: HEAR ITS TUNE, THEN RING IT BACK', [-800, 600]),
+  smash: pal('BELLBACK', 'Derma', 'SMASH', 'E: HEAR ITS TUNE, THEN RING IT BACK', [-800, 600]),
   reveal: pal('LAMPLOOKER', 'Lethe', 'REVEAL', 'MOVE ONLY WHILE ITS EYES ARE SHUT', [900, -500]),
-  pull: pal('HOOKNECK', 'Midden', 'PULL', 'E: TAKE ITS HOOK, AND WIN THE TUG OF WAR', [700, 520]),
+  pull: pal('HOOKNECK', 'Lethe', 'PULL', 'E: TAKE ITS HOOK, AND WIN THE TUG OF WAR', [700, 520]),
   climb: pal('LUSK', 'Tempus', 'CLIMB', 'DO AS IT DOES: STAND, WALK, RUN (SHIFT)', [-800, 500]),
   gnaw: pal('MEATMITE', 'Flesheng', 'GNAW', 'E: THEN DROP TREATS ALL THE WAY TO YOUR SHIP', [900, -600]),
   unlock: pal('CURSOR MOUSE', 'Circuitra', 'UNLOCK', 'CLICK IT 5 TIMES AS IT DARTS', [-700, -500]),
@@ -30,8 +30,6 @@ export const DOES = {
 };
 const depth = (planet, name, needs, off, find) => ({ planet, name, needs, off, find });
 export const DEPTHS = {
-  burrows: depth('Midden', 'THE BURROWS', ['dig', 'stride'], [-700, 420], 'A tin crown, buried by somebody who meant to come back for it.'),
-  sinks: depth('Mire', 'THE SINKWATER', ['swim'], [820, 380], 'A ferry bell that still rings under water.'),
   tears: depth('Vigil', 'UNDER THE EYE', ['float'], [-900, -500], 'One drop, as big as your fist, that never dries.'),
   vessels: depth('Derma', 'BENEATH THE SKIN', ['stride'], [-760, 480], 'A little drum that beats when you hold it.'),
   crypts: depth('Hollowhall', 'THE UNLIT CRYPT', ['glow', 'reveal'], [-800, 500], 'A candle that was never lit, with a wish still in it.'),

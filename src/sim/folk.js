@@ -1,4 +1,4 @@
-// THE FOLK of Midden, Derma and Lethe (web only): a people on each world who talk, trade and need things, their two
+// THE FOLK of Derma and Lethe (web only): a people on each world who talk, trade and need things, their two
 // villages, wildlife, things lying about to pick up, crack open or break, and six sights to use. None of it is needed
 // to leave a world. No drawing, no input. Scattered things follow from fixed numbers; only what has changed is kept, in
 // ws.folk, which is made when first needed (so older saves get it too).
@@ -18,32 +18,6 @@ const life = (name, shape, colour, move, pettable = false) => ({ name, shape, co
 const sight = (name, text, does = null) => ({ name, text, does });
 
 export const FOLK = {
-  Midden: {
-    people: 'SIFTER', coin: 'CAPS', part: 'COG WHEEL', villages: ['LIDTOWN', 'KETTLE ROW'], light: 'LANTERN CAN',
-    greet: 'Somebody lives in all this. A signpost by the ship points the way to LIDTOWN.',
-    wares: [{ id: 'mask', name: 'FILTER MASK', price: 20, about: 'The stink creeps up half as fast.' }, { id: 'boots', name: 'TIN STILTS', price: 25, about: 'You walk faster out here.' }],
-    names: [['TINKER BRISKET', 'MOTHER RIVET', 'OLD SPOKE', 'PELLET THE TRADER'], ['AUNTIE LADLE', 'GRUB', 'THE LAMPWARDEN', 'SOOT']],
-    talk: [
-      ['We do not call it rubbish. We call it not yet used.', 'The mountains move when the big pile settles. Learn the passes.', 'My grandmother lived in a washing machine. Round door. Very smart.'],
-      ['Never sit still on the wet stuff.', 'The fans were ours once. We forgot which way the handles go.', 'If the fog smells sweet, walk the other way.'],
-      ['I have counted every spoon on this heap. Then it rained spoons.', 'Gulls here are mostly can. Do not feed them a can.', 'South west of here is Kettle Row. They think they are better than us.'],
-      ['Lidtown people! All lids, no pots.', 'We keep the lamps. Somebody has to.', 'The crabs will love you if you are gentle.'],
-    ],
-    riddle: { ask: 'SOOT: What gets bigger the more you take from it?', options: ['A HOLE', 'A HEAP'], right: 0 },
-    errand: 'My press is dead for want of cog wheels. Five of them. They are scattered all over the heap.',
-    child: { name: 'NIB', plea: 'My Nib went off after a shiny thing, far to the north east. Please, bring Nib home.', found: 'NIB: I found a really good spoon! ...Are we going home?' },
-    lights: 'Our three lantern cans have gone out. Light them for us, would you?',
-    beasts: [life('CAN GULL', 'fly', [196, 200, 190], 'fly'), life('TRASH CRAB', 'scuttle', [190, 120, 60], 'crawl', true), life('TIN HOPPER', 'hop', [150, 170, 110], 'flee'), life('SLUDGE SLUG', 'snail', [120, 160, 70], 'crawl', true)],
-    caches: 'A SEALED PAINT TIN', heap: 'A JUNK HEAP',
-    sights: [
-      sight('THE GREAT HEAD', 'A statue\'s head the size of a house, lying on one ear. It looks pleased to have a rest.'),
-      sight('THE UPSIDE-DOWN BUS', 'Every seat is still bolted in, above you. Something rattles down from one.', 'coins'),
-      sight('MOUNT ONE SHOE', 'Thousands of shoes, and not a single pair among them.'),
-      sight('THE KEYLESS PIANO', 'Nine keys still work. You play all nine. A gull applauds, or coughs.', 'tune'),
-      sight('THE LAST HORSE', 'A carousel horse, bright paint under the grime. You climb on, and for a moment the heap goes round.', 'spin'),
-      sight('SHRINE OF REMOTES', 'Hundreds of remote controls, stacked with great care. You press one. Far off, something beeps.', 'tune'),
-    ],
-  },
   Derma: {
     people: 'PORELING', coin: 'SALT', part: 'HAIR SEED', villages: ['FOLLICLE', 'THE HEEL'], light: 'OIL LAMP',
     greet: 'Little domes, and smoke: somebody lives on the skin. A signpost by the ship points to FOLLICLE.',
@@ -113,14 +87,12 @@ export const helped = f => (f.errand === 2 ? 1 : 0) + (f.kid.s === 2 ? 1 : 0) + 
 // ---- the villages ----
 
 const HOUSES = [[-300, -150], [-40, -250], [250, -170], [-310, 150], [300, 140]];
-// Midden's Sifters are aliens that live in great hive-pods, so there are more of them, and they are wide
-const POD_HOUSES = [[-300, -150], [-40, -260], [250, -170], [-310, 150], [300, 140], [-440, -10], [440, -20], [-190, -350], [150, -380], [-150, 320], [130, 310], [370, 290], [-420, 300], [0, 60]];
-export const houseHalf = name => (name === 'Midden' ? 105 : 70);
-export const houses = name => PLACES[name].villages.flatMap((v, n) => (name === 'Midden' ? POD_HOUSES : HOUSES).map(([dx, dy], k) => ({ x: v.x + dx, y: v.y + dy, village: n, k })));
+export const houseHalf = () => 70;
+export const houses = name => PLACES[name].villages.flatMap((v, n) => HOUSES.map(([dx, dy], k) => ({ x: v.x + dx, y: v.y + dy, village: n, k })));
 export const lamps = name => [[-180, 40], [20, -120], [190, 30]].map(([dx, dy]) => ({ x: PLACES[name].villages[1].x + dx, y: PLACES[name].villages[1].y + dy }));
 /** The signpost by the ship. */
 export const signpost = name => {
-  const pad = { Midden: [12330, 9560], Derma: [12330, 8960], Lethe: [12330, 9560] }[name];
+  const pad = { Derma: [12330, 8960], Lethe: [12330, 9560] }[name];
   return { x: pad[0], y: pad[1] };
 };
 
@@ -143,9 +115,9 @@ export function residents(name, tick) {
 // ---- what lies about ----
 
 const SCATTER = { coins: [900, 21, 0.4], cache: [2600, 31, 0.45], heap: [1500, 41, 0.4] };
-const SEED = { Midden: 1100, Derma: 1200, Lethe: 1300 };
+const SEED = { Derma: 1200, Lethe: 1300 };
 const jobSpots = {
-  Midden: [[12000, 9600], [12000, 3800]], Derma: [[12000, 9000], [12000, 15800], [7200, 6200]], Lethe: [[12000, 9600], [12000, 6400]],
+  Derma: [[12000, 9000], [12000, 15800], [7200, 6200]], Lethe: [[12000, 9600], [12000, 6400]],
 };
 
 /** The loose things in a box: { key, what: 'coins' | 'cache' | 'heap', x, y, h }. `open` says where nothing can lie. */
@@ -360,7 +332,7 @@ function choose(name, ws, player, k) {
 export const owns = (ws, id) => !!ws.folk?.owned[id];
 
 // each people's village has its own tune
-const VILLAGE_SONG = { Midden: 'ambient_ionosphere', Derma: 'flesheng_village', Lethe: 'rogue_planet' };
+const VILLAGE_SONG = { Derma: 'flesheng_village', Lethe: 'rogue_planet' };
 
 export function withFolk(name, spec) {
   const F = FOLK[name];

@@ -1,4 +1,4 @@
-﻿// THE SCORE (web only): every place's music, written here from nothing. Each world has a voice of its own (its scale,
+// THE SCORE (web only): every place's music, written here from nothing. Each world has a voice of its own (its scale,
 // metre, instruments and percussion), and each place in a world its own tune in that voice. The same name always makes
 // the same piece. Pure arithmetic: no sound is played here (composer-worker.js runs it, audio.js plays it).
 
@@ -297,7 +297,7 @@ const NAMED = {
   pause_boss: ['tempus', 'Stop the Clock'], corridor_veil: ['corridor', 'The Bell After Home Time'], empyrean_dawn: ['empyrean', 'Above the Last Cloud'],
   ambient_ionosphere: ['midden', 'Rubbish Village Lamps'], mysteric_milkyway: ['space', 'A River of Far Lights'], mellow_atmosphere: ['derma', 'Warm and Breathing'],
   atmospheric_piano: ['title', 'Before the Strings'], horizon: ['empyrean', 'Onward'], rogue_planet: ['lethe', 'The Village That Forgets'],
-  midden_flaking: ['midden', 'Tin Can Shuffle'], midden_overcome: ['midden', 'Heap upon Heap'], midden_lackluster: ['midden', 'Fog on the Mountain'], midden_shifting: ['midden', 'Things that Slide'],
+  
   SunlightsCanvas: ['SunlightsCanvas', null],
 };
 export const titleOf = name => PIECES[name]?.title ?? NAMED[name]?.[1] ?? null;

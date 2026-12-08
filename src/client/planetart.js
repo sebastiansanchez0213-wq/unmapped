@@ -18,18 +18,14 @@ const STYLE = {
   Hollowhall: [c(84, 46, 124), c(54, 28, 86), 'THE UNLIT MANOR'],
   Flesheng: [c(170, 44, 73), c(92, 20, 40), 'THE LIVING GROUND'],
   Corona: [c(200, 60, 60), c(110, 30, 60), 'INSIDE THE GIANT'],
-  Tesseron: [c(52, 140, 136), c(86, 176, 124), 'FOUR DIMENSIONS'],
   Gambit: [c(232, 224, 200), c(28, 26, 30), 'THE CHESS WORLD'],
   Circuitra: [c(24, 52, 40), c(10, 18, 16), 'THE MACHINE WORLD'],
   Osseon: [c(0, 140, 186), c(52, 36, 28), 'THE BONE WORLD'],
   Tempus: [c(214, 184, 128), c(86, 102, 88), 'THE TIME WORLD'],
   Null: [c(60, 60, 72), c(14, 12, 20), 'BEING DELETED'],
-  Mire: [c(116, 84, 52), c(64, 46, 30), 'NEVER STAND STILL'],
-  Midden: [c(128, 120, 100), c(78, 110, 60), 'JUST TRASH. IT STINKS'],
   Derma: [c(220, 166, 140), c(180, 110, 96), 'IT LOOKS AT YOU'],
   Lethe: [c(122, 16, 40), c(70, 6, 24), 'YOU WILL FORGET'],
   Empyrean: [c(250, 240, 214), c(120, 24, 14), 'WHAT YOU DID'],
-  Murmur: [c(54, 62, 84), c(16, 18, 30), 'BE VERY QUIET'],
   Swarm: [c(24, 26, 36), c(6, 7, 11), 'IT NEVER KEEPS STILL'],
 };
 const UNKNOWN = [c(66, 104, 224), c(40, 40, 80), ''];
@@ -148,16 +144,6 @@ function bones(g, color, ...at) {
 
 /** The flat map of each planet's ground. `r` calls are kept in the Java order so the details match. */
 const GROUND = {
-  Murmur() {
-    return fill((x, y) => {
-      for (const [mx, my] of [[34, 38], [64, 60]]) { // two noises ringing in the dark
-        const dx = Math.abs(x - mx), dy = Math.abs(y - my), d = Math.max(dx, dy, (dx + dy) * 0.72);
-        if (d < 22 && idiv(d, 4) % 2 === 1) return c(150, 206, 232);
-        if (d < 22) return c(62, 70, 90);
-      }
-      return hash(x, y, 73) > 0.9 ? c(26, 30, 46) : c(14, 16, 28);
-    });
-  },
   Osseon(r) {
     const g = fill((x, y) => {
       const h = fbm(x, y, 41) + 0.12 - Math.hypot(x - 44, y - 48) / 260;
@@ -216,20 +202,6 @@ const GROUND = {
       const h = fbm(x * 1.4, y * 0.7, 33);
       return h > 0.62 ? c(224, 136, 128) : h > 0.5 ? c(168, 46, 52) : h > 0.4 ? c(132, 40, 74) : c(96, 24, 50);
     });
-  },
-  Tesseron(r) {
-    const g = fill((x, y) => {
-      if (x % 16 === 0 || y % 16 === 0) return c(110, 200, 180);
-      const h = fbm(x, y, 61);
-      if (h > 0.58) return hash(idiv(x, 4), idiv(y, 4), 1) > 0.5 ? c(86, 176, 124) : c(66, 150, 104);
-      return hash(idiv(x, 4), idiv(y, 4), 2) > 0.8 ? c(70, 132, 146) : h > 0.46 ? c(48, 120, 126) : c(36, 92, 108);
-    });
-    for (let k = 0; k < 16; k++) {
-      const x = 12 + r.nextInt(68), y = 12 + r.nextInt(68), w = 5 + r.nextInt(6);
-      g.color = c(58, 168, 146); g.rect(x, y, w, w);
-      g.color = c(140, 240, 200); g.rect(x, y, w, 2); g.rect(x, y, 2, idiv(w, 2) + 1);
-    }
-    return g;
   },
   Hollowhall() {
     const g = fill((x, y) => {
@@ -300,33 +272,6 @@ const GROUND = {
     }
     return g;
   },
-  Mire(r) {
-    const g = fill((x, y) => {
-      const h = fbm(x, y, 24);
-      return h > 0.6 ? c(48, 56, 28) : h < 0.42 ? (hash(x, y, 26) > 0.93 ? c(70, 78, 56) : c(30, 34, 22)) : fbm(x, y, 25) > 0.55 ? c(66, 46, 28) : c(54, 38, 22);
-    });
-    for (let k = 0; k < 12; k++) {
-      const x = 10 + r.nextInt(72), y = 10 + r.nextInt(72);
-      g.color = c(70, 54, 40); g.rect(x, y, 1, 7); g.rect(x - 2, y + 1, 5, 1);
-    }
-    g.color = c(220, 255, 130);
-    for (let k = 0; k < 9; k++) { const x = 12 + r.nextInt(70), y = 12 + r.nextInt(70); g.rect(x, y, 2, 2); }
-    return g;
-  },
-  Midden(r) {
-    const junk = [c(80, 66, 50), c(50, 74, 80), c(98, 100, 80), c(60, 86, 50)];
-    const g = fill((x, y) => {
-      const h = fbm(x, y, 30);
-      if (hash(idiv(x, 2), idiv(y, 2), 31) > 0.86) return junk[Math.trunc(hash(x, y, 32) * 4)];
-      return h > 0.6 ? c(66, 82, 48) : h > 0.5 ? c(46, 60, 36) : c(54, 62, 40);
-    });
-    g.color = c(40, 70, 24, 120);
-    for (let k = 0; k < 11; k++) {
-      const x = r.nextInt(76), y = r.nextInt(80), w = 20 + r.nextInt(14), h = 9 + r.nextInt(6);
-      g.oval(x, y, w, h);
-    }
-    return g;
-  },
   Derma(r) {
     const g = fill((x, y) => Math.abs(noise(x / 14, y / 14, 52) - 0.5) < 0.012 ? c(204, 150, 126) : c(222, 168, 142));
     for (let k = 0; k < 6; k++) {
@@ -363,7 +308,6 @@ const GROUND = {
 
 /** A thin glow round some planets. */
 const AIR = {
-  Midden: c(130, 220, 60, 170),
   Osseon: c(120, 240, 250, 140),
   Vigil: c(190, 130, 240, 150),
   Flesheng: c(255, 80, 80, 120),

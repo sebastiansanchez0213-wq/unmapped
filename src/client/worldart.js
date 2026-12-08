@@ -6,19 +6,15 @@ import { standingWild } from './wildlife.js';
 import { standingHaul } from './haulart.js';
 import { standingCurios } from './curioart.js';
 import { standingBrutes } from './dermabruteart.js';
-import { paintMire, shadeMire, overMire } from './mireart.js';
-import { paintMidden, shadeMidden, overMidden } from './middenart.js';
 import { paintDerma, shadeDerma } from './dermaart.js';
 import { standingBeasts } from './dermabeastart.js';
-import { standingFolk, standingPeaks } from './folkart.js';
+import { standingFolk } from './folkart.js';
 import { standingSwarm } from './dermaswarm.js';
 import { paintLethe, shadeLethe, bannerLethe } from './letheart.js';
 import { standingDread } from './lethedread.js';
-import { paintMurmur, shadeMurmur, inputMurmur } from './murmurart.js';
 import { paintHollow, overHollow, shadeHollow, bannerHollow } from './hollowart.js';
 import { paintNull, overNull, shadeNull } from './nullart.js';
 import { paintCircuit, shadeCircuit } from './circuitart.js';
-import { paintTesseron, overTesseron, shadeTesseron, inputTesseron } from './tesseronart.js';
 import { paintGambit, overGambit, shadeGambit, inputGambit, hudGambit } from './gambitart.js';
 import { paintCorona, underCorona, overCorona, inputCorona, hudCorona, mapUp } from './coronaart.js';
 import { paintVigil, underVigil, overVigil, shadeVigil, hudVigil } from './vigilart.js';
@@ -40,15 +36,6 @@ const wild = (name, paint) => (g, ws, cx, cy, clock, viewer) => {
 };
 
 export const ART = {
-  Mire: {
-    paint: paintMire, shade: shadeMire, over: overMire,
-    standing: (g, ws, cx, cy, clock, viewer, keep) => [...standingWild('Mire', g, ws, cx, cy, clock, viewer, keep), ...standingCurios('Mire', g, ws, cx, cy, clock, viewer, keep)],
-  },
-  Midden: {
-    paint: paintMidden, shade: shadeMidden, over: overMidden,
-    standing: (g, ws, cx, cy, clock, viewer, keep) => [...standingPeaks(g, cx, cy), ...standingFolk('Midden', g, ws, cx, cy, clock, viewer, keep),
-      ...standingWild('Midden', g, ws, cx, cy, clock, viewer, keep), ...standingCurios('Midden', g, ws, cx, cy, clock, viewer, keep)],
-  },
   Derma: {
     paint: paintDerma, shade: shadeDerma, banner: ws => `ODDITIES ${ws.odd.filter(Boolean).length} / 9`,
     standing: (g, ws, cx, cy, clock, viewer, keep) => [...standingBeasts(g, ws, cx, cy, clock, viewer), ...standingBrutes(g, ws, cx, cy, clock, viewer),
@@ -59,13 +46,11 @@ export const ART = {
     standing: (g, ws, cx, cy, clock, viewer, keep) => [...standingFolk('Lethe', g, ws, cx, cy, clock, viewer, keep),
       ...standingWild('Lethe', g, ws, cx, cy, clock, viewer, keep), ...standingDread(g, cx, cy, clock, viewer, keep), ...standingCurios('Lethe', g, ws, cx, cy, clock, viewer, keep)],
   },
-  Murmur: { paint: paintMurmur, shade: shadeMurmur, input: inputMurmur },
   Doodlum: { paint: wild('Doodlum', paintDoodlum), shade: shadeDoodlum, banner: bannerDoodlum, input: inputDoodlum, hud: hudDoodlum },
   Hollowhall: { paint: paintHollow, over: overHollow, shade: shadeHollow, banner: bannerHollow },
   Circuitra: { paint: wild('Circuitra', paintCircuit), shade: shadeCircuit },
   Null: { paint: paintNull, over: overNull, shade: shadeNull },
   Gambit: { paint: wild('Gambit', paintGambit), over: overGambit, shade: shadeGambit, input: inputGambit, hud: hudGambit },
-  Tesseron: { paint: paintTesseron, over: overTesseron, shade: shadeTesseron, input: inputTesseron },
   Corona: { paint: paintCorona, under: underCorona, over: overCorona, input: inputCorona, hud: hudCorona, captures: mapUp },
   Vigil: { paint: paintVigil, under: underVigil, over: overVigil, shade: shadeVigil, hud: hudVigil },
   Flesheng: { paint: paintFlesheng, over: overFlesheng, shade: shadeFlesheng, input: inputFlesheng, hud: hudFlesheng, captures: fleshMapUp },
@@ -83,3 +68,5 @@ for (const name of Object.keys(ART)) {
   const own = ART[name].standing;
   ART[name].standing = (g, ws, cx, cy, clock, viewer, keep) => [...(own?.(g, ws, cx, cy, clock, viewer, keep) ?? []), ...standingHaul(name, g, ws, cx, cy, clock, viewer)];
 }
+
+
