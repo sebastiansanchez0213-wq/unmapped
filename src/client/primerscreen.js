@@ -217,7 +217,7 @@ export class PrimerScreen {
       return commands;
     }
     const hint = { x: 8 + 49, y: 92 + this.hintY, w: 70, h: 15 };
-    if (this.notes && !this.inventory.panel && this.notePages > 1 && clicks.some(c => inRect(c, { x: 8 + 106, y: 92 + 10, w: 44, h: 18 }))) { // the page corner
+    if (this.notes && !this.inventory.panel && this.notePages > 1 && clicks.some(c => inRect(c, { x: 8 + 124, y: 92 + this.hintY, w: 38, h: 15 }))) { // the page corner
       this.notePage = (this.notePage + 1) % this.notePages;
       sfx('select', 60);
       return commands;
@@ -782,8 +782,8 @@ export class PrimerScreen {
     g.text('J', x + W0 - 14, y + 18, 1, rgb(120, 110, 120));
     this.rowsAt = [];
     if (this.notePages > 1) {
-      g.color(60, 110, 170); g.fill(x + W0 - 52, y + 12, 36, 14);
-      g.text(`/ >`, x + W0 - 49, y + 16, 1, '#fff');
+      g.color(170, 110, 60); g.fill(x + 124, y + high - 22, 38, 15);
+      g.text(`/ >`, x + 128, y + high - 18, 1, '#fff');
     }
     shown.forEach((row, i) => {
       if (!row) return;

@@ -68,7 +68,7 @@ const LOOKS = {
     shadow(g, x, y, 44);
     box(g, c.pal.dark, x - 12, y - 8, 24, 8); box(g, c.pal.mid, x - 8, y - 38, 16, 30); box(g, c.pal.light, x - 8, y - 38, 6, 30);
     box(g, c.pal.dark, x - 14, y - 44, 28, 6);
-    if (c.done) { const f = Math.floor(c.clock / 7) % 3; box(g, c.pal.glow, x - 4, y - 62 - f, 8, 18 + f); box(g, lt(c.pal.glow, 0.6), x - 2, y - 56 - f, 4, 10); box(g, [...c.pal.glow, 40], x - 36, y - 80, 72, 72); }
+    if (c.done) { const f = Math.floor(c.clock / 7) % 3; box(g, c.pal.glow, x - 4, y - 62 - f, 8, 18 + f); box(g, lt(c.pal.glow, 0.6), x - 2, y - 56 - f, 4, 10); for (let k = 0; k < 4; k++) { const a = c.clock / 30 + k * 1.6; box(g, c.pal.glow, x + Math.cos(a) * 20 - 1, y - 52 + Math.sin(a) * 14 - 1, 3, 3); } }
     else { box(g, c.pal.dark, x - 4, y - 50, 8, 6); }
   },
   tablet: (g, x, y, c) => { shadow(g, x, y, 36); box(g, c.pal.dark, x - 14, y - 40, 28, 40); box(g, c.pal.mid, x - 12, y - 38, 24, 36); for (let i = 0; i < 4; i++) box(g, done(c.ws, c.t) ? c.pal.glow : c.pal.dark, x - 8, y - 32 + i * 7, 6 + (i * 5) % 9, 2); },
