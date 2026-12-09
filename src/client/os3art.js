@@ -28,9 +28,14 @@ const GROUND = {
   [M.WALK]: [[150, 208, 200], [180, 230, 220], [100, 160, 156]],
 };
 
-const BROWN = { ground: [78, 54, 42], road: [188, 152, 112], wall: [238, 214, 176], walls: [[238, 214, 176], [216, 186, 146]], roofs: [[160, 88, 48], [128, 68, 42], [184, 116, 60]], special: { trial: [208, 142, 60], shop: [168, 98, 52], rest: [134, 74, 56] }, trim: [88, 52, 34], glow: [255, 196, 110] };
-const TEAL = { ground: [12, 72, 86], road: [150, 208, 200], wall: [222, 244, 236], walls: [[222, 244, 236], [188, 228, 220]], roofs: [[28, 134, 140], [18, 104, 120], [48, 162, 156]], special: { trial: [58, 184, 172], shop: [32, 142, 150], rest: [24, 114, 134] }, trim: [14, 76, 88], glow: [184, 255, 236] };
+const BROWN = { ground: [52, 36, 30], road: [104, 78, 58], walls: [[86, 60, 48], [74, 52, 46], [96, 68, 50]], roofs: [[58, 28, 24], [46, 26, 28], [70, 40, 24]], special: { trial: [112, 62, 22], shop: [88, 40, 22], rest: [70, 30, 34] }, trim: [38, 22, 18], rim: [168, 118, 76], glow: [255, 184, 82] };
+const TEAL = { ground: [8, 44, 56], road: [48, 98, 100], walls: [[30, 72, 80], [24, 62, 74], [36, 82, 84]], roofs: [[12, 44, 56], [10, 52, 60], [18, 38, 52]], special: { trial: [18, 96, 92], shop: [14, 72, 86], rest: [24, 58, 88] }, trim: [8, 30, 40], rim: [92, 184, 170], glow: [130, 255, 224] };
 const LOOK = [BROWN, BROWN, BROWN, TEAL, BROWN];
+/** Smooth noise, 0 to 1. */
+function soft(x, y) {
+  const i = Math.floor(x), j = Math.floor(y), u = x - i, v = y - j, a = hsh(i, j), b = hsh(i + 1, j), c = hsh(i, j + 1), d = hsh(i + 1, j + 1);
+  return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+}
 const tiles = new Map();
 function tile(tx, ty) {
   const key = `${tx},${ty}`;
@@ -39,28 +44,36 @@ function tile(tx, ty) {
   image = document.createElement('canvas');
   image.width = image.height = N;
   const ctx = image.getContext('2d'), out = ctx.createImageData(N, N), kinds = [];
-  for (let j = 0; j <= N; j++) for (let i = 0; i < N; i++) kinds[j * N + i] = M.terrain((tx * N + i) * CELL + 2, (ty * N + j - 1) * CELL + 2);
+  for (let j = 0; j <= N; j++) for (let i = 0; i < N; i++) { // sampled a little astray, so that one ground frays into the next
+    const x = (tx * N + i) * CELL + 2, y = (ty * N + j - 1) * CELL + 2;
+    kinds[j * N + i] = M.terrain(x + (soft(x / 36, y / 36) - 0.5) * 34 + (hsh(x, y) - 0.5) * 10, y + (soft(y / 36 + 9, x / 36) - 0.5) * 34);
+  }
   for (let j = 0; j < N; j++) {
     for (let i = 0; i < N; i++) {
       const wx = tx * N + i, wy = ty * N + j, k = kinds[(j + 1) * N + i], above = kinds[j * N + i], r = hsh(wx, wy);
       let c = GROUND[k][r > 0.93 ? 1 : r < 0.07 ? 2 : 0];
+      if (k === M.SAND || k === M.EDGE) {
+        const off = M.onRoute(wx * CELL, wy * CELL).d, mix = Math.max(0, Math.min(1, (off - 34) / 80 + (soft(wx / 11, wy / 11) - 0.5) * 0.8));
+        c = c.map((v, n) => (v + (GROUND[M.EDGE][0][n] - GROUND[M.SAND][0][n]) * (k === M.SAND ? mix : mix - 1)) * (soft(wx / 23, wy / 23) * 0.3 + 0.85));
+        if (r > 0.9985) c = [255, 214, 150];
+      }
       const town = k === M.FLOOR || k === M.ROAD || k === M.WALK || k === M.ACID ? M.townAt(wx * CELL, wy * CELL) : null;
       if (town) {
-        const L = LOOK[M.TOWNS.indexOf(town)];
-        if (k === M.FLOOR) c = L.ground.map(v => v * ((wx % 12 === 0 || wy % 12 === 0) ? 0.8 : r > 0.94 ? 1.2 : 1));
-        else if (k === M.ROAD) c = L.road.map(v => v * (wy % 6 === 0 || (wx + (Math.floor(wy / 6) % 2) * 4) % 8 === 0 ? 0.78 : r > 0.9 ? 1.08 : 1)); // laid stones
-        else if (k === M.WALK) c = L.road.map(v => v * (wx % 5 === 0 ? 0.66 : r > 0.9 ? 1.1 : 1)); // planks
-        else c = L.ground.map(v => v * ((wy + Math.round(Math.sin(wx / 5) * 2)) % 11 === 0 ? 1.45 : 1)); // the city's water
+        const L = LOOK[M.TOWNS.indexOf(town)], x = wx * CELL, y = wy * CELL;
+        if (town.water && k !== M.WALK) c = L.ground.map(v => v * ((wy + Math.round(Math.sin(wx / 5) * 2)) % 11 === 0 ? 1.5 : 1));
+        else {
+          // how worn the ground is here: all path in the middle of a street, none a few strides off it
+          const far = M.streetDist(town, x, y) + 22;
+          const worn = Math.max(0, Math.min(1, (44 - far) / 62 + (soft(x / 44, y / 44) - 0.5) * 0.9));
+          const lump = soft(x / 90, y / 90) * 0.28 + 0.86, grit = r > 0.95 ? 1.22 : r < 0.06 ? 0.8 : 1;
+          c = L.ground.map((v, n) => (v + (L.road[n] - v) * worn) * lump * grit);
+          if (worn > 0.45 && hsh(Math.floor(wx / 3), Math.floor(wy / 2)) > 0.9) c = c.map(v => v * ((wy % 2) ? 0.78 : 1.2)); // pebbles
+        }
       }
-      if (k === M.TUFT) c = (wx * 3 + Math.floor(wy / 3) * 7) % 11 === 0 && wy % 3 !== 0 ? GROUND[k][1] : (wx + wy) % 7 === 0 ? GROUND[k][2] : GROUND[k][0];
-      else if (k === M.ACID && (wy + Math.round(Math.sin(wx / 5) * 2)) % 11 === 0) c = GROUND[k][1];
-      else if (k === M.SAND && (wy + Math.round(Math.sin(wx / 9) * 3)) % 14 === 0) c = GROUND[k][2];
-      else if (k === M.OUT) { // a thicket of old bone
-        const bx = Math.floor(wx / 9), by = Math.floor(wy / 13), h = hsh(bx, by), dx = wx - bx * 9 - 4, dy = wy - by * 13;
-        if (h > 0.62 && Math.abs(dx) <= Math.max(0, (dy - 2) / 4) && dy > 2) c = dx < 0 ? [118, 90, 70] : [80, 60, 48];
+      if (above !== k) {
+        if (town) { if (town.water && above === M.WALK) c = [4, 20, 28]; }
+        else if (above === M.OUT) c = [22, 14, 13]; else if (k === M.ACID) c = [150, 240, 226]; else if (above === M.ACID) c = [60, 42, 34];
       }
-      if (above !== k && town) { if (k === M.ROAD || k === M.WALK) c = [18, 14, 30]; }
-      else if (above !== k) { if (above === M.OUT) c = [8, 7, 20]; else if (k === M.ACID) c = [170, 250, 255]; else if (above === M.ACID) c = [52, 44, 66]; }
       const p = (j * N + i) * 4;
       out.data[p] = c[0]; out.data[p + 1] = c[1]; out.data[p + 2] = c[2]; out.data[p + 3] = 255;
     }
@@ -131,83 +144,114 @@ export function paintOs3(g, ws, camX, camY, clock, viewer) {
 }
 
 // ---- things that stand up ----
-function house(g, h, x, y, clock) {
-  const L = LOOK[h.city], R = v => Math.round(v / 3) * 3;
-  const w = R(h.w), left = R(x - w / 2), base = R(y + h.h / 2), top = R(y - h.h / 2);
-  const special = h.kind === 'trial' || h.kind === 'shop' || h.kind === 'rest';
-  const roof = special ? L.special[h.kind] : L.roofs[h.art % L.roofs.length];
-  const wall = special ? L.wall : L.walls[(h.art >> 2) % L.walls.length];
-  const lit = (c, k) => c.map(v => Math.max(0, Math.min(255, Math.round(v * k))));
-  const ink = [14, 10, 24], style = special ? (h.kind === 'trial' ? 1 : 0) : h.art % 3;
-  const roofH = R(h.h * 0.42), eaves = top + roofH, wallH = base - eaves;
-  box(g, [0, 0, 0, 95], left + 12, base - 9, w + 9, 21); // its shadow
-  // walls: lit face, shaded right side, courses of brick, a stone foot
-  box(g, ink, left - 3, eaves - 3, w + 6, wallH + 6);
-  box(g, wall, left, eaves, w, wallH);
-  box(g, lit(wall, 0.72), left + w - 24, eaves, 24, wallH);
-  for (let j = 15; j < wallH - 18; j += 15) for (let i = (j % 30 ? 6 : 21); i < w - 30; i += 42) box(g, lit(wall, 0.88), left + i, eaves + j, 18, 3);
-  box(g, lit(wall, 0.5), left, base - 15, w, 15);
-  box(g, lit(wall, 0.6), left, eaves, w, 9); // shade under the roof
+const D = 4, built = new Map();
+const hue = (c, k) => `rgb(${c.map(v => Math.max(0, Math.min(255, Math.round(v * k))))})`;
+function paintHouse(h) {
+  const L = LOOK[h.city], special = h.kind === 'trial' || h.kind === 'shop' || h.kind === 'rest';
+  const w = Math.round(h.w / D), tall = Math.round(h.h / D), up = 16, pad = 6;
+  const image = Object.assign(document.createElement('canvas'), { width: w + pad * 2, height: tall + up + 4 });
+  const c = image.getContext('2d'), seed = (h.art ?? 0) + w * 7 + tall;
+  const dot = (col, x, y, bw = 1, bh = 1) => { c.fillStyle = typeof col === 'string' ? col : hue(col, 1); c.fillRect(Math.round(x), Math.round(y), Math.round(bw), Math.round(bh)); };
+  const roof = special ? L.special[h.kind] : L.roofs[(h.art ?? 0) % L.roofs.length];
+  const wall = L.walls[((h.art ?? 0) >> 2) % L.walls.length];
+  const base = up + tall, roofH = Math.round(tall * 0.46), eaves = up + roofH, mid = pad + w / 2, ink = [10, 6, 10];
+  const style = h.kind === 'trial' ? 1 : special ? 0 : seed % 3;
+  dot('rgba(0,0,0,0.45)', pad + 3, base - 2, w + 3, 5);
+  // stone walls, each block its own shade
+  dot(ink, pad - 1, eaves - 1, w + 2, base - eaves + 2);
+  for (let j = eaves, row = 0; j < base; j += 4, row++) for (let i = -(row % 2) * 4; i < w; i += 8) {
+    const x0 = Math.max(0, i), bw = Math.min(w, i + 7) - x0, k = 0.82 + hsh(i + seed, j) * 0.36;
+    if (bw <= 0) continue;
+    const bh = Math.min(3, base - j);
+    dot(hue(wall, k * (x0 > w - 9 ? 0.68 : 1)), pad + x0, j, bw, bh);
+    dot(hue(wall, k * 1.28), pad + x0, j, bw, 1);
+  }
+  for (let n = 0; n < w; n++) if (hsh(n, seed) > 0.8) dot(hue(wall, 0.55), pad + hsh(seed, n) * w, eaves + hsh(n, n + seed) * (base - eaves), 1, 2); // cracks
+  dot('rgba(0,0,0,0.5)', pad, eaves, w, 3);
   // the roof
-  if (style === 1) { // pointed, in steps
-    const steps = Math.floor((roofH + 30) / 12);
-    for (let k = 0; k < steps; k++) {
-      const half = R((w / 2 + 15) * (1 - k / (steps + 1.5))), ry = eaves - (k + 1) * 12;
-      box(g, ink, x - half - 3, ry - 3, half * 2 + 6, 18);
-      box(g, roof, x - half, ry, half * 2, 12);
-      box(g, lit(roof, 0.7), x - half, ry + 9, half * 2, 3);
-      box(g, lit(roof, 1.25), x - half, ry, R(half * 0.7), 3);
+  const shingles = (y, x0, x1, row) => {
+    dot(ink, x0 - 1, y - 1, x1 - x0 + 2, 5);
+    for (let x = x0; x < x1; x += 4) {
+      const k = 0.8 + hsh(x + row * 31, seed) * 0.4;
+      dot(hue(roof, k), x + (row % 2) * 2, y, Math.min(3, x1 - x - (row % 2) * 2), 3);
+      dot(hue(roof, k * 1.45), x + (row % 2) * 2, y, Math.min(3, x1 - x - (row % 2) * 2), 1);
     }
-  } else if (style === 2) { // a dome
-    const rows = Math.floor(roofH / 9) + 2;
-    for (let k = 0; k < rows; k++) {
-      const half = R((w / 2 + 9) * Math.sqrt(1 - (k / rows) ** 2)), ry = eaves - (k + 1) * 9;
-      box(g, ink, x - half - 3, ry - 3, half * 2 + 6, 15);
-      box(g, k % 3 === 2 ? lit(roof, 0.75) : roof, x - half, ry, half * 2, 9);
-      box(g, lit(roof, 1.3), x - half + 9, ry, R(half * 0.45), 6);
-    }
-  } else { // a deep tiled roof
-    box(g, ink, left - 15, top - 3, w + 30, roofH + 12);
-    box(g, roof, left - 12, top, w + 24, roofH + 6);
-    for (let j = 15; j < roofH; j += 15) {
-      box(g, lit(roof, 0.68), left - 12, top + j, w + 24, 3);
-      for (let i = (j % 30 ? 0 : 12); i < w + 12; i += 24) box(g, lit(roof, 0.8), left - 12 + i, top + j - 12, 3, 12);
-    }
-    box(g, lit(roof, 1.35), left - 12, top, w + 24, 9);
-    box(g, lit(roof, 0.5), left - 12, eaves + 3, w + 24, 6);
-    const cx = left + (h.art % 2 ? 24 : w - 48); // chimney
-    box(g, ink, cx - 3, top - 27, 30, 33); box(g, L.trim, cx, top - 24, 24, 30); box(g, lit(L.trim, 1.3), cx - 3, top - 27, 30, 6);
-  }
-  for (const s of [-1, 1]) { // bone posts at the corners
-    const px = s < 0 ? left - 3 : left + w - 12;
-    box(g, ink, px - 3, eaves - 6, 21, wallH + 9); box(g, L.trim, px, eaves - 3, 15, wallH + 3); box(g, lit(L.trim, 1.3), px, eaves - 3, 6, wallH + 3);
-  }
-  // windows, lit from inside
-  const win = (wx, wy) => {
-    box(g, ink, wx - 3, wy - 3, 36, 42); box(g, L.trim, wx, wy, 30, 36); box(g, L.glow, wx + 3, wy + 3, 24, 30);
-    box(g, [255, 255, 255, 170], wx + 6, wy + 6, 6, 12); box(g, ink, wx + 14, wy + 3, 3, 30); box(g, ink, wx + 3, wy + 17, 24, 3);
-    box(g, lit(roof, 0.9), wx - 3, wy + 39, 36, 6);
+    dot(hue(L.rim, 0.9), x0 - 1, y - 1, 2, 2); dot(hue(L.rim, 0.6), x1 - 1, y - 1, 2, 2);
   };
-  const dw = special ? 60 : 42, dh = Math.min(wallH - 12, special ? 72 : 57), wy = eaves + R((wallH - dh) / 2) + 3;
-  for (let off = dw / 2 + 21; off + 36 < w / 2 - 9; off += 54) { win(R(x + off), wy); win(R(x - off - 30), wy); }
-  // the door
-  box(g, ink, x - dw / 2 - 6, base - dh - 6, dw + 12, dh + 6);
-  box(g, L.trim, x - dw / 2 - 3, base - dh - 3, dw + 6, dh + 3);
-  box(g, special ? [40, 26, 54] : lit(roof, 0.55), x - dw / 2 + 3, base - dh + 3, dw - 6, dh - 3);
-  if (special) { box(g, [...L.glow, 150 + 60 * Math.sin(clock / 20)], x - dw / 2 + 9, base - dh + 9, dw - 18, dh - 9); box(g, ink, x - 2, base - dh + 3, 3, dh - 3); }
-  else box(g, L.glow, x + dw / 2 - 12, base - R(dh / 2), 6, 6);
-  box(g, lit(L.trim, 0.7), x - dw / 2 - 12, base, dw + 24, 6); // step
-  if (!special) return;
-  const sign = h.kind === 'trial' ? 'TRIAL HALL' : h.kind === 'shop' ? 'TRADER' : 'REST';
-  const sw = sign.length * 12 + 24, sy = base - dh - 33;
-  box(g, ink, x - sw / 2 - 3, sy - 3, sw + 6, 30); box(g, roof, x - sw / 2, sy, sw, 24); box(g, [30, 18, 40], x - sw / 2 + 3, sy + 3, sw - 6, 18);
-  g.label(sign, x, sy + 5, 2, '#fff6d8');
-  if (h.kind === 'trial') for (const s of [-1, 1]) { // banners and braziers
-    box(g, ink, x + s * (w / 2 + 21) - 6, base - 99, 12, 99); box(g, L.trim, x + s * (w / 2 + 21) - 3, base - 96, 6, 96);
-    const f = Math.sin(clock / 7 + s) * 4;
-    box(g, [...L.glow, 80], x + s * (w / 2 + 21) - 15, base - 126, 30, 33); box(g, L.glow, x + s * (w / 2 + 21) - 6, base - 117 - f, 12, 18 + f);
+  const rows = Math.ceil((style === 1 ? roofH + 10 : roofH) / 3);
+  for (let k = 0; k < rows; k++) {
+    const f = k / rows, half = style === 1 ? (w / 2 + 3) * (1 - f * 0.86) : style === 2 ? (w / 2 + 2) * Math.sqrt(1 - f * f * 0.92) : w / 2 + 4 - Math.round(f * 6);
+    shingles(eaves - k * 3 - 2, Math.round(mid - half), Math.round(mid + half), k);
+    if (k === rows - 1) { dot(ink, mid - half - 1, eaves - k * 3 - 4, half * 2 + 2, 3); dot(L.rim, mid - half, eaves - k * 3 - 3, half * 2, 1); }
+  }
+  dot(ink, pad - 4, eaves + 1, w + 8, 3); dot(hue(L.rim, 0.75), pad - 3, eaves + 1, w + 6, 1);
+  // bone horns on the ridge, or a smoking stack
+  const ridge = eaves - (rows - 1) * 3 - 3;
+  if (style === 1) { dot(L.rim, mid - 1, ridge - 8, 2, 8); dot(L.glow, mid - 2, ridge - 11, 4, 4); }
+  else if (seed % 2) for (const s of [-1, 1]) for (let k = 0; k < 6; k++) dot(k > 3 ? [226, 206, 170] : L.rim, mid + s * (w / 2 - 6 + k * 0.9) - 1, ridge - k + 3, 2, 2);
+  else { dot(ink, pad + 5, ridge - 7, 8, 12); dot(wall, pad + 6, ridge - 6, 6, 10); dot(L.rim, pad + 5, ridge - 7, 8, 2); }
+  // posts of old bone
+  for (const x of [pad - 1, pad + w - 3]) { dot(ink, x - 1, eaves + 2, 6, base - eaves - 2); dot(L.trim, x, eaves + 3, 4, base - eaves - 4); dot(L.rim, x, eaves + 3, 1, base - eaves - 4); for (let j = eaves + 8; j < base - 3; j += 7) dot(ink, x, j, 4, 1); }
+  // door and windows
+  const dw = special ? 15 : 11, dh = Math.min(base - eaves - 5, special ? 18 : 15), wy = base - dh + 2, windows = [];
+  for (let off = dw / 2 + 5; off + 8 < w / 2 - 3; off += 13) windows.push(Math.round(mid + off), Math.round(mid - off - 8));
+  for (const x of windows) {
+    const lit = special || hsh(x, seed) > 0.22;
+    dot(ink, x - 1, wy - 1, 10, 12); dot(L.rim, x - 1, wy + 10, 10, 1);
+    dot(lit ? L.glow : [22, 16, 20], x, wy, 8, 9);
+    if (lit) { dot(hue(L.glow, 0.7), x, wy + 6, 8, 3); dot([255, 246, 214], x + 1, wy + 1, 2, 3); }
+    dot(ink, x + 4, wy, 1, 9); dot(ink, x, wy + 4, 8, 1);
+  }
+  dot(ink, mid - dw / 2 - 2, base - dh - 1, dw + 4, dh + 1); dot(ink, mid - dw / 2, base - dh - 3, dw, 2);
+  dot(L.rim, mid - dw / 2 - 1, base - dh, dw + 2, dh); dot(L.rim, mid - dw / 2 + 1, base - dh - 2, dw - 2, 2);
+  dot(special ? hue(L.glow, 0.62) : L.trim, mid - dw / 2 + 1, base - dh + 1, dw - 2, dh - 1);
+  if (special) { dot(L.glow, mid - dw / 2 + 3, base - dh + 4, dw - 6, dh - 4); dot(ink, mid, base - dh + 1, 1, dh - 1); }
+  else { for (let i = 2; i < dw - 2; i += 3) dot(ink, mid - dw / 2 + i, base - dh + 2, 1, dh - 2); dot(L.glow, mid + dw / 2 - 4, base - dh / 2, 2, 2); }
+  dot(hue(L.rim, 0.6), mid - dw / 2 - 3, base, dw + 6, 2);
+  return { image, up, pad, windows, wy, base };
+}
+function house(g, h, x, y, clock) {
+  const L = LOOK[h.city], key = `${h.city} ${h.kind} ${h.w} ${h.h} ${h.art}`;
+  let b = built.get(key);
+  if (!b) built.set(key, b = paintHouse(h));
+  const left = Math.round(x - h.w / 2) - b.pad * D, top = Math.round(y - h.h / 2) - b.up * D, base = top + b.base * D;
+  g.ctx.imageSmoothingEnabled = false;
+  g.ctx.drawImage(b.image, left, top, b.image.width * D, b.image.height * D);
+  // light spilling out, breathing
+  const a = 22 + 10 * Math.sin(clock / 23 + h.w);
+  for (const wx of b.windows) { box(g, [...L.glow, a], left + (wx - 2) * D, top + (b.wy - 2) * D, 48, 52); box(g, [...L.glow, a], left + (wx - 1) * D, base, 40, 12); }
+  box(g, [...L.glow, a + 8], x - 24, base, 48, 8); box(g, [...L.glow, a], x - 36, base + 8, 72, 8);
+  if (h.kind !== 'trial' && h.kind !== 'shop' && h.kind !== 'rest') return;
+  const sign = h.kind === 'trial' ? 'TRIAL HALL' : h.kind === 'shop' ? 'TRADER' : 'REST', sw = sign.length * 12 + 24, sy = base - 108;
+  box(g, [8, 5, 8], x - sw / 2 - 4, sy - 4, sw + 8, 28); box(g, L.rim, x - sw / 2, sy, sw, 20); box(g, [20, 12, 14], x - sw / 2 + 4, sy + 4, sw - 8, 12);
+  g.label(sign, x, sy + 3, 2, `rgb(${L.glow})`);
+  if (h.kind === 'trial') for (const s of [-1, 1]) { // braziers
+    const bx = x + s * (h.w / 2 + 12), f = Math.floor(clock / 7 + s) % 3 * 4;
+    box(g, [8, 5, 8], bx - 8, base - 56, 16, 56); box(g, L.rim, bx - 4, base - 52, 8, 52);
+    box(g, [...L.glow, 50], bx - 24, base - 96, 48, 48); box(g, L.glow, bx - 8, base - 72 - f, 16, 16 + f); box(g, [255, 246, 214], bx - 4, base - 64, 8, 8);
   }
 }
+
+// ---- lamps along the streets ----
+const lamps = new Map();
+function lampsOf(t) {
+  let list = lamps.get(t.id);
+  if (list) return list;
+  list = [];
+  for (let y = t.y - t.r; y < t.y + t.r; y += 260) for (let x = t.x - t.r; x < t.x + t.r; x += 260) {
+    const px = Math.round(x + hsh(x, y) * 180), py = Math.round(y + hsh(y, x) * 180), d = M.streetDist(t, px, py);
+    if (d > -14 && d < 30 && Math.hypot(px - t.x, py - t.y) < t.r - 100 && !M.housesIn(t, px, py, px, py).some(h => M.inHouse(h, px, py, 20))) list.push([px, py]);
+  }
+  lamps.set(t.id, list);
+  return list;
+}
+function lamp(g, L, x, y, clock) {
+  const f = Math.sin(clock / 9 + x) * 6;
+  box(g, [...L.glow, 18], x - 40, y - 16, 80, 32); box(g, [...L.glow, 22], x - 24, y - 12, 48, 24);
+  box(g, [8, 5, 8], x - 6, y - 48, 12, 52); box(g, L.rim, x - 2, y - 44, 4, 44);
+  box(g, [...L.glow, 60 + f], x - 16, y - 68, 32, 32); box(g, [8, 5, 8], x - 10, y - 62, 20, 20); box(g, L.glow, x - 6, y - 58, 12, 12); box(g, [255, 246, 214], x - 2, y - 56, 4, 8);
+}
+
 function outpost(g, o, x, y, clock) {
   for (let s = -150; s <= 150; s += 20) if (Math.abs(s) > 60) { const px = x - o.uy * s, py = y + o.ux * s; box(g, [20, 16, 34], px - 10, py - 30, 20, 38); box(g, [214, 204, 184], px - 7, py - 34, 14, 36); box(g, [120, 240, 255], px - 3, py - 40, 6, 6); }
   house(g, { kind: 'x', city: 4, w: 132, h: 104 }, x, y - 4, clock);
@@ -240,7 +284,8 @@ export function standingOs3(g, ws, cx, cy, clock, viewer) {
   }
   for (const t of M.TOWNS) {
     if (Math.abs(t.x - cx - W / 2) > t.r + 700 || Math.abs(t.y - cy - H / 2) > t.r + 600) continue;
-    for (const h of t.houses) add(`h${h.x},${h.y}`, h.x, h.y + h.h / 2, () => house(g, h, h.x - cx, h.y - cy, clock));
+    for (const h of M.housesIn(t, cx - 240, cy - 200, cx + W + 240, cy + H + 340)) add(`h${h.x},${h.y}`, h.x, h.y + h.h / 2, () => house(g, h, h.x - cx, h.y - cy, clock));
+    for (const [lx, ly] of lampsOf(t)) add(`l${lx},${ly}`, lx, ly, () => lamp(g, LOOK[M.TOWNS.indexOf(t)], lx - cx, ly - cy, clock));
     t.walkers.forEach((w, i) => {
       const at = M.walkerAt(w, ws.clock), way = Math.abs(at.dx) > Math.abs(at.dy) ? (at.dx < 0 ? 2 : 3) : at.dy < 0 ? 1 : 0;
       add(`w${t.id}${i}`, at.x, at.y + 18, () => { shadow(g, at.x - cx, at.y - cy + 15, 26); const image = frame(`osseon/${WALK[way]}`, 1); if (image) g.ctx.drawImage(image, Math.round(at.x - cx - 18), Math.round(at.y - cy - 18 - Math.abs(Math.sin(clock / 8 + i)) * 3), 36, 36); });
@@ -277,7 +322,18 @@ export function underOs3(g, p, x, y) {
 /** The light: a blue night over everything, and real dark in the pass. */
 export function shadeOs3(g, ws, x, y, clock, p) {
   if (M.inRooms(p.y)) return;
-  box(g, [50, 24, 20, 22], 0, 0, W, H);
+  box(g, [40, 14, 20, 30], 0, 0, W, H);
+  const sea = M.townAt(p.x, p.y)?.water || M.terrain(p.x, p.y) === M.ACID;
+  for (let i = 0; i < 70; i++) {
+    const r = hsh(i, 3), px = (((hsh(i, 1) * 1400 - (p.x - x) * (0.5 + r) + Math.sin(clock / 60 + i) * 30) % W) + W) % W, py = (((hsh(i, 2) * 900 - (p.y - y) * (0.5 + r) - clock * (0.2 + r * 0.5)) % H) + H) % H;
+    const a = 70 + 90 * Math.sin(clock / 20 + i * 7);
+    box(g, sea ? [150, 255, 230, a] : [255, 188, 100, a], Math.round(px / 4) * 4, Math.round(py / 4) * 4, 4, 4);
+  }
+  const dim = g.ctx.createRadialGradient(x, y, 130, x, y, 560);
+  dim.addColorStop(0, 'rgba(10,4,8,0)');
+  dim.addColorStop(1, 'rgba(10,4,8,0.62)');
+  g.ctx.fillStyle = dim;
+  g.ctx.fillRect(0, 0, W, H);
   const on = M.onRoute(p.x, p.y);
   if (!on?.r.dark || on.d > 200) return;
   const depth = Math.max(0, Math.min(1, Math.min(on.t - on.r.dark[0] + 0.04, on.r.dark[1] + 0.04 - on.t) / 0.05));

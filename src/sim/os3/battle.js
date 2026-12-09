@@ -52,7 +52,9 @@ export const actor = (o, b) => (b.me === 0
 const wound = (o, b, n) => { const t = b.me === 0 ? o : o.party[b.me - 1]; t.hp = Math.max(0, t.hp - n); };
 const clamp = a => { a.x = Math.max(-AW, Math.min(AW, a.x)); a.y = Math.max(-AH, Math.min(AH, a.y)); };
 const pop = (b, x, y, text, col) => b.pops.push({ x, y, text, col, t: 40 });
-const ring = (b, x, y, r, col) => b.pops.push({ x, y, r, col, t: 18 });
+const LASTS = { slash: 18, nova: 36, hit: 20, warp: 24, bloom: 48, cast: 16 };
+/** A piece of animation for the screen to draw: what, where, in what colour. */
+const spark = (b, k, x, y, col = [255, 255, 255], more) => (b.vfx ??= []).push({ k, x, y, col, t: 0, of: LASTS[k], ...more });
 
 function hitFoe(b, e, n, stun) {
   n = Math.round(n);
@@ -60,6 +62,8 @@ function hitFoe(b, e, n, stun) {
   e.hurt = 10;
   if (stun) { e.stun = stun; e.tele = null; }
   pop(b, e.x, e.y - 40, String(n), [255, 240, 160]);
+  spark(b, 'hit', e.x, e.y - 14, [255, 236, 150]);
+  b.shake = Math.min(14, 4 + n / 3);
 }
 
 /** Your attack k (0 the quick one, 1 and 2 the others). Returns why not, or null. */
@@ -72,13 +76,13 @@ export function attack(o, b, k) {
   b.cd[`${b.me}${id}`] = m.cd;
   const dx = e.x - b.x, dy = e.y - b.y, d = Math.hypot(dx, dy) || 1;
   b.fx = dx / d; b.fy = dy / d; // you face what you fight
-  if (m.kind === 'melee') { ring(b, b.x + b.fx * 40, b.y + b.fy * 40, 28, [255, 255, 255]); if (d < m.range + 28) hitFoe(b, e, dmg); }
-  else if (m.kind === 'shot') b.shots.push({ x: b.x, y: b.y - 14, vx: b.fx * m.speed, vy: b.fy * m.speed, dmg, stun: m.stun, col: m.col, mine: true, t: 110 });
-  else if (m.kind === 'burst') { ring(b, b.x, b.y, m.range, m.col); if (d < m.range + 24) hitFoe(b, e, dmg, m.stun); }
-  else if (m.kind === 'dash') { b.dash = { t: 12, vx: b.fx * m.range / 12, vy: b.fy * m.range / 12, dmg }; }
+  if (m.kind === 'melee') { spark(b, 'slash', b.x + b.fx * 44, b.y + b.fy * 44 - 10, m.col, { a: Math.atan2(b.fy, b.fx) }); if (d < m.range + 28) hitFoe(b, e, dmg); }
+  else if (m.kind === 'shot') spark(b, 'cast', b.x + b.fx * 24, b.y - 14, m.col), b.shots.push({ x: b.x, y: b.y - 14, vx: b.fx * m.speed, vy: b.fy * m.speed, dmg, stun: m.stun, col: m.col, mine: true, t: 110 });
+  else if (m.kind === 'burst') { spark(b, 'nova', b.x, b.y, m.col, { r: m.range }); b.shake = 8; if (d < m.range + 24) hitFoe(b, e, dmg, m.stun); }
+  else if (m.kind === 'dash') { spark(b, 'warp', b.x, b.y - 14, m.col, { dx: b.fx * m.range, dy: b.fy * m.range }); b.dash = { t: 12, vx: b.fx * m.range / 12, vy: b.fy * m.range / 12, dmg }; }
   else if (m.kind === 'heal') {
     const t = b.me === 0 ? o : o.party[b.me - 1], n = Math.round(Math.min(me.max - t.hp, dmg));
-    t.hp += n; pop(b, b.x, b.y - 40, `+${n}`, [150, 255, 190]); ring(b, b.x, b.y, 50, m.col);
+    t.hp += n; pop(b, b.x, b.y - 40, `+${n}`, [150, 255, 190]); spark(b, 'bloom', b.x, b.y, m.col);
   }
   return null;
 }
@@ -93,7 +97,7 @@ export function dodge(b, kx, ky) {
 export function swap(o, b, to) {
   if (b.over || to === b.me || to > o.party.length || (to > 0 && o.party[to - 1].hp <= 0)) return false;
   b.me = to; b.hurt = 20;
-  ring(b, b.x, b.y, 46, [220, 250, 255]);
+  spark(b, 'bloom', b.x, b.y, [220, 250, 255]);
   return true;
 }
 
@@ -133,10 +137,10 @@ function foeTick(state, o, b, e) {
   if (t) {
     if (--t.t > 0) return;
     const m = MOVES[t.id], dmg = Math.round(m.dmg * power(e.lvl) * 0.7);
-    const strike = () => { if (b.dodge <= 0) { wound(o, b, dmg); b.hurt = 16; pop(b, b.x, b.y - 40, String(dmg), [255, 130, 130]); } else pop(b, b.x, b.y - 40, 'DODGED', [190, 240, 255]); };
-    if (m.kind === 'melee' || m.kind === 'burst') { ring(b, t.x, t.y, t.r, m.col ?? [255, 150, 150]); if (Math.hypot(b.x - t.x, b.y - t.y) < t.r + 14) strike(); }
-    else if (m.kind === 'shot') b.shots.push({ x: e.x, y: e.y - 14, vx: t.ux * m.speed * 0.8, vy: t.uy * m.speed * 0.8, dmg, col: m.col, t: 130 });
-    else if (m.kind === 'dash') { e.dash = { t: 14, vx: t.ux * (m.range + 60) / 14, vy: t.uy * (m.range + 60) / 14, dmg }; }
+    const strike = () => { if (b.dodge <= 0) { wound(o, b, dmg); b.hurt = 16; b.shake = 10; spark(b, 'hit', b.x, b.y - 14, [255, 120, 120]); pop(b, b.x, b.y - 40, String(dmg), [255, 130, 130]); } else pop(b, b.x, b.y - 40, 'DODGED', [190, 240, 255]); };
+    if (m.kind === 'melee' || m.kind === 'burst') { spark(b, m.kind === 'melee' ? 'slash' : 'nova', t.x, t.y - 10, m.col, { r: t.r, a: Math.atan2(t.uy, t.ux) }); if (Math.hypot(b.x - t.x, b.y - t.y) < t.r + 14) strike(); }
+    else if (m.kind === 'shot') spark(b, 'cast', e.x, e.y - 14, m.col), b.shots.push({ x: e.x, y: e.y - 14, vx: t.ux * m.speed * 0.8, vy: t.uy * m.speed * 0.8, dmg, col: m.col, t: 130 });
+    else if (m.kind === 'dash') { spark(b, 'warp', e.x, e.y - 14, m.col, { dx: t.ux * (m.range + 60), dy: t.uy * (m.range + 60) }); e.dash = { t: 14, vx: t.ux * (m.range + 60) / 14, vy: t.uy * (m.range + 60) / 14, dmg }; }
     else if (m.kind === 'heal') { const n = Math.round(Math.min(maxHp(e) - e.hp, m.dmg)); e.hp += n; pop(b, e.x, e.y - 40, `+${n}`, [150, 255, 190]); }
     e.tele = null;
     e.cd = Math.max(28, Math.round(m.cd * 0.9));
@@ -166,6 +170,9 @@ function foeTick(state, o, b, e) {
 export function tick(state, o, b, keys) {
   b.t++;
   for (const p of b.pops) p.t--;
+  for (const v of b.vfx ??= []) v.t++;
+  b.vfx = b.vfx.filter(v => v.t < v.of);
+  if (b.shake > 0) b.shake = Math.max(0, b.shake - 1);
   b.pops = b.pops.filter(p => p.t > 0);
   if (b.over) { b.wait--; return; }
   for (const k in b.cd) if (b.cd[k] > 0) b.cd[k]--;

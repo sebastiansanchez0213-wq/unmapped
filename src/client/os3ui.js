@@ -96,44 +96,115 @@ function fighter(g, o, b, x, y, flip, flash) {
   }
 }
 
+/** One chunk of light, on the 4-pace grid. */
+const dot = (g, x, y, s, c, a = 255) => box(g, [c[0], c[1], c[2], a], Math.round((x - s / 2) / 4) * 4, Math.round((y - s / 2) / 4) * 4, Math.max(4, Math.round(s / 4) * 4), Math.max(4, Math.round(s / 4) * 4));
+const glow = (g, x, y, s, c, a = 255) => { dot(g, x, y, s * 2.6, c, a * 0.16); dot(g, x, y, s * 1.7, c, a * 0.34); dot(g, x, y, s, c, a); dot(g, x, y, s * 0.45, [255, 255, 255], a); };
+const noise = n => { const v = Math.sin(n * 127.1) * 43758.5453; return v - Math.floor(v); };
+const bolt = (g, x0, y0, x1, y1, c, a, seed) => { // a jagged arc of power
+  const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 7), len = Math.hypot(x1 - x0, y1 - y0) || 1;
+  for (let i = 0; i <= n; i++) { const k = i / n, j = (noise(seed + Math.floor(k * 6)) - 0.5) * 26 * Math.sin(k * Math.PI); dot(g, x0 + (x1 - x0) * k - (y1 - y0) / len * j, y0 + (y1 - y0) * k + (x1 - x0) / len * j, 6, i % 3 ? c : [255, 255, 255], a); }
+};
+
+function effect(g, v, ox, oy) {
+  const k = v.t / v.of, x = ox + v.x, y = oy + v.y, c = v.col, a = 255 * Math.min(1, (1 - k) * 1.8);
+  if (v.k === 'slash') { // three rifts torn through the air, one after another
+    for (let j = 0; j < 3; j++) {
+      const t = Math.max(0, Math.min(1, k * 2.4 - j * 0.25)), r = 30 + j * 15;
+      for (let i = 0; i <= 22 * t; i++) { const s = i / 22, ang = v.a - 1.5 + s * 3 * (j === 1 ? -1 : 1) + (j === 1 ? 3 : 0), w = Math.sin(s * Math.PI) * 16 + 4; glow(g, x + Math.cos(ang) * r, y + Math.sin(ang) * r * 0.85, w * (1 - k * 0.6), c, a); }
+    }
+    for (let i = 0; i < 10; i++) { const ang = v.a + (noise(i) - 0.5) * 2.4, d = 40 + k * 90 * noise(i + 3); dot(g, x + Math.cos(ang) * d, y + Math.sin(ang) * d, 8 * (1 - k), [255, 255, 255], a); }
+  } else if (v.k === 'nova') { // the ground flashes, a wall of power rolls out, lightning follows it
+    const R = (v.r ?? 100) * (1 - (1 - k) ** 3);
+    g.color(...c, 90 * (1 - k)); g.oval(x - R, y - R * 0.7, R * 2, R * 1.4);
+    for (let i = 0; i < 56; i++) { const ang = i / 56 * 6.283, h = 14 + noise(i + 1) * 34; glow(g, x + Math.cos(ang) * R, y + Math.sin(ang) * R * 0.7, 10 * (1 - k * 0.5), c, a); dot(g, x + Math.cos(ang) * R, y + Math.sin(ang) * R * 0.7 - h * (1 - k), 6, c, a * 0.7); dot(g, x + Math.cos(ang + 0.3) * R * 0.62, y + Math.sin(ang + 0.3) * R * 0.43, 6, [255, 255, 255], a * 0.8); }
+    for (let i = 0; i < 7; i++) { const ang = i * 0.9 + Math.floor(v.t / 4); bolt(g, x, y - 10, x + Math.cos(ang) * R, y + Math.sin(ang) * R * 0.7, c, a, i + Math.floor(v.t / 3) * 11); }
+    if (v.t < 8) glow(g, x, y - 16, 70 - v.t * 6, c);
+  } else if (v.k === 'hit') { // shards flying
+    if (v.t < 7) { glow(g, x, y, 44 - v.t * 4, c); for (let i = 1; i < 7; i++) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) dot(g, x + dx * i * 11, y + dy * i * 11, 9 - i, [255, 255, 255], 255 - v.t * 30); }
+    for (let i = 0; i < 18; i++) { const ang = noise(i + v.x) * 6.283, d = 12 + k * (40 + noise(i) * 60); dot(g, x + Math.cos(ang) * d, y + Math.sin(ang) * d + k * k * 40, 12 * (1 - k), i % 3 ? c : [255, 255, 255], a); }
+  } else if (v.k === 'warp') { // a tear along the way, with ghosts left in it
+    for (let i = 0; i < 12; i++) { const s = i / 11; if (s > k * 2.2) break; const px = x + v.dx * s, py = y + v.dy * s, fade = a * (0.3 + s * 0.7); box(g, [...c, fade * 0.5], px - 14 + (noise(i + v.t) - 0.5) * 20, py - 24, 28, 4); box(g, [...c, fade * 0.35], px - 22 + (noise(i * 3 + v.t) - 0.5) * 20, py - 4, 44, 4); glow(g, px, py, 14 * (1 - k * 0.5), c, fade); }
+    bolt(g, x, y, x + v.dx * Math.min(1, k * 2), y + v.dy * Math.min(1, k * 2), c, a, v.t);
+  } else if (v.k === 'bloom') { // light winding upward
+    g.color(...c, 110 * (1 - k)); g.oval(x - 46, y + 6, 92, 28);
+    for (let i = 0; i < 26; i++) { const s = (i / 26 + k * 1.3) % 1, ang = s * 11 + i, r = 40 * (1 - s * 0.5); glow(g, x + Math.cos(ang) * r, y + 24 - s * 100 + Math.sin(ang) * 8, 7 * (1 - s) + 3, c, a * (1 - s * 0.6)); }
+  } else if (v.k === 'cast') { // drawn in, then loosed
+    for (let i = 0; i < 12; i++) { const ang = i / 12 * 6.283 + k * 2; glow(g, x + Math.cos(ang) * 40 * (1 - k), y + Math.sin(ang) * 40 * (1 - k), 8, c, a); }
+    glow(g, x, y, 10 + k * 26, c, a);
+  }
+}
+
+/** The ground of the arena: soul sand, or a raft of bone on the acid; painted once of each. */
+const stages = {};
+function stage(sea) {
+  if (stages[sea]) return stages[sea];
+  const s = stages[sea] = Object.assign(document.createElement('canvas'), { width: 240, height: 160 }), c = s.getContext('2d');
+  const put = (col, x, y, w = 1, h = 1) => { c.fillStyle = `rgb(${col})`; c.fillRect(Math.round(x), Math.round(y), Math.ceil(w), Math.ceil(h)); };
+  const sky = sea ? [[4, 14, 26], [6, 26, 40], [8, 42, 54], [14, 64, 72]] : [[16, 8, 14], [30, 14, 18], [48, 22, 22], [74, 36, 26]];
+  for (let y = 0; y < 46; y++) for (let x = 0; x < 240; x++) { const band = y / 12; put(sky[Math.min(3, Math.floor(band) + ((band % 1) > 0.75 && (x + y) % 2 ? 1 : 0))], x, y); }
+  for (let i = 0; i < 60; i++) put(sea ? [150, 240, 230] : [255, 196, 130], noise(i) * 240, noise(i + 9) * 30);
+  for (const [layer, col] of [[0, sea ? [10, 40, 50] : [44, 22, 22]], [1, sea ? [6, 26, 36] : [28, 14, 16]]]) // far ridges and the ribs of dead giants
+    for (let x = 0; x < 240; x++) { const h = 8 + layer * 4 + Math.sin(x / (17 - layer * 6) + layer * 4) * 5 + noise(Math.floor(x / 4) + layer * 70) * 4; put(col, x, 46 + layer * 3 - h, 1, h); }
+  for (let i = 0; i < 7; i++) { const x = 12 + i * 36 + noise(i) * 10; for (let y = 0; y < 26; y++) put(sea ? [60, 110, 108] : [120, 90, 70], x + Math.sin(y / 26 * 2.2) * 9 * (i % 2 ? 1 : -1), 48 - y, y > 18 ? 1 : 3, 1); }
+  const floor = sea ? [[20, 64, 70], [26, 78, 82], [34, 94, 96]] : [[62, 42, 32], [74, 52, 38], [90, 64, 46]];
+  for (let y = 46; y < 160; y++) for (let x = 0; x < 240; x++) {
+    const deep = (y - 46) / 114, n = noise(Math.floor(x / 3) * 7 + Math.floor(y / 2) * 131);
+    const ring = Math.abs(Math.hypot((x - 120) / 104, (y - 99) / 48) - 1) < 0.025, inner = Math.hypot((x - 120) / 104, (y - 99) / 48) < 1;
+    let col = floor[n > 0.82 ? 2 : n < 0.3 ? 0 : 1].map(v => v * (inner ? 1.12 : 0.8) * (0.8 + deep * 0.35));
+    if (ring) col = sea ? [110, 220, 196] : [176, 122, 76];
+    put(col.map(Math.round), x, y);
+  }
+  return s;
+}
+
 function battle(g, state, os, clock) {
-  const b = os.b, o = roster(state), e = b.foes[b.f], s = SPECIES[e.sp], cx = W / 2, cy = H / 2 - 10;
-  box(g, [10, 10, 28], 0, 0, W, H);
-  for (let i = 0; i < 90; i++) box(g, [120, 200, 255, 60 + 60 * Math.sin(clock / 30 + i)], (i * 137) % W, (i * 71) % 190, 4, 4);
-  box(g, [78, 68, 92], cx - AW - 50, cy - AH - 30, AW * 2 + 100, AH * 2 + 80);
-  for (let j = 0; j < 14; j++) for (let i = 0; i < 24; i++) if ((i * 7 + j * 13) % 5 === 0) box(g, [98, 88, 110], cx - AW - 30 + i * 35, cy - AH - 10 + j * 33, 12, 4);
-  for (let i = 0; i < W; i += 24) { const h = 8 + Math.sin(clock / 25 + i / 50) * 5; box(g, [40, 190, 225], i, cy + AH + 50 - h, 24, h + 6); box(g, [190, 255, 255], i, cy + AH + 50 - h, 24, 3); }
-  for (let i = 0; i < 12; i++) { const x = cx - AW - 40 + i * 74; box(g, [200, 190, 170], x, cy - AH - 70 + (i % 3) * 8, 12, 50); box(g, [200, 190, 170], x - 8, cy - AH - 66 + (i % 3) * 8, 28, 8); }
+  const b = os.b, o = roster(state), e = b.foes[b.f], s = SPECIES[e.sp], sea = !!last.player && (M.terrain(last.player.x, last.player.y) === M.ACID || !!M.townAt(last.player.x, last.player.y)?.water);
+  const shake = b.shake ?? 0, sx = shake ? Math.round((noise(clock) - 0.5) * shake) * 2 : 0, sy = shake ? Math.round((noise(clock + 5) - 0.5) * shake) * 2 : 0;
+  const cx = W / 2 + sx, cy = H / 2 - 10 + sy;
+  g.ctx.imageSmoothingEnabled = false;
+  g.ctx.drawImage(stage(sea), sx - 8, sy - 8, W + 16, H + 16);
+  for (let i = 0; i < 50; i++) { const p = (clock / (140 + (i % 7) * 30) + noise(i)) % 1; dot(g, noise(i + 40) * W + Math.sin(clock / 40 + i) * 20, H - p * H, 4, sea ? [150, 255, 230] : [255, 170, 90], 200 * Math.sin(p * 3.14)); }
+  for (let i = 0; i < W; i += 16) { const h = 12 + Math.round((Math.sin(clock / 22 + i / 46) * 8) / 4) * 4; box(g, [28, 150, 150], i, cy + AH + 84 - h, 16, 200); box(g, [150, 255, 232], i, cy + AH + 84 - h, 16, 4); box(g, [90, 255, 220, 40], i, cy + AH + 68 - h, 16, 16); }
+  const mine = b.me === 0 ? [150, 240, 255] : SPECIES[o.party[b.me - 1].sp].col, theirs = s.col;
+  // auras on the floor
+  for (const [x, y, c] of [[b.x, b.y, mine], [e.x, e.y, theirs]]) { g.color(...c, 40 + 20 * Math.sin(clock / 12)); g.oval(cx + x - 52, cy + y + 6, 104, 38); g.color(6, 3, 6, 150); g.oval(cx + x - 30, cy + y + 15, 60, 20); }
   const t = e.tele;
   if (t) { // what is coming, before it comes
-    const k = 1 - t.t / t.of, m = MOVES[t.id];
-    if (t.r) { g.color(255, 90, 90, 60 + k * 90); g.oval(cx + t.x - t.r, cy + t.y - t.r * 0.8, t.r * 2, t.r * 1.6); g.color(255, 190, 190, 120); g.oval(cx + t.x - t.r * k, cy + t.y - t.r * k * 0.8, t.r * 2 * k, t.r * k * 1.6); }
-    else if (m.kind !== 'heal') for (let d = 30; d < 460; d += 22) box(g, [255, 90, 90, 70 + k * 150], cx + e.x + t.ux * d - 4, cy + e.y + t.uy * d - 4, 8, 8);
-    g.label(m.name, cx + e.x, cy + e.y - (s.big ? 124 : 96), 1, '#ffb0b0');
+    const k = 1 - t.t / t.of, m = MOVES[t.id], c = m.col ?? [255, 90, 90];
+    if (t.r) { g.color(255, 60, 60, 40 + k * 80); g.oval(cx + t.x - t.r, cy + t.y - t.r * 0.7, t.r * 2, t.r * 1.4); for (let i = 0; i < 36; i++) { const ang = i / 36 * 6.283 + clock / 30; dot(g, cx + t.x + Math.cos(ang) * t.r, cy + t.y + Math.sin(ang) * t.r * 0.7, 8, [255, 110, 110], 160 + 90 * k); } }
+    else if (m.kind !== 'heal') for (let d = 40; d < 460; d += 20) dot(g, cx + e.x + t.ux * d, cy + e.y - 10 + t.uy * d, (d + clock * 3) % 60 < 20 ? 12 : 8, [255, 90, 90], 70 + k * 170);
+    for (let i = 0; i < 16; i++) { const p = (k * 2.5 + noise(i)) % 1, ang = noise(i + 7) * 6.283; glow(g, cx + e.x + Math.cos(ang) * 80 * (1 - p), cy + e.y - 20 + Math.sin(ang) * 60 * (1 - p), 6, c, 255 * p); } // gathering
+    g.label(m.name, cx + e.x, cy + e.y - (s.big ? 140 : 112), 2, `rgb(${c})`);
   }
   const draw = [[b.y, () => {
-    box(g, [8, 6, 18, 110], cx + b.x - 26, cy + b.y + 18, 52, 10);
-    if (b.dodge > 0) fighter(g, o, b, cx + b.x - b.roll[0] * 36, cy + b.y - b.roll[1] * 36, e.x < b.x, true);
-    fighter(g, o, b, cx + b.x, cy + b.y, e.x < b.x, b.hurt % 6 > 3);
+    const px = cx + b.x, py = cy + b.y - Math.abs(Math.round(Math.sin(clock / 10) * 3));
+    if (b.dodge > 0 || b.dash) for (let i = 3; i > 0; i--) { g.ctx.globalAlpha = 0.5 - i * 0.13; fighter(g, o, b, px - (b.dash ? b.dash.vx * 2.4 : b.roll[0] * 22) * i, py - (b.dash ? b.dash.vy * 2.4 : b.roll[1] * 22) * i, e.x < b.x, true); }
+    g.ctx.globalAlpha = 1;
+    fighter(g, o, b, px, py, e.x < b.x, b.hurt % 6 > 3);
   }], [e.y, () => {
     if (e.held || b.over === 'caught') return;
-    box(g, [8, 6, 18, 110], cx + e.x - 30, cy + e.y + 18, 60, 10);
-    alien(g.ctx, s.art, s.col, cx + e.x, cy + e.y + 24 - (e.stun ? 0 : Math.abs(Math.sin(clock / 11)) * 5), s.big ? 6 : 5, { flip: e.x > b.x, flash: e.hurt % 6 > 3, big: s.big });
-    if (e.stun) for (let i = 0; i < 3; i++) box(g, [255, 240, 150], cx + e.x + Math.cos(clock / 8 + i * 2.1) * 30, cy + e.y - 60 + Math.sin(clock / 8 + i * 2.1) * 8, 6, 6);
+    const px = cx + e.x + (e.hurt ? Math.round(noise(clock) * 12 - 6) : 0), py = cy + e.y + 24 - (e.stun ? 0 : Math.abs(Math.sin(clock / 11)) * 7);
+    alien(g.ctx, s.art, s.col, px, py + (t ? Math.round(Math.sin(clock * 1.4) * 3) : 0), s.big ? 8 : 6, { flip: e.x > b.x, flash: e.hurt % 6 > 3, big: s.big });
+    if (e.stun) for (let i = 0; i < 5; i++) glow(g, px + Math.cos(clock / 8 + i * 1.26) * 40, py - 90 + Math.sin(clock / 8 + i * 1.26) * 12, 7, [255, 240, 150]);
   }]];
   draw.sort((p, q) => p[0] - q[0]).forEach(d => d[1]());
-  for (const p of b.shots) { box(g, [...p.col, 80], cx + p.x - 12, cy + p.y - 12, 24, 24); box(g, p.col, cx + p.x - 6, cy + p.y - 6, 12, 12); box(g, [255, 255, 255], cx + p.x - 3, cy + p.y - 3, 6, 6); }
+  for (const p of b.shots) { // comets
+    const len = Math.hypot(p.vx, p.vy) || 1;
+    for (let i = 9; i > 0; i--) dot(g, cx + p.x - p.vx * i * 1.7 + Math.sin(clock + i * 2) * i, cy + p.y - p.vy * i * 1.7 + Math.cos(clock + i * 2) * i, 22 - i * 2, p.col, 210 - i * 20);
+    glow(g, cx + p.x, cy + p.y, 18, p.col);
+    for (let i = 0; i < 3; i++) { const ang = clock / 3 + i * 2.1; dot(g, cx + p.x + Math.cos(ang) * 20 - p.vx / len * 6, cy + p.y + Math.sin(ang) * 20, 6, [255, 255, 255]); }
+  }
+  for (const v of b.vfx ?? []) effect(g, v, cx, cy);
   if (b.orb) { // the Jelly Orb: white jelly you can see through
     const q = b.orb, wob = q.phase === 'hold' ? Math.sin(q.t / 3) * Math.max(0, 8 - q.t / 3) : 0, x = cx + q.x + wob, y = cy + q.y;
-    if (q.phase === 'hold') alien(g.ctx, s.art, s.col, x, y + 16, 2, { alpha: 0.75 });
+    if (q.phase === 'hold') { alien(g.ctx, s.art, s.col, x, y + 16, 2, { alpha: 0.75 }); for (let i = 0; i < 14; i++) { const ang = i * 0.45 - clock / 14; dot(g, x + Math.cos(ang) * (38 + (q.t % 30) / 2), y + Math.sin(ang) * (38 + (q.t % 30) / 2), 6, [255, 255, 255], 255 - (q.t % 30) * 8); } }
+    else for (let i = 1; i < 8; i++) dot(g, x - (e.x - q.x) * i * 0.05, y - (e.y - q.y) * i * 0.05, 20 - i * 2, [255, 255, 255], 150 - i * 18);
     g.color(240, 250, 255, 90); g.oval(x - 27, y - 27, 54, 54);
     g.color(255, 255, 255, 190); g.ring(x - 27, y - 27, 54, 54);
     box(g, [255, 255, 255, 230], x - 16, y - 17, 9, 6); box(g, [255, 255, 255, 150], x - 18, y - 9, 6, 6); box(g, [255, 255, 255, 110], x + 9, y + 12, 9, 6);
   }
-  for (const p of b.pops) {
-    if (p.r) { g.color(...p.col, p.t * 10); g.ring(cx + p.x - p.r * (1 - p.t / 30), cy + p.y - p.r * (1 - p.t / 30) * 0.8, p.r * 2 * (1 - p.t / 30), p.r * 1.6 * (1 - p.t / 30)); }
-    else g.label(p.text, cx + p.x, cy + p.y - (40 - p.t), 2, `rgb(${p.col})`);
-  }
+  if (b.over === 'caught') for (let i = 0; i < 24; i++) { const p = (clock / 40 + noise(i)) % 1; glow(g, cx + e.x + Math.cos(i * 2.6) * p * 110, cy + e.y + Math.sin(i * 2.6) * p * 80 - p * 30, 9, i % 2 ? [255, 240, 150] : [255, 255, 255], 255 * (1 - p)); }
+  for (const p of b.pops) g.label(p.text, cx + p.x, cy + p.y - (40 - p.t), p.t > 32 ? 4 : 3, `rgb(${p.col})`);
   panel(g, 20, 16, 290, 40);
   const me = actor(o, b);
   hpRow(g, 32, 22, me.name, me.lvl, me.hp, me.max);
@@ -153,8 +224,9 @@ function battle(g, state, os, clock) {
   me.moves.forEach((id, i) => {
     const m = MOVES[id], x = 20 + i * 172, cd = (b.cd[`${b.me}${id}`] ?? 0) / m.cd;
     panel(g, x, H - 52, 158, 24);
-    box(g, [70, 130, 160, 150], x, H - 52, 158 * cd, 24);
-    left(g, `${'JKL'[i]} ${m.name}${m.acid ? ` (${o.acid})` : ''}`, x + 8, H - 44, 1, cd ? '#8a86a8' : '#bff6ff');
+    box(g, [...(m.col ?? [120, 200, 255]), cd ? 70 : 40], x, H - 52, 158 * (1 - cd), 24);
+    box(g, m.col ?? [120, 200, 255], x, H - 52, 5, 24);
+    left(g, `${'JKL'[i]} ${m.name}${m.acid ? ` (${o.acid})` : ''}`, x + 11, H - 44, 1, cd ? '#8a86a8' : '#fff');
   });
   left(g, `SPACE DODGE   Q ORB (${o.orb})   H SALVE (${o.salve})   1-4 SWAP${b.kind === 'wild' ? '   X FLEE' : ''}`, 20, H - 16, 1, '#ffe8a0');
   const big = b.over === 'won' ? 'YOU WIN!' : b.over === 'lost' ? 'ALL DOWN...' : b.over === 'caught' ? `CAUGHT ${s.name}!` : b.wait > 0 ? b.msg || 'READY...' : '';
@@ -214,7 +286,7 @@ function planetMap(g, state, ws, p) {
   const room = M.inRooms(p.y) ? M.roomOf(p.x, p.y)?.at : null, [px, py] = at(room?.x ?? p.x, room?.y ?? p.y);
   box(g, [255, 255, 255], px - 6, py - 6, 12, 12); box(g, [255, 70, 90], px - 4, py - 4, 8, 8);
   g.label('YOU', px, py + 10, 1, '#fff');
-  left(g, `SEALS ${o.seals.length}/5    RED: SHUT GATE    WHITE: OUTPOST`, 170, 556, 1, '#9fd8e8');
+  left(g, `SEALS ${Math.min(o.seals.length, CITIES.length)}/${CITIES.length}    RED: SHUT GATE    WHITE: OUTPOST`, 170, 556, 1, '#9fd8e8');
 }
 
 const WORLDS8 = [['OSSEON', [90, 200, 230]], ['DERMA', [220, 150, 140]], ['CORONA', [255, 190, 90]], ['FLESHENG', [200, 90, 100]], ['VIGIL', [190, 190, 240]], ['CIRCUITRA', [110, 220, 140]], ['TEMPUS', [210, 190, 120]], ['EMPYREAN', [250, 245, 220]]];

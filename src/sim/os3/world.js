@@ -125,7 +125,7 @@ export const osseon3 = {
   mapW: MW,
   mapH: MH,
   pad: M.PAD,
-  create: () => ({ os3: true, seals: [], tools: [], clock: 0, fight: null, maw: null, slain: false, ended: 0 }),
+  create: () => ({ os3: 2, seals: [], tools: [], clock: 0, fight: null, maw: null, slain: false, ended: 0 }),
 
   solid(ws, x, y, p) {
     if (x < 30 || y < 30 || x > MW - 30 || y > MH - 30) return true;
@@ -141,7 +141,7 @@ export const osseon3 = {
   arrive(state, ws, p) {
     mine(p);
     sync(state, ws);
-    tell(p, 'OSSEON: soul sand, blue acid, and the five cities of the Lacunari. Under the last of them sleeps the Soulmaw, and your rocket will not lift until it is beaten.',
+    tell(p, 'OSSEON: soul sand and the city of GLOAMHOLD. Far down its one road sleeps the Soulmaw, and your rocket will not lift until it is beaten.',
       'You have eight Jelly Orbs and no friends yet. Walk out onto ROUTE 1, wear down a wild alien in the tufts, and throw an orb (Q). Then win the seal at the GLOAMHOLD trial hall.');
   },
 
@@ -150,6 +150,7 @@ export const osseon3 = {
     const os = mine(p);
     if (os.mode === 'ENCOUNTER' || os.mode === 'BATTLE' || os.shop) return 0;
     if (M.inRooms(p.y) || ws.fight) return 1.2;
+    if (M.townAt(p.x, p.y)) return 1.15;
     return M.terrain(p.x, p.y) === M.ACID ? 2.4 : 1.9;
   },
 
