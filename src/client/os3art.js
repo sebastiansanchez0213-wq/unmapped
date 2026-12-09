@@ -12,6 +12,7 @@ import { drawFight } from './osseonart.js';
 import { alien, lacunari } from './os3sprites.js';
 import { furnitureOf } from '../sim/os3/rooms.js';
 import { follower } from './os3follow.js';
+import { STEPS, OVER, spotOf } from '../sim/os3/story.js';
 import { GREENS, CHIMES } from '../sim/os3/town.js';
 import { SITE_THINGS, BUILDERS } from '../sim/os3/wildroad.js';
 
@@ -478,7 +479,7 @@ function gate(g, gt, x, y, open, clock) {
     }
   }
   if (open) return;
-  const text = tool ? gt.need.toUpperCase() : CITIES[+gt.need.slice(5)].trial.seal, w = text.length * 6 + 20;
+  const text = gt.need === 'story' ? 'SOUTH GATE: BARRED' : tool ? gt.need.toUpperCase() : CITIES[+gt.need.slice(5)].trial.seal, w = text.length * 6 + 20;
   box(g, [20, 11, 8], x - w / 2 - 4, y - 128, w + 8, 24); box(g, [110, 76, 48], x - w / 2, y - 124, w, 16);
   g.label(text, x, y - 120, 1, '#ffe8b0');
 }
@@ -579,6 +580,12 @@ function tuft(g, c, x, y, clock, viewer) {
   if (c.r > 0.9) box(g, c.r > 0.95 ? [224, 112, 84] : [190, 150, 214], x - 3 + sway, y - 22, 6, 6); // here and there a flower
 }
 
+/** The gold mark over wherever the story goes next. */
+function mark(g, x, y, clock) {
+  const b = Math.round(Math.abs(Math.sin(clock / 14)) * 8);
+  box(g, [60, 34, 10], x - 9, y - 32 - b, 18, 30); box(g, [255, 208, 70], x - 5, y - 28 - b, 10, 15); box(g, [255, 208, 70], x - 5, y - 10 - b, 10, 6);
+}
+
 const trail = []; // where you have just been, newest first, with how far apart
 const gait = []; // for each follower: which way it faces, and how far through its step it is
 let lastStep = 0, lastBeat = 0;
@@ -612,6 +619,8 @@ export function standingOs3(g, ws, cx, cy, clock, viewer) {
   team(g, ws, viewer, cx, cy, add);
   if (M.inRooms(viewer.y)) {
     const r = M.roomOf(viewer.x, viewer.y);
+    const now = STEPS[ws.story ?? OVER];
+    if (r && now?.door && r.at?.name === now.door) { const k = keeperOf(r); add('storymark', k.x, k.y + 300, () => mark(g, k.x - cx, k.y - cy - 82, clock)); }
     if (r) { const k = keeperOf(r); add(`k${r.id}`, k.x, k.y, () => { lacunari(g.ctx, k.x - cx, k.y - cy + 8 + Math.round(Math.sin(clock / 20) * 2), { tone: r.id * 3 + 2, px: 4 }); g.label(k.name, k.x - cx, k.y - cy - 72, 1, '#ffe8a0'); }); }
     return list;
   }
@@ -629,6 +638,16 @@ export function standingOs3(g, ws, cx, cy, clock, viewer) {
     });
   }
   const o = viewer.os;
+  const at = ws.story ?? OVER, step = STEPS[at];
+  if (step) {
+    const q = spotOf(at);
+    if (step.fight) add('storyfoe', q.x, q.y + 16, () => { // somebody in a grey hood, waiting
+      shadow(g, q.x - cx, q.y - cy + 14, 36);
+      lacunari(g.ctx, q.x - cx, q.y - cy + 16, { tone: 7, px: at === 6 ? 4 : 3 });
+      box(g, [150, 150, 158, 90], q.x - cx - 18, q.y - cy - 36, 36, 40);
+    });
+    add('storymark', q.x, q.y + 400, () => mark(g, q.x - cx, q.y - cy - (step.fight ? 78 : 110), clock));
+  }
   // long grass, which stands in front of your legs as you wade through it
   for (let gy = Math.floor((cy - 20) / 30); gy <= (cy + H + 40) / 30; gy++) for (let gx = Math.floor((cx - 20) / 36); gx <= (cx + W + 20) / 36; gx++) {
     const key = gx * 100000 + gy;
@@ -657,7 +676,7 @@ export function standingOs3(g, ws, cx, cy, clock, viewer) {
   });
   for (const w of waysideList()) add(`s${w.x},${w.y}`, w.x, w.y, () => wayside(g, w, w.x - cx, w.y - cy, clock));
   for (const p of M.OUTPOSTS) add(`o${p.route}`, p.x, p.y + 46, () => outpost(g, p, p.x - cx, p.y - cy, clock));
-  for (const gt of M.GATES) add(`g${gt.route}${gt.t}`, gt.x, gt.y + 10, () => gate(g, gt, gt.x - cx, gt.y - cy, gt.need.startsWith('seal:') ? ws.seals.includes(+gt.need.slice(5)) : ws.tools.includes(gt.need), clock));
+  for (const gt of M.GATES) add(`g${gt.route}${gt.t}`, gt.x, gt.y + 10, () => gate(g, gt, gt.x - cx, gt.y - cy, gt.need === 'story' ? (ws.story ?? 0) >= OVER : gt.need.startsWith('seal:') ? ws.seals.includes(+gt.need.slice(5)) : ws.tools.includes(gt.need), clock));
   for (const t of M.TRAINERS) add(t.id, t.x, t.y + 16, () => {
     const beaten = viewer && ws.beaten?.[t.id];
     shadow(g, t.x - cx, t.y - cy + 14, 30);
