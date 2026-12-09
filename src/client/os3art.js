@@ -11,6 +11,7 @@ import { shadow } from './planetdraw.js';
 import { drawFight } from './osseonart.js';
 import { alien, lacunari } from './os3sprites.js';
 import { furnitureOf } from '../sim/os3/rooms.js';
+import { GREENS, CHIMES } from '../sim/os3/town.js';
 
 const CELL = 4, N = 64, TILE = N * CELL;
 const hsh = (x, y) => { const n = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453; return n - Math.floor(n); };
@@ -24,7 +25,7 @@ const GROUND = {
   [M.ACID]: [[24, 140, 148], [60, 186, 186], [16, 108, 122]],
   [M.FLOOR]: [[88, 62, 48], [104, 76, 58], [72, 50, 40]],
   [M.ROAD]: [[188, 152, 112], [208, 172, 130], [160, 126, 92]],
-  [M.TUFT]: [[116, 84, 60], [226, 194, 148], [80, 56, 42]],
+  [M.TUFT]: [[100, 86, 46], [134, 116, 60], [76, 64, 36]],
   [M.DARK]: [[52, 36, 30], [68, 48, 40], [36, 24, 22]],
   [M.WALK]: [[150, 208, 200], [180, 230, 220], [100, 160, 156]],
 };
@@ -198,7 +199,7 @@ export function paintOs3(g, ws, camX, camY, clock, viewer) {
   for (let gy = Math.floor(cy / 56); gy <= (cy + H) / 56; gy++) for (let gx = Math.floor(cx / 56); gx <= (cx + W) / 56; gx++) {
     const r = hsh(gx, gy), phase = (clock / 60 + r * 7) % 1, x = gx * 56 + Math.floor(r * 48), y = gy * 56 + Math.floor(hsh(gy, gx) * 48), kind = M.terrain(x, y);
     if (kind === M.ACID && phase < 0.5) { box(g, [210, 255, 255, 220 * Math.sin(phase * 6.28)], x - cx, y - cy, 12, 4); box(g, [90, 230, 255, 60], x - cx - 8, y - cy - 6, 28, 16); }
-    else if (kind === M.TUFT && r > 0.5) box(g, [170, 250, 255, 90 + 80 * Math.sin(clock / 25 + r * 40)], x - cx, y - cy - 6 - phase * 14, 4, 4);
+    else if (kind === M.TUFT && r > 0.8) box(g, [255, 220, 130, 90 + 80 * Math.sin(clock / 25 + r * 40)], x - cx, y - cy - 6 - phase * 14, 4, 4);
   }
   const ring = frame('osseon/bonering', 1);
   if (ring && Math.abs(M.ARENA_AT[0] - cx - W / 2) < 1300) centred(g, ring, M.ARENA_AT[0] - cx, M.ARENA_AT[1] - cy);
@@ -522,6 +523,20 @@ function wayside(g, w, x, y, clock) {
   g.ctx.drawImage(prop(w.kind, w.n % 3), Math.round(x - s / 2), Math.round(y - s * 0.9), s, s);
 }
 
+const grass = new Map();
+/** A clump of long grass: five blades that sway, and lean away from your feet. */
+function tuft(g, c, x, y, clock, viewer) {
+  const near = Math.abs(viewer.x - c.x) < 26 && Math.abs(viewer.y + 20 - c.y) < 22;
+  const sway = near ? Math.sign(c.x - viewer.x || 1) * 5 : Math.round(Math.sin(clock / 22 + c.x / 70) * 2);
+  for (let i = 0; i < 5; i++) {
+    const bx = x - 16 + i * 7, tall = 11 + Math.floor((c.r * 97 + i * 5) % 11), lean = sway + (i - 2);
+    box(g, [92, 82, 38], bx, y - tall * 0.5, 6, tall * 0.5);
+    box(g, i % 2 ? [152, 138, 62] : [132, 122, 56], bx + Math.round(lean / 2), y - tall, 4, tall * 0.6);
+    box(g, [212, 188, 98], bx + lean, y - tall - 4, 3, 5);
+  }
+  if (c.r > 0.9) box(g, c.r > 0.95 ? [224, 112, 84] : [190, 150, 214], x - 3 + sway, y - 22, 6, 6); // here and there a flower
+}
+
 export function standingOs3(g, ws, cx, cy, clock, viewer) {
   if (!ws.os3 || !viewer) return [];
   const list = [], add = (id, x, y, draw) => { if (x > cx - 220 && x < cx + W + 220 && y > cy - 160 && y < cy + H + 220) list.push({ id, y, draw }); };
@@ -544,6 +559,26 @@ export function standingOs3(g, ws, cx, cy, clock, viewer) {
     });
   }
   const o = viewer.os;
+  // long grass, which stands in front of your legs as you wade through it
+  for (let gy = Math.floor((cy - 20) / 30); gy <= (cy + H + 40) / 30; gy++) for (let gx = Math.floor((cx - 20) / 36); gx <= (cx + W + 20) / 36; gx++) {
+    const key = gx * 100000 + gy;
+    let clump = grass.get(key);
+    if (clump === undefined) {
+      const x = gx * 36 + (gy % 2) * 18 + Math.floor(hsh(gx, gy) * 12), y = gy * 30 + Math.floor(hsh(gy, gx) * 12);
+      grass.set(key, (clump = M.terrain(x, y) === M.TUFT && M.terrain(x, y - 14) === M.TUFT ? { x, y, r: hsh(gx + 7, gy) } : null));
+    }
+    if (clump) add(`t${key}`, clump.x, clump.y, () => tuft(g, clump, clump.x - cx, clump.y - cy, clock, viewer));
+  }
+  for (const p of GREENS) add(`park${p.n}`, p.x0 + 150, p.y1 - 12, () => { // its sign
+    const x = p.x0 + 150 - cx, y = p.y1 - 12 - cy, wide = p.name.length * 7 + 18;
+    box(g, [48, 30, 20], x - 5, y - 26, 10, 28); box(g, [48, 30, 20], x - wide / 2, y - 48, wide, 24); box(g, [128, 90, 54], x - wide / 2 + 3, y - 45, wide - 6, 18); g.label(p.name, x, y - 36, 1, '#ffe8b0');
+  });
+  for (const c of CHIMES) if (!ws.chimes?.[c.id]) add(`c${c.id}`, c.x, c.y + 6, () => { // a lost chime, bobbing and catching the light
+    const x = c.x - cx, y = Math.round(c.y - cy - 16 + Math.sin(clock / 14 + c.id) * 4), glow = 40 + 25 * Math.sin(clock / 9 + c.id);
+    shadow(g, x, c.y - cy + 6, 22);
+    box(g, [255, 214, 110, glow], x - 20, y - 22, 40, 40);
+    box(g, [150, 100, 40], x - 3, y - 16, 6, 6); box(g, [226, 170, 62], x - 7, y - 10, 14, 6); box(g, [244, 196, 80], x - 10, y - 4, 20, 10); box(g, [150, 100, 40], x - 13, y + 6, 26, 5); box(g, [255, 240, 180], x - 6, y - 7, 4, 10); box(g, [110, 70, 32], x - 3, y + 11, 6, 4);
+  });
   for (const w of waysideList()) add(`s${w.x},${w.y}`, w.x, w.y, () => wayside(g, w, w.x - cx, w.y - cy, clock));
   for (const p of M.OUTPOSTS) add(`o${p.route}`, p.x, p.y + 46, () => outpost(g, p, p.x - cx, p.y - cy, clock));
   for (const gt of M.GATES) add(`g${gt.route}${gt.t}`, gt.x, gt.y + 10, () => gate(g, gt, gt.x - cx, gt.y - cy, gt.need.startsWith('seal:') ? ws.seals.includes(+gt.need.slice(5)) : ws.tools.includes(gt.need), clock));

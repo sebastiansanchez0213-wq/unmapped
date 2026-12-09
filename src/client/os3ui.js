@@ -7,6 +7,7 @@ import { roster, actor, maxHp, toolsOf, YOU_HP, AW, AH, DODGE_CD, HASTE } from '
 import { VIEW_W as W, VIEW_H as H } from '../sim/space.js';
 import { ben, teamBen } from './os3ben.js';
 import { drawCrewMember } from './outfitart.js';
+import { STARTERS } from '../sim/os3/town.js';
 import { alien } from './os3sprites.js';
 import { seen } from './os3art.js';
 import { amount, SEA, BLUE, MW, MH } from '../sim/osseon.js';
@@ -34,7 +35,23 @@ const bar = (g, x, y, w, k, c) => { box(g, [8, 6, 18], x - 2, y - 2, w + 4, 12);
 const left = (g, text, x, y, s, c) => g.label(text, x + text.length * 3 * s, y, s, c);
 const life = k => (k > 0.5 ? [110, 240, 170] : k > 0.25 ? [255, 214, 90] : [255, 100, 100]);
 
-export const capturesOs3 = () => !!tab;
+export const capturesOs3 = () => !!tab || !!last?.player?.os?.pick;
+
+const ABOUT = { drift: ['A SHY LITTLE FLOATER.', 'QUICK, HARD TO PIN DOWN.'], wick: ['A WALKING CANDLE.', 'HITS HARD WITH FIRE.'], parasol: ['A DRIFTING HOOD.', 'TOUGH, AND HEALS ITSELF.'] };
+const cardAt = i => ({ x: W / 2 - 372 + i * 256, y: 190, w: 232, h: 270 });
+function picker(g, clock) {
+  box(g, [10, 6, 4, 190], 0, 0, W, H);
+  g.label('CHOOSE YOUR FIRST FRIEND', W / 2, 130, 3, '#ffe8b0');
+  g.label('IT IS FREE. CLICK ONE, OR PRESS 1, 2 OR 3.', W / 2, 162, 1, '#e0c8a0');
+  STARTERS.forEach((sp, i) => {
+    const c = cardAt(i), s = SPECIES[sp], mid = c.x + c.w / 2;
+    panel(g, c.x, c.y, c.w, c.h);
+    alien(g.ctx, s.art, s.col, mid, c.y + 150 + Math.round(Math.sin(clock / 18 + i * 2) * 4), 5);
+    g.label(s.name, mid, c.y + 190, 3, '#ffe8b0');
+    ABOUT[sp].forEach((line, j) => g.label(line, mid, c.y + 220 + j * 16, 1, '#e0c8a0'));
+    g.label(``, c.x + 16, c.y + 18, 2, '#ffd860');
+  });
+}
 
 // the admin page: [what the button says, what it does, anything it needs]
 const there = (x, y) => () => ({ x, y });
@@ -90,6 +107,13 @@ export function inputOs3({ input, state, ws, player, commands, busy }) {
     return;
   }
   if (busy) return;
+  if (os.pick) { // nothing else until you have chosen
+    STARTERS.forEach((sp, i) => {
+      const c = cardAt(i);
+      if (hit(String(i + 1)) || input.clicks.some(k => k.x >= c.x && k.x <= c.x + c.w && k.y >= c.y && k.y <= c.y + c.h)) send({ act: 'starter', sp });
+    });
+    return;
+  }
   if (!player.hover?.on && tab === 3) tab = null;
   if (player.hover?.on && hit('z')) tab = tab === 3 ? null : 3;
   if (hit('m')) tab = tab === 1 ? null : 1;
@@ -355,6 +379,7 @@ export function hudOs3(g, ws) {
   const { state, player: p } = last, os = p?.os, clock = seen.clock;
   if (!os || !ws.os3) return;
   if (os.mode === 'BATTLE' && os.b) return battle(g, state, os, clock);
+  if (os.pick) return picker(g, clock);
   if (os.mode === 'ENCOUNTER') { // the world closes in
     const k = os.t / 55;
     if (os.t % 12 < 5 && os.t < 30) box(g, [200, 250, 255, 150], 0, 0, W, H);

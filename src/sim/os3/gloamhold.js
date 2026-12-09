@@ -24,12 +24,26 @@ export const LANES = [
   [[28, 20], [31, 22.6]],
   [[11, 20.6], [11.4, 23.8]],
   [[23, 21], [22.6, 24]],
+  [[22.8, 15.8], [24.6, 15.8]], // into Lantern Grass
+  [[11.3, 17], [12.8, 17]],     // into Sweepers Field
 ];
 
 // Open paved ground: [left, top, right, bottom]
 export const SQUARES = [
   [13.4, 10.6, 20.8, 15.4], // the town square
   [5, 17.2, 9, 20.6],       // the landing ground, where the rocket comes down
+];
+
+// The parks: long grass where wild aliens live. Name, left top right bottom, and who lives there.
+export const PARKS = [
+  ['MOTH GREEN', 7, 5.8, 10.7, 9.6, [['drift', 2], ['drift', 3], ['wick', 2]]],
+  ['THE PETAL BEDS', 23.7, 5.6, 27.3, 9, [['parasol', 3], ['drift', 3], ['parasol', 4]]],
+  ['CHIME MEADOW', 12.1, 5.6, 16.2, 7.8, [['wick', 3], ['drift', 3], ['wick', 4]]],
+  ['THE WEST WILDS', 1.2, 5.8, 5.2, 10, [['drift', 4], ['wispbone', 3], ['parasol', 4]]],
+  ['LANTERN GRASS', 24, 13.9, 27.3, 17.6, [['wick', 4], ['wick', 5], ['wispbone', 4]]],
+  ['SWEEPERS FIELD', 12.1, 15.9, 16, 18, [['wispbone', 3], ['drift', 3], ['wick', 3]]],
+  ['THE LOST LAWN', 18, 15.9, 22.2, 18, [['parasol', 4], ['drift', 4], ['wispbone', 5]]],
+  ['THE DUKES HEDGE', 29, 14.2, 32.8, 18.8, [['duskhorn', 5], ['parasol', 5], ['duskhorn', 6]]],
 ];
 
 // The buildings you can tell the town by, and every one you can walk into: kind, where, what it is called, how it looks.

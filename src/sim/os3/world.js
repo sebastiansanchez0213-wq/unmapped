@@ -3,6 +3,7 @@
 // MAP, MENU and SPACE are screens of the client. No drawing, no input here.
 
 import { CITIES, ROUTES, SPECIES, ITEMS, TOOLS, CURRENCY } from './data.js';
+import { CHIMES, STARTERS, errands, parkAt } from './town.js';
 import * as M from './map.js';
 import * as B from './battle.js';
 import * as Boss from './boss.js';
@@ -14,7 +15,7 @@ const say = (p, text) => { p.notice = text; p.noticeId++; };
 const tell = (p, ...lines) => { p.talk = { n: (p.talk?.n ?? 0) + 1, lines }; };
 export const mine = p => (p.os ??= { mode: 'OVERWORLD', b: null, walk: 0, hold: 0 });
 const canOpen = (ws, g) => (g.need.startsWith('seal:') ? ws.seals.includes(+g.need.slice(5)) : ws.tools.includes(g.need));
-const sync = (state, ws) => { const o = B.roster(state); ws.seals = [...o.seals]; ws.tools = [...B.toolsOf(o)]; ws.beaten = { ...o.beaten }; ws.caught = o.party.length + o.box.length > 0; };
+const sync = (state, ws) => { const o = B.roster(state); ws.seals = [...o.seals]; ws.tools = [...B.toolsOf(o)]; ws.beaten = { ...o.beaten }; ws.chimes = { ...o.chimes }; ws.errands = errands(o).map(([, label, have, need]) => [`ERRAND: ${label} ${Math.min(have, need)}/${need}`, have >= need]); ws.caught = o.party.length + o.box.length > (o.starter ? 1 : 0); };
 const gateName = need => (need.startsWith('seal:') ? `SHUT. IT OPENS FOR THE ${CITIES[+need.slice(5)].trial.seal}.` : `YOU NEED ${TOOLS[need].name} HERE: A ${TOOLS[need].from} KNOWS HOW.`);
 
 function move(p, x, y) {
@@ -77,6 +78,8 @@ function finish(state, ws, p) {
   os.b = null;
   os.hold = 25;
   const said = [];
+  const park = b.kind === 'wild' && parkAt(p.x, p.y);
+  if (park && (b.over === 'won' || b.over === 'caught')) (o.parks ??= {})[park.n] = 1;
   if (b.over === 'won') {
     const xp = b.foes.reduce((n, f) => n + f.lvl * 7, 0);
     for (const m of o.party) if (m.hp > 0) said.push(...B.grow(m, xp));
@@ -168,7 +171,7 @@ export const osseon3 = {
     mine(p);
     sync(state, ws);
     tell(p, 'OSSEON: soul sand and the city of GLOAMHOLD. Far down its one road sleeps the Soulmaw, and your rocket will not lift until it is beaten.',
-      'You have eight Jelly Orbs and no friends yet. Walk out onto ROUTE 1, wear down a wild alien in the tufts, and throw an orb (Q). Then win the seal at the GLOAMHOLD trial hall.');
+      'You have eight Jelly Orbs and one free friend to choose. Find more in the long grass of the parks or out on ROUTE 1: wear one down and throw an orb (Q). Then win the seal at the GLOAMHOLD trial hall.');
   },
 
   free: (ws, p) => !!p, // walk any of eight ways
@@ -187,6 +190,18 @@ export const osseon3 = {
     if (M.inRooms(p.y)) return;
     const town = M.townAt(p.x, p.y);
     if (town && o.last !== town.id) o.last = town.id;
+    const chime = CHIMES.find(c => !o.chimes?.[c.id] && Math.hypot(p.x - c.x, p.y - c.y) < 44);
+    if (chime) {
+      (o.chimes ??= {})[chime.id] = 1; o.glint += 5;
+      say(p, `A LOST BELL CHIME! ${Object.keys(o.chimes).length} OF ${CHIMES.length}. +5 ${CURRENCY}`);
+      sync(state, ws);
+    }
+    if (state.tick % 25 === 0) for (const m of [...o.party, ...o.box]) (o.kinds ??= {})[m.sp] = 1;
+    if (state.tick % 25 === 0) for (const [id, label, have, need, glint, orbs] of errands(o)) {
+      if (have < need || o.paid?.[id]) continue;
+      (o.paid ??= {})[id] = 1; o.glint += glint; o.orb += orbs;
+      tell(p, `ERRAND DONE: ${label}.`, `+${glint} ${CURRENCY}, +${orbs} JELLY ORBS.`);
+    }
     if (state.tick % 20 === 0) {
       const on = !town && M.onRoute(p.x, p.y);
       const name = town ? M.hoodAt(p.x, p.y).name : on && on.d < 160 ? on.r.name : '';
@@ -195,7 +210,8 @@ export const osseon3 = {
     if (step < 0.5 || step > 60) return;
     const t = M.TRAINERS.find(t => !o.beaten[t.id] && Math.hypot(p.x - t.x, p.y - t.y) < 105);
     if (t) { say(p, `${t.name}: ${t.line.toUpperCase()}`); return encounter(p, 'trainer', t.team, { id: t.id, name: t.name, line: t.line }); }
-    const z = M.ZONES.find(z => Math.hypot(p.x - z.x, p.y - z.y) < z.rad);
+    const park = M.terrain(p.x, p.y) === M.TUFT && parkAt(p.x, p.y);
+    const z = park ? { table: park.wild } : M.ZONES.find(z => Math.hypot(p.x - z.x, p.y - z.y) < z.rad);
     if (!z || M.terrain(p.x, p.y) === M.OUT) return;
     os.walk += step;
     if (os.walk < 110) return;
@@ -208,6 +224,7 @@ export const osseon3 = {
     if (state.tick % 25 === 0) sync(state, ws);
     for (const p of out) {
       const os = mine(p), o = B.roster(state);
+      os.pick = !o.starter && os.mode === 'OVERWORLD' && !ws.fight; // you have a first friend still to choose
       if (os.mode === 'ENCOUNTER' && ++os.t >= 55) {
         os.b = B.begin(o, os.next.kind, os.next.team, os.next.info);
         os.mode = 'BATTLE';
@@ -225,6 +242,17 @@ export const osseon3 = {
 
   command(state, ws, p, c) {
     const os = mine(p), o = B.roster(state);
+    if (c.act === 'starter') {
+      if (o.starter || !STARTERS.includes(c.sp)) return true;
+      o.starter = c.sp;
+      os.pick = false;
+      const m = B.make(c.sp, 3);
+      (o.party.length < 3 ? o.party : o.box).push(m);
+      (o.kinds ??= {})[c.sp] = 1;
+      sync(state, ws);
+      tell(p, `${SPECIES[c.sp].name} IS YOURS. IT SEEMS PLEASED ABOUT IT.`, 'PRESS 2 IN A FIGHT TO SEND IT IN.');
+      return true;
+    }
     if (c.type === 'choose' && p.choice?.id === 'trial') {
       const city = p.choice.city;
       p.choice = null;
@@ -273,6 +301,8 @@ export const osseon3 = {
     if (t.what === 'door') {
       if (t.from) os.from = t.from;
       move(p, ...t.to);
+      const into = M.inRooms(t.to[1]) && M.roomOf(...t.to)?.at.look;
+      if (into) (o.visited ??= {})[into] = 1;
       os.shop = false;
       if (t.name) say(p, t.name);
       return;
@@ -305,7 +335,7 @@ export const osseon3 = {
   objectives(ws) {
     const rows = CITIES.map((c, i) => [`${c.name}: WIN THE ${c.trial.seal}`, ws.seals.includes(i)]);
     const next = rows.findIndex(r => !r[1]);
-    return [['CATCH YOUR FIRST ALIEN ON ROUTE 1', !!ws.caught], ...rows.slice(0, next < 0 ? rows.length : next + 1), ['BEAT THE SOULMAW AT THE RING OF BONES', ws.slain]];
+    return [['CATCH A WILD ALIEN IN THE LONG GRASS', !!ws.caught], ...rows.slice(0, next < 0 ? rows.length : next + 1), ['BEAT THE SOULMAW AT THE RING OF BONES', ws.slain], ...(ws.errands ?? [])];
   },
 
   music(ws, p) {

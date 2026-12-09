@@ -4,6 +4,7 @@ import { CITIES, ROUTES, ROUTE_W } from './data.js';
 import { RING } from '../osseon.js';
 import { SQUARE, ACROSS, DOWN, STREETS, LANES, SQUARES, DOORS, HOUSES, HOODS } from './gloamhold.js';
 import { HOMES, furnitureOf } from './rooms.js';
+import { GREENS, DUELISTS, parkAt } from './town.js';
 
 export const PAD = { x: 34220, y: 26010, down: 26010 };
 export const ARENA_AT = RING; // the Soulmaw's ring of bones, where it has always been
@@ -92,7 +93,7 @@ export function hoodAt(x, y) {
   const t = townAt(x, y);
   if (!t) return null;
   const [ox, oy] = corner(t), n = hoodOf((x - ox) / SQUARE, (y - oy) / SQUARE);
-  return { n, name: HOODS[n][0] };
+  return { n, name: parkAt(x, y)?.name ?? HOODS[n][0] };
 }
 export const TOWNS = CITIES.map((c, ci) => {
   const t = { ...c, houses: [], doors: [], grid: new Map(), walkers: [], lamps: [] };
@@ -108,6 +109,7 @@ export const TOWNS = CITIES.map((c, ci) => {
   });
   const free = (x, y, w, h) => {
     if (!within(c, x, y, 0.98) || Math.hypot(x - PAD.x, y - PAD.y) < 300) return false;
+    if (GREENS.some(p => x + w / 2 > p.x0 + 20 && x - w / 2 < p.x1 - 20 && y + h / 2 > p.y0 + 20 && y - h / 2 < p.y1 - 20)) return false;
     // neighbours may overlap a little: their roofs cover the join, and no yard is left between them
     if (housesIn(t, x - w / 2, y - h / 2, x + w / 2, y + h / 2).some(o => Math.abs(o.x - x) < (o.w + w) / 2 - 24 && Math.abs(o.y - y) < (o.h + h) / 2 - 34)) return false;
     if (t.doors.some(d => Math.abs(d.x - x) < (w + d.w) / 2 && y - h / 2 < d.y + d.h / 2 + 110 && y + h / 2 > d.y)) return false; // doorsteps stay clear
@@ -169,10 +171,10 @@ export const OUTPOSTS = ROUTES.map((r, i) => {
 });
 export const GATES = ROUTES.flatMap((r, i) => r.gates.map(([t, need]) => ({ ...pointAt(r, t), need, route: i, t })));
 export const ZONES = ROUTES.flatMap((r, i) => r.wild.map(([t, table]) => ({ ...pointAt(r, t), rad: 200, table, route: i })));
-export const TRAINERS = ROUTES.flatMap((r, i) => r.trainers.map(([t, name, team, line], k) => {
+export const TRAINERS = [...DUELISTS, ...ROUTES.flatMap((r, i) => r.trainers.map(([t, name, team, line], k) => {
   const p = pointAt(r, t), side = k % 2 ? 1 : -1;
   return { id: `t${i}${k}`, x: p.x - p.uy * 70 * side, y: p.y + p.ux * 70 * side, name, team, line, route: i };
-}));
+}))];
 
 // ---- terrain ----
 export const OUT = 0, SAND = 1, EDGE = 2, ACID = 3, FLOOR = 4, ROAD = 5, TUFT = 6, DARK = 7, WALK = 8;
@@ -180,6 +182,7 @@ export function terrain(x, y) {
   const town = townAt(x, y);
   if (town) {
     if (streetDist(town, x, y) < 0) return town.water ? WALK : ROAD;
+    if (parkAt(x, y) && streetDist(town, x, y) > 22) return TUFT;
     return town.water ? ACID : FLOOR;
   }
   const ring = Math.hypot(x - ARENA_AT[0], y - ARENA_AT[1]);
