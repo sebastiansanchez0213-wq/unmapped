@@ -45,7 +45,7 @@ export function onRoute(x, y) {
 export const inHouse = (h, x, y, pad = 0) => Math.abs(x - h.x) < h.w / 2 + 8 + pad && y > h.y - h.h / 2 - 8 - pad && y < h.y + h.h / 2 + 4 + pad;
 
 // ---- cities: laid out from a drawing (gloamhold.js): hand-placed streets, and house against house everywhere else ----
-const SIZES = { trial: [280, 230], shop: [220, 190], rest: [220, 190], home: [200, 170] };
+const SIZES = { trial: [460, 360], shop: [370, 300], rest: [370, 300], home: [340, 280] };
 const CELLS = 400, cell = (i, j) => i * 100000 + j;
 const corner = c => [c.x - ACROSS * SQUARE / 2, c.y - DOWN * SQUARE / 2];
 let lines = null; // every straight piece of street, in paces
@@ -95,19 +95,19 @@ export const TOWNS = CITIES.map((c, ci) => {
     if (housesIn(t, x - w / 2 - 20, y - h / 2 - 20, x + w / 2 + 20, y + h / 2 + 20).some(o => Math.abs(o.x - x) < (o.w + w) / 2 + 2 && Math.abs(o.y - y) < (o.h + h) / 2 + 2)) return false;
     return !t.doors.some(d => Math.abs(d.x - x) < (w + d.w) / 2 && y - h / 2 < d.y + d.h / 2 + 110 && y + h / 2 > d.y); // doorsteps stay clear
   };
-  const build = (x, y, kind, colour) => put({ x, y, w: kind.w, h: kind.h, kind: 'deco', city: ci, art: (kind.art + colour) % 36, face: kind.face });
+  const build = (x, y, kind, colour) => put({ x, y, w: kind.w, h: kind.h, kind: 'deco', city: ci, art: (kind.art + colour) % 36, face: 0, shape: kind.shape });
   // row by row, each neighbourhood sets its houses down in its own order, shoulder to shoulder
   for (const [, left, top, right, bottom, colour, order] of HOODS) {
-    for (let row = 0, y = oy + top * SQUARE + 74; y < oy + bottom * SQUARE; row++, y += 148) {
+    for (let row = 0, y = oy + top * SQUARE + 130; y < oy + bottom * SQUARE; row++, y += 256) {
       for (let x = ox + left * SQUARE, n = row * 5; x < ox + right * SQUARE;) {
-        const kind = [HOUSES[order[n % order.length]], HOUSES.D].find(k => x + k.w <= ox + right * SQUARE + 40 && free(x + k.w / 2, y, k.w, k.h));
+        const kind = [HOUSES[order[n % order.length]], HOUSES.D, HOUSES.I].find(k => x + k.w <= ox + right * SQUARE + 40 && free(x + k.w / 2, y, k.w, k.h));
         if (kind) { build(x + kind.w / 2, y, kind, colour); x += kind.w + 4; n++; } else x += 14;
       }
     }
   }
   // and sheds and lean-tos in every corner that is left
-  for (const [w, h] of [[96, 108], [72, 84]]) for (let y = oy; y < oy + DOWN * SQUARE; y += 24) for (let x = ox; x < ox + ACROSS * SQUARE; x += 24) {
-    if (!hits(t, x, y) && free(x, y, w, h)) build(x, y, { w, h, art: 3, face: (x + y) % 96 ? 0 : 1 }, Math.floor((x - ox) / 1600) * 4);
+  for (const [w, h] of [[168, 200], [128, 150]]) for (let y = oy; y < oy + DOWN * SQUARE; y += 24) for (let x = ox; x < ox + ACROSS * SQUARE; x += 24) {
+    if (!hits(t, x, y) && free(x, y, w, h)) build(x, y, { w, h, art: 3, face: 0, shape: ['dome', 'mushroom', 'gable'][(x + y) / 24 % 3] }, Math.floor((x - ox) / 1600) * 4);
   }
   // lamps down the sides of the streets, and Lacunari walking up and down them
   streetsOf(c).forEach((s, k) => {

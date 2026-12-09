@@ -52,6 +52,22 @@ function paving(wx, wy, far, dirt, stone) {
   if (d < 34 && hsh(Math.floor(wx / 3), Math.floor(wy / 2)) > 0.95) return stone.map(v => v * 0.72);
   return dirt;
 }
+/** Brown dust hanging over everything: a thin wash, and thicker banks of it that drift past. */
+function haze(g, camX, camY, clock) {
+  const c = g.ctx, wrap = (v, n) => ((v % n) + n) % n;
+  c.fillStyle = 'rgba(132,88,52,0.14)';
+  c.fillRect(0, 0, W, H);
+  for (let i = 0; i < 14; i++) {
+    const x = wrap(hsh(i, 11) * 1900 + clock * (0.35 + hsh(i, 12) * 0.5) - camX * 1.15, 1900) - 470;
+    const y = wrap(hsh(i, 13) * 1300 + Math.sin(clock / 130 + i) * 40 - camY * 1.15, 1300) - 330;
+    const rad = 190 + hsh(i, 14) * 220;
+    const bank = c.createRadialGradient(x, y, 0, x, y, rad);
+    bank.addColorStop(0, `rgba(158,110,68,${0.2 + 0.07 * Math.sin(clock / 90 + i * 2)})`);
+    bank.addColorStop(1, 'rgba(158,110,68,0)');
+    c.fillStyle = bank;
+    c.fillRect(x - rad, y - rad, rad * 2, rad * 2);
+  }
+}
 const tiles = new Map();
 function tile(tx, ty) {
   const key = `${tx},${ty}`;
@@ -153,99 +169,131 @@ export function paintOs3(g, ws, camX, camY, clock, viewer) {
 }
 
 // ---- things that stand up ----
-const D = 6, built = new Map();
+const D = 8, built = new Map();
 const hue = (c, k) => `rgb(${c.map(v => Math.max(0, Math.min(255, Math.round(v * k))))})`;
 /** Which way a house looks: 0 at you, 1 away, 2 left, 3 right. */
 const facing = h => h.face ?? 0;
 function paintHouse(h, face) {
   const L = LOOK[h.city], special = h.kind === 'trial' || h.kind === 'shop' || h.kind === 'rest';
-  const w = Math.round(h.w / D), tall = Math.round(h.h / D), up = 8, pad = 3;
-  const image = Object.assign(document.createElement('canvas'), { width: w + pad * 2, height: tall + up + 3 });
+  const w = Math.round(h.w / D), tall = Math.round(h.h / D), up = 18, pad = 4;
+  const image = Object.assign(document.createElement('canvas'), { width: (w + pad * 2) * 2, height: (tall + up + 3) * 2 });
   const c = image.getContext('2d'), seed = (h.art ?? 0) + w * 7 + tall;
-  const dot = (col, x, y, bw = 1, bh = 1) => { c.fillStyle = typeof col === 'string' ? col : hue(col, 1); c.fillRect(Math.round(x), Math.round(y), Math.max(0, Math.round(bw)), Math.max(0, Math.round(bh))); };
+  c.scale(2, 2);
+  const half = v => Math.round(v * 2) / 2; // one fine pixel is half a unit
+  const dot = (col, x, y, bw = 1, bh = 1) => { c.fillStyle = typeof col === 'string' ? col : hue(col, 1); c.fillRect(half(x), half(y), Math.max(0, half(bw)), Math.max(0, half(bh))); };
   const roof = special ? L.special[h.kind] : L.roofs[(h.art ?? 0) % L.roofs.length];
   const wall = L.walls[((h.art ?? 0) >> 2) % L.walls.length];
-  const base = up + tall, ink = [10, 6, 10], mid = pad + Math.floor(w / 2), windows = [];
-  const stones = (x0, y0, bw, bh) => { // courses of stone, each block its own shade
+  const base = up + tall, ink = [10, 6, 10], mid = pad + w / 2, windows = [];
+  const body = (x0, y0, bw) => { // stone walls with a post at each corner
+    x0 = Math.round(x0); bw = Math.round(bw);
+    const bh = base - y0;
     dot(ink, x0 - 1, y0, bw + 2, bh + 1);
-    for (let y = y0, row = 0; y < y0 + bh; y += 3, row++) for (let x = -(row % 2) * 3; x < bw; x += 6) {
-      const a = Math.max(0, x), n = Math.min(bw, x + 5) - a, k = (0.84 + hsh(x + seed, y) * 0.3) * (a > bw - 7 ? 0.72 : 1), t = Math.min(2, y0 + bh - y);
-      dot(hue(wall, k), x0 + a, y, n, t); dot(hue(wall, k * 1.25), x0 + a, y, n, 1);
+    for (let y = y0, row = 0; y < base; y += 2, row++) for (let x = -(row % 2) * 2; x < bw; x += 4) {
+      const a = Math.max(0, x), n = Math.min(bw, x + 3.5) - a, k = (0.82 + hsh(x + seed, y) * 0.32) * (a > bw - 7 ? 0.72 : 1), t = Math.min(1.5, base - y);
+      dot(hue(wall, k), x0 + a, y, n, t); dot(hue(wall, k * 1.28), x0 + a, y, n, 0.5);
+      if (hsh(y, x + seed) > 0.8) dot(hue(wall, k * 0.7), x0 + a + 1, y + 0.5, 1, 0.5);
     }
-    dot(L.trim, x0, y0 + bh - 1, bw, 1);
+    for (const x of [x0, x0 + bw - 2]) { dot(L.trim, x, y0, 2, bh); dot(L.rim, x, y0, 1, bh); }
+    dot('rgba(0,0,0,0.45)', x0, y0 + 1, bw, 2);
   };
-  const shingles = (x0, y, bw, k, row) => { // one course of the roof
-    dot(hue(roof, k), x0, y, bw, 2);
-    dot(hue(roof, k * 1.35), x0, y, bw, 1);
-    for (let x = (row % 2) * 2 + 1; x < bw; x += 4) dot(hue(roof, k * 0.6), x0 + x, y, 1, 2);
+  const roofOn = (cx, y, wide, high, shape) => { // shingles, course by course, following the roof's outline
+    let top = y, last = wide;
+    for (let k = 0, row = 0; k < high; k += 1.5, row++) {
+      const f = k / high, hw = Math.max(1, half(wide * (shape === 'point' ? 1 - f * 0.92 : shape === 'dome' ? Math.sqrt(1 - f * f * 0.96) : 1 - f * 0.22)));
+      const x0 = cx - hw, col = f > 0.65 ? 1.15 : 0.95, at = y - k - 1.5;
+      dot(ink, x0 - 0.5, at - 0.5, hw * 2 + 1, 2);
+      dot(hue(roof, col), x0, at, hw * 2, 1.5); dot(hue(roof, col * 1.35), x0, at, hw * 2, 0.5);
+      for (let x = (row % 2) * 1.5 + 1; x < hw * 2 - 0.5; x += 3) { dot(hue(roof, col * 0.55), x0 + x, at + 0.5, 0.5, 1); dot(hue(roof, col * (0.85 + hsh(x, row + seed) * 0.4)), x0 + x + 0.5, at + 0.5, 2, 0.5); }
+      dot(L.rim, x0 - 0.5, at + 0.5, 0.5, 1); dot(hue(L.rim, 0.65), x0 + hw * 2, at + 0.5, 0.5, 1);
+      top = at; last = hw;
+    }
+    dot(ink, cx - last - 0.5, top - 1.5, last * 2 + 1, 1.5); dot(L.rim, cx - last, top - 1, last * 2, 1);
+    dot(ink, cx - wide - 1.5, y - 0.5, wide * 2 + 3, 2); dot(L.rim, cx - wide - 1, y, wide * 2 + 2, 0.5); dot(hue(L.rim, 0.6), cx - wide - 1, y + 0.5, wide * 2 + 2, 0.5);
+    return top;
   };
   const pane = (x, y) => {
-    dot(ink, x - 1, y - 1, 6, 7); dot(L.rim, x - 1, y + 5, 6, 1);
-    dot(L.glow, x, y, 4, 4); dot(hue(L.glow, 0.7), x, y + 3, 4, 1); dot([255, 244, 210], x, y, 1, 2);
-    dot(ink, x + 2, y, 1, 4); dot(ink, x, y + 2, 4, 1);
-    windows.push(x);
+    x = half(x); y = half(y);
+    dot(ink, x - 1, y - 1, 6, 6.5); dot(L.rim, x - 0.5, y - 0.5, 5, 5); dot(ink, x, y, 4, 4);
+    dot(L.glow, x + 0.5, y + 0.5, 3, 3); dot(hue(L.glow, 0.7), x + 0.5, y + 2.5, 3, 1); dot([255, 244, 210], x + 0.5, y + 0.5, 0.5, 1.5);
+    dot(ink, x + 2, y, 0.5, 4); dot(ink, x, y + 2, 4, 0.5);
+    dot(L.rim, x - 1.5, y + 4.5, 7, 1); dot(ink, x - 1.5, y + 5.5, 7, 0.5);
+    for (const s of [-2.5, 5]) { dot(ink, x + s, y - 0.5, 1.5, 5); dot(L.trim, x + s + 0.5, y, 0.5, 4); }
+    windows.push([x, y]);
   };
+  const door = cx => {
+    const dw = special ? 9 : 6, dh = 10, dx = Math.round(cx - dw / 2);
+    dot(ink, dx - 2, base - dh - 2, dw + 4, dh + 2); dot(L.rim, dx - 1, base - dh - 1, dw + 2, dh + 1); dot(ink, dx - 1, base - dh - 1, 1, 1); dot(ink, dx + dw, base - dh - 1, 1, 1);
+    dot(special ? L.glow : L.trim, dx, base - dh, dw, dh);
+    if (special) dot(ink, dx + Math.floor(dw / 2), base - dh, 1, dh);
+    else { for (let i = 1; i < dw; i += 1.5) dot(ink, dx + i, base - dh + 0.5, 0.5, dh - 0.5); for (const y of [2.5, dh - 3]) { dot(L.rim, dx, base - dh + y, dw, 0.5); dot(ink, dx, base - dh + y + 0.5, dw, 0.5); } dot(L.glow, dx + dw - 1.5, base - 5, 1, 1); }
+    dot(hue(L.rim, 0.7), dx - 2, base, dw + 4, 1);
+  };
+  const horns = (cx, y, wide) => { for (const s of [-1, 1]) for (let k = 0; k < 4; k++) dot(k > 2 ? [222, 204, 170] : L.rim, cx + s * (wide + k) - 1, y - k, 2, 2); };
+  const shape = special ? 'gable' : h.shape ?? 'gable';
   dot('rgba(0,0,0,0.5)', pad + 1, base - 1, w + 2, 3);
-  if (face > 1) { // side-on: a long roof with its ridge running away from you, and the narrow end wall below
-    const top = up - 3, eaves = base - 9, half = Math.floor(w / 2), lit = face === 2;
-    stones(pad + 1, eaves, w - 2, base - eaves);
-    dot(ink, pad - 2, top - 1, w + 4, eaves - top + 3);
-    for (let y = top, row = 0; y < eaves; y += 2, row++) {
-      shingles(pad - 1, y, half + 1, lit ? 1.2 : 0.8, row);
-      shingles(pad + half, y, w - half + 1, lit ? 0.8 : 1.2, row);
-    }
-    dot(ink, pad + half - 2, top - 2, 4, eaves - top + 2); dot(L.rim, pad + half - 1, top - 2, 2, eaves - top + 1);
-    for (let y = top; y < eaves; y += 4) dot(hue(L.rim, 1.3), pad + half - 1, y, 2, 1);
-    dot(L.rim, pad - 2, eaves, w + 4, 1);
-    pane(mid - 2, eaves + 2);
-    const side = face === 2 ? pad - 2 : pad + w - 1; // the door, round the side under its own little roof
-    dot(ink, side, eaves - 9, 3, 8); dot(L.trim, side + 1, eaves - 8, 1, 7); dot(L.rim, side - 1, eaves - 10, 5, 1);
-    return { image, up, pad, windows, wy: eaves + 2, base, door: false };
+  let doorAt = mid;
+  if (shape === 'dome') {
+    const e = base - Math.round(tall * 0.45);
+    body(pad + 2, e, w - 4);
+    const top = roofOn(mid, e, w / 2 + 1, tall * 0.65, 'dome');
+    dot(L.rim, mid - 1, top - 6, 2, 5); dot(L.glow, mid - 2, top - 8, 4, 3);
+    pane(mid - 2, e - 11); pane(pad + 5, e + 4); pane(pad + w - 9, e + 4);
+  } else if (shape === 'tower') {
+    const tw = Math.round(w * 0.54), e = base - Math.round(tall * 0.86), side = (w - tw) / 2 + 2;
+    for (const x of [pad, pad + w - side]) { body(x, base - 13, side); roofOn(x + side / 2, base - 13, side / 2 + 1, 6, 'flat'); }
+    body(mid - tw / 2, e, tw);
+    const top = roofOn(mid, e, tw / 2 + 3, tall * 0.55, 'point');
+    dot(L.rim, mid - 1, top - 6, 2, 5);
+    pane(mid - 2, e + 4); pane(mid - 2, e + 13);
+  } else if (shape === 'twin') {
+    const e = base - Math.round(tall * 0.46);
+    body(pad, e, w);
+    for (const k of [0.27, 0.73]) { const top = roofOn(pad + w * k, e, w * 0.27 + 1, tall * 0.55, 'point'); dot(L.rim, pad + w * k - 1, top - 4, 2, 3); pane(pad + w * k - 2, e - 9); }
+    pane(pad + 4, e + 4); pane(pad + w - 8, e + 4);
+  } else if (shape === 'pagoda') {
+    const e = base - 13;
+    body(pad, e, w); roofOn(mid, e, w / 2 + 3, 8, 'flat');
+    body(mid - w * 0.34, e - 17, w * 0.68);
+    dot(ink, mid - w * 0.34, e - 7, w * 0.68, 1);
+    roofOn(mid, e - 17, w * 0.34 + 4, 8, 'flat');
+    const top = roofOn(mid, e - 26, w * 0.22 + 2, 12, 'point');
+    horns(mid, top + 2, 1);
+    pane(mid - 9, e - 15); pane(mid + 5, e - 15); pane(pad + 3, e + 3); pane(pad + w - 7, e + 3);
+  } else if (shape === 'mushroom') {
+    const e = base - 14, sw = w * 0.62;
+    body(mid - sw / 2, e, sw);
+    roofOn(mid, e, w / 2 + 3, tall * 0.6, 'dome');
+    for (const [x, y, s] of [[-0.28, 6, 3], [0.14, 11, 4], [0.3, 4, 2], [-0.08, 15, 2]]) { dot(ink, mid + w * x - 1, e - y - 1, s + 2, s + 1); dot(L.glow, mid + w * x, e - y, s, s - 1); }
+    pane(mid + sw / 2 - 7, e + 3);
+    doorAt = mid - 3;
+  } else if (shape === 'ell') {
+    const lw = Math.round(w * 0.56), e = base - Math.round(tall * 0.68), low = base - 14;
+    body(pad + lw - 1, low, w - lw + 1); roofOn(pad + lw + (w - lw) / 2, low, (w - lw) / 2 + 2, 7, 'flat');
+    body(pad, e, lw);
+    const top = roofOn(pad + lw / 2, e, lw / 2 + 2, tall * 0.45, 'point');
+    horns(pad + lw / 2, top + 2, 1);
+    pane(pad + lw / 2 - 2, e + 4); pane(pad + lw / 2 - 2, e + 13);
+    doorAt = pad + lw + (w - lw) / 2;
+  } else {
+    const e = base - Math.round(tall * 0.5);
+    body(pad, e, w);
+    const top = roofOn(mid, e, w / 2 + 2, tall * 0.62, 'point');
+    horns(mid, top + 3, 2);
+    pane(mid - 2, e - 10); pane(pad + 4, e + 4); pane(pad + w - 8, e + 4);
   }
-  const eaves = up + Math.round(tall * (face === 1 ? 0.64 : 0.46));
-  stones(pad, eaves, w, base - eaves);
-  dot('rgba(0,0,0,0.45)', pad, eaves + 1, w, 2);
-  const style = h.kind === 'trial' ? 0 : special ? 2 : seed % 3, high = eaves - up + (style === 0 ? 5 : 2);
-  let peak = eaves, narrow = w / 2;
-  for (let k = 0, row = 0; k < high; k += 2, row++) {
-    const f = k / high, half = Math.round(style === 0 ? (w / 2 + 2) * (1 - f * 0.86) : style === 1 ? (w / 2 + 2) * Math.sqrt(1 - f * f * 0.85) : w / 2 + 2 - f * 4);
-    dot(ink, mid - half - 1, eaves - k - 3, half * 2 + 2, 3);
-    shingles(mid - half, eaves - k - 2, half * 2, f > 0.65 ? 1.15 : 0.95, row);
-    dot(L.rim, mid - half - 1, eaves - k - 1, 1, 1); dot(hue(L.rim, 0.65), mid + half, eaves - k - 1, 1, 1);
-    peak = eaves - k - 2; narrow = half;
-  }
-  dot(ink, mid - narrow - 1, peak - 2, narrow * 2 + 2, 2); dot(L.rim, mid - narrow, peak - 1, narrow * 2, 1);
-  dot(ink, pad - 3, eaves - 1, w + 6, 3); dot(L.rim, pad - 2, eaves, w + 4, 1);
-  if (style === 0 && w >= 18) { dot(ink, mid - 3, eaves - 8, 6, 5); dot(L.glow, mid - 2, eaves - 7, 4, 3); dot(ink, mid, eaves - 7, 1, 3); } // a light in the gable
-  if (seed % 4 === 1) { dot(ink, pad + 1, peak - 3, 5, 9); dot(wall, pad + 2, peak - 2, 3, 7); dot(L.rim, pad + 1, peak - 3, 5, 1); } // a chimney
-  else if (seed % 4 === 3) for (const s of [-1, 1]) for (let k = 0; k < 4; k++) dot(k > 2 ? [222, 204, 170] : L.rim, mid + s * (narrow + k) - 1, peak - k - 1, 2, 2); // bone horns
-  for (const x of [pad - 1, pad + w - 1]) { dot(ink, x - 1, eaves + 2, 4, base - eaves - 2); dot(L.trim, x, eaves + 2, 2, base - eaves - 3); dot(L.rim, x, eaves + 2, 1, base - eaves - 3); } // corner posts
-  if (face === 1) {
-    if (seed % 2) pane(mid - 2, eaves + 2);
-    else { dot(ink, mid - 4, base - 6, 8, 6); dot(L.trim, mid - 3, base - 5, 6, 5); dot(L.rim, mid - 3, base - 3, 6, 1); } // a crate
-    return { image, up, pad, windows, wy: eaves + 2, base, door: false };
-  }
-  const dw = special ? 7 : 5, dh = Math.min(base - eaves - 2, 9), dx = mid - Math.ceil(dw / 2);
-  dot(ink, dx - 2, base - dh - 2, dw + 4, dh + 2); dot(L.rim, dx - 1, base - dh - 1, dw + 2, dh + 1); dot(ink, dx - 1, base - dh - 1, 1, 1); dot(ink, dx + dw, base - dh - 1, 1, 1);
-  dot(special ? L.glow : L.trim, dx, base - dh, dw, dh);
-  if (special) dot(ink, dx + Math.floor(dw / 2), base - dh, 1, dh);
-  else { for (let i = 1; i < dw; i += 2) dot(ink, dx + i, base - dh + 1, 1, dh - 1); dot(L.glow, dx + dw - 2, base - Math.floor(dh / 2), 1, 1); }
-  dot(hue(L.rim, 0.7), dx - 2, base, dw + 4, 1);
-  const wy = eaves + 4;
-  if (w >= 19) pane(pad + w - 6, wy);
-  if (w >= 23 || special) pane(pad + 2, wy);
-  return { image, up, pad, windows, wy, base, door: true };
+  door(doorAt);
+  return { image, up, pad, windows, base, door: true };
 }
-function house(g, h, x, y, clock) {
-  const L = LOOK[h.city], face = facing(h), key = `${h.city} ${h.kind} ${h.w} ${h.h} ${h.art} ${face}`;
+export function house(g, h, x, y, clock) {
+  const L = LOOK[h.city], face = facing(h), key = `${h.city} ${h.kind} ${h.w} ${h.h} ${h.art} ${face} ${h.shape}`;
   let b = built.get(key);
   if (!b) built.set(key, b = paintHouse(h, face));
   const left = Math.round(x - h.w / 2) - b.pad * D, top = Math.round(y - h.h / 2) - b.up * D, base = top + b.base * D;
   g.ctx.imageSmoothingEnabled = false;
-  g.ctx.drawImage(b.image, left, top, b.image.width * D, b.image.height * D);
+  g.ctx.drawImage(b.image, left, top, b.image.width * D / 2, b.image.height * D / 2);
   // light spilling out, breathing
   const a = 18 + 8 * Math.sin(clock / 23 + h.x);
-  for (const wx of b.windows) box(g, [...L.glow, a], left + (wx - 1) * D, top + (b.wy - 1) * D, 36, 36);
+  for (const [wx, wy] of b.windows) box(g, [...L.glow, a], left + (wx - 1) * D, top + (wy - 1) * D, 48, 48);
   if (b.door) box(g, [...L.glow, a + 6], x - 24, base, 40, 8);
   if (h.kind !== 'trial' && h.kind !== 'shop' && h.kind !== 'rest') return;
   const sign = h.kind === 'trial' ? 'TRIAL HALL' : h.kind === 'shop' ? 'TRADER' : 'REST', sw = sign.length * 12 + 24, sy = base - 108;
@@ -346,6 +394,7 @@ export function shadeOs3(g, ws, x, y, clock, p) {
     const a = 70 + 90 * Math.sin(clock / 20 + i * 7);
     box(g, sea ? [150, 255, 230, a] : [255, 188, 100, a], Math.round(px / 4) * 4, Math.round(py / 4) * 4, 4, 4);
   }
+  haze(g, p.x - x, p.y - y, clock);
   const dim = g.ctx.createRadialGradient(x, y, 130, x, y, 560);
   dim.addColorStop(0, 'rgba(10,4,8,0)');
   dim.addColorStop(1, 'rgba(10,4,8,0.62)');

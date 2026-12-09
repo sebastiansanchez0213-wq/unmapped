@@ -48,16 +48,16 @@ export const DOORS = [
 
 // The kinds of house. face: 0 at you, 1 away, 2 left, 3 right.
 export const HOUSES = {
-  A: { w: 150, h: 144, art: 0, face: 0 }, // tall and pointed
-  B: { w: 150, h: 132, art: 5, face: 0 }, // broad
-  C: { w: 126, h: 144, art: 10, face: 0 }, // round roofed
-  D: { w: 102, h: 132, art: 3, face: 0 }, // narrow
-  E: { w: 150, h: 132, art: 1, face: 1 }, // back to the street
-  F: { w: 126, h: 132, art: 6, face: 1 },
-  G: { w: 126, h: 144, art: 2, face: 2 }, // turned side-on
-  H: { w: 126, h: 144, art: 9, face: 3 },
-  I: { w: 102, h: 144, art: 4, face: 2 },
-  J: { w: 102, h: 144, art: 8, face: 3 },
+  A: { w: 285, h: 252, art: 0, face: 0, shape: 'gable' }, // tall and pointed
+  B: { w: 285, h: 231, art: 5, face: 0, shape: 'twin' }, // broad
+  C: { w: 239, h: 252, art: 10, face: 0, shape: 'dome' }, // round roofed
+  D: { w: 194, h: 231, art: 3, face: 0, shape: 'tower' }, // narrow
+  E: { w: 285, h: 231, art: 1, face: 0, shape: 'pagoda' }, // back to the street
+  F: { w: 239, h: 231, art: 6, face: 0, shape: 'mushroom' },
+  G: { w: 239, h: 252, art: 2, face: 0, shape: 'ell' }, // turned side-on
+  H: { w: 239, h: 252, art: 9, face: 0, shape: 'dome' },
+  I: { w: 194, h: 252, art: 4, face: 0, shape: 'tower' },
+  J: { w: 194, h: 252, art: 8, face: 0, shape: 'mushroom' },
 };
 
 // The neighbourhoods: where each one is, its colours, and the order its houses stand in along a row.
