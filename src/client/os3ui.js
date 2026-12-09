@@ -3,7 +3,7 @@
 
 import * as M from '../sim/os3/map.js';
 import { SPECIES, MOVES, ITEMS, TOOLS, CITIES, ROUTES, CURRENCY } from '../sim/os3/data.js';
-import { roster, actor, maxHp, toolsOf, YOU_HP, AW, AH, DODGE_CD } from '../sim/os3/battle.js';
+import { roster, actor, maxHp, toolsOf, YOU_HP, AW, AH, DODGE_CD, HASTE } from '../sim/os3/battle.js';
 import { VIEW_W as W, VIEW_H as H } from '../sim/space.js';
 import { ben, teamBen } from './os3ben.js';
 import { drawCrewMember } from './outfitart.js';
@@ -264,7 +264,7 @@ function battle(g, state, os, clock) {
       drawCrewMember(g.ctx, last.player?.outfit, fx, fy - 18, 40, 'down', false, 0);
     });
   });
-  me.moves.slice(0, 2).forEach((id, i) => { const m = MOVES[id]; ben(g, 20 + i * 124, H - 132, id, m.col ?? [120, 200, 255], (b.cd[`${b.me}${id}`] ?? 0) / m.cd, i ? 'E' : 'CLICK', m.name, clock); });
+  me.moves.slice(0, 2).forEach((id, i) => { const m = MOVES[id]; ben(g, 20 + i * 124, H - 132, id, m.col ?? [120, 200, 255], (b.cd[`${b.me}${id}`] ?? 0) / Math.round(m.cd * HASTE), i ? 'E' : 'CLICK', m.name, clock); });
   ben(g, 268, H - 132, 'dash', [255, 200, 110], b.dcd / DODGE_CD, 'SPACE', 'DASH', clock);
   left(g, `Q ORB (${o.orb})   H SALVE (${o.salve})   1-4 SWAP${b.kind === 'wild' ? '   X FLEE' : ''}`, 20, H - 16, 1, '#ffe8a0');
   const big = b.over === 'won' ? 'YOU WIN!' : b.over === 'lost' ? 'ALL DOWN...' : b.over === 'caught' ? `CAUGHT ${s.name}!` : b.wait > 0 ? b.msg || 'READY...' : '';

@@ -4,7 +4,7 @@
 import { SPECIES, MOVES } from './data.js';
 import { nextRandom } from '../rng.js';
 
-export const AW = 520, AH = 200, DODGE = 16, DODGE_CD = 70;
+export const AW = 520, AH = 200, DODGE = 14, DODGE_CD = 46, HASTE = 0.72;
 
 // ---- the roster (shared by every planet) ----
 export const maxHp = m => Math.round(SPECIES[m.sp].hp * (1 + (m.lvl - 1) * 0.09) * (m.tough ?? 1));
@@ -51,13 +51,13 @@ export function begin(o, kind, team, info = {}) {
   o.seen ??= {};
   for (const [sp] of team) o.seen[sp] = 1;
   const lead = o.party.findIndex(m => m.hp > 0);
-  return { kind, ...info, foes: team.map(foe), f: 0, me: lead + 1, x: -300, y: 0, fx: 1, fy: 0, cd: {}, dodge: 0, dcd: 0, hurt: 0, shots: [], pops: [], orb: null, t: 0, over: null, wait: 50, msg: '' };
+  return { kind, ...info, foes: team.map(foe), f: 0, me: lead + 1, x: -300, y: 0, fx: 1, fy: 0, cd: {}, dodge: 0, dcd: 0, hurt: 0, shots: [], pops: [], orb: null, t: 0, over: null, wait: 30, msg: '' };
 }
 
 /** Who is on the field for you: 0 is you yourself, 1.. are your aliens. */
 export const actor = (o, b) => (b.me === 0
-  ? { name: 'YOU', moves: ['knife', 'flask'], speed: 4, lvl: 1 + o.seals.length * 2, hp: o.hp, max: YOU_HP(o) }
-  : { ...o.party[b.me - 1], name: SPECIES[o.party[b.me - 1].sp].name, moves: SPECIES[o.party[b.me - 1].sp].moves, speed: SPECIES[o.party[b.me - 1].sp].speed, max: maxHp(o.party[b.me - 1]) });
+  ? { name: 'YOU', moves: ['knife', 'flask'], speed: 5.6, lvl: 1 + o.seals.length * 2, hp: o.hp, max: YOU_HP(o) }
+  : { ...o.party[b.me - 1], name: SPECIES[o.party[b.me - 1].sp].name, moves: SPECIES[o.party[b.me - 1].sp].moves, speed: SPECIES[o.party[b.me - 1].sp].speed * 1.4, max: maxHp(o.party[b.me - 1]) });
 const wound = (o, b, n) => { const t = b.me === 0 ? o : o.party[b.me - 1]; t.hp = Math.max(0, t.hp - n); };
 const clamp = a => { a.x = Math.max(-AW, Math.min(AW, a.x)); a.y = Math.max(-AH, Math.min(AH, a.y)); };
 const pop = (b, x, y, text, col) => b.pops.push({ x, y, text, col, t: 40 });
@@ -90,7 +90,7 @@ export function attack(o, b, k) {
   if (!id || (b.cd[`${b.me}${id}`] ?? 0) > 0) return null;
   const m = MOVES[id], e = b.foes[b.f], dmg = m.dmg * power(me.lvl);
   if (m.acid) { if (o.acid < 1) return 'NO ACID FLASKS LEFT'; o.acid--; }
-  b.cd[`${b.me}${id}`] = m.cd;
+  b.cd[`${b.me}${id}`] = Math.round(m.cd * HASTE);
   const dx = e.x - b.x, dy = e.y - b.y, d = Math.hypot(dx, dy) || 1;
   b.fx = dx / d; b.fy = dy / d; // you face what you fight
   if (m.kind === 'melee') { spark(b, 'slash', b.x + b.fx * 44, b.y + b.fy * 44 - 10, m.col, { a: Math.atan2(b.fy, b.fx) }); if (d < m.range + 28) hitFoe(b, e, dmg); }
@@ -158,14 +158,14 @@ function foeTick(state, o, b, e) {
   const t = e.tele;
   if (t) {
     if (--t.t > 0) return;
-    const m = MOVES[t.id], dmg = Math.round(m.dmg * power(e.lvl) * 1.35);
+    const m = MOVES[t.id], dmg = Math.round(m.dmg * power(e.lvl) * 1.55);
     const strike = () => { if (b.dodge <= 0) { wound(o, b, dmg); b.hurt = 16; b.shake = 10; spark(b, 'hit', b.x, b.y - 14, [255, 120, 120]); pop(b, b.x, b.y - 40, String(dmg), [255, 130, 130]); } else pop(b, b.x, b.y - 40, 'DODGED', [190, 240, 255]); };
     if (m.kind === 'melee' || m.kind === 'burst') { spark(b, m.kind === 'melee' ? 'slash' : 'nova', t.x, t.y - 10, m.col, { r: t.r, a: Math.atan2(t.uy, t.ux) }); if (Math.hypot(b.x - t.x, b.y - t.y) < t.r + 14) strike(); }
-    else if (m.kind === 'shot') spark(b, 'cast', e.x, e.y - 14, m.col), fire(b, e.x, e.y - 14, t.ux, t.uy, m, m.speed * 0.8, { dmg, t: 130 });
+    else if (m.kind === 'shot') spark(b, 'cast', e.x, e.y - 14, m.col), fire(b, e.x, e.y - 14, t.ux, t.uy, m, m.speed * 1.1, { dmg, t: 130 });
     else if (m.kind === 'dash') { spark(b, 'warp', e.x, e.y - 14, m.col, { dx: t.ux * (m.range + 60), dy: t.uy * (m.range + 60) }); e.dash = { t: 14, vx: t.ux * (m.range + 60) / 14, vy: t.uy * (m.range + 60) / 14, dmg }; }
     else if (m.kind === 'heal') { const n = Math.round(Math.min(maxHp(e) - e.hp, m.dmg)); e.hp += n; pop(b, e.x, e.y - 40, `+${n}`, [150, 255, 190]); }
     e.tele = null;
-    e.cd = Math.max(36, Math.round(m.cd * 0.45));
+    e.cd = Math.max(18, Math.round(m.cd * 0.25));
     return;
   }
   if (e.dash) {
@@ -177,15 +177,15 @@ function foeTick(state, o, b, e) {
   // keep the distance its attacks like, circling as it goes
   const shooter = MOVES[s.moves[0]].kind === 'shot' || MOVES[s.moves.at(-1)].kind === 'shot';
   const want = shooter ? 210 : 70, push = d > want + 20 ? 1 : d < want - 40 ? -0.7 : 0, side = Math.sin(b.t / 50 + b.f * 2) * 0.6;
-  e.x += (dx / d * push - dy / d * side) * s.speed * 0.78;
-  e.y += (dy / d * push + dx / d * side) * s.speed * 0.78;
+  e.x += (dx / d * push - dy / d * side) * s.speed * 1.25;
+  e.y += (dy / d * push + dx / d * side) * s.speed * 1.25;
   clamp(e);
   if (--e.cd > 0) return;
   const choose = s.moves.filter(id => { const m = MOVES[id]; return m.kind === 'melee' ? d < 110 : m.kind === 'burst' ? d < m.range + 70 : m.kind === 'heal' ? e.hp < maxHp(e) * 0.55 : true; });
   if (!choose.length) { e.cd = 8; return; }
   const id = choose[Math.floor(nextRandom(state) * choose.length)], m = MOVES[id];
   const lead = m.kind === 'melee' ? { x: e.x + dx / d * 46, y: e.y + dy / d * 46, r: 46 } : m.kind === 'burst' ? { x: e.x, y: e.y, r: m.range } : {};
-  e.tele = { id, t: m.kind === 'melee' ? 22 : 34, of: m.kind === 'melee' ? 22 : 34, ux: dx / d, uy: dy / d, ...lead };
+  e.tele = { id, t: m.kind === 'melee' ? 16 : 24, of: m.kind === 'melee' ? 16 : 24, ux: dx / d, uy: dy / d, ...lead };
 }
 
 /** One tick. Returns a list of things to say; sets b.over to 'won', 'lost', 'caught' or 'fled'. */
@@ -205,7 +205,7 @@ export function tick(state, o, b, keys) {
   if (e.hurt > 0) e.hurt--;
   // your feet
   const kx = keys?.x ?? 0, ky = keys?.y ?? 0, n = kx && ky ? 0.707 : 1;
-  if (b.dodge > 0) { b.dodge--; b.x += b.roll[0] * 17; b.y += b.roll[1] * 17; }
+  if (b.dodge > 0) { b.dodge--; b.x += b.roll[0] * 20; b.y += b.roll[1] * 20; }
   else if (b.dash) {
     b.x += b.dash.vx; b.y += b.dash.vy;
     if (!b.dash.done && Math.hypot(b.x - e.x, b.y - e.y) < 54) { b.dash.done = true; hitFoe(b, e, b.dash.dmg); }

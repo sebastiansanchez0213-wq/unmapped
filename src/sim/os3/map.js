@@ -3,6 +3,7 @@
 import { CITIES, ROUTES, ROUTE_W } from './data.js';
 import { RING } from '../osseon.js';
 import { SQUARE, ACROSS, DOWN, STREETS, LANES, SQUARES, DOORS, HOUSES, HOODS } from './gloamhold.js';
+import { HOMES, furnitureOf } from './rooms.js';
 
 export const PAD = { x: 34220, y: 26010, down: 26010 };
 export const ARENA_AT = RING; // the Soulmaw's ring of bones, where it has always been
@@ -69,6 +70,13 @@ export function streetDist(c, x, y) {
   }
   return d;
 }
+/** Where you stand to use a house's door: face 0 looks at you, 1 away, 2 left, 3 right. */
+export function doorstep(h) {
+  if (h.face === 2) return [h.x - h.w / 2 - 30, h.y + h.h / 2 - 28];
+  if (h.face === 3) return [h.x + h.w / 2 + 30, h.y + h.h / 2 - 28];
+  if (h.face === 1) return [h.x, h.y - h.h / 2 - 30];
+  return [h.x, h.y + h.h / 2 + 26];
+}
 /** The buildings of a town that touch a box. */
 export function housesIn(t, x0, y0, x1, y1) {
   const found = new Set();
@@ -120,6 +128,14 @@ export const TOWNS = CITIES.map((c, ci) => {
   // and sheds and lean-tos in every corner that is left
   for (const [w, h] of [[168, 200], [128, 150], [96, 112]]) for (let y = oy; y < oy + DOWN * SQUARE; y += 24) for (let x = ox; x < ox + ACROSS * SQUARE; x += 24) {
     if (!hits(t, x, y) && free(x, y, w, h)) build(x, y, { w, h, art: 3, face: 0, shape: ['dome', 'mushroom', 'gable'][(x + y) / 24 % 3] }, Math.floor((x - ox) / 1600) * 4);
+  }
+  // each house turns its door to whatever street it is nearest; the ones tucked in behind face any open side
+  for (const h of t.houses) {
+    if (h.kind !== 'deco') continue;
+    const open = [0, 2, 3, 1].map(face => { const [x, y] = doorstep({ ...h, face }); return { face, near: streetDist(c, x, y), free: !hits(t, x, y) }; }).filter(q => q.free);
+    if (!open.length) { h.face = 0; continue; }
+    const best = open.reduce((p, q) => (q.near < p.near ? q : p));
+    h.face = best.near < 70 ? best.face : open[Math.floor(rnd(h.x, h.y, 3) * open.length)].face;
   }
   // lamps down the sides of the streets, and Lacunari walking up and down them
   streetsOf(c).forEach((s, k) => {
@@ -181,9 +197,9 @@ export function terrain(x, y) {
 
 // ---- interiors: rooms far to the south, one for every door in the world ----
 export const ROOM_W = 620, ROOM_H = 400;
-/** The one room that every ordinary house opens into. */
-const ANY_HOUSE = { kind: 'home', city: 0, x: -9999, y: -9999, w: 0, h: 0, shared: true };
-export const ROOMS = [...TOWNS.flatMap(t => t.doors), ...OUTPOSTS, ANY_HOUSE].map((b, i) => ({ ...b, id: i, rx: 3000 + (i % 8) * 1400, ry: 58000 + Math.floor(i / 8) * 1100, at: b }));
+/** The six rooms the ordinary houses open into. */
+const HOUSE_ROOMS = HOMES.map((_, variant) => ({ kind: 'home', variant, city: 0, x: -9999, y: -9999, w: 0, h: 0, shared: true }));
+export const ROOMS = [...TOWNS.flatMap(t => t.doors), ...OUTPOSTS, ...HOUSE_ROOMS].map((b, i) => ({ ...b, id: i, rx: 3000 + (i % 8) * 1400, ry: 58000 + Math.floor(i / 8) * 1100, at: b }));
 export const inRooms = y => y > 57000;
 export const roomOf = (x, y) => ROOMS.find(r => x >= r.rx - 40 && x <= r.rx + ROOM_W + 40 && y >= r.ry - 40 && y <= r.ry + ROOM_H + 40) ?? null;
 
@@ -194,7 +210,7 @@ export function blocked(x, y, open, canGlide) {
     if (!r || x < r.rx + 24 || x > r.rx + ROOM_W - 24 || y < r.ry + 90 || y > r.ry + ROOM_H - 12) return true;
     const lx = x - r.rx, ly = y - r.ry;
     if (Math.abs(lx - ROOM_W / 2) < 82 && ly < (r.kind === 'outpost' ? 212 : 207)) return true; // the keeper and the counter
-    return r.kind === 'rest' && ly > 205 && ly < 360 && ((lx > 86 && lx < 204) || (lx > 426 && lx < 544)); // beds
+    return furnitureOf(r).some(([, fx, fy, fw, fh]) => lx > fx - 12 && lx < fx + fw + 12 && ly > fy - 4 && ly < fy + fh + 6);
   }
   const kind = terrain(x, y);
   if (kind === OUT) return true;

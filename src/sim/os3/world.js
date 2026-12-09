@@ -49,12 +49,12 @@ function doorAt(p) {
     return { what: 'door', x: b.x, y: b.y + b.h / 2 - 20, to: [r.rx + M.ROOM_W / 2, r.ry + M.ROOM_H - 45], name: b.name ?? (b.kind === 'trial' ? c.trial.name : `${c.name} ${b.kind === 'rest' ? 'REST HOUSE' : b.kind === 'shop' ? 'TRADER' : 'HOME'}`) };
   }
   const town = M.townAt(p.x, p.y);
-  if (town) for (const h of M.housesIn(town, p.x - 160, p.y - 90, p.x + 160, p.y)) {
+  if (town) for (const h of M.housesIn(town, p.x - 220, p.y - 200, p.x + 220, p.y + 200)) {
     if (h.kind !== 'deco') continue;
-    const x = h.x, foot = h.y + h.h / 2; // where its door is painted
-    if (Math.abs(p.x - x) > 40 || p.y < foot || p.y > foot + 52) continue;
-    const r = M.ROOMS.at(-1);
-    return { what: 'door', x, y: foot - 20, to: [r.rx + M.ROOM_W / 2, r.ry + M.ROOM_H - 45], name: 'A HOUSE', from: [p.x, p.y] };
+    const [sx, sy] = M.doorstep(h);
+    if (Math.abs(p.x - sx) > 42 || Math.abs(p.y - sy) > 34) continue;
+    const homes = M.ROOMS.filter(r => r.kind === 'home'), r = homes[Math.abs(Math.round(h.x * 7 + h.y * 3)) % homes.length]; // the same house, the same room
+    return { what: 'door', x: sx, y: sy - 14, to: [r.rx + M.ROOM_W / 2, r.ry + M.ROOM_H - 45], name: 'A HOUSE', from: [p.x, p.y] };
   }
   return null;
 }

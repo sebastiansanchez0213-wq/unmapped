@@ -10,6 +10,7 @@ import { frame, centred } from './gameart.js';
 import { shadow } from './planetdraw.js';
 import { drawFight } from './osseonart.js';
 import { alien, lacunari } from './os3sprites.js';
+import { furnitureOf } from '../sim/os3/rooms.js';
 
 const CELL = 4, N = 64, TILE = N * CELL;
 const hsh = (x, y) => { const n = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453; return n - Math.floor(n); };
@@ -114,7 +115,8 @@ const box = (g, c, x, y, w, h) => { g.color(...c); g.fill(Math.round(x), Math.ro
 function room(g, ws, r, cx, cy, clock) {
   box(g, [12, 7, 6], 0, 0, W, H);
   const x = r.rx - cx, y = r.ry - cy, town = r.kind === 'outpost' ? null : CITIES[r.at.city], RW = M.ROOM_W, RH = M.ROOM_H;
-  const wood = [92, 60, 40], dark = [46, 28, 20], brass = [212, 160, 88], light = [255, 196, 104];
+  const FLOORS = { chapel: [96, 84, 78], tavern: [104, 62, 34], school: [128, 94, 56], library: [74, 46, 38], bath: [116, 100, 84], trial: [78, 52, 40], hall: [108, 56, 40], rest: [100, 66, 56], home1: [108, 76, 46], home2: [80, 62, 50], home3: [116, 88, 58], home4: [96, 58, 38], home5: [72, 50, 40] };
+  const wood = FLOORS[r.kind === 'home' ? `home${r.variant}` : r.at?.look] ?? [92, 60, 40], dark = [46, 28, 20], brass = [212, 160, 88], light = [255, 196, 104];
   const shade = (c, k) => c.map(v => Math.min(255, v * k));
   box(g, [20, 11, 8], x - 24, y - 24, RW + 48, RH + 48); box(g, [88, 58, 40], x - 16, y - 16, RW + 32, RH + 32); box(g, dark, x - 6, y - 6, RW + 12, RH + 12);
   // floorboards
@@ -147,23 +149,36 @@ function room(g, ws, r, cx, cy, clock) {
   const door = (dx, dy, w, h, label) => { box(g, brass, x + dx - 4, y + dy - 4, w + 8, h + 8); box(g, [16, 9, 6], x + dx, y + dy, w, h); box(g, [...light, 60], x + dx + 6, y + dy + 4, w - 12, h - 8); g.label(label, x + dx + w / 2, y + dy - 16, 1, '#ffdca0'); };
   if (r.kind === 'outpost') { door(4, 200, 34, 120, 'BACK'); door(RW - 38, 200, 34, 120, 'ONWARD'); }
   else door(RW / 2 - 46, RH - 22, 92, 18, 'OUT');
-  g.label(r.kind === 'outpost' ? r.name : r.at.name ?? town.name, x + RW / 2, y - 44, 2, '#ffdca0');
-  const barrel = (bx, by) => { box(g, [0, 0, 0, 80], bx - 4, by + 44, 48, 10); box(g, dark, bx, by, 40, 50); box(g, wood, bx + 4, by + 4, 32, 42); for (const j of [10, 34]) box(g, brass, bx, by + j, 40, 4); box(g, shade(wood, 1.4), bx + 8, by + 4, 6, 42); };
-  const crate = (bx, by) => { box(g, [0, 0, 0, 80], bx - 4, by + 38, 52, 10); box(g, dark, bx, by, 44, 44); box(g, shade(wood, 1.15), bx + 4, by + 4, 36, 36); box(g, dark, bx + 4, by + 20, 36, 4); box(g, dark, bx + 20, by + 4, 4, 36); };
-  barrel(x + 22, y + 108); crate(x + 68, y + 116); barrel(x + RW - 62, y + 108); crate(x + RW - 114, y + 116);
-  if (r.kind === 'trial') for (const s of [-1, 1]) for (let j = 0; j < 3; j++) { // braziers down both sides
-    const bx = x + 310 + s * 200, by = y + 170 + j * 76, f = Math.floor(clock / 7 + j) % 3 * 4;
-    box(g, [...light, 36], bx - 28, by - 44, 56, 56); box(g, dark, bx - 10, by - 4, 20, 36); box(g, brass, bx - 14, by - 8, 28, 8); box(g, [255, 150, 60], bx - 8, by - 22 - f, 16, 14 + f); box(g, [255, 232, 170], bx - 4, by - 16, 8, 8);
-  }
-  if (r.kind === 'shop' || r.shop) for (let i = 0; i < 6; i++) { // shelves of jars
-    const bx = x + 40 + i * 102, c = [[190, 120, 60], [150, 170, 96], [168, 74, 62]][i % 3];
-    if (i === 2 || i === 3) continue;
-    box(g, dark, bx, y + 64, 60, 8); box(g, brass, bx, y + 64, 60, 3);
-    for (const [j, h] of [[6, 24], [24, 18], [42, 28]]) { box(g, [20, 11, 8], bx + j - 2, y + 62 - h, 16, h + 2); box(g, c, bx + j, y + 64 - h, 12, h - 2); box(g, [255, 232, 190, 150], bx + j + 2, y + 66 - h, 4, 8); }
-  }
-  if (r.kind === 'rest') for (const i of [100, 440]) { // beds
-    box(g, [0, 0, 0, 80], x + i - 6, y + 340, 102, 18); box(g, dark, x + i - 4, y + 214, 98, 140); box(g, wood, x + i, y + 218, 90, 132);
-    box(g, [196, 172, 136], x + i + 6, y + 224, 78, 120); box(g, [236, 220, 188], x + i + 16, y + 230, 58, 26); box(g, [132, 52, 40], x + i + 6, y + 268, 78, 76); box(g, [168, 74, 52], x + i + 6, y + 268, 78, 10); for (let j = 290; j < 340; j += 18) box(g, brass, x + i + 6, y + j, 78, 3);
+  g.label(r.kind === 'outpost' ? r.name : r.kind === 'home' ? 'A HOUSE' : r.at.name ?? town.name, x + RW / 2, y - 44, 2, '#ffdca0');
+  // what this room is for decides what stands in it, and what hangs on the back wall
+  const look = r.kind === 'home' ? `home${r.variant ?? 0}` : r.kind === 'outpost' ? 'outpost' : r.at.look;
+  const hang = (px, w, col) => { box(g, dark, x + px - 3, y + 10, w + 6, 62); box(g, col, x + px, y + 13, w, 56); };
+  if (look === 'chapel') for (const [px, col] of [[130, [210, 96, 60]], [166, [236, 186, 76]], [430, [150, 90, 130]], [466, [100, 140, 190]]]) { hang(px, 24, col); box(g, [255, 236, 190, 120], x + px + 4, y + 17, 6, 40); }
+  if (look === 'school') { hang(110, 170, [40, 58, 46]); for (let i = 0; i < 5; i++) box(g, [220, 230, 210], x + 126, y + 24 + i * 9, 40 + (i * 53) % 90, 3); }
+  if (look === 'hall') for (const px of [120, 180, 410, 470]) { hang(px, 28, [150, 50, 36]); box(g, brass, x + px + 9, y + 28, 10, 22); box(g, [150, 50, 36], x + px + 8, y + 69, 12, 8); }
+  if (look === 'tavern') for (const px of [120, 160, 200, 400, 440, 480]) { box(g, [240, 190, 80], x + px, y + 40, 18, 22); box(g, [255, 244, 214], x + px, y + 36, 18, 7); box(g, [240, 190, 80], x + px + 18, y + 44, 6, 12); }
+  if (look === 'library') for (let px = 100; px < 520; px += 14) if (px < 250 || px > 360) box(g, [[168, 70, 50], [212, 160, 80], [110, 120, 70], [120, 80, 110]][(px / 14 | 0) % 4], x + px, y + 30 + (px * 7 % 12), 10, 44 - (px * 7 % 12));
+  if (look === 'trial') for (const px of [150, 440]) { hang(px, 36, [110, 40, 28]); box(g, [255, 196, 80], x + px + 10, y + 26, 16, 20); box(g, [110, 40, 28], x + px + 14, y + 32, 8, 8); }
+  for (const [kind, fx, fy, fw, fh] of furnitureOf(r)) {
+    const px = x + fx, py = y + fy, b = (col, dx, dy, w, h) => box(g, col, px + dx, py + dy, w, h);
+    const f = Math.floor(clock / 7 + fx) % 3 * 4;
+    b([0, 0, 0, 80], -4, fh - 6, fw + 8, 12);
+    if (kind === 'bed') { b(dark, 0, 0, fw, fh); b(wood, 4, 4, fw - 8, fh - 8); b([196, 172, 136], 8, 8, fw - 16, fh - 18); b([236, 220, 188], 16, 14, fw - 32, 24); const quilt = [[132, 52, 40], [96, 80, 50], [110, 62, 90]][(fx + fy) % 3]; b(quilt, 8, 48, fw - 16, fh - 58); b(shade(quilt, 1.35), 8, 48, fw - 16, 8); for (let j = 72; j < fh - 18; j += 18) b(brass, 8, j, fw - 16, 3); }
+    else if (kind === 'table' || kind === 'desk') { b(dark, 6, fh - 18, 10, 20); b(dark, fw - 16, fh - 18, 10, 20); b(dark, 0, 0, fw, fh - 14); b(shade(wood, 1.3), 4, 4, fw - 8, fh - 22); b(shade(wood, 1.6), 4, 4, fw - 8, 4); if (kind === 'desk') { b([236, 224, 196], 14, 6, 18, 8); b([60, 40, 30], 40, 4, 6, 8); } else { b([212, 160, 88], 16, 10, 14, 14); b([255, 232, 190], 19, 13, 8, 8); b([180, 90, 54], fw - 36, 14, 20, 12); } }
+    else if (kind === 'stool') { b(dark, 4, 10, 6, fh - 10); b(dark, fw - 10, 10, 6, fh - 10); b(dark, 0, 0, fw, 14); b(shade(wood, 1.4), 3, 3, fw - 6, 8); }
+    else if (kind === 'pew') { b(dark, 0, -10, fw, fh + 10); b(shade(wood, 1.15), 4, -6, fw - 8, 12); b(shade(wood, 1.45), 4, 10, fw - 8, fh - 14); for (const i of [4, fw - 14]) b(brass, i, -6, 10, 4); }
+    else if (kind === 'shelf' || kind === 'books') { b(dark, 0, -24, fw, fh + 24); b(wood, 4, -20, fw - 8, fh + 16); for (let row = 0; row < 2; row++) { const ry = -18 + row * ((fh + 14) / 2); b(dark, 4, ry + 28, fw - 8, 5); for (let i = 10, n = row; i < fw - 16; i += kind === 'books' ? 11 : 24, n++) { const col = [[168, 70, 50], [212, 160, 80], [110, 130, 76], [130, 86, 116], [200, 180, 140]][(n * 3 + fx) % 5], h = kind === 'books' ? 20 + n * 7 % 8 : 14 + n * 5 % 10; b(col, i, ry + 28 - h, kind === 'books' ? 8 : 14, h); b([255, 240, 200, 110], i + 2, ry + 31 - h, 3, 5); } } }
+    else if (kind === 'barrel') { b(dark, 0, 0, fw, fh); b(wood, 4, 4, fw - 8, fh - 8); for (const j of [10, fh - 16]) b(brass, 0, j, fw, 4); b(shade(wood, 1.4), 8, 4, 6, fh - 8); }
+    else if (kind === 'crate') { b(dark, 0, 0, fw, fh); b(shade(wood, 1.15), 4, 4, fw - 8, fh - 8); b(dark, 4, fh / 2 - 2, fw - 8, 4); b(dark, fw / 2 - 2, 4, 4, fh - 8); }
+    else if (kind === 'chest') { b(dark, 0, 0, fw, fh); b(shade(wood, 1.25), 4, 4, fw - 8, fh - 8); b(brass, 0, 14, fw, 5); b([255, 214, 120], fw / 2 - 5, 12, 10, 12); }
+    else if (kind === 'plant') { b(dark, 6, fh - 22, fw - 12, 22); b([176, 96, 52], 9, fh - 19, fw - 18, 16); for (const [dx, dy, s] of [[4, 8, 18], [18, -4, 18], [20, 14, 16], [10, 20, 14]]) { b([60, 92, 44], dx, dy, s, s); b([118, 154, 66], dx + 3, dy + 3, s - 9, s - 9); } }
+    else if (kind === 'basket') { b(dark, 0, 8, fw, fh - 8); b([180, 134, 76], 4, 12, fw - 8, fh - 16); for (let i = 8; i < fw - 6; i += 8) b([128, 88, 48], i, 12, 3, fh - 16); b([[168, 60, 50], [230, 190, 90], [110, 120, 160]][fx % 3], 8, 2, fw - 16, 12); }
+    else if (kind === 'loom') { b(dark, 0, -20, 12, fh + 20); b(dark, fw - 12, -20, 12, fh + 20); b(dark, 0, -20, fw, 10); b(dark, 0, fh - 24, fw, 10); for (let i = 16; i < fw - 14; i += 8) b([226, 208, 170], i, -10, 3, fh - 14); for (const [j, col] of [[30, [160, 70, 48]], [42, [212, 156, 72]], [54, [110, 96, 130]]]) b(col, 12, j, fw - 24, 11); }
+    else if (kind === 'hearth') { b([84, 62, 52], 0, -30, fw, fh + 30); b([120, 94, 78], 4, -26, fw - 8, 12); b([20, 10, 8], 20, 14, fw - 40, fh - 20); b([255, 170, 60, 50], -20, 0, fw + 40, fh + 30); b([255, 130, 40], 34, fh - 30 - f, fw - 68, 22 + f); b([255, 210, 100], 48, fh - 22 - f, fw - 96, 14 + f); b([70, 40, 24], 28, fh - 12, fw - 56, 7); }
+    else if (kind === 'stove') { b(dark, 30, -60, 22, 62); b([50, 42, 42], 0, 0, fw, fh); b([88, 76, 74], 4, 4, fw - 8, 10); b([20, 10, 8], 18, 34, fw - 36, 34); b([255, 140, 50], 24, 50 - f, fw - 48, 14 + f); b([150, 140, 130], 14, -10, 30, 14); b([236, 226, 210, 90], 22, -34 - f, 10, 18); }
+    else if (kind === 'candles') { b(dark, 4, fh - 16, fw - 8, 16); b(brass, 0, fh - 20, fw, 6); for (const [dx, h] of [[2, 26], [14, 38], [26, 20]]) { b([236, 222, 190], dx, fh - 20 - h, 8, h); b([255, 190, 70], dx, fh - 30 - h - f / 2, 8, 9); b([255, 190, 70, 40], dx - 12, fh - 42 - h, 32, 32); } }
+    else if (kind === 'pool') { b([150, 122, 96], 0, 0, fw, fh); b([196, 168, 136], 0, 0, fw, 8); b([40, 104, 108], 12, 14, fw - 24, fh - 26); for (let i = 0; i < 6; i++) { const wy = 28 + i * 24, wx = 22 + ((clock / 3 + i * 41) % (fw - 76)); b([140, 220, 214], wx, wy, 28, 4); } for (let i = 0; i < 4; i++) { const t = (clock / 90 + i / 4) % 1; b([240, 230, 215, 90 * (1 - t)], 24 + i * 32, 60 - t * 80, 22, 18); } }
+    else if (kind === 'brazier') { b([...light, 36], -14, -40, fw + 28, 56); b(dark, 4, 0, fw - 8, fh); b(brass, 0, -4, fw, 8); b([255, 150, 60], 6, -18 - f, fw - 12, 14 + f); b([255, 232, 170], 10, -12, 8, 8); }
   }
   const k = keeperOf(r), kx = k.x - cx, ky = k.y - cy;
   box(g, [0, 0, 0, 90], kx - 80, ky + 30, 160, 10);
@@ -323,7 +338,7 @@ function paintHouse(h, lit) {
       for (const x of [pad + 6, pad + 16, pad + w - 21, pad + w - 11]) { win(x, e + 1, 5, 6, false); win(x, base - 11, 5, 6, false); }
       win(mid - 3, e - 17, 6, 6, false);
     }
-    door(11, 14); lantern(mid - 10); lantern(mid + 10);
+    door(Math.round(w * 0.19), Math.round(tall * 0.34)); lantern(mid - Math.round(w * 0.17)); lantern(mid + Math.round(w * 0.17));
   } else {
     const r = ROOF[n], v = WALL[n], odd = hsh(seed, 4) > 0.5;
     const chimney = (x, y) => { wall(x, y, 5, 10, [118, 92, 76]); dot('rgb(80,58,48)', x - 1, y - 2, 7, 2); };
@@ -365,10 +380,22 @@ function paintHouse(h, lit) {
       roof(mid, base - a - 23, 4, f => half - 8 - f * 2, r); dot(hue(r, k), pad - 1, base - a - 1, w + 2, 2); dot(hue(r, k), pad + 4, base - a - 14, w - 8, 2);
       win(mid - 2.5, base - a - 10); win(pad + 4, base - a + 5); win(pad + w - 9, base - a + 5);
     }
-    door();
-    if (lit && odd) lantern(mid + 8);
+    const dw = Math.max(4, Math.round(w * 0.24)), dh = Math.max(6, Math.round(tall * 0.36));
+    if (!h.face) { door(dw, dh); if (lit && odd) lantern(mid + dw); }
+    else if (h.face === 1) { // you are looking at its back: a wood stack, no door
+      const x = mid - dw;
+      for (let j = 0; j < 3; j++) for (let i = j; i < 5 - j; i++) { dot('rgb(86,54,32)', x + i * 3.5, base - 3 - j * 3, 3.5, 3); dot('rgb(190,142,92)', x + i * 3.5 + 1, base - 2.5 - j * 3, 1.5, 1.5); }
+    } else { // the door is round the side, under its own little porch
+      const out = h.face === 2 ? -1 : 1, edge = h.face === 2 ? pad + 2 : pad + w - 2, deep = Math.max(3, Math.round(dw * 0.6));
+      const x = out < 0 ? edge - deep : edge;
+      dot('rgb(50,30,20)', x - 0.5, base - dh - 1, deep + 1, dh + 1); dot('rgb(104,66,38)', x, base - dh, deep, dh);
+      dot('rgb(255,200,104)', x + (out < 0 ? 1 : deep - 2), base - dh / 2, 1, 1.5);
+      for (let j = 0; j < 4; j++) dot(hue(ROOF[n], 1.15 - j * 0.12), out < 0 ? edge - deep - 2 + j : edge - j, base - dh - 5 + j, deep + 2, 1.5);
+      dot('rgb(150,122,96)', x - 1 + (out < 0 ? -1 : 1), base - 1, deep + 2, 2);
+      if (lit) lantern(edge - out * 4);
+    }
   }
-  return { image, up, pad, windows, base, door: lit };
+  return { image, up, pad, windows, base, door: lit && !h.face };
 }
 
 export function house(g, h, x, y, clock) {
