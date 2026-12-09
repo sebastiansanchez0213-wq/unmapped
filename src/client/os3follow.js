@@ -27,7 +27,9 @@ export function follower(ctx, s, x, y, way, walking, beat) {
   ctx.translate(Math.round(x), Math.round(y));
   if (way === 'right') ctx.scale(-1, 1); // they are all drawn heading left
   const put = (sx, sy, sw, sh, dx, dy) => ctx.drawImage(image, sx, sy, sw, sh, (sx - w / 2 + dx) * D, (sy - h + dy) * D, sw * D, sh * D);
-  if (s.art === 'knuckleworm' || s.art === 'wispbone') { // a hump runs down its back as it crawls
+  if (s.art === 'fumaro' || s.art === 'scapula') { // these two never touch the ground
+    put(0, 0, w, h, 0, -6 + Math.round(Math.sin(beat * (walking ? 1.2 : 0.8)) * 2));
+  } else if (s.art === 'knuckleworm' || s.art === 'wispbone' || s.art === 'leechee') { // a hump runs down its back as it crawls
     for (let i = 0; i < w; i++) put(i, 0, 1, h, 0, walking ? -Math.max(0, Math.round(Math.sin(beat * 1.9 - i * 0.32) * 3)) : Math.round(Math.sin(beat - i * 0.2) * 0.6));
   } else if (s.art === 'scree') { // every rock hops on its own
     const third = Math.ceil(w / 3);

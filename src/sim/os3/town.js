@@ -14,6 +14,8 @@ const px = i => across(c, i), py = j => down(c, j);
 /** The parks, in paces. */
 export const GREENS = [PARKS, SALT.PARKS].flatMap((list, city) => list.map(([name, l, t, r, b, wild]) => ({ city, name, x0: across(CITIES[city], l), y0: down(CITIES[city], t), x1: across(CITIES[city], r), y1: down(CITIES[city], b), wild })))
   .map((g, n) => ({ ...g, n }));
+// the newcomers, and which parks they moved into
+for (const [n, sp, lvl] of [[0, 'soulmite', 3], [1, 'fumaro', 4], [3, 'hollowex', 4], [4, 'tindrin', 4], [6, 'scapula', 4], [7, 'craggler', 6], [8, 'leechee', 7], [9, 'leechee', 8], [10, 'soulmite', 8], [11, 'craggler', 8]]) GREENS[n].wild = [...GREENS[n].wild, [sp, lvl]];
 export const parkAt = (x, y) => GREENS.find(g => x > g.x0 && x < g.x1 && y > g.y0 && y < g.y1) ?? null;
 
 const DUELS = [

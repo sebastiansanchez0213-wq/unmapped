@@ -23,7 +23,7 @@ const ICON = {
   tide: ['...........', '....+++....', '..++###+...', '.+###..##..', '+###....#..', '####.......', '#####..+++.', '######+###+', '###########', '###########', '###########'],
   dash: ['...........', '+#...+#....', '.+#...+#...', '..+#...+#..', '...+#...+#.', '....+#...+#', '...+#...+#.', '..+#...+#..', '.+#...+#...', '+#...+#....', '...........'],
 };
-for (const [id, like] of [['vertebra', 'rend'], ['spinecoil', 'gore'], ['stomp', 'flare'], ['longstride', 'dash'], ['pinch', 'rend'], ['shellspin', 'feast'], ['pelt', 'shard'], ['rockslide', 'spore']]) ICON[id] = ICON[like];
+for (const [id, like] of [['vertebra', 'rend'], ['spinecoil', 'gore'], ['stomp', 'flare'], ['longstride', 'dash'], ['pinch', 'rend'], ['shellspin', 'feast'], ['pelt', 'shard'], ['rockslide', 'spore'], ['smooch', 'feast'], ['bubblebath', 'comet'], ['drizzle', 'ember'], ['upaway', 'flare'], ['stitch', 'flick'], ['tripwire', 'ember'], ['kneecap', 'rend'], ['eightstomp', 'spore'], ['twinblades', 'shard'], ['overhead', 'dash'], ['sournote', 'flare'], ['solo', 'comet'], ['itch', 'spore'], ['lullaby', 'gaze']]) ICON[id] = ICON[like];
 const mix = (c, k) => `rgb(${c.map(v => Math.max(0, Math.min(255, Math.round(k < 1 ? v * k : v + (255 - v) * (k - 1))))).join()})`;
 const BRASS = [196, 142, 74], STONE = [78, 54, 40];
 const stones = new Map();

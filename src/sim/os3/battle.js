@@ -61,7 +61,7 @@ export function begin(o, kind, team, info = {}) {
 export const actor = (o, b) => (b.me === 0
   ? { name: 'YOU', moves: ['knife', 'flask'], speed: 5.6, lvl: 1 + o.seals.length * 2, hp: o.hp, max: YOU_HP(o) }
   : { ...o.party[b.me - 1], name: SPECIES[o.party[b.me - 1].sp].name, moves: SPECIES[o.party[b.me - 1].sp].moves, speed: SPECIES[o.party[b.me - 1].sp].speed * 1.4, max: maxHp(o.party[b.me - 1]) });
-const wound = (o, b, n) => { const t = b.me === 0 ? o : o.party[b.me - 1]; t.hp = Math.max(0, t.hp - n); };
+const wound = (o, b, n) => { if (b.float > 0) return; const t = b.me === 0 ? o : o.party[b.me - 1]; t.hp = Math.max(0, t.hp - n); };
 const clamp = a => { a.x = Math.max(-AW, Math.min(AW, a.x)); a.y = Math.max(-AH, Math.min(AH, a.y)); };
 const pop = (b, x, y, text, col) => b.pops.push({ x, y, text, col, t: 40 });
 const LASTS = { slash: 18, nova: 36, hit: 20, warp: 24, bloom: 48, cast: 16 };
@@ -89,6 +89,34 @@ function fire(b, x, y, ux, uy, m, speed, more) {
   }
 }
 
+const shove = (b, e, n) => { const dx = e.x - b.x, dy = e.y - b.y, d = Math.hypot(dx, dy) || 1; e.x += dx / d * n; e.y += dy / d * n; clamp(e); e.tele = null; };
+const drop = (b, x, y, t, dmg, col) => (b.falls ??= []).push({ x, y, t, of: t, dmg, col });
+function heal(o, b, n) {
+  const t = b.me === 0 ? o : o.party[b.me - 1];
+  n = Math.min(actor(o, b).max - t.hp, n);
+  if (n > 0) { t.hp += n; pop(b, b.x, b.y - 40, `+${n}`, [150, 255, 190]); }
+}
+/** Traps lying in wait, things on their way down, and anyone up in the air. */
+function leftovers(b, e) {
+  b.traps = (b.traps ?? []).filter(q => {
+    if (--q.t <= 0) return false;
+    if (e.held || Math.hypot(e.x - q.x, e.y - q.y) > 46) return true;
+    hitFoe(b, e, q.dmg, q.stun); spark(b, 'nova', q.x, q.y, q.col, { r: 70 });
+    return false;
+  });
+  b.falls = (b.falls ?? []).filter(q => {
+    if (--q.t > 0) return true;
+    spark(b, 'nova', q.x, q.y, q.col, { r: 44 });
+    if (!e.held && Math.hypot(e.x - q.x, e.y - q.y) < 52) hitFoe(b, e, q.dmg);
+    return false;
+  });
+  if (b.float > 0) {
+    b.float--;
+    if (b.scorch && b.float % 26 === 0 && Math.hypot(e.x - b.x, e.y - b.y) < b.scorch.range) { hitFoe(b, e, b.scorch.dmg); spark(b, 'nova', b.x, b.y, b.scorch.col, { r: b.scorch.range }); }
+    if (!b.float) b.scorch = null;
+  }
+}
+
 /** Your attack k (0 the quick one, 1 and 2 the others). Returns why not, or null. */
 export function attack(o, b, k) {
   if (b.over || b.wait > 0) return null;
@@ -99,11 +127,28 @@ export function attack(o, b, k) {
   b.cd[`${b.me}${id}`] = Math.round(m.cd * HASTE);
   const dx = e.x - b.x, dy = e.y - b.y, d = Math.hypot(dx, dy) || 1;
   b.fx = dx / d; b.fy = dy / d; // you face what you fight
-  if (m.kind === 'melee') { spark(b, 'slash', b.x + b.fx * 44, b.y + b.fy * 44 - 10, m.col, { a: Math.atan2(b.fy, b.fx) }); if (d < m.range + 28) hitFoe(b, e, dmg); }
+  if (m.kind === 'melee') {
+    spark(b, 'slash', b.x + b.fx * 44, b.y + b.fy * 44 - 10, m.col, { a: Math.atan2(b.fy, b.fx) });
+    if (d < m.range + 28) {
+      const was = e.hp;
+      hitFoe(b, e, dmg);
+      if (m.drain) heal(o, b, Math.round((was - e.hp) * m.drain));
+      if (m.push) shove(b, e, m.push);
+    }
+  }
+  else if (m.kind === 'trap') { (b.traps ??= []).push({ x: b.x, y: b.y, t: 700, dmg, stun: m.stun, col: m.col }); if (b.traps.length > 3) b.traps.shift(); }
+  else if (m.kind === 'rain') for (let i = 0; i < m.drops; i++) drop(b, e.x + (i ? Math.cos(i * 2.4) * m.spread : 0), e.y + (i ? Math.sin(i * 2.4) * m.spread * 0.6 : 0), 22 + i * 9, dmg, m.col);
+  else if (m.kind === 'march') for (let i = 1; i <= m.drops; i++) drop(b, b.x + b.fx * i * 62, b.y + b.fy * i * 62, 6 + i * 6, dmg, m.col);
+  else if (m.kind === 'float') { b.float = m.time; b.scorch = { range: m.range, dmg: dmg / 3, col: m.col }; spark(b, 'bloom', b.x, b.y, m.col); }
+  else if (m.kind === 'flip') {
+    spark(b, 'warp', b.x, b.y - 14, m.col, { dx: dx * 1.6, dy: dy * 1.6 });
+    b.x = e.x + b.fx * 80; b.y = e.y + b.fy * 80; clamp(b); b.fx = -b.fx; b.fy = -b.fy;
+    spark(b, 'slash', e.x, e.y - 14, m.col, { a: Math.atan2(b.fy, b.fx) }); hitFoe(b, e, dmg); b.float = 14;
+  }
   else if (m.kind === 'shot') spark(b, 'cast', b.x + b.fx * 24, b.y - 14, m.col), fire(b, b.x, b.y - 14, b.fx, b.fy, m, m.speed, { dmg, stun: m.stun, mine: true, t: 110 });
   else if (m.kind === 'burst') {
     spark(b, 'nova', b.x, b.y, m.col, { r: m.range }); b.shake = 8;
-    if (d < m.range + 24) hitFoe(b, e, dmg, m.stun);
+    if (d < m.range + 24) { hitFoe(b, e, dmg, m.stun); if (m.push) shove(b, e, m.push); }
     if (m.heal) { const t = b.me === 0 ? o : o.party[b.me - 1], n = Math.round(Math.min(me.max - t.hp, m.heal * power(me.lvl))); t.hp += n; pop(b, b.x, b.y - 40, `+${n}`, [150, 255, 190]); spark(b, 'bloom', b.x, b.y, m.col); }
   }
   else if (m.kind === 'dash') { spark(b, 'warp', b.x, b.y - 14, m.col, { dx: b.fx * m.range, dy: b.fy * m.range }); b.dash = { t: 12, vx: b.fx * m.range / 12, vy: b.fy * m.range / 12, dmg }; }
@@ -124,7 +169,7 @@ export function dodge(b, kx, ky) {
 
 export function swap(o, b, to) {
   if (b.over || to === b.me || to > o.party.length || (to > 0 && o.party[to - 1].hp <= 0)) return false;
-  b.me = to; b.hurt = 20;
+  b.me = to; b.hurt = 20; b.float = 0; b.scorch = null;
   spark(b, 'bloom', b.x, b.y, [220, 250, 255]);
   return true;
 }
@@ -209,6 +254,7 @@ export function tick(state, o, b, keys) {
   if (b.hurt > 0) b.hurt--;
   if (b.wait > 0) { b.wait--; return; } // a breath before it starts
   const me = actor(o, b), e = b.foes[b.f];
+  leftovers(b, e);
   if (b.tide) { // out on the water a wave sweeps the field every few seconds: roll through it
     const wave = waveAt(b);
     if (wave !== null && b.washed !== Math.floor(b.t / TIDE) && b.dodge <= 0 && Math.abs(b.x - wave) < 34) {

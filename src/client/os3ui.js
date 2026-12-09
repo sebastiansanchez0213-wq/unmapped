@@ -275,6 +275,15 @@ function battle(g, state, os, clock) {
     if (e.stun) for (let i = 0; i < 5; i++) glow(g, px + Math.cos(clock / 8 + i * 1.26) * 40, py - 90 + Math.sin(clock / 8 + i * 1.26) * 12, 7, [255, 240, 150]);
   }]];
   draw.sort((p, q) => p[0] - q[0]).forEach(d => d[1]());
+  for (const q of b.traps ?? []) { // a glowing wire strung along the ground
+    for (let i = -5; i <= 5; i++) dot(g, cx + q.x + i * 9, cy + q.y + 16 + (i % 2) * 7, 8, Math.floor(clock / 6 + i) % 3 ? q.col : [255, 240, 180]);
+    for (const s of [-52, 52]) box(g, [60, 30, 16], cx + q.x + s - 4, cy + q.y + 2, 8, 22);
+  }
+  for (const q of b.falls ?? []) { // a shadow that grows, and the thing coming down onto it
+    const k = 1 - q.t / q.of, w = 16 + k * 44;
+    box(g, [0, 0, 0, 90], cx + q.x - w / 2, cy + q.y + 12, w, 10);
+    if (q.t < 24) { const y = cy + q.y - q.t * 13; box(g, q.col, cx + q.x - 11, y - 11, 22, 22); box(g, [255, 246, 220], cx + q.x - 5, y - 5, 8, 8); box(g, [...q.col, 120], cx + q.x - 5, y - 36, 10, 22); }
+  }
   for (const p of b.shots) { // comets
     const len = Math.hypot(p.vx, p.vy) || 1;
     for (let i = 9; i > 0; i--) dot(g, cx + p.x - p.vx * i * 1.7 + Math.sin(clock + i * 2) * i, cy + p.y - p.vy * i * 1.7 + Math.cos(clock + i * 2) * i, 22 - i * 2, p.col, 210 - i * 20);

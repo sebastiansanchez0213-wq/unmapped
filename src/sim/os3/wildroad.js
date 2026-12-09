@@ -22,6 +22,7 @@ export const BRANCHES = [
 ];
 
 const young = [['drift', 3], ['wick', 3], ['wispbone', 3]], mid = [['parasol', 4], ['wick', 4], ['drift', 4], ['wispbone', 4]], old = [['duskhorn', 5], ['parasol', 5], ['wispbone', 5]], deep = [['duskhorn', 7], ['parasol', 6], ['wispbone', 6]];
+young.push(['soulmite', 3], ['fumaro', 3]); mid.push(['tindrin', 4], ['scapula', 4], ['hollowex', 4]); old.push(['craggler', 5], ['scapula', 5]);
 /** Meadows of long grass: [x, y, how far across (half), who lives there]. */
 export const MEADOWS = [
   [37100, 28300, 330, young], [39800, 28400, 420, young], [39700, 30500, 380, mid], [35000, 31950, 430, young], [34800, 30100, 320, young],

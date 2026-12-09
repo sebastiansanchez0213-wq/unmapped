@@ -9,6 +9,20 @@ export const ITEMS = {
 
 // kind: melee (arc in front), shot (projectile), burst (ring round you, or under the target), dash, heal, stun
 export const MOVES = {
+  smooch: { name: 'BIG SMOOCH', kind: 'melee', dmg: 10, cd: 26, range: 76, drain: 0.7, col: [120, 190, 255] },                 // what it takes, you get
+  bubblebath: { name: 'BUBBLE BATH', kind: 'shot', dmg: 7, cd: 130, speed: 4.5, home: 0.07, stun: 110, col: [180, 230, 255] },   // slow, sticky, holds them
+  drizzle: { name: 'EMBER DRIZZLE', kind: 'rain', dmg: 8, cd: 60, drops: 4, spread: 80, col: [255, 160, 60] },                    // falls from above
+  upaway: { name: 'UP AND AWAY', kind: 'float', dmg: 20, cd: 190, time: 80, range: 130, col: [255, 214, 120] },                   // out of reach, scorching below
+  stitch: { name: 'HOT STITCH', kind: 'shot', dmg: 4, cd: 16, speed: 13, fan: [-0.05, 0.05], col: [255, 200, 90] },
+  tripwire: { name: 'TRIPWIRE', kind: 'trap', dmg: 30, cd: 70, stun: 70, col: [255, 120, 40] },                                   // left on the ground
+  kneecap: { name: 'KNEE KNOCK', kind: 'melee', dmg: 12, cd: 24, range: 84, push: 70, col: [200, 184, 160] },
+  eightstomp: { name: 'EIGHT STOMPS', kind: 'march', dmg: 11, cd: 120, drops: 8, col: [176, 156, 130] },                          // cracks walking out to them
+  twinblades: { name: 'SHOULDER TOSS', kind: 'shot', dmg: 6, cd: 34, speed: 12, back: 0.34, fan: [-0.2, 0.2], col: [250, 240, 214] },
+  overhead: { name: 'FLIP OVER', kind: 'flip', dmg: 22, cd: 100, col: [250, 240, 214] },                                          // lands behind them
+  sournote: { name: 'SOUR NOTE', kind: 'burst', dmg: 13, cd: 55, range: 160, push: 150, col: [236, 222, 190] },                   // blows them away
+  solo: { name: 'FLUTE SOLO', kind: 'shot', dmg: 7, cd: 110, speed: 6, home: 0.12, fan: [-1.1, -0.4, 0.4, 1.1], col: [255, 236, 180] },
+  itch: { name: 'TINY BITES', kind: 'shot', dmg: 3, cd: 20, speed: 8, home: 0.14, fan: [-0.6, 0, 0.6], col: [190, 150, 255] },
+  lullaby: { name: 'LULLABY', kind: 'shot', dmg: 3, cd: 200, speed: 7, home: 0.1, stun: 180, col: [220, 200, 255] },              // fast asleep
   // every alien has a quick move and a big one, and no two aliens share either
   vertebra: { name: 'SPINE JAB', kind: 'melee', dmg: 11, cd: 17, range: 78, col: [240, 226, 192] },
   spinecoil: { name: 'COIL STRIKE', kind: 'dash', dmg: 28, cd: 95, range: 250, col: [255, 120, 70] },
@@ -46,6 +60,13 @@ export const MOVES = {
 // tool: what it does for you out in the world, on every planet. learn: [level, move]. evo: [level, species].
 const a = (name, hp, speed, moves, o) => ({ name, hp, speed, moves, ...o });
 export const SPECIES = {
+  leechee: a('LEECHEE', 80, 3.2, ['smooch', 'bubblebath'], { art: 'leechee', col: [70, 140, 230], type: 'water', catch: 0.95 }),
+  fumaro: a('FUMARO', 55, 3.6, ['drizzle', 'upaway'], { art: 'fumaro', col: [240, 110, 40], type: 'fire', catch: 0.9 }),
+  tindrin: a('TINDRIN', 60, 4.4, ['stitch', 'tripwire'], { art: 'tindrin', col: [240, 110, 40], type: 'fire', catch: 0.9 }),
+  craggler: a('CRAGGLER', 105, 2.8, ['kneecap', 'eightstomp'], { art: 'craggler', col: [150, 136, 120], type: 'rock', catch: 0.85 }),
+  scapula: a('SCAPULA', 62, 4.6, ['twinblades', 'overhead'], { art: 'scapula', col: [226, 210, 180], type: 'bone', catch: 0.9 }),
+  hollowex: a('HOLLOWEX', 72, 3.0, ['sournote', 'solo'], { art: 'hollowex', col: [226, 210, 180], type: 'bone', catch: 0.85 }),
+  soulmite: a('SOULMITE', 48, 4.8, ['itch', 'lullaby'], { art: 'soulmite', col: [130, 84, 180], type: 'ghost', catch: 0.8 }),
   knuckleworm: a('KNUCKLEWORM', 58, 3.9, ['vertebra', 'spinecoil'], { art: 'knuckleworm', col: [226, 210, 180], type: 'bone', catch: 0.9 }),
   peglet: a('PEGLET', 85, 3.1, ['stomp', 'longstride'], { art: 'peglet', col: [100, 176, 76], type: 'grass', catch: 0.9 }),
   shellbit: a('SHELLBIT', 95, 2.7, ['pinch', 'shellspin'], { art: 'shellbit', col: [70, 140, 230], type: 'water', catch: 0.9 }),
@@ -100,7 +121,7 @@ export const ROUTES = [
     trainers: [[0.22, 'DUNE PICKER IPP', [['wick', 3]], 'My little one has been so bored.'], [0.34, 'LOST SURVEYOR PIM', [['drift', 4], ['wick', 4]], 'I took the left fork. Do not take the left fork.'], [0.44, 'LAST WATCHER OHN', [['drift', 5], ['duskhorn', 5]], 'Turn back. No? Then be strong enough.'], [0.63, 'MARROW MINER GUS', [['wispbone', 5], ['parasol', 5]], 'Found this one in a rib. You want to meet it?'], [0.78, 'HOD CARRIER LUM', [['duskhorn', 6]], 'Heavy load, short temper.'], [0.92, 'SITE GUARD VOLL', [['parasol', 6], ['duskhorn', 7]], 'No hard hat, no entry. Unless you are very strong.']],
     gates: [[0.16, 'seal:0']], outpost: { t: 0.55, name: 'THE KNUCKLE GATEHOUSE', keeper: 'TOLL SPEAKER NIM', line: 'Rest your aliens. The building site is a long way yet, and half these paths go nowhere.', heals: true, shop: true } },
   { id: 'r2', name: 'ROUTE 2: THE SALT CAUSEWAY', from: 'site', to: 'saltmere', pts: [[34200, 44900], [37100, 45900], [35700, 47100]], music: 'osseon_plains',
-    wild: [[0.2, [['shellbit', 6], ['parasol', 6]]], [0.75, [['scree', 7], ['shellbit', 7]]]],
+    wild: [[0.2, [['shellbit', 6], ['leechee', 6]]], [0.75, [['scree', 7], ['leechee', 7], ['hollowex', 7]]]],
     trainers: [[0.35, 'SALT RAKER BRIN', [['shellbit', 7]], 'Wet feet, short temper.'], [0.62, 'EEL WALKER IMO', [['wispbone', 7], ['parasol', 7]], 'My eel is shy. These are not.']],
     gates: [], outpost: { t: 0.5, name: 'THE DRY HUT', keeper: 'FERRY KEEPER ODA', line: 'Last dry floor you will stand on. Saltmere is just down the causeway.', heals: true, shop: true } },
 ];
