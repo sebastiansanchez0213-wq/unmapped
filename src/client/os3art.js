@@ -144,83 +144,69 @@ export function paintOs3(g, ws, camX, camY, clock, viewer) {
 }
 
 // ---- things that stand up ----
-const D = 4, built = new Map();
+const D = 8, built = new Map();
 const hue = (c, k) => `rgb(${c.map(v => Math.max(0, Math.min(255, Math.round(v * k))))})`;
-function paintHouse(h) {
+/** Which way a house looks: 0 at you, 1 away, 2 left, 3 right. The ones you can go into always look at you. */
+const facing = h => (h.kind !== 'deco' ? 0 : Math.floor(hsh(h.x, h.y + 7) * 4) & 3);
+function paintHouse(h, face) {
   const L = LOOK[h.city], special = h.kind === 'trial' || h.kind === 'shop' || h.kind === 'rest';
-  const w = Math.round(h.w / D), tall = Math.round(h.h / D), up = 16, pad = 6;
-  const image = Object.assign(document.createElement('canvas'), { width: w + pad * 2, height: tall + up + 4 });
+  const w = Math.round(h.w / D), tall = Math.round(h.h / D), up = 6, pad = 2;
+  const image = Object.assign(document.createElement('canvas'), { width: w + pad * 2, height: tall + up + 2 });
   const c = image.getContext('2d'), seed = (h.art ?? 0) + w * 7 + tall;
   const dot = (col, x, y, bw = 1, bh = 1) => { c.fillStyle = typeof col === 'string' ? col : hue(col, 1); c.fillRect(Math.round(x), Math.round(y), Math.round(bw), Math.round(bh)); };
   const roof = special ? L.special[h.kind] : L.roofs[(h.art ?? 0) % L.roofs.length];
   const wall = L.walls[((h.art ?? 0) >> 2) % L.walls.length];
-  const base = up + tall, roofH = Math.round(tall * 0.46), eaves = up + roofH, mid = pad + w / 2, ink = [10, 6, 10];
-  const style = h.kind === 'trial' ? 1 : special ? 0 : seed % 3;
-  dot('rgba(0,0,0,0.45)', pad + 3, base - 2, w + 3, 5);
-  // stone walls, each block its own shade
-  dot(ink, pad - 1, eaves - 1, w + 2, base - eaves + 2);
-  for (let j = eaves, row = 0; j < base; j += 4, row++) for (let i = -(row % 2) * 4; i < w; i += 8) {
-    const x0 = Math.max(0, i), bw = Math.min(w, i + 7) - x0, k = 0.82 + hsh(i + seed, j) * 0.36;
-    if (bw <= 0) continue;
-    const bh = Math.min(3, base - j);
-    dot(hue(wall, k * (x0 > w - 9 ? 0.68 : 1)), pad + x0, j, bw, bh);
-    dot(hue(wall, k * 1.28), pad + x0, j, bw, 1);
+  const base = up + tall, ink = [10, 6, 10], mid = pad + Math.floor(w / 2), windows = [];
+  const pane = (x, y) => { dot(ink, x - 1, y - 1, 4, 4); dot(L.glow, x, y, 2, 2); windows.push(x); };
+  dot('rgba(0,0,0,0.45)', pad + 1, base - 1, w + 1, 2);
+  if (face > 1) { // turned side-on: a long roof with its ridge running away from you, and the narrow end wall below
+    const top = up - 2, eaves = base - 5, half = Math.floor(w / 2), lit = face === 2;
+    dot(ink, pad - 1, top - 1, w + 2, eaves - top + 2);
+    dot(hue(roof, lit ? 1.4 : 0.85), pad, top, half, eaves - top);
+    dot(hue(roof, lit ? 0.85 : 1.4), pad + half, top, w - half, eaves - top);
+    for (let y = top + 3; y < eaves; y += 4) dot('rgba(0,0,0,0.3)', pad, y, w, 1);
+    dot(L.rim, pad + half - 1, top, 2, eaves - top);
+    dot(ink, pad, eaves, w, base - eaves);
+    dot(wall, pad + 1, eaves + 1, w - 2, base - eaves - 1);
+    pane(mid - 1, eaves + 2);
+    const side = face === 2 ? pad - 1 : pad + w - 1; // the door, round the side
+    dot(ink, side, eaves - 6, 2, 5); dot(L.rim, side, eaves - 7, 2, 1);
+    return { image, up, pad, windows, wy: eaves + 2, base, door: false };
   }
-  for (let n = 0; n < w; n++) if (hsh(n, seed) > 0.8) dot(hue(wall, 0.55), pad + hsh(seed, n) * w, eaves + hsh(n, n + seed) * (base - eaves), 1, 2); // cracks
-  dot('rgba(0,0,0,0.5)', pad, eaves, w, 3);
-  // the roof
-  const shingles = (y, x0, x1, row) => {
-    dot(ink, x0 - 1, y - 1, x1 - x0 + 2, 5);
-    for (let x = x0; x < x1; x += 4) {
-      const k = 0.8 + hsh(x + row * 31, seed) * 0.4;
-      dot(hue(roof, k), x + (row % 2) * 2, y, Math.min(3, x1 - x - (row % 2) * 2), 3);
-      dot(hue(roof, k * 1.45), x + (row % 2) * 2, y, Math.min(3, x1 - x - (row % 2) * 2), 1);
-    }
-    dot(hue(L.rim, 0.9), x0 - 1, y - 1, 2, 2); dot(hue(L.rim, 0.6), x1 - 1, y - 1, 2, 2);
-  };
-  const rows = Math.ceil((style === 1 ? roofH + 10 : roofH) / 3);
+  const eaves = up + Math.round(tall * (face === 1 ? 0.68 : 0.45));
+  dot(ink, pad - 1, eaves, w + 2, base - eaves + 1);
+  dot(wall, pad, eaves, w, base - eaves);
+  dot(hue(wall, 0.7), pad + w - 3, eaves, 3, base - eaves);
+  // the roof: pointed, rounded or flat, in a few broad bands
+  const style = h.kind === 'trial' ? 0 : special ? 2 : seed % 3, rows = eaves - up + (style === 0 ? 4 : 1);
   for (let k = 0; k < rows; k++) {
-    const f = k / rows, half = style === 1 ? (w / 2 + 3) * (1 - f * 0.86) : style === 2 ? (w / 2 + 2) * Math.sqrt(1 - f * f * 0.92) : w / 2 + 4 - Math.round(f * 6);
-    shingles(eaves - k * 3 - 2, Math.round(mid - half), Math.round(mid + half), k);
-    if (k === rows - 1) { dot(ink, mid - half - 1, eaves - k * 3 - 4, half * 2 + 2, 3); dot(L.rim, mid - half, eaves - k * 3 - 3, half * 2, 1); }
+    const f = k / rows, half = Math.round(style === 0 ? (w / 2 + 1) * (1 - f * 0.85) : style === 1 ? (w / 2 + 1) * Math.sqrt(1 - f * f * 0.85) : w / 2 + 1 - (k > rows - 3 ? 1 : 0));
+    dot(ink, mid - half - 1, eaves - k - 1, half * 2 + 2, 1);
+    dot(hue(roof, k % 4 === 0 ? 0.75 : f > 0.6 ? 1.35 : 1), mid - half, eaves - k - 1, half * 2, 1);
+    if (k === rows - 1) dot(L.rim, mid - half, eaves - k - 2, half * 2, 1);
   }
-  dot(ink, pad - 4, eaves + 1, w + 8, 3); dot(hue(L.rim, 0.75), pad - 3, eaves + 1, w + 6, 1);
-  // bone horns on the ridge, or a smoking stack
-  const ridge = eaves - (rows - 1) * 3 - 3;
-  if (style === 1) { dot(L.rim, mid - 1, ridge - 8, 2, 8); dot(L.glow, mid - 2, ridge - 11, 4, 4); }
-  else if (seed % 2) for (const s of [-1, 1]) for (let k = 0; k < 6; k++) dot(k > 3 ? [226, 206, 170] : L.rim, mid + s * (w / 2 - 6 + k * 0.9) - 1, ridge - k + 3, 2, 2);
-  else { dot(ink, pad + 5, ridge - 7, 8, 12); dot(wall, pad + 6, ridge - 6, 6, 10); dot(L.rim, pad + 5, ridge - 7, 8, 2); }
-  // posts of old bone
-  for (const x of [pad - 1, pad + w - 3]) { dot(ink, x - 1, eaves + 2, 6, base - eaves - 2); dot(L.trim, x, eaves + 3, 4, base - eaves - 4); dot(L.rim, x, eaves + 3, 1, base - eaves - 4); for (let j = eaves + 8; j < base - 3; j += 7) dot(ink, x, j, 4, 1); }
-  // door and windows
-  const dw = special ? 15 : 11, dh = Math.min(base - eaves - 5, special ? 18 : 15), wy = base - dh + 2, windows = [];
-  for (let off = dw / 2 + 5; off + 8 < w / 2 - 3; off += 13) windows.push(Math.round(mid + off), Math.round(mid - off - 8));
-  for (const x of windows) {
-    const lit = special || hsh(x, seed) > 0.22;
-    dot(ink, x - 1, wy - 1, 10, 12); dot(L.rim, x - 1, wy + 10, 10, 1);
-    dot(lit ? L.glow : [22, 16, 20], x, wy, 8, 9);
-    if (lit) { dot(hue(L.glow, 0.7), x, wy + 6, 8, 3); dot([255, 246, 214], x + 1, wy + 1, 2, 3); }
-    dot(ink, x + 4, wy, 1, 9); dot(ink, x, wy + 4, 8, 1);
-  }
-  dot(ink, mid - dw / 2 - 2, base - dh - 1, dw + 4, dh + 1); dot(ink, mid - dw / 2, base - dh - 3, dw, 2);
-  dot(L.rim, mid - dw / 2 - 1, base - dh, dw + 2, dh); dot(L.rim, mid - dw / 2 + 1, base - dh - 2, dw - 2, 2);
-  dot(special ? hue(L.glow, 0.62) : L.trim, mid - dw / 2 + 1, base - dh + 1, dw - 2, dh - 1);
-  if (special) { dot(L.glow, mid - dw / 2 + 3, base - dh + 4, dw - 6, dh - 4); dot(ink, mid, base - dh + 1, 1, dh - 1); }
-  else { for (let i = 2; i < dw - 2; i += 3) dot(ink, mid - dw / 2 + i, base - dh + 2, 1, dh - 2); dot(L.glow, mid + dw / 2 - 4, base - dh / 2, 2, 2); }
-  dot(hue(L.rim, 0.6), mid - dw / 2 - 3, base, dw + 6, 2);
-  return { image, up, pad, windows, wy, base };
+  dot(L.rim, pad - 1, eaves, w + 2, 1);
+  if (seed % 4 === 1) { dot(ink, pad + 1, up - 1, 3, 5); dot(wall, pad + 2, up, 1, 4); } // a chimney
+  if (face === 1) { if (seed % 2) pane(mid - 1, eaves + 2); return { image, up, pad, windows, wy: eaves + 2, base, door: false }; }
+  const dw = special ? 4 : 3, dh = Math.min(base - eaves - 1, 5), dx = mid - 2;
+  dot(ink, dx - 1, base - dh - 1, dw + 2, dh + 1);
+  dot(special ? L.glow : L.trim, dx, base - dh, dw, dh);
+  const wy = eaves + 2;
+  if (w >= 13) pane(pad + w - 4, wy);
+  if (w >= 16 || special) pane(pad + 2, wy);
+  return { image, up, pad, windows, wy, base, door: true };
 }
 function house(g, h, x, y, clock) {
-  const L = LOOK[h.city], key = `${h.city} ${h.kind} ${h.w} ${h.h} ${h.art}`;
+  const L = LOOK[h.city], face = facing(h), key = `${h.city} ${h.kind} ${h.w} ${h.h} ${h.art} ${face}`;
   let b = built.get(key);
-  if (!b) built.set(key, b = paintHouse(h));
+  if (!b) built.set(key, b = paintHouse(h, face));
   const left = Math.round(x - h.w / 2) - b.pad * D, top = Math.round(y - h.h / 2) - b.up * D, base = top + b.base * D;
   g.ctx.imageSmoothingEnabled = false;
   g.ctx.drawImage(b.image, left, top, b.image.width * D, b.image.height * D);
   // light spilling out, breathing
   const a = 22 + 10 * Math.sin(clock / 23 + h.w);
-  for (const wx of b.windows) { box(g, [...L.glow, a], left + (wx - 2) * D, top + (b.wy - 2) * D, 48, 52); box(g, [...L.glow, a], left + (wx - 1) * D, base, 40, 12); }
-  box(g, [...L.glow, a + 8], x - 24, base, 48, 8); box(g, [...L.glow, a], x - 36, base + 8, 72, 8);
+  for (const wx of b.windows) box(g, [...L.glow, a], left + (wx - 1) * D, top + (b.wy - 1) * D, 32, 32);
+  if (b.door) box(g, [...L.glow, a + 6], x - 24, base, 40, 8);
   if (h.kind !== 'trial' && h.kind !== 'shop' && h.kind !== 'rest') return;
   const sign = h.kind === 'trial' ? 'TRIAL HALL' : h.kind === 'shop' ? 'TRADER' : 'REST', sw = sign.length * 12 + 24, sy = base - 108;
   box(g, [8, 5, 8], x - sw / 2 - 4, sy - 4, sw + 8, 28); box(g, L.rim, x - sw / 2, sy, sw, 20); box(g, [20, 12, 14], x - sw / 2 + 4, sy + 4, sw - 8, 12);
