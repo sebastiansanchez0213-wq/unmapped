@@ -4,7 +4,7 @@
 import { SPECIES, MOVES } from './data.js';
 import { nextRandom } from '../rng.js';
 
-export const AW = 380, AH = 200, DODGE = 14, DODGE_CD = 60;
+export const AW = 380, AH = 200, DODGE = 16, DODGE_CD = 70;
 
 // ---- the roster (shared by every planet) ----
 export const maxHp = m => Math.round(SPECIES[m.sp].hp * (1 + (m.lvl - 1) * 0.09));
@@ -97,6 +97,7 @@ export function dodge(b, kx, ky) {
   const d = Math.hypot(kx, ky);
   b.roll = d ? [kx / d, ky / d] : [-b.fx, -b.fy];
   b.dodge = DODGE; b.dcd = DODGE_CD;
+  spark(b, 'warp', b.x, b.y - 14, [255, 226, 160], { dx: b.roll[0] * 270, dy: b.roll[1] * 270 });
 }
 
 export function swap(o, b, to) {
@@ -148,7 +149,7 @@ function foeTick(state, o, b, e) {
     else if (m.kind === 'dash') { spark(b, 'warp', e.x, e.y - 14, m.col, { dx: t.ux * (m.range + 60), dy: t.uy * (m.range + 60) }); e.dash = { t: 14, vx: t.ux * (m.range + 60) / 14, vy: t.uy * (m.range + 60) / 14, dmg }; }
     else if (m.kind === 'heal') { const n = Math.round(Math.min(maxHp(e) - e.hp, m.dmg)); e.hp += n; pop(b, e.x, e.y - 40, `+${n}`, [150, 255, 190]); }
     e.tele = null;
-    e.cd = Math.max(28, Math.round(m.cd * 0.9));
+    e.cd = Math.max(55, Math.round(m.cd * 0.7));
     return;
   }
   if (e.dash) {
@@ -188,7 +189,7 @@ export function tick(state, o, b, keys) {
   if (e.hurt > 0) e.hurt--;
   // your feet
   const kx = keys?.x ?? 0, ky = keys?.y ?? 0, n = kx && ky ? 0.707 : 1;
-  if (b.dodge > 0) { b.dodge--; b.x += b.roll[0] * 11; b.y += b.roll[1] * 11; }
+  if (b.dodge > 0) { b.dodge--; b.x += b.roll[0] * 17; b.y += b.roll[1] * 17; }
   else if (b.dash) {
     b.x += b.dash.vx; b.y += b.dash.vy;
     if (!b.dash.done && Math.hypot(b.x - e.x, b.y - e.y) < 54) { b.dash.done = true; hitFoe(b, e, b.dash.dmg); }

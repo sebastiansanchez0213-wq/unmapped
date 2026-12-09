@@ -78,6 +78,14 @@ export function housesIn(t, x0, y0, x1, y1) {
 const hits = (t, x, y, pad = 0) => (t.grid.get(cell(Math.floor(x / CELLS), Math.floor(y / CELLS))) ?? []).some(h => inHouse(h, x, y, pad));
 /** The city's outline: a sheet with its corners rounded off. */
 const within = (c, x, y, k = 1) => ((x - c.x) / (ACROSS * SQUARE / 2 * k)) ** 6 + ((y - c.y) / (DOWN * SQUARE / 2 * k)) ** 6 < 1;
+/** Which neighbourhood a spot on the city's sheet is in. */
+const hoodOf = (i, j) => Math.max(0, HOODS.findIndex(([, left, top, right, bottom]) => i >= left && i < right && j >= top && j < bottom));
+export function hoodAt(x, y) {
+  const t = townAt(x, y);
+  if (!t) return null;
+  const [ox, oy] = corner(t), n = hoodOf((x - ox) / SQUARE, (y - oy) / SQUARE);
+  return { n, name: HOODS[n][0] };
+}
 export const TOWNS = CITIES.map((c, ci) => {
   const t = { ...c, houses: [], doors: [], grid: new Map(), walkers: [], lamps: [] };
   const [ox, oy] = corner(c);
@@ -99,7 +107,7 @@ export const TOWNS = CITIES.map((c, ci) => {
     for (let i = 0; i <= across; i++) for (let j = 0; j <= down; j++) if (streetDist(c, x - w / 2 + w * i / across, y - h / 2 + h * j / down) < 0) return false;
     return true;
   };
-  const build = (x, y, kind, colour) => put({ x, y, w: kind.w, h: kind.h, kind: 'deco', city: ci, art: (kind.art + colour) % 36, face: 0, shape: kind.shape });
+  const build = (x, y, kind, colour) => put({ x, y, w: kind.w, h: kind.h, kind: 'deco', city: ci, art: (kind.art + colour) % 36, face: 0, shape: kind.shape, hood: hoodOf((x - ox) / SQUARE, (y - oy) / SQUARE) });
   // row by row, each neighbourhood sets its houses down in its own order, shoulder to shoulder
   for (const [, left, top, right, bottom, colour, order] of HOODS) {
     for (let row = 0, y = oy + top * SQUARE + 130; y < oy + bottom * SQUARE; row++, y += 218) {

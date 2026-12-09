@@ -9,17 +9,17 @@ export const ITEMS = {
 
 // kind: melee (arc in front), shot (projectile), burst (ring round you, or under the target), dash, heal, stun
 export const MOVES = {
-  knife: { name: 'ARC BLADE', kind: 'melee', dmg: 8, cd: 22, range: 62, col: [150, 240, 255] },
-  flask: { name: 'ACID NOVA', kind: 'shot', dmg: 16, cd: 45, speed: 8, acid: 1, col: [120, 240, 255] },
-  bite: { name: 'VOID REND', kind: 'melee', dmg: 11, cd: 26, range: 60, col: [196, 110, 255] },
-  spit: { name: 'PLASMA ORB', kind: 'shot', dmg: 9, cd: 38, speed: 7, col: [110, 230, 255] },
-  glow: { name: 'SUPERNOVA', kind: 'burst', dmg: 12, cd: 90, range: 105, stun: 30, col: [255, 236, 150] },
+  knife: { name: 'ARC BLADE', kind: 'melee', dmg: 8, cd: 16, range: 74, col: [150, 240, 255] },
+  flask: { name: 'ACID NOVA', kind: 'shot', dmg: 28, cd: 100, speed: 9, col: [120, 240, 255] },
+  bite: { name: 'VOID REND', kind: 'melee', dmg: 9, cd: 18, range: 72, col: [196, 110, 255] },
+  spit: { name: 'PLASMA ORB', kind: 'shot', dmg: 7, cd: 20, speed: 9, col: [110, 230, 255] },
+  glow: { name: 'SUPERNOVA', kind: 'burst', dmg: 24, cd: 110, range: 150, stun: 30, col: [255, 236, 150] },
   rush: { name: 'PHASE WARP', kind: 'dash', dmg: 15, cd: 80, range: 190, col: [110, 255, 220] },
-  slam: { name: 'GRAVITY CRUSH', kind: 'burst', dmg: 17, cd: 95, range: 95, col: [214, 200, 170] },
-  bolt: { name: 'SOUL COMET', kind: 'shot', dmg: 13, cd: 40, speed: 10, col: [180, 150, 255] },
+  slam: { name: 'GRAVITY CRUSH', kind: 'burst', dmg: 28, cd: 115, range: 125, col: [214, 200, 170] },
+  bolt: { name: 'SOUL COMET', kind: 'shot', dmg: 25, cd: 100, speed: 11, col: [180, 150, 255] },
   mend: { name: 'ESSENCE BLOOM', kind: 'heal', dmg: 22, cd: 240, col: [150, 255, 190] },
   snare: { name: 'STASIS WEB', kind: 'shot', dmg: 5, cd: 110, speed: 6, stun: 80, col: [220, 240, 255] },
-  tide: { name: 'ABYSS TIDE', kind: 'burst', dmg: 20, cd: 120, range: 140, col: [70, 200, 255] },
+  tide: { name: 'ABYSS TIDE', kind: 'burst', dmg: 23, cd: 120, range: 160, col: [70, 200, 255] },
   quake: { name: 'TECTONIC FURY', kind: 'burst', dmg: 26, cd: 150, range: 150, col: [230, 215, 180] },
   lance: { name: 'STARFALL LANCE', kind: 'shot', dmg: 24, cd: 90, speed: 13, col: [255, 250, 200] },
 };
@@ -27,9 +27,9 @@ export const MOVES = {
 // tool: what it does for you out in the world, on every planet. learn: [level, move]. evo: [level, species].
 const a = (name, hp, speed, moves, o) => ({ name, hp, speed, moves, ...o });
 export const SPECIES = {
-  drift: a('DRIFT', 60, 4, ['bolt', 'rush'], { art: 'drift', col: [196, 132, 88], catch: 1 }),
+  drift: a('DRIFT', 60, 4, ['spit', 'bolt'], { art: 'drift', col: [196, 132, 88], catch: 1 }),
   wick: a('WICK', 52, 3, ['spit', 'glow'], { art: 'wick', col: [255, 214, 110], tool: 'light', catch: 1.1 }),
-  parasol: a('PARASOL', 70, 3.2, ['spit', 'mend'], { art: 'parasol', col: [214, 100, 90], tool: 'glide', catch: 0.95 }),
+  parasol: a('PARASOL', 70, 3.2, ['spit', 'tide'], { art: 'parasol', col: [214, 100, 90], tool: 'glide', catch: 0.95 }),
   duskhorn: a('DUSKHORN', 90, 3.4, ['bite', 'slam'], { art: 'duskhorn', col: [255, 150, 185], tool: 'burrow', catch: 0.85 }),
   ashhound: a('VREXXIL', 60, 4.2, ['bite', 'rush'], { art: 'hound', col: [168, 160, 176], evo: [8, 'gravehound'], catch: 1 }),
   gravehound: a('VREXXARCH', 100, 4.6, ['bite', 'rush', 'quake'], { art: 'hound', col: [120, 108, 150], big: true }),

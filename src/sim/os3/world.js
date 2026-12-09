@@ -51,7 +51,7 @@ function doorAt(p) {
   const town = M.townAt(p.x, p.y);
   if (town) for (const h of M.housesIn(town, p.x - 160, p.y - 90, p.x + 160, p.y)) {
     if (h.kind !== 'deco') continue;
-    const x = h.x + (h.shape === 'ell' ? h.w * 0.28 : h.shape === 'mushroom' ? -24 : 0), foot = h.y + h.h / 2; // where its door is painted
+    const x = h.x, foot = h.y + h.h / 2; // where its door is painted
     if (Math.abs(p.x - x) > 40 || p.y < foot || p.y > foot + 52) continue;
     const r = M.ROOMS.at(-1);
     return { what: 'door', x, y: foot - 20, to: [r.rx + M.ROOM_W / 2, r.ry + M.ROOM_H - 45], name: 'A HOUSE', from: [p.x, p.y] };
@@ -151,7 +151,7 @@ export const osseon3 = {
   mapW: MW,
   mapH: MH,
   pad: M.PAD,
-  create: () => ({ os3: 5, seals: [], tools: [], clock: 0, fight: null, maw: null, slain: false, ended: 0 }),
+  create: () => ({ os3: 6, seals: [], tools: [], clock: 0, fight: null, maw: null, slain: false, ended: 0 }),
 
   solid(ws, x, y, p) {
     if (x < 30 || y < 30 || x > MW - 30 || y > MH - 30) return true;
@@ -189,7 +189,7 @@ export const osseon3 = {
     if (town && o.last !== town.id) o.last = town.id;
     if (state.tick % 20 === 0) {
       const on = !town && M.onRoute(p.x, p.y);
-      const name = town ? town.name : on && on.d < 160 ? on.r.name : '';
+      const name = town ? M.hoodAt(p.x, p.y).name : on && on.d < 160 ? on.r.name : '';
       if (name && name !== os.place) { os.place = name; say(p, name); }
     }
     if (step < 0.5 || step > 60) return;

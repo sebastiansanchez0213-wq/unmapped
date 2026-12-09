@@ -3,7 +3,7 @@
 
 import * as M from '../sim/os3/map.js';
 import { SPECIES, MOVES, ITEMS, TOOLS, CITIES, ROUTES, CURRENCY } from '../sim/os3/data.js';
-import { roster, actor, maxHp, toolsOf, YOU_HP, AW, AH } from '../sim/os3/battle.js';
+import { roster, actor, maxHp, toolsOf, YOU_HP, AW, AH, DODGE_CD } from '../sim/os3/battle.js';
 import { VIEW_W as W, VIEW_H as H } from '../sim/space.js';
 import { alien } from './os3sprites.js';
 import { seen } from './os3art.js';
@@ -66,8 +66,9 @@ export function inputOs3({ input, state, ws, player, commands, busy }) {
   if (os.mode === 'BATTLE') {
     tab = null;
     if (player.hover?.on && hit('v')) send({ act: 'admin', do: 'win' });
-    ['j', 'k', 'l'].forEach((key, k) => hit(key) && send({ act: 'attack', k }));
-    if (hit(' ')) send({ act: 'dodge' });
+    if (input.clicks.length || hit('j')) send({ act: 'attack', k: 0 }); // the mini
+    if (hit('e') || hit('k')) send({ act: 'attack', k: 1 }); // the medium
+    if (hit(' ') || hit('shift')) send({ act: 'dodge' }); // the dash
     if (hit('q')) send({ act: 'orb' });
     if (hit('h')) send({ act: 'salve' });
     if (hit('x')) send({ act: 'flee' });
@@ -75,7 +76,7 @@ export function inputOs3({ input, state, ws, player, commands, busy }) {
     return;
   }
   if (os.mode === 'BOSS') {
-    if (hit('j')) send({ act: 'attack', k: 0 });
+    if (hit('j') || input.clicks.length) send({ act: 'attack', k: 0 });
     if (hit('l')) send({ act: 'attack', k: 1 });
     if (hit('k')) send({ act: 'regrow' });
     if (hit('h')) send({ act: 'salve' });
@@ -249,19 +250,22 @@ function battle(g, state, os, clock) {
   // your team
   [['YOU', o.hp / YOU_HP(o)], ...o.party.map(m => [SPECIES[m.sp].name, m.hp / maxHp(m)])].forEach(([name, k], i) => {
     const x = 20 + i * 140;
-    panel(g, x, H - 96, 126, 28);
-    if (b.me === i) box(g, [255, 232, 160], x, H - 96, 126, 3);
-    left(g, `${i + 1} ${name.slice(0, 16)}`, x + 6, H - 90, 1, k > 0 ? '#fff' : '#8c7260');
-    bar(g, x + 6, H - 78, 112, k, life(k));
+    panel(g, x, H - 124, 126, 28);
+    if (b.me === i) box(g, [255, 232, 160], x, H - 124, 126, 3);
+    left(g, `${i + 1} ${name.slice(0, 16)}`, x + 6, H - 118, 1, k > 0 ? '#fff' : '#8c7260');
+    bar(g, x + 6, H - 106, 112, k, life(k));
   });
-  me.moves.forEach((id, i) => {
-    const m = MOVES[id], x = 20 + i * 172, cd = (b.cd[`${b.me}${id}`] ?? 0) / m.cd;
-    panel(g, x, H - 52, 158, 24);
-    box(g, [...(m.col ?? [120, 200, 255]), cd ? 70 : 40], x, H - 52, 158 * (1 - cd), 24);
-    box(g, m.col ?? [120, 200, 255], x, H - 52, 5, 24);
-    left(g, `${'JKL'[i]} ${m.name}${m.acid ? ` (${o.acid})` : ''}`, x + 11, H - 44, 1, cd ? '#a08a74' : '#fff');
-  });
-  left(g, `SPACE DODGE   Q ORB (${o.orb})   H SALVE (${o.salve})   1-4 SWAP${b.kind === 'wild' ? '   X FLEE' : ''}`, 20, H - 16, 1, '#ffe8a0');
+  const slot = (i, key, name, col, wait) => { // wait: how much of the reload is still to go, 1 to 0
+    const x = 20 + i * 226, y = H - 74;
+    panel(g, x, y, 212, 44);
+    box(g, [...col, wait ? 70 : 110], x, y, 212 * (1 - wait), 44);
+    box(g, col, x, y, 7, 44);
+    left(g, key, x + 16, y + 8, 1, '#ffe8a0');
+    left(g, name, x + 16, y + 24, 2, wait ? '#a08a74' : '#fff');
+  };
+  me.moves.slice(0, 2).forEach((id, i) => { const m = MOVES[id]; slot(i, i ? 'E: MEDIUM' : 'CLICK: MINI', m.name, m.col ?? [120, 200, 255], (b.cd[`${b.me}${id}`] ?? 0) / m.cd); });
+  slot(2, 'SPACE: DASH', 'DASH', [255, 200, 110], b.dcd / DODGE_CD);
+  left(g, `Q ORB (${o.orb})   H SALVE (${o.salve})   1-4 SWAP${b.kind === 'wild' ? '   X FLEE' : ''}`, 20, H - 16, 1, '#ffe8a0');
   const big = b.over === 'won' ? 'YOU WIN!' : b.over === 'lost' ? 'ALL DOWN...' : b.over === 'caught' ? `CAUGHT ${s.name}!` : b.wait > 0 ? b.msg || 'READY...' : '';
   if (big) { box(g, [8, 6, 18, 190], 0, cy - 34, W, 52); g.label(big, cx, cy - 18, 3, '#ffe8a0'); }
 }
@@ -369,6 +373,8 @@ export function hudOs3(g, ws) {
     }
   }
   if (os.shop) shop(g, state);
+  const hood = !M.inRooms(p.y) && !ws.fight && M.hoodAt(p.x, p.y);
+  if (hood) { panel(g, 10, H - 40, 236, 28); g.label(hood.name, 128, H - 33, 2, '#ffe8a0'); }
   // the sidebar's handle
   panel(g, W - 28, 72, 24, 86);
   [...'TEAM'].forEach((c, i) => g.label(c, W - 16, 82 + i * 18, 1, '#ffe4b8'));
