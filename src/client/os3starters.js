@@ -1,3 +1,4 @@
+import { recolour, typeOfArt } from './os3types.js';
 // The four starters, drawn from shapes on a 40 by 40 grid. Each shape gets a rim a shade darker than itself.
 
 const N = 40;
@@ -44,22 +45,31 @@ const KNUCKLE = [
   ['l', bone, 28, 31, 30, 27, 31, 26, 2.5, 1], ['l', bone, 22, 28, 25, 23, 27, 22, 2.5, 1], ['l', bone, 19, 23, 23, 18, 25, 18, 2.5, 1],
   ['e', bone, 17, 13, 7.5, 6.5], ['l', bone, 13, 9, 9, 6, 11, 2, 3, 1], ['l', bone, 21, 8, 25, 5, 24, 2, 3, 1], ...eye(15, 13, 3),
 ];
-const edge = f(66, 38, 22), face = f(126, 82, 49), lid = f(162, 110, 68), side = f(102, 63, 38);
-const box4 = (col, x, y, w, h) => ['r', col, x, y, w, h];
-// one stilt, drawn from the hip down: thigh, a knobbly knee, shin, a long flat foot. out: which way the toes point
-const stilt = (x, out) => [
-  box4(edge, x, 27, 5, 5), box4(edge, x - 1, 31, 7, 4), box4(edge, x, 34, 5, 3), box4(edge, out < 0 ? x - 4 : x, 36, 9, 3),
-  box4(face, x + 1, 27, 3, 5), box4(lid, x, 32, 5, 2), box4(face, x + 1, 34, 3, 3), box4(face, out < 0 ? x - 3 : x + 1, 37, 7, 1),
-  box4(lid, x + 1, 28, 1, 3),
-];
+// Peglet is drawn small, dot by dot: a square block of a head on two stubby pegs, with black square eyes.
+// e: edge, L: the lighter top, F: face, S: the shaded side, k: eye
 const PEG = [
-  ...stilt(13, -1), ...stilt(23, 1),
-  // the square head, with a clean dark edge all round it
-  box4(edge, 10, 8, 21, 21), box4(edge, 9, 9, 23, 19),
-  box4(face, 10, 9, 21, 19), box4(lid, 10, 9, 21, 4), box4(edge, 10, 13, 21, 1), box4(side, 28, 14, 3, 14), box4(side, 10, 26, 21, 2),
-  box4(side, 11, 24, 3, 1), box4(side, 24, 24, 3, 1), box4(side, 17, 24, 7, 1),
-  box4(f(12, 6, 4), 13, 19, 4, 4), box4(f(12, 6, 4), 23, 19, 4, 4),
+  '.eeeeeeeee.',
+  'eLLLLLLLLLe',
+  'eLLLLLLLLLe',
+  'eeeeeeeeeee',
+  'eFFFFFFFFSe',
+  'eFkkFFFkkSe',
+  'eFkkFFFkkSe',
+  'eFFFFFFFFSe',
+  'eSSSSSSSSSe',
+  '.eeeeeeeee.',
+  '..eFe.eFe..',
+  '..eFe.eFe..',
+  '.eFFe.eFFe.',
+  '.eeee.eeee.',
 ];
+const PEG_COL = { e: [66, 38, 22], L: [162, 110, 68], F: [126, 82, 49], S: [102, 63, 38], k: [12, 6, 4] };
+function peg(put, view) {
+  PEG.forEach((row, y) => [...row].forEach((ch, x) => { if (ch !== '.' && ch !== 'k') put(x, y, PEG_COL[ch]); else if (ch === 'k') put(x, y, PEG_COL.F); }));
+  if (view === 'back') return; // from behind there is no face
+  const turn = view === 'side' ? -1 : 0;
+  PEG.forEach((row, y) => [...row].forEach((ch, x) => { if (ch === 'k') put(x + turn, y, PEG_COL.k); }));
+}
 // a hermit's spiral shell, far too big, with something that is mostly eyes and feelers living in the mouth of it
 const shell = [196, 154, 108], band = [138, 86, 82], skin = [172, 92, 128], pale = [214, 134, 150];
 const HERMIT = [
@@ -126,16 +136,16 @@ function scree(put, view) {
   });
 }
 
-const PARTS = { knuckleworm: KNUCKLE, peglet: PEG, shellbit: HERMIT };
+const PARTS = { knuckleworm: KNUCKLE, shellbit: HERMIT };
 export const STARTER_ART = ['knuckleworm', 'peglet', 'shellbit', 'scree'];
 /** One starter as a little picture, one dot to a pixel, trimmed so its feet are on the bottom edge. */
 export function starterImage(kind, flash, view = 'front') {
   const dots = new Map();
   const put = (x, y, c) => { if (x >= 0 && y >= 0 && x < N && y < N) dots.set(y * N + x, [x, y, c]); };
-  const isEye = q => ['255,232,150', '60,24,16', '12,6,4'].includes(q[1].slice(0, 3).join());
+  const isEye = q => ['255,232,150', '60,24,16'].includes(q[1].slice(0, 3).join());
   if (kind === 'scree') scree(put, view);
-  else shaded(view === 'back' ? PARTS[kind].filter(q => !isEye(q)) // from behind there is no face
-    : view === 'side' && kind === 'peglet' ? PARTS[kind].map(q => (isEye(q) ? [q[0], q[1], q[2] - 3, ...q.slice(3)] : q)) : PARTS[kind], put);
+  else if (kind === 'peglet') peg(put, view);
+  else shaded(view === 'back' ? PARTS[kind].filter(q => !isEye(q)) : PARTS[kind], put); // from behind there is no face
   let x0 = N, y0 = N, x1 = 0, y1 = 0;
   for (const [x, y] of dots.values()) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
   const image = Object.assign(document.createElement('canvas'), { width: x1 - x0 + 1, height: y1 - y0 + 1 }), c = image.getContext('2d');
@@ -143,5 +153,5 @@ export function starterImage(kind, flash, view = 'front') {
     c.fillStyle = flash ? '#fff' : `rgb(${col.map(v => Math.min(255, v) | 0)})`;
     c.fillRect(x - x0, y - y0, 1, 1);
   }
-  return image;
+  return flash ? image : recolour(image, typeOfArt(kind));
 }

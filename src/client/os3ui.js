@@ -2,7 +2,7 @@
 // and the keys for all of them.
 
 import * as M from '../sim/os3/map.js';
-import { SPECIES, MOVES, ITEMS, TOOLS, CITIES, ROUTES, CURRENCY } from '../sim/os3/data.js';
+import { SPECIES, MOVES, ITEMS, TOOLS, CITIES, ROUTES, CURRENCY, BEATS } from '../sim/os3/data.js';
 import { roster, actor, maxHp, toolsOf, YOU_HP, AW, AH, DODGE_CD, HASTE } from '../sim/os3/battle.js';
 import { VIEW_W as W, VIEW_H as H } from '../sim/space.js';
 import { ben, teamBen } from './os3ben.js';
@@ -41,8 +41,8 @@ const life = k => (k > 0.5 ? [110, 240, 170] : k > 0.25 ? [255, 214, 90] : [255,
 export const capturesOs3 = () => !!tab || !!last?.player?.os?.pick;
 
 const ABOUT = { knuckleworm: ['SPARE BONES THAT', 'TRAVEL TOGETHER.'], peglet: ['A BABY STILTON.', 'KEEPS ON GOING.'], shellbit: ['BORROWED A SHELL.', 'HARD TO HURT.'], scree: ['A HUDDLE OF ROCKS.', 'VERY QUICK.'] };
-const TYPE_COL = { speed: '#5fb8c4', attack: '#e8693a', defense: '#c9ad82', stamina: '#8fa24a' };
-const BEATS_SAY = { speed: 'BEATS ATTACK', attack: 'BEATS STAMINA', stamina: 'BEATS DEFENSE', defense: 'BEATS SPEED' };
+const TYPE_COL = { water: '#6fb0ff', fire: '#ff8438', grass: '#8fd45c', rock: '#bfb0a0', bone: '#f0e2c4', ghost: '#b488e8' };
+const BEATS_SAY = Object.fromEntries(Object.entries(BEATS).map(([a, b]) => [a, `BEATS ${b.toUpperCase()}`]));
 const cardAt = i => ({ x: W / 2 - 462 + i * 234, y: 180, w: 220, h: 300 });
 function picker(g, clock) {
   box(g, [10, 6, 4, 190], 0, 0, W, H);

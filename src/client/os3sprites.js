@@ -25,7 +25,7 @@ const shade = (c, k) => `rgb(${c.map(v => Math.max(0, Math.min(255, Math.round(k
 /** One alien, standing with its feet at (x, y). px is the size of its dots. */
 export function alien(ctx, kind, col, x, y, px = 3, { flip = false, flash = false, big = false, alpha = 1 } = {}) {
   if (kind in DRIFTERS) {
-    const dots = Math.max(1, Math.round(px * (['knuckleworm', 'peglet', 'shellbit', 'scree'].includes(kind) ? 0.52 : 0.6))), now = performance.now() / 1000;
+    const dots = Math.max(1, Math.round(px * (kind === 'peglet' ? 0.95 : ['knuckleworm', 'shellbit', 'scree'].includes(kind) ? 0.52 : 0.6))), now = performance.now() / 1000;
     const wisp = kind === 'wispbone';
     // the bone's eye darts about and blinks; its flame flickers
     const flame = wisp ? Math.floor(now * 9) % 3 : 0, eye = !wisp ? 0 : now % 3.7 < 0.14 ? 'shut' : [0, 0, -1, -1, 0, 1, 1, 0][Math.floor(now * 1.6) % 8];

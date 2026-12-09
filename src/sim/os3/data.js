@@ -46,15 +46,15 @@ export const MOVES = {
 // tool: what it does for you out in the world, on every planet. learn: [level, move]. evo: [level, species].
 const a = (name, hp, speed, moves, o) => ({ name, hp, speed, moves, ...o });
 export const SPECIES = {
-  knuckleworm: a('KNUCKLEWORM', 58, 3.9, ['vertebra', 'spinecoil'], { art: 'knuckleworm', col: [214, 190, 152], type: 'attack', catch: 0.9 }),
-  peglet: a('PEGLET', 85, 3.1, ['stomp', 'longstride'], { art: 'peglet', col: [150, 98, 60], type: 'stamina', catch: 0.9 }),
-  shellbit: a('SHELLBIT', 95, 2.7, ['pinch', 'shellspin'], { art: 'shellbit', col: [196, 110, 140], type: 'defense', catch: 0.9 }),
-  scree: a('SCREE', 52, 4.8, ['pelt', 'rockslide'], { art: 'scree', col: [150, 124, 100], type: 'speed', catch: 0.9 }),
-  wispbone: a('WISPBONE', 55, 3.8, ['shard', 'gaze'], { art: 'wispbone', type: 'attack', col: [150, 130, 255], catch: 0.95 }),
-  drift: a('DRIFT', 60, 4, ['flick', 'comet'], { art: 'drift', type: 'speed', col: [196, 132, 88], catch: 1 }),
-  wick: a('WICK', 52, 3, ['ember', 'flare'], { art: 'wick', type: 'attack', col: [255, 214, 110], tool: 'light', catch: 1.1 }),
-  parasol: a('PARASOL', 70, 3.2, ['spore', 'feast'], { art: 'parasol', type: 'stamina', col: [214, 100, 90], tool: 'glide', catch: 0.95 }),
-  duskhorn: a('DUSKHORN', 90, 3.4, ['rend', 'gore'], { art: 'duskhorn', type: 'defense', col: [255, 150, 185], tool: 'burrow', catch: 0.85 }),
+  knuckleworm: a('KNUCKLEWORM', 58, 3.9, ['vertebra', 'spinecoil'], { art: 'knuckleworm', col: [226, 210, 180], type: 'bone', catch: 0.9 }),
+  peglet: a('PEGLET', 85, 3.1, ['stomp', 'longstride'], { art: 'peglet', col: [100, 176, 76], type: 'grass', catch: 0.9 }),
+  shellbit: a('SHELLBIT', 95, 2.7, ['pinch', 'shellspin'], { art: 'shellbit', col: [70, 140, 230], type: 'water', catch: 0.9 }),
+  scree: a('SCREE', 52, 4.8, ['pelt', 'rockslide'], { art: 'scree', col: [150, 136, 120], type: 'rock', catch: 0.9 }),
+  wispbone: a('WISPBONE', 55, 3.8, ['shard', 'gaze'], { art: 'wispbone', type: 'ghost', col: [130, 84, 180], catch: 0.95 }),
+  drift: a('DRIFT', 60, 4, ['flick', 'comet'], { art: 'drift', type: 'ghost', col: [130, 84, 180], catch: 1 }),
+  wick: a('WICK', 52, 3, ['ember', 'flare'], { art: 'wick', type: 'fire', col: [240, 110, 40], tool: 'light', catch: 1.1 }),
+  parasol: a('PARASOL', 70, 3.2, ['spore', 'feast'], { art: 'parasol', type: 'grass', col: [100, 176, 76], tool: 'glide', catch: 0.95 }),
+  duskhorn: a('DUSKHORN', 90, 3.4, ['rend', 'gore'], { art: 'duskhorn', type: 'rock', col: [150, 136, 120], tool: 'burrow', catch: 0.85 }),
   ashhound: a('VREXXIL', 60, 4.2, ['bite', 'rush'], { art: 'hound', col: [168, 160, 176], evo: [8, 'gravehound'], catch: 1 }),
   gravehound: a('VREXXARCH', 100, 4.6, ['bite', 'rush', 'quake'], { art: 'hound', col: [120, 108, 150], big: true }),
   lampgrub: a('OOMLUX', 48, 2.6, ['spit', 'glow'], { art: 'grub', col: [255, 224, 130], tool: 'light', evo: [7, 'lanternwyrm'], catch: 1.1 }),
@@ -107,8 +107,9 @@ export const ROUTES = [
 
 export const ROUTE_W = 240;
 
-// Each type beats the next one round: speed, attack, stamina, defense, and defense beats speed.
-const BEATS = { speed: 'attack', attack: 'stamina', stamina: 'defense', defense: 'speed' };
+// Each type beats the next one round: water puts out fire, fire burns grass, grass cracks rock, rock crushes bone,
+// bone traps ghosts, and ghosts haunt the water.
+export const BEATS = { water: 'fire', fire: 'grass', grass: 'rock', rock: 'bone', bone: 'ghost', ghost: 'water' };
 /** How hard a hit of type a lands on type b. You yourself have none. */
 export const matchup = (a, b) => (!a || !b ? 1 : BEATS[a] === b ? 1.5 : BEATS[b] === a ? 0.67 : 1);
 

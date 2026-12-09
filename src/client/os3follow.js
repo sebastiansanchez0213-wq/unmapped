@@ -19,7 +19,8 @@ function picture(art, view) {
 export function follower(ctx, s, x, y, way, walking, beat) {
   if (!(s.art in DRIFTERS)) return alien(ctx, s.art, s.col, x, y, 3, { flip: way === 'right' });
   const side = way === 'left' || way === 'right';
-  const image = picture(s.art, way === 'up' ? 'back' : side ? 'side' : 'front'), w = image.width, h = image.height, D = 2;
+  const image = picture(s.art, way === 'up' ? 'back' : side ? 'side' : 'front'), w = image.width, h = image.height;
+  const little = s.art === 'peglet', D = little ? 3 : 2; // Peglet has fewer, bigger squares
   const step = walking ? Math.floor(beat) % 4 : -1; // 0 together, 1 one foot up, 2 together, 3 the other
   ctx.save();
   ctx.imageSmoothingEnabled = false;
@@ -34,9 +35,9 @@ export function follower(ctx, s, x, y, way, walking, beat) {
   } else { // legs: the bottom of the picture, split down the middle and lifted turn and turn about
     const legs = Math.floor(h * (s.art === 'shellbit' ? 0.78 : 0.7)), half = Math.floor(w / 2);
     const up = step === 1 || step === 3 ? -1 : walking ? 0 : Math.sin(beat) > 0.6 ? -1 : 0;
-    const stride = side ? 2 : 0;
-    put(0, legs, half, h - legs, step === 1 ? -stride : step === 3 ? stride : 0, step === 1 ? -3 : 0);
-    put(half, legs, w - half, h - legs, step === 3 ? -stride : step === 1 ? stride : 0, step === 3 ? -3 : 0);
+    const stride = side ? (little ? 1 : 2) : 0, lift = little ? -1 : -3;
+    put(0, legs, half, h - legs, step === 1 ? -stride : step === 3 ? stride : 0, step === 1 ? lift : 0);
+    put(half, legs, w - half, h - legs, step === 3 ? -stride : step === 1 ? stride : 0, step === 3 ? lift : 0);
     if (walking) ctx.rotate(step === 1 ? 0.07 : step === 3 ? -0.07 : 0); // it rocks from foot to foot
     put(0, 0, w, legs + 1, 0, up);
   }

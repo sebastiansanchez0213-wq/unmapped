@@ -1,4 +1,5 @@
 import { starterImage, STARTER_ART } from './os3starters.js';
+import { recolour, typeOfArt } from './os3types.js';
 // The drifting aliens of Osseon: DRIFT, PARASOL, DUSKHORN and WICK, each drawn on a 32 by 32 grid with a dark outline.
 
 const N = 32;
@@ -70,7 +71,11 @@ export const DRIFTERS = {
 
 /** The picture of one drifter, one canvas dot to a square (with a dot of room all round for the outline). */
 export function drifter(kind, flash, flame, eye) {
-  if (STARTER_ART.includes(kind)) return starterImage(kind, flash);
+  if (STARTER_ART.includes(kind)) return starterImage(kind, flash); // already in colour
+  const image = plain(kind, flash, flame, eye);
+  return flash ? image : recolour(image, typeOfArt(kind));
+}
+function plain(kind, flash, flame, eye) {
   if (kind === 'wispbone') return wispbone(flash, flame, eye);
   const p = sheet();
   DRIFTERS[kind](p);
