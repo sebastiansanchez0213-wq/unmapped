@@ -95,7 +95,7 @@ function finish(state, ws, p) {
       const c = CITIES[b.city], first = !o.seals.includes(b.city), n = first ? c.trial.pay : Math.round(c.trial.pay / 4);
       o.glint += n;
       if (first) {
-        o.story = GATE;
+        if (b.city === 0) o.story = Math.max(o.story ?? 0, GATE);
         o.seals.push(b.city); o.orb += 3; B.healAll(o);
         said.unshift(`${c.trial.keeper}: Well fought. Take the ${c.trial.seal}. The road onward is open to you.`, `+${n} ${CURRENCY}, +3 JELLY ORBS. YOUR TEAM IS HEALED.`);
       } else said.unshift(`${c.trial.keeper}: Again, and still standing. +${n} ${CURRENCY}`);
@@ -256,6 +256,8 @@ export const osseon3 = {
       os.pick = !STARTERS.includes(o.starter) && os.mode === 'OVERWORLD' && !ws.fight; // you have a first friend still to choose
       if (os.mode === 'ENCOUNTER' && ++os.t >= 55) {
         os.b = B.begin(o, os.next.kind, os.next.team, os.next.info);
+        const road = !M.inRooms(p.y) && M.onRoute(p.x, p.y);
+        if (os.b.city === 1 || M.townAt(p.x, p.y)?.water || (road && road.r.id === 'r2' && road.d < 500)) os.b.tide = 1; // the sea joins in
         os.mode = 'BATTLE';
         delete os.next;
       } else if (os.mode === 'BATTLE') {
@@ -344,7 +346,7 @@ export const osseon3 = {
       return;
     }
     if (t.what === 'ring') {
-      if (o.seals.length < CITIES.length) return tell(p, 'A ring of old bones, half sunk in the sand. Something huge sleeps under it, and it will not wake for you yet.', `SEALS: ${o.seals.length} OF ${CITIES.length}.`);
+      if (!o.seals.includes(0)) return tell(p, 'A ring of old bones, half sunk in the sand. Something huge sleeps under it, and it will not wake for you yet.');
       if (chapter(o) < STEPS.findIndex(s => s.boss)) return tell(p, 'The bones are still. Whatever sleeps here, you do not yet know how to reach it.', 'FOLLOW THE GOLD MARK.');
       return Boss.start(state, ws, p);
     }
@@ -382,7 +384,7 @@ export const osseon3 = {
   objectives(ws) {
     const rows = CITIES.map((c, i) => [`${c.name}: WIN THE ${c.trial.seal}`, ws.seals.includes(i)]);
     const next = rows.findIndex(r => !r[1]);
-    const story = ws.story >= OVER ? [['THE SILENT BELL: THE END', true]] : [[STEPS[ws.story ?? 0].goal, false]];
+    const story = ws.story >= OVER ? [['OSSEON: EVERY STORY TOLD', true]] : [[STEPS[ws.story ?? 0].goal, false]];
     return [...story, ['CATCH A WILD ALIEN IN THE LONG GRASS', !!ws.caught], ...rows.slice(0, next < 0 ? rows.length : next + 1), ['BEAT THE SOULMAW AT THE RING OF BONES', ws.slain], ...(ws.errands ?? [])];
   },
 

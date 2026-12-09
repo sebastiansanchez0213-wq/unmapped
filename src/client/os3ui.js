@@ -9,6 +9,7 @@ import { ben, teamBen } from './os3ben.js';
 import { drawCrewMember } from './outfitart.js';
 import { SITE } from '../sim/os3/wildroad.js';
 import { OVER, GATE, spotOf } from '../sim/os3/story.js';
+import { waveAt, TIDE, WARN, SWEEP } from '../sim/os3/battle.js';
 import { STARTERS } from '../sim/os3/town.js';
 import { alien } from './os3sprites.js';
 import { seen } from './os3art.js';
@@ -70,7 +71,7 @@ const ADMIN = [
   ['GIVE ME WISPBONE', 'give', () => ({ arg: 'wispbone' })], ['TEAM +5 LEVELS', 'level'], ['GET THE SEAL', 'seal'],
   ['BEAT ALL TRAINERS', 'trainers'], ['UNLOCK THE ROCKET', 'free'],
   ['FIGHT THE SOULMAW', 'maw'], ['GO: ROCKET', 'go', there(M.PAD.x, M.PAD.y + 40)],
-  ['GO: CITY CENTRE', 'go', there(M.TOWNS[0].x, M.TOWNS[0].y)], ['GO: BUILD SITE', 'go', there(35700, 42750)], ['GO: TRIAL HALL', 'go', trialDoor],
+  ['GO: CITY CENTRE', 'go', there(M.TOWNS[0].x, M.TOWNS[0].y)], ['GO: BUILD SITE', 'go', there(35700, 42750)], ['GO: SALTMERE', 'go', there(35700, 50200)], ['GO: TRIAL HALL', 'go', trialDoor],
   ['GO: ROUTE 1', 'go', onRoad(0.08)], ['GO: GATEHOUSE', 'go', onRoad(0.58)],
 ];
 const adminSpot = n => [170 + (n % 2) * 314, 104 + Math.floor(n / 2) * 44];
@@ -228,6 +229,19 @@ function stage(sea) {
   return s;
 }
 
+function tide(g, b, cx, cy) {
+  const wave = waveAt(b), k = b.t % TIDE;
+  if (wave === null) {
+    if (k >= TIDE - SWEEP - WARN) {
+      if (Math.floor(k / 8) % 2) { box(g, [90, 200, 220, 120], cx - AW - 40, cy - AH - 30, 26, AH * 2 + 90); g.label('THE TIDE IS COMING: DODGE THROUGH IT', W / 2, 92, 2, '#bff4ff'); }
+    }
+    return;
+  }
+  const x = Math.round(cx + wave);
+  box(g, [40, 130, 160, 90], x - 90, cy - AH - 30, 60, AH * 2 + 90); box(g, [70, 180, 200, 160], x - 36, cy - AH - 30, 52, AH * 2 + 90);
+  for (let y = cy - AH - 30; y < cy + AH + 60; y += 24) box(g, [225, 252, 255, 230], x + 12 + (y / 24 + Math.floor(b.t / 4)) % 3 * 6, y, 14, 14);
+}
+
 function battle(g, state, os, clock) {
   const b = os.b, o = roster(state), e = b.foes[b.f], s = SPECIES[e.sp], sea = !!last.player && (M.terrain(last.player.x, last.player.y) === M.ACID || !!M.townAt(last.player.x, last.player.y)?.water);
   const shake = b.shake ?? 0, sx = shake ? Math.round((noise(clock) - 0.5) * shake) * 2 : 0, sy = shake ? Math.round((noise(clock + 5) - 0.5) * shake) * 2 : 0;
@@ -297,6 +311,7 @@ function battle(g, state, os, clock) {
   me.moves.slice(0, 2).forEach((id, i) => { const m = MOVES[id]; ben(g, 20 + i * 124, H - 132, id, m.col ?? [120, 200, 255], (b.cd[`${b.me}${id}`] ?? 0) / Math.round(m.cd * HASTE), i ? 'E' : 'CLICK', m.name, clock); });
   ben(g, 268, H - 132, 'dash', [255, 200, 110], b.dcd / DODGE_CD, 'SPACE', 'DASH', clock);
   left(g, `Q ORB (${o.orb})   H SALVE (${o.salve})   1-4 SWAP${b.kind === 'wild' ? '   X FLEE' : ''}`, 20, H - 16, 1, '#ffe8a0');
+  if (b.tide && !b.over) tide(g, b, cx, cy);
   const big = b.over === 'won' ? 'YOU WIN!' : b.over === 'lost' ? 'ALL DOWN...' : b.over === 'caught' ? `CAUGHT ${s.name}!` : b.wait > 0 ? b.msg || 'READY...' : '';
   if (big) { box(g, [8, 6, 18, 190], 0, cy - 34, W, 52); g.label(big, cx, cy - 18, 3, '#ffe8a0'); }
 }

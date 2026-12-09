@@ -35,7 +35,14 @@ const GROUND = {
 
 const BROWN = { ground: [52, 36, 30], road: [104, 78, 58], walls: [[86, 60, 48], [74, 52, 46], [96, 68, 50]], roofs: [[58, 28, 24], [46, 26, 28], [70, 40, 24]], special: { trial: [112, 62, 22], shop: [88, 40, 22], rest: [70, 30, 34] }, trim: [38, 22, 18], rim: [168, 118, 76], glow: [255, 184, 82] };
 const TEAL = { ground: [8, 44, 56], road: [48, 98, 100], walls: [[30, 72, 80], [24, 62, 74], [36, 82, 84]], roofs: [[12, 44, 56], [10, 52, 60], [18, 38, 52]], special: { trial: [18, 96, 92], shop: [14, 72, 86], rest: [24, 58, 88] }, trim: [8, 30, 40], rim: [92, 184, 170], glow: [130, 255, 224] };
-const LOOK = [BROWN, BROWN, BROWN, TEAL, BROWN];
+const LOOK = [BROWN, TEAL, BROWN, TEAL, BROWN];
+/** Saltmere's houses are the same shapes, weathered the colour of the sea. */
+function seaworn(image) {
+  const out = Object.assign(document.createElement('canvas'), { width: image.width, height: image.height }), c = out.getContext('2d');
+  c.filter = 'hue-rotate(150deg) saturate(0.75) brightness(1.12)';
+  c.drawImage(image, 0, 0);
+  return out;
+}
 /** Smooth noise, 0 to 1. */
 function soft(x, y) {
   const i = Math.floor(x), j = Math.floor(y), u = x - i, v = y - j, a = hsh(i, j), b = hsh(i + 1, j), c = hsh(i, j + 1), d = hsh(i + 1, j + 1);
@@ -99,6 +106,11 @@ function tile(tx, ty) {
         const L = LOOK[M.TOWNS.indexOf(town)], x = wx * CELL, y = wy * CELL;
         const lump = (soft(x / 90, y / 90) * 0.28 + 0.86) * (r > 0.95 ? 1.22 : r < 0.06 ? 0.8 : 1);
         c = paving(wx, wy, M.streetDist(town, x, y), L.ground.map(v => v * lump), [128, 102, 80]);
+        if (town.water && k === M.WALK) { // a boardwalk: long grey planks side by side, a nail now and then
+          const plank = Math.floor(wx / 9), along = wy + (plank % 4) * 13, shade = 0.82 + hsh(plank, Math.floor(along / 46)) * 0.3;
+          const nail = along % 46 === 3 && (wx % 9 === 3 || wx % 9 === 6);
+          c = nail ? [48, 60, 62] : [126, 138, 122].map(v => v * shade * (wx % 9 === 0 ? 0.42 : along % 46 === 0 ? 0.55 : r > 0.95 ? 0.86 : 1));
+        }
       } else if (k === M.SAND || k === M.EDGE) c = paving(wx, wy, M.onRoute(wx * CELL, wy * CELL).d - 62, c, [142, 114, 88]);
       if (above !== k) {
         if (town) { if (town.water && above === M.WALK) c = [4, 20, 28]; }
@@ -406,8 +418,12 @@ export function house(g, h, x, y, clock) {
   const lit = h.kind !== 'deco' || hsh(Math.round(h.x), Math.round(h.y) + 5) < 1 / 15;
   const L = LOOK[h.city], face = facing(h), key = `${h.city} ${h.kind} ${h.w} ${h.h} ${h.art} ${face} ${h.look} ${h.hood} ${lit}`;
   let b = built.get(key);
-  if (!b) built.set(key, b = paintHouse(h, lit));
+  if (!b) { built.set(key, b = paintHouse(h, lit)); if (h.city === 1) b.image = seaworn(b.image); }
   const left = Math.round(x - h.w / 2) - b.pad * D, top = Math.round(y - h.h / 2) - b.up * D, base = top + b.base * D;
+  if (h.city === 1) for (let k = 0; k <= 3; k++) { // stilts down into the water, and the ring each makes
+    const sx = Math.round(x - h.w / 2 + 14 + (h.w - 40) * k / 3);
+    box(g, [24, 44, 48], sx, base - 8, 12, 40); box(g, [74, 96, 90], sx + 3, base - 8, 5, 40); box(g, [150, 220, 215, 110], sx - 6, base + 30 + Math.round(Math.sin(clock / 18 + k) * 2), 24, 4);
+  }
   g.ctx.imageSmoothingEnabled = false;
   g.ctx.drawImage(b.image, left, top, b.image.width * D / 2, b.image.height * D / 2);
   // light spilling out of the windows, breathing
@@ -431,6 +447,12 @@ export function house(g, h, x, y, clock) {
   }
 }
 
+
+/** The wide woven hat every one of the Tidefolk wears, with a bead of sea glass on top. */
+function tidehat(g, x, y, i) {
+  const straw = [[196, 184, 132], [150, 196, 176], [214, 160, 120]][i % 3];
+  box(g, [30, 48, 50], x - 24, y + 4, 48, 9); box(g, straw, x - 21, y + 6, 42, 5); box(g, [30, 48, 50], x - 13, y - 5, 26, 11); box(g, straw, x - 10, y - 2, 20, 8); box(g, [150, 255, 224], x - 3, y - 10, 6, 6);
+}
 
 // ---- lamps along the streets ----
 const lampsOf = t => t.lamps;
@@ -630,7 +652,7 @@ export function standingOs3(g, ws, cx, cy, clock, viewer) {
     for (const [lx, ly] of lampsOf(t)) add(`l${lx},${ly}`, lx, ly, () => lamp(g, LOOK[M.TOWNS.indexOf(t)], lx - cx, ly - cy, clock));
     t.walkers.forEach((w, i) => {
       const at = M.walkerAt(w, ws.clock), way = Math.abs(at.dx) > Math.abs(at.dy) ? (at.dx < 0 ? 2 : 3) : at.dy < 0 ? 1 : 0;
-      add(`w${t.id}${i}`, at.x, at.y + 18, () => { shadow(g, at.x - cx, at.y - cy + 15, 30); const step = Math.floor(clock / 12 + i) % 2; lacunari(g.ctx, at.x - cx, at.y - cy + 18 - step * 2, { tone: i * 5 + 1, way, step }); });
+      add(`w${t.id}${i}`, at.x, at.y + 18, () => { shadow(g, at.x - cx, at.y - cy + 15, 30); const step = Math.floor(clock / 12 + i) % 2; lacunari(g.ctx, at.x - cx, at.y - cy + 18 - step * 2, { tone: i * 5 + 1, way, step }); if (t.water) tidehat(g, at.x - cx, at.y - cy - 34 - step * 2, i); });
     });
     add(`n${t.id}`, t.x, t.y - 120, () => { // the city's name stone
       const x = t.x - cx, y = t.y - cy - 130;

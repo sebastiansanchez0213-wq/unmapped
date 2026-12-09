@@ -2,15 +2,18 @@
 
 import { SQUARE, ACROSS, DOWN, PARKS } from './gloamhold.js';
 import { CITIES } from './data.js';
+import * as SALT from './saltmere.js';
 
 /** The four you may choose your first friend from, one of each type. */
 export const STARTERS = ['knuckleworm', 'peglet', 'shellbit', 'scree'];
 
+const across = (c, i) => Math.round(c.x - ACROSS * SQUARE / 2 + i * SQUARE), down = (c, j) => Math.round(c.y - DOWN * SQUARE / 2 + j * SQUARE);
 const c = CITIES[0];
-const px = i => Math.round(c.x - ACROSS * SQUARE / 2 + i * SQUARE), py = j => Math.round(c.y - DOWN * SQUARE / 2 + j * SQUARE);
+const px = i => across(c, i), py = j => down(c, j);
 
 /** The parks, in paces. */
-export const GREENS = PARKS.map(([name, l, t, r, b, wild], n) => ({ n, name, x0: px(l), y0: py(t), x1: px(r), y1: py(b), wild }));
+export const GREENS = [PARKS, SALT.PARKS].flatMap((list, city) => list.map(([name, l, t, r, b, wild]) => ({ city, name, x0: across(CITIES[city], l), y0: down(CITIES[city], t), x1: across(CITIES[city], r), y1: down(CITIES[city], b), wild })))
+  .map((g, n) => ({ ...g, n }));
 export const parkAt = (x, y) => GREENS.find(g => x > g.x0 && x < g.x1 && y > g.y0 && y < g.y1) ?? null;
 
 const DUELS = [
@@ -22,12 +25,16 @@ const DUELS = [
   ['SWEEPER JUNE', [['wispbone', 4]], 'You are standing where I sweep.'],
   ['THE TWICE LOST', [['parasol', 5], ['drift', 5]], 'Have you seen the way out? No? Then fight.'],
   ['HEDGE DUKE VARR', [['duskhorn', 6]], 'This park is mine. The paper says so. I wrote the paper.'],
+  ['REED CUTTER PASH', [['shellbit', 8]], '(Whispering) Fight me quietly.'],
+  ['EEL CHILD NUB', [['wispbone', 8], ['drift', 8]], 'The eels said you would come. They said you would lose.'],
+  ['KELP FARMER UNA', [['parasol', 9]], 'You are standing on supper.'],
+  ['MARSH PILOT GORO', [['scree', 9], ['shellbit', 9]], 'I know every sandbar. You know none.'],
 ];
 export const DUELISTS = GREENS.map((g, n) => ({ id: `park${n}`, x: g.x1 - 110, y: Math.round((g.y0 + g.y1) / 2) + 40, name: DUELS[n][0], team: DUELS[n][1], line: DUELS[n][2] }));
 
 // one chime hidden in each park, and the rest at the far ends of streets and lanes
 export const CHIMES = [
-  ...GREENS.map(g => [g.x0 + 90, g.y0 + 80]),
+  ...GREENS.filter(g => !g.city).map(g => [g.x0 + 90, g.y0 + 80]),
   ...[[3, 3.6], [31, 3.8], [3.4, 23], [31, 22.6], [11.4, 23.8], [22.6, 24], [1.4, 13], [32.6, 12.8], [17, 1.8], [17, 25.4], [6, 5], [28, 20]].map(([i, j]) => [px(i), py(j)]),
 ].map(([x, y], id) => ({ id, x, y }));
 
@@ -35,8 +42,8 @@ const count = o => Object.keys(o ?? {}).length;
 /** The errands: what to do, how far you are, and what it pays (glint, jelly orbs). */
 export const errands = o => [
   ['chimes', 'FIND THE LOST BELL CHIMES', count(o.chimes), CHIMES.length, 150, 5],
-  ['duels', 'BEAT THE PARK DUELISTS', DUELISTS.filter(d => o.beaten[d.id]).length, DUELISTS.length, 120, 4],
-  ['parks', 'WIN A WILD FIGHT IN EVERY PARK', count(o.parks), GREENS.length, 100, 4],
+  ['duels', 'BEAT THE PARK DUELISTS', DUELISTS.slice(0, PARKS.length).filter(d => o.beaten[d.id]).length, PARKS.length, 120, 4],
+  ['parks', 'WIN A WILD FIGHT IN EVERY PARK', Object.keys(o.parks ?? {}).filter(n => n < PARKS.length).length, PARKS.length, 100, 4],
   ['visit', 'STEP INTO EVERY KIND OF PUBLIC BUILDING', count(o.visited), 9, 60, 3],
   ['kinds', 'BEFRIEND FIVE KINDS OF ALIEN', Math.min(5, count(o.kinds)), 5, 100, 5],
 ];

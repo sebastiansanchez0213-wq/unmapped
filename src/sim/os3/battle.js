@@ -5,6 +5,9 @@ import { SPECIES, MOVES, matchup } from './data.js';
 import { nextRandom } from '../rng.js';
 
 export const AW = 520, AH = 200, DODGE = 14, DODGE_CD = 46, HASTE = 0.72;
+export const TIDE = 280, WARN = 70, SWEEP = 70;
+/** Where the wave is, or null between waves. */
+export const waveAt = b => { const k = b.t % TIDE - (TIDE - SWEEP); return k < 0 ? null : -AW - 60 + k / SWEEP * (AW * 2 + 120); };
 
 // ---- the roster (shared by every planet) ----
 export const maxHp = m => Math.round(SPECIES[m.sp].hp * (1 + (m.lvl - 1) * 0.09) * (m.tough ?? 1));
@@ -206,7 +209,14 @@ export function tick(state, o, b, keys) {
   if (b.hurt > 0) b.hurt--;
   if (b.wait > 0) { b.wait--; return; } // a breath before it starts
   const me = actor(o, b), e = b.foes[b.f];
-  if (e.hurt > 0) e.hurt--;
+  if (b.tide) { // out on the water a wave sweeps the field every few seconds: roll through it
+    const wave = waveAt(b);
+    if (wave !== null && b.washed !== Math.floor(b.t / TIDE) && b.dodge <= 0 && Math.abs(b.x - wave) < 34) {
+      b.washed = Math.floor(b.t / TIDE);
+      wound(o, b, 12); b.hurt = 16; b.shake = 10; b.x += 90; clamp(b);
+      pop(b, b.x, b.y - 40, 'SWEPT!', [150, 230, 255]);
+    }
+  }  if (e.hurt > 0) e.hurt--;
   // your feet
   const kx = keys?.x ?? 0, ky = keys?.y ?? 0, n = kx && ky ? 0.707 : 1;
   if (b.dodge > 0) { b.dodge--; b.x += b.roll[0] * 20; b.y += b.roll[1] * 20; }

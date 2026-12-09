@@ -93,7 +93,26 @@ export const STEPS = [
     'ELDER MOWE: Listen. Do you hear them? Everybody talking at once. Seven years of things to say.',
     'LISE: Are you the one from the sky? My dad says sorry. He says it a lot.',
     'ELDER MOWE: The bell can ring just to tell the time now. Your rocket is free whenever you want it.',
-    'THE END OF THE SILENT BELL. Thank you, friend.'] },
+    'THE END OF THE SILENT BELL. Thank you, friend.',
+    'ELDER MOWE: Oh, and a letter came from SALTMERE, past the building site. It is very damp. They need help.'] },
+
+  // PART 2: THE TIDE THAT STAYED OUT
+  { door: 'THE NET HOUSE', goal: 'SALTMERE: ASK AT THE NET HOUSE', lines: [
+    'PART 2: THE TIDE THAT STAYED OUT',
+    'NET MOTHER ILU: (Very quietly.) Four days ago the tide went out. It has not come all the way back.',
+    'NET MOTHER ILU: Soon our houses will sit in the mud. We would rather die. Ask at the Ebb Shrine.'] },
+  { door: 'EBB SHRINE', goal: 'LISTEN AT THE EBB SHRINE', lines: [
+    'SHRINE KEEPER OM: Put your ear to the floor. Hear that? Hammering.',
+    'SHRINE KEEPER OM: Somebody is building a wall across the sea, and selling the dry land behind it.',
+    'SHRINE KEEPER OM: His workmen drink at the Kelp Garden.'] },
+  { at: [33550, 51200], big: true, goal: 'STOP THE DAM BUILDER IN THE KELP GARDEN', who: 'THE DAM BUILDER', fight: [['scree', 9], ['duskhorn', 9], ['shellbit', 10]], lines: [
+    'THE DAM BUILDER: Do you know what dry land sells for? Nobody here does either. That is the beauty of it.',
+    'THE DAM BUILDER: Out of my way!'], after: [
+    'THE DAM BUILDER: Fine. FINE. I will pull the plug out. It was a very good wall.'] },
+  { door: 'THE LIGHTHOUSE', goal: 'WATCH THE TIDE FROM THE LIGHTHOUSE', heal: true, lines: [
+    'LAMP KEEPER VEY: Here she comes... all the way in. Look at them cheering. Silently.',
+    'LAMP KEEPER VEY: Saltmere owes you. The Tidemother will see you now, if you want her seal.',
+    'THE END OF PART 2.'] },
 ];
 
 /** The south gate opens once the story gets this far. */
