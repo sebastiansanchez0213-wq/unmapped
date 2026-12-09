@@ -6,6 +6,7 @@ import { SPECIES, MOVES, ITEMS, TOOLS, CITIES, ROUTES, CURRENCY } from '../sim/o
 import { roster, actor, maxHp, toolsOf, YOU_HP, AW, AH, DODGE_CD } from '../sim/os3/battle.js';
 import { VIEW_W as W, VIEW_H as H } from '../sim/space.js';
 import { ben, teamBen } from './os3ben.js';
+import { drawCrewMember } from './outfitart.js';
 import { alien } from './os3sprites.js';
 import { seen } from './os3art.js';
 import { amount, SEA, BLUE, MW, MH } from '../sim/osseon.js';
@@ -126,8 +127,13 @@ function hpRow(g, x, y, name, lvl, hp, max, w = 220) {
 function fighter(g, o, b, x, y, flip, flash) {
   const me = b.me === 0 ? null : SPECIES[o.party[b.me - 1].sp];
   if (me) alien(g.ctx, me.art, me.col, x, y + 24, me.big ? 6 : 5, { flip, flash, big: me.big });
-  else { // you: the suit and its visor
-    for (const [c, dx, dy, w, h] of [[[20, 16, 34], -18, -46, 36, 36], [[232, 238, 248], -15, -43, 30, 30], [[40, 190, 220], -9, -36, 22, 14], [[20, 16, 34], -15, -12, 30, 30], [[200, 208, 224], -12, -10, 24, 18], [[150, 158, 180], -12, 8, 9, 14], [[150, 158, 180], 3, 8, 9, 14]]) box(g, flash ? [255, 255, 255] : c, x + (flip ? -dx - w : dx), y + dy, w, h);
+  else { // you: your own sprite, in your own outfit, facing the way you are going
+    const k = last.player?.keys, walking = k?.x || k?.y ? Math.floor(performance.now() / 150) % 2 : 0;
+    const face = Math.abs(b.fx) >= Math.abs(b.fy) * 0.9 ? (b.fx < 0 ? 'left' : 'right') : b.fy < 0 ? 'up' : 'down';
+    g.ctx.save();
+    if (flash) g.ctx.filter = 'brightness(4)';
+    drawCrewMember(g.ctx, last.player?.outfit, x, y - 24, 96, face, false, walking);
+    g.ctx.restore();
   }
 }
 
@@ -255,7 +261,7 @@ function battle(g, state, os, clock) {
   [['YOU', o.hp / YOU_HP(o), null], ...o.party.map(m => [SPECIES[m.sp].name, m.hp / maxHp(m), SPECIES[m.sp]])].forEach(([name, k, sp], i) => {
     teamBen(g, 20 + i * 80, H - 228, i + 1, name, k, b.me === i, (fx, fy) => {
       if (sp) return alien(g.ctx, sp.art, sp.col, fx, fy - 4, 2);
-      box(g, [232, 238, 248], fx - 12, fy - 32, 24, 22); box(g, [40, 190, 220], fx - 6, fy - 27, 16, 10); box(g, [200, 208, 224], fx - 10, fy - 10, 20, 8); // your helmet
+      drawCrewMember(g.ctx, last.player?.outfit, fx, fy - 18, 40, 'down', false, 0);
     });
   });
   me.moves.slice(0, 2).forEach((id, i) => { const m = MOVES[id]; ben(g, 20 + i * 124, H - 132, id, m.col ?? [120, 200, 255], (b.cd[`${b.me}${id}`] ?? 0) / m.cd, i ? 'E' : 'CLICK', m.name, clock); });
