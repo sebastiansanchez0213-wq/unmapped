@@ -1,4 +1,4 @@
-﻿// MyWorld.java, the title screen: the name hangs over a field of stars that shifts with your mouse while every
+// MyWorld.java, the title screen: the name hangs over a field of stars that shifts with your mouse while every
 // planet circles it. Point at a planet to hear what it is, click it to burst it, point at a letter to make it hop,
 // click empty sky for a shooting star. Here it also holds the update board.
 
@@ -268,6 +268,8 @@ export class TitleScreen {
     }
     const sub = 'EVERY WORLD IS WAITING';
     drawShadowed(ctx, sub, W / 2 - Math.trunc(textWidth(sub, 2) / 2), Math.trunc(H * 190 / 400), 2, 'rgb(255,224,140)', '#000');
+    const mode = 'UPDATE MODE';
+    drawShadowed(ctx, mode, W / 2 - Math.trunc(textWidth(mode, 3) / 2), Math.trunc(H * 212 / 400), 3, Math.trunc(this.tick / 30) % 2 ? 'rgb(255,150,80)' : 'rgb(255,200,120)', '#000');
   }
 
   drawBoard(ctx) {

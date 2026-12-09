@@ -125,7 +125,7 @@ export const osseon3 = {
   mapW: MW,
   mapH: MH,
   pad: M.PAD,
-  create: () => ({ os3: 4, seals: [], tools: [], clock: 0, fight: null, maw: null, slain: false, ended: 0 }),
+  create: () => ({ os3: 5, seals: [], tools: [], clock: 0, fight: null, maw: null, slain: false, ended: 0 }),
 
   solid(ws, x, y, p) {
     if (x < 30 || y < 30 || x > MW - 30 || y > MH - 30) return true;

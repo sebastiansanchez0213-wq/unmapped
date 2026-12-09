@@ -2,7 +2,7 @@
 
 import { CITIES, ROUTES, ROUTE_W } from './data.js';
 import { RING } from '../osseon.js';
-import { SQUARE, ACROSS, DOWN, STREETS, SQUARES, DOORS, HOUSES, HOODS } from './gloamhold.js';
+import { SQUARE, ACROSS, DOWN, STREETS, LANES, SQUARES, DOORS, HOUSES, HOODS } from './gloamhold.js';
 
 export const PAD = { x: 33900, y: 25300, down: 25300 };
 export const ARENA_AT = RING; // the Soulmaw's ring of bones, where it has always been
@@ -52,14 +52,15 @@ let lines = null; // every straight piece of street, in paces
 function streetsOf(c) {
   if (lines) return lines;
   const [ox, oy] = corner(c), at = ([i, j]) => [ox + i * SQUARE, oy + j * SQUARE];
-  return (lines = STREETS.flatMap(s => s.slice(1).map((p, k) => [...at(s[k]), ...at(p)])));
+  const pieces = (list, half) => list.flatMap(s => s.slice(1).map((p, k) => [...at(s[k]), ...at(p), half])); // x, y, x, y, half its width
+  return (lines = [...pieces(STREETS, 74), ...pieces(LANES, 46)]);
 }
 /** How far (x, y) is from the nearest street of city c; nothing or less means on it. */
 export function streetDist(c, x, y) {
   let d = 999;
   for (const s of streetsOf(c)) {
     if (Math.min(s[0], s[2]) - x > d + 74 || x - Math.max(s[0], s[2]) > d + 74 || Math.min(s[1], s[3]) - y > d + 74 || y - Math.max(s[1], s[3]) > d + 74) continue;
-    d = Math.min(d, segDist(x, y, s) - 74);
+    d = Math.min(d, segDist(x, y, s) - s[4]);
   }
   const [ox, oy] = corner(c);
   for (const [l, t, r, b] of SQUARES) {
@@ -91,29 +92,32 @@ export const TOWNS = CITIES.map((c, ci) => {
   });
   const free = (x, y, w, h) => {
     if (!within(c, x, y, 0.98) || Math.hypot(x - PAD.x, y - PAD.y) < 300) return false;
-    for (const i of [-0.5, 0, 0.5]) for (const j of [-0.5, 0, 0.5]) if (streetDist(c, x + i * w, y + j * h) < 2) return false;
-    if (housesIn(t, x - w / 2 - 20, y - h / 2 - 20, x + w / 2 + 20, y + h / 2 + 20).some(o => Math.abs(o.x - x) < (o.w + w) / 2 + 2 && Math.abs(o.y - y) < (o.h + h) / 2 + 2)) return false;
-    return !t.doors.some(d => Math.abs(d.x - x) < (w + d.w) / 2 && y - h / 2 < d.y + d.h / 2 + 110 && y + h / 2 > d.y); // doorsteps stay clear
+    // neighbours may overlap a little: their roofs cover the join, and no yard is left between them
+    if (housesIn(t, x - w / 2, y - h / 2, x + w / 2, y + h / 2).some(o => Math.abs(o.x - x) < (o.w + w) / 2 - 24 && Math.abs(o.y - y) < (o.h + h) / 2 - 34)) return false;
+    if (t.doors.some(d => Math.abs(d.x - x) < (w + d.w) / 2 && y - h / 2 < d.y + d.h / 2 + 110 && y + h / 2 > d.y)) return false; // doorsteps stay clear
+    const across = Math.ceil(w / 56), down = Math.ceil(h / 56); // no part of it may stand on a path
+    for (let i = 0; i <= across; i++) for (let j = 0; j <= down; j++) if (streetDist(c, x - w / 2 + w * i / across, y - h / 2 + h * j / down) < 0) return false;
+    return true;
   };
   const build = (x, y, kind, colour) => put({ x, y, w: kind.w, h: kind.h, kind: 'deco', city: ci, art: (kind.art + colour) % 36, face: 0, shape: kind.shape });
   // row by row, each neighbourhood sets its houses down in its own order, shoulder to shoulder
   for (const [, left, top, right, bottom, colour, order] of HOODS) {
-    for (let row = 0, y = oy + top * SQUARE + 130; y < oy + bottom * SQUARE; row++, y += 256) {
+    for (let row = 0, y = oy + top * SQUARE + 130; y < oy + bottom * SQUARE; row++, y += 218) {
       for (let x = ox + left * SQUARE, n = row * 5; x < ox + right * SQUARE;) {
         const kind = [HOUSES[order[n % order.length]], HOUSES.D, HOUSES.I].find(k => x + k.w <= ox + right * SQUARE + 40 && free(x + k.w / 2, y, k.w, k.h));
-        if (kind) { build(x + kind.w / 2, y, kind, colour); x += kind.w + 4; n++; } else x += 14;
+        if (kind) { build(x + kind.w / 2, y, kind, colour); x += kind.w - 22; n++; } else x += 14;
       }
     }
   }
   // and sheds and lean-tos in every corner that is left
-  for (const [w, h] of [[168, 200], [128, 150]]) for (let y = oy; y < oy + DOWN * SQUARE; y += 24) for (let x = ox; x < ox + ACROSS * SQUARE; x += 24) {
+  for (const [w, h] of [[168, 200], [128, 150], [96, 112]]) for (let y = oy; y < oy + DOWN * SQUARE; y += 24) for (let x = ox; x < ox + ACROSS * SQUARE; x += 24) {
     if (!hits(t, x, y) && free(x, y, w, h)) build(x, y, { w, h, art: 3, face: 0, shape: ['dome', 'mushroom', 'gable'][(x + y) / 24 % 3] }, Math.floor((x - ox) / 1600) * 4);
   }
   // lamps down the sides of the streets, and Lacunari walking up and down them
   streetsOf(c).forEach((s, k) => {
     const [ax, ay, bx, by] = s, len = Math.hypot(bx - ax, by - ay), ux = (bx - ax) / len, uy = (by - ay) / len;
     for (let d = 150, side = k % 2 ? 1 : -1; d < len; d += 430, side = -side) {
-      const x = Math.round(ax + ux * d - uy * 62 * side), y = Math.round(ay + uy * d + ux * 62 * side);
+      const x = Math.round(ax + ux * d - uy * (s[4] - 12) * side), y = Math.round(ay + uy * d + ux * (s[4] - 12) * side);
       if (!hits(t, x, y, 8) && Math.hypot(x - PAD.x, y - PAD.y) > 200) t.lamps.push([x, y]);
     }
     if (len < 300) return;
