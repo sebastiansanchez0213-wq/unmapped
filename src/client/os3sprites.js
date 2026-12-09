@@ -43,3 +43,35 @@ export function alien(ctx, kind, col, x, y, px = 3, { flip = false, flash = fals
   ctx.drawImage(image, -image.width / 2, 0);
   ctx.restore();
 }
+
+// ---- the Lacunari: tall hooded folk with a dark where the face should be, three eyes in it, feelers under the chin
+// and fingers down to the knee. Every one wears a brown robe, no two quite the same shade. ----
+const FRONT = ['......oo', '....ooaa', '...oacca', '..oaccoo', '..oacokk', '..oaokgk', '.oaaokkk', '.oaaokkg', '.oaaaosk', '..oaaaos', '..obaaas', '.obobaas', '.osobatt', '.osobaaa', '.ssobaab', '.obaaaab', '.obbaaab'];
+const BACK = ['......oo', '....ooaa', '...oaaaa', '..oaaaab', '..oaaaab', '..oaaaab', '.oaaaaab', '.oaaaaab', '.oaaaaab', '..oaaaab', '..obaaab', '.obobaab', '.osobatt', '.osobaab', '.ssobaab', '.obaaaab', '.obbaaab'];
+const SIDE = ['......oooo', '....ooaaaao', '...oaccaaaao', '..ocoooaaaaao', '..ookkkoaaaaao', '..okgkgkoaaaaao', '..okkkkkoaaaaao', '...oskkoaaaao', '...ososaaaabo', '....soaaaaabo', '....oaaaaaabo', '...oaaobaaaabo', '...osoobaaaabo', '...ossttttttbo', '...osaaaaaaabo', '..oaaaaaaaaabbo', '..obbaaaaaabbbo'];
+export const ROBES = [[122, 82, 52], [94, 60, 40], [150, 108, 68], [74, 50, 38], [134, 98, 72], [112, 70, 36], [164, 128, 90], [98, 76, 60]];
+const robed = new Map();
+
+/** One Lacunari with its feet at (x, y). way: 0 towards you, 1 away, 2 left, 3 right. step: 0 or 1 while walking, -1 standing. */
+export function lacunari(ctx, x, y, { tone = 0, way = 0, step = -1, px = 3 } = {}) {
+  const robe = ROBES[tone % ROBES.length], key = `${tone % ROBES.length} ${way} ${step} ${px}`;
+  let image = robed.get(key);
+  if (!image) {
+    image = Object.assign(document.createElement('canvas'), { width: 16 * px, height: 19 * px });
+    const c = image.getContext('2d');
+    const ink = { o: '#120a0a', a: shade(robe, 0), b: shade(robe, -0.32), c: shade(robe, 0.32), t: '#d8b878', s: '#b9c4a6', k: '#170d10', g: '#ffd060' };
+    const dot = (ch, i, j, w = 1) => { if (ink[ch]) { c.fillStyle = ink[ch]; c.fillRect(i * px, j * px, w * px, px); } };
+    const rows = way === 0 ? FRONT : way === 1 ? BACK : SIDE;
+    rows.forEach((row, j) => {
+      if (way < 2) for (let i = 0; i < 8; i++) { dot(row[i], i, j); dot(row[i], 15 - i, j); }
+      else for (let i = 0; i < row.length; i++) dot(row[i], way === 2 ? i : 15 - i, j);
+    });
+    // two splayed feet under the hem, one lifting at a time
+    for (const [n, at] of (way < 2 ? [3, 10] : [4, 9]).entries()) {
+      const up = step === n ? 1 : 0;
+      dot('o', at, 17 - up, 3); dot('s', at, 18 - up, 3); dot('o', at + 1, 18 - up);
+    }
+    robed.set(key, image);
+  }
+  ctx.drawImage(image, Math.round(x - image.width / 2), Math.round(y - image.height));
+}
