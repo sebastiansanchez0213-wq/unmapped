@@ -155,6 +155,8 @@ export function skipTutorial(state) {
 
 /** A new game begins on Osseon: the ship is already down beside Gloamhold, with you standing outside it. */
 export function startOnOsseon(state) {
+  const old = state.worlds.Osseon;
+  if (old && !old.os3) state.worlds.Osseon = { ...WORLDS.Osseon.create(state), home: old.home }; // a save from before 3.0
   if (!state.progress.done.includes('Primer') || state.landed || state.worlds.Osseon) return;
   land(state, 'Osseon');
   const home = state.worlds.Osseon.home;
