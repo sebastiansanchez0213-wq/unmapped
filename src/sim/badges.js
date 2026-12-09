@@ -6,7 +6,6 @@ const beat = (planet, name, captain, how, has) => ({ planet, name, captain, how,
 
 export const BADGES = [
   beat('Flesheng', 'BEATING HEART', 'THE SHOKKING', 'BEAT THE SHOKKING AT THE BAIT STAKE', s => !!world(s, 'Flesheng')?.shokkingBeaten),
-  beat('Gambit', 'CHECKMATE', 'THE BLACK KING', 'WIN HIS GAME OF CHESS', s => !!world(s, 'Gambit')?.kingBeaten),
   beat('Circuitra', 'LIVE WIRE', 'THE BUG', 'DELETE THE BUG IN THE VAULT BY ROOT', s => !!world(s, 'Circuitra')?.bugBeaten),
   beat('Osseon', 'SOUL FANG', 'THE SOULMAW', 'BEAT THE SOULMAW', s => !!world(s, 'Osseon')?.slain),
   { ...beat('Osseon', 'BLACK TIDE', 'CAPTAIN INKBEARD', 'SOUND THE CONCH IN THE SEA CAVE AND BEAT HIM', s => !!world(s, 'Osseon')?.seaBeaten),

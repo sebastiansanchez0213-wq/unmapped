@@ -53,36 +53,6 @@ export const CFG = {
     sights: [['THE GOLDEN STITCH', 'A line of gold thread across the skin, as long as a street. Someone mended this with love.'], ['THE ORIGINAL MOLE', 'A single mole, the size of a hill. The Porelings say every other mole is a child of it.'], ['THE ECHO PORE', 'You shout. Eleven seconds later, something much deeper shouts back, differently.'], ['THE WARM BATH', 'A pool of body-warm water, perfectly clear, ringed with soft pink steps.'], ['THE EYELASH FOREST', 'Ten thousand lashes, taller than trees, all leaning toward the sun.'], ['THE LAST FRECKLE', 'One freckle, alone, shaped like an island. A single flag stands in it.']],
     soleMsg: 'THICK SOLES BOUND', warn: 'THE SKIN HEARS YOU: WALK LIGHTLY',
   },
-  Lethe: {
-    pad: { x: 12000, y: 9600 }, village: pt([19000, 1800]), vname: 'HALFWAY HOUSE', sign: pt([11500, 10300]),
-    nodes: [[2800, 6000], [8000, 1000], [16400, 1200], [22000, 6600], [3200, 16600], [20800, 16400]].map(pt), nodeName: 'DARK WINDOW', nodeVerb: 'LIGHT',
-    parts: [{ ...pt([4600, 10200]), name: 'A PENDULUM' }, { ...pt([20200, 10400]), name: 'A MAINSPRING' }, { ...pt([16000, 5800]), name: 'A CLOCK HAND' }],
-    site: pt([7000, 11600]), lair: pt([19800, 14600]), groveAt: pt([6600, 5200]), chest: pt([16800, 11800]),
-    spots: [[2600, 9200], [14200, 3600], [21800, 12200], [7600, 16800], [11400, 15600], [20600, 6200]].map(pt),
-    regions: ['THE ATTIC', 'THE LANDING', 'THE NURSERY', 'THE COLD PANTRY', 'THE HALL', 'THE CONSERVATORY', 'THE CELLAR STAIRS', 'THE WINE CELLAR', 'THE BOILER ROOM'],
-    names: { crafter: 'MRS SPOOL', finder: 'THE CLOCKMAKER', healer: 'SISTER TEA', trader: 'BUTTONS JUNIOR', kid: 'HUSH', beast: 'THE PALE HOUND', talk1: 'MISS OVERLOOK', talk2: 'MR AGAIN' },
-    coin: 'MARBLES', a: 'WICK', b: 'CANDLE END', craft: 'FELT SLIPPERS', wares: 'LONG STRIDES', tea: 'WARM MILK', teaAbout: 'two minutes of quick, quiet legs', grove: 'FIREFLY', lost: 'BUTTONS', loot: 'A SILVER KEY',
-    mouth: 'COLD DRAUGHT', mouthMsg: 'A COLD DRAUGHT! (WATCH THE CURTAINS)', instrument: 'MUSIC BOX KEY', ringer: 'THE GREAT COMB', site_name: 'THE MUSIC ROOM', hatchName: 'A LOCKED DRAWER',
-    bossName: 'THE LAST GUEST', bossLoot: 'THE LAST GUEST GOES HOME', swallow: 'FORGOTTEN! YOU WAKE AT THE DOOR (THE GUEST REMEMBERS A LITTLE)',
-    talk1: ['If you cannot remember where you put it, it was not put anywhere. It is on its way.', 'The Guest stays because nobody told them the party was over.', 'Draughts come from rooms that are not there any more. Watch the curtains lift.'],
-    talk2: ['We had this talk before. I think I liked it.', 'Six windows are dark in the far rooms. Light them and the Guest will come down to see why.', 'I have written my name on my hand so often it is mostly ink.'],
-    finderAsk: ['The long clock stopped. It is the only thing in the house that was ever sure of the time.', 'Three parts: a pendulum, a mainspring, a clock hand. They fell out of the house and got forgotten. Hold E where the floor is a little too still.', 'And six wicks to oil it. Then it will tick, and the house will be somewhere, at least.'],
-    finderRoute: 'The pendulum is west, the mainspring east, the hand north. Hold E on the still patches.',
-    bellText: 'THE GREAT COMB: A huge comb of brass tines. Five small keys stand about it, waiting to be played.',
-    tuneText: 'Listen to the little song, and play it back: E on the keys in the same order. Three songs, each a note longer.',
-    vaultAsk: 'A LOCKED DRAWER, and from inside a child\'s voice: "Has anyone come? I have been so good. I have been so quiet."', vaultA: 'OPEN THE DRAWER', vaultB: 'TAKE THE SILVER KEY AND GO',
-    vaultFree: ['You open the drawer. Inside, a small ghost with a candle for a heart.', 'THE CHILD: I knew somebody would remember. I knew. I am going to go and play now. Thank you.'],
-    vaultTake: ['You take a SILVER KEY from the drawer and shut it.', 'It knocks, three times. You do not turn around.'],
-    wake: 'THE LAST GUEST stands up at the table: tall, kind, and far too late.', wakeRule: 'They mean no harm: they only forget where you are, and then so do you. Step OUT of the red ring. When the Guest sits down again to think, hit them (E).',
-    sleep: 'A long table is laid for a party, and at its head a tall guest sits very still, hands folded.', sleepRule: 'Six windows keep the Guest sleepy when lit. Light them all, then come back.',
-    kidAsk: ['I lost my buttons! They are only hiding, not lost.', 'One east of the house, one south west, one by the gate. Find them with E.'], kidDone: 'All three! They were only hiding.', kidAfter: 'I sewed them on. All of them. Even the wrong ones.',
-    toadAsk: 'THE PALE HOUND lies as big as a table and as old as the house. Beside it is a small bright MARBLE, the colour of an eye.', toadA: 'BRING IT 2 WICKS', toadB: 'TAKE THE MARBLE',
-    toadHelp: 'You hold out two wicks. The Pale Hound takes them gently, one at a time, and watches you as it does.', toadHurt: 'The Pale Hound does not move. It is simply further away than it was.',
-    craftAsk: 'Four wicks and two candle ends: I can sew you FELT SLIPPERS, and the floors will let go of your feet faster.', craftNo: 'I sew felt slippers. Four wicks from the lit rooms, two candle ends from the dark ones. Bring them and the slippers are free.',
-    healerAsk: ['Fireflies. They only live near the grove in the north west, small and green and kind.', 'Five of them make a WARM MILK that sets your legs humming. The first cup is free.'],
-    sights: [['THE TEA THAT NEVER COOLS', 'A cup on a saucer on a stool in a field. It is warm. It has been warm for as long as anyone remembers.'], ['THE STAIRCASE TO THE SKY', 'Forty stairs, going up, and nothing at the top but a landing light, left on.'], ['THE GREAT WARDROBE', 'It opens on more wardrobe. You close it. Somebody inside says thank you.'], ['THE COAT ON THE HOOK', 'It is your size. There is a note in the pocket. You do not read it.'], ['THE ROCKING CHAIR', 'It rocks. Nobody is in it. It slows when you look and speeds when you do not.'], ['THE GARDEN GATE', 'A white gate with no fence. Walk round it, or through. You are not stopped.']],
-    soleMsg: 'FELT SLIPPERS SEWN', warn: '',
-  },
 };
 
 // ---- places ----
@@ -117,7 +87,7 @@ export const litCount = d => d.lit.filter(Boolean).length;
 
 // ---- the jets: hidden mouths in the ground that open on a beat ----
 const GCELL = 800, GPERIOD = 260, SNAP = 215, GULP_R = 66;
-const caches = { Derma: new Map(), Lethe: new Map() };
+const caches = { Derma: new Map() };
 const fixed = name => { const C = CFG[name]; return [...C.nodes, ...C.parts, C.site, C.lair, C.groveAt, C.chest, C.village, C.pad, ...C.spots]; };
 const FIXED = {};
 function gulperAt(name, i, j) {
@@ -379,7 +349,7 @@ function boss(name, state, ws, d, out) {
   }
 }
 
-export const DEEP = { Derma: true, Lethe: true };
+export const DEEP = { Derma: true };
 
 export function withDeeper(name, spec) {
   const C = CFG[name];

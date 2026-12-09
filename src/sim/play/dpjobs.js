@@ -1,6 +1,4 @@
-// The second-round jobs of Doodlum and Hollowhall (sim/deepkit.js), run with the other extras.
+﻿// The second-round jobs of the deep planets, run with the other extras. (Doodlum and Hollowhall are gone.)
 
-import { doodlumJob } from '../doodlumdeep.js';
-import { hollowJob } from '../hollowdeep.js';
+export const DEEP_OWN = {};
 
-export const DEEP_OWN = { Doodlum: [doodlumJob], Hollowhall: [hollowJob] };

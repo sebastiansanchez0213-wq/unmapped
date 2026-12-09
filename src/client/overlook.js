@@ -24,7 +24,6 @@ const SPRITES = {
 };
 const BOSSES = {
   Flesheng: [['shokking', 'THE SHOKKING', 'shokkingBeaten']],
-  Gambit: [['king', 'THE BLACK KING', 'kingBeaten']],
   Circuitra: [['bug', 'THE BUG', 'bugBeaten']],
   Osseon: [['soulmaw', 'THE SOULMAW', 'slain'], ['inkbeard', 'CAPTAIN INKBEARD', 'seaBeaten']],
   Tempus: [['pause', 'THE PAUSE', 'pauseBeaten']],

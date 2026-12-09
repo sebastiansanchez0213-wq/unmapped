@@ -197,40 +197,6 @@ export const MORE = {
     ],
   },
 
-  gambit_gardens: {
-    title: 'Hedge of Knights', bpm: 92, steps: 12, hall: 0.3, loud: 0.12, voices: { lead: 'harp', pad: 'strings', bass: 'cello', arp: 'pizz', counter: 'oboe' },
-    drums: { garden: { triangle: 'x.....o.....', wood: '....o...o...' } },
-    sections: [
-      sec('a', 'C G Am Em F C G C', GARDEN_A, { pad: 'stab', stab: [6], bass: 'oom', arp: 'roll:2:-12', drums: 'garden' }),
-      sec('b', 'F C G C', GARDEN_B, { v: { lead: 'oboe' }, pad: 'stab', stab: [0, 6], bass: 'oom', arp: 'roll:2:-12', drums: 'garden', vol: 1.05 }),
-      sec('a2', 'C G Am Em F C G C', GARDEN_A, { double: { voice: 'oboe', shift: 12, gain: 0.35 }, pad: 'stab', stab: [6], bass: 'oom', arp: 'roll:2:-12', drums: 'garden' }),
-    ],
-  },
-  gambit_cathedral: {
-    title: "The Bishop's Cathedral", bpm: 58, hall: 0.8, loud: 0.12, feel: 1.5, voices: { lead: 'organ', pad: 'choir', bass: 'contra', arp: 'tubular', counter: 'glassharm' },
-    drums: {}, mix: { pad: 0.45, arp: 0.4 },
-    sections: [
-      sec('a', 'Dm Gm A Dm Bb F C A', NAVE_A, { pad: 'whole', bass: 'long', arp: 'broken:8:12', hit: 'gong' }),
-      sec('b', 'Gm A Bb A', NAVE_B, { v: { lead: 'choir' }, pad: 'whole', bass: 'long', arp: 'ping:8:12', vol: 1.05 }),
-    ],
-  },
-  gambit_court: {
-    title: 'Court of Rooks', bpm: 126, steps: 12, hall: 0.3, loud: 0.13, voices: { lead: 'horn', pad: 'strings', bass: 'cello', arp: 'harp', counter: 'violin' },
-    drums: { court: { wood: 'x...x...x...', timpani: 'x...........' } },
-    sections: [
-      sec('a', 'Gm D Gm Cm D Gm Eb D', MINUET_A, { pad: 'stab', stab: [4, 8], bass: 'oom', drums: 'court' }),
-      sec('b', 'Bb F Cm D', MINUET_B, { v: { lead: 'violin' }, pad: 'stab', stab: [4, 8], bass: 'oom', arp: 'roll:2:0', drums: 'court', hit: 'crash' }),
-      sec('a2', 'Gm D Gm Cm D Gm Eb D', MINUET_A, { double: { voice: 'violin', shift: 12, gain: 0.5 }, pad: 'stab', stab: [4, 8], bass: 'oom', arp: 'roll:2:0', drums: 'court', fill: true, vol: 1.08 }),
-    ],
-  },
-  gambit_wastes: {
-    title: 'Endgame Wastes', bpm: 52, hall: 0.7, loud: 0.11, feel: 2, voices: { lead: 'piano', pad: 'drone', bass: 'sub', arp: 'dx', counter: 'cello' },
-    drums: {}, mix: { pad: 0.35, arp: 0.35 },
-    sections: [
-      sec('a', 'Am Em F Dm', WASTE_A, { pad: 'whole', bass: 'long', arp: 'broken:8:12' }),
-      sec('b', 'F C Dm Am', WASTE_B, { counter: bars('F4:16', 'E4:16', 'D4:16', 'C4:16'), pad: 'whole', bass: 'long', arp: 'broken:8:12' }),
-    ],
-  },
 
   circuitra_online: {
     title: 'System Online', bpm: 152, hall: 0.16, loud: 0.15, pump: 0.4, fill: 'snare2', voices: { lead: 'dsaw', pad: 'super', bass: 'moog', arp: 'chip', counter: 'epiano' },
@@ -267,67 +233,6 @@ export const MORE = {
     ],
   },
 
-  doodlum: {
-    title: 'Notebook Margins', bpm: 116, swing: 0.25, hall: 0.2, loud: 0.13, voices: { lead: 'steel', pad: 'accordion', bass: 'upright', arp: 'banjo', counter: 'ocarina' },
-    drums: { scribble: { cajon: 'x.......x...x...', snap: '....x.......x...', tamb: 'o.o.o.o.o.o.o.o.' } },
-    sections: [
-      sec('a', 'G C D G Em C D G', MARGIN_A, { pad: 'stab', stab: [6, 10], bass: 'walk', arp: 'broken:2:0', drums: 'scribble' }),
-      sec('b', 'C G D G', MARGIN_B, { v: { lead: 'ocarina' }, pad: 'stab', stab: [6, 10], bass: 'walk', arp: 'broken:2:0', drums: 'scribble', hit: 'tamb', fill: true }),
-      sec('a2', 'G C D G Em C D G', MARGIN_A, { double: { voice: 'banjo', shift: 12, gain: 0.5 }, pad: 'stab', stab: [6, 10], bass: 'walk', arp: 'broken:2:0', drums: 'scribble', vol: 1.06 }),
-    ],
-  },
-  doodlum_hills: {
-    title: 'Pencil-Line Hills', bpm: 132, hall: 0.2, loud: 0.12, voices: { lead: 'pizz', pad: 'strings', bass: 'upright', arp: 'marimba', counter: 'flute' },
-    drums: { skip: { cajon: 'x.....x.....x...', wood: '..o...o...o...o.' } },
-    sections: [
-      sec('a', 'C Am F G C Am F G', PENCIL_A, { pad: 'stab', stab: [0, 6], bass: 'walk', arp: 'broken:2:0', drums: 'skip' }),
-      sec('b', 'F G Em Am Dm G', PENCIL_B, { v: { lead: 'marimba' }, pad: 'stab', stab: [0, 6], bass: 'walk', arp: 'up:2:0', drums: 'skip', fill: true }),
-      sec('a2', 'C Am F G C Am F G', PENCIL_A, { double: { voice: 'flute', shift: 12, gain: 0.4 }, pad: 'stab', stab: [0, 6], bass: 'walk', arp: 'broken:2:0', drums: 'skip', vol: 1.05 }),
-    ],
-  },
-  doodlum_marsh: {
-    title: 'Watercolour Drift', bpm: 70, steps: 12, hall: 0.55, loud: 0.12, voices: { lead: 'vibes', pad: 'super', bass: 'upright', arp: 'nylon', counter: 'ocarina' },
-    drums: { drops: { brush: 'o...o...o...', triangle: 'x...........' } }, mix: { pad: 0.4 },
-    sections: [
-      sec('a', 'Fmaj7 G Am7 Fmaj7 G C', MARSH_A, { pad: 'whole', bass: 'long', arp: 'roll:2:12', drums: 'drops' }),
-      sec('b', 'Dm7 Am7 Bb G F', MARSH_B, { v: { lead: 'glassharm' }, pad: 'whole', bass: 'long', arp: 'roll:2:12', drums: 'drops' }),
-      sec('a2', 'Fmaj7 G Am7 Fmaj7 G C', MARSH_A, { v: { lead: 'ocarina' }, pad: 'whole', bass: 'long', arp: 'roll:2:12', drums: 'drops', vol: 1.04 }),
-    ],
-  },
-  doodlum_ink: {
-    title: 'Ink River Blues', bpm: 62, steps: 12, swing: 0.2, hall: 0.3, loud: 0.12, feel: 1.5, voices: { lead: 'piano', pad: 'organ', bass: 'upright', arp: 'epiano', counter: 'oboe' },
-    drums: { slow: { brush: 'x..o..x..o..', cajon: 'x.....o.....' } }, mix: { pad: 0.35 },
-    sections: [
-      sec('a', 'Am Am Am Am Dm Dm Am Am E7 Dm Am E7', INK_A, { pad: 'whole', bass: 'walk', drums: 'slow' }),
-      sec('a2', 'Am Am Am Am Dm Dm Am Am E7 Dm Am E7', INK_A, { v: { lead: 'oboe' }, double: { voice: 'piano', shift: -12, gain: 0.5 }, pad: 'whole', bass: 'walk', drums: 'slow', vol: 1.05 }),
-    ],
-  },
-  doodlum_origami: {
-    title: 'Paper Crane Waltz', bpm: 138, steps: 12, hall: 0.3, loud: 0.12, voices: { lead: 'koto', pad: 'strings', bass: 'upright', arp: 'box', counter: 'flute' },
-    drums: { fold: { wood: 'x.....o.....' } },
-    sections: [
-      sec('a', 'D A Bm G D A G D', CRANE_A, { pad: 'stab', stab: [4, 8], bass: 'oom', arp: 'roll:2:12', drums: 'fold' }),
-      sec('b', 'G D A Bm', CRANE_B, { v: { lead: 'box' }, pad: 'stab', stab: [4, 8], bass: 'oom', arp: 'roll:2:12', drums: 'fold', hit: 'triangle' }),
-      sec('a2', 'D A Bm G D A G D', CRANE_A, { double: { voice: 'flute', shift: 12, gain: 0.4 }, pad: 'stab', stab: [4, 8], bass: 'oom', arp: 'roll:2:12', drums: 'fold', vol: 1.04 }),
-    ],
-  },
-  doodlum_splatter: {
-    title: 'Splatter Plains Stomp', bpm: 124, hall: 0.15, loud: 0.14, voices: { lead: 'banjo', pad: 'accordion', bass: 'upright', arp: 'steel', counter: 'accordion' },
-    drums: { stomp: { cajon: 'x...x...x...x...', clap: '....x.......x...', tamb: 'o.o.o.o.o.o.o.oo' } },
-    sections: [
-      sec('a', 'E A B E E A B E', STOMP_A, { pad: 'stab', stab: [2, 6, 10, 14], bass: 'oom', drums: 'stomp' }),
-      sec('b', 'C#m A B E', STOMP_B, { v: { lead: 'steel' }, pad: 'stab', stab: [2, 6, 10, 14], bass: 'oom', drums: 'stomp', hit: 'crash', fill: true }),
-      sec('a2', 'E A B E E A B E', STOMP_A, { double: { voice: 'accordion', shift: 0, gain: 0.5 }, pad: 'stab', stab: [2, 6, 10, 14], bass: 'oom', drums: 'stomp', fill: true, vol: 1.08 }),
-    ],
-  },
-  doodlum_gallery: {
-    title: 'Gallery After Hours', bpm: 76, swing: 0.3, hall: 0.4, loud: 0.12, voices: { lead: 'vibes', pad: 'epiano', bass: 'upright', arp: 'pizz', counter: 'oboe' },
-    drums: { late: { brush: 'o.o.o.o.o.o.o.o.', snap: '....x.......x...' } },
-    sections: [
-      sec('a', 'Dm7 G Cmaj7 Fmaj7 Bm7b5 E Am7 A', GALLERY_A, { pad: 'stab', stab: [0, 10], bass: 'walk', drums: 'late' }),
-      sec('a2', 'Dm7 G Cmaj7 Fmaj7 Bm7b5 E Am7 A', GALLERY_A, { v: { lead: 'oboe' }, pad: 'stab', stab: [0, 10], bass: 'walk', drums: 'late', vol: 1.04 }),
-    ],
-  },
 
   flesheng: {
     title: 'Pulse of the Living Ground', bpm: 88, steps: 12, hall: 0.35, loud: 0.13, voices: { lead: 'accordion', pad: 'choir', bass: 'contra', arp: 'blip', counter: 'choir' },
@@ -361,22 +266,6 @@ export const MORE = {
     drums: { drip: { drip: '....o.......', triangle: '..........o.' } }, mix: { pad: 0.4, arp: 0.35 },
     sections: [
       sec('a', 'F#m D A E F#m D Bm C#', LAKE_A, { pad: 'whole', bass: 'long', arp: 'broken:4:12', drums: 'drip' }),
-    ],
-  },
-  hollowhall_manor: {
-    title: "Knock Knock Who's Dead?", bpm: 72, steps: 12, hall: 0.55, loud: 0.12, voices: { lead: 'box', pad: 'organ', bass: 'contra', arp: 'glassharm', counter: 'cello' },
-    drums: { knock: { tick: 'x.....x.....', wood: '..........o.' } }, mix: { pad: 0.4 },
-    sections: [
-      sec('a', 'Cm G Cm Fm G Cm Ab G', MANOR_A, { pad: 'whole', bass: 'oom', arp: 'roll:2:12', drums: 'knock' }),
-      sec('a2', 'Cm G Cm Fm G Cm Ab G', MANOR_A, { v: { lead: 'glassharm' }, double: { voice: 'box', shift: 12, gain: 0.6 }, pad: 'whole', bass: 'oom', arp: 'roll:2:12', drums: 'knock', vol: 1.03 }),
-    ],
-  },
-  null_city: {
-    title: 'Lanternhold After Dark', bpm: 72, swing: 0.3, hall: 0.4, loud: 0.12, voices: { lead: 'dx', pad: 'epiano', bass: 'upright', arp: 'pizz', counter: 'oboe' },
-    drums: { late: { brush: 'o.o.o.o.o.o.o.o.', snap: '....x.......x...' } },
-    sections: [
-      sec('a', 'Dm7 G Cmaj7 A Dm7 G Em7 A', CITY_A, { pad: 'stab', stab: [0, 10], bass: 'walk', drums: 'late' }),
-      sec('a2', 'Dm7 G Cmaj7 A Dm7 G Em7 A', CITY_A, { v: { lead: 'oboe' }, pad: 'stab', stab: [0, 10], bass: 'walk', drums: 'late', vol: 1.04 }),
     ],
   },
 };

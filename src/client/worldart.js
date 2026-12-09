@@ -13,12 +13,7 @@ import { standingBeasts } from './dermabeastart.js';
 import { standingFolk } from './folkart.js';
 import { standingDeeper } from './deeperart.js';
 import { standingSwarm } from './dermaswarm.js';
-import { paintLethe, shadeLethe, bannerLethe } from './letheart.js';
-import { standingDread } from './lethedread.js';
-import { paintHollow, overHollow, shadeHollow, bannerHollow } from './hollowart.js';
-import { paintNull, overNull, shadeNull } from './nullart.js';
 import { paintCircuit, shadeCircuit } from './circuitart.js';
-import { paintGambit, overGambit, shadeGambit, inputGambit, hudGambit } from './gambitart.js';
 import { paintCorona, underCorona, overCorona, inputCorona, hudCorona, mapUp } from './coronaart.js';
 import { paintVigil, underVigil, overVigil, shadeVigil, hudVigil } from './vigilart.js';
 import { paintFlesheng, overFlesheng, shadeFlesheng, inputFlesheng, hudFlesheng, fleshMapUp } from './fleshengart.js';
@@ -26,17 +21,12 @@ import { paintEmpyrean, shadeEmpyrean, bannerEmpyrean, hudEmpyrean, cameraEmpyre
 import { paintTempus, shadeTempus, inputTempus, hudTempus, tempusMapUp, standingTempus } from './tempusart.js';
 import { paintOsseon, underOsseon, ridingOsseon, overOsseon, shadeOsseon, bannerOsseon, inputOsseon, hudOsseon, osseonMapUp } from './osseonart.js';
 import { paintWilds } from './wildsart.js';
-import { paintSwarm, standingBots, shadeSwarm, bannerSwarm } from './swarmart.js';
 import { standingEmpyrean, hudBiome } from './empyreanwild.js';
-import { endWash } from './doodletint.js';
-import { standingDoodleDeep } from './doodledeepart.js';
-import { paintDoodlum, shadeDoodlum, bannerDoodlum, inputDoodlum, hudDoodlum } from './doodleart.js';
 
 /** A planet's own ground, then its rocks and animals. */
 const wild = (name, paint) => (g, ws, cx, cy, clock, viewer) => {
   paint(g, ws, cx, cy, clock, viewer);
   if (!viewer || viewer.gambitRoom === undefined || viewer.gambitRoom === null) paintWilds(name, g, ws, cx, cy, clock);
-  if (name === 'Doodlum') endWash(g);
 };
 
 export const ART = {
@@ -45,16 +35,7 @@ export const ART = {
     standing: (g, ws, cx, cy, clock, viewer, keep) => [...standingBeasts(g, ws, cx, cy, clock, viewer), ...standingBrutes(g, ws, cx, cy, clock, viewer),
       ...standingFolk('Derma', g, ws, cx, cy, clock, viewer, keep), ...standingSwarm(g, cx, cy, clock, viewer, keep), ...standingCurios('Derma', g, ws, cx, cy, clock, viewer, keep), ...standingDeeper('Derma', g, ws, cx, cy, clock, viewer)],
   },
-  Lethe: {
-    paint: paintLethe, shade: shadeLethe, banner: bannerLethe,
-    standing: (g, ws, cx, cy, clock, viewer, keep) => [...standingFolk('Lethe', g, ws, cx, cy, clock, viewer, keep),
-      ...standingWild('Lethe', g, ws, cx, cy, clock, viewer, keep), ...standingDread(g, cx, cy, clock, viewer, keep), ...standingCurios('Lethe', g, ws, cx, cy, clock, viewer, keep), ...standingDeeper('Lethe', g, ws, cx, cy, clock, viewer)],
-  },
-  Doodlum: { paint: wild('Doodlum', paintDoodlum), standing: standingDoodleDeep, shade: shadeDoodlum, banner: bannerDoodlum, input: inputDoodlum, hud: hudDoodlum },
-  Hollowhall: { paint: paintHollow, over: overHollow, shade: shadeHollow, banner: bannerHollow },
   Circuitra: { paint: wild('Circuitra', paintCircuit), shade: shadeCircuit },
-  Null: { paint: paintNull, over: overNull, shade: shadeNull },
-  Gambit: { paint: wild('Gambit', paintGambit), over: overGambit, shade: shadeGambit, input: inputGambit, hud: hudGambit },
   Corona: { paint: paintCorona, under: underCorona, over: overCorona, input: inputCorona, hud: hudCorona, captures: mapUp },
   Vigil: { paint: paintVigil, under: underVigil, over: overVigil, shade: shadeVigil, hud: hudVigil },
   Flesheng: { paint: paintFlesheng, over: overFlesheng, shade: shadeFlesheng, input: inputFlesheng, hud: hudFlesheng, captures: fleshMapUp },
@@ -63,7 +44,6 @@ export const ART = {
     hud: (g, ws) => { hudEmpyrean(g, ws); hudBiome(g); }, camera: cameraEmpyrean,
   },
   Tempus: { paint: paintTempus, standing: standingTempus, shade: shadeTempus, input: inputTempus, hud: hudTempus, captures: tempusMapUp },
-  Swarm: { paint: paintSwarm, standing: standingBots, shade: shadeSwarm, banner: bannerSwarm },
   Osseon: { paint: paintOsseon, under: underOsseon, riding: ridingOsseon, over: overOsseon, shade: shadeOsseon, banner: bannerOsseon, input: inputOsseon, hud: hudOsseon, captures: osseonMapUp },
 };
 

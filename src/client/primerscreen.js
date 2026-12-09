@@ -15,7 +15,6 @@ import * as P from '../sim/primer.js';
 import { WORLDS } from '../sim/worlds.js';
 import { ART } from './worldart.js';
 import { apart } from './apart.js';
-import { ChessDuel } from './chessgame.js';
 import { shadow } from './planetdraw.js';
 import { displayName } from '../sim/names.js';
 import { G, rgb, mod } from './g.js';
@@ -31,7 +30,6 @@ import { Inventory, picture } from './inventory.js';
 import { ChoiceBox } from './choicebox.js';
 import { BugDesktop } from './bugdesktop.js';
 import { sfx } from './audio.js';
-import { underClump } from './swarmart.js';
 import { JavaRandom } from '../sim/rng.js';
 import { hintFor } from './hints.js';
 import { SIZES, ZOOMS } from '../sim/hover.js';
@@ -279,7 +277,6 @@ export class PrimerScreen {
     this.keys(player, x, y, held.has('e') && !wasOpen, held.has('shift') || held.has(' '), commands);
 
     if (pressed.has('f')) inv.toggle(commands);
-    if (pressed.has('g') && player.area === 'planet' && state.landed !== 'Empyrean' && !inv.panel && p.bag.includes('microbot_clump')) { commands.push({ type: 'swarm' }); sfx('select', 60); } // the Planet Clump
     // what you took from him: Q puts it on or off (R, the mask's view, is above; long strings are below)
     if (took(state) && player.area === 'planet' && pressed.has('q')) { commands.push({ type: 'wear' }); sfx('select', 60); }
 
@@ -360,7 +357,7 @@ export class PrimerScreen {
         y: at.y,
         draw: () => {
           const x = Math.round(at.x - cx), y = Math.round(at.y - cy);
-          if (o.area === 'planet') { underClump(g, o, x, y, clock); ART[state.landed]?.under?.(g, o, x, y, state.worlds[state.landed]); }
+          if (o.area === 'planet') { ART[state.landed]?.under?.(g, o, x, y, state.worlds[state.landed]); }
           const size = o.hover?.on ? SIZES[o.hover.size] : 1; // hovermode: you stand on the same spot, bigger or smaller
           shadow(g, x, y + 26, 34 * size);
           if (o.bot) drawHelper(ctx, o.kind, x, y, o.face, o.moving, clock);

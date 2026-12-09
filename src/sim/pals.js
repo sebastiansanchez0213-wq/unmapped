@@ -15,8 +15,8 @@ export const PALS = {
   float: pal('VEYL FLOATER', 'Vigil', 'FLOAT', 'BRING 3 LEVLEDGE (HOLD E)', [-700, -500]),
   dig: pal('IVORY WORM', 'Tempus', 'DIG', 'GO NEAR, THEN GET CLEAR OF ITS STRIKE 3 TIMES', [800, 500]),
   smash: pal('BELLBACK', 'Derma', 'SMASH', 'E: HEAR ITS TUNE, THEN RING IT BACK', [-800, 600]),
-  reveal: pal('LAMPLOOKER', 'Lethe', 'REVEAL', 'MOVE ONLY WHILE ITS EYES ARE SHUT', [900, -500]),
-  pull: pal('HOOKNECK', 'Lethe', 'PULL', 'E: TAKE ITS HOOK, AND WIN THE TUG OF WAR', [700, 520]),
+  reveal: pal('LAMPLOOKER', 'Derma', 'REVEAL', 'MOVE ONLY WHILE ITS EYES ARE SHUT', [900, -500]),
+  pull: pal('HOOKNECK', 'Derma', 'PULL', 'E: TAKE ITS HOOK, AND WIN THE TUG OF WAR', [700, 520]),
   climb: pal('LUSK', 'Tempus', 'CLIMB', 'DO AS IT DOES: STAND, WALK, RUN (SHIFT)', [-800, 500]),
   gnaw: pal('MEATMITE', 'Flesheng', 'GNAW', 'E: THEN DROP TREATS ALL THE WAY TO YOUR SHIP', [900, -600]),
   unlock: pal('CURSOR MOUSE', 'Circuitra', 'UNLOCK', 'CLICK IT 5 TIMES AS IT DARTS', [-700, -500]),
@@ -32,12 +32,7 @@ const depth = (planet, name, needs, off, find) => ({ planet, name, needs, off, f
 export const DEPTHS = {
   tears: depth('Vigil', 'UNDER THE EYE', ['float'], [-900, -500], 'One drop, as big as your fist, that never dries.'),
   vessels: depth('Derma', 'BENEATH THE SKIN', ['stride'], [-760, 480], 'A little drum that beats when you hold it.'),
-  crypts: depth('Hollowhall', 'THE UNLIT CRYPT', ['glow', 'reveal'], [-800, 500], 'A candle that was never lit, with a wish still in it.'),
-  erased: depth('Null', 'WHAT WAS DELETED', ['reveal', 'dig'], [760, 460], 'A page of the world that was rubbed out: it has your ship on it.'),
-  velvet: depth('Lethe', 'THE LINING', ['smash', 'glow'], [-720, -460], 'A button from a coat far too big to be anybody.'),
   coolant: depth('Circuitra', 'THE COOLANT DEEPS', ['float', 'swim'], [700, 520], 'A spool of gold thread, wired into the machine. Somebody was listening.'),
-  cellars: depth('Gambit', 'BENEATH THE BOARD', ['pull'], [-620, 480], 'A white pawn that was never taken off the board, still waiting for its turn.'),
-  steps: depth('Doodlum', 'THE PENCIL STEPS', ['climb'], [720, -480], 'A pencil stub worn to nothing, kept like a medal.'),
   artery: depth('Corona', 'THE KNOTTED ARTERY', ['gnaw'], [-700, 460], 'A small knot that was holding something very big shut. It is quiet now.'),
   archive: depth('Osseon', 'THE BONE ARCHIVE', ['unlock'], [-760, -520], 'A bone tablet that lists every ship ever to land here. Yours is already on it.'),
 };

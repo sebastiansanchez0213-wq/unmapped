@@ -10,12 +10,9 @@ import { textWidth } from './pixeltext.js';
 import { WORLDS } from '../sim/worlds.js';
 import { PAD as TEMPUS_PAD } from '../sim/tempus.js';
 import { RING } from '../sim/osseonmap.js';
-import { BLACK } from '../sim/gambit.js';
 import { groundTempus } from './tempusart.js';
 import { groundOsseon, drawFight } from './osseonart.js';
-import { paintGambit } from './gambitart.js';
 import { paintTime, skyTime, threeBar } from './pauseart.js';
-import { piece } from './chessart.js';
 import { paintKing } from './shokkingart.js';
 import { BugDesktop } from './bugdesktop.js';
 import { captain } from './tidemotherart.js';
@@ -425,7 +422,6 @@ function theatre(g, act, clock) {
 const kept = {};
 const worldOf = name => (kept[name] ??= WORLDS[name].create());
 const PAUSE_AT = [TEMPUS_PAD.x, TEMPUS_PAD.y + 560];
-const KING_AT = [BLACK[0], BLACK[1] + 120];
 
 const view = (x, y) => [Math.round(x - MX), Math.round(y - MY)];
 const arenaView = () => view(P.ARENA.x, P.ARENA.y);
@@ -514,7 +510,7 @@ function backThere(g, b, act, clock) {
     oldBoss(g, b, act, clock);
     return;
   }
-  const [x, y] = act === 'pause' ? PAUSE_AT : act === 'maw' ? RING : KING_AT;
+  const [x, y] = act === 'pause' ? PAUSE_AT : RING;
   const [camX, camY] = view(x, y), viewer = { id: 0, x, y, gambitRoom: null };
   if (act === 'pause') {
     backdrop(g, act, to => groundTempus(to, camX, camY));
@@ -524,13 +520,6 @@ function backThere(g, b, act, clock) {
     backdrop(g, act, to => groundOsseon(to, camX, camY));
     faded(g);
     if (b.maw) drawFight(g, b.maw, camX, camY, clock);
-  } else { // the board where you played him
-    backdrop(g, act, to => { paintGambit(to, worldOf('Gambit'), camX, camY, clock, viewer); return ++boards >= 8; });
-    faded(g);
-    const king = piece(6, false, 150);
-    diamond(g, MX, MY - 100, 110, 130, [225, 40, 60, 46]); // a red glow, so that black shows on black stone
-    diamond(g, MX, MY - 38, 74, 18, [0, 0, 0, 120]);
-    g.ctx.drawImage(king, Math.round(MX - king.width / 2), Math.round(MY - 30 - king.height));
   }
 }
 

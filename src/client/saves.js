@@ -3,6 +3,7 @@
 // Saves are the only thing that outlasts the page: a reload starts you new until you load one.
 
 import { WORLDS } from '../sim/worlds.js';
+import { DEPTHS } from '../sim/pals.js';
 import { visit } from './visit.js';
 
 export const SLOTS = ['auto', 'auto_previous', '1', '2']; // (the autosaves are only written for you)
@@ -76,6 +77,10 @@ function ready(state) {
     state.landed = null; state.airlock = null; state.hatch = false;
     for (const player of Object.values(state.players)) if (player.area === 'planet' || player.area === 'ashore') player.area = 'deck';
   }
+  const live = n => n === 'Primer' || WORLDS[n]; // (a trip or a course set for a planet that was taken out is dropped)
+  if (state.target && !live(state.target)) state.target = null;
+  if (state.trip?.to && !live(state.trip.to)) { state.trip = { to: null, startedAt: 0, departed: false }; state.target = null; state.arrived = false; }
+  if (state.pals?.found) state.pals.found = state.pals.found.filter(id => DEPTHS[id]);
   if (state.progress?.done) state.progress.done = state.progress.done.filter(n => n === 'Primer' || WORLDS[n]); // planets that were taken out (Corridor, Loom, Slant) no longer count
   // a save from before a planet gained something new still opens
   for (const [name, ws] of Object.entries(state.worlds ?? {})) {

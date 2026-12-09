@@ -76,10 +76,6 @@ export function makeHands(state, send, id = 1) { // id: whose walking it is (1 y
           path = findPath(h.blocked(), me(), aimed, Math.max(24, r - 8), 150000, h.avoid, undefined, tries > 0);
           if (path.length > 1) path.shift();
         }
-        if (state.landed === 'Swarm' && t % 100 === 99) { // the swarm's current outpulls a walk: when it holds you, push it back (E on open ground) to go free for a while
-          if (mark && dist(me(), g) > mark - 40) send({ type: 'use', past: true });
-          mark = dist(me(), g);
-        }
         const near = me().fly ? 44 : Math.max(6, h.slack() + 1);
         while (path.length && Math.abs(me().x - path[0].x) <= near && Math.abs(me().y - path[0].y) <= near) path.shift();
         h.step(path[0] ?? aimed);

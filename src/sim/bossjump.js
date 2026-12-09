@@ -11,14 +11,12 @@ import * as Cave from './seacave.js';
 import * as Pause from './pause.js';
 import * as Time from './tempustime.js';
 import * as Spark from './sparkking.js';
-import { kingJump } from './gambit.js';
 import { circuitra, PLACE, at as circuitAt } from './circuitra.js';
 import { mawBegin, RING, SHARDS, seaCave } from './osseon.js';
 import { gain } from './bag.js';
 
 export const FIGHTS = [
   { id: 'shokking', name: 'THE SHOKKING', planet: 'Flesheng' },
-  { id: 'king', name: 'THE BLACK KING', planet: 'Gambit' },
   { id: 'bug', name: 'THE BUG', planet: 'Circuitra' },
   { id: 'soulmaw', name: 'THE SOULMAW', planet: 'Osseon' },
   { id: 'inkbeard', name: 'CAPTAIN INKBEARD', planet: 'Osseon' },
@@ -42,9 +40,6 @@ const JUMPS = {
     note(out, 'ONE CUT LEFT: HOLD E');
   },
 
-  king(state, ws, out, me, end) {
-    kingJump(state, ws, me, end);
-  },
 
   bug(state, ws, out, me, end) {
     const [x, y] = circuitAt(ws, PLACE.vault);

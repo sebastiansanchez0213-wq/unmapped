@@ -64,11 +64,8 @@ const mine = (name, kind, fly = false) => ({ name, fly, draw: (g, x, y, clock, f
 const CORONA = ['RIBROLLER', 'CRESTWHEEL', 'NEEDLEFIN', 'TWIN ORRERY', 'IRISPOD', 'SKITTERLEG', 'STALKCOIL', 'LANTERN ORRERY', 'SPIRAL SENTINEL'];
 
 const BUILD = {
-  Lethe: () => [...WILD.Lethe.map(k => letters(k.name, k.art, k.pal, k.px, k.move === 'fly')), mine('LAMPLOOKER', 'reveal'), mine('HOOKNECK', 'pull')],
-  Derma: () => [...SKIN.map(k => letters(k.name, k.art, SKIN_PAL, 3, k.move === 'fly')), mine('BELLBACK', 'smash')],
-  Gambit: () => wilds(0, ['PAWNLING', 'CHECKER BEETLE', 'KNIGHT MOTH', 'ROOK CRAB', 'BOARD PIGEON'], [2]),
+  Derma: () => [...SKIN.map(k => letters(k.name, k.art, SKIN_PAL, 3, k.move === 'fly')), mine('BELLBACK', 'smash'), mine('LAMPLOOKER', 'reveal'), mine('HOOKNECK', 'pull')],
   Circuitra: () => wilds(1, ['CURSOR MOUSE', 'PIXEL CRAB', 'GLOWFLY', 'SOLDER SNAIL', 'HOVER DRONE'], [2, 4]),
-  Doodlum: () => wilds(2, ['PAPER CRANE', 'SKETCH RABBIT', 'DOODLE SNAIL', 'SCRIBBLE BIRD', 'PAINT BUG'], [0, 3]),
   Corona: () => [
     ...[0, 3, 4, 6, 7, 8, 9, 10, 11].map((sp, n) => ({
       name: CORONA[n], fly: false,
@@ -93,8 +90,6 @@ const BUILD = {
   ],
   Tempus: () => [helper('LUSK', 'lusk'), ...speciesOf('Tempus').filter(([name]) => name !== 'LUSK').map(shaped), mine('IVORY WORM', 'dig')],
   Primer: () => [helper('LUSK', 'lusk')],
-  Null: () => [helper('HUSHED', 'hushed')],
-  Hollowhall: () => [letters('GHOST STAG', STAG, HOLLOW, 4, false), letters('SPIRIT MOUSE', MOUSE, HOLLOW, 3, false), ...speciesOf('Hollowhall').map(shaped)],
   Empyrean: () => HEAVENLY.map(alien),
 };
 

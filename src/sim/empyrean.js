@@ -23,9 +23,7 @@ export const ATONE = 300;
 // Deeds.LIST: only ever add to the end
 export const DEEDS = [
   ['derma_tick', 'THE SKIN'],
-  ['lethe_stranger', 'THE FORGETFUL ONE'], ['null_world', 'NULL'], ['pause_spider', 'THE PAUSE'], ['gambit_king', 'THE BLACK KING'],
-  ['circuit_root', 'ROOT'], ['hollow_souls', 'THE CANDLE SOULS'],
-  ['lethe_bird', 'THE BONE BIRD'],
+  ['pause_spider', 'THE PAUSE'], ['circuit_root', 'ROOT'],
 ];
 export const NONE = 0, HELPED = 1, HURT = 2;
 const N = DEEDS.length;

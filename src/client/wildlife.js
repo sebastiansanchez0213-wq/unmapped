@@ -15,34 +15,9 @@ const pal = (b, c, d) => ['#14101a', b, c, d, '#f4f0e4', '#0c080c', '#d2384c', '
 
 // `on` (Mire only): 'water' lives in it, 'land' keeps off it, anything else goes anywhere.
 export const WILD = {
-  Lethe: [
-    { name: 'GRINNER', move: 'hop', shy: true, speed: 0.03, px: 6, pal: pal('#c86878', '#f09cac', '#7c2c40'), art: [ // a set of teeth, on its own
-      ['.bbbbbbbbb.', 'bcbbbbbbbbb', 'beaeaeaeaeb', 'beaeaeaeaeb', '.fffffffff.', 'beaeaeaeaeb', 'bdddddddddb', '.d.......d.'],
-      ['.bbbbbbbbb.', 'bcbbbbbbbbb', 'beaeaeaeaeb', 'bdddddddddb', 'beaeaeaeaeb', '.ddddddddd.', '..d.....d..', '...........']] },
-    { name: 'FIVE LEGS', move: 'wander', shy: true, speed: 0.026, px: 6, pal: pal('#d8ccc8', '#f4ece8', '#9c8c90'), art: [ // a hand, walking
-      ['....aaaaaa....', '..aabcccccbaa.', 'aabbbbbbbbbbbb', 'a.abbbbbbbbddd', 'b.a.b..b..b...', 'b.a.b..b..b...', 'e.e.e..e..e...'],
-      ['....aaaaaa....', '..aabcccccbaa.', 'aabbbbbbbbbbbb', 'a.abbbbbbbbddd', '.b.a..bb...b..', '.b.a.b..b...b.', '.e.e.e..e...e.']] },
-    { name: 'LONG NECK', move: 'watch', px: 6, pal: pal('#cfc4be', '#efe6e0', '#8a7c80'), art: [ // it only watches
-      ['.aaaaa.', 'accccca', 'afcccfa', 'afcccfa', 'acccgca', '.abbba.', '..aba..', '..aba..', '..aba..', '..aba..', '..aba..', '..aba..', '..aba..', '..aba..', '..aba..', '.abbba.', 'abbbbba', 'a.a.a.a', 'a.a.a.a'],
-      ['.......', '.aaaaa.', 'accccca', 'aeeceea', 'aefcefa', 'aggggga', '.agfga.', '..aba..', '..aba..', '..aba..', '..aba..', '..aba..', '..aba..', '..aba..', '..aba..', '.abbba.', 'abbbbba', 'a.a.a.a', 'a.a.a.a']] },
-    { name: 'EAR MOTH', move: 'fly', speed: 0.016, px: 5, pal: pal('#e0a890', '#f8d0bc', '#9c6050'), art: [
-      ['.aaa.....aaa.', 'abbba...abbba', 'abdcba.abcdba', 'abdacbfbcadba', 'abddbafabddba', '.abbbafabbba.', '..aaa.f.aaa..', '......g......'],
-      ['.............', '..aa.....aa..', '.abba...abba.', '.abdba.abdba.', '.abdabfbadba.', '.abdbafabdba.', '..abbafabba..', '...aa.g.aa...']] },
-    { name: 'THE LOOKERS', move: 'duck', px: 5, pal: pal('#8c2438', '#c05468', '#4c0c1c'), art: [ // eyes on stalks, up out of the velvet
-      ['.aaa.......aaa.', 'aeefa.aaa.aeeea', 'aeeea.aeefaaefa', '.aba..aeeea.aaa', '.ab...aaaa...ba', '..ab...ab...ba.', '..ab...ab..ab..', 'aabbaaabbaaabba'],
-      ['...............', '.aaa..aaa..aaa.', 'afeea.aeeeaaeea', 'aeeea.afeeaaefa', '.aaa..aaaa..aaa', '..ab...ab...ba.', '..ab...ab..ab..', 'aabbaaabbaaabba']] },
-    { name: 'BACKWARDS ONE', move: 'creep', keen: true, speed: 0.02, px: 6, pal: pal('#b8a4a8', '#e0d0d0', '#706068'), art: [ // on all fours, its face the wrong way up
-      ['...aaaaaaaa.....', '..abccccccba....', '.abbbbbbbbbbaaaa', '.ab.abbbbba.abgb', 'ab...a...a..befe', 'ab...ab..ab.bbbb', 'a.....a...a.....', 'aa....aa..aa....'],
-      ['................', '...aaaaaaaa.....', '..abccccccbaaaaa', '.abbbbbbbbbbabgb', '.ab.abbbbba.befe', '..ab.ab..ab.bbbb', '..a...a...a.....', '..aa..aa..aa....']] },
-    { name: 'PALE FEEDERS', move: 'swarm', speed: 0.05, px: 4, pal: pal('#e8e0d0', '#fffaf0', '#a89c88'), art: [ // grubs with one eye each
-      ['.bb..', 'bfcbb', '.bbbd'], ['..bb.', '.bfcb', 'bbbd.']] },
-    { name: 'WRONG STAG', move: 'wander', speed: 0.007, px: 7, pal: pal('#5c1828', '#8c3044', '#34081a'), art: [ // too many legs, and a face
-      ['e.e..e.........', '.ee.ee.........', '..eee..........', '.aeeea.........', '.efefe.........', '.eeaee.........', '..aaabaaaaaaa..', '...abcccbbbbba.', '....abbbbbbbda.', '....a.a.a.a.aa.', '....a.a.a.a.a.a', '....a.a.a.a.a.a'],
-      ['e.e..e.........', '.ee.ee.........', '..eee..........', '.aeeea.........', '.efefe.........', '.eaaae.........', '..aaabaaaaaaa..', '...abcccbbbbba.', '....abbbbbbbda.', '.....aa.aa.aaa.', '....a.a.a.a.a.a', '...a..a..aa.a..']] },
-  ],
 };
-const SIZE = { Lethe: [24000, 18000] };
-const SEED = { Lethe: 6430 };
+const SIZE = {};
+const SEED = {};
 const CELL = 300, CHANCE = 0.62, NOBODY = { x: -9999, y: -9999 };
 
 /** May something live here? */
