@@ -1,4 +1,5 @@
 import { withQuest } from './questkit.js';
+import { CITY } from './osseoncity.js';
 
 // OSSEON, the second round: THE BONE ROADS. Eight new lands out across the soul sand and the shores, the old roads of
 // the dead Lacunari, seven chains of errands and five trials. Everything runs on the quest kit (questkit.js).
@@ -175,13 +176,13 @@ export const MOBS = [
 ];
 
 export const DEF = {
-  key: 'Osseon', mapW: 96000, mapH: 64000, regions: REGIONS, things: THINGS, chains: CHAINS, mobs: MOBS, items: ITEMS,
+  key: 'Osseon', city: CITY, mapW: 96000, mapH: 64000, regions: REGIONS, things: THINGS, chains: CHAINS, mobs: MOBS, items: ITEMS,
   probe: ws => ({ ...ws, checkedIn: false }), trialMusic: 'osseon_boss',
   pal: { ink: [22, 16, 28], dark: [78, 68, 66], mid: [150, 138, 120], light: [222, 212, 188], glow: [130, 226, 255], warm: [255, 196, 110], skin: [226, 214, 190] },
   people: {
     warden: { robe: [96, 50, 64], trim: [222, 212, 188], head: 'mask', prop: 'lantern' }, sitter: { robe: [60, 90, 110], head: 'hood', sit: true, prop: 'rod' },
     mourner: { robe: [70, 70, 84], head: 'hood', sit: true }, castaway: { robe: [140, 120, 80], head: 'bob', hair: [200, 190, 170] }, scribe: { robe: [110, 86, 60], head: 'bob', prop: 'book' },
-    npc: { robe: [90, 80, 100], head: 'hood' },
+    keeper: { robe: [120, 90, 70], trim: [222, 212, 188], head: 'mask', prop: 'lantern' }, npc: { robe: [90, 80, 100], head: 'hood' },
   },
 };
 export const withBoneRoads = withQuest(DEF);

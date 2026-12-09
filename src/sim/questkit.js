@@ -1,4 +1,5 @@
 // QUEST KIT (web only): the shared engine under the second round of Osseon, Tempus, Gambit and Circuitra.
+import { addCity, citySolid } from './citykit.js';
 // A planet hands it a plain table (`def`): its new REGIONS, the THINGS to find and do (people, pick-ups, readings,
 // hold-E jobs, runic pillars, trials), the CHAINS that group them into notepad rows, and its MOBS (creatures with
 // their own behaviour). The kit keeps what has been done in `ws.qk` (plain data, made when first wanted so old saves
@@ -44,14 +45,15 @@ export function ensure(def, ws) {
   const placed = [];
   const walked = def.reachFrom ? reachGrid(def, spec, probe, def.reachFrom(ws)) : null; // only ground you can really walk to counts
   const near = (x, y, gap) => placed.some(([a, b]) => dist(a, b, x, y) < gap);
-  for (const t of def.things) {
+  const order = def.city ? [...def.things.filter(t => !t.follow && t.kind !== 'trial'), ...def.things.filter(t => !t.follow && t.kind === 'trial'), ...def.things.filter(t => t.follow)] : def.things; // a city's compounds are cleared of everything else
+  for (const t of order) {
     let at = null;
-    const gap = t.kind === 'trial' ? 900 : 140, edge = t.kind === 'trial' ? (t.r ?? 460) + 300 : 200;
+    const gap = t.gap ?? (t.kind === 'trial' ? 900 : 140), edge = t.kind === 'trial' ? (t.r ?? 460) + 300 : 200;
     const inMap = (x, y) => x > edge && y > edge && x < def.mapW - edge && y < def.mapH - edge;
     // a trial likes natural flat ground all round; failing that, any clear spot (its arena is then laid over the water)
     for (const flat of t.kind === 'trial' ? [true, false] : [false]) {
-      const free = (x, y) => inMap(x, y) && clear(x, y) && !near(x, y, gap) && (!flat || arenaClear(spec, probe, x, y, t.r ?? 460, def));
-      const wx = t.x, wy = flip ? def.mapH - t.y : t.y;
+      const free = (x, y) => inMap(x, y) && clear(x, y) && (!t.out || Math.max(Math.abs(x - pos[t.follow][0]), Math.abs(y - pos[t.follow][1])) > t.out) && (!t.span || t.span.every(([i, j]) => !spec.solid(probe, x + i, y + j, NOBODY) && !def.reject?.(x + i, y + j, probe))) && !near(x, y, gap) && (!flat || arenaClear(spec, probe, x, y, t.r ?? 460, def));
+      const wx = t.follow ? pos[t.follow][0] + t.off[0] : t.x, wy = t.follow ? pos[t.follow][1] + t.off[1] : flip ? def.mapH - t.y : t.y;
       if (free(wx, wy)) { at = [wx, wy]; break; }
       search: for (let r = 70; r < (flat ? 2600 : 6000); r += 70) {
         const n = Math.ceil(r / 35);
@@ -62,7 +64,7 @@ export function ensure(def, ws) {
       }
       if (at) break;
     }
-    at ??= [t.x, flip ? def.mapH - t.y : t.y];
+    at ??= t.follow ? [pos[t.follow][0] + t.off[0], pos[t.follow][1] + t.off[1]] : [t.x, flip ? def.mapH - t.y : t.y];
     pos[t.id] = at;
     placed.push(at);
   }
@@ -435,6 +437,7 @@ export function rowsOf(def, ws, viewer) {
 
 /** Wrap a planet. `def.spec` is filled so the kit can ask what is solid. */
 export function withQuest(def) {
+  if (def.city && !def.cityAdded) { def.cityAdded = true; addCity(def); }
   return spec => {
     def.spec = spec;
     DEFS[def.key] = def;
@@ -445,9 +448,10 @@ export function withQuest(def) {
       solid: (ws, x, y, player) => {
         ensure(def, ws);
         if (def.arenas.some(([ax, ay, ar]) => Math.abs(x - ax) < ar && Math.abs(y - ay) < ar && dist(x, y, ax, ay) < ar)) return trialWall(ws, x, y, player) || x < 30 || y < 30; // an arena is flat ground, even over the water
-        return spec.solid(ws, x, y, player) || def.solid?.(ws, x, y, player) === true;
+        return spec.solid(ws, x, y, player) || def.solid?.(ws, x, y, player) === true || (def.city ? citySolid(def, ws, x, y) : false);
       },
       walked(state, ws, player) {
+        def.st = state;
         spec.walked?.(state, ws, player);
         if (player.qkHit > 0) player.qkHit--;
         if (state.tick % 10 !== 0) return;
@@ -455,6 +459,7 @@ export function withQuest(def) {
         if (i >= 0 && !d.seen[i]) { d.seen[i] = true; say(player, def.regions[i].name); }
       },
       tick(state, ws, out) {
+        def.st = state;
         spec.tick?.(state, ws, out);
         if (!out.length || def.off?.(ws)) { ws.qk && (ws.qk.tr = null); return; }
         const d = qk(ws);

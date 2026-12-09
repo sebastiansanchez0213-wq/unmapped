@@ -164,6 +164,7 @@ LOOKS.chip = (g, x, y, c) => { shadow(g, x, y, 26); box(g, c.pal.ink, x - 10, y 
 LOOKS.seg = (g, x, y, c) => { shadow(g, x, y, 36); box(g, c.pal.dark, x - 16, y - 10, 32, 10); box(g, c.pal.mid, x - 14, y - 12, 28, 8); box(g, c.pal.light, x - 14, y - 12, 28, 2); for (let k = 0; k < 3; k++) box(g, c.pal.ink, x - 8 + k * 8, y - 8, 3, 3); };
 LOOKS.fin = (g, x, y, c) => { shadow(g, x, y, 22); for (let k = 0; k < 4; k++) { box(g, k % 2 ? c.pal.warm : [200, 130, 70], x - 8 + k * 4, y - 22, 3, 22); } box(g, c.pal.dark, x - 10, y - 3, 20, 3); };
 LOOKS.packet = (g, x, y, c) => { shadow(g, x, y, 22); box(g, c.pal.mid, x - 8, y - 16, 16, 14); box(g, c.pal.light, x - 8, y - 16, 16, 3); box(g, c.pal.glow, x - 2 + (Math.floor(c.clock / 20) % 2) * 3, y - 10, 3, 3); };
+LOOKS.door = (g, x, y, c) => { box(g, c.pal.dark, x - 12, y - 3, 24, 3); box(g, done(c.ws, c.t) ? c.pal.mid : c.pal.glow, x - 9, y - 3, 18, 3); };
 LOOKS.cache = (g, x, y, c) => (done(c.ws, c.t) ? LOOKS.chest(g, x, y, c) : LOOKS.chest(g, x, y, { ...c, ws: { qk: { done: {} } } }));
 
 const PEOPLE = new Set(['npc']);

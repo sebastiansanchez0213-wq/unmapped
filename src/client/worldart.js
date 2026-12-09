@@ -6,6 +6,7 @@ import { standingWild } from './wildlife.js';
 import { standingHaul } from './haulart.js';
 import { standingDeep } from './questart.js';
 import { standingQuest } from './kitart.js';
+import { standingCity } from './cityart.js';
 import { standingCurios } from './curioart.js';
 import { standingBrutes } from './dermabruteart.js';
 import { paintDerma, shadeDerma } from './dermaart.js';
@@ -50,7 +51,7 @@ export const ART = {
 // every planet also shows the survey stations of the Long Haul (sim/haul.js)
 for (const name of Object.keys(ART)) {
   const own = ART[name].standing;
-  ART[name].standing = (g, ws, cx, cy, clock, viewer, keep) => [...(own?.(g, ws, cx, cy, clock, viewer, keep) ?? []), ...standingDeep(name, g, ws, cx, cy, clock, viewer, keep), ...standingHaul(name, g, ws, cx, cy, clock, viewer), ...standingQuest(name, g, ws, cx, cy, clock, viewer)];
+  ART[name].standing = (g, ws, cx, cy, clock, viewer, keep) => [...(own?.(g, ws, cx, cy, clock, viewer, keep) ?? []), ...standingDeep(name, g, ws, cx, cy, clock, viewer, keep), ...standingHaul(name, g, ws, cx, cy, clock, viewer), ...standingQuest(name, g, ws, cx, cy, clock, viewer), ...standingCity(name, g, ws, cx, cy, clock, viewer)];
 }
 
 
