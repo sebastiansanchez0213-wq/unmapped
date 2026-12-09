@@ -6,7 +6,7 @@ import { BUILT } from './worlds.js';
 
 export const PLANETS = ['Primer', 'Vigil', 'Flesheng', 'Corona', 'Circuitra', 'Osseon', 'Tempus',
   'Derma', 'Empyrean'];
-const LEVELS = [0, 1, 2, 3, 4, 5, 5,
+const LEVELS = [0, 5, 2, 3, 4, 1, 5,
   4, 6];
 export const FINAL = 6;
 const WORD = ['TUTORIAL', 'EASY', 'GENTLE', 'MEDIUM', 'HARD', 'VERY HARD', 'FINAL'];
@@ -44,7 +44,11 @@ export function maxLevel(progress) {
   return FINAL;
 }
 
+/** Only these are in the game for now; the rest wait their turn. */
+const SURFACED = ['Primer', 'Osseon'];
+
 export function unlocked(progress, name) {
+  if (!progress.unlockAll && !SURFACED.includes(name)) return false;
   const l = level(name);
   return l >= 0 && l <= maxLevel(progress);
 }
@@ -52,7 +56,7 @@ export function unlocked(progress, name) {
 /** The planets that are out there now. */
 export function planetsOut(progress) {
   const top = maxLevel(progress);
-  return PLANETS.filter(n => level(n) <= top || isDone(progress, n));
+  return PLANETS.filter(n => (progress.unlockAll || SURFACED.includes(n)) && (level(n) <= top || isDone(progress, n)));
 }
 
 const positions = new Map();

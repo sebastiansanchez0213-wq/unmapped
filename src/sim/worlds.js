@@ -10,8 +10,7 @@ import { empyrean } from './empyrean.js';
 import { tempus } from './tempus.js';
 import { withWilds } from './wilds.js';
 import { withFolk } from './folk.js';
-import { osseon } from './osseon.js';
-import { withBoneRoads } from './osseonquest.js';
+import { osseon3 } from './os3/world.js';
 import { withTimeRoads } from './tempusquest.js';
 import { withDermaCity } from './dermacity.js';
 import { withLongCircuit } from './circuitraquest.js';
@@ -24,13 +23,12 @@ import { VIGIL_DEEP } from './vigildeep.js';
 
 // Every planet below gets its survey stations (haul.js) from the line after the list: nothing to do for a new planet.
 const PLAIN = { Derma: withCurios('Derma', withFolk('Derma', derma)),
-Circuitra: withWilds('Circuitra', circuitra), Corona: withDeep('Corona', withTame('Corona', corona), CORONA_DEEP), Vigil: withDeep('Vigil', vigil, VIGIL_DEEP), Flesheng: withDeep('Flesheng', flesheng, FLESH_DEEP), Empyrean: empyrean, Tempus: withTame('Tempus', tempus), Osseon: withTame('Osseon', osseon) };
+Circuitra: withWilds('Circuitra', circuitra), Corona: withDeep('Corona', withTame('Corona', corona), CORONA_DEEP), Vigil: withDeep('Vigil', vigil, VIGIL_DEEP), Flesheng: withDeep('Flesheng', flesheng, FLESH_DEEP), Empyrean: empyrean, Tempus: withTame('Tempus', tempus), Osseon: osseon3 };
 // the second-round quest kit wraps (kept off the long line above so that nobody's edit of it clashes)
-PLAIN.Osseon = withBoneRoads(PLAIN.Osseon);
 PLAIN.Tempus = withTimeRoads(PLAIN.Tempus);
 PLAIN.Derma = withDermaCity(PLAIN.Derma);
 PLAIN.Circuitra = withLongCircuit(PLAIN.Circuitra);
-export const WORLDS = Object.fromEntries(Object.entries(PLAIN).map(([name, spec]) => [name, withHaul(name, spec)]));
+export const WORLDS = Object.fromEntries(Object.entries(PLAIN).map(([name, spec]) => [name, name === 'Osseon' ? spec : withHaul(name, spec)]));
 
 /** The names the level system counts: a level opens when the built planets below it are finished. */
 export const BUILT = new Set(['Primer', ...Object.keys(WORLDS)]);

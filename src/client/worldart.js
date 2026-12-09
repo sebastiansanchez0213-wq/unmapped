@@ -20,7 +20,8 @@ import { paintVigil, underVigil, overVigil, shadeVigil, hudVigil } from './vigil
 import { paintFlesheng, overFlesheng, shadeFlesheng, inputFlesheng, hudFlesheng, fleshMapUp } from './fleshengart.js';
 import { paintEmpyrean, shadeEmpyrean, bannerEmpyrean, hudEmpyrean, cameraEmpyrean } from './empyreanart.js';
 import { paintTempus, shadeTempus, inputTempus, hudTempus, tempusMapUp, standingTempus } from './tempusart.js';
-import { paintOsseon, underOsseon, ridingOsseon, overOsseon, shadeOsseon, bannerOsseon, inputOsseon, hudOsseon, osseonMapUp } from './osseonart.js';
+import { paintOs3, standingOs3, underOs3, shadeOs3 } from './os3art.js';
+import { inputOs3, hudOs3, capturesOs3 } from './os3ui.js';
 import { paintWilds } from './wildsart.js';
 import { standingEmpyrean, hudBiome } from './empyreanwild.js';
 
@@ -45,7 +46,7 @@ export const ART = {
     hud: (g, ws) => { hudEmpyrean(g, ws); hudBiome(g); }, camera: cameraEmpyrean,
   },
   Tempus: { paint: paintTempus, standing: standingTempus, shade: shadeTempus, input: inputTempus, hud: hudTempus, captures: tempusMapUp },
-  Osseon: { paint: paintOsseon, under: underOsseon, riding: ridingOsseon, over: overOsseon, shade: shadeOsseon, banner: bannerOsseon, input: inputOsseon, hud: hudOsseon, captures: osseonMapUp },
+  Osseon: { paint: paintOs3, standing: standingOs3, under: underOs3, shade: shadeOs3, input: inputOs3, hud: hudOs3, captures: capturesOs3, full: p => p.os?.mode === 'BATTLE' || p.os?.mode === 'ENCOUNTER' || capturesOs3() },
 };
 
 // every planet also shows the survey stations of the Long Haul (sim/haul.js)

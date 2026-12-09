@@ -459,17 +459,17 @@ export class PrimerScreen {
     if (ang != null) ctx.restore();
     ctx.restore();
     const ui = (c, gg) => { // the banner, the notepad, what people say and the question boxes
-      if (!player.deep) this.drawBanner(gg, state);
+      if (!player.deep && !art?.full?.(player)) this.drawBanner(gg, state);
       if (!player.deep && !this.inventory.panel && this.talk.length === 0) art?.hud?.(gg, state.worlds[state.landed]);
     };
     const upright = (c, gg) => { // the notepad, what people say and the question boxes stay upright, to be read
-      if (this.notes && !this.inventory.panel && !held && !player.deep) this.drawNotes(gg, state);
+      if (this.notes && !this.inventory.panel && !held && !player.deep && !art?.full?.(player)) this.drawNotes(gg, state);
       if (!this.inventory.panel && this.talk.length > 0) drawDialogue(c, this.talk[0], this.typed);
       else if (!this.inventory.panel && player.choice && state.landed !== 'Primer') this.choice.draw(gg, player.choice);
     };
     if (ang != null && art?.sideways) this.sidewaysUi(ctx, ang, ui); else ui(ctx, g);
     upright(ctx, g);
-    if (!this.inventory.panel && !held && this.talk.length === 0) arkHud(g, state, player);
+    if (!this.inventory.panel && !held && this.talk.length === 0 && !art?.full?.(player)) arkHud(g, state, player);
     if (this.inventory.panel) this.inventory.draw(ctx, state, player);
     this.ark.draw(g, state, state.tick);
     this.overlook.draw(g, state);

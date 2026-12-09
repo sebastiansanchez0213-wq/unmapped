@@ -20,7 +20,7 @@ import { SideMenu } from './client/sidemenu.js';
 import { loadOutfitArt } from './client/outfitart.js';
 import { BOT_ID } from './sim/bot.js';
 import { HelperPanel } from './client/helperpanel.js';
-import { skipTutorial } from './sim/primer.js';
+import { skipTutorial, startOnOsseon } from './sim/primer.js';
 import { setMode, COWORKER, SPECTATOR, AUTO_SPEED } from './sim/autoplay.js';
 import { LobbyPanel } from './client/lobbypanel.js';
 import { HoverPanel } from './client/hoverpanel.js';
@@ -184,6 +184,7 @@ async function start() {
       showing = '';
       crab = !!turbo;
       playSince = Date.now();
+      if (!solo.state.progress.done.length) skipTutorial(solo.state); // a new game begins on Osseon (the school is its own button)
       if (turbo) { // typing CRAB on the title screen: the bot plays the whole game, at TURBO
         skipTutorial(solo.state);
         setMode(solo.state, SPECTATOR, 4);
@@ -317,6 +318,7 @@ async function start() {
       if (session === solo) setBot(solo.state, prefs.botMode > 0);
       else if (session.state) delete session.state.justTamed; // (lobbies have each other)
       if (prefs.skipTutorial && (session === solo || lobby?.isHost) && session.state) skipTutorial(session.state);
+      if (session === solo && solo.state && !atTitle) startOnOsseon(solo.state);
       if (!lobby && session.state) session.state.players[session.me].name = myName;
       if (session === solo && solo.state && prefs.botMode > 0) {
         // the setting and the chat both change it: whichever changed last wins

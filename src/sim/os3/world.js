@@ -1,0 +1,281 @@
+// OSSEON 3.0, the planet itself. A player is in one state at a time (player.os.mode):
+//   OVERWORLD -> ENCOUNTER -> BATTLE -> OVERWORLD, and OVERWORLD -> BOSS -> OVERWORLD.
+// MAP, MENU and SPACE are screens of the client. No drawing, no input here.
+
+import { CITIES, ROUTES, SPECIES, ITEMS, TOOLS, CURRENCY } from './data.js';
+import * as M from './map.js';
+import * as B from './battle.js';
+import * as Boss from './boss.js';
+import { nextRandom } from '../rng.js';
+import { ask } from '../choice.js';
+import { MW, MH, ARENA } from '../osseon.js';
+
+const say = (p, text) => { p.notice = text; p.noticeId++; };
+const tell = (p, ...lines) => { p.talk = { n: (p.talk?.n ?? 0) + 1, lines }; };
+export const mine = p => (p.os ??= { mode: 'OVERWORLD', b: null, walk: 0, hold: 0 });
+const canOpen = (ws, g) => (g.need.startsWith('seal:') ? ws.seals.includes(+g.need.slice(5)) : ws.tools.includes(g.need));
+const sync = (state, ws) => { const o = B.roster(state); ws.seals = [...o.seals]; ws.tools = [...B.toolsOf(o)]; ws.beaten = { ...o.beaten }; };
+const gateName = need => (need.startsWith('seal:') ? `SHUT. IT OPENS FOR THE ${CITIES[+need.slice(5)].trial.seal}.` : `YOU NEED ${TOOLS[need].name} HERE: A ${TOOLS[need].from} KNOWS HOW.`);
+
+function move(p, x, y) {
+  Object.assign(p, { x, y });
+  delete p.drift;
+  mine(p).hold = 25; // so a door just come out of is not walked straight back into
+}
+
+// ---- going in and coming out ----
+function doors(state, ws, p) {
+  const os = mine(p);
+  if (os.hold > 0) { os.hold--; return; }
+  if (M.inRooms(p.y)) {
+    const r = M.roomOf(p.x, p.y);
+    if (!r) return;
+    const lx = p.x - r.rx, ly = p.y - r.ry;
+    if (r.kind === 'outpost') {
+      if (ly > 200 && ly < 330 && (lx < 54 || lx > M.ROOM_W - 54)) { // left door goes back the way the road came, right door goes on
+        const s = lx < 54 ? -105 : 105;
+        move(p, r.at.x + r.at.ux * s, r.at.y + r.at.uy * s);
+        os.shop = false;
+      }
+    } else if (ly > M.ROOM_H - 30 && Math.abs(lx - M.ROOM_W / 2) < 50) { move(p, r.at.x, r.at.y + r.at.h / 2 + 52); os.shop = false; }
+    return;
+  }
+  for (const r of M.ROOMS) {
+    const b = r.at;
+    if (r.kind === 'outpost') {
+      const s = (p.x - b.x) * b.ux + (p.y - b.y) * b.uy, off = Math.abs((p.x - b.x) * -b.uy + (p.y - b.y) * b.ux);
+      if (Math.abs(s) < 56 && off < 58) { move(p, r.rx + (s < 0 ? 90 : M.ROOM_W - 90), r.ry + 262); say(p, r.name); return; }
+    } else if (Math.abs(p.x - b.x) < 30 && p.y > b.y + b.h / 2 - 4 && p.y < b.y + b.h / 2 + 26 && p.keys?.y < 0) {
+      move(p, r.rx + M.ROOM_W / 2, r.ry + M.ROOM_H - 55);
+      const c = CITIES[b.city];
+      say(p, b.kind === 'trial' ? c.trial.name : `${c.name} ${b.kind === 'rest' ? 'REST HOUSE' : b.kind === 'shop' ? 'TRADER' : 'HOME'}`);
+      return;
+    }
+  }
+}
+
+/** Who stands in a room, and what they are called. */
+export function keeperOf(r) {
+  if (r.kind === 'outpost') return { name: r.keeper, x: r.rx + M.ROOM_W / 2, y: r.ry + 170 };
+  const c = CITIES[r.at.city];
+  const name = r.kind === 'trial' ? c.trial.keeper : r.kind === 'shop' ? 'TRADER' : r.kind === 'rest' ? 'MENDER' : 'LACUNARI';
+  return { name, x: r.rx + M.ROOM_W / 2, y: r.ry + 165 };
+}
+
+// ---- fights ----
+function encounter(p, kind, team, info) {
+  Object.assign(mine(p), { mode: 'ENCOUNTER', t: 0, next: { kind, team, info } });
+}
+
+function finish(state, ws, p) {
+  const os = mine(p), b = os.b, o = B.roster(state);
+  os.mode = 'OVERWORLD';
+  os.b = null;
+  os.hold = 25;
+  const said = [];
+  if (b.over === 'won') {
+    const xp = b.foes.reduce((n, f) => n + f.lvl * 7, 0);
+    for (const m of o.party) if (m.hp > 0) said.push(...B.grow(m, xp));
+    if (b.kind === 'wild') { const n = 2 + Math.floor(b.foes[0].lvl / 2); o.glint += n; said.unshift(`IT SLINKS AWAY. +${n} ${CURRENCY}`); }
+    else if (b.kind === 'trainer') {
+      const n = b.foes.reduce((s, f) => s + f.lvl * 4, 0);
+      o.glint += n; o.beaten[b.id] = 1;
+      said.unshift(`${b.name} PAYS UP: +${n} ${CURRENCY}`);
+    } else {
+      const c = CITIES[b.city], first = !o.seals.includes(b.city), n = first ? c.trial.pay : Math.round(c.trial.pay / 4);
+      o.glint += n;
+      if (first) {
+        o.seals.push(b.city); o.orb += 3; B.healAll(o);
+        said.unshift(`${c.trial.keeper}: Well fought. Take the ${c.trial.seal}. The road onward is open to you.`, `+${n} ${CURRENCY}, +3 JELLY ORBS. YOUR TEAM IS HEALED.`);
+      } else said.unshift(`${c.trial.keeper}: Again, and still standing. +${n} ${CURRENCY}`);
+    }
+  } else if (b.over === 'caught') {
+    const f = b.foes[b.f], m = B.make(f.sp, f.lvl), s = SPECIES[f.sp], had = B.toolsOf(o);
+    m.hp = Math.max(Math.round(B.maxHp(m) * 0.5), f.hp);
+    (o.party.length < 3 ? o.party : o.box).push(m);
+    said.push(`${s.name} WENT INTO THE JELLY ORB, AND IT LIKES YOU.${o.party.includes(m) ? '' : ' IT WAITS IN YOUR BAG (PRESS C).'}`);
+    if (s.tool && !had.has(s.tool)) said.push(`NEW TOOL, ${TOOLS[s.tool].name}: IT ${TOOLS[s.tool].does}, HERE AND ON EVERY WORLD.`);
+    for (const x of o.party) if (x !== m && x.hp > 0) said.push(...B.grow(x, f.lvl * 5));
+  } else if (b.over === 'lost') {
+    const town = M.TOWNS.find(t => t.id === o.last) ?? M.TOWNS[0];
+    B.healAll(o);
+    move(p, town.x, town.y + 60);
+    said.push(`EVERYTHING GOES DARK. SOMEBODY CARRIES YOU BACK TO ${town.name} AND PATCHES EVERYONE UP.`);
+  } else said.push('YOU SLIP AWAY.');
+  sync(state, ws);
+  if (said.length) tell(p, ...said);
+}
+
+// ---- what E does ----
+function inReach(ws, p) {
+  const near = (x, y, r) => Math.hypot(p.x - x, p.y - y) < r;
+  if (ws.fight) return ws.fight.state === 'stuck' && near(ws.fight.sx, ws.fight.sy, 110) ? { what: 'core', x: ws.fight.sx, y: ws.fight.sy } : null;
+  if (M.inRooms(p.y)) {
+    const r = M.roomOf(p.x, p.y), k = r && keeperOf(r);
+    return k && near(k.x, k.y + 40, 95) ? { what: 'keeper', room: r.id, x: k.x, y: k.y } : null;
+  }
+  if (near(M.ARENA_AT[0], M.ARENA_AT[1], 170) && !ws.slain) return { what: 'ring', x: M.ARENA_AT[0], y: M.ARENA_AT[1] };
+  const town = M.townAt(p.x, p.y);
+  if (town) for (const [i, w] of town.walkers.entries()) { const at = M.walkerAt(w, ws.clock); if (near(at.x, at.y, 60)) return { what: 'walker', town: town.id, i, x: at.x, y: at.y }; }
+  const g = M.GATES.find(g => !canOpen(ws, g) && near(g.x, g.y, 120));
+  if (g) return { what: 'gate', need: g.need, x: g.x, y: g.y };
+  const t = M.TRAINERS.find(t => near(t.x, t.y, 70));
+  return t ? { what: 'trainer', id: t.id, x: t.x, y: t.y } : null;
+}
+
+export const osseon3 = {
+  name: 'Osseon',
+  mapW: MW,
+  mapH: MH,
+  pad: M.PAD,
+  create: () => ({ os3: true, seals: [], tools: [], clock: 0, fight: null, maw: null, slain: false, ended: 0 }),
+
+  solid(ws, x, y, p) {
+    if (x < 30 || y < 30 || x > MW - 30 || y > MH - 30) return true;
+    if (ws.fight && p) { // the wall of bone round the arena
+      const was = Math.hypot(p.x - M.ARENA_AT[0], p.y - M.ARENA_AT[1]), will = Math.hypot(x - M.ARENA_AT[0], y - M.ARENA_AT[1]);
+      return will > ARENA - 40 && will > was && was <= ARENA;
+    }
+    return M.blocked(x, y, g => canOpen(ws, g), ws.tools.includes('glide'));
+  },
+
+  arrive(state, ws, p) {
+    mine(p);
+    sync(state, ws);
+    tell(p, 'OSSEON: soul sand, blue acid, and the five cities of the Lacunari. Under the last of them sleeps the Soulmaw, and your rocket will not lift until it is beaten.',
+      'An Ash Hound has adopted you. Start at GLOAMHOLD: find the tall trial hall and win its seal. M is the map, C your creatures.');
+  },
+
+  free: (ws, p) => !!p, // walk any of eight ways
+  speed(ws, p) {
+    const os = mine(p);
+    if (os.mode === 'ENCOUNTER' || os.mode === 'BATTLE' || os.shop) return 0;
+    if (M.inRooms(p.y) || ws.fight) return 1.2;
+    return M.terrain(p.x, p.y) === M.ACID ? 2.4 : 1.9;
+  },
+
+  walked(state, ws, p) {
+    const os = mine(p), o = B.roster(state);
+    const was = os.at ?? [p.x, p.y], step = Math.hypot(p.x - was[0], p.y - was[1]);
+    os.at = [p.x, p.y];
+    if (os.mode !== 'OVERWORLD' || p.hover?.on || ws.fight) return;
+    doors(state, ws, p);
+    if (M.inRooms(p.y)) return;
+    const town = M.townAt(p.x, p.y);
+    if (town && o.last !== town.id) o.last = town.id;
+    if (state.tick % 20 === 0) {
+      const on = !town && M.onRoute(p.x, p.y);
+      const name = town ? town.name : on && on.d < 160 ? on.r.name : '';
+      if (name && name !== os.place) { os.place = name; say(p, name); }
+    }
+    if (step < 0.5 || step > 60) return;
+    const t = M.TRAINERS.find(t => !o.beaten[t.id] && Math.hypot(p.x - t.x, p.y - t.y) < 105);
+    if (t) { say(p, `${t.name}: ${t.line.toUpperCase()}`); return encounter(p, 'trainer', t.team, { id: t.id, name: t.name, line: t.line }); }
+    const z = M.ZONES.find(z => Math.hypot(p.x - z.x, p.y - z.y) < z.rad);
+    if (!z || M.terrain(p.x, p.y) === M.OUT) return;
+    os.walk += step;
+    if (os.walk < 110) return;
+    os.walk = 0;
+    if (nextRandom(state) < 0.28) encounter(p, 'wild', [z.table[Math.floor(nextRandom(state) * z.table.length)]], {});
+  },
+
+  tick(state, ws, out) {
+    ws.clock++;
+    if (state.tick % 25 === 0) sync(state, ws);
+    for (const p of out) {
+      const os = mine(p), o = B.roster(state);
+      if (os.mode === 'ENCOUNTER' && ++os.t >= 55) {
+        os.b = B.begin(o, os.next.kind, os.next.team, os.next.info);
+        os.mode = 'BATTLE';
+        delete os.next;
+      } else if (os.mode === 'BATTLE') {
+        B.tick(state, o, os.b, p.keys);
+        if (os.b.over && os.b.wait <= 0) finish(state, ws, p);
+      }
+    }
+    Boss.tick(state, ws, out);
+  },
+
+  target: (state, ws, p) => (mine(p).mode === 'OVERWORLD' || ws.fight ? inReach(ws, p) : null),
+
+  command(state, ws, p, c) {
+    const os = mine(p), o = B.roster(state);
+    if (c.type === 'choose' && p.choice?.id === 'trial') {
+      const city = p.choice.city;
+      p.choice = null;
+      if (c.k === 0) encounter(p, 'trial', CITIES[city].trial.team, { city, name: CITIES[city].trial.keeper });
+      return true;
+    }
+    if (c.type !== 'os') return false;
+    const b = os.mode === 'BATTLE' ? os.b : null;
+    let no = null;
+    if (c.act === 'attack') { if (b) no = B.attack(o, b, c.k); else if (ws.fight) no = Boss.strike(state, ws, p, c.k); }
+    else if (c.act === 'dodge' && b) B.dodge(b, p.keys?.x ?? 0, p.keys?.y ?? 0);
+    else if (c.act === 'orb' && b) no = B.throwOrb(o, b);
+    else if (c.act === 'swap' && b) B.swap(o, b, c.n);
+    else if (c.act === 'flee' && b && !b.over) { if (b.kind === 'wild') { b.over = 'fled'; b.wait = 1; } else no = 'NO RUNNING FROM A CHALLENGE'; }
+    else if (c.act === 'salve') {
+      if (o.salve < 1) no = 'NO SOUL SALVE LEFT';
+      else { o.salve--; B.healAll(o); say(p, 'SOUL SALVE: EVERYONE IS WHOLE AGAIN'); }
+    } else if (c.act === 'buy' && os.shop) {
+      const it = ITEMS[c.item];
+      if (!it) return true;
+      if (o.glint < it.cost) no = `NOT ENOUGH ${CURRENCY}`;
+      else { o.glint -= it.cost; o[c.item] += it.gives; say(p, `+${it.gives} ${it.name}`); }
+    } else if (c.act === 'close') os.shop = false;
+    else if (c.act === 'regrow' && ws.fight) no = Boss.regrow(ws, p);
+    else if (c.act === 'field' && os.mode === 'OVERWORLD') { // a creature in the bag comes into the team, or one in the team goes first
+      if (c.box != null && o.box[c.box]) {
+        const m = o.box.splice(c.box, 1)[0];
+        if (o.party.length >= 3) o.box.push(o.party.pop());
+        o.party.unshift(m);
+      } else if (c.i > 0 && o.party[c.i]) o.party.unshift(o.party.splice(c.i, 1)[0]);
+    }
+    if (no) say(p, no);
+    return true;
+  },
+
+  use(state, ws, p) {
+    const os = mine(p), o = B.roster(state);
+    if (os.mode !== 'OVERWORLD' && !ws.fight) return;
+    const t = inReach(ws, p);
+    if (!t) return;
+    if (t.what === 'core') return Boss.takeCore(ws, p);
+    if (t.what === 'ring') {
+      if (o.seals.length < CITIES.length) return tell(p, 'A ring of old bones, half sunk in the sand. Something huge sleeps under it, and it will not wake for you yet.', `SEALS: ${o.seals.length} OF ${CITIES.length}.`);
+      return Boss.start(state, ws, p);
+    }
+    if (t.what === 'walker') return tell(p, `LACUNARI: ${M.TOWNS.find(x => x.id === t.town).walkers[t.i].say}`);
+    if (t.what === 'gate') return say(p, gateName(t.need));
+    if (t.what === 'trainer') {
+      const tr = M.TRAINERS.find(x => x.id === t.id);
+      return o.beaten[tr.id] ? say(p, `${tr.name}: GO ON. YOU EARNED THE ROAD.`) : encounter(p, 'trainer', tr.team, { id: tr.id, name: tr.name });
+    }
+    const r = M.ROOMS[t.room];
+    if (r.kind === 'outpost') {
+      if (r.heals) B.healAll(o);
+      if (r.shop) os.shop = true;
+      return tell(p, `${r.keeper}: ${r.line}`, 'YOUR TEAM IS HEALED.');
+    }
+    const c = CITIES[r.at.city];
+    if (r.kind === 'trial') {
+      ask(p, 'trial', `${c.greet}${o.seals.includes(r.at.city) ? ' (You hold the seal. A rematch pays a little.)' : ''}`, 'CHALLENGE', 'NOT YET');
+      p.choice.city = r.at.city;
+    } else if (r.kind === 'shop') os.shop = true;
+    else if (r.kind === 'rest') { B.healAll(o); tell(p, 'MENDER: Lie in the warm sand a moment... there. Every one of you is whole.'); }
+    else tell(p, `LACUNARI: ${c.folk[(r.id + os.walk | 0) % c.folk.length]}`);
+  },
+
+  objectives(ws) {
+    const rows = CITIES.map((c, i) => [`${c.name}: WIN THE ${c.trial.seal}`, ws.seals.includes(i)]);
+    const next = rows.findIndex(r => !r[1]);
+    return [...rows.slice(0, next < 0 ? rows.length : next + 1), ['BEAT THE SOULMAW AT THE RING OF BONES', ws.slain]];
+  },
+
+  music(ws, p) {
+    if (ws.fight || (p && (p.os?.mode === 'BATTLE' || p.os?.mode === 'ENCOUNTER'))) return 'osseon_boss';
+    if (!p || M.inRooms(p.y)) return 'osseon_gloamhold';
+    const town = M.townAt(p.x, p.y);
+    return town ? town.music : M.onRoute(p.x, p.y)?.r.music ?? 'osseon_soulsand';
+  },
+};

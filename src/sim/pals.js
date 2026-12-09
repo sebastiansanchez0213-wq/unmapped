@@ -99,8 +99,10 @@ function wild(state, kind) {
   return (p.wild[kind] ??= { ...place(state, kind, 0), n: 0, t: 0, s: 'idle', hop: 0 });
 }
 /** The creatures still wild on this planet: { kind, x, y, n, t, s }. */
+const OWN = ['Osseon']; // worlds with creatures of their own
+
 export function wildsOn(state) {
-  if (state.school || !state.landed) return [];
+  if (state.school || !state.landed || OWN.includes(state.landed)) return [];
   return KINDS.filter(k => PALS[k].home === state.landed && !has(state, k)).map(kind => {
     if (kind === 'smash') bellsOf(state);
     return Object.assign(wild(state, kind), { kind });
@@ -303,7 +305,7 @@ function befriend(state, player, kind) {
 
 /** The ways down on this planet. */
 export function doorsOn(state) {
-  if (state.school || !state.landed) return [];
+  if (state.school || !state.landed || OWN.includes(state.landed)) return [];
   return Object.entries(DEPTHS).filter(([, d]) => d.planet === state.landed).map(([id, d]) => ({ id, ...spot(state, d.planet, id, ...d.off) }));
 }
 
@@ -503,7 +505,7 @@ export function usePal(state, player) {
 
 /** The lines for the notepad: [text, done, extra, no hint to ask for]. */
 export function palRows(state) {
-  if (state.school) return [];
+  if (state.school || OWN.includes(state.landed)) return [];
   const got = state.pals?.got ?? [], here = Object.entries(DEPTHS).filter(([, d]) => d.planet === state.landed);
   const rows = [[`CREATURES ${got.length}/${KINDS.length}   DEPTHS ${state.pals?.found.length ?? 0}/${Object.keys(DEPTHS).length}`, false, true, true]];
   for (const k of KINDS) if (PALS[k].home === state.landed && !got.includes(k)) rows.push([`${PALS[k].name}: ${PALS[k].how}`, false, true, true]);

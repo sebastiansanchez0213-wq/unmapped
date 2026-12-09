@@ -153,6 +153,14 @@ export function skipTutorial(state) {
   state.progress.done.push('Primer');
 }
 
+/** A new game begins on Osseon: the ship is already down beside Gloamhold, with you standing outside it. */
+export function startOnOsseon(state) {
+  if (!state.progress.done.includes('Primer') || state.landed || state.worlds.Osseon) return;
+  land(state, 'Osseon');
+  const home = state.worlds.Osseon.home;
+  for (const p of Object.values(state.players)) Object.assign(p, { area: 'planet', x: home.x, y: home.y, keys: { x: 0, y: 0 } });
+}
+
 /** Is everything on this planet's notepad done? */
 export function mayLeave(state) {
   if (state.progress.done.includes(state.landed) || state.progress.waived?.includes(state.landed)) return true; // finished before (or given up by auto play)
