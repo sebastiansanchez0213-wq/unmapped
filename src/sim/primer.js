@@ -156,7 +156,7 @@ export function skipTutorial(state) {
 /** A new game begins on Osseon: the ship is already down beside Gloamhold, with you standing outside it. */
 export function startOnOsseon(state) {
   const old = state.worlds.Osseon;
-  if (old && old.os3 !== 2) { // a save from an older, smaller Osseon: the ship and whoever is out go to where it lands now
+  if (old && old.os3 !== 3) { // a save from an older, smaller Osseon: the ship and whoever is out go to where it lands now
     const pad = WORLDS.Osseon.pad;
     state.worlds.Osseon = { ...WORLDS.Osseon.create(state), slain: !!old.slain, home: { x: pad.x, y: pad.y + 24 } };
     if (state.landed === 'Osseon') for (const p of Object.values(state.players)) if (p.area === 'planet') Object.assign(p, { x: pad.x, y: pad.y + 40, os: null });
@@ -408,7 +408,7 @@ function walk(state, player) {
   let speed = SPEED;
   if (player.moving && shift && !player.winded && player.stamina > 0) {
     speed *= SPRINT_SPEED * (player.puppet ? (player.puppet.slip > 0 ? 1.6 : 1.25) : 1); // faster against the last boss, and fastest just after tearing free
-    player.stamina -= 1 / 360;
+    if (state.landed !== 'Osseon') player.stamina -= 1 / 360; // Osseon is far too big to get winded on
     if (player.stamina <= 0) { player.stamina = 0; player.winded = true; }
   } else {
     player.stamina = Math.min(1, player.stamina + 1 / 180);

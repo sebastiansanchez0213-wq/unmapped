@@ -71,5 +71,5 @@ export const ROUTE_W = 240;
 
 // The cities are big, so the places stand far apart: everything is spread out from the ring of bones (33500, 35000).
 const spread = (x, y) => [Math.round(33500 + (x - 33500) * 1.7), Math.round(35000 + (y - 35000) * 1.7)];
-for (const c of CITIES) { [c.x, c.y] = spread(c.x, c.y); c.r = 6000; }
+for (const c of CITIES) { [c.x, c.y] = spread(c.x, c.y); c.r = 4200; }
 for (const r of ROUTES) r.pts = r.pts.map(([x, y]) => spread(x, y));

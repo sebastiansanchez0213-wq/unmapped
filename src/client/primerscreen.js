@@ -366,15 +366,8 @@ export class PrimerScreen {
             const up = this.strings.legs(g, state, o, me, x, y, cx, cy); // carried on its tentacles
             drawGeared(ctx, g, state, o, x, y + 30 - 30 * size - (o.lift ?? 0) - up, 60 * size, clock, up ? 0 : walking,
               (px, py, face, frame) => {
-              const k = o.keys, S = 60 * size;
-              if (!o.moving || !k?.x || !k?.y) return drawCrewMember(ctx, o.outfit, px, py, S, face, false, frame);
-              const step = Math.trunc(clock / 8) % 4, by = py - (step % 2) * 2 * size, split = by + S * 0.2;
-              const part = (from, h, dx, look, f) => {
-                ctx.save(); ctx.beginPath(); ctx.rect(px - S, from, S * 2, h); ctx.clip();
-                drawCrewMember(ctx, o.outfit, px + dx, by, S, look, false, f); ctx.restore();
-              };
-              part(split, S, 0, k.x < 0 ? 'left' : 'right', step >> 1);
-              part(by - S, split - by + S, k.x * 3 * size, k.y < 0 ? 'up' : 'down', 0);
+              const k = o.keys, slant = o.moving && k?.x && k?.y;
+              return drawCrewMember(ctx, o.outfit, px, py, 60 * size, slant ? (k.x < 0 ? 'left' : 'right') : face, false, frame);
             });
           }
           if (o.area === 'planet') ART[state.landed]?.over?.(g, o, x, y, state.worlds[state.landed]);

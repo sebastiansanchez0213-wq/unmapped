@@ -125,7 +125,7 @@ export const osseon3 = {
   mapW: MW,
   mapH: MH,
   pad: M.PAD,
-  create: () => ({ os3: 2, seals: [], tools: [], clock: 0, fight: null, maw: null, slain: false, ended: 0 }),
+  create: () => ({ os3: 3, seals: [], tools: [], clock: 0, fight: null, maw: null, slain: false, ended: 0 }),
 
   solid(ws, x, y, p) {
     if (x < 30 || y < 30 || x > MW - 30 || y > MH - 30) return true;
@@ -150,7 +150,6 @@ export const osseon3 = {
     const os = mine(p);
     if (os.mode === 'ENCOUNTER' || os.mode === 'BATTLE' || os.shop) return 0;
     if (M.inRooms(p.y) || ws.fight) return 1.2;
-    if (M.townAt(p.x, p.y)) return 1.15;
     return M.terrain(p.x, p.y) === M.ACID ? 2.4 : 1.9;
   },
 

@@ -2,6 +2,7 @@
 
 import { CITIES, ROUTES, ROUTE_W } from './data.js';
 import { RING } from '../osseon.js';
+import { SQUARE, ACROSS, DOWN, STREETS, SQUARES, DOORS, HOUSES, HOODS } from './gloamhold.js';
 
 export const PAD = { x: 33900, y: 25300, down: 25300 };
 export const ARENA_AT = RING; // the Soulmaw's ring of bones, where it has always been
@@ -43,19 +44,27 @@ export function onRoute(x, y) {
 /** Is (x, y) within a building's walls or roof, give or take pad? */
 export const inHouse = (h, x, y, pad = 0) => Math.abs(x - h.x) < h.w / 2 + 8 + pad && y > h.y - h.h / 2 - 8 - pad && y < h.y + h.h / 2 + 4 + pad;
 
-// ---- cities: hundreds of buildings packed between crooked ring streets and bent spokes. Minutes to cross, no grid ----
-//        kind     w    h    how far out (of the radius)
-const KINDS = [['trial', 280, 230, 0.76], ['shop', 220, 190, 0.1], ['rest', 220, 190, 0.18], ['home', 200, 170, 0.36], ['shop', 220, 190, 0.55], ['rest', 220, 190, 0.6]];
+// ---- cities: laid out from a drawing (gloamhold.js): hand-placed streets, and house against house everywhere else ----
+const SIZES = { trial: [280, 230], shop: [220, 190], rest: [220, 190], home: [200, 170] };
 const CELLS = 400, cell = (i, j) => i * 100000 + j;
+const corner = c => [c.x - ACROSS * SQUARE / 2, c.y - DOWN * SQUARE / 2];
+let lines = null; // every straight piece of street, in paces
+function streetsOf(c) {
+  if (lines) return lines;
+  const [ox, oy] = corner(c), at = ([i, j]) => [ox + i * SQUARE, oy + j * SQUARE];
+  return (lines = STREETS.flatMap(s => s.slice(1).map((p, k) => [...at(s[k]), ...at(p)])));
+}
 /** How far (x, y) is from the nearest street of city c; nothing or less means on it. */
 export function streetDist(c, x, y) {
-  const dx = x - c.x, dy = y - c.y, p = Math.hypot(dx, dy), a = Math.atan2(dy, dx);
-  let d = Math.min(p - 240, onRoute(x, y).d - 104); // the square, and the high road that runs through
-  for (let k = 1; k <= 8; k++) d = Math.min(d, Math.abs(p - (k * 760 - 120 + 150 * Math.sin(a * 3 + c.seed * k) + 70 * Math.sin(a * 7 + k * 2))) - 46);
-  for (let k = 0; k < 11; k++) {
-    if (k % 3 && p < 1500) continue; // only a few spokes reach all the way in
-    const off = a - (k * 6.2832 / 11 + c.seed + 0.2 * Math.sin(p / 480 + k * 2.3));
-    d = Math.min(d, Math.abs(Math.atan2(Math.sin(off), Math.cos(off))) * p - 42);
+  let d = 999;
+  for (const s of streetsOf(c)) {
+    if (Math.min(s[0], s[2]) - x > d + 74 || x - Math.max(s[0], s[2]) > d + 74 || Math.min(s[1], s[3]) - y > d + 74 || y - Math.max(s[1], s[3]) > d + 74) continue;
+    d = Math.min(d, segDist(x, y, s) - 74);
+  }
+  const [ox, oy] = corner(c);
+  for (const [l, t, r, b] of SQUARES) {
+    const dx = Math.max(ox + l * SQUARE - x, x - ox - r * SQUARE), dy = Math.max(oy + t * SQUARE - y, y - oy - b * SQUARE);
+    d = Math.min(d, dx > 0 && dy > 0 ? Math.hypot(dx, dy) : Math.max(dx, dy));
   }
   return d;
 }
@@ -66,52 +75,51 @@ export function housesIn(t, x0, y0, x1, y1) {
   return [...found];
 }
 const hits = (t, x, y, pad = 0) => (t.grid.get(cell(Math.floor(x / CELLS), Math.floor(y / CELLS))) ?? []).some(h => inHouse(h, x, y, pad));
+/** The city's outline: a sheet with its corners rounded off. */
+const within = (c, x, y, k = 1) => ((x - c.x) / (ACROSS * SQUARE / 2 * k)) ** 6 + ((y - c.y) / (DOWN * SQUARE / 2 * k)) ** 6 < 1;
 export const TOWNS = CITIES.map((c, ci) => {
-  const t = { ...c, houses: [], doors: [], grid: new Map() };
-  const free = (x, y, w, h) => {
-    if (Math.hypot(x - c.x, y - c.y) > c.r - 110 || Math.hypot(x - PAD.x, y - PAD.y) < 460) return false;
-    if (housesIn(t, x - w / 2 - 300, y - h / 2 - 300, x + w / 2 + 300, y + h / 2 + 300).some(o => Math.abs(o.x - x) < (o.w + w) / 2 + 8 && Math.abs(o.y - y) < (o.h + h) / 2 + 4)) return false;
-    if (t.doors.some(d => Math.abs(d.x - x) < (w + 90) / 2 && y - h / 2 < d.y + d.h / 2 + 90 && y + h / 2 > d.y)) return false; // doorsteps stay clear
-    for (const i of [-0.5, 0, 0.5]) for (const j of [-0.5, 0, 0.5]) if (streetDist(c, x + i * w, y + j * h) < 4) return false;
-    return true;
-  };
+  const t = { ...c, houses: [], doors: [], grid: new Map(), walkers: [], lamps: [] };
+  const [ox, oy] = corner(c);
   const put = b => {
     t.houses.push(b);
     for (let i = Math.floor((b.x - b.w / 2 - 40) / CELLS); i <= Math.floor((b.x + b.w / 2 + 40) / CELLS); i++)
       for (let j = Math.floor((b.y - b.h / 2 - 40) / CELLS); j <= Math.floor((b.y + b.h / 2 + 40) / CELLS); j++) (t.grid.get(cell(i, j)) ?? t.grid.set(cell(i, j), []).get(cell(i, j))).push(b);
   };
-  KINDS.forEach(([kind, w, h, out], i) => { // the ones you can go into, their doors on a street, spread right across town
-    for (let n = 0; n < 4000; n++) {
-      const a = c.seed + i * 2.4 + n * 0.17, far = c.r * out + (n % 90) * 7 - 300 * (out > 0.3), x = Math.round(c.x + Math.cos(a) * far), y = Math.round(c.y + Math.sin(a) * far);
-      if (!free(x, y, w, h) || (n < 3000 && streetDist(c, x, y + h / 2 + 50) > 20)) continue;
-      const b = { x, y, w, h, kind, city: ci, art: i };
-      put(b); t.doors.push(b);
-      break;
-    }
+  DOORS.forEach(([kind, i, j], n) => {
+    const [w, h] = SIZES[kind], b = { x: Math.round(ox + i * SQUARE), y: Math.round(oy + j * SQUARE), w, h, kind, city: ci, art: n, face: 0 };
+    put(b); t.doors.push(b);
   });
-  // a neighbourhood is a stretch between two spokes and two rings; its houses are built alike
-  const build = (x, y, w, h) => {
-    const hood = Math.floor((Math.atan2(y - c.y, x - c.x) + c.seed) / 0.5712) * 7 + Math.floor((Math.hypot(x - c.x, y - c.y) + 120) / 760);
-    put({ x, y, w, h, kind: 'deco', city: ci, art: Math.floor(rnd(hood, 8) * 9) * 4 + (rnd(x, y) < 0.75 ? 0 : 1 + Math.floor(rnd(y, x) * 3)) });
+  const free = (x, y, w, h) => {
+    if (!within(c, x, y, 0.98) || Math.hypot(x - PAD.x, y - PAD.y) < 300) return false;
+    for (const i of [-0.5, 0, 0.5]) for (const j of [-0.5, 0, 0.5]) if (streetDist(c, x + i * w, y + j * h) < 2) return false;
+    if (housesIn(t, x - w / 2 - 20, y - h / 2 - 20, x + w / 2 + 20, y + h / 2 + 20).some(o => Math.abs(o.x - x) < (o.w + w) / 2 + 2 && Math.abs(o.y - y) < (o.h + h) / 2 + 2)) return false;
+    return !t.doors.some(d => Math.abs(d.x - x) < (w + d.w) / 2 && y - h / 2 < d.y + d.h / 2 + 110 && y + h / 2 > d.y); // doorsteps stay clear
   };
-  // terraces first: house against house along bending rows, broken only where a street cuts through
-  for (let row = 0; row * 174 < c.r * 2; row++) for (let at = Math.round(c.x - c.r + rnd(row, c.seed) * 100); at < c.x + c.r;) {
-    const w = 108 + Math.round(rnd(at, row) * 3) * 24, h = 132 + Math.round(rnd(row, at, 3) * 2) * 12, x = at + w / 2;
-    const y = Math.round(c.y - c.r + row * 174 + Math.sin(x / 530) * 70 + rnd(row, at) * 10);
-    if (free(x, y, w, h)) { build(x, y, w, h); at += w + 10; } else at += 18;
+  const build = (x, y, kind, colour) => put({ x, y, w: kind.w, h: kind.h, kind: 'deco', city: ci, art: (kind.art + colour) % 36, face: kind.face });
+  // row by row, each neighbourhood sets its houses down in its own order, shoulder to shoulder
+  for (const [, left, top, right, bottom, colour, order] of HOODS) {
+    for (let row = 0, y = oy + top * SQUARE + 74; y < oy + bottom * SQUARE; row++, y += 148) {
+      for (let x = ox + left * SQUARE, n = row * 5; x < ox + right * SQUARE;) {
+        const kind = [HOUSES[order[n % order.length]], HOUSES.D].find(k => x + k.w <= ox + right * SQUARE + 40 && free(x + k.w / 2, y, k.w, k.h));
+        if (kind) { build(x + kind.w / 2, y, kind, colour); x += kind.w + 4; n++; } else x += 14;
+      }
+    }
   }
-  // then little ones into whatever gaps are left
-  for (let n = 0; n < 60000; n++) {
-    const a = rnd(c.seed, n) * 6.283, far = Math.sqrt(rnd(n, c.seed + 1)) * c.r, w = 84 + (n % 2) * 24, h = 96 + (n % 3) * 12;
-    const x = Math.round(c.x + Math.cos(a) * far), y = Math.round(c.y + Math.sin(a) * far);
-    if (free(x, y, w, h)) build(x, y, w, h);
+  // and sheds and lean-tos in every corner that is left
+  for (const [w, h] of [[96, 108], [72, 84]]) for (let y = oy; y < oy + DOWN * SQUARE; y += 24) for (let x = ox; x < ox + ACROSS * SQUARE; x += 24) {
+    if (!hits(t, x, y) && free(x, y, w, h)) build(x, y, { w, h, art: 3, face: (x + y) % 96 ? 0 : 1 }, Math.floor((x - ox) / 1600) * 4);
   }
-  t.walkers = [];
-  for (let n = 0; n < 6000 && t.walkers.length < 160; n++) {
-    const x = c.x + (rnd(n, c.seed, 5) - 0.5) * c.r * 1.7, y = c.y + (rnd(c.seed, n, 6) - 0.5) * c.r * 1.7, long = 120 + rnd(n, 7) * 220, across = n % 2;
-    const road = [x, y, x + (across ? long : 0), y + (across ? 0 : long)];
-    if (Math.hypot(x - c.x, y - c.y) < c.r - 400 && [0, 0.25, 0.5, 0.75, 1].every(k => streetDist(c, x + (road[2] - x) * k, y + (road[3] - y) * k) < 8 && !hits(t, x + (road[2] - x) * k, y + (road[3] - y) * k, 28))) t.walkers.push({ road, t: n * 977, say: c.folk[t.walkers.length % c.folk.length] });
-  }
+  // lamps down the sides of the streets, and Lacunari walking up and down them
+  streetsOf(c).forEach((s, k) => {
+    const [ax, ay, bx, by] = s, len = Math.hypot(bx - ax, by - ay), ux = (bx - ax) / len, uy = (by - ay) / len;
+    for (let d = 150, side = k % 2 ? 1 : -1; d < len; d += 430, side = -side) {
+      const x = Math.round(ax + ux * d - uy * 62 * side), y = Math.round(ay + uy * d + ux * 62 * side);
+      if (!hits(t, x, y, 8) && Math.hypot(x - PAD.x, y - PAD.y) > 200) t.lamps.push([x, y]);
+    }
+    if (len < 300) return;
+    const road = [ax + ux * 60 - uy * 24, ay + uy * 60 + ux * 24, bx - ux * 60 - uy * 24, by - uy * 60 + ux * 24];
+    if ([0, 0.25, 0.5, 0.75, 1].every(q => !hits(t, road[0] + (road[2] - road[0]) * q, road[1] + (road[3] - road[1]) * q, 24))) t.walkers.push({ road, t: k * 977, say: c.folk[t.walkers.length % c.folk.length] });
+  });
   return t;
 });
 export function walkerAt(w, clock) {
@@ -119,8 +127,8 @@ export function walkerAt(w, clock) {
   return { x: ax + (bx - ax) * k, y: ay + (by - ay) * k, dx: (bx - ax) * (phase < len ? 1 : -1), dy: (by - ay) * (phase < len ? 1 : -1) };
 }
 
-const wob = (c, x, y) => { const a = Math.atan2(y - c.y, x - c.x); return c.r * (1 + 0.09 * Math.sin(a * 3 + c.seed) + 0.06 * Math.sin(a * 7 + c.seed * 2)); };
-export const townAt = (x, y) => TOWNS.find(c => Math.abs(x - c.x) < c.r * 1.3 && Math.abs(y - c.y) < c.r * 1.3 && Math.hypot(x - c.x, y - c.y) < wob(c, x, y)) ?? null;
+export const townAt = (x, y) => TOWNS.find(c => Math.abs(x - c.x) < ACROSS * SQUARE / 2 && Math.abs(y - c.y) < DOWN * SQUARE / 2 && within(c, x, y)) ?? null;
+
 export function segDist(x, y, [ax, ay, bx, by]) {
   const dx = bx - ax, dy = by - ay, k = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
   return Math.hypot(x - ax - dx * k, y - ay - dy * k);
