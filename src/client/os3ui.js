@@ -5,6 +5,7 @@ import * as M from '../sim/os3/map.js';
 import { SPECIES, MOVES, ITEMS, TOOLS, CITIES, ROUTES, CURRENCY } from '../sim/os3/data.js';
 import { roster, actor, maxHp, toolsOf, YOU_HP, AW, AH, DODGE_CD } from '../sim/os3/battle.js';
 import { VIEW_W as W, VIEW_H as H } from '../sim/space.js';
+import { ben, teamBen } from './os3ben.js';
 import { alien } from './os3sprites.js';
 import { seen } from './os3art.js';
 import { amount, SEA, BLUE, MW, MH } from '../sim/osseon.js';
@@ -247,24 +248,15 @@ function battle(g, state, os, clock) {
   g.label(b.kind === 'wild' ? 'A WILD ALIEN!' : b.name, W / 2, 20, 1, '#ffe8a0');
   if (b.kind !== 'wild') b.foes.forEach((f, i) => box(g, f.hp > 0 ? [120, 240, 255] : [70, 60, 90], W / 2 - b.foes.length * 9 + i * 18, 36, 12, 12));
   if (b.kind === 'wild' && e.hp / maxHp(e) <= 0.6 && !b.orb && !b.over) g.label('Q: THROW A JELLY ORB', W / 2, 40, 1, '#fff');
-  // your team
-  [['YOU', o.hp / YOU_HP(o)], ...o.party.map(m => [SPECIES[m.sp].name, m.hp / maxHp(m)])].forEach(([name, k], i) => {
-    const x = 20 + i * 140;
-    panel(g, x, H - 124, 126, 28);
-    if (b.me === i) box(g, [255, 232, 160], x, H - 124, 126, 3);
-    left(g, `${i + 1} ${name.slice(0, 16)}`, x + 6, H - 118, 1, k > 0 ? '#fff' : '#8c7260');
-    bar(g, x + 6, H - 106, 112, k, life(k));
+  // your team, and under it your three moves: "ben"
+  [['YOU', o.hp / YOU_HP(o), null], ...o.party.map(m => [SPECIES[m.sp].name, m.hp / maxHp(m), SPECIES[m.sp]])].forEach(([name, k, sp], i) => {
+    teamBen(g, 20 + i * 80, H - 228, i + 1, name, k, b.me === i, (fx, fy) => {
+      if (sp) return alien(g.ctx, sp.art, sp.col, fx, fy - 4, 2);
+      box(g, [232, 238, 248], fx - 12, fy - 32, 24, 22); box(g, [40, 190, 220], fx - 6, fy - 27, 16, 10); box(g, [200, 208, 224], fx - 10, fy - 10, 20, 8); // your helmet
+    });
   });
-  const slot = (i, key, name, col, wait) => { // wait: how much of the reload is still to go, 1 to 0
-    const x = 20 + i * 226, y = H - 74;
-    panel(g, x, y, 212, 44);
-    box(g, [...col, wait ? 70 : 110], x, y, 212 * (1 - wait), 44);
-    box(g, col, x, y, 7, 44);
-    left(g, key, x + 16, y + 8, 1, '#ffe8a0');
-    left(g, name, x + 16, y + 24, 2, wait ? '#a08a74' : '#fff');
-  };
-  me.moves.slice(0, 2).forEach((id, i) => { const m = MOVES[id]; slot(i, i ? 'E: MEDIUM' : 'CLICK: MINI', m.name, m.col ?? [120, 200, 255], (b.cd[`${b.me}${id}`] ?? 0) / m.cd); });
-  slot(2, 'SPACE: DASH', 'DASH', [255, 200, 110], b.dcd / DODGE_CD);
+  me.moves.slice(0, 2).forEach((id, i) => { const m = MOVES[id]; ben(g, 20 + i * 124, H - 132, id, m.col ?? [120, 200, 255], (b.cd[`${b.me}${id}`] ?? 0) / m.cd, i ? 'E' : 'CLICK', m.name, clock); });
+  ben(g, 268, H - 132, 'dash', [255, 200, 110], b.dcd / DODGE_CD, 'SPACE', 'DASH', clock);
   left(g, `Q ORB (${o.orb})   H SALVE (${o.salve})   1-4 SWAP${b.kind === 'wild' ? '   X FLEE' : ''}`, 20, H - 16, 1, '#ffe8a0');
   const big = b.over === 'won' ? 'YOU WIN!' : b.over === 'lost' ? 'ALL DOWN...' : b.over === 'caught' ? `CAUGHT ${s.name}!` : b.wait > 0 ? b.msg || 'READY...' : '';
   if (big) { box(g, [8, 6, 18, 190], 0, cy - 34, W, 52); g.label(big, cx, cy - 18, 3, '#ffe8a0'); }
