@@ -1,3 +1,4 @@
+import { DRIFTERS, drifter } from './os3drift.js';
 // Alien pixel art for Osseon 3.0. Left halves only (mirrored), 8 wide: o outline, a body, b shade, c light,
 // g glow, w eye, k pupil. Evolved forms wear the same shape larger, with a crest.
 
@@ -18,10 +19,24 @@ const ART = {
   mender: ['.....ooo', '....occc', '...occcc', '...ocgcg', '...occcc', '....occc', '.....ooa', '...ooaaa', '..oaaaga', '.ocoaggg', '.oooaaga', '...oaaaa', '..oaaaaa', '..oabbbb', '.oabbbbb', '.ooooooo'],
 };
 const cache = new Map();
+const floaters = new Map();
 const shade = (c, k) => `rgb(${c.map(v => Math.max(0, Math.min(255, Math.round(k < 0 ? v * (1 + k) : v + (255 - v) * k)))).join()})`;
 
 /** One alien, standing with its feet at (x, y). px is the size of its dots. */
 export function alien(ctx, kind, col, x, y, px = 3, { flip = false, flash = false, big = false, alpha = 1 } = {}) {
+  if (DRIFTERS[kind]) {
+    const id = `${kind} ${flash}`, dots = Math.max(1, Math.round(px * 0.6));
+    let image = floaters.get(id);
+    if (!image) floaters.set(id, image = drifter(kind, flash));
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    ctx.globalAlpha = alpha;
+    ctx.translate(Math.round(x), Math.round(y - 31 * dots));
+    if (flip) ctx.scale(-1, 1);
+    ctx.drawImage(image, -17 * dots, 0, 34 * dots, 34 * dots);
+    ctx.restore();
+    return;
+  }
   const key = `${kind} ${col} ${px} ${flash} ${big}`;
   let image = cache.get(key);
   if (!image) {
@@ -44,11 +59,11 @@ export function alien(ctx, kind, col, x, y, px = 3, { flip = false, flash = fals
   ctx.restore();
 }
 
-// ---- the Lacunari: tall hooded folk with a dark where the face should be, three eyes in it, feelers under the chin
-// and fingers down to the knee. Every one wears a brown robe, no two quite the same shade. ----
-const FRONT = ['......oo', '....ooaa', '...oacca', '..oaccoo', '..oacokk', '..oaokgk', '.oaaokkk', '.oaaokkg', '.oaaaosk', '..oaaaos', '..obaaas', '.obobaas', '.osobatt', '.osobaaa', '.ssobaab', '.obaaaab', '.obbaaab'];
-const BACK = ['......oo', '....ooaa', '...oaaaa', '..oaaaab', '..oaaaab', '..oaaaab', '.oaaaaab', '.oaaaaab', '.oaaaaab', '..oaaaab', '..obaaab', '.obobaab', '.osobatt', '.osobaab', '.ssobaab', '.obaaaab', '.obbaaab'];
-const SIDE = ['......oooo', '....ooaaaao', '...oaccaaaao', '..ocoooaaaaao', '..ookkkoaaaaao', '..okgkgkoaaaaao', '..okkkkkoaaaaao', '...oskkoaaaao', '...ososaaaabo', '....soaaaaabo', '....oaaaaaabo', '...oaaobaaaabo', '...osoobaaaabo', '...ossttttttbo', '...osaaaaaaabo', '..oaaaaaaaaabbo', '..obbaaaaaabbbo'];
+// ---- the Lacunari: a hooded cloak that reaches the ground, and two yellow eyes in the dark of it.
+// Every cloak is brown, no two quite the same shade. ----
+const FRONT = ['......oo', '....ooaa', '...oacca', '..oaccoo', '..oacokk', '..oaokkk', '..oaokgk', '..oaokgk', '..oaaokk', '..oaaaoo', '..oaabaa', '.oaaabaa', '.oaabaaa', '.oaabaab', '.oaabaab', 'oaaabaab', 'oaabaaab', 'oaabaaab'];
+const BACK = ['......oo', '....ooaa', '...oaaaa', '..oaaaab', '..oaaaab', '..oaaaab', '..oaaaab', '..oaaaab', '..oaaaab', '..oaaaab', '..oaabab', '.oaaabab', '.oaabaab', '.oaabaab', '.oaabaab', 'oaaabaab', 'oaabaaab', 'oaabaaab'];
+const SIDE = ['......oooo', '....ooaaaao', '...oaccaaaao', '..ocoooaaaaao', '..ookkkoaaaaao', '..okkkkkoaaaaao', '..okgkgkoaaaaao', '..okgkgkoaaaaao', '...okkkoaaaaao', '....oooaaaaabo', '....oaaaaabaabo', '...oaaaaaabaabo', '...oaaaaabaaabo', '...oaaaaabaaabo', '..oaaaaaabaaabo', '..oaaaaabaaaaabo', '.oaaaaaabaaaaabo', '.oaaaaabaaaaabbo'];
 export const ROBES = [[122, 82, 52], [94, 60, 40], [150, 108, 68], [74, 50, 38], [134, 98, 72], [112, 70, 36], [164, 128, 90], [98, 76, 60]];
 const robed = new Map();
 
@@ -59,18 +74,15 @@ export function lacunari(ctx, x, y, { tone = 0, way = 0, step = -1, px = 3 } = {
   if (!image) {
     image = Object.assign(document.createElement('canvas'), { width: 16 * px, height: 19 * px });
     const c = image.getContext('2d');
-    const ink = { o: '#120a0a', a: shade(robe, 0), b: shade(robe, -0.32), c: shade(robe, 0.32), t: '#d8b878', s: '#b9c4a6', k: '#170d10', g: '#ffd060' };
-    const dot = (ch, i, j, w = 1) => { if (ink[ch]) { c.fillStyle = ink[ch]; c.fillRect(i * px, j * px, w * px, px); } };
+    const ink = { o: '#120a0a', a: shade(robe, 0), b: shade(robe, -0.32), c: shade(robe, 0.32), k: '#120a0c', g: '#ffd848' };
+    const dot = (ch, i, j) => { if (ink[ch]) { c.fillStyle = ink[ch]; c.fillRect(i * px, j * px, px, px); } };
     const rows = way === 0 ? FRONT : way === 1 ? BACK : SIDE;
     rows.forEach((row, j) => {
       if (way < 2) for (let i = 0; i < 8; i++) { dot(row[i], i, j); dot(row[i], 15 - i, j); }
       else for (let i = 0; i < row.length; i++) dot(row[i], way === 2 ? i : 15 - i, j);
     });
-    // two splayed feet under the hem, one lifting at a time
-    for (const [n, at] of (way < 2 ? [3, 10] : [4, 9]).entries()) {
-      const up = step === n ? 1 : 0;
-      dot('o', at, 17 - up, 3); dot('s', at, 18 - up, 3); dot('o', at + 1, 18 - up);
-    }
+    // the hem, swinging as it goes
+    for (let i = 0; i < 16; i++) if (rows.at(-1)[way < 2 ? Math.min(i, 15 - i) : way === 2 ? i : 15 - i] && (i + Math.max(0, step) * 2) % 4 < 2) dot('b', i, 18);
     robed.set(key, image);
   }
   ctx.drawImage(image, Math.round(x - image.width / 2), Math.round(y - image.height));

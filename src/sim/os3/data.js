@@ -27,6 +27,10 @@ export const MOVES = {
 // tool: what it does for you out in the world, on every planet. learn: [level, move]. evo: [level, species].
 const a = (name, hp, speed, moves, o) => ({ name, hp, speed, moves, ...o });
 export const SPECIES = {
+  drift: a('DRIFT', 60, 4, ['bolt', 'rush'], { art: 'drift', col: [196, 132, 88], catch: 1 }),
+  wick: a('WICK', 52, 3, ['spit', 'glow'], { art: 'wick', col: [255, 214, 110], tool: 'light', catch: 1.1 }),
+  parasol: a('PARASOL', 70, 3.2, ['spit', 'mend'], { art: 'parasol', col: [214, 100, 90], tool: 'glide', catch: 0.95 }),
+  duskhorn: a('DUSKHORN', 90, 3.4, ['bite', 'slam'], { art: 'duskhorn', col: [255, 150, 185], tool: 'burrow', catch: 0.85 }),
   ashhound: a('VREXXIL', 60, 4.2, ['bite', 'rush'], { art: 'hound', col: [168, 160, 176], evo: [8, 'gravehound'], catch: 1 }),
   gravehound: a('VREXXARCH', 100, 4.6, ['bite', 'rush', 'quake'], { art: 'hound', col: [120, 108, 150], big: true }),
   lampgrub: a('OOMLUX', 48, 2.6, ['spit', 'glow'], { art: 'grub', col: [255, 224, 130], tool: 'light', evo: [7, 'lanternwyrm'], catch: 1.1 }),
@@ -54,7 +58,7 @@ export const TOOLS = {
 export const CITIES = [
   { id: 'gloamhold', name: 'GLOAMHOLD', x: 34600, y: 28200, r: 900, music: 'osseon_gloamhold', tint: [92, 80, 120], seed: 3,
     greet: 'WARDEN OHM: Catch yourself a friend out on Route 1 first. The road to the ring of bones is shut to the unproven.',
-    trial: { name: 'THE BELL TRIAL', keeper: 'WARDEN OHM', seal: 'BELL SEAL', team: [['vitrick', 3], ['ashhound', 4]], pay: 40 },
+    trial: { name: 'THE BELL TRIAL', keeper: 'WARDEN OHM', seal: 'BELL SEAL', team: [['wick', 3], ['drift', 4]], pay: 40 },
     folk: ['South of town the tufts are full of aliens. Wear one down, then throw a Jelly Orb. A healthy one just spits it out.', 'The Bell Trial is on the far side of the city. Follow the ring streets.', 'We Lacunari measure wealth in GLINT. Trainers carry it.', 'Past the gatehouse, down Route 1, the Soulmaw sleeps.', 'Aliens grow. Fight with one enough and it changes shape.', 'Press C to see everyone who walks with you.'] },
 ];
 
@@ -62,8 +66,8 @@ export const CITIES = [
 // gates [t, need] (need: 'seal:i', or a tool), one outpost on the way, and optionally sea [from, to] or dark [from, to].
 export const ROUTES = [
   { id: 'r1', name: 'ROUTE 1: THE VERTEBRAL ROAD', from: 'gloamhold', to: 'ring', pts: [[35100, 30500], [34000, 31600], [34700, 33100], [33700, 34100]], music: 'osseon_plains',
-    wild: [[0.08, [['ashhound', 2]]], [0.24, [['lampgrub', 3], ['ashhound', 3]]], [0.5, [['vitrick', 4], ['lampgrub', 4], ['clattercrab', 4]]], [0.84, [['wisp', 5], ['stilt', 5], ['raylet', 5]]]],
-    trainers: [[0.4, 'DUNE PICKER IPP', [['vitrick', 3]], 'My little one has been so bored.'], [0.75, 'LAST WATCHER OHN', [['ashhound', 5], ['clattercrab', 5]], 'Turn back. No? Then be strong enough.']],
+    wild: [[0.08, [['drift', 2]]], [0.24, [['wick', 3], ['drift', 3]]], [0.5, [['parasol', 4], ['wick', 4], ['drift', 4]]], [0.84, [['duskhorn', 5], ['parasol', 5]]]],
+    trainers: [[0.4, 'DUNE PICKER IPP', [['wick', 3]], 'My little one has been so bored.'], [0.75, 'LAST WATCHER OHN', [['drift', 5], ['duskhorn', 5]], 'Turn back. No? Then be strong enough.']],
     gates: [[0.16, 'seal:0']], outpost: { t: 0.62, name: 'THE KNUCKLE GATEHOUSE', keeper: 'TOLL SPEAKER NIM', line: 'Rest your aliens. The maw is just down the road.', heals: true, shop: true } },
 ];
 

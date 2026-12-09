@@ -9,7 +9,12 @@ export const AW = 380, AH = 200, DODGE = 14, DODGE_CD = 60;
 // ---- the roster (shared by every planet) ----
 export const maxHp = m => Math.round(SPECIES[m.sp].hp * (1 + (m.lvl - 1) * 0.09));
 export const make = (sp, lvl) => { const m = { sp, lvl, xp: 0, hp: 0 }; m.hp = maxHp(m); return m; };
-export const roster = state => (state.os ??= { glint: 60, orb: 8, acid: 20, salve: 2, party: [], box: [], seals: [], beaten: {}, hp: 100, last: 'gloamhold', seen: {} });
+const NOW = { ashhound: 'drift', gravehound: 'drift', lampgrub: 'wick', lanternwyrm: 'wick', raylet: 'parasol', driftray: 'parasol', knuckle: 'duskhorn', marrowmole: 'duskhorn', vitrick: 'wick', vitriarch: 'wick', wisp: 'parasol', seraphlux: 'parasol', clattercrab: 'duskhorn', tidesquib: 'parasol', stilt: 'drift', orbmaw: 'duskhorn' };
+function renewed(o) {
+  for (const list of [o.party, o.box]) list.forEach((m, i) => { if (NOW[m.sp]) list[i] = make(NOW[m.sp], m.lvl); });
+  return o;
+}
+export const roster = state => renewed(state.os ??= { glint: 60, orb: 8, acid: 20, salve: 2, party: [], box: [], seals: [], beaten: {}, hp: 100, last: 'gloamhold', seen: {} });
 export const YOU_HP = o => 100 + o.seals.length * 20;
 export const healAll = o => { o.hp = YOU_HP(o); for (const m of [...o.party, ...o.box]) m.hp = maxHp(m); };
 export const toolsOf = o => new Set([...o.party, ...o.box].map(m => SPECIES[m.sp].tool).filter(Boolean));
