@@ -4,10 +4,10 @@
 import { SPECIES, MOVES } from './data.js';
 import { nextRandom } from '../rng.js';
 
-export const AW = 380, AH = 200, DODGE = 16, DODGE_CD = 70;
+export const AW = 520, AH = 200, DODGE = 16, DODGE_CD = 70;
 
 // ---- the roster (shared by every planet) ----
-export const maxHp = m => Math.round(SPECIES[m.sp].hp * (1 + (m.lvl - 1) * 0.09));
+export const maxHp = m => Math.round(SPECIES[m.sp].hp * (1 + (m.lvl - 1) * 0.09) * (m.tough ?? 1));
 export const make = (sp, lvl) => { const m = { sp, lvl, xp: 0, hp: 0 }; m.hp = maxHp(m); return m; };
 const NOW = { ashhound: 'drift', gravehound: 'drift', lampgrub: 'wick', lanternwyrm: 'wick', raylet: 'parasol', driftray: 'parasol', knuckle: 'duskhorn', marrowmole: 'duskhorn', vitrick: 'wick', vitriarch: 'wick', wisp: 'parasol', seraphlux: 'parasol', clattercrab: 'duskhorn', tidesquib: 'parasol', stilt: 'drift', orbmaw: 'duskhorn' };
 function renewed(o) {
@@ -40,14 +40,18 @@ export function grow(m, xp) {
 }
 
 // ---- starting one ----
-const foe = ([sp, lvl]) => ({ ...make(sp, lvl), x: 220, y: 0, cd: 70, tele: null, hurt: 0, stun: 0 });
+const foe = ([sp, lvl]) => { // the other side is tougher than one of your own
+  const m = { ...make(sp, lvl), tough: 2.5, x: 300, y: 0, cd: 30, tele: null, hurt: 0, stun: 0 };
+  m.hp = maxHp(m);
+  return m;
+};
 
 /** kind: 'wild' (can be caught), 'trainer', 'trial'. */
 export function begin(o, kind, team, info = {}) {
   o.seen ??= {};
   for (const [sp] of team) o.seen[sp] = 1;
   const lead = o.party.findIndex(m => m.hp > 0);
-  return { kind, ...info, foes: team.map(foe), f: 0, me: lead + 1, x: -220, y: 0, fx: 1, fy: 0, cd: {}, dodge: 0, dcd: 0, hurt: 0, shots: [], pops: [], orb: null, t: 0, over: null, wait: 50, msg: '' };
+  return { kind, ...info, foes: team.map(foe), f: 0, me: lead + 1, x: -300, y: 0, fx: 1, fy: 0, cd: {}, dodge: 0, dcd: 0, hurt: 0, shots: [], pops: [], orb: null, t: 0, over: null, wait: 50, msg: '' };
 }
 
 /** Who is on the field for you: 0 is you yourself, 1.. are your aliens. */
@@ -71,6 +75,14 @@ function hitFoe(b, e, n, stun) {
   b.shake = Math.min(14, 4 + n / 3);
 }
 
+/** Sends off a move's shot, or shots, from (x, y) towards (ux, uy). */
+function fire(b, x, y, ux, uy, m, speed, more) {
+  for (const turn of m.fan ?? [0]) {
+    const a = Math.atan2(uy, ux) + turn, vx = Math.cos(a) * speed, vy = Math.sin(a) * speed;
+    b.shots.push({ x, y, vx, vy, col: m.col, home: m.home, ...(m.back ? { ax: Math.cos(a) * m.back, ay: Math.sin(a) * m.back } : {}), ...more });
+  }
+}
+
 /** Your attack k (0 the quick one, 1 and 2 the others). Returns why not, or null. */
 export function attack(o, b, k) {
   if (b.over || b.wait > 0) return null;
@@ -82,8 +94,12 @@ export function attack(o, b, k) {
   const dx = e.x - b.x, dy = e.y - b.y, d = Math.hypot(dx, dy) || 1;
   b.fx = dx / d; b.fy = dy / d; // you face what you fight
   if (m.kind === 'melee') { spark(b, 'slash', b.x + b.fx * 44, b.y + b.fy * 44 - 10, m.col, { a: Math.atan2(b.fy, b.fx) }); if (d < m.range + 28) hitFoe(b, e, dmg); }
-  else if (m.kind === 'shot') spark(b, 'cast', b.x + b.fx * 24, b.y - 14, m.col), b.shots.push({ x: b.x, y: b.y - 14, vx: b.fx * m.speed, vy: b.fy * m.speed, dmg, stun: m.stun, col: m.col, mine: true, t: 110 });
-  else if (m.kind === 'burst') { spark(b, 'nova', b.x, b.y, m.col, { r: m.range }); b.shake = 8; if (d < m.range + 24) hitFoe(b, e, dmg, m.stun); }
+  else if (m.kind === 'shot') spark(b, 'cast', b.x + b.fx * 24, b.y - 14, m.col), fire(b, b.x, b.y - 14, b.fx, b.fy, m, m.speed, { dmg, stun: m.stun, mine: true, t: 110 });
+  else if (m.kind === 'burst') {
+    spark(b, 'nova', b.x, b.y, m.col, { r: m.range }); b.shake = 8;
+    if (d < m.range + 24) hitFoe(b, e, dmg, m.stun);
+    if (m.heal) { const t = b.me === 0 ? o : o.party[b.me - 1], n = Math.round(Math.min(me.max - t.hp, m.heal * power(me.lvl))); t.hp += n; pop(b, b.x, b.y - 40, `+${n}`, [150, 255, 190]); spark(b, 'bloom', b.x, b.y, m.col); }
+  }
   else if (m.kind === 'dash') { spark(b, 'warp', b.x, b.y - 14, m.col, { dx: b.fx * m.range, dy: b.fy * m.range }); b.dash = { t: 12, vx: b.fx * m.range / 12, vy: b.fy * m.range / 12, dmg }; }
   else if (m.kind === 'heal') {
     const t = b.me === 0 ? o : o.party[b.me - 1], n = Math.round(Math.min(me.max - t.hp, dmg));
@@ -142,14 +158,14 @@ function foeTick(state, o, b, e) {
   const t = e.tele;
   if (t) {
     if (--t.t > 0) return;
-    const m = MOVES[t.id], dmg = Math.round(m.dmg * power(e.lvl) * 0.7);
+    const m = MOVES[t.id], dmg = Math.round(m.dmg * power(e.lvl) * 1.35);
     const strike = () => { if (b.dodge <= 0) { wound(o, b, dmg); b.hurt = 16; b.shake = 10; spark(b, 'hit', b.x, b.y - 14, [255, 120, 120]); pop(b, b.x, b.y - 40, String(dmg), [255, 130, 130]); } else pop(b, b.x, b.y - 40, 'DODGED', [190, 240, 255]); };
     if (m.kind === 'melee' || m.kind === 'burst') { spark(b, m.kind === 'melee' ? 'slash' : 'nova', t.x, t.y - 10, m.col, { r: t.r, a: Math.atan2(t.uy, t.ux) }); if (Math.hypot(b.x - t.x, b.y - t.y) < t.r + 14) strike(); }
-    else if (m.kind === 'shot') spark(b, 'cast', e.x, e.y - 14, m.col), b.shots.push({ x: e.x, y: e.y - 14, vx: t.ux * m.speed * 0.8, vy: t.uy * m.speed * 0.8, dmg, col: m.col, t: 130 });
+    else if (m.kind === 'shot') spark(b, 'cast', e.x, e.y - 14, m.col), fire(b, e.x, e.y - 14, t.ux, t.uy, m, m.speed * 0.8, { dmg, t: 130 });
     else if (m.kind === 'dash') { spark(b, 'warp', e.x, e.y - 14, m.col, { dx: t.ux * (m.range + 60), dy: t.uy * (m.range + 60) }); e.dash = { t: 14, vx: t.ux * (m.range + 60) / 14, vy: t.uy * (m.range + 60) / 14, dmg }; }
     else if (m.kind === 'heal') { const n = Math.round(Math.min(maxHp(e) - e.hp, m.dmg)); e.hp += n; pop(b, e.x, e.y - 40, `+${n}`, [150, 255, 190]); }
     e.tele = null;
-    e.cd = Math.max(55, Math.round(m.cd * 0.7));
+    e.cd = Math.max(36, Math.round(m.cd * 0.45));
     return;
   }
   if (e.dash) {
@@ -161,15 +177,15 @@ function foeTick(state, o, b, e) {
   // keep the distance its attacks like, circling as it goes
   const shooter = MOVES[s.moves[0]].kind === 'shot' || MOVES[s.moves.at(-1)].kind === 'shot';
   const want = shooter ? 210 : 70, push = d > want + 20 ? 1 : d < want - 40 ? -0.7 : 0, side = Math.sin(b.t / 50 + b.f * 2) * 0.6;
-  e.x += (dx / d * push - dy / d * side) * s.speed * 0.55;
-  e.y += (dy / d * push + dx / d * side) * s.speed * 0.55;
+  e.x += (dx / d * push - dy / d * side) * s.speed * 0.78;
+  e.y += (dy / d * push + dx / d * side) * s.speed * 0.78;
   clamp(e);
   if (--e.cd > 0) return;
   const choose = s.moves.filter(id => { const m = MOVES[id]; return m.kind === 'melee' ? d < 110 : m.kind === 'burst' ? d < m.range + 70 : m.kind === 'heal' ? e.hp < maxHp(e) * 0.55 : true; });
   if (!choose.length) { e.cd = 8; return; }
   const id = choose[Math.floor(nextRandom(state) * choose.length)], m = MOVES[id];
   const lead = m.kind === 'melee' ? { x: e.x + dx / d * 46, y: e.y + dy / d * 46, r: 46 } : m.kind === 'burst' ? { x: e.x, y: e.y, r: m.range } : {};
-  e.tele = { id, t: m.kind === 'melee' ? 28 : 42, of: m.kind === 'melee' ? 28 : 42, ux: dx / d, uy: dy / d, ...lead };
+  e.tele = { id, t: m.kind === 'melee' ? 22 : 34, of: m.kind === 'melee' ? 22 : 34, ux: dx / d, uy: dy / d, ...lead };
 }
 
 /** One tick. Returns a list of things to say; sets b.over to 'won', 'lost', 'caught' or 'fled'. */
@@ -201,6 +217,11 @@ export function tick(state, o, b, keys) {
   const gap = Math.hypot(e.x - b.x, e.y - b.y) || 1;
   if (gap < 56 && b.dodge <= 0 && !e.held) { const px = (e.x - b.x) / gap * (56 - gap) / 2, py = (e.y - b.y) / gap * (56 - gap) / 2; e.x += px; e.y += py; b.x -= px; b.y -= py; clamp(e); clamp(b); }
   for (const s of b.shots) {
+    if (s.home) { // it bends towards whoever it is after
+      const to = s.mine ? e : b, dx = to.x - s.x, dy = to.y - 14 - s.y, d = Math.hypot(dx, dy) || 1, v = Math.hypot(s.vx, s.vy);
+      s.vx += (dx / d * v - s.vx) * s.home; s.vy += (dy / d * v - s.vy) * s.home;
+    }
+    if (s.ax !== undefined) { s.vx -= s.ax; s.vy -= s.ay; } // it slows, turns and comes back
     s.x += s.vx; s.y += s.vy; s.t--;
     if (s.mine && !e.held && Math.hypot(s.x - e.x, s.y - e.y + 14) < 34) { hitFoe(b, e, s.dmg, s.stun); s.t = 0; }
     else if (!s.mine && b.dodge <= 0 && Math.hypot(s.x - b.x, s.y - b.y + 14) < 24) { wound(o, b, s.dmg); b.hurt = 16; pop(b, b.x, b.y - 40, String(s.dmg), [255, 130, 130]); s.t = 0; }

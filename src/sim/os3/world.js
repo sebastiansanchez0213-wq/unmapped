@@ -95,7 +95,7 @@ function finish(state, ws, p) {
     }
   } else if (b.over === 'caught') {
     const f = b.foes[b.f], m = B.make(f.sp, f.lvl), s = SPECIES[f.sp], had = B.toolsOf(o);
-    m.hp = Math.max(Math.round(B.maxHp(m) * 0.5), f.hp);
+    m.hp = Math.min(B.maxHp(m), Math.max(Math.round(B.maxHp(m) * 0.5), f.hp));
     (o.party.length < 3 ? o.party : o.box).push(m);
     said.push(`${s.name} WENT INTO THE JELLY ORB, AND IT LIKES YOU.${o.party.includes(m) ? '' : ' IT WAITS IN YOUR BAG (PRESS C).'}`);
     if (s.tool && !had.has(s.tool)) said.push(`NEW TOOL, ${TOOLS[s.tool].name}: IT ${TOOLS[s.tool].does}, HERE AND ON EVERY WORLD.`);

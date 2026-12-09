@@ -213,7 +213,7 @@ const facing = h => h.face ?? 0;
 // Edges are never black: each is a darker shade of the thing it goes round.
 const ROOF = [[112, 52, 34], [150, 106, 58], [90, 66, 52], [128, 90, 48], [166, 98, 48], [104, 54, 42], [172, 134, 90], [84, 54, 38], [138, 76, 42]];
 const WALL = [[104, 74, 56], [128, 96, 68], [116, 94, 78], [100, 72, 50], [142, 108, 74], [118, 78, 58], [148, 122, 92], [112, 82, 60], [96, 66, 50]];
-function paintHouse(h) {
+function paintHouse(h, lit) {
   const civic = h.kind !== 'deco', look = h.look;
   const w = Math.round(h.w / D), tall = Math.round(h.h / D), up = civic ? 34 : 18, pad = 4;
   const image = Object.assign(document.createElement('canvas'), { width: (w + pad * 2) * 2, height: (tall + up + 3) * 2 });
@@ -252,7 +252,7 @@ function paintHouse(h) {
   /** A window: frame, sill, cross bar, and usually a light on inside. */
   const win = (x, y, bw = 5, bh = 6, dark) => {
     x = Math.round(x); y = Math.round(y);
-    const off = dark ?? hsh(x + seed, y) > 0.82;
+    const off = !lit || (dark ?? hsh(x + seed, y) > 0.82);
     dot('rgb(62,38,24)', x - 1, y - 1, bw + 2, bh + 2); dot('rgb(160,116,76)', x - 1, y - 1.5, bw + 2, 0.5);
     dot(off ? 'rgb(52,36,34)' : 'rgb(255,190,86)', x, y, bw, bh);
     if (!off) { dot('rgb(255,232,160)', x, y, bw, bh * 0.45); dot('rgb(255,250,214)', x + 0.5, y + 0.5, 1.5, 1.5); }
@@ -366,15 +366,16 @@ function paintHouse(h) {
       win(mid - 2.5, base - a - 10); win(pad + 4, base - a + 5); win(pad + w - 9, base - a + 5);
     }
     door();
-    if (odd) lantern(mid + 8);
+    if (lit && odd) lantern(mid + 8);
   }
-  return { image, up, pad, windows, base, door: true };
+  return { image, up, pad, windows, base, door: lit };
 }
 
 export function house(g, h, x, y, clock) {
-  const L = LOOK[h.city], face = facing(h), key = `${h.city} ${h.kind} ${h.w} ${h.h} ${h.art} ${face} ${h.look} ${h.hood}`;
+  const lit = h.kind !== 'deco' || hsh(Math.round(h.x), Math.round(h.y) + 5) < 1 / 15;
+  const L = LOOK[h.city], face = facing(h), key = `${h.city} ${h.kind} ${h.w} ${h.h} ${h.art} ${face} ${h.look} ${h.hood} ${lit}`;
   let b = built.get(key);
-  if (!b) built.set(key, b = paintHouse(h));
+  if (!b) built.set(key, b = paintHouse(h, lit));
   const left = Math.round(x - h.w / 2) - b.pad * D, top = Math.round(y - h.h / 2) - b.up * D, base = top + b.base * D;
   g.ctx.imageSmoothingEnabled = false;
   g.ctx.drawImage(b.image, left, top, b.image.width * D / 2, b.image.height * D / 2);

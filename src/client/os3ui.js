@@ -184,7 +184,7 @@ function stage(sea) {
   const floor = sea ? [[20, 64, 70], [26, 78, 82], [34, 94, 96]] : [[62, 42, 32], [74, 52, 38], [90, 64, 46]];
   for (let y = 46; y < 160; y++) for (let x = 0; x < 240; x++) {
     const deep = (y - 46) / 114, n = noise(Math.floor(x / 3) * 7 + Math.floor(y / 2) * 131);
-    const ring = Math.abs(Math.hypot((x - 120) / 104, (y - 99) / 48) - 1) < 0.025, inner = Math.hypot((x - 120) / 104, (y - 99) / 48) < 1;
+    const ring = Math.abs(Math.hypot((x - 120) / 116, (y - 99) / 56) - 1) < 0.025, inner = Math.hypot((x - 120) / 116, (y - 99) / 56) < 1;
     let col = floor[n > 0.82 ? 2 : n < 0.3 ? 0 : 1].map(v => v * (inner ? 1.12 : 0.8) * (0.8 + deep * 0.35));
     if (ring) col = sea ? [110, 220, 196] : [176, 122, 76];
     put(col.map(Math.round), x, y);
@@ -201,6 +201,8 @@ function battle(g, state, os, clock) {
   for (let i = 0; i < 50; i++) { const p = (clock / (140 + (i % 7) * 30) + noise(i)) % 1; dot(g, noise(i + 40) * W + Math.sin(clock / 40 + i) * 20, H - p * H, 4, sea ? [150, 255, 230] : [255, 170, 90], 200 * Math.sin(p * 3.14)); }
   for (let i = 0; i < W; i += 16) { const h = 12 + Math.round((Math.sin(clock / 22 + i / 46) * 8) / 4) * 4; box(g, [28, 150, 150], i, cy + AH + 84 - h, 16, 200); box(g, [150, 255, 232], i, cy + AH + 84 - h, 16, 4); box(g, [90, 255, 220, 40], i, cy + AH + 68 - h, 16, 16); }
   const mine = b.me === 0 ? [150, 240, 255] : SPECIES[o.party[b.me - 1].sp].col, theirs = s.col;
+  g.ctx.save(); // pulled back, so there is more room to move in
+  g.ctx.translate(W / 2, H / 2 + 20); g.ctx.scale(0.76, 0.76); g.ctx.translate(-W / 2, -(H / 2 + 20));
   // auras on the floor
   for (const [x, y, c] of [[b.x, b.y, mine], [e.x, e.y, theirs]]) { g.color(...c, 40 + 20 * Math.sin(clock / 12)); g.oval(cx + x - 52, cy + y + 6, 104, 38); g.color(6, 3, 6, 150); g.oval(cx + x - 30, cy + y + 15, 60, 20); }
   const t = e.tele;
@@ -240,6 +242,7 @@ function battle(g, state, os, clock) {
   }
   if (b.over === 'caught') for (let i = 0; i < 24; i++) { const p = (clock / 40 + noise(i)) % 1; glow(g, cx + e.x + Math.cos(i * 2.6) * p * 110, cy + e.y + Math.sin(i * 2.6) * p * 80 - p * 30, 9, i % 2 ? [255, 240, 150] : [255, 255, 255], 255 * (1 - p)); }
   for (const p of b.pops) g.label(p.text, cx + p.x, cy + p.y - (40 - p.t), p.t > 32 ? 4 : 3, `rgb(${p.col})`);
+  g.ctx.restore();
   panel(g, 20, 16, 290, 40);
   const me = actor(o, b);
   hpRow(g, 32, 22, me.name, me.lvl, me.hp, me.max);

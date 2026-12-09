@@ -9,6 +9,17 @@ export const ITEMS = {
 
 // kind: melee (arc in front), shot (projectile), burst (ring round you, or under the target), dash, heal, stun
 export const MOVES = {
+  // every alien has a quick move and a big one, and no two aliens share either
+  flick: { name: 'DUST FLICK', kind: 'shot', dmg: 6, cd: 14, speed: 12, col: [214, 160, 104] },
+  comet: { name: 'SOUL COMET', kind: 'shot', dmg: 25, cd: 100, speed: 8, home: 0.09, col: [180, 150, 255] },            // chases
+  ember: { name: 'EMBER SPIT', kind: 'shot', dmg: 5, cd: 22, speed: 9, fan: [-0.1, 0.1], col: [255, 150, 60] },          // two at once
+  flare: { name: 'LANTERN FLARE', kind: 'burst', dmg: 24, cd: 110, range: 150, stun: 40, col: [255, 236, 150] },        // stuns all round
+  spore: { name: 'SPORE PUFF', kind: 'shot', dmg: 4, cd: 24, speed: 7, fan: [-0.3, 0, 0.3], col: [240, 130, 120] },      // three, spreading
+  feast: { name: 'CAP FEAST', kind: 'burst', dmg: 20, cd: 130, range: 150, heal: 18, col: [150, 255, 160] },             // hurts them, heals you
+  rend: { name: 'FANG REND', kind: 'melee', dmg: 10, cd: 18, range: 76, col: [220, 110, 220] },
+  gore: { name: 'HORN CHARGE', kind: 'dash', dmg: 30, cd: 105, range: 250, col: [255, 120, 160] },                      // runs them through
+  shard: { name: 'BONE SHARD', kind: 'shot', dmg: 9, cd: 26, speed: 13, back: 0.36, col: [240, 226, 192] },              // flies out and comes back
+  gaze: { name: 'DREAD GAZE', kind: 'shot', dmg: 22, cd: 115, speed: 20, stun: 70, col: [255, 60, 60] },                 // too fast to see, and it freezes
   knife: { name: 'ARC BLADE', kind: 'melee', dmg: 8, cd: 16, range: 74, col: [150, 240, 255] },
   flask: { name: 'ACID NOVA', kind: 'shot', dmg: 28, cd: 100, speed: 9, col: [120, 240, 255] },
   bite: { name: 'VOID REND', kind: 'melee', dmg: 9, cd: 18, range: 72, col: [196, 110, 255] },
@@ -27,11 +38,11 @@ export const MOVES = {
 // tool: what it does for you out in the world, on every planet. learn: [level, move]. evo: [level, species].
 const a = (name, hp, speed, moves, o) => ({ name, hp, speed, moves, ...o });
 export const SPECIES = {
-  wispbone: a('WISPBONE', 55, 3.8, ['spit', 'bolt'], { art: 'wispbone', col: [150, 130, 255], catch: 0.95 }),
-  drift: a('DRIFT', 60, 4, ['spit', 'bolt'], { art: 'drift', col: [196, 132, 88], catch: 1 }),
-  wick: a('WICK', 52, 3, ['spit', 'glow'], { art: 'wick', col: [255, 214, 110], tool: 'light', catch: 1.1 }),
-  parasol: a('PARASOL', 70, 3.2, ['spit', 'tide'], { art: 'parasol', col: [214, 100, 90], tool: 'glide', catch: 0.95 }),
-  duskhorn: a('DUSKHORN', 90, 3.4, ['bite', 'slam'], { art: 'duskhorn', col: [255, 150, 185], tool: 'burrow', catch: 0.85 }),
+  wispbone: a('WISPBONE', 55, 3.8, ['shard', 'gaze'], { art: 'wispbone', col: [150, 130, 255], catch: 0.95 }),
+  drift: a('DRIFT', 60, 4, ['flick', 'comet'], { art: 'drift', col: [196, 132, 88], catch: 1 }),
+  wick: a('WICK', 52, 3, ['ember', 'flare'], { art: 'wick', col: [255, 214, 110], tool: 'light', catch: 1.1 }),
+  parasol: a('PARASOL', 70, 3.2, ['spore', 'feast'], { art: 'parasol', col: [214, 100, 90], tool: 'glide', catch: 0.95 }),
+  duskhorn: a('DUSKHORN', 90, 3.4, ['rend', 'gore'], { art: 'duskhorn', col: [255, 150, 185], tool: 'burrow', catch: 0.85 }),
   ashhound: a('VREXXIL', 60, 4.2, ['bite', 'rush'], { art: 'hound', col: [168, 160, 176], evo: [8, 'gravehound'], catch: 1 }),
   gravehound: a('VREXXARCH', 100, 4.6, ['bite', 'rush', 'quake'], { art: 'hound', col: [120, 108, 150], big: true }),
   lampgrub: a('OOMLUX', 48, 2.6, ['spit', 'glow'], { art: 'grub', col: [255, 224, 130], tool: 'light', evo: [7, 'lanternwyrm'], catch: 1.1 }),
