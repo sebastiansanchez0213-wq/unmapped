@@ -14,7 +14,7 @@ const say = (p, text) => { p.notice = text; p.noticeId++; };
 const tell = (p, ...lines) => { p.talk = { n: (p.talk?.n ?? 0) + 1, lines }; };
 export const mine = p => (p.os ??= { mode: 'OVERWORLD', b: null, walk: 0, hold: 0 });
 const canOpen = (ws, g) => (g.need.startsWith('seal:') ? ws.seals.includes(+g.need.slice(5)) : ws.tools.includes(g.need));
-const sync = (state, ws) => { const o = B.roster(state); ws.seals = [...o.seals]; ws.tools = [...B.toolsOf(o)]; ws.beaten = { ...o.beaten }; };
+const sync = (state, ws) => { const o = B.roster(state); ws.seals = [...o.seals]; ws.tools = [...B.toolsOf(o)]; ws.beaten = { ...o.beaten }; ws.caught = o.party.length + o.box.length > 0; };
 const gateName = need => (need.startsWith('seal:') ? `SHUT. IT OPENS FOR THE ${CITIES[+need.slice(5)].trial.seal}.` : `YOU NEED ${TOOLS[need].name} HERE: A ${TOOLS[need].from} KNOWS HOW.`);
 
 function move(p, x, y) {
@@ -23,37 +23,32 @@ function move(p, x, y) {
   mine(p).hold = 25; // so a door just come out of is not walked straight back into
 }
 
-// ---- going in and coming out ----
-function doors(state, ws, p) {
-  const os = mine(p);
-  if (os.hold > 0) { os.hold--; return; }
+// ---- going in and coming out: always by pressing E at a door ----
+function doorAt(p) {
   if (M.inRooms(p.y)) {
     const r = M.roomOf(p.x, p.y);
-    if (!r) return;
+    if (!r) return null;
     const lx = p.x - r.rx, ly = p.y - r.ry;
     if (r.kind === 'outpost') {
-      if (ly > 200 && ly < 330 && (lx < 54 || lx > M.ROOM_W - 54)) { // left door goes back the way the road came, right door goes on
-        const s = lx < 54 ? -105 : 105;
-        move(p, r.at.x + r.at.ux * s, r.at.y + r.at.uy * s);
-        os.shop = false;
-      }
-    } else if (ly > M.ROOM_H - 30 && Math.abs(lx - M.ROOM_W / 2) < 50) { move(p, r.at.x, r.at.y + r.at.h / 2 + 52); os.shop = false; }
-    return;
+      if (ly < 180 || ly > 345 || (lx > 90 && lx < M.ROOM_W - 90)) return null;
+      const s = lx < 90 ? -125 : 125; // the left door goes back the way the road came, the right one goes on
+      return { what: 'door', x: r.rx + (lx < 90 ? 20 : M.ROOM_W - 20), y: r.ry + 260, to: [r.at.x + r.at.ux * s, r.at.y + r.at.uy * s] };
+    }
+    return ly > M.ROOM_H - 75 && Math.abs(lx - M.ROOM_W / 2) < 70 ? { what: 'door', x: r.rx + M.ROOM_W / 2, y: r.ry + M.ROOM_H, to: [r.at.x, r.at.y + r.at.h / 2 + 34] } : null;
   }
   for (const r of M.ROOMS) {
     const b = r.at;
     if (r.kind === 'outpost') {
-      const s = (p.x - b.x) * b.ux + (p.y - b.y) * b.uy, off = Math.abs((p.x - b.x) * -b.uy + (p.y - b.y) * b.ux);
-      if (Math.abs(s) < 56 && off < 58) { move(p, r.rx + (s < 0 ? 90 : M.ROOM_W - 90), r.ry + 262); say(p, r.name); return; }
-    } else if (Math.abs(p.x - b.x) < 30 && p.y > b.y + b.h / 2 - 4 && p.y < b.y + b.h / 2 + 26 && p.keys?.y < 0) {
-      move(p, r.rx + M.ROOM_W / 2, r.ry + M.ROOM_H - 55);
-      const c = CITIES[b.city];
-      say(p, b.kind === 'trial' ? c.trial.name : `${c.name} ${b.kind === 'rest' ? 'REST HOUSE' : b.kind === 'shop' ? 'TRADER' : 'HOME'}`);
-      return;
+      if (Math.hypot(p.x - b.x, p.y - b.y) > 135) continue;
+      const s = (p.x - b.x) * b.ux + (p.y - b.y) * b.uy;
+      return { what: 'door', x: b.x, y: b.y, to: [r.rx + (s < 0 ? 70 : M.ROOM_W - 70), r.ry + 262], name: r.name };
     }
+    if (Math.abs(p.x - b.x) > 46 || p.y < b.y + b.h / 2 || p.y > b.y + b.h / 2 + 52) continue;
+    const c = CITIES[b.city];
+    return { what: 'door', x: b.x, y: b.y + b.h / 2 - 20, to: [r.rx + M.ROOM_W / 2, r.ry + M.ROOM_H - 45], name: b.kind === 'trial' ? c.trial.name : `${c.name} ${b.kind === 'rest' ? 'REST HOUSE' : b.kind === 'shop' ? 'TRADER' : 'HOME'}` };
   }
+  return null;
 }
-
 /** Who stands in a room, and what they are called. */
 export function keeperOf(r) {
   if (r.kind === 'outpost') return { name: r.keeper, x: r.rx + M.ROOM_W / 2, y: r.ry + 170 };
@@ -110,10 +105,12 @@ function finish(state, ws, p) {
 function inReach(ws, p) {
   const near = (x, y, r) => Math.hypot(p.x - x, p.y - y) < r;
   if (ws.fight) return ws.fight.state === 'stuck' && near(ws.fight.sx, ws.fight.sy, 110) ? { what: 'core', x: ws.fight.sx, y: ws.fight.sy } : null;
+  const door = doorAt(p);
   if (M.inRooms(p.y)) {
     const r = M.roomOf(p.x, p.y), k = r && keeperOf(r);
-    return k && near(k.x, k.y + 40, 95) ? { what: 'keeper', room: r.id, x: k.x, y: k.y } : null;
+    return door ?? (k && near(k.x, k.y + 50, 105) ? { what: 'keeper', room: r.id, x: k.x, y: k.y } : null);
   }
+  if (door) return door;
   if (near(M.ARENA_AT[0], M.ARENA_AT[1], 170) && !ws.slain) return { what: 'ring', x: M.ARENA_AT[0], y: M.ARENA_AT[1] };
   const town = M.townAt(p.x, p.y);
   if (town) for (const [i, w] of town.walkers.entries()) { const at = M.walkerAt(w, ws.clock); if (near(at.x, at.y, 60)) return { what: 'walker', town: town.id, i, x: at.x, y: at.y }; }
@@ -136,6 +133,8 @@ export const osseon3 = {
       const was = Math.hypot(p.x - M.ARENA_AT[0], p.y - M.ARENA_AT[1]), will = Math.hypot(x - M.ARENA_AT[0], y - M.ARENA_AT[1]);
       return will > ARENA - 40 && will > was && was <= ARENA;
     }
+    const town = p && M.townAt(x, y);
+    if (town && town.walkers.some(w => { const at = M.walkerAt(w, ws.clock), will = Math.hypot(x - at.x, y - at.y); return will < 24 && will < Math.hypot(p.x - at.x, p.y - at.y); })) return true;
     return M.blocked(x, y, g => canOpen(ws, g), ws.tools.includes('glide'));
   },
 
@@ -143,7 +142,7 @@ export const osseon3 = {
     mine(p);
     sync(state, ws);
     tell(p, 'OSSEON: soul sand, blue acid, and the five cities of the Lacunari. Under the last of them sleeps the Soulmaw, and your rocket will not lift until it is beaten.',
-      'An Ash Hound has adopted you. Start at GLOAMHOLD: find the tall trial hall and win its seal. M is the map, C your creatures.');
+      'You have eight Jelly Orbs and no friends yet. Walk out onto ROUTE 1, wear down a wild alien in the tufts, and throw an orb (Q). Then win the seal at the GLOAMHOLD trial hall.');
   },
 
   free: (ws, p) => !!p, // walk any of eight ways
@@ -159,7 +158,6 @@ export const osseon3 = {
     const was = os.at ?? [p.x, p.y], step = Math.hypot(p.x - was[0], p.y - was[1]);
     os.at = [p.x, p.y];
     if (os.mode !== 'OVERWORLD' || p.hover?.on || ws.fight) return;
-    doors(state, ws, p);
     if (M.inRooms(p.y)) return;
     const town = M.townAt(p.x, p.y);
     if (town && o.last !== town.id) o.last = town.id;
@@ -241,6 +239,12 @@ export const osseon3 = {
     const t = inReach(ws, p);
     if (!t) return;
     if (t.what === 'core') return Boss.takeCore(ws, p);
+    if (t.what === 'door') {
+      move(p, ...t.to);
+      os.shop = false;
+      if (t.name) say(p, t.name);
+      return;
+    }
     if (t.what === 'ring') {
       if (o.seals.length < CITIES.length) return tell(p, 'A ring of old bones, half sunk in the sand. Something huge sleeps under it, and it will not wake for you yet.', `SEALS: ${o.seals.length} OF ${CITIES.length}.`);
       return Boss.start(state, ws, p);
@@ -269,7 +273,7 @@ export const osseon3 = {
   objectives(ws) {
     const rows = CITIES.map((c, i) => [`${c.name}: WIN THE ${c.trial.seal}`, ws.seals.includes(i)]);
     const next = rows.findIndex(r => !r[1]);
-    return [...rows.slice(0, next < 0 ? rows.length : next + 1), ['BEAT THE SOULMAW AT THE RING OF BONES', ws.slain]];
+    return [['CATCH YOUR FIRST ALIEN ON ROUTE 1', !!ws.caught], ...rows.slice(0, next < 0 ? rows.length : next + 1), ['BEAT THE SOULMAW AT THE RING OF BONES', ws.slain]];
   },
 
   music(ws, p) {

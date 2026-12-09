@@ -2,13 +2,13 @@
 // g glow, w eye, k pupil. Evolved forms wear the same shape larger, with a crest.
 
 const ART = {
-  hound: ['..o.....', '.oco....', '.oaao..o', '.oaaaooa', '..oaaaaa', '..oawkaa', '..oaaaab', '...obaao', '...ooggo', '..oaaaaa', '.oaabaaa', '.oabbaac', '.oao.oac', '.oao.obb', 'oaao.ooo', 'ooo.....'],
-  grub: ['......og', '.....ogg', '......oo', '....oooo', '...oaaaa', '..oacccc', '..oawkca', '..oawwaa', '.oaaaaaa', '.obbbbbb', '.oaaaggg', '.oaagggg', '.obbbggg', '..oaaagg', '..oobooo', '..o.o.o.'],
+  hound: ['.......o', '.....ooa', '....oaaa', '...oacww', '..oacwww', '..oawwkk', '..oawwkk', '..oaawww', '...oaaaa', '....obgb', '...oboob', '..obo.ob', '..oo..ob', '.obo..oo', '.oco..oc', 'ooo...oo'],
+  grub: ['g.......', 'og......', '.og.oooo', '..ooaccc', '..oacccc', '.oawkacc', '.oawwaaa', '.oaaaawk', '.oaaaaaa', '..obbbbb', '...ogggg', '..o.oggg', '.o..o.og', '.g.o..o.', '..g..o..', '.....g..'],
   ray: ['........', '.......o', '......oa', '.....oac', '....oawk', '...oaaaa', '..oaaaac', 'o.oaaacc', 'oooaaacg', 'oaaaaagg', 'obbaaacc', '.oobbaaa', '...ooobb', '......og', '.......o', '......og'],
-  mole: ['........', '....oooo', '...occcc', '..ocaaaa', '..oaaaaa', '.oaawkaa', '.oaaaaab', '.oaaaobb', 'oaaaaaoo', 'oabaaaaa', 'oabbaaac', 'ocoaaacc', 'owcobaaa', 'owowobba', '.o.oobbo', '...ooooo'],
-  tick: ['........', '........', 'o....ooo', '.o..ogga', '..ooaagg', 'o..oaaaa', '.oowkawk', '...oawaa', 'oooaaaaa', '..oabaab', '.o.oabbb', 'o.ooobbb', '..o..ooo', '.o..o...', 'o..o....', '........'],
-  wisp: ['.......o', '......oc', '.....occ', '....ocaa', '...ocaaa', 'g..oawka', '.g.oaaaa', 'gg.oaaak', '.g..oaaa', '....oaac', '.....oac', '....o.oa', '...g..oa', '......oc', '.....g.o', '.......g'],
-  crab: ['........', 'oo......', 'oco.....', 'occo....', '.oco.wo.', '..oo.oo.', '...oooooo', '..oacccc', 'o.oaaaaa', '.ooabaab', '..oaaaaa', 'o.obbbbb', '.oooooooo', '.o.o.o..', 'o.o.o...', '........'],
+  mole: ['..o.....', '.owo....', '.okooooo', '..oaaawk', '.ooaaaww', 'oaaawkaa', 'oaaawwaa', 'oawkaaaa', 'oawwaaaa', 'oaaaaaaa', 'obaaoooo', 'obaowowo', 'obaokkkk', '.obaowow', '..obbooo', '.oco.oco'],
+  tick: ['....oooo', '..ooacac', '.oacacac', 'oacacaca', 'oaacacab', 'oawwabab', 'oawkaaaa', '.oaaaawk', '..ooaaaa', '...obbbb', '..obobob', '..ob.ob.', '.ob..ob.', '.og..og.', '..o...o.', '........'],
+  wisp: ['......og', '...g..oo', '.g...ooo', '....oacc', 'g..oacww', '..oacwwk', '..oawwkg', 'gooawwkk', 'oggooaww', '.ooggoaa', '....oggg', '...g.ooo', '......oa', '..g...oa', '.......o', '....g...'],
+  crab: ['o......o', 'oc....oc', '.oa..oac', '..oaooaa', '...oawaa', '..ooakaa', 'oooaaaoo', 'caaaaowk', 'oooaaowo', '..oaaaoo', '...oaaaa', '..oaooaa', '.oa..oaa', 'oc....oc', 'o......o', '........'],
   squid: ['.......o', '.....ooc', '....occa', '...ocaaa', '..ocaaaa', '..oawwaa', '..oawkaa', '..oaaaaa', '...oaaag', '...obbbb', '..oaoaoa', '..oaoaoa', '.oao.oao', '.oco.oco', 'oco..oc.', 'o....o..'],
   stilt: ['......oo', '.....occ', '....ocwk', '....ocaa', '.....oaa', '......oa', '....oooa', '...oaaaa', '..oaobag', '..oo.oba', '.....oab', '....oa..', '....oa..', '...oa...', '...oa...', '..ooo...'],
   gulper: ['....oooo', '..ooaaaa', '.oaaaaaa', 'oawkaaaa', 'oawwaaaa', 'oaaaaaaa', 'ooooooooo', 'owowowow', 'okkkkkkk', 'okkkkgkk', 'owowowow', 'oooooooo', 'obbbbbbb', '.obbbccc', '..oobbbb', '....oooo'],

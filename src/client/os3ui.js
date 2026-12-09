@@ -7,6 +7,22 @@ import { roster, actor, maxHp, toolsOf, YOU_HP, AW, AH } from '../sim/os3/battle
 import { VIEW_W as W, VIEW_H as H } from '../sim/space.js';
 import { alien } from './os3sprites.js';
 import { seen } from './os3art.js';
+import { amount, SEA, BLUE, MW, MH } from '../sim/osseon.js';
+
+let land = null;
+/** All of Osseon from above, painted once. */
+function globe() {
+  if (land) return land;
+  land = Object.assign(document.createElement('canvas'), { width: 160, height: 107 });
+  const c = land.getContext('2d');
+  for (let j = 0; j < 107; j++) for (let i = 0; i < 160; i++) {
+    const x = (i + 0.5) / 160 * MW, y = (j + 0.5) / 107 * MH, n = (i * 7 + j * 13) % 11 === 0;
+    c.fillStyle = amount(SEA, x, y) >= 0.5 ? (n ? '#1b7a84' : '#156a76') : amount(BLUE, x, y) > 0.5 ? (n ? '#8a6c52' : '#7c604a') : n ? '#654636' : '#573c30';
+    c.fillRect(i, j, 1, 1);
+  }
+  return land;
+}
+const FAR = [['THE VERTEBRAL FIELDS', 66000, 11000], ['THE KNUCKLE ISLES', 83000, 52000], ['THE WIDOW\'S COAST', 17000, 45000], ['THE LAST STEPS', 15000, 59000], ['THE BLUESAND REACH', 64000, 49000], ['THE GRAVEBELL SHELF', 27000, 13000]];
 
 const TABS = ['CREATURES', 'PLANET MAP', 'SPACE MAP'];
 let tab = null, last = {}, ended = null;
@@ -175,21 +191,22 @@ function creatures(g, state) {
 }
 
 function planetMap(g, state, ws, p) {
-  const o = roster(state), X0 = 31000, Y0 = 17000, k = 640 / 40000;
-  const at = (x, y) => [160 + (x - X0) * k, 112 + (y - Y0) * k];
-  box(g, [20, 22, 48], 160, 110, 640, 460);
+  const o = roster(state), k = 640 / MW;
+  const at = (x, y) => [160 + x * k, 112 + y * k];
+  g.ctx.imageSmoothingEnabled = false;
+  g.ctx.drawImage(globe(), 160, 112, 640, 427);
+  for (const [name, x, y] of FAR) g.label(name, ...at(x, y), 1, '#a8b4e0');
   const line = (a, b, c, w) => { const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 4); for (let i = 0; i <= n; i++) box(g, c, a[0] + (b[0] - a[0]) * i / n - w / 2, a[1] + (b[1] - a[1]) * i / n - w / 2, w, w); };
   ROUTES.forEach(r => r.segs.forEach(s => {
-    const mid = (s.at + s.l / 2) / r.len, sea = r.sea && mid >= r.sea[0] && mid <= r.sea[1];
-    line(at(s.ax, s.ay), at(s.ax + s.ux * s.l, s.ay + s.uy * s.l), sea ? [40, 170, 215] : [140, 124, 130], 8);
+    const mid = (s.at + s.l / 2 - r.lead) / r.len, sea = r.sea && mid >= r.sea[0] && mid <= r.sea[1];
+    line(at(s.ax, s.ay), at(s.ax + s.ux * s.l, s.ay + s.uy * s.l), sea ? [110, 240, 255] : [240, 222, 180], 4);
   }));
-  M.GATES.forEach(gt => { const open = gt.need.startsWith('seal:') ? ws.seals.includes(+gt.need.slice(5)) : ws.tools.includes(gt.need); const [x, y] = at(gt.x, gt.y); box(g, open ? [110, 240, 170] : [255, 100, 100], x - 4, y - 4, 8, 8); });
-  M.OUTPOSTS.forEach(q => { const [x, y] = at(q.x, q.y); box(g, [226, 214, 190], x - 5, y - 5, 10, 10); });
+  M.GATES.forEach(gt => { const open = gt.need.startsWith('seal:') ? ws.seals.includes(+gt.need.slice(5)) : ws.tools.includes(gt.need); const [x, y] = at(gt.x, gt.y); box(g, open ? [110, 240, 170] : [255, 100, 100], x - 3, y - 3, 6, 6); });
+  M.OUTPOSTS.forEach(q => { const [x, y] = at(q.x, q.y); box(g, [255, 255, 255], x - 2, y - 2, 5, 5); });
   CITIES.forEach((c, i) => {
     const [x, y] = at(c.x, c.y);
-    box(g, [226, 214, 190], x - 14, y - 14, 28, 28); box(g, c.tint, x - 11, y - 11, 22, 22);
-    if (ws.seals.includes(i)) box(g, [255, 226, 130], x - 5, y - 5, 10, 10);
-    g.label(`${i + 1} ${c.name}`, x, y - 28, 1, '#ffe8a0');
+    box(g, [20, 14, 30], x - 9, y - 9, 18, 18); box(g, [240, 226, 200], x - 7, y - 7, 14, 14); box(g, ws.seals.includes(i) ? [255, 190, 40] : c.tint, x - 4, y - 4, 8, 8);
+    g.label(`${i + 1} ${c.name}`, x, i % 2 ? y - 21 : y + 13, 1, '#ffe8a0');
   });
   const [rx, ry] = at(...M.ARENA_AT);
   g.color(226, 214, 190); g.ring(rx - 14, ry - 14, 28, 28);
@@ -217,6 +234,7 @@ function spaceMap(g, ws, clock) {
 
 /** The next thing to do, as a spot in the world. */
 function goal(ws) {
+  if (!ws.caught) { const z = M.ZONES[0]; return [z.x, z.y]; }
   const i = CITIES.findIndex((c, n) => !ws.seals.includes(n));
   if (i < 0) return ws.slain ? null : M.ARENA_AT;
   const hall = M.TOWNS[i].doors.find(d => d.kind === 'trial');

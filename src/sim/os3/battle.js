@@ -9,7 +9,7 @@ export const AW = 380, AH = 200, DODGE = 14, DODGE_CD = 60;
 // ---- the roster (shared by every planet) ----
 export const maxHp = m => Math.round(SPECIES[m.sp].hp * (1 + (m.lvl - 1) * 0.09));
 export const make = (sp, lvl) => { const m = { sp, lvl, xp: 0, hp: 0 }; m.hp = maxHp(m); return m; };
-export const roster = state => (state.os ??= { glint: 60, orb: 8, acid: 20, salve: 2, party: [make('ashhound', 3)], box: [], seals: [], beaten: {}, hp: 100, last: 'gloamhold', seen: { ashhound: 1 } });
+export const roster = state => (state.os ??= { glint: 60, orb: 8, acid: 20, salve: 2, party: [], box: [], seals: [], beaten: {}, hp: 100, last: 'gloamhold', seen: {} });
 export const YOU_HP = o => 100 + o.seals.length * 20;
 export const healAll = o => { o.hp = YOU_HP(o); for (const m of [...o.party, ...o.box]) m.hp = maxHp(m); };
 export const toolsOf = o => new Set([...o.party, ...o.box].map(m => SPECIES[m.sp].tool).filter(Boolean));
@@ -185,6 +185,8 @@ export function tick(state, o, b, keys) {
   clamp(b);
   if (b.orb) orbTick(state, o, b);
   if (!b.over) foeTick(state, o, b, e);
+  const gap = Math.hypot(e.x - b.x, e.y - b.y) || 1;
+  if (gap < 56 && b.dodge <= 0 && !e.held) { const px = (e.x - b.x) / gap * (56 - gap) / 2, py = (e.y - b.y) / gap * (56 - gap) / 2; e.x += px; e.y += py; b.x -= px; b.y -= py; clamp(e); clamp(b); }
   for (const s of b.shots) {
     s.x += s.vx; s.y += s.vy; s.t--;
     if (s.mine && !e.held && Math.hypot(s.x - e.x, s.y - e.y + 14) < 34) { hitFoe(b, e, s.dmg, s.stun); s.t = 0; }
