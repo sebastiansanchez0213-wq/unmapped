@@ -38,6 +38,15 @@ function building(g, def, b, cx, cy, clock) {
     }
     const sx = x + Math.round(w / 2) - 12; // a little skull above the door
     box(g, pal.light, sx, y1 - ht + 6, 24, 15); box(g, pal.ink, sx + 3, y1 - ht + 9, 6, 6); box(g, pal.ink, sx + 15, y1 - ht + 9, 6, 6); box(g, pal.ink, sx + 10, y1 - ht + 15, Q, Q * 2);
+  } else if (style === 'skin') {
+    for (let i = 0; i < Math.floor(w / 18); i++) box(g, lt(roof, 0.22 + 0.1 * (i % 2)), x + i * 18, ry - 6 - (i % 3 === 0 ? 3 : 0), 18, 9); // soft lobes along the edge
+    for (let i = 0; i < Math.floor(w * fh / 700); i++) { const px = x + 9 + Math.floor(hsh(seed, i + 7) * (w - 24)), py = ry + 9 + Math.floor(hsh(seed, i + 70) * (fh - 24)); box(g, dk(roof, 0.55), px, py, 6, 6); box(g, dk(roof, 0.4), px + 1, py + 1, 4, 4); } // pores on the roof
+    for (let i = 0; i < cols; i++) {
+      const wx = x + step * i + step / 2 - 9, beat = 0.5 + 0.5 * Math.sin(clock / 30 + seed % 9 + i), lit = hsh(seed, i + 3) > 0.2;
+      box(g, pal.ink, wx + 3, y1 - ht + 15, 12, 33); box(g, pal.ink, wx, y1 - ht + 21, 18, 21); // a round pore for a window
+      if (lit) { box(g, beat > 0.5 ? pal.glow : mix(pal.glow, pal.warm, 0.5), wx + 6, y1 - ht + 21, 6, 21); box(g, pal.glow, wx + 3, y1 - ht + 27, 12, 9); }
+    }
+    for (let k = 0; k < 3; k++) box(g, lt(wall, 0.3), x + Math.round(w / 2) - 12 + k * 12 + Math.round(Math.sin(clock / 20 + k) * 3), y1 - 51, 3, 18); // cilia over the door
   } else {
     for (let i = 0; i < Math.floor(w / 30); i++) box(g, dk(roof, 0.8), x + 6 + i * 30, ry - 9, 18, 9); // the teeth of a gear along the roof
     const fx = x + Math.round(w / 2) - 21, fy = ry + Math.round(fh / 2) - 21, a = clock * 0.03 + seed % 7; // a clock face on the roof
@@ -126,6 +135,21 @@ function alien(g, def, f, x, y, clock) {
     } else { // a marrow-bell: a bell with eyes and a swinging tongue
       box(g, dk(body, 0.7), x - 15, y - 42 + bob, 30, 36); box(g, body, x - 12, y - 48 + bob, 24, 12); for (let k = 0; k < Math.min(3, n); k++) box(g, eye, x - 9 + k * 9, y - 36 + bob, Q, Q * 2);
       box(g, pal.ink, x - 15, y - 9, 30, 3); box(g, pal.light, x - 3 + Math.round(Math.sin(t / 8) * 6), y - 15, 6, 9);
+    }
+  } else if (def.city.style === 'skin') {
+    if (f.kind === 0) { // a blob: a stepped mound with unequal eyes and a skirt of drips
+      for (let r = 0; r < 6; r++) box(g, r % 2 ? dk(body, 0.85) : body, x - (27 - r * 3) , y - 12 - r * 6 + bob, 54 - r * 6, 6);
+      [[-12, -26, 9], [3, -30, 6], [12, -22, 9]].forEach(([ex, ey, s2], k) => { box(g, pal.light, x + ex, y + ey + bob, s2, s2); box(g, pal.ink, x + ex + 3 + Math.round(Math.sin(t / 12 + k) * 1), y + ey + 3 + bob, 3, 3); });
+      for (let k = 0; k < 5; k++) box(g, dk(body, 0.7), x - 24 + k * 12, y - 6 + (Math.floor(t / 9 + k) % 2) * 3, 6, 6 + k % 3 * 3);
+    } else if (f.kind === 1) { // a floater: a bulb with one great eye and trailing threads
+      for (let k = 0; k < 5; k++) for (let s2 = 0; s2 < 5; s2++) box(g, dk(body, 0.75), x - 12 + k * 6 + Math.round(Math.sin(t / 10 + k + s2 * 0.7) * (s2 + 1)), y - 30 + s2 * 6 + bob, 3, 6);
+      box(g, dk(body, 0.8), x - 18, y - 62 + bob, 36, 33); box(g, body, x - 15, y - 65 + bob, 30, 33); box(g, pal.light, x - 9, y - 54 + bob, 18, 15); box(g, eye, x - 3 + Math.round(Math.sin(t / 22) * 3), y - 51 + bob, 9, 9);
+    } else if (f.kind === 2) { // a stalk: ringed, crowned with three eyes on stems
+      for (let r = 0; r < 9; r++) box(g, r % 2 ? dk(body, 0.8) : body, x - 6, y - 8 - r * 6 + bob, 12, 6);
+      for (let k = -1; k <= 1; k++) { const sw = Math.round(Math.sin(t / 12 + k) * 3); box(g, dk(body, 0.7), x + k * 9 + sw, y - 74 + bob, 3, 14); box(g, pal.light, x + k * 9 - 3 + sw, y - 83 + bob, 9, 9); box(g, pal.ink, x + k * 9 + sw, y - 80 + bob, 3, 3); }
+    } else { // a mosaic: cubes drifting round a bright core
+      for (let k = 0; k < 8; k++) { const a = t / 14 + k * 0.785, rx = 21 + (k % 3) * 6; box(g, k % 2 ? body : dk(body, 0.75), x + Math.round(Math.cos(a) * rx) - 6, y - 36 + Math.round(Math.sin(a) * 18) - (k % 3) * 3 + bob, 12 - (k % 3) * 3, 12 - (k % 3) * 3); }
+      box(g, eye, x - 6, y - 42 + bob, 12, 12); box(g, lt(eye, 0.6), x - 3, y - 39 + bob, 6, 6);
     }
   } else if (f.kind === 0) { // a clock-moth: a round dial with two hands for feelers
     const a = t / 20; box(g, pal.light, x - 12, y - 42 + bob, 24, 24); box(g, pal.ink, x - 9, y - 39 + bob, 18, 18); box(g, eye, x - 3 + Math.round(Math.cos(a) * 6), y - 33 + bob + Math.round(Math.sin(a) * 6), Q, Q);

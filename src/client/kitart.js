@@ -16,7 +16,31 @@ const mix = (a, b, k) => a.map((v, i) => Math.round(v + (b[i] - v) * k));
 
 // ---- the people: one figure, dressed from the planet's own table ----
 
+/** Alien bodies, for people that are not robed figures: o.form is blob, stalk, floater or mosaic (colours from o.robe / o.trim / o.eye). */
+function alien(g, x, y, pal, o, clock, id) {
+  const body = o.robe ?? pal.mid, trim = o.trim ?? pal.light, eye = o.eye ?? pal.glow, t = clock * 0.06 + id * 1.9, bob = Math.round(Math.sin(t) * 2);
+  shadow(g, x, y, o.form === 'blob' ? 54 : 34);
+  if (o.form === 'blob') { // a stepped mound with many unequal eyes and a skirt of drips
+    for (let r = 0; r < 6; r++) { const w = 54 - r * 6 - (r > 3 ? 6 : 0); box(g, r % 2 ? dk(body, 0.85) : body, x - w / 2, y - 12 - r * 6 + bob, w, 6); }
+    box(g, lt(body, 0.2), x - 18, y - 40 + bob, 12, 3);
+    [[-12, -26, 9], [3, -30, 6], [12, -22, 9], [-3, -20, 6]].forEach(([ex, ey, s], k) => { box(g, pal.light, x + ex, y + ey + bob, s, s); box(g, pal.ink, x + ex + Math.round(Math.sin(t * 0.5 + k) * 1.5) + 1, y + ey + 3 + bob, 3, 3); });
+    for (let k = 0; k < 5; k++) box(g, dk(body, 0.7), x - 24 + k * 12, y - 6 + (Math.floor(t * 2 + k) % 2) * 3, 6, 6 + k % 3 * 3);
+  } else if (o.form === 'stalk') { // a tall ringed stalk crowned with three eyes on stems
+    for (let r = 0; r < 9; r++) box(g, r % 2 ? dk(body, 0.8) : body, x - 6 - (r > 6 ? 3 : 0), y - 8 - r * 6 + bob, 12 + (r > 6 ? 6 : 0), 6);
+    for (let k = -1; k <= 1; k++) { const sw = Math.round(Math.sin(t + k) * 3); box(g, dk(body, 0.7), x + k * 9 + sw, y - 74 + bob, 3, 14); box(g, pal.light, x + k * 9 - 3 + sw, y - 83 + bob, 9, 9); box(g, pal.ink, x + k * 9 + sw, y - 80 + bob, 3, 3); }
+    box(g, trim, x - 9, y - 18 + bob, 18, 3);
+  } else if (o.form === 'floater') { // a bulb with one great eye and five trailing threads
+    for (let k = 0; k < 5; k++) for (let s = 0; s < 5; s++) box(g, dk(body, 0.75), x - 12 + k * 6 + Math.round(Math.sin(t * 1.3 + k + s * 0.7) * (s + 1)), y - 30 + s * 6 + bob, 3, 6);
+    box(g, dk(body, 0.8), x - 18, y - 62 + bob, 36, 33); box(g, body, x - 15, y - 65 + bob, 30, 33); box(g, lt(body, 0.25), x - 12, y - 62 + bob, 6, 6);
+    box(g, pal.light, x - 9, y - 54 + bob, 18, 15); box(g, eye, x - 3 + Math.round(Math.sin(t * 0.4) * 3), y - 51 + bob, 9, 9); box(g, pal.ink, x + Math.round(Math.sin(t * 0.4) * 3), y - 48 + bob, 3, 3);
+  } else { // a mosaic: cubes drifting round a bright core
+    for (let k = 0; k < 8; k++) { const a = t * 0.8 + k * 0.785, rx = 21 + (k % 3) * 6; box(g, k % 2 ? body : dk(body, 0.75), x + Math.round(Math.cos(a) * rx) - 6, y - 36 + Math.round(Math.sin(a) * 18) - (k % 3) * 3 + bob, 12 - (k % 3) * 3, 12 - (k % 3) * 3); }
+    box(g, eye, x - 6, y - 42 + bob, 12, 12); box(g, lt(eye, 0.6), x - 3, y - 39 + bob, 6, 6); box(g, trim, x - 3, y - 8, 6, 3);
+  }
+}
+
 function figure(g, x, y, pal, o, clock, id) {
+  if (o.form) return alien(g, x, y, pal, o, clock, id);
   const sway = Math.round(Math.sin(clock * 0.06 + id * 1.7) * 1), robe = o.robe ?? pal.mid, trim = o.trim ?? pal.light, sit = o.sit;
   shadow(g, x, y, 34);
   const top = y - (sit ? 30 : 48) + sway;

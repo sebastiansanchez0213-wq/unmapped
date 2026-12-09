@@ -13,6 +13,7 @@ import { withFolk } from './folk.js';
 import { osseon } from './osseon.js';
 import { withBoneRoads } from './osseonquest.js';
 import { withTimeRoads } from './tempusquest.js';
+import { withDermaCity } from './dermacity.js';
 import { withLongCircuit } from './circuitraquest.js';
 import { withTame } from './tame.js';
 import { withHaul } from './haul.js';
@@ -27,6 +28,7 @@ Circuitra: withWilds('Circuitra', circuitra), Corona: withDeep('Corona', withTam
 // the second-round quest kit wraps (kept off the long line above so that nobody's edit of it clashes)
 PLAIN.Osseon = withBoneRoads(PLAIN.Osseon);
 PLAIN.Tempus = withTimeRoads(PLAIN.Tempus);
+PLAIN.Derma = withDermaCity(PLAIN.Derma);
 PLAIN.Circuitra = withLongCircuit(PLAIN.Circuitra);
 export const WORLDS = Object.fromEntries(Object.entries(PLAIN).map(([name, spec]) => [name, withHaul(name, spec)]));
 
