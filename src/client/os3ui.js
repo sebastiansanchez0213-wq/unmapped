@@ -27,8 +27,8 @@ const FAR = [['THE VERTEBRAL FIELDS', 66000, 11000], ['THE KNUCKLE ISLES', 83000
 const TABS = ['CREATURES', 'PLANET MAP', 'SPACE MAP'];
 let tab = null, last = {}, ended = null;
 const box = (g, c, x, y, w, h) => { g.color(...c); g.fill(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); };
-const panel = (g, x, y, w, h) => { box(g, [120, 240, 255], x - 3, y - 3, w + 6, h + 6); box(g, [14, 12, 30, 245], x, y, w, h); };
-const bar = (g, x, y, w, k, c) => { box(g, [8, 6, 18], x - 2, y - 2, w + 4, 12); box(g, [60, 52, 80], x, y, w, 8); box(g, c, x, y, w * Math.max(0, k), 8); };
+const panel = (g, x, y, w, h) => { box(g, [18, 10, 7], x - 7, y - 7, w + 14, h + 14); box(g, [212, 160, 88], x - 4, y - 4, w + 8, h + 8); box(g, [40, 26, 19, 248], x, y, w, h); box(g, [255, 220, 160, 40], x, y, w, 3); };
+const bar = (g, x, y, w, k, c) => { box(g, [8, 6, 18], x - 2, y - 2, w + 4, 12); box(g, [76, 54, 40], x, y, w, 8); box(g, c, x, y, w * Math.max(0, k), 8); };
 const left = (g, text, x, y, s, c) => g.label(text, x + text.length * 3 * s, y, s, c);
 const life = k => (k > 0.5 ? [110, 240, 170] : k > 0.25 ? [255, 214, 90] : [255, 100, 100]);
 
@@ -85,7 +85,7 @@ export function inputOs3({ input, state, ws, player, commands, busy }) {
 function hpRow(g, x, y, name, lvl, hp, max, w = 220) {
   left(g, `${name}  LV ${lvl}`, x, y, 1, '#fff');
   bar(g, x, y + 12, w, hp / max, life(hp / max));
-  left(g, `${Math.ceil(hp)}/${max}`, x + w + 8, y + 12, 1, '#bff6ff');
+  left(g, `${Math.ceil(hp)}/${max}`, x + w + 8, y + 12, 1, '#ffe4b8');
 }
 
 function fighter(g, o, b, x, y, flip, flash) {
@@ -218,7 +218,7 @@ function battle(g, state, os, clock) {
     const x = 20 + i * 140;
     panel(g, x, H - 96, 126, 28);
     if (b.me === i) box(g, [255, 232, 160], x, H - 96, 126, 3);
-    left(g, `${i + 1} ${name.slice(0, 16)}`, x + 6, H - 90, 1, k > 0 ? '#fff' : '#776e8c');
+    left(g, `${i + 1} ${name.slice(0, 16)}`, x + 6, H - 90, 1, k > 0 ? '#fff' : '#8c7260');
     bar(g, x + 6, H - 78, 112, k, life(k));
   });
   me.moves.forEach((id, i) => {
@@ -226,7 +226,7 @@ function battle(g, state, os, clock) {
     panel(g, x, H - 52, 158, 24);
     box(g, [...(m.col ?? [120, 200, 255]), cd ? 70 : 40], x, H - 52, 158 * (1 - cd), 24);
     box(g, m.col ?? [120, 200, 255], x, H - 52, 5, 24);
-    left(g, `${'JKL'[i]} ${m.name}${m.acid ? ` (${o.acid})` : ''}`, x + 11, H - 44, 1, cd ? '#8a86a8' : '#fff');
+    left(g, `${'JKL'[i]} ${m.name}${m.acid ? ` (${o.acid})` : ''}`, x + 11, H - 44, 1, cd ? '#a08a74' : '#fff');
   });
   left(g, `SPACE DODGE   Q ORB (${o.orb})   H SALVE (${o.salve})   1-4 SWAP${b.kind === 'wild' ? '   X FLEE' : ''}`, 20, H - 16, 1, '#ffe8a0');
   const big = b.over === 'won' ? 'YOU WIN!' : b.over === 'lost' ? 'ALL DOWN...' : b.over === 'caught' ? `CAUGHT ${s.name}!` : b.wait > 0 ? b.msg || 'READY...' : '';
@@ -238,28 +238,28 @@ function shop(g, state) {
   panel(g, 230, 150, 500, 250);
   g.label(`TRADER    ${o.glint} ${CURRENCY}`, W / 2, 166, 2, '#ffe8a0');
   Object.values(ITEMS).forEach((it, i) => {
-    left(g, `${i + 1}  ${it.name} x${it.gives}   ${it.cost} ${CURRENCY}`, 256, 206 + i * 52, 2, o.glint >= it.cost ? '#fff' : '#776e8c');
-    left(g, it.desc, 284, 230 + i * 52, 1, '#9fd8e8');
+    left(g, `${i + 1}  ${it.name} x${it.gives}   ${it.cost} ${CURRENCY}`, 256, 206 + i * 52, 2, o.glint >= it.cost ? '#fff' : '#8c7260');
+    left(g, it.desc, 284, 230 + i * 52, 1, '#d8b890');
   });
-  g.label(`YOU HAVE: ${o.orb} ORBS, ${o.acid} ACID, ${o.salve} SALVE.   X CLOSES`, W / 2, 374, 1, '#bff6ff');
+  g.label(`YOU HAVE: ${o.orb} ORBS, ${o.acid} ACID, ${o.salve} SALVE.   X CLOSES`, W / 2, 374, 1, '#ffe4b8');
 }
 
 function creatures(g, state) {
   const o = roster(state);
   o.party.forEach((m, i) => {
     const s = SPECIES[m.sp], y = 130 + i * 74;
-    box(g, [34, 30, 58], 170, y, 620, 66);
+    box(g, [64, 42, 30], 170, y, 620, 66);
     alien(g.ctx, s.art, s.col, 205, y + 60, 3, { big: s.big });
     hpRow(g, 245, y + 10, s.name, m.lvl, m.hp, maxHp(m), 150);
-    left(g, s.moves.map(id => MOVES[id].name).join(', '), 245, y + 38, 1, '#bff6ff');
+    left(g, s.moves.map(id => MOVES[id].name).join(', '), 245, y + 38, 1, '#ffe4b8');
     left(g, s.tool ? `${TOOLS[s.tool].name}: ${TOOLS[s.tool].does}` : s.evo ? `CHANGES AT LV ${s.evo[0]}` : '', 245, y + 52, 1, '#ffe8a0');
-    left(g, i ? 'CLICK: SEND FIRST' : 'GOES FIRST', 665, y + 10, 1, '#9fd8e8');
+    left(g, i ? 'CLICK: SEND FIRST' : 'GOES FIRST', 665, y + 10, 1, '#d8b890');
   });
-  left(g, o.box.length ? 'IN YOUR BAG (CLICK TO BRING OUT)' : 'CATCH MORE: WALK THE TUFTED SAND ON THE ROUTES.', 175, 370, 1, '#9fd8e8');
+  left(g, o.box.length ? 'IN YOUR BAG (CLICK TO BRING OUT)' : 'CATCH MORE: WALK THE TUFTED SAND ON THE ROUTES.', 175, 370, 1, '#d8b890');
   o.box.slice(0, 18).forEach((m, i) => left(g, `${SPECIES[m.sp].name} LV ${m.lvl}`, 175 + (i % 3) * 205, 392 + Math.floor(i / 3) * 26, 1, '#fff'));
   const have = toolsOf(o);
   left(g, `TOOLS: ${Object.entries(TOOLS).map(([k, t]) => (have.has(k) ? t.name : '???')).join('  ')}`, 175, 552, 1, '#ffe8a0');
-  left(g, `MET ${Object.keys(o.seen).length} OF ${Object.keys(SPECIES).length}    ${o.glint} ${CURRENCY}`, 560, 552, 1, '#bff6ff');
+  left(g, `MET ${Object.keys(o.seen).length} OF ${Object.keys(SPECIES).length}    ${o.glint} ${CURRENCY}`, 560, 552, 1, '#ffe4b8');
 }
 
 function planetMap(g, state, ws, p) {
@@ -286,7 +286,7 @@ function planetMap(g, state, ws, p) {
   const room = M.inRooms(p.y) ? M.roomOf(p.x, p.y)?.at : null, [px, py] = at(room?.x ?? p.x, room?.y ?? p.y);
   box(g, [255, 255, 255], px - 6, py - 6, 12, 12); box(g, [255, 70, 90], px - 4, py - 4, 8, 8);
   g.label('YOU', px, py + 10, 1, '#fff');
-  left(g, `SEALS ${Math.min(o.seals.length, CITIES.length)}/${CITIES.length}    RED: SHUT GATE    WHITE: OUTPOST`, 170, 556, 1, '#9fd8e8');
+  left(g, `SEALS ${Math.min(o.seals.length, CITIES.length)}/${CITIES.length}    RED: SHUT GATE    WHITE: OUTPOST`, 170, 556, 1, '#d8b890');
 }
 
 const WORLDS8 = [['OSSEON', [90, 200, 230]], ['DERMA', [220, 150, 140]], ['CORONA', [255, 190, 90]], ['FLESHENG', [200, 90, 100]], ['VIGIL', [190, 190, 240]], ['CIRCUITRA', [110, 220, 140]], ['TEMPUS', [210, 190, 120]], ['EMPYREAN', [250, 245, 220]]];
@@ -298,10 +298,10 @@ function spaceMap(g, ws, clock) {
     box(g, [255, 255, 255, open ? 90 : 25], x - 20, y - 22, 21, 9);
     if (i < 7) box(g, [90, 90, 130], i === 3 ? x : x + 46, i === 3 ? y + 66 : y, i === 3 ? 4 : 68, 4);
     if (open) { g.color(255, 232, 160, 150 + 90 * Math.sin(clock / 20)); g.ring(x - 48, y - 48, 96, 96); }
-    g.label(name, x, y + 52, 1, open ? '#fff' : '#8a86a8');
-    g.label(open ? (ws.slain ? 'COMPLETE' : 'YOU ARE HERE') : i === 1 && ws.slain ? 'TO BE CONTINUED' : 'LOCKED', x, y + 66, 1, open ? '#ffe8a0' : '#8a86a8');
+    g.label(name, x, y + 52, 1, open ? '#fff' : '#a08a74');
+    g.label(open ? (ws.slain ? 'COMPLETE' : 'YOU ARE HERE') : i === 1 && ws.slain ? 'TO BE CONTINUED' : 'LOCKED', x, y + 66, 1, open ? '#ffe8a0' : '#a08a74');
   });
-  g.label(ws.slain ? 'YOUR ROCKET IS FREE TO FLY.' : 'THE ROCKET IS GROUNDED UNTIL THE SOULMAW FALLS.', W / 2, 540, 1, '#bff6ff');
+  g.label(ws.slain ? 'YOUR ROCKET IS FREE TO FLY.' : 'THE ROCKET IS GROUNDED UNTIL THE SOULMAW FALLS.', W / 2, 540, 1, '#ffe4b8');
 }
 
 /** The next thing to do, as a spot in the world. */
@@ -326,7 +326,7 @@ export function hudOs3(g, ws) {
   }
   const o = roster(state);
   panel(g, W / 2 - 190, H - 30, 380, 18);
-  g.label(os.mode === 'BOSS' ? `J KNIFE  L ACID (${o.acid})  K REGROW (SAND ${ws.maw?.sand ?? 0})  E CORE` : `${o.glint} ${CURRENCY}  ORBS ${o.orb}   WASD  E TALK  M MAP  C CREATURES  H HEAL`, W / 2, H - 25, 1, '#bff6ff');
+  g.label(os.mode === 'BOSS' ? `J KNIFE  L ACID (${o.acid})  K REGROW (SAND ${ws.maw?.sand ?? 0})  E CORE` : `${o.glint} ${CURRENCY}  ORBS ${o.orb}   WASD  E TALK  M MAP  C CREATURES  H HEAL`, W / 2, H - 25, 1, '#ffe4b8');
   if (ws.fight) { g.label(`THE SOULMAW   SHARDS ${ws.fight.hits}/3`, W / 2, 18, 2, '#ff9a9a'); bar(g, W / 2 - 150, 40, 300, ws.fight.state === 'stuck' ? 1 : ws.fight.cycle / 3600, [190, 150, 255]); }
   else if (tab === null && !os.shop && !M.inRooms(p.y)) { // an arrow to the next goal
     const to = goal(ws);
@@ -338,17 +338,17 @@ export function hudOs3(g, ws) {
   if (os.shop) shop(g, state);
   // the sidebar's handle
   panel(g, W - 28, 72, 24, 86);
-  [...'TEAM'].forEach((c, i) => g.label(c, W - 16, 82 + i * 18, 1, '#bff6ff'));
+  [...'TEAM'].forEach((c, i) => g.label(c, W - 16, 82 + i * 18, 1, '#ffe4b8'));
   if (tab !== null) {
     panel(g, 150, 54, 660, 520);
-    TABS.forEach((name, i) => { box(g, i === tab ? [70, 130, 160] : [34, 30, 58], 156 + i * 218, 60, 212, 30); g.label(name, 262 + i * 218, 70, 1, '#fff'); });
+    TABS.forEach((name, i) => { box(g, i === tab ? [158, 104, 50] : [64, 42, 30], 156 + i * 218, 60, 212, 30); g.label(name, 262 + i * 218, 70, 1, '#fff'); });
     if (tab === 0) creatures(g, state); else if (tab === 1) planetMap(g, state, ws, p); else spaceMap(g, ws, clock);
   }
   if (ended !== null && ended >= 0) {
     ended++;
     if (ended > 150) {
       box(g, [6, 5, 14, Math.min(235, (ended - 150) * 4)], 0, 0, W, H);
-      g.label('OSSEON IS FREE', W / 2, 220, 4, '#bff6ff');
+      g.label('OSSEON IS FREE', W / 2, 220, 4, '#ffe4b8');
       g.label('TO BE CONTINUED', W / 2, 300, 5, '#ffe8a0');
       g.label('PRESS ENTER', W / 2, 400, 2, '#fff');
     }

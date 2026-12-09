@@ -2,7 +2,7 @@
 // are in os3ui.js. Everything is square pixels in deep blue, cyan and bone.
 
 import * as M from '../sim/os3/map.js';
-import { CITIES, SPECIES } from '../sim/os3/data.js';
+import { CITIES, SPECIES, ROUTES } from '../sim/os3/data.js';
 import { keeperOf } from '../sim/os3/world.js';
 import { HOLE, WARN } from '../sim/os3/boss.js';
 import { VIEW_W as W, VIEW_H as H } from '../sim/space.js';
@@ -112,28 +112,64 @@ function tile(tx, ty) {
 const box = (g, c, x, y, w, h) => { g.color(...c); g.fill(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); };
 
 function room(g, ws, r, cx, cy, clock) {
-  box(g, [6, 5, 14], 0, 0, W, H);
-  const x = r.rx - cx, y = r.ry - cy, town = r.kind === 'outpost' ? null : CITIES[r.at.city], tint = town?.tint ?? [96, 84, 112];
-  box(g, tint.map(v => v * 0.75), x - 14, y - 14, M.ROOM_W + 28, M.ROOM_H + 28);
-  box(g, [58, 50, 70], x, y, M.ROOM_W, M.ROOM_H);
-  for (let j = 84; j < M.ROOM_H; j += 32) for (let i = (j / 32) % 2 * 24; i < M.ROOM_W - 20; i += 48) box(g, [66, 57, 80], x + i, y + j, 44, 28);
-  box(g, tint, x, y, M.ROOM_W, 84);
-  for (let i = 20; i < M.ROOM_W; i += 56) { box(g, [226, 214, 190], x + i, y + 6, 10, 72); box(g, [150, 138, 126], x + i + 10, y + 6, 4, 72); }
-  const beat = 0.5 + 0.5 * Math.sin(clock / 18);
-  for (const i of [70, M.ROOM_W - 100]) { // acid lamps
-    box(g, [120, 240, 255, 40 + beat * 40], x + i - 14, y + 20, 58, 58);
-    box(g, [30, 26, 44], x + i, y + 34, 30, 36); box(g, [120, 240, 255], x + i + 6, y + 40 + beat * 6, 18, 24 - beat * 6);
+  box(g, [12, 7, 6], 0, 0, W, H);
+  const x = r.rx - cx, y = r.ry - cy, town = r.kind === 'outpost' ? null : CITIES[r.at.city], RW = M.ROOM_W, RH = M.ROOM_H;
+  const wood = [92, 60, 40], dark = [46, 28, 20], brass = [212, 160, 88], light = [255, 196, 104];
+  const shade = (c, k) => c.map(v => Math.min(255, v * k));
+  box(g, [20, 11, 8], x - 24, y - 24, RW + 48, RH + 48); box(g, [88, 58, 40], x - 16, y - 16, RW + 32, RH + 32); box(g, dark, x - 6, y - 6, RW + 12, RH + 12);
+  // floorboards
+  for (let j = 84, row = 0; j < RH; j += 20, row++) {
+    for (let i = -(row * 52 % 96); i < RW; i += 96) {
+      const a = Math.max(0, i), w = Math.min(RW, i + 96) - a, k = 0.84 + hsh(i + r.id * 7, row) * 0.3;
+      if (w <= 0) continue;
+      box(g, shade(wood, k), x + a, y + j, w, Math.min(20, RH - j));
+      box(g, shade(wood, k * 1.18), x + a, y + j, w, 4);
+      box(g, dark, x + a, y + j, 4, Math.min(20, RH - j));
+      if (w > 48 && hsh(row, i) > 0.6) box(g, shade(wood, k * 0.75), x + a + 20, y + j + 10, 24, 4);
+    }
+    box(g, dark, x, y + j, RW, 2);
   }
-  const door = (dx, dy, w, h, label) => { box(g, [12, 10, 22], x + dx, y + dy, w, h); box(g, [150, 240, 255], x + dx + 6, y + dy + 4, w - 12, 4); g.label(label, x + dx + w / 2, y + dy - 12, 1, '#bff6ff'); };
-  if (r.kind === 'outpost') { door(0, 200, 40, 120, 'BACK'); door(M.ROOM_W - 40, 200, 40, 120, 'ONWARD'); }
-  else door(M.ROOM_W / 2 - 46, M.ROOM_H - 22, 92, 22, 'OUT');
-  g.label(r.kind === 'outpost' ? r.name : r.kind === 'trial' ? town.trial.name : town.name, x + M.ROOM_W / 2, y - 34, 2, '#ffe8a0');
-  if (r.kind === 'trial') for (const s of [-1, 1]) for (let j = 0; j < 3; j++) { box(g, [226, 214, 190], x + 310 + s * 190 - 8, y + 130 + j * 80, 16, 44); box(g, [120, 240, 255], x + 310 + s * 190 - 5, y + 122 + j * 80, 10, 10); }
-  if (r.kind === 'shop' || r.shop) for (let i = 0; i < 6; i++) { box(g, [96, 70, 62], x + 90 + i * 76, y + 92, 52, 12); box(g, [[150, 240, 255], [240, 240, 250], [180, 150, 255]][i % 3], x + 102 + i * 76, y + 74, 22, 18); }
-  if (r.kind === 'rest') for (const i of [100, 440]) { box(g, [172, 150, 128], x + i, y + 220, 90, 130); box(g, [226, 214, 190], x + i + 10, y + 230, 70, 28); }
-  const k = keeperOf(r);
-  box(g, [96, 70, 90], k.x - cx - 70, k.y - cy + 6, 140, 22);
-  box(g, [226, 214, 190], k.x - cx - 70, k.y - cy + 4, 140, 6);
+  // the back wall: stone below, beams across
+  box(g, [58, 38, 30], x, y, RW, 88);
+  for (let j = 4, row = 0; j < 80; j += 16, row++) for (let i = (row % 2) * 16; i < RW - 8; i += 32) { const k = 0.8 + hsh(i, j + r.id) * 0.4; box(g, shade([76, 52, 40], k), x + i, y + j, 28, 12); box(g, shade([104, 74, 56], k), x + i, y + j, 28, 4); }
+  box(g, dark, x, y + 80, RW, 8); box(g, brass, x, y + 88, RW, 4); box(g, [0, 0, 0, 90], x, y + 92, RW, 16);
+  for (let i = 0; i <= RW - 16; i += 151) { box(g, dark, x + i, y, 16, 92); box(g, wood, x + i + 4, y, 6, 88); }
+  // a rug
+  const rug = r.kind === 'trial' ? [132, 44, 36] : r.kind === 'rest' ? [112, 62, 76] : [128, 78, 36];
+  box(g, dark, x + 214, y + 224, 192, 132); box(g, rug, x + 218, y + 228, 184, 124); box(g, brass, x + 230, y + 240, 160, 100); box(g, rug, x + 236, y + 246, 148, 88);
+  for (let i = 0; i < 4; i++) box(g, brass, x + 298 - i * 12, y + 278 + i * 8, 24 + i * 24, 4), box(g, brass, x + 298 - i * 12, y + 302 - i * 8, 24 + i * 24, 4);
+  // hanging lanterns and the pools of light under them
+  const beat = Math.sin(clock / 14);
+  for (const i of [76, 226, 378, 528]) {
+    for (const [s, a] of [[130, 12], [90, 16], [56, 20]]) box(g, [...light, a + beat * 4], x + i + 8 - s / 2, y + 70 - s / 3, s, s);
+    box(g, dark, x + i + 6, y, 4, 28); box(g, [20, 11, 8], x + i - 4, y + 28, 24, 28); box(g, light, x + i, y + 34, 16, 16 + beat * 2); box(g, [255, 244, 210], x + i + 6, y + 38, 4, 8); box(g, brass, x + i - 4, y + 26, 24, 6); box(g, brass, x + i - 2, y + 56, 20, 4);
+  }
+  const door = (dx, dy, w, h, label) => { box(g, brass, x + dx - 4, y + dy - 4, w + 8, h + 8); box(g, [16, 9, 6], x + dx, y + dy, w, h); box(g, [...light, 60], x + dx + 6, y + dy + 4, w - 12, h - 8); g.label(label, x + dx + w / 2, y + dy - 16, 1, '#ffdca0'); };
+  if (r.kind === 'outpost') { door(4, 200, 34, 120, 'BACK'); door(RW - 38, 200, 34, 120, 'ONWARD'); }
+  else door(RW / 2 - 46, RH - 22, 92, 18, 'OUT');
+  g.label(r.kind === 'outpost' ? r.name : r.kind === 'trial' ? town.trial.name : town.name, x + RW / 2, y - 44, 2, '#ffdca0');
+  const barrel = (bx, by) => { box(g, [0, 0, 0, 80], bx - 4, by + 44, 48, 10); box(g, dark, bx, by, 40, 50); box(g, wood, bx + 4, by + 4, 32, 42); for (const j of [10, 34]) box(g, brass, bx, by + j, 40, 4); box(g, shade(wood, 1.4), bx + 8, by + 4, 6, 42); };
+  const crate = (bx, by) => { box(g, [0, 0, 0, 80], bx - 4, by + 38, 52, 10); box(g, dark, bx, by, 44, 44); box(g, shade(wood, 1.15), bx + 4, by + 4, 36, 36); box(g, dark, bx + 4, by + 20, 36, 4); box(g, dark, bx + 20, by + 4, 4, 36); };
+  barrel(x + 22, y + 108); crate(x + 68, y + 116); barrel(x + RW - 62, y + 108); crate(x + RW - 114, y + 116);
+  if (r.kind === 'trial') for (const s of [-1, 1]) for (let j = 0; j < 3; j++) { // braziers down both sides
+    const bx = x + 310 + s * 200, by = y + 170 + j * 76, f = Math.floor(clock / 7 + j) % 3 * 4;
+    box(g, [...light, 36], bx - 28, by - 44, 56, 56); box(g, dark, bx - 10, by - 4, 20, 36); box(g, brass, bx - 14, by - 8, 28, 8); box(g, [255, 150, 60], bx - 8, by - 22 - f, 16, 14 + f); box(g, [255, 232, 170], bx - 4, by - 16, 8, 8);
+  }
+  if (r.kind === 'shop' || r.shop) for (let i = 0; i < 6; i++) { // shelves of jars
+    const bx = x + 40 + i * 102, c = [[190, 120, 60], [150, 170, 96], [168, 74, 62]][i % 3];
+    if (i === 2 || i === 3) continue;
+    box(g, dark, bx, y + 64, 60, 8); box(g, brass, bx, y + 64, 60, 3);
+    for (const [j, h] of [[6, 24], [24, 18], [42, 28]]) { box(g, [20, 11, 8], bx + j - 2, y + 62 - h, 16, h + 2); box(g, c, bx + j, y + 64 - h, 12, h - 2); box(g, [255, 232, 190, 150], bx + j + 2, y + 66 - h, 4, 8); }
+  }
+  if (r.kind === 'rest') for (const i of [100, 440]) { // beds
+    box(g, [0, 0, 0, 80], x + i - 6, y + 340, 102, 18); box(g, dark, x + i - 4, y + 214, 98, 140); box(g, wood, x + i, y + 218, 90, 132);
+    box(g, [196, 172, 136], x + i + 6, y + 224, 78, 120); box(g, [236, 220, 188], x + i + 16, y + 230, 58, 26); box(g, [132, 52, 40], x + i + 6, y + 268, 78, 76); box(g, [168, 74, 52], x + i + 6, y + 268, 78, 10); for (let j = 290; j < 340; j += 18) box(g, brass, x + i + 6, y + j, 78, 3);
+  }
+  const k = keeperOf(r), kx = k.x - cx, ky = k.y - cy;
+  box(g, [0, 0, 0, 90], kx - 80, ky + 30, 160, 10);
+  box(g, dark, kx - 76, ky + 2, 152, 32); box(g, wood, kx - 72, ky + 10, 144, 20);
+  for (let i = -64; i < 70; i += 28) box(g, dark, kx + i, ky + 12, 4, 18);
+  box(g, brass, kx - 76, ky + 2, 152, 8); box(g, [255, 232, 180], kx - 76, ky + 2, 152, 2);
 }
 
 export function paintOs3(g, ws, camX, camY, clock, viewer) {
@@ -317,25 +353,89 @@ function lamp(g, L, x, y, clock) {
   box(g, [...L.glow, 60 + f], x - 16, y - 68, 32, 32); box(g, [8, 5, 8], x - 10, y - 62, 20, 20); box(g, L.glow, x - 6, y - 58, 12, 12); box(g, [255, 246, 214], x - 2, y - 56, 4, 8);
 }
 
+/** A stone pillar with a lamp on it, its foot at (x, y). */
+function pillar(g, x, y, tall, flame, clock) {
+  box(g, [0, 0, 0, 80], x - 22, y - 4, 48, 12);
+  box(g, [20, 11, 8], x - 18, y - tall, 36, tall + 4);
+  for (let j = 4, row = 0; j < tall; j += 14, row++) { box(g, row % 2 ? [112, 84, 64] : [96, 70, 54], x - 14, y - j - 10, 28, 12); box(g, [146, 114, 88], x - 14, y - j - 10, 28, 3); }
+  box(g, [20, 11, 8], x - 22, y - tall - 10, 44, 12); box(g, [168, 128, 90], x - 18, y - tall - 8, 36, 6);
+  if (!flame) return;
+  const f = Math.floor(clock / 7 + x) % 3 * 4;
+  box(g, [255, 184, 82, 40], x - 28, y - tall - 52, 56, 52); box(g, [255, 150, 60], x - 8, y - tall - 26 - f, 16, 16 + f); box(g, [255, 232, 170], x - 4, y - tall - 20, 8, 8);
+}
+
 function outpost(g, o, x, y, clock) {
-  for (let s = -150; s <= 150; s += 20) if (Math.abs(s) > 60) { const px = x - o.uy * s, py = y + o.ux * s; box(g, [20, 16, 34], px - 10, py - 30, 20, 38); box(g, [214, 204, 184], px - 7, py - 34, 14, 36); box(g, [120, 240, 255], px - 3, py - 40, 6, 6); }
-  house(g, { kind: 'x', city: 4, w: 132, h: 104 }, x, y - 4, clock);
-  box(g, [14, 11, 26, 230], x - o.name.length * 3 - 6, y - 92, o.name.length * 6 + 12, 14);
-  g.label(o.name, x, y - 90, 1, '#ffe8a0');
+  for (let s = -150; s <= 150; s += 24) if (Math.abs(s) > 70) { // a palisade out to both sides
+    const px = Math.round(x - o.uy * s), py = Math.round(y + o.ux * s), h = 52 + (Math.abs(s) % 3) * 4;
+    box(g, [20, 11, 8], px - 12, py - h, 24, h + 6); box(g, [104, 70, 46], px - 8, py - h + 4, 16, h - 2); box(g, [140, 100, 68], px - 8, py - h + 4, 5, h - 2); box(g, [20, 11, 8], px - 8, py - h - 6, 16, 8); box(g, [104, 70, 46], px - 4, py - h - 4, 8, 8); box(g, [60, 38, 26], px - 12, py - 24, 24, 6);
+  }
+  house(g, { x: o.x, y: o.y, kind: 'deco', city: 0, w: 210, h: 170, art: 4, shape: 'twin' }, x, y - 24, clock);
+  for (const s of [-1, 1]) pillar(g, x + s * 118, y + 56, 76, true, clock);
+  const w = o.name.length * 6 + 20;
+  box(g, [20, 11, 8], x - w / 2 - 4, y - 190, w + 8, 24); box(g, [110, 76, 48], x - w / 2, y - 186, w, 16);
+  g.label(o.name, x, y - 182, 1, '#ffe8b0');
 }
 
 function gate(g, gt, x, y, open, clock) {
-  const tool = !gt.need.startsWith('seal:'), col = gt.need === 'glide' ? [90, 200, 255] : gt.need === 'light' ? [255, 226, 130] : gt.need === 'burrow' ? [214, 160, 110] : [190, 150, 255];
-  for (let s = -135; s <= 135; s += 27) {
-    const px = x - gt.uy * s, py = y + gt.ux * s, end = Math.abs(s) > 110;
-    if (open && !end) continue;
-    box(g, [20, 16, 34], px - 9, py - (end ? 60 : 40), 18, end ? 64 : 44);
-    box(g, [226, 214, 190], px - 6, py - (end ? 56 : 36), 12, end ? 58 : 38);
-    box(g, [...col, 150 + 90 * Math.sin(clock / 15 + s)], px - 4, py - (end ? 64 : 44), 8, 8);
+  const tool = !gt.need.startsWith('seal:');
+  const posts = [];
+  for (let s = -135; s <= 135; s += 27) posts.push([s, Math.round(x - gt.uy * s), Math.round(y + gt.ux * s)]);
+  posts.sort((a, b) => a[2] - b[2]);
+  for (const [s, px, py] of posts) {
+    if (Math.abs(s) > 110) pillar(g, px, py, 84, true, clock);
+    else if (!open) { // iron-banded timbers
+      box(g, [20, 11, 8], px - 15, py - 52, 30, 56); box(g, [100, 66, 44], px - 11, py - 48, 22, 50); box(g, [138, 98, 66], px - 11, py - 48, 6, 50);
+      for (const j of [40, 14]) { box(g, [38, 30, 30], px - 15, py - j, 30, 8); box(g, [212, 160, 88], px - 3, py - j + 2, 6, 4); }
+      box(g, [20, 11, 8], px - 7, py - 62, 14, 12); box(g, [150, 140, 130], px - 3, py - 60, 6, 10);
+    }
   }
-  if (!open) g.label(tool ? gt.need.toUpperCase() : CITIES[+gt.need.slice(5)].trial.seal, x, y - 72, 1, `rgb(${col})`);
+  if (open) return;
+  const text = tool ? gt.need.toUpperCase() : CITIES[+gt.need.slice(5)].trial.seal, w = text.length * 6 + 20;
+  box(g, [20, 11, 8], x - w / 2 - 4, y - 128, w + 8, 24); box(g, [110, 76, 48], x - w / 2, y - 124, w, 16);
+  g.label(text, x, y - 120, 1, '#ffe8b0');
 }
 
+// ---- what lies beside the road: boulders, old ribs, dead thorn and clumps of glowcaps ----
+let waysides = null;
+function waysideList() {
+  if (waysides) return waysides;
+  waysides = [];
+  for (const [ri, r] of ROUTES.entries()) for (let d = 0, n = 0; d < r.len; d += 46, n++) {
+    const p = M.pointAt(r, d / r.len), side = n % 2 ? 1 : -1, off = 150 + hsh(n, ri + 3) * 230;
+    const x = Math.round(p.x - p.uy * off * side), y = Math.round(p.y + p.ux * off * side);
+    if (M.townAt(x, y) || M.onRoute(x, y).d < 146 || Math.hypot(x - M.ARENA_AT[0], y - M.ARENA_AT[1]) < 800) continue;
+    waysides.push({ x, y, kind: Math.floor(hsh(n, ri + 9) * 4), size: 0.8 + hsh(ri, n) * 0.6, n });
+  }
+  return waysides;
+}
+const props = new Map();
+function prop(kind, variant) { // each drawn once, on a small canvas, one dot to 4 paces
+  const key = kind * 10 + variant;
+  let image = props.get(key);
+  if (image) return image;
+  image = Object.assign(document.createElement('canvas'), { width: 36, height: 36 });
+  const c = image.getContext('2d');
+  const dot = (col, x, y, w = 1, h = 1) => { c.fillStyle = col; c.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); };
+  const lump = (cx, cy, rx, ry, tones) => { for (let y = -ry - 1; y <= ry + 1; y++) for (let x = -rx - 1; x <= rx + 1; x++) { const d = (x / rx) ** 2 + (y / ry) ** 2; if (d <= 1) dot(tones[y + x * 0.5 < -ry * 0.45 ? 2 : y + x * 0.4 > ry * 0.4 ? 0 : 1], cx + x, cy + y); else if ((x / (rx + 1)) ** 2 + (y / (ry + 1)) ** 2 <= 1) dot('#160c08', cx + x, cy + y); } };
+  dot('rgba(0,0,0,0.35)', 6, 31, 24, 3);
+  if (kind === 0) { const t = ['#3a271d', '#5a3e2d', '#7d5a40']; lump(15 + variant, 23, 10, 8, t); lump(25 - variant, 27, 6, 5, t); lump(8, 28, 4, 3, t); }
+  else if (kind === 1) for (let i = 0; i < 3; i++) { // ribs of something big
+    const bx = 7 + i * 9, high = 24 - i * 4 - variant;
+    for (let k = 0; k < high; k++) { const x = bx + Math.round(Math.sin(k / high * 2.4) * 6); dot('#160c08', x - 1, 31 - k, 5, 1); dot(k > high - 4 ? '#f0ddb6' : '#c4ab86', x, 31 - k, 3, 1); }
+  } else if (kind === 2) { // dead thorn
+    const branch = (x, y, dx, len, w) => { for (let k = 0; k < len; k++) { x += dx + (hsh(k, x + variant) - 0.5) * 0.6; y -= 1; dot('#160c08', x - 1, y, w + 2, 1); dot('#6a4a34', x, y, w, 1); if (w > 1 && k % 6 === 4) branch(x, y, (k % 12 < 6 ? -1 : 1) * 0.9, len * 0.5, 1); } };
+    branch(17, 32, 0, 22, 3); branch(16, 28, -0.7, 13, 2); branch(19, 26, 0.7, 15, 2);
+  } else for (const [x, y, r] of [[11, 27, 5], [22, 23, 7], [28, 29, 3]]) { // glowcaps
+    dot('#160c08', x - 2, y, 5, 33 - y); dot('#c8b290', x - 1, y, 3, 32 - y);
+    lump(x, y - 1, r, Math.max(2, r - 3), ['#8a4420', '#c86c2c', '#f0a448']); dot('#ffe6a8', x - 2, y - 3, 2, 1); dot('#ffe6a8', x + 2, y - 1, 1, 1);
+  }
+  props.set(key, image);
+  return image;
+}
+function wayside(g, w, x, y, clock) {
+  const s = Math.round(36 * 4 * w.size / 4) * 4;
+  g.ctx.drawImage(prop(w.kind, w.n % 3), Math.round(x - s / 2), Math.round(y - s * 0.9), s, s);
+}
 
 export function standingOs3(g, ws, cx, cy, clock, viewer) {
   if (!ws.os3 || !viewer) return [];
@@ -355,10 +455,11 @@ export function standingOs3(g, ws, cx, cy, clock, viewer) {
     });
     add(`n${t.id}`, t.x, t.y - 120, () => { // the city's name stone
       const x = t.x - cx, y = t.y - cy - 130;
-      box(g, [20, 16, 34], x - 80, y - 30, 160, 34); box(g, [120, 240, 255], x - 76, y - 26, 152, 3); g.label(t.name, x, y - 16, 2, '#e8faff');
+      box(g, [20, 11, 8], x - 84, y - 34, 168, 42); box(g, [110, 76, 48], x - 80, y - 30, 160, 34); box(g, [212, 160, 88], x - 76, y - 26, 152, 3); g.label(t.name, x, y - 16, 2, '#ffe8b0');
     });
   }
   const o = viewer.os;
+  for (const w of waysideList()) add(`s${w.x},${w.y}`, w.x, w.y, () => wayside(g, w, w.x - cx, w.y - cy, clock));
   for (const p of M.OUTPOSTS) add(`o${p.route}`, p.x, p.y + 46, () => outpost(g, p, p.x - cx, p.y - cy, clock));
   for (const gt of M.GATES) add(`g${gt.route}${gt.t}`, gt.x, gt.y + 10, () => gate(g, gt, gt.x - cx, gt.y - cy, gt.need.startsWith('seal:') ? ws.seals.includes(+gt.need.slice(5)) : ws.tools.includes(gt.need), clock));
   for (const t of M.TRAINERS) add(t.id, t.x, t.y + 16, () => {

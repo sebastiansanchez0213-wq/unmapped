@@ -268,7 +268,7 @@ export class TitleScreen {
     }
     const sub = 'EVERY WORLD IS WAITING';
     drawShadowed(ctx, sub, W / 2 - Math.trunc(textWidth(sub, 2) / 2), Math.trunc(H * 190 / 400), 2, 'rgb(255,224,140)', '#000');
-    const mode = 'UPDATE MODE';
+    const mode = `UPDATE VERSION ${VERSION}`;
     drawShadowed(ctx, mode, W / 2 - Math.trunc(textWidth(mode, 3) / 2), Math.trunc(H * 212 / 400), 3, Math.trunc(this.tick / 30) % 2 ? 'rgb(255,150,80)' : 'rgb(255,200,120)', '#000');
   }
 
