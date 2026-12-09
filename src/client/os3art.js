@@ -11,6 +11,7 @@ import { shadow } from './planetdraw.js';
 import { drawFight } from './osseonart.js';
 import { alien, lacunari } from './os3sprites.js';
 import { furnitureOf } from '../sim/os3/rooms.js';
+import { follower } from './os3follow.js';
 import { GREENS, CHIMES } from '../sim/os3/town.js';
 import { SITE_THINGS, BUILDERS } from '../sim/os3/wildroad.js';
 
@@ -579,28 +580,32 @@ function tuft(g, c, x, y, clock, viewer) {
 }
 
 const trail = []; // where you have just been, newest first, with how far apart
-const heading = []; // which way each follower last walked
+const gait = []; // for each follower: which way it faces, and how far through its step it is
+let lastStep = 0, lastBeat = 0;
 /** Your team, walking in your footsteps one behind another. */
 function team(g, ws, viewer, cx, cy, add) {
-  const head = trail[0], moved = head ? Math.hypot(viewer.x - head.x, viewer.y - head.y) : 0;
+  const now = performance.now(), head = trail[0], moved = head ? Math.hypot(viewer.x - head.x, viewer.y - head.y) : 0;
   if (!head || moved > 160) trail.splice(0, trail.length, { x: viewer.x, y: viewer.y, d: 0 }); // through a door, or carried off
-  else if (moved >= 3) trail.unshift({ x: viewer.x, y: viewer.y, d: moved });
-  if (trail.length > 120) trail.length = 120;
+  else if (moved >= 3) { trail.unshift({ x: viewer.x, y: viewer.y, d: moved }); lastStep = now; }
+  if (trail.length > 140) trail.length = 140;
+  const walking = now - lastStep < 140, passed = Math.min(0.1, (now - lastBeat) / 1000);
+  lastBeat = now;
   if (viewer.os?.mode === 'BATTLE' || ws.fight) return;
   (ws.team ?? []).forEach((sp, i) => {
     let left = (i + 1) * 80, n = 0;
     while (n < trail.length - 1 && left > 0) left -= trail[n++].d;
     const at = left > 0 ? null : trail[n], s = SPECIES[sp];
     if (!at || !s) return; // still tucked in behind you
-    const dx = trail[Math.max(0, n - 3)].x - at.x;
-    if (Math.abs(dx) > 1.5) heading[i] = dx < 0;
+    const me = (gait[i] ??= { way: 'down', beat: i * 1.3 });
+    me.beat += passed * (walking ? 8 : 2.5);
+    const ahead = trail[Math.max(0, n - 4)], dx = ahead.x - at.x, dy = ahead.y - at.y;
+    if (Math.hypot(dx, dy) > 2) me.way = Math.abs(dx) > Math.abs(dy) * 0.7 ? (dx < 0 ? 'left' : 'right') : dy < 0 ? 'up' : 'down';
     add(`f${i}`, at.x, at.y + 14, () => {
       shadow(g, at.x - cx, at.y - cy + 14, 26);
-      alien(g.ctx, s.art, s.col, at.x - cx, at.y - cy + 17, 3, { flip: heading[i] });
+      follower(g.ctx, s, at.x - cx, at.y - cy + 17, me.way, walking, me.beat);
     });
   });
 }
-
 export function standingOs3(g, ws, cx, cy, clock, viewer) {
   if (!ws.os3 || !viewer) return [];
   const list = [], add = (id, x, y, draw) => { if (x > cx - 220 && x < cx + W + 220 && y > cy - 160 && y < cy + H + 220) list.push({ id, y, draw }); };

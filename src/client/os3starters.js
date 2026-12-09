@@ -86,7 +86,7 @@ const ROCKS = [
   [A, 'two', 20, 24, 12, 20, 19, 16, 27, 21, 25, 33, 15, 34],
   [D, 'half', 21, 34, 'o', 21, 34, 5, 3.5],
 ];
-function scree(put) {
+function scree(put, view) {
   const grid = Array(N * N).fill(-1);
   ROCKS.forEach(([, , , , ...s], id) => {
     for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
@@ -108,7 +108,9 @@ function scree(put) {
     put(x, y, c.map(v => v * k));
   }
   const socket = [30, 18, 14], rim = [176, 104, 34], pale = [255, 214, 110];
-  ROCKS.forEach(([c, kind, x, y]) => {
+  if (view === 'back') return;
+  ROCKS.forEach(([c, kind, ex, y]) => {
+    const x = ex - (view === 'side' ? 2 : 0);
     const eye = (cx, cy, shut) => { // a dark socket, amber round a pale middle, a slit and a glint
       for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) {
         if (Math.abs(i) === 2 && Math.abs(j) === 2) continue;
@@ -127,11 +129,13 @@ function scree(put) {
 const PARTS = { knuckleworm: KNUCKLE, peglet: PEG, shellbit: HERMIT };
 export const STARTER_ART = ['knuckleworm', 'peglet', 'shellbit', 'scree'];
 /** One starter as a little picture, one dot to a pixel, trimmed so its feet are on the bottom edge. */
-export function starterImage(kind, flash) {
+export function starterImage(kind, flash, view = 'front') {
   const dots = new Map();
   const put = (x, y, c) => { if (x >= 0 && y >= 0 && x < N && y < N) dots.set(y * N + x, [x, y, c]); };
-  if (kind === 'scree') scree(put);
-  else shaded(PARTS[kind], put);
+  const isEye = q => ['255,232,150', '60,24,16', '12,6,4'].includes(q[1].slice(0, 3).join());
+  if (kind === 'scree') scree(put, view);
+  else shaded(view === 'back' ? PARTS[kind].filter(q => !isEye(q)) // from behind there is no face
+    : view === 'side' && kind === 'peglet' ? PARTS[kind].map(q => (isEye(q) ? [q[0], q[1], q[2] - 3, ...q.slice(3)] : q)) : PARTS[kind], put);
   let x0 = N, y0 = N, x1 = 0, y1 = 0;
   for (const [x, y] of dots.values()) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
   const image = Object.assign(document.createElement('canvas'), { width: x1 - x0 + 1, height: y1 - y0 + 1 }), c = image.getContext('2d');
