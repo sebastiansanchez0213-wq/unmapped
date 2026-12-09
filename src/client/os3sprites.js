@@ -64,7 +64,7 @@ export function alien(ctx, kind, col, x, y, px = 3, { flip = false, flash = fals
 const FRONT = ['......oo', '....ooaa', '...oacca', '..oaccoo', '..oacokk', '..oaokkk', '..oaokgk', '..oaokgk', '..oaaokk', '..oaaaoo', '..oaabaa', '.oaaabaa', '.oaabaaa', '.oaabaab', '.oaabaab', 'oaaabaab', 'oaabaaab', 'oaabaaab'];
 const BACK = ['......oo', '....ooaa', '...oaaaa', '..oaaaab', '..oaaaab', '..oaaaab', '..oaaaab', '..oaaaab', '..oaaaab', '..oaaaab', '..oaabab', '.oaaabab', '.oaabaab', '.oaabaab', '.oaabaab', 'oaaabaab', 'oaabaaab', 'oaabaaab'];
 const SIDE = ['......oooo', '....ooaaaao', '...oaccaaaao', '..ocoooaaaaao', '..ookkkoaaaaao', '..okkkkkoaaaaao', '..okgkgkoaaaaao', '..okgkgkoaaaaao', '...okkkoaaaaao', '....oooaaaaabo', '....oaaaaabaabo', '...oaaaaaabaabo', '...oaaaaabaaabo', '...oaaaaabaaabo', '..oaaaaaabaaabo', '..oaaaaabaaaaabo', '.oaaaaaabaaaaabo', '.oaaaaabaaaaabbo'];
-export const ROBES = [[122, 82, 52], [94, 60, 40], [150, 108, 68], [74, 50, 38], [134, 98, 72], [112, 70, 36], [164, 128, 90], [98, 76, 60]];
+export const ROBES = [[66, 43, 29], [50, 32, 22], [80, 56, 37], [40, 27, 21], [72, 51, 39], [60, 37, 21], [86, 65, 47], [52, 40, 33]];
 const robed = new Map();
 
 /** One Lacunari with its feet at (x, y). way: 0 towards you, 1 away, 2 left, 3 right. step: 0 or 1 while walking, -1 standing. */
