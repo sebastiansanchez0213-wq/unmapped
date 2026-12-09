@@ -46,13 +46,13 @@ const KNUCKLE = [
   ['e', bone, 17, 13, 7.5, 6.5], ['l', bone, 13, 9, 9, 6, 11, 2, 3, 1], ['l', bone, 21, 8, 25, 5, 24, 2, 3, 1], ...eye(15, 13, 3),
 ];
 // Peglet is drawn small, dot by dot: a square block of a head on two stubby pegs, with black square eyes.
-// e: edge, L: the lighter top, F: face, S: the shaded side, k: eye
+// e: edge, G and g: the moss on top and on its toes, F: face, S: the shaded side, k: eye
 const PEG = [
   '.eeeeeeeee.',
-  'eLLLLLLLLLe',
-  'eLLLLLLLLLe',
-  'eeeeeeeeeee',
-  'eFFFFFFFFSe',
+  'eGGGGGGGGge',
+  'eGGGGGGGgge',
+  'eggFgggFFge',
+  'eFgFFFgFFSe',
   'eFkkFFFkkSe',
   'eFkkFFFkkSe',
   'eFFFFFFFFSe',
@@ -60,10 +60,10 @@ const PEG = [
   '.eeeeeeeee.',
   '..eFe.eFe..',
   '..eFe.eFe..',
-  '.eFFe.eFFe.',
+  '.eGge.eGge.',
   '.eeee.eeee.',
 ];
-const PEG_COL = { e: [66, 38, 22], L: [162, 110, 68], F: [126, 82, 49], S: [102, 63, 38], k: [12, 6, 4] };
+const PEG_COL = { e: [66, 38, 22], G: [142, 192, 74], g: [92, 140, 50], F: [126, 82, 49], S: [102, 63, 38], k: [12, 6, 4] };
 function peg(put, view) {
   PEG.forEach((row, y) => [...row].forEach((ch, x) => { if (ch !== '.' && ch !== 'k') put(x, y, PEG_COL[ch]); else if (ch === 'k') put(x, y, PEG_COL.F); }));
   if (view === 'back') return; // from behind there is no face
@@ -153,5 +153,5 @@ export function starterImage(kind, flash, view = 'front') {
     c.fillStyle = flash ? '#fff' : `rgb(${col.map(v => Math.min(255, v) | 0)})`;
     c.fillRect(x - x0, y - y0, 1, 1);
   }
-  return flash ? image : recolour(image, typeOfArt(kind));
+  return flash || kind === 'peglet' ? image : recolour(image, typeOfArt(kind)); // Peglet is brown wood with moss on it
 }
