@@ -5,7 +5,7 @@
 import { CITIES, ROUTES, SPECIES, ITEMS, TOOLS, CURRENCY } from './data.js';
 import { CHIMES, STARTERS, errands, parkAt } from './town.js';
 import { SITE, BUILDERS } from './wildroad.js';
-import { STEPS, OVER, chapter, spotOf, SOUTH_GATE } from './story.js';
+import { STEPS, OVER, GATE, chapter, spotOf, SOUTH_GATE } from './story.js';
 import * as M from './map.js';
 import * as B from './battle.js';
 import * as Boss from './boss.js';
@@ -16,7 +16,7 @@ import { MW, MH, ARENA } from '../osseon.js';
 const say = (p, text) => { p.notice = text; p.noticeId++; };
 const tell = (p, ...lines) => { p.talk = { n: (p.talk?.n ?? 0) + 1, lines }; };
 export const mine = p => (p.os ??= { mode: 'OVERWORLD', b: null, walk: 0, hold: 0 });
-const canOpen = (ws, g) => (g.need === 'story' ? ws.story >= OVER : g.need.startsWith('seal:') ? ws.seals.includes(+g.need.slice(5)) : ws.tools.includes(g.need));
+const canOpen = (ws, g) => (g.need === 'story' ? ws.story >= GATE : g.need.startsWith('seal:') ? ws.seals.includes(+g.need.slice(5)) : ws.tools.includes(g.need));
 const sync = (state, ws) => { const o = B.roster(state); ws.seals = [...o.seals]; ws.tools = [...B.toolsOf(o)]; ws.beaten = { ...o.beaten }; ws.chimes = { ...o.chimes }; ws.team = o.party.map(m => m.sp); ws.story = chapter(o); ws.errands = errands(o).map(([, label, have, need]) => [`ERRAND: ${label} ${Math.min(have, need)}/${need}`, have >= need]); ws.caught = o.party.length + o.box.length > (o.starter ? 1 : 0); };
 const gateName = need => (need === 'story' ? 'THE SOUTH GATE IS BARRED. NOBODY LEAVES UNTIL THE TOWN IS SAFE.' : need.startsWith('seal:') ? `SHUT. IT OPENS FOR THE ${CITIES[+need.slice(5)].trial.seal}.` : `YOU NEED ${TOOLS[need].name} HERE: A ${TOOLS[need].from} KNOWS HOW.`);
 
@@ -95,7 +95,7 @@ function finish(state, ws, p) {
       const c = CITIES[b.city], first = !o.seals.includes(b.city), n = first ? c.trial.pay : Math.round(c.trial.pay / 4);
       o.glint += n;
       if (first) {
-        o.story = OVER;
+        o.story = GATE;
         o.seals.push(b.city); o.orb += 3; B.healAll(o);
         said.unshift(`${c.trial.keeper}: Well fought. Take the ${c.trial.seal}. The road onward is open to you.`, `+${n} ${CURRENCY}, +3 JELLY ORBS. YOUR TEAM IS HEALED.`);
       } else said.unshift(`${c.trial.keeper}: Again, and still standing. +${n} ${CURRENCY}`);
@@ -114,7 +114,7 @@ function finish(state, ws, p) {
     said.push(`EVERYTHING GOES DARK. SOMEBODY CARRIES YOU BACK TO ${town.name} AND PATCHES EVERYONE UP.`);
   } else said.push('YOU SLIP AWAY.');
   sync(state, ws);
-  if (b.over === 'won' && b.kind === 'trial' && b.city === 0) said.push('WARDEN OHM: The south gate is open. Whatever woke, find it.', 'THE SOUTH GATE SWINGS OPEN. ROUTE 1 IS YOURS.');
+  if (b.over === 'won' && b.kind === 'trial' && b.city === 0) said.push('WARDEN OHM: The south gate is open. Whatever woke, find it.', 'THE SOUTH GATE SWINGS OPEN. CHAPTER 2: FOLLOW THE SAND TRAIL.');
   if (said.length) tell(p, ...said);
 }
 
@@ -147,7 +147,7 @@ function admin(state, ws, p, c) {
   else if (c.do === 'give' && SPECIES[c.arg]) (o.party.length < 3 ? o.party : o.box).push(B.make(c.arg, 10));
   else if (c.do === 'level') { for (const m of [...o.party, ...o.box]) m.lvl += 5; B.healAll(o); }
   else if (c.do === 'seal') seals();
-  else if (c.do === 'story') o.story = OVER;
+  else if (c.do === 'story') o.story = Math.min(OVER, chapter(o) < GATE ? GATE : chapter(o) + 1);
   else if (c.do === 'trainers') for (const t of M.TRAINERS) o.beaten[t.id] = true;
   else if (c.do === 'win' && os.mode === 'BATTLE') { for (const f of os.b.foes) f.hp = 0; os.b.over = 'won'; os.b.wait = 1; }
   else if (c.do === 'free') { ws.slain = true; if (!state.progress.done.includes('Osseon')) state.progress.done.push('Osseon'); }
@@ -216,13 +216,27 @@ export const osseon3 = {
       if (name && name !== os.place) { os.place = name; say(p, name); }
     }
     if (step < 0.5 || step > 60) return;
-    const at = chapter(o), foe = STEPS[at]?.fight && spotOf(at);
+    const at = chapter(o), now = STEPS[at];
+    if (now?.boss && ws.slain) { // it is beaten: the voices come out, and you are carried home
+      o.story = at + 1;
+      const home = M.TOWNS[0];
+      move(p, home.x, home.y + 60);
+      sync(state, ws);
+      return tell(p, ...now.after);
+    }
+    if (now?.at && !now.fight && !now.boss && Math.hypot(p.x - now.at[0], p.y - now.at[1]) < 130) { // somebody, or something, to hear out
+      o.story = at + 1;
+      if (now.heal) B.healAll(o);
+      sync(state, ws);
+      return tell(p, ...now.lines);
+    }
+    const foe = now?.fight && spotOf(at);
     if (foe && !p.choice && Math.hypot(p.x - foe.x, p.y - foe.y) < 110) { // they have their say, then it is up to you
       const said = STEPS[at].lines;
       if (said.length > 1) tell(p, ...said.slice(0, -1));
       return ask(p, 'story', said.at(-1), 'FIGHT', 'BACK AWAY');
     }
-    if (at < OVER && p.y > SOUTH_GATE.y - 20 && p.y < 57000) move(p, SOUTH_GATE.x, SOUTH_GATE.y - 120); // nobody is out there yet
+    if (at < GATE && p.y > SOUTH_GATE.y - 20 && p.y < 57000) move(p, SOUTH_GATE.x, SOUTH_GATE.y - 120); // nobody is out there yet
     const t = M.TRAINERS.find(t => !o.beaten[t.id] && Math.hypot(p.x - t.x, p.y - t.y) < 105);
     if (t) { say(p, `${t.name}: ${t.line.toUpperCase()}`); return encounter(p, 'trainer', t.team, { id: t.id, name: t.name, line: t.line }); }
     const park = M.terrain(p.x, p.y) === M.TUFT && parkAt(p.x, p.y);
@@ -331,6 +345,7 @@ export const osseon3 = {
     }
     if (t.what === 'ring') {
       if (o.seals.length < CITIES.length) return tell(p, 'A ring of old bones, half sunk in the sand. Something huge sleeps under it, and it will not wake for you yet.', `SEALS: ${o.seals.length} OF ${CITIES.length}.`);
+      if (chapter(o) < STEPS.findIndex(s => s.boss)) return tell(p, 'The bones are still. Whatever sleeps here, you do not yet know how to reach it.', 'FOLLOW THE GOLD MARK.');
       return Boss.start(state, ws, p);
     }
     if (t.what === 'walker') return tell(p, `LACUNARI: ${M.TOWNS.find(x => x.id === t.town).walkers[t.i].say}`);
@@ -345,10 +360,11 @@ export const osseon3 = {
     if (step?.door && !step.trial && r.at?.name === step.door) {
       o.story = at + 1;
       if (step.heal) B.healAll(o);
+      if (r.kind === 'outpost' && r.shop) os.shop = false;
       sync(state, ws);
       return tell(p, ...step.lines);
     }
-    if (r.kind === 'trial' && at < OVER && !step.trial) return tell(p, 'WARDEN OHM: No bouts while the town is in trouble. Go and help.');
+    if (r.kind === 'trial' && at < GATE && !step.trial) return tell(p, 'WARDEN OHM: No bouts while the town is in trouble. Go and help.');
     if (r.kind === 'outpost') {
       if (r.heals) B.healAll(o);
       if (r.shop) os.shop = true;
@@ -366,7 +382,7 @@ export const osseon3 = {
   objectives(ws) {
     const rows = CITIES.map((c, i) => [`${c.name}: WIN THE ${c.trial.seal}`, ws.seals.includes(i)]);
     const next = rows.findIndex(r => !r[1]);
-    const story = ws.story >= OVER ? [['THE SILENT BELL: THE SOUTH GATE IS OPEN', true]] : [[STEPS[ws.story ?? 0].goal, false]];
+    const story = ws.story >= OVER ? [['THE SILENT BELL: THE END', true]] : [[STEPS[ws.story ?? 0].goal, false]];
     return [...story, ['CATCH A WILD ALIEN IN THE LONG GRASS', !!ws.caught], ...rows.slice(0, next < 0 ? rows.length : next + 1), ['BEAT THE SOULMAW AT THE RING OF BONES', ws.slain], ...(ws.errands ?? [])];
   },
 

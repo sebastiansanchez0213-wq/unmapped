@@ -8,7 +8,7 @@ import { VIEW_W as W, VIEW_H as H } from '../sim/space.js';
 import { ben, teamBen } from './os3ben.js';
 import { drawCrewMember } from './outfitart.js';
 import { SITE } from '../sim/os3/wildroad.js';
-import { OVER, spotOf } from '../sim/os3/story.js';
+import { OVER, GATE, spotOf } from '../sim/os3/story.js';
 import { STARTERS } from '../sim/os3/town.js';
 import { alien } from './os3sprites.js';
 import { seen } from './os3art.js';
@@ -64,7 +64,7 @@ const there = (x, y) => () => ({ x, y });
 const trialDoor = () => { const h = M.TOWNS[0].doors.find(d => d.kind === 'trial'); return { x: h.x, y: h.y + h.h / 2 + 40 }; };
 const onRoad = t => () => { const q = M.pointAt(ROUTES[0], t); return { x: q.x, y: q.y }; };
 const ADMIN = [
-  ['SKIP THE STORY', 'story'], ['MONEY AND ITEMS', 'rich'], ['HEAL EVERYONE', 'heal'],
+  ['SKIP STORY STEP', 'story'], ['MONEY AND ITEMS', 'rich'], ['HEAL EVERYONE', 'heal'],
   ['GIVE ME DRIFT', 'give', () => ({ arg: 'drift' })], ['GIVE ME WICK', 'give', () => ({ arg: 'wick' })],
   ['GIVE ME PARASOL', 'give', () => ({ arg: 'parasol' })], ['GIVE ME DUSKHORN', 'give', () => ({ arg: 'duskhorn' })],
   ['GIVE ME WISPBONE', 'give', () => ({ arg: 'wispbone' })], ['TEAM +5 LEVELS', 'level'], ['GET THE SEAL', 'seal'],
@@ -343,7 +343,7 @@ function planetMap(g, state, ws, p) {
   }));
   for (const s of M.FORKS) line(at(s.ax, s.ay), at(s.ax + s.ux * s.l, s.ay + s.uy * s.l), [186, 164, 126], 3);
   g.label('BUILDING SITE', ...at(SITE.x, SITE.y + 900), 1, '#ffd860');
-  M.GATES.forEach(gt => { const open = gt.need === 'story' ? ws.story >= OVER : gt.need.startsWith('seal:') ? ws.seals.includes(+gt.need.slice(5)) : ws.tools.includes(gt.need); const [x, y] = at(gt.x, gt.y); box(g, open ? [110, 240, 170] : [255, 100, 100], x - 3, y - 3, 6, 6); });
+  M.GATES.forEach(gt => { const open = gt.need === 'story' ? ws.story >= GATE : gt.need.startsWith('seal:') ? ws.seals.includes(+gt.need.slice(5)) : ws.tools.includes(gt.need); const [x, y] = at(gt.x, gt.y); box(g, open ? [110, 240, 170] : [255, 100, 100], x - 3, y - 3, 6, 6); });
   M.OUTPOSTS.forEach(q => { const [x, y] = at(q.x, q.y); box(g, [255, 255, 255], x - 2, y - 2, 5, 5); });
   CITIES.forEach((c, i) => {
     const [x, y] = at(c.x, c.y);

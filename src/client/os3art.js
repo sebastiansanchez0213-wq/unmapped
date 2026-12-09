@@ -12,7 +12,7 @@ import { drawFight } from './osseonart.js';
 import { alien, lacunari } from './os3sprites.js';
 import { furnitureOf } from '../sim/os3/rooms.js';
 import { follower } from './os3follow.js';
-import { STEPS, OVER, spotOf } from '../sim/os3/story.js';
+import { STEPS, OVER, GATE, spotOf } from '../sim/os3/story.js';
 import { GREENS, CHIMES } from '../sim/os3/town.js';
 import { SITE_THINGS, BUILDERS } from '../sim/os3/wildroad.js';
 
@@ -643,7 +643,7 @@ export function standingOs3(g, ws, cx, cy, clock, viewer) {
     const q = spotOf(at);
     if (step.fight) add('storyfoe', q.x, q.y + 16, () => { // somebody in a grey hood, waiting
       shadow(g, q.x - cx, q.y - cy + 14, 36);
-      lacunari(g.ctx, q.x - cx, q.y - cy + 16, { tone: 7, px: at === 6 ? 4 : 3 });
+      lacunari(g.ctx, q.x - cx, q.y - cy + 16, { tone: 7, px: step.big || at === 6 ? 4 : 3 });
       box(g, [150, 150, 158, 90], q.x - cx - 18, q.y - cy - 36, 36, 40);
     });
     add('storymark', q.x, q.y + 400, () => mark(g, q.x - cx, q.y - cy - (step.fight ? 78 : 110), clock));
@@ -676,7 +676,7 @@ export function standingOs3(g, ws, cx, cy, clock, viewer) {
   });
   for (const w of waysideList()) add(`s${w.x},${w.y}`, w.x, w.y, () => wayside(g, w, w.x - cx, w.y - cy, clock));
   for (const p of M.OUTPOSTS) add(`o${p.route}`, p.x, p.y + 46, () => outpost(g, p, p.x - cx, p.y - cy, clock));
-  for (const gt of M.GATES) add(`g${gt.route}${gt.t}`, gt.x, gt.y + 10, () => gate(g, gt, gt.x - cx, gt.y - cy, gt.need === 'story' ? (ws.story ?? 0) >= OVER : gt.need.startsWith('seal:') ? ws.seals.includes(+gt.need.slice(5)) : ws.tools.includes(gt.need), clock));
+  for (const gt of M.GATES) add(`g${gt.route}${gt.t}`, gt.x, gt.y + 10, () => gate(g, gt, gt.x - cx, gt.y - cy, gt.need === 'story' ? (ws.story ?? 0) >= GATE : gt.need.startsWith('seal:') ? ws.seals.includes(+gt.need.slice(5)) : ws.tools.includes(gt.need), clock));
   for (const t of M.TRAINERS) add(t.id, t.x, t.y + 16, () => {
     const beaten = viewer && ws.beaten?.[t.id];
     shadow(g, t.x - cx, t.y - cy + 14, 30);

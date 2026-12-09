@@ -5,7 +5,7 @@ import { RING } from '../osseon.js';
 import { SQUARE, ACROSS, DOWN, STREETS, LANES, SQUARES, DOORS, HOUSES, HOODS } from './gloamhold.js';
 import { HOMES, furnitureOf } from './rooms.js';
 import { GREENS, DUELISTS, parkAt } from './town.js';
-import { SOUTH_GATE } from './story.js';
+import { SOUTH_GATE, SPOTS } from './story.js';
 import { BRANCHES, MEADOWS, SITE, SITE_THINGS } from './wildroad.js';
 
 export const PAD = { x: 34220, y: 26010, down: 26010 };
@@ -180,6 +180,7 @@ export const OUTPOSTS = ROUTES.map((r, i) => {
   const p = pointAt(r, r.outpost.t);
   return { ...r.outpost, ...p, route: i, kind: 'outpost' };
 });
+for (const o of OUTPOSTS) SPOTS[o.name] = { x: o.x, y: o.y };
 export const GATES = [SOUTH_GATE, ...ROUTES.flatMap((r, i) => r.gates.map(([t, need]) => ({ ...pointAt(r, t), need, route: i, t })))];
 export const ZONES = [...ROUTES.flatMap((r, i) => r.wild.map(([t, table]) => ({ ...pointAt(r, t), rad: 250, table, route: i }))),
   ...MEADOWS.map(([x, y, rad, table]) => ({ x, y, rad, table, route: 0 }))];
