@@ -173,7 +173,9 @@ export function terrain(x, y) {
 
 // ---- interiors: rooms far to the south, one for every door in the world ----
 export const ROOM_W = 620, ROOM_H = 400;
-export const ROOMS = [...TOWNS.flatMap(t => t.doors), ...OUTPOSTS].map((b, i) => ({ ...b, id: i, rx: 3000 + (i % 8) * 1400, ry: 58000 + Math.floor(i / 8) * 1100, at: b }));
+/** The one room that every ordinary house opens into. */
+const ANY_HOUSE = { kind: 'home', city: 0, x: -9999, y: -9999, w: 0, h: 0, shared: true };
+export const ROOMS = [...TOWNS.flatMap(t => t.doors), ...OUTPOSTS, ANY_HOUSE].map((b, i) => ({ ...b, id: i, rx: 3000 + (i % 8) * 1400, ry: 58000 + Math.floor(i / 8) * 1100, at: b }));
 export const inRooms = y => y > 57000;
 export const roomOf = (x, y) => ROOMS.find(r => x >= r.rx - 40 && x <= r.rx + ROOM_W + 40 && y >= r.ry - 40 && y <= r.ry + ROOM_H + 40) ?? null;
 

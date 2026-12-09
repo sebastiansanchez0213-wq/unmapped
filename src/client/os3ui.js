@@ -34,6 +34,28 @@ const life = k => (k > 0.5 ? [110, 240, 170] : k > 0.25 ? [255, 214, 90] : [255,
 
 export const capturesOs3 = () => !!tab;
 
+// the admin page: [what the button says, what it does, anything it needs]
+const there = (x, y) => () => ({ x, y });
+const trialDoor = () => { const h = M.TOWNS[0].doors.find(d => d.kind === 'trial'); return { x: h.x, y: h.y + h.h / 2 + 40 }; };
+const onRoad = t => () => { const q = M.pointAt(ROUTES[0], t); return { x: q.x, y: q.y }; };
+const ADMIN = [
+  ['MONEY AND ITEMS', 'rich'], ['HEAL EVERYONE', 'heal'],
+  ['GIVE ME DRIFT', 'give', () => ({ arg: 'drift' })], ['GIVE ME WICK', 'give', () => ({ arg: 'wick' })],
+  ['GIVE ME PARASOL', 'give', () => ({ arg: 'parasol' })], ['GIVE ME DUSKHORN', 'give', () => ({ arg: 'duskhorn' })],
+  ['TEAM +5 LEVELS', 'level'], ['GET THE SEAL', 'seal'],
+  ['BEAT ALL TRAINERS', 'trainers'], ['UNLOCK THE ROCKET', 'free'],
+  ['FIGHT THE SOULMAW', 'maw'], ['GO: ROCKET', 'go', there(M.PAD.x, M.PAD.y + 40)],
+  ['GO: CITY CENTRE', 'go', there(M.TOWNS[0].x, M.TOWNS[0].y)], ['GO: TRIAL HALL', 'go', trialDoor],
+  ['GO: ROUTE 1', 'go', onRoad(0.08)], ['GO: GATEHOUSE', 'go', onRoad(0.58)],
+];
+const adminSpot = n => [170 + (n % 2) * 314, 104 + Math.floor(n / 2) * 48];
+function adminPage(g) {
+  g.label('ADMIN: CLICK ANYTHING', W / 2, 70, 2, '#ffe8a0');
+  ADMIN.forEach(([name], i) => { const [x, y] = adminSpot(i); box(g, [158, 104, 50], x, y, 306, 38); box(g, [64, 42, 30], x + 3, y + 3, 300, 32); g.label(name, x + 153, y + 12, 2, '#fff'); });
+  g.label('YOU WALK THROUGH WALLS AND CANNOT BE HURT.  V WINS A BATTLE.', W / 2, 510, 1, '#ffe4b8');
+  g.label('ON THE PLANET MAP (M), CLICK ANYWHERE TO GO THERE.', W / 2, 530, 1, '#ffe4b8');
+}
+
 export function inputOs3({ input, state, ws, player, commands, busy }) {
   last = { state, ws, player };
   const os = player.os;
@@ -43,6 +65,7 @@ export function inputOs3({ input, state, ws, player, commands, busy }) {
   if (ended > 0 && hit('enter')) ended = -1;
   if (os.mode === 'BATTLE') {
     tab = null;
+    if (player.hover?.on && hit('v')) send({ act: 'admin', do: 'win' });
     ['j', 'k', 'l'].forEach((key, k) => hit(key) && send({ act: 'attack', k }));
     if (hit(' ')) send({ act: 'dodge' });
     if (hit('q')) send({ act: 'orb' });
@@ -64,6 +87,8 @@ export function inputOs3({ input, state, ws, player, commands, busy }) {
     return;
   }
   if (busy) return;
+  if (!player.hover?.on && tab === 3) tab = null;
+  if (player.hover?.on && hit('z')) tab = tab === 3 ? null : 3;
   if (hit('m')) tab = tab === 1 ? null : 1;
   if (hit('c')) tab = tab === 0 ? null : 0;
   if (hit('tab')) tab = tab === null ? 0 : null;
@@ -71,7 +96,15 @@ export function inputOs3({ input, state, ws, player, commands, busy }) {
   if (hit('h')) send({ act: 'salve' });
   for (const c of input.clicks) {
     if (c.x > W - 34 && c.y > 70 && c.y < 160) { tab = tab === null ? 0 : null; continue; }
+    if (player.hover?.on && c.x < 140 && c.y > 72 && c.y < 106) { tab = tab === 3 ? null : 3; continue; }
     if (tab === null) continue;
+    if (tab === 3) {
+      const i = ADMIN.findIndex((_, n) => { const [x, y] = adminSpot(n); return c.x > x && c.x < x + 306 && c.y > y && c.y < y + 38; });
+      if (i >= 0) { const [, act, more] = ADMIN[i]; send({ act: 'admin', do: act, ...more?.() }); if (act === 'go' || act === 'maw') tab = null; continue; }
+    }
+    if (tab === 1 && player.hover?.on && c.x > 160 && c.x < 800 && c.y > 112 && c.y < 539) { // admin: click the planet map to go there
+      send({ act: 'admin', do: 'go', x: (c.x - 160) * MW / 640, y: (c.y - 112) * MW / 640 }); tab = null; continue;
+    }
     if (c.y > 54 && c.y < 90) { const i = Math.floor((c.x - 150) / 224); if (i >= 0 && i < 3) tab = i; }
     else if (tab === 0 && c.x > 170 && c.x < 790) {
       const o = roster(state), i = Math.floor((c.y - 130) / 74);
@@ -339,10 +372,11 @@ export function hudOs3(g, ws) {
   // the sidebar's handle
   panel(g, W - 28, 72, 24, 86);
   [...'TEAM'].forEach((c, i) => g.label(c, W - 16, 82 + i * 18, 1, '#ffe4b8'));
+  if (p.hover?.on) { panel(g, 8, 76, 128, 26); g.label('ADMIN (Z)', 72, 82, 2, '#ffe8a0'); }
   if (tab !== null) {
     panel(g, 150, 54, 660, 520);
-    TABS.forEach((name, i) => { box(g, i === tab ? [158, 104, 50] : [64, 42, 30], 156 + i * 218, 60, 212, 30); g.label(name, 262 + i * 218, 70, 1, '#fff'); });
-    if (tab === 0) creatures(g, state); else if (tab === 1) planetMap(g, state, ws, p); else spaceMap(g, ws, clock);
+    if (tab !== 3) TABS.forEach((name, i) => { box(g, i === tab ? [158, 104, 50] : [64, 42, 30], 156 + i * 218, 60, 212, 30); g.label(name, 262 + i * 218, 70, 1, '#fff'); });
+    if (tab === 3) adminPage(g); else if (tab === 0) creatures(g, state); else if (tab === 1) planetMap(g, state, ws, p); else spaceMap(g, ws, clock);
   }
   if (ended !== null && ended >= 0) {
     ended++;

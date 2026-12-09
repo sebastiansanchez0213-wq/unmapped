@@ -34,7 +34,8 @@ function doorAt(p) {
       const s = lx < 90 ? -125 : 125; // the left door goes back the way the road came, the right one goes on
       return { what: 'door', x: r.rx + (lx < 90 ? 20 : M.ROOM_W - 20), y: r.ry + 260, to: [r.at.x + r.at.ux * s, r.at.y + r.at.uy * s] };
     }
-    return ly > M.ROOM_H - 75 && Math.abs(lx - M.ROOM_W / 2) < 70 ? { what: 'door', x: r.rx + M.ROOM_W / 2, y: r.ry + M.ROOM_H, to: [r.at.x, r.at.y + r.at.h / 2 + 34] } : null;
+    const out = r.at.shared ? p.os?.from ?? [M.PAD.x, M.PAD.y + 40] : [r.at.x, r.at.y + r.at.h / 2 + 34]; // back out of whichever door you used
+    return ly > M.ROOM_H - 75 && Math.abs(lx - M.ROOM_W / 2) < 70 ? { what: 'door', x: r.rx + M.ROOM_W / 2, y: r.ry + M.ROOM_H, to: out } : null;
   }
   for (const r of M.ROOMS) {
     const b = r.at;
@@ -46,6 +47,14 @@ function doorAt(p) {
     if (Math.abs(p.x - b.x) > 46 || p.y < b.y + b.h / 2 || p.y > b.y + b.h / 2 + 52) continue;
     const c = CITIES[b.city];
     return { what: 'door', x: b.x, y: b.y + b.h / 2 - 20, to: [r.rx + M.ROOM_W / 2, r.ry + M.ROOM_H - 45], name: b.kind === 'trial' ? c.trial.name : `${c.name} ${b.kind === 'rest' ? 'REST HOUSE' : b.kind === 'shop' ? 'TRADER' : 'HOME'}` };
+  }
+  const town = M.townAt(p.x, p.y);
+  if (town) for (const h of M.housesIn(town, p.x - 160, p.y - 90, p.x + 160, p.y)) {
+    if (h.kind !== 'deco') continue;
+    const x = h.x + (h.shape === 'ell' ? h.w * 0.28 : h.shape === 'mushroom' ? -24 : 0), foot = h.y + h.h / 2; // where its door is painted
+    if (Math.abs(p.x - x) > 40 || p.y < foot || p.y > foot + 52) continue;
+    const r = M.ROOMS.at(-1);
+    return { what: 'door', x, y: foot - 20, to: [r.rx + M.ROOM_W / 2, r.ry + M.ROOM_H - 45], name: 'A HOUSE', from: [p.x, p.y] };
   }
   return null;
 }
@@ -120,6 +129,23 @@ function inReach(ws, p) {
   return t ? { what: 'trainer', id: t.id, x: t.x, y: t.y } : null;
 }
 
+/** What the admin page asks for. */
+function admin(state, ws, p, c) {
+  const os = mine(p), o = B.roster(state), seals = () => CITIES.forEach((_, i) => { if (!o.seals.includes(i)) o.seals.push(i); });
+  if (c.do === 'rich') { o.glint += 9999; o.orb += 99; o.salve += 99; o.acid += 999; }
+  else if (c.do === 'heal') B.healAll(o);
+  else if (c.do === 'give' && SPECIES[c.arg]) (o.party.length < 3 ? o.party : o.box).push(B.make(c.arg, 10));
+  else if (c.do === 'level') { for (const m of [...o.party, ...o.box]) m.lvl += 5; B.healAll(o); }
+  else if (c.do === 'seal') seals();
+  else if (c.do === 'trainers') for (const t of M.TRAINERS) o.beaten[t.id] = true;
+  else if (c.do === 'win' && os.mode === 'BATTLE') { for (const f of os.b.foes) f.hp = 0; os.b.over = 'won'; os.b.wait = 1; }
+  else if (c.do === 'free') { ws.slain = true; if (!state.progress.done.includes('Osseon')) state.progress.done.push('Osseon'); }
+  else if (c.do === 'go' && Number.isFinite(c.x) && Number.isFinite(c.y) && os.mode === 'OVERWORLD') { os.shop = false; move(p, c.x, c.y); }
+  else if (c.do === 'maw' && os.mode === 'OVERWORLD' && !ws.fight) { seals(); ws.slain = false; move(p, M.ARENA_AT[0], M.ARENA_AT[1] + 120); Boss.start(state, ws, p); }
+  sync(state, ws);
+  say(p, 'ADMIN: DONE');
+}
+
 export const osseon3 = {
   name: 'Osseon',
   mapW: MW,
@@ -188,6 +214,7 @@ export const osseon3 = {
         delete os.next;
       } else if (os.mode === 'BATTLE') {
         B.tick(state, o, os.b, p.keys);
+        if (p.hover?.on) B.healAll(o); // an admin cannot be hurt
         if (os.b.over && os.b.wait <= 0) finish(state, ws, p);
       }
     }
@@ -205,6 +232,10 @@ export const osseon3 = {
       return true;
     }
     if (c.type !== 'os') return false;
+    if (c.act === 'admin') {
+      if (p.hover?.on) admin(state, ws, p, c);
+      return true;
+    }
     const b = os.mode === 'BATTLE' ? os.b : null;
     let no = null;
     if (c.act === 'attack') { if (b) no = B.attack(o, b, c.k); else if (ws.fight) no = Boss.strike(state, ws, p, c.k); }
@@ -240,6 +271,7 @@ export const osseon3 = {
     if (!t) return;
     if (t.what === 'core') return Boss.takeCore(ws, p);
     if (t.what === 'door') {
+      if (t.from) os.from = t.from;
       move(p, ...t.to);
       os.shop = false;
       if (t.name) say(p, t.name);
