@@ -170,7 +170,7 @@ async function start() {
     const player = state.players[session.me], area = player.area;
     if (state.school || state.phase === 'lobby' || player.mini?.id || player.sitting > 0) return null;
     if (area === 'deck') return deck.game || deck.dressing || deck.tab >= 0 ? null : 'deck';
-    if (area === 'planet') return screens.planet.inventory.panel || player.choice ? null : 'planet';
+    if (area === 'planet') return screens.planet.inventory.panel || player.choice || (state.landed === 'Osseon' && ['BATTLE', 'ENCOUNTER'].includes(player.os?.mode)) ? null : 'planet';
     return screens.flight.chart || state.asking ? null : 'seat';
   }
   let crab = false; // TurboBot was started from the title screen
@@ -198,7 +198,7 @@ async function start() {
     },
     settings: () => menus.show('settings'),
     avatar: then => avatar.open(then),
-    chosen: () => avatar.chosen,
+    chosen: () => true, // straight into the game; AVATAR on the menu still changes your name and outfit
   });
   const toTitle = () => { atTitle = true; title.reset(); };
 

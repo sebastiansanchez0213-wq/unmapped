@@ -46,7 +46,7 @@ export const ART = {
     hud: (g, ws) => { hudEmpyrean(g, ws); hudBiome(g); }, camera: cameraEmpyrean,
   },
   Tempus: { paint: paintTempus, standing: standingTempus, shade: shadeTempus, input: inputTempus, hud: hudTempus, captures: tempusMapUp },
-  Osseon: { paint: paintOs3, standing: standingOs3, under: underOs3, shade: shadeOs3, input: inputOs3, hud: hudOs3, captures: capturesOs3, full: p => p.os?.mode === 'BATTLE' || p.os?.mode === 'ENCOUNTER' || capturesOs3() },
+  Osseon: { paint: paintOs3, standing: standingOs3, under: underOs3, shade: shadeOs3, input: inputOs3, hud: hudOs3, captures: capturesOs3, fighting: p => p.os?.mode === 'BATTLE' || p.os?.mode === 'ENCOUNTER', full: p => p.os?.mode === 'BATTLE' || p.os?.mode === 'ENCOUNTER' || capturesOs3() },
 };
 
 // every planet also shows the survey stations of the Long Haul (sim/haul.js)

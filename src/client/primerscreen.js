@@ -191,7 +191,8 @@ export class PrimerScreen {
 
     const primer = state.landed === 'Primer';
     // what a planet says to this player
-    if (!primer && player.talk && this.told !== `${state.landed} ${player.talk.n}`) {
+    const fighting = ART[state.landed]?.fighting?.(player);
+    if (!fighting && !primer && player.talk && this.told !== `${state.landed} ${player.talk.n}`) {
       this.told = `${state.landed} ${player.talk.n}`;
       this.talk = [...player.talk.lines];
       this.typed = 0;
@@ -204,6 +205,15 @@ export class PrimerScreen {
       this.talk = [...SAY[p.step]];
       this.typed = 0;
       sfx('blip', 60);
+    }
+    if (fighting) { // a fight takes the whole screen: whatever was open shuts, and no click or key reaches anything under it
+      this.talk = [];
+      this.choosing = false;
+      if (this.inventory.panel) this.inventory.open(null, commands);
+      const axis = (a, b) => (a.some(k => held.has(k)) ? -1 : b.some(k => held.has(k)) ? 1 : 0);
+      this.keys(player, axis(['a', 'arrowleft'], ['d', 'arrowright']), axis(['w', 'arrowup'], ['s', 'arrowdown']), false, held.has('shift') || held.has(' '), commands);
+      ART[state.landed].input({ input, state, ws: state.worlds[state.landed], player, camera: this.camera, commands, busy: false, onThing: () => false });
+      return commands;
     }
     this.typed += 2;
     if (this.talk.length > 0 && dialogueOver(this.talk[0], this.typed, 2)) { this.talk.shift(); this.typed = 0; } // it goes by itself
