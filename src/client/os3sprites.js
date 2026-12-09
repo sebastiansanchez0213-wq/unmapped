@@ -25,7 +25,7 @@ const shade = (c, k) => `rgb(${c.map(v => Math.max(0, Math.min(255, Math.round(k
 /** One alien, standing with its feet at (x, y). px is the size of its dots. */
 export function alien(ctx, kind, col, x, y, px = 3, { flip = false, flash = false, big = false, alpha = 1 } = {}) {
   if (kind in DRIFTERS) {
-    const dots = Math.max(1, Math.round(px * 0.6)), now = performance.now() / 1000;
+    const dots = Math.max(1, Math.round(px * (['knuckleworm', 'peglet', 'shellbit', 'scree'].includes(kind) ? 0.52 : 0.6))), now = performance.now() / 1000;
     const wisp = kind === 'wispbone';
     // the bone's eye darts about and blinks; its flame flickers
     const flame = wisp ? Math.floor(now * 9) % 3 : 0, eye = !wisp ? 0 : now % 3.7 < 0.14 ? 'shut' : [0, 0, -1, -1, 0, 1, 1, 0][Math.floor(now * 1.6) % 8];
@@ -34,7 +34,7 @@ export function alien(ctx, kind, col, x, y, px = 3, { flip = false, flash = fals
     if (!image) floaters.set(id, image = drifter(kind, flash, flame, eye));
     const w = image.width, h = image.height;
     // each has its own way of moving: [how fast, how high it rises, how much it squashes, how far its tail swings, how much it rocks]
-    const [rate, rise, squash, swing, rock] = { drift: [3.4, 3, 0.05, 1.8, 0.04], parasol: [3, 6, 0.14, 1.6, 0], duskhorn: [5.2, 5, 0.12, 0.7, 0.09], wick: [6.4, 4, 0.09, 1.2, 0.14], wispbone: [3.2, 3, 0, 0, 0.05] }[kind] ?? [4, 3, 0.05, 1, 0];
+    const [rate, rise, squash, swing, rock] = { knuckleworm: [4, 3, 0.07, 1.4, 0.05], peglet: [5, 4, 0.06, 0, 0.08], shellbit: [2.6, 2, 0.08, 0.8, 0.03], scree: [8, 5, 0.1, 0, 0.06], drift: [3.4, 3, 0.05, 1.8, 0.04], parasol: [3, 6, 0.14, 1.6, 0], duskhorn: [5.2, 5, 0.12, 0.7, 0.09], wick: [6.4, 4, 0.09, 1.2, 0.14], wispbone: [3.2, 3, 0, 0, 0.05] }[kind] ?? [4, 3, 0.05, 1, 0];
     const beat = now * rate, hop = kind === 'duskhorn' ? Math.abs(Math.sin(beat)) : (Math.sin(beat) + 1) / 2;
     const flat = squash * (kind === 'duskhorn' ? Math.max(0, 1 - hop * 3) * 2 - hop * 0.5 : -Math.sin(beat + 0.7)); // squashed when it lands, stretched when it leaps
     ctx.save();

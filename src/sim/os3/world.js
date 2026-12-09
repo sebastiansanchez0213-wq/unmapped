@@ -4,6 +4,7 @@
 
 import { CITIES, ROUTES, SPECIES, ITEMS, TOOLS, CURRENCY } from './data.js';
 import { CHIMES, STARTERS, errands, parkAt } from './town.js';
+import { SITE, BUILDERS } from './wildroad.js';
 import * as M from './map.js';
 import * as B from './battle.js';
 import * as Boss from './boss.js';
@@ -126,6 +127,8 @@ function inReach(ws, p) {
   if (near(M.ARENA_AT[0], M.ARENA_AT[1], 170) && !ws.slain) return { what: 'ring', x: M.ARENA_AT[0], y: M.ARENA_AT[1] };
   const town = M.townAt(p.x, p.y);
   if (town) for (const [i, w] of town.walkers.entries()) { const at = M.walkerAt(w, ws.clock); if (near(at.x, at.y, 60)) return { what: 'walker', town: town.id, i, x: at.x, y: at.y }; }
+  const hand = BUILDERS.find(b => near(b.x, b.y, 70));
+  if (hand) return { what: 'builder', name: hand.name, say: hand.say, x: hand.x, y: hand.y };
   const g = M.GATES.find(g => !canOpen(ws, g) && near(g.x, g.y, 120));
   if (g) return { what: 'gate', need: g.need, x: g.x, y: g.y };
   const t = M.TRAINERS.find(t => near(t.x, t.y, 70));
@@ -154,7 +157,7 @@ export const osseon3 = {
   mapW: MW,
   mapH: MH,
   pad: M.PAD,
-  create: () => ({ os3: 7, seals: [], tools: [], clock: 0, fight: null, maw: null, slain: false, ended: 0 }),
+  create: () => ({ os3: 8, seals: [], tools: [], clock: 0, fight: null, maw: null, slain: false, ended: 0 }),
 
   solid(ws, x, y, p) {
     if (x < 30 || y < 30 || x > MW - 30 || y > MH - 30) return true;
@@ -204,7 +207,7 @@ export const osseon3 = {
     }
     if (state.tick % 20 === 0) {
       const on = !town && M.onRoute(p.x, p.y);
-      const name = town ? M.hoodAt(p.x, p.y).name : on && on.d < 160 ? on.r.name : '';
+      const name = town ? M.hoodAt(p.x, p.y).name : Math.hypot(p.x - SITE.x, p.y - SITE.y) < SITE.r ? 'THE BUILDING SITE' : on && on.d < 160 ? on.r.name : '';
       if (name && name !== os.place) { os.place = name; say(p, name); }
     }
     if (step < 0.5 || step > 60) return;
@@ -224,7 +227,7 @@ export const osseon3 = {
     if (state.tick % 25 === 0) sync(state, ws);
     for (const p of out) {
       const os = mine(p), o = B.roster(state);
-      os.pick = !o.starter && os.mode === 'OVERWORLD' && !ws.fight; // you have a first friend still to choose
+      os.pick = !STARTERS.includes(o.starter) && os.mode === 'OVERWORLD' && !ws.fight; // you have a first friend still to choose
       if (os.mode === 'ENCOUNTER' && ++os.t >= 55) {
         os.b = B.begin(o, os.next.kind, os.next.team, os.next.info);
         os.mode = 'BATTLE';
@@ -243,7 +246,7 @@ export const osseon3 = {
   command(state, ws, p, c) {
     const os = mine(p), o = B.roster(state);
     if (c.act === 'starter') {
-      if (o.starter || !STARTERS.includes(c.sp)) return true;
+      if (STARTERS.includes(o.starter) || !STARTERS.includes(c.sp)) return true;
       o.starter = c.sp;
       os.pick = false;
       const m = B.make(c.sp, 3);
@@ -312,6 +315,7 @@ export const osseon3 = {
       return Boss.start(state, ws, p);
     }
     if (t.what === 'walker') return tell(p, `LACUNARI: ${M.TOWNS.find(x => x.id === t.town).walkers[t.i].say}`);
+    if (t.what === 'builder') return tell(p, `${t.name}: ${t.say}`);
     if (t.what === 'gate') return say(p, gateName(t.need));
     if (t.what === 'trainer') {
       const tr = M.TRAINERS.find(x => x.id === t.id);

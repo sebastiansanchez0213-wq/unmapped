@@ -1,7 +1,7 @@
 // Real-time fights: nothing takes turns. You steer whoever is on the field; the other side moves and attacks on its
 // own cooldowns, and every attack of theirs is shown before it lands. Plain data in, plain data out.
 
-import { SPECIES, MOVES } from './data.js';
+import { SPECIES, MOVES, matchup } from './data.js';
 import { nextRandom } from '../rng.js';
 
 export const AW = 520, AH = 200, DODGE = 14, DODGE_CD = 46, HASTE = 0.72;
@@ -66,6 +66,9 @@ const LASTS = { slash: 18, nova: 36, hit: 20, warp: 24, bloom: 48, cast: 16 };
 const spark = (b, k, x, y, col = [255, 255, 255], more) => (b.vfx ??= []).push({ k, x, y, col, t: 0, of: LASTS[k], ...more });
 
 function hitFoe(b, e, n, stun) {
+  const match = matchup(b.mine, SPECIES[e.sp].type);
+  n = Math.round(n * match);
+  if (match !== 1) b.msg = match > 1 ? 'A GOOD MATCH! IT HITS HARD.' : 'A BAD MATCH. IT BARELY FEELS IT.';
   n = Math.round(n);
   e.hp = Math.max(0, e.hp - n);
   e.hurt = 10;
@@ -158,7 +161,7 @@ function foeTick(state, o, b, e) {
   const t = e.tele;
   if (t) {
     if (--t.t > 0) return;
-    const m = MOVES[t.id], dmg = Math.round(m.dmg * power(e.lvl) * 1.55);
+    const m = MOVES[t.id], dmg = Math.round(m.dmg * power(e.lvl) * 1.55 * matchup(SPECIES[e.sp].type, b.mine));
     const strike = () => { if (b.dodge <= 0) { wound(o, b, dmg); b.hurt = 16; b.shake = 10; spark(b, 'hit', b.x, b.y - 14, [255, 120, 120]); pop(b, b.x, b.y - 40, String(dmg), [255, 130, 130]); } else pop(b, b.x, b.y - 40, 'DODGED', [190, 240, 255]); };
     if (m.kind === 'melee' || m.kind === 'burst') { spark(b, m.kind === 'melee' ? 'slash' : 'nova', t.x, t.y - 10, m.col, { r: t.r, a: Math.atan2(t.uy, t.ux) }); if (Math.hypot(b.x - t.x, b.y - t.y) < t.r + 14) strike(); }
     else if (m.kind === 'shot') spark(b, 'cast', e.x, e.y - 14, m.col), fire(b, e.x, e.y - 14, t.ux, t.uy, m, m.speed * 1.1, { dmg, t: 130 });
@@ -190,6 +193,7 @@ function foeTick(state, o, b, e) {
 
 /** One tick. Returns a list of things to say; sets b.over to 'won', 'lost', 'caught' or 'fled'. */
 export function tick(state, o, b, keys) {
+  b.mine = b.me ? SPECIES[o.party[b.me - 1].sp].type : null; // which type of yours is out
   b.t++;
   for (const p of b.pops) p.t--;
   for (const v of b.vfx ??= []) v.t++;

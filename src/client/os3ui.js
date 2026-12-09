@@ -7,6 +7,7 @@ import { roster, actor, maxHp, toolsOf, YOU_HP, AW, AH, DODGE_CD, HASTE } from '
 import { VIEW_W as W, VIEW_H as H } from '../sim/space.js';
 import { ben, teamBen } from './os3ben.js';
 import { drawCrewMember } from './outfitart.js';
+import { SITE } from '../sim/os3/wildroad.js';
 import { STARTERS } from '../sim/os3/town.js';
 import { alien } from './os3sprites.js';
 import { seen } from './os3art.js';
@@ -37,19 +38,23 @@ const life = k => (k > 0.5 ? [110, 240, 170] : k > 0.25 ? [255, 214, 90] : [255,
 
 export const capturesOs3 = () => !!tab || !!last?.player?.os?.pick;
 
-const ABOUT = { drift: ['A SHY LITTLE FLOATER.', 'QUICK, HARD TO PIN DOWN.'], wick: ['A WALKING CANDLE.', 'HITS HARD WITH FIRE.'], parasol: ['A DRIFTING HOOD.', 'TOUGH, AND HEALS ITSELF.'] };
-const cardAt = i => ({ x: W / 2 - 372 + i * 256, y: 190, w: 232, h: 270 });
+const ABOUT = { knuckleworm: ['SPARE BONES THAT', 'TRAVEL TOGETHER.'], peglet: ['A BABY STILTON.', 'KEEPS ON GOING.'], shellbit: ['BORROWED A SHELL.', 'HARD TO HURT.'], scree: ['A HUDDLE OF ROCKS.', 'VERY QUICK.'] };
+const TYPE_COL = { speed: '#5fb8c4', attack: '#e8693a', defense: '#c9ad82', stamina: '#8fa24a' };
+const BEATS_SAY = { speed: 'BEATS ATTACK', attack: 'BEATS STAMINA', stamina: 'BEATS DEFENSE', defense: 'BEATS SPEED' };
+const cardAt = i => ({ x: W / 2 - 462 + i * 234, y: 180, w: 220, h: 300 });
 function picker(g, clock) {
   box(g, [10, 6, 4, 190], 0, 0, W, H);
-  g.label('CHOOSE YOUR FIRST FRIEND', W / 2, 130, 3, '#ffe8b0');
-  g.label('IT IS FREE. CLICK ONE, OR PRESS 1, 2 OR 3.', W / 2, 162, 1, '#e0c8a0');
+  g.label('CHOOSE YOUR FIRST FRIEND', W / 2, 118, 3, '#ffe8b0');
+  g.label('IT IS FREE. CLICK ONE, OR PRESS 1, 2, 3 OR 4.', W / 2, 150, 1, '#e0c8a0');
   STARTERS.forEach((sp, i) => {
     const c = cardAt(i), s = SPECIES[sp], mid = c.x + c.w / 2;
     panel(g, c.x, c.y, c.w, c.h);
-    alien(g.ctx, s.art, s.col, mid, c.y + 150 + Math.round(Math.sin(clock / 18 + i * 2) * 4), 5);
-    g.label(s.name, mid, c.y + 190, 3, '#ffe8b0');
-    ABOUT[sp].forEach((line, j) => g.label(line, mid, c.y + 220 + j * 16, 1, '#e0c8a0'));
-    g.label(``, c.x + 16, c.y + 18, 2, '#ffd860');
+    alien(g.ctx, s.art, s.col, mid, c.y + 155 + Math.round(Math.sin(clock / 18 + i * 2) * 4), 7);
+    g.label(s.name, mid, c.y + 190, 2, '#ffe8b0');
+    g.label(s.type.toUpperCase(), mid, c.y + 216, 2, TYPE_COL[s.type]);
+    g.label(BEATS_SAY[s.type], mid, c.y + 238, 1, TYPE_COL[s.type]);
+    ABOUT[sp].forEach((line, j) => g.label(line, mid, c.y + 262 + j * 16, 1, '#e0c8a0'));
+    g.label(`${i + 1}`, c.x + 16, c.y + 18, 2, '#ffd860');
   });
 }
 
@@ -64,7 +69,7 @@ const ADMIN = [
   ['GIVE ME WISPBONE', 'give', () => ({ arg: 'wispbone' })], ['TEAM +5 LEVELS', 'level'], ['GET THE SEAL', 'seal'],
   ['BEAT ALL TRAINERS', 'trainers'], ['UNLOCK THE ROCKET', 'free'],
   ['FIGHT THE SOULMAW', 'maw'], ['GO: ROCKET', 'go', there(M.PAD.x, M.PAD.y + 40)],
-  ['GO: CITY CENTRE', 'go', there(M.TOWNS[0].x, M.TOWNS[0].y)], ['GO: TRIAL HALL', 'go', trialDoor],
+  ['GO: CITY CENTRE', 'go', there(M.TOWNS[0].x, M.TOWNS[0].y)], ['GO: BUILD SITE', 'go', there(35700, 42750)], ['GO: TRIAL HALL', 'go', trialDoor],
   ['GO: ROUTE 1', 'go', onRoad(0.08)], ['GO: GATEHOUSE', 'go', onRoad(0.58)],
 ];
 const adminSpot = n => [170 + (n % 2) * 314, 104 + Math.floor(n / 2) * 44];
@@ -335,6 +340,8 @@ function planetMap(g, state, ws, p) {
     const mid = (s.at + s.l / 2 - r.lead) / r.len, sea = r.sea && mid >= r.sea[0] && mid <= r.sea[1];
     line(at(s.ax, s.ay), at(s.ax + s.ux * s.l, s.ay + s.uy * s.l), sea ? [110, 240, 255] : [240, 222, 180], 4);
   }));
+  for (const s of M.FORKS) line(at(s.ax, s.ay), at(s.ax + s.ux * s.l, s.ay + s.uy * s.l), [186, 164, 126], 3);
+  g.label('BUILDING SITE', ...at(SITE.x, SITE.y + 900), 1, '#ffd860');
   M.GATES.forEach(gt => { const open = gt.need.startsWith('seal:') ? ws.seals.includes(+gt.need.slice(5)) : ws.tools.includes(gt.need); const [x, y] = at(gt.x, gt.y); box(g, open ? [110, 240, 170] : [255, 100, 100], x - 3, y - 3, 6, 6); });
   M.OUTPOSTS.forEach(q => { const [x, y] = at(q.x, q.y); box(g, [255, 255, 255], x - 2, y - 2, 5, 5); });
   CITIES.forEach((c, i) => {

@@ -3,8 +3,8 @@
 import { SQUARE, ACROSS, DOWN, PARKS } from './gloamhold.js';
 import { CITIES } from './data.js';
 
-/** The three you may choose your first friend from. */
-export const STARTERS = ['drift', 'wick', 'parasol'];
+/** The four you may choose your first friend from, one of each type. */
+export const STARTERS = ['knuckleworm', 'peglet', 'shellbit', 'scree'];
 
 const c = CITIES[0];
 const px = i => Math.round(c.x - ACROSS * SQUARE / 2 + i * SQUARE), py = j => Math.round(c.y - DOWN * SQUARE / 2 + j * SQUARE);

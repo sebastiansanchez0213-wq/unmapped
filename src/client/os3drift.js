@@ -1,3 +1,4 @@
+import { starterImage, STARTER_ART } from './os3starters.js';
 // The drifting aliens of Osseon: DRIFT, PARASOL, DUSKHORN and WICK, each drawn on a 32 by 32 grid with a dark outline.
 
 const N = 32;
@@ -59,6 +60,7 @@ function wispbone(flash, flame = 0, eye = 0) {
 }
 
 export const DRIFTERS = {
+  knuckleworm: null, peglet: null, shellbit: null, scree: null,
   wispbone: null, // drawn its own way, above
   drift: p => { p.body(16, 13, 10, 9, [112, 68, 44], 5, 12); p.eye(11, 11, 4); p.eye(19, 11, 4); for (const [x, y] of [[15, 6], [18, 7], [12, 7], [16, 8]]) p.put(x, y, [172, 120, 80]); p.flat(16, 18, 2, 1, [48, 24, 16]); },
   parasol: p => { const c = [128, 52, 48]; p.body(16, 17, 6, 6, [168, 120, 96], 3, 10); p.blob(16, 10, 13, 6, c); p.flat(16, 5, 3, 2, c); for (let x = 5; x < 29; x += 4) p.flat(x, 14, 1, 1.5, [220, 180, 130]); p.flat(10, 9, 1.6, 1.2, [220, 180, 130]); p.flat(21, 7, 1.2, 1, [220, 180, 130]); p.eye(15, 17, 3); },
@@ -68,6 +70,7 @@ export const DRIFTERS = {
 
 /** The picture of one drifter, one canvas dot to a square (with a dot of room all round for the outline). */
 export function drifter(kind, flash, flame, eye) {
+  if (STARTER_ART.includes(kind)) return starterImage(kind, flash);
   if (kind === 'wispbone') return wispbone(flash, flame, eye);
   const p = sheet();
   DRIFTERS[kind](p);

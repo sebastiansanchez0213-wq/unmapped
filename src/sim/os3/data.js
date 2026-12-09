@@ -10,6 +10,14 @@ export const ITEMS = {
 // kind: melee (arc in front), shot (projectile), burst (ring round you, or under the target), dash, heal, stun
 export const MOVES = {
   // every alien has a quick move and a big one, and no two aliens share either
+  vertebra: { name: 'SPINE JAB', kind: 'melee', dmg: 11, cd: 17, range: 78, col: [240, 226, 192] },
+  spinecoil: { name: 'COIL STRIKE', kind: 'dash', dmg: 28, cd: 95, range: 250, col: [255, 120, 70] },
+  stomp: { name: 'PEG STOMP', kind: 'burst', dmg: 14, cd: 55, range: 115, col: [190, 142, 92] },
+  longstride: { name: 'LONG STRIDE', kind: 'dash', dmg: 22, cd: 80, range: 310, col: [143, 162, 74] },
+  pinch: { name: 'PINCH', kind: 'melee', dmg: 10, cd: 19, range: 72, col: [214, 134, 150] },
+  shellspin: { name: 'SHELL SPIN', kind: 'burst', dmg: 22, cd: 125, range: 140, heal: 16, col: [201, 173, 130] },
+  pelt: { name: 'PEBBLE PELT', kind: 'shot', dmg: 5, cd: 12, speed: 14, col: [190, 164, 136] },
+  rockslide: { name: 'ROCKSLIDE', kind: 'shot', dmg: 8, cd: 95, speed: 10, fan: [-0.36, -0.18, 0, 0.18, 0.36], col: [166, 132, 104] },
   flick: { name: 'DUST FLICK', kind: 'shot', dmg: 6, cd: 14, speed: 12, col: [214, 160, 104] },
   comet: { name: 'SOUL COMET', kind: 'shot', dmg: 25, cd: 100, speed: 8, home: 0.09, col: [180, 150, 255] },            // chases
   ember: { name: 'EMBER SPIT', kind: 'shot', dmg: 5, cd: 22, speed: 9, fan: [-0.1, 0.1], col: [255, 150, 60] },          // two at once
@@ -38,11 +46,15 @@ export const MOVES = {
 // tool: what it does for you out in the world, on every planet. learn: [level, move]. evo: [level, species].
 const a = (name, hp, speed, moves, o) => ({ name, hp, speed, moves, ...o });
 export const SPECIES = {
-  wispbone: a('WISPBONE', 55, 3.8, ['shard', 'gaze'], { art: 'wispbone', col: [150, 130, 255], catch: 0.95 }),
-  drift: a('DRIFT', 60, 4, ['flick', 'comet'], { art: 'drift', col: [196, 132, 88], catch: 1 }),
-  wick: a('WICK', 52, 3, ['ember', 'flare'], { art: 'wick', col: [255, 214, 110], tool: 'light', catch: 1.1 }),
-  parasol: a('PARASOL', 70, 3.2, ['spore', 'feast'], { art: 'parasol', col: [214, 100, 90], tool: 'glide', catch: 0.95 }),
-  duskhorn: a('DUSKHORN', 90, 3.4, ['rend', 'gore'], { art: 'duskhorn', col: [255, 150, 185], tool: 'burrow', catch: 0.85 }),
+  knuckleworm: a('KNUCKLEWORM', 58, 3.9, ['vertebra', 'spinecoil'], { art: 'knuckleworm', col: [214, 190, 152], type: 'attack', catch: 0.9 }),
+  peglet: a('PEGLET', 85, 3.1, ['stomp', 'longstride'], { art: 'peglet', col: [150, 98, 60], type: 'stamina', catch: 0.9 }),
+  shellbit: a('SHELLBIT', 95, 2.7, ['pinch', 'shellspin'], { art: 'shellbit', col: [196, 110, 140], type: 'defense', catch: 0.9 }),
+  scree: a('SCREE', 52, 4.8, ['pelt', 'rockslide'], { art: 'scree', col: [150, 124, 100], type: 'speed', catch: 0.9 }),
+  wispbone: a('WISPBONE', 55, 3.8, ['shard', 'gaze'], { art: 'wispbone', type: 'attack', col: [150, 130, 255], catch: 0.95 }),
+  drift: a('DRIFT', 60, 4, ['flick', 'comet'], { art: 'drift', type: 'speed', col: [196, 132, 88], catch: 1 }),
+  wick: a('WICK', 52, 3, ['ember', 'flare'], { art: 'wick', type: 'attack', col: [255, 214, 110], tool: 'light', catch: 1.1 }),
+  parasol: a('PARASOL', 70, 3.2, ['spore', 'feast'], { art: 'parasol', type: 'stamina', col: [214, 100, 90], tool: 'glide', catch: 0.95 }),
+  duskhorn: a('DUSKHORN', 90, 3.4, ['rend', 'gore'], { art: 'duskhorn', type: 'defense', col: [255, 150, 185], tool: 'burrow', catch: 0.85 }),
   ashhound: a('VREXXIL', 60, 4.2, ['bite', 'rush'], { art: 'hound', col: [168, 160, 176], evo: [8, 'gravehound'], catch: 1 }),
   gravehound: a('VREXXARCH', 100, 4.6, ['bite', 'rush', 'quake'], { art: 'hound', col: [120, 108, 150], big: true }),
   lampgrub: a('OOMLUX', 48, 2.6, ['spit', 'glow'], { art: 'grub', col: [255, 224, 130], tool: 'light', evo: [7, 'lanternwyrm'], catch: 1.1 }),
@@ -74,19 +86,25 @@ export const CITIES = [
     folk: ['South of town the tufts are full of aliens. Wear one down, then throw a Jelly Orb. A healthy one just spits it out.', 'The Bell Trial is on the far side of the city. Follow the ring streets.', 'We Lacunari measure wealth in GLINT. Trainers carry it.', 'Past the gatehouse, down Route 1, the Soulmaw sleeps.', 'Aliens grow. Fight with one enough and it changes shape.', 'Press C to see everyone who walks with you.'] },
 ];
 
+import { MAIN } from './wildroad.js';
+
 // A route: path points between two places, wild zones [t along it, table], trainers [t, name, team, line],
 // gates [t, need] (need: 'seal:i', or a tool), one outpost on the way, and optionally sea [from, to] or dark [from, to].
 export const ROUTES = [
-  { id: 'r1', name: 'ROUTE 1: THE VERTEBRAL ROAD', from: 'gloamhold', to: 'ring', pts: [[35100, 30500], [34000, 31600], [34700, 33100], [33700, 34100]], music: 'osseon_plains',
-    wild: [[0.08, [['drift', 2]]], [0.24, [['wick', 3], ['drift', 3], ['wispbone', 3]]], [0.5, [['parasol', 4], ['wick', 4], ['drift', 4], ['wispbone', 4]]], [0.84, [['duskhorn', 5], ['parasol', 5], ['wispbone', 5]]]],
-    trainers: [[0.4, 'DUNE PICKER IPP', [['wick', 3]], 'My little one has been so bored.'], [0.75, 'LAST WATCHER OHN', [['drift', 5], ['duskhorn', 5]], 'Turn back. No? Then be strong enough.']],
-    gates: [[0.16, 'seal:0']], outpost: { t: 0.62, name: 'THE KNUCKLE GATEHOUSE', keeper: 'TOLL SPEAKER NIM', line: 'Rest your aliens. The maw is just down the road.', heals: true, shop: true } },
+  { id: 'r1', name: 'ROUTE 1: THE VERTEBRAL ROAD', from: 'gloamhold', to: 'site', pts: MAIN, music: 'osseon_plains',
+    wild: [[0.04, [['drift', 2]]], [0.1, [['wick', 3], ['drift', 3], ['wispbone', 3]]], [0.28, [['parasol', 4], ['wick', 4], ['drift', 4]]], [0.46, [['parasol', 4], ['wispbone', 4]]], [0.66, [['duskhorn', 5], ['parasol', 5]]], [0.86, [['duskhorn', 6], ['wispbone', 6]]]],
+    trainers: [[0.22, 'DUNE PICKER IPP', [['wick', 3]], 'My little one has been so bored.'], [0.34, 'LOST SURVEYOR PIM', [['drift', 4], ['wick', 4]], 'I took the left fork. Do not take the left fork.'], [0.44, 'LAST WATCHER OHN', [['drift', 5], ['duskhorn', 5]], 'Turn back. No? Then be strong enough.'], [0.63, 'MARROW MINER GUS', [['wispbone', 5], ['parasol', 5]], 'Found this one in a rib. You want to meet it?'], [0.78, 'HOD CARRIER LUM', [['duskhorn', 6]], 'Heavy load, short temper.'], [0.92, 'SITE GUARD VOLL', [['parasol', 6], ['duskhorn', 7]], 'No hard hat, no entry. Unless you are very strong.']],
+    gates: [[0.16, 'seal:0']], outpost: { t: 0.55, name: 'THE KNUCKLE GATEHOUSE', keeper: 'TOLL SPEAKER NIM', line: 'Rest your aliens. The building site is a long way yet, and half these paths go nowhere.', heals: true, shop: true } },
 ];
 
 export const ROUTE_W = 240;
 
+// Each type beats the next one round: speed, attack, stamina, defense, and defense beats speed.
+const BEATS = { speed: 'attack', attack: 'stamina', stamina: 'defense', defense: 'speed' };
+/** How hard a hit of type a lands on type b. You yourself have none. */
+export const matchup = (a, b) => (!a || !b ? 1 : BEATS[a] === b ? 1.5 : BEATS[b] === a ? 0.67 : 1);
+
 // The cities are big, so the places stand far apart: everything is spread out from the ring of bones (33500, 35000).
 const spread = (x, y) => [Math.round(33500 + (x - 33500) * 1.7), Math.round(35000 + (y - 35000) * 1.7)];
 for (const c of CITIES) { [c.x, c.y] = spread(c.x, c.y); c.r = 4200; }
-for (const r of ROUTES) r.pts = r.pts.map(([x, y]) => spread(x, y));
 Object.assign(CITIES[0], { x: 36220, y: 24810, r: 2300 }); // Gloamhold: a middle-sized town, its south end on the road

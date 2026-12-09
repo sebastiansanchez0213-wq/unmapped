@@ -5,6 +5,7 @@ import { RING } from '../osseon.js';
 import { SQUARE, ACROSS, DOWN, STREETS, LANES, SQUARES, DOORS, HOUSES, HOODS } from './gloamhold.js';
 import { HOMES, furnitureOf } from './rooms.js';
 import { GREENS, DUELISTS, parkAt } from './town.js';
+import { BRANCHES, MEADOWS, SITE, SITE_THINGS } from './wildroad.js';
 
 export const PAD = { x: 34220, y: 26010, down: 26010 };
 export const ARENA_AT = RING; // the Soulmaw's ring of bones, where it has always been
@@ -12,7 +13,7 @@ export const ARENA_AT = RING; // the Soulmaw's ring of bones, where it has alway
 const rnd = (x, y, s = 0) => { const n = Math.sin(x * 127.1 + y * 311.7 + s * 74.7) * 43758.5453; return n - Math.floor(n); };
 
 // ---- routes: arc length along each polyline ----
-const centre = id => (id === 'ring' ? ARENA_AT : [CITIES.find(c => c.id === id).x, CITIES.find(c => c.id === id).y]);
+const centre = id => (id === 'site' ? [SITE.x, SITE.y] : id === 'ring' ? ARENA_AT : [CITIES.find(c => c.id === id).x, CITIES.find(c => c.id === id).y]);
 for (const r of ROUTES) {
   let len = 0;
   const pts = [centre(r.from), ...r.pts, centre(r.to)], far = (p, q) => Math.hypot(q[0] - p[0], q[1] - p[1]);
@@ -21,7 +22,7 @@ for (const r of ROUTES) {
     len += l;
     return s;
   });
-  const edge = id => (id === 'ring' ? 760 : (CITIES.find(c => c.id === id).r) * 1.12);
+  const edge = id => (id === 'site' ? 900 : id === 'ring' ? 760 : (CITIES.find(c => c.id === id).r) * 1.12);
   const dist = (d, to) => { const q = r.segs.findLast(g => g.at <= d) ?? r.segs[0]; return Math.hypot(q.ax + q.ux * (d - q.at) - centre(to)[0], q.ay + q.uy * (d - q.at) - centre(to)[1]); };
   let a = 0, b = len;
   while (a < len && dist(a, r.from) < edge(r.from)) a += 50;
@@ -29,6 +30,11 @@ for (const r of ROUTES) {
   r.lead = a;
   r.len = b - a;
 }
+/** The wrong turnings, as straight pieces like the road's own. Each knows how far along the road it leaves it. */
+export const FORKS = BRANCHES.flatMap(line => line.slice(1).map(([bx, by], i) => {
+  const [ax, ay] = line[i], l = Math.hypot(bx - ax, by - ay);
+  return { ax, ay, ux: (bx - ax) / l, uy: (by - ay) / l, l };
+}));
 export function pointAt(r, t) {
   const d = r.lead + t * r.len, s = r.segs.findLast(q => q.at <= d) ?? r.segs[0], k = d - s.at;
   return { x: s.ax + s.ux * k, y: s.ay + s.uy * k, ux: s.ux, uy: s.uy };
@@ -39,6 +45,10 @@ export function onRoute(x, y) {
   for (const r of ROUTES) for (const s of r.segs) {
     const k = Math.max(0, Math.min(s.l, (x - s.ax) * s.ux + (y - s.ay) * s.uy)), d = Math.hypot(x - s.ax - s.ux * k, y - s.ay - s.uy * k);
     if (!best || d < best.d) best = { r, d, t: (s.at + k - r.lead) / r.len };
+  }
+  for (const s of FORKS) {
+    const k = Math.max(0, Math.min(s.l, (x - s.ax) * s.ux + (y - s.ay) * s.uy)), d = Math.hypot(x - s.ax - s.ux * k, y - s.ay - s.uy * k);
+    if (d < best.d) best = { r: ROUTES[0], d, t: 0.5 };
   }
   return best;
 }
@@ -170,7 +180,8 @@ export const OUTPOSTS = ROUTES.map((r, i) => {
   return { ...r.outpost, ...p, route: i, kind: 'outpost' };
 });
 export const GATES = ROUTES.flatMap((r, i) => r.gates.map(([t, need]) => ({ ...pointAt(r, t), need, route: i, t })));
-export const ZONES = ROUTES.flatMap((r, i) => r.wild.map(([t, table]) => ({ ...pointAt(r, t), rad: 200, table, route: i })));
+export const ZONES = [...ROUTES.flatMap((r, i) => r.wild.map(([t, table]) => ({ ...pointAt(r, t), rad: 250, table, route: i }))),
+  ...MEADOWS.map(([x, y, rad, table]) => ({ x, y, rad, table, route: 0 }))];
 export const TRAINERS = [...DUELISTS, ...ROUTES.flatMap((r, i) => r.trainers.map(([t, name, team, line], k) => {
   const p = pointAt(r, t), side = k % 2 ? 1 : -1;
   return { id: `t${i}${k}`, x: p.x - p.uy * 70 * side, y: p.y + p.ux * 70 * side, name, team, line, route: i };
@@ -187,14 +198,15 @@ export function terrain(x, y) {
   }
   const ring = Math.hypot(x - ARENA_AT[0], y - ARENA_AT[1]);
   if (ring < 760) return SAND;
+  if (Math.hypot(x - SITE.x, y - SITE.y) < SITE.r) return SAND;
   if (Math.hypot(x - PAD.x, y - PAD.y) < 360 || segDist(x, y, [PAD.x, PAD.y, TOWNS[0].x, TOWNS[0].y]) < 130) return SAND;
   const on = onRoute(x, y);
   const half = ROUTE_W / 2 + 22 * Math.sin(x / 190) * Math.cos(y / 160);
+  if (on.d > 40 && ZONES.some(z => Math.hypot(x - z.x, y - z.y) < z.rad * (1 + 0.12 * Math.sin(x / 130) * Math.cos(y / 110)))) return TUFT;
   if (on.d > half) return OUT;
   const { r, t } = on;
   if (r.sea && t >= r.sea[0] && t <= r.sea[1]) return ACID;
   if (r.dark && t >= r.dark[0] && t <= r.dark[1]) return DARK;
-  if (ZONES.some(z => Math.hypot(x - z.x, y - z.y) < z.rad && on.d > 26)) return TUFT;
   return on.d > half - 34 ? EDGE : SAND;
 }
 
@@ -208,6 +220,7 @@ export const roomOf = (x, y) => ROOMS.find(r => x >= r.rx - 40 && x <= r.rx + RO
 
 /** Walls of the slice. open(gate) says whether a gate has been opened. */
 export function blocked(x, y, open, canGlide) {
+  if (Math.abs(x - SITE.x) < 1000 && Math.abs(y - SITE.y) < 1000 && SITE_THINGS.some(o => Math.abs(x - o.x) < o.w / 2 + 8 && y > o.y - o.d && y < o.y + 6)) return true;
   if (inRooms(y)) {
     const r = roomOf(x, y);
     if (!r || x < r.rx + 24 || x > r.rx + ROOM_W - 24 || y < r.ry + 90 || y > r.ry + ROOM_H - 12) return true;

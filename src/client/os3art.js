@@ -12,6 +12,7 @@ import { drawFight } from './osseonart.js';
 import { alien, lacunari } from './os3sprites.js';
 import { furnitureOf } from '../sim/os3/rooms.js';
 import { GREENS, CHIMES } from '../sim/os3/town.js';
+import { SITE_THINGS, BUILDERS } from '../sim/os3/wildroad.js';
 
 const CELL = 4, N = 64, TILE = N * CELL;
 const hsh = (x, y) => { const n = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453; return n - Math.floor(n); };
@@ -523,6 +524,46 @@ function wayside(g, w, x, y, clock) {
   g.ctx.drawImage(prop(w.kind, w.n % 3), Math.round(x - s / 2), Math.round(y - s * 0.9), s, s);
 }
 
+/** One thing on the building site, standing on (x, y). */
+function siteThing(g, o, x, y, clock) {
+  const w = o.w, l = x - w / 2, wood = [150, 104, 62], dark = [78, 50, 32], pale = [188, 142, 92], brick = [150, 78, 52];
+  const b = (c, dx, dy, bw, bh) => box(g, c, l + dx, y + dy, bw, bh);
+  b([0, 0, 0, 60], -6, -8, w + 12, 16);
+  if (o.kind === 'frame') { // a house that is all bones so far: posts, beams, a few courses of wall
+    for (let i = 0; i <= 3; i++) { const px = i * (w - 14) / 3; b(dark, px, -190, 14, 190); b(wood, px + 3, -190, 6, 190); }
+    for (const h of [-190, -104]) { b(dark, -8, h, w + 16, 14); b(pale, -8, h + 2, w + 16, 5); }
+    for (let i = 0; i < 9; i++) { b(dark, 14 + i * (w - 30) / 18, -190 - (i + 1) * 8, 12, 8); b(dark, w - 26 - i * (w - 30) / 18, -190 - (i + 1) * 8, 12, 8); }
+    for (let row = 0; row < 4; row++) for (let i = 0; i * 34 < w * (0.8 - row * 0.16); i++) { b(dark, i * 34 + (row % 2) * 12, -(row + 1) * 18, 32, 17); b(brick, i * 34 + (row % 2) * 12 + 2, -(row + 1) * 18 + 2, 28, 12); }
+    b(wood, w * 0.55, -150, w * 0.4, 8); b([190, 168, 130], w * 0.6, -146, 30, 40); // a plank, and cloth hung off it
+  } else if (o.kind === 'crane') {
+    b(dark, 30, -360, 26, 360); for (let i = 0; i < 12; i++) b(wood, 33, -355 + i * 30, 20, 8);
+    b(dark, -230, -372, 330, 18); b(pale, -230, -369, 330, 6); b(dark, 66, -354, 34, 40);
+    const sway = Math.sin(clock / 40) * 10;
+    b([40, 26, 18], -190 + sway, -354, 4, 150); b(dark, -218 + sway, -204, 60, 40); b(brick, -214 + sway, -200, 52, 30);
+    b(dark, 0, -16, 90, 16);
+  } else if (o.kind === 'bricks') {
+    for (let row = 0; row < 4; row++) for (let i = row; i * 30 + 30 <= w - row * 12; i++) { b(dark, i * 30, -(row + 1) * 18, 28, 18); b(brick, i * 30 + 3, -(row + 1) * 18 + 3, 22, 11); }
+  } else if (o.kind === 'logs') {
+    for (let row = 0; row < 3; row++) { const in_ = row * 14; b(dark, in_, -(row + 1) * 20, w - in_ * 2, 19); b(wood, in_ + 4, -(row + 1) * 20 + 3, w - in_ * 2 - 8, 11); b(pale, in_, -(row + 1) * 20 + 2, 12, 15); }
+  } else if (o.kind === 'pit') {
+    b(pale, -14, -o.d - 10, w + 28, o.d + 20); b(dark, 0, -o.d, w, o.d); b([34, 20, 14], 14, -o.d + 18, w - 28, o.d - 26);
+    b(wood, w - 70, -o.d - 20, 10, 100); b(wood, w - 40, -o.d - 20, 10, 100); for (let i = 0; i < 5; i++) b(pale, w - 70, -o.d - 8 + i * 18, 40, 5);
+  } else if (o.kind === 'tent') {
+    for (let i = 0; i < 12; i++) b(i % 2 ? [168, 110, 72] : [190, 146, 100], i * 7, -110 + i * 0, w - i * 14, 0);
+    for (let i = 0; i < 11; i++) b(i % 2 ? [160, 100, 66] : [188, 142, 98], w / 2 - 10 - i * 9, -112 + i * 10, 20 + i * 18, 11);
+    b([40, 24, 16], w / 2 - 20, -46, 40, 46);
+  } else if (o.kind === 'barrow') {
+    b(dark, 6, -34, 60, 22); b(wood, 10, -31, 52, 14); b([196, 164, 120], 14, -42, 40, 10); b(dark, 60, -26, 26, 6); b([40, 26, 18], 4, -16, 18, 16);
+  } else if (o.kind === 'fence') {
+    for (let i = 0; i * 40 <= w - 10; i++) { b(dark, i * 40, -46, 10, 46); b(wood, i * 40 + 2, -44, 5, 42); }
+    for (const h of [-38, -20]) for (let i = 0; i * 24 < w; i++) b(i % 2 ? [240, 190, 60] : [60, 40, 26], i * 24, h, 24, 8);
+  } else if (o.kind === 'sign') {
+    b(dark, 24, -70, 14, 70); b(dark, w - 38, -70, 14, 70);
+    b(dark, -20, -164, w + 40, 100); b([196, 150, 96], -14, -158, w + 28, 88);
+    g.label('THE NEXT CITY', x, y - 136, 2, '#2c1a10'); g.label('WILL BE RIGHT HERE', x, y - 110, 1, '#4a2c18'); g.label('(COMING SOON)', x, y - 90, 1, '#8a3a22');
+  }
+}
+
 const grass = new Map();
 /** A clump of long grass: five blades that sway, and lean away from your feet. */
 function tuft(g, c, x, y, clock, viewer) {
@@ -579,6 +620,12 @@ export function standingOs3(g, ws, cx, cy, clock, viewer) {
     box(g, [255, 214, 110, glow], x - 20, y - 22, 40, 40);
     box(g, [150, 100, 40], x - 3, y - 16, 6, 6); box(g, [226, 170, 62], x - 7, y - 10, 14, 6); box(g, [244, 196, 80], x - 10, y - 4, 20, 10); box(g, [150, 100, 40], x - 13, y + 6, 26, 5); box(g, [255, 240, 180], x - 6, y - 7, 4, 10); box(g, [110, 70, 32], x - 3, y + 11, 6, 4);
   });
+  for (const o of SITE_THINGS) add(`b${o.x},${o.y}`, o.x, o.y, () => siteThing(g, o, o.x - cx, o.y - cy, clock));
+  for (const [i, b] of BUILDERS.entries()) add(b.name, b.x, b.y + 16, () => {
+    shadow(g, b.x - cx, b.y - cy + 14, 30);
+    lacunari(g.ctx, b.x - cx, b.y - cy + 16 - (Math.floor(clock / 18 + i) % 2) * 2, { tone: i * 7 + 3 });
+    box(g, [244, 190, 60], b.x - cx - 14, b.y - cy - 44, 28, 8); box(g, [244, 190, 60], b.x - cx - 8, b.y - cy - 52, 16, 8); // a hard hat
+  });
   for (const w of waysideList()) add(`s${w.x},${w.y}`, w.x, w.y, () => wayside(g, w, w.x - cx, w.y - cy, clock));
   for (const p of M.OUTPOSTS) add(`o${p.route}`, p.x, p.y + 46, () => outpost(g, p, p.x - cx, p.y - cy, clock));
   for (const gt of M.GATES) add(`g${gt.route}${gt.t}`, gt.x, gt.y + 10, () => gate(g, gt, gt.x - cx, gt.y - cy, gt.need.startsWith('seal:') ? ws.seals.includes(+gt.need.slice(5)) : ws.tools.includes(gt.need), clock));
@@ -606,7 +653,7 @@ export function underOs3(g, p, x, y) {
 /** The light: a blue night over everything, and real dark in the pass. */
 export function shadeOs3(g, ws, x, y, clock, p) {
   if (M.inRooms(p.y)) return;
-  const inTown = !!M.townAt(p.x, p.y);
+  const inTown = !!M.townAt(p.x, p.y) || Math.hypot(p.x - 35700, p.y - 43500) < 1300;
   box(g, [40, 14, 20, inTown ? 6 : 30], 0, 0, W, H);
   const sea = M.townAt(p.x, p.y)?.water || M.terrain(p.x, p.y) === M.ACID;
   for (let i = 0; i < 70; i++) {
