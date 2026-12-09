@@ -42,13 +42,13 @@ const ADMIN = [
   ['MONEY AND ITEMS', 'rich'], ['HEAL EVERYONE', 'heal'],
   ['GIVE ME DRIFT', 'give', () => ({ arg: 'drift' })], ['GIVE ME WICK', 'give', () => ({ arg: 'wick' })],
   ['GIVE ME PARASOL', 'give', () => ({ arg: 'parasol' })], ['GIVE ME DUSKHORN', 'give', () => ({ arg: 'duskhorn' })],
-  ['TEAM +5 LEVELS', 'level'], ['GET THE SEAL', 'seal'],
+  ['GIVE ME WISPBONE', 'give', () => ({ arg: 'wispbone' })], ['TEAM +5 LEVELS', 'level'], ['GET THE SEAL', 'seal'],
   ['BEAT ALL TRAINERS', 'trainers'], ['UNLOCK THE ROCKET', 'free'],
   ['FIGHT THE SOULMAW', 'maw'], ['GO: ROCKET', 'go', there(M.PAD.x, M.PAD.y + 40)],
   ['GO: CITY CENTRE', 'go', there(M.TOWNS[0].x, M.TOWNS[0].y)], ['GO: TRIAL HALL', 'go', trialDoor],
   ['GO: ROUTE 1', 'go', onRoad(0.08)], ['GO: GATEHOUSE', 'go', onRoad(0.58)],
 ];
-const adminSpot = n => [170 + (n % 2) * 314, 104 + Math.floor(n / 2) * 48];
+const adminSpot = n => [170 + (n % 2) * 314, 104 + Math.floor(n / 2) * 44];
 function adminPage(g) {
   g.label('ADMIN: CLICK ANYTHING', W / 2, 70, 2, '#ffe8a0');
   ADMIN.forEach(([name], i) => { const [x, y] = adminSpot(i); box(g, [158, 104, 50], x, y, 306, 38); box(g, [64, 42, 30], x + 3, y + 3, 300, 32); g.label(name, x + 153, y + 12, 2, '#fff'); });

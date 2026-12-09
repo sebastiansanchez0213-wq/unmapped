@@ -18,7 +18,48 @@ function sheet() {
   return { px, put, flat, blob, line, body, eye };
 }
 
+/** WISPBONE: a thin wandering bone with one bloodshot eye and a blue-purple flame on its end. 40 by 24.
+ *  flame: which of three flickers. eye: -1, 0, 1 where it looks, or 'shut'. Its edges are darker shades, never black. */
+function wispbone(flash, flame = 0, eye = 0) {
+  const W = 40, H = 24, px = Array(W * H).fill(null);
+  const set = (x, y, c) => { x = Math.round(x); y = Math.round(y); if (x >= 0 && y >= 0 && x < W && y < H) px[y * W + x] = c; };
+  const LIGHT = [226, 209, 174], BONE = [190, 169, 134], SHADE = [140, 118, 94], DEEP = [82, 62, 54], WHITE = [222, 216, 194], RED = [158, 34, 30];
+  const mid = x => 15 + Math.round(Math.sin(x / 3.6) * 0.9);
+  const half = { 18: 2, 19: 2, 20: 3, 21: 3, 22: 3, 23: 3, 24: 3, 25: 3, 26: 2, 27: 2 };
+  for (let x = 9; x <= 34; x++) { const m = mid(x), t = half[x] ?? (x === 15 || x === 30 ? 2 : 1); for (let y = -t; y <= t; y++) set(x, m + y, y === -t ? LIGHT : y === t ? SHADE : BONE); }
+  const end = mid(34);
+  for (const [x, y] of [[34, -3], [35, -3], [33, -2], [34, -2], [35, -2], [36, -2], [34, -1], [35, -1], [36, -1], [35, 0], [34, 1], [35, 1], [36, 1], [33, 2], [34, 2], [35, 2]]) set(x, end + y, y < -1 ? LIGHT : y > 0 ? SHADE : BONE);
+  for (const x of [13, 16, 29, 32]) { set(x, mid(x), SHADE); set(x, mid(x) - 1, SHADE); }
+  const ex = 23, ey = mid(23);
+  const row = (y, a, b, c) => { for (let x = a; x <= b; x++) set(ex + x, ey + y, c); };
+  row(-3, -2, 2, DEEP); for (const y of [-2, -1, 0, 1]) row(y, -4, 4, DEEP); row(2, -2, 2, DEEP);
+  if (eye === 'shut') { row(0, -3, 3, SHADE); row(-1, -2, 2, BONE); }
+  else {
+    row(-2, -2, 2, WHITE); row(-1, -3, 3, WHITE); row(0, -3, 3, WHITE); row(1, -2, 2, WHITE.map(n => n * 0.76));
+    for (const y of [-1, 0]) row(y, eye - 1, eye + 1, RED); row(-2, eye, eye, RED); row(-1, eye, eye, [18, 4, 6]); row(0, eye, eye, [18, 4, 6]);
+    set(ex + eye - 1, ey - 1, [255, 255, 255]);
+    for (const [x, y] of [[-3, 0], [3, -1], [2, 1]]) set(ex + x, ey + y, [176, 68, 58]);
+  }
+  row(-4, -3, 3, SHADE); row(-5, -1, 1, LIGHT); set(ex - 4, ey - 3, SHADE); set(ex + 4, ey - 3, SHADE);
+  for (const [x, y] of [[-5, 1], [-6, 2], [5, -1], [6, -2], [3, 3], [4, 4]]) set(ex + x, ey + y, DEEP);
+  const FIRE = [[58, 34, 120], [94, 56, 184], [112, 104, 232], [166, 188, 255]];
+  const rows = [[-10, 5, 1], [-9, 4, 2], [-8, 4, 2], [-7, 3, 1], [-7, 5, 2], [-6, 4, 4], [-5, 3, 5], [-4, 2, 7], [-3, 2, 8], [-2, 1, 10], [-1, 1, 10], [0, 1, 10], [1, 2, 8], [2, 2, 7], [3, 4, 4]];
+  for (const [dy, a, w] of rows) {
+    const sway = dy < -3 ? Math.round(Math.sin(flame * 2.1 + dy * 0.7) * (-dy - 3) / 4) : 0;
+    for (let i = 0; i < w; i++) { const d = Math.min(i, w - 1 - i); set(a + i + sway, mid(9) + dy, FIRE[Math.min(3, dy < -6 ? Math.min(d, 1) : Math.floor(d / 1.2))]); }
+  }
+  for (const [x, y, n] of [[2, 6, 1], [9, 4, 2], [8, 1, 1]]) set(x + (flame - 1), y - flame, FIRE[n]);
+  const image = Object.assign(document.createElement('canvas'), { width: W, height: H }), c = image.getContext('2d');
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    let col = px[y * W + x];
+    if (!col) { const near = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([i, j]) => (x + i >= 0 && x + i < W && y + j >= 0 && y + j < H ? px[(y + j) * W + x + i] : null)).find(Boolean); if (!near) continue; col = near.map(n => n * 0.62); }
+    c.fillStyle = flash ? '#fff' : `rgb(${col.map(Math.round)})`; c.fillRect(x, y, 1, 1);
+  }
+  return image;
+}
+
 export const DRIFTERS = {
+  wispbone: null, // drawn its own way, above
   drift: p => { p.body(16, 13, 10, 9, [112, 68, 44], 5, 12); p.eye(11, 11, 4); p.eye(19, 11, 4); for (const [x, y] of [[15, 6], [18, 7], [12, 7], [16, 8]]) p.put(x, y, [172, 120, 80]); p.flat(16, 18, 2, 1, [48, 24, 16]); },
   parasol: p => { const c = [128, 52, 48]; p.body(16, 17, 6, 6, [168, 120, 96], 3, 10); p.blob(16, 10, 13, 6, c); p.flat(16, 5, 3, 2, c); for (let x = 5; x < 29; x += 4) p.flat(x, 14, 1, 1.5, [220, 180, 130]); p.flat(10, 9, 1.6, 1.2, [220, 180, 130]); p.flat(21, 7, 1.2, 1, [220, 180, 130]); p.eye(15, 17, 3); },
   duskhorn: p => { for (const s of [-1, 1]) p.line([[16 + s * 6, 9], [16 + s * 12, 7], [16 + s * 13, 2], [16 + s * 10, 1]], 2, 0.5, [208, 184, 150]); p.body(16, 15, 9, 9, [96, 56, 70], 4, 11); p.eye(11, 12, 2, [255, 170, 190]); p.eye(19, 12, 2, [255, 170, 190]); p.flat(16, 19, 2.6, 2.6, [48, 20, 32]); p.flat(16, 19, 1.4, 1.4, [255, 170, 190]); },
@@ -26,7 +67,8 @@ export const DRIFTERS = {
 };
 
 /** The picture of one drifter, one canvas dot to a square (with a dot of room all round for the outline). */
-export function drifter(kind, flash) {
+export function drifter(kind, flash, flame, eye) {
+  if (kind === 'wispbone') return wispbone(flash, flame, eye);
   const p = sheet();
   DRIFTERS[kind](p);
   const image = Object.assign(document.createElement('canvas'), { width: N + 2, height: N + 2 }), c = image.getContext('2d');

@@ -24,16 +24,33 @@ const shade = (c, k) => `rgb(${c.map(v => Math.max(0, Math.min(255, Math.round(k
 
 /** One alien, standing with its feet at (x, y). px is the size of its dots. */
 export function alien(ctx, kind, col, x, y, px = 3, { flip = false, flash = false, big = false, alpha = 1 } = {}) {
-  if (DRIFTERS[kind]) {
-    const id = `${kind} ${flash}`, dots = Math.max(1, Math.round(px * 0.6));
+  if (kind in DRIFTERS) {
+    const dots = Math.max(1, Math.round(px * 0.6)), now = performance.now() / 1000;
+    const wisp = kind === 'wispbone';
+    // the bone's eye darts about and blinks; its flame flickers
+    const flame = wisp ? Math.floor(now * 9) % 3 : 0, eye = !wisp ? 0 : now % 3.7 < 0.14 ? 'shut' : [0, 0, -1, -1, 0, 1, 1, 0][Math.floor(now * 1.6) % 8];
+    const id = `${kind} ${flash} ${flame} ${eye}`;
     let image = floaters.get(id);
-    if (!image) floaters.set(id, image = drifter(kind, flash));
+    if (!image) floaters.set(id, image = drifter(kind, flash, flame, eye));
+    const w = image.width, h = image.height;
+    // each has its own way of moving: [how fast, how high it rises, how much it squashes, how far its tail swings, how much it rocks]
+    const [rate, rise, squash, swing, rock] = { drift: [3.4, 3, 0.05, 1.8, 0.04], parasol: [3, 6, 0.14, 1.6, 0], duskhorn: [5.2, 5, 0.12, 0.7, 0.09], wick: [6.4, 4, 0.09, 1.2, 0.14], wispbone: [3.2, 3, 0, 0, 0.05] }[kind] ?? [4, 3, 0.05, 1, 0];
+    const beat = now * rate, hop = kind === 'duskhorn' ? Math.abs(Math.sin(beat)) : (Math.sin(beat) + 1) / 2;
+    const flat = squash * (kind === 'duskhorn' ? Math.max(0, 1 - hop * 3) * 2 - hop * 0.5 : -Math.sin(beat + 0.7)); // squashed when it lands, stretched when it leaps
     ctx.save();
     ctx.imageSmoothingEnabled = false;
     ctx.globalAlpha = alpha;
-    ctx.translate(Math.round(x), Math.round(y - 31 * dots));
+    ctx.translate(Math.round(x), Math.round(y + (wisp ? -4 : 3) * dots - hop * rise * dots));
     if (flip) ctx.scale(-1, 1);
-    ctx.drawImage(image, -17 * dots, 0, 34 * dots, 34 * dots);
+    ctx.rotate(Math.sin(beat * 0.5) * rock);
+    ctx.scale(1 + flat, 1 - flat);
+    if (wisp) for (let i = 0; i < w; i++) { // a wave runs down the bone, from the fire to the tip
+      const wave = i > 10 ? Math.round(Math.sin(now * 7 - i * 0.28) * Math.min(1.6, (i - 10) / 9)) : 0;
+      ctx.drawImage(image, i, 0, 1, h, (i - w / 2) * dots, (wave - h) * dots, dots, h * dots);
+    } else for (let j = 0; j < h; j++) { // the lower down, the further it trails
+      const low = Math.max(0, (j - h * 0.55) / (h * 0.45)), sway = Math.round(Math.sin(beat * 1.6 - j * 0.42) * swing * low);
+      ctx.drawImage(image, 0, j, w, 1, (sway - w / 2) * dots, (j - h) * dots, w * dots, dots);
+    }
     ctx.restore();
     return;
   }

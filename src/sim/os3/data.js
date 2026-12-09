@@ -27,6 +27,7 @@ export const MOVES = {
 // tool: what it does for you out in the world, on every planet. learn: [level, move]. evo: [level, species].
 const a = (name, hp, speed, moves, o) => ({ name, hp, speed, moves, ...o });
 export const SPECIES = {
+  wispbone: a('WISPBONE', 55, 3.8, ['spit', 'bolt'], { art: 'wispbone', col: [150, 130, 255], catch: 0.95 }),
   drift: a('DRIFT', 60, 4, ['spit', 'bolt'], { art: 'drift', col: [196, 132, 88], catch: 1 }),
   wick: a('WICK', 52, 3, ['spit', 'glow'], { art: 'wick', col: [255, 214, 110], tool: 'light', catch: 1.1 }),
   parasol: a('PARASOL', 70, 3.2, ['spit', 'tide'], { art: 'parasol', col: [214, 100, 90], tool: 'glide', catch: 0.95 }),
@@ -66,7 +67,7 @@ export const CITIES = [
 // gates [t, need] (need: 'seal:i', or a tool), one outpost on the way, and optionally sea [from, to] or dark [from, to].
 export const ROUTES = [
   { id: 'r1', name: 'ROUTE 1: THE VERTEBRAL ROAD', from: 'gloamhold', to: 'ring', pts: [[35100, 30500], [34000, 31600], [34700, 33100], [33700, 34100]], music: 'osseon_plains',
-    wild: [[0.08, [['drift', 2]]], [0.24, [['wick', 3], ['drift', 3]]], [0.5, [['parasol', 4], ['wick', 4], ['drift', 4]]], [0.84, [['duskhorn', 5], ['parasol', 5]]]],
+    wild: [[0.08, [['drift', 2]]], [0.24, [['wick', 3], ['drift', 3], ['wispbone', 3]]], [0.5, [['parasol', 4], ['wick', 4], ['drift', 4], ['wispbone', 4]]], [0.84, [['duskhorn', 5], ['parasol', 5], ['wispbone', 5]]]],
     trainers: [[0.4, 'DUNE PICKER IPP', [['wick', 3]], 'My little one has been so bored.'], [0.75, 'LAST WATCHER OHN', [['drift', 5], ['duskhorn', 5]], 'Turn back. No? Then be strong enough.']],
     gates: [[0.16, 'seal:0']], outpost: { t: 0.62, name: 'THE KNUCKLE GATEHOUSE', keeper: 'TOLL SPEAKER NIM', line: 'Rest your aliens. The maw is just down the road.', heals: true, shop: true } },
 ];
@@ -77,3 +78,4 @@ export const ROUTE_W = 240;
 const spread = (x, y) => [Math.round(33500 + (x - 33500) * 1.7), Math.round(35000 + (y - 35000) * 1.7)];
 for (const c of CITIES) { [c.x, c.y] = spread(c.x, c.y); c.r = 4200; }
 for (const r of ROUTES) r.pts = r.pts.map(([x, y]) => spread(x, y));
+Object.assign(CITIES[0], { x: 36220, y: 24810, r: 2300 }); // Gloamhold: a middle-sized town, its south end on the road

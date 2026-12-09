@@ -4,7 +4,7 @@ import { CITIES, ROUTES, ROUTE_W } from './data.js';
 import { RING } from '../osseon.js';
 import { SQUARE, ACROSS, DOWN, STREETS, LANES, SQUARES, DOORS, HOUSES, HOODS } from './gloamhold.js';
 
-export const PAD = { x: 33900, y: 25300, down: 25300 };
+export const PAD = { x: 34220, y: 26010, down: 26010 };
 export const ARENA_AT = RING; // the Soulmaw's ring of bones, where it has always been
 
 const rnd = (x, y, s = 0) => { const n = Math.sin(x * 127.1 + y * 311.7 + s * 74.7) * 43758.5453; return n - Math.floor(n); };
@@ -45,7 +45,7 @@ export function onRoute(x, y) {
 export const inHouse = (h, x, y, pad = 0) => Math.abs(x - h.x) < h.w / 2 + 8 + pad && y > h.y - h.h / 2 - 8 - pad && y < h.y + h.h / 2 + 4 + pad;
 
 // ---- cities: laid out from a drawing (gloamhold.js): hand-placed streets, and house against house everywhere else ----
-const SIZES = { trial: [460, 360], shop: [370, 300], rest: [370, 300], home: [340, 280] };
+const SIZES = { trial: [480, 360], shop: [390, 300], rest: [390, 300], civic: [520, 370] };
 const CELLS = 400, cell = (i, j) => i * 100000 + j;
 const corner = c => [c.x - ACROSS * SQUARE / 2, c.y - DOWN * SQUARE / 2];
 let lines = null; // every straight piece of street, in paces
@@ -94,8 +94,8 @@ export const TOWNS = CITIES.map((c, ci) => {
     for (let i = Math.floor((b.x - b.w / 2 - 40) / CELLS); i <= Math.floor((b.x + b.w / 2 + 40) / CELLS); i++)
       for (let j = Math.floor((b.y - b.h / 2 - 40) / CELLS); j <= Math.floor((b.y + b.h / 2 + 40) / CELLS); j++) (t.grid.get(cell(i, j)) ?? t.grid.set(cell(i, j), []).get(cell(i, j))).push(b);
   };
-  DOORS.forEach(([kind, i, j], n) => {
-    const [w, h] = SIZES[kind], b = { x: Math.round(ox + i * SQUARE), y: Math.round(oy + j * SQUARE), w, h, kind, city: ci, art: n, face: 0 };
+  DOORS.forEach(([kind, i, j, name, look], n) => {
+    const [w, h] = SIZES[kind], b = { x: Math.round(ox + i * SQUARE), y: Math.round(oy + j * SQUARE), w, h, kind, name, look, city: ci, art: n * 3, face: 0 };
     put(b); t.doors.push(b);
   });
   const free = (x, y, w, h) => {
@@ -107,7 +107,7 @@ export const TOWNS = CITIES.map((c, ci) => {
     for (let i = 0; i <= across; i++) for (let j = 0; j <= down; j++) if (streetDist(c, x - w / 2 + w * i / across, y - h / 2 + h * j / down) < 0) return false;
     return true;
   };
-  const build = (x, y, kind, colour) => put({ x, y, w: kind.w, h: kind.h, kind: 'deco', city: ci, art: (kind.art + colour) % 36, face: 0, shape: kind.shape, hood: hoodOf((x - ox) / SQUARE, (y - oy) / SQUARE) });
+  const build = (x, y, kind, colour) => put({ x, y, w: kind.w, h: kind.h, kind: 'deco', city: ci, art: (kind.art + colour) % 36, face: 0, shape: kind.shape, hood: HOODS[hoodOf((x - ox) / SQUARE, (y - oy) / SQUARE)][7] });
   // row by row, each neighbourhood sets its houses down in its own order, shoulder to shoulder
   for (const [, left, top, right, bottom, colour, order] of HOODS) {
     for (let row = 0, y = oy + top * SQUARE + 130; y < oy + bottom * SQUARE; row++, y += 218) {
