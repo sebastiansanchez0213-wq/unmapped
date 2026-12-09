@@ -44,15 +44,21 @@ const KNUCKLE = [
   ['l', bone, 28, 31, 30, 27, 31, 26, 2.5, 1], ['l', bone, 22, 28, 25, 23, 27, 22, 2.5, 1], ['l', bone, 19, 23, 23, 18, 25, 18, 2.5, 1],
   ['e', bone, 17, 13, 7.5, 6.5], ['l', bone, 13, 9, 9, 6, 11, 2, 3, 1], ['l', bone, 21, 8, 25, 5, 24, 2, 3, 1], ...eye(15, 13, 3),
 ];
+const edge = f(66, 38, 22), face = f(126, 82, 49), lid = f(162, 110, 68), side = f(102, 63, 38);
+const box4 = (col, x, y, w, h) => ['r', col, x, y, w, h];
+// one stilt, drawn from the hip down: thigh, a knobbly knee, shin, a long flat foot. out: which way the toes point
+const stilt = (x, out) => [
+  box4(edge, x, 27, 5, 5), box4(edge, x - 1, 31, 7, 4), box4(edge, x, 34, 5, 3), box4(edge, out < 0 ? x - 4 : x, 36, 9, 3),
+  box4(face, x + 1, 27, 3, 5), box4(lid, x, 32, 5, 2), box4(face, x + 1, 34, 3, 3), box4(face, out < 0 ? x - 3 : x + 1, 37, 7, 1),
+  box4(lid, x + 1, 28, 1, 3),
+];
 const PEG = [
-  // two knock-kneed stilts that have not finished growing
-  ['l', leg, 15, 27, 9, 30, 14, 36, 3.5, 2.5], ['l', leg, 25, 27, 31, 30, 26, 36, 3.5, 2.5], ['e', leg, 12.5, 36.5, 4, 1.8], ['e', leg, 28, 36.5, 4, 1.8],
-  // little twig horns
-  ['l', [150, 100, 62], 12, 15, 6, 13, 6, 7, 3.5, 1], ['l', [150, 100, 62], 28, 15, 34, 13, 33, 8, 3, 1], ['l', [150, 100, 62], 8, 11, 5, 11, 3, 9, 1.8, 1],
-  // a round stump of a head, with its rings showing on top
-  ['e', wood, 20, 21, 11.5, 10], ['r', wood, 10, 14, 20, 8], ['e', [166, 114, 70], 20, 14, 10, 4.2], ['e', [206, 160, 106], 20, 13.5, 7.5, 2.8], ['e', [160, 112, 70], 20.5, 13.5, 4, 1.4], ['e', [206, 160, 106], 21, 13.5, 1.6, .7],
-  ['l', [86, 52, 32], 12, 18, 11, 23, 13, 28, 1.4, 1], ['l', [86, 52, 32], 28, 19, 29, 24, 26, 28, 1.4, 1], ['l', [86, 52, 32], 19, 28, 21, 29, 22, 31, 1.2, 1],
-  ...eye(15.5, 21.5, 3.4), ...eye(24.5, 21.5, 3.4), ['e', f(60, 24, 16), 20, 27, 2.2, 1.1],
+  ...stilt(13, -1), ...stilt(23, 1),
+  // the square head, with a clean dark edge all round it
+  box4(edge, 10, 8, 21, 21), box4(edge, 9, 9, 23, 19),
+  box4(face, 10, 9, 21, 19), box4(lid, 10, 9, 21, 4), box4(edge, 10, 13, 21, 1), box4(side, 28, 14, 3, 14), box4(side, 10, 26, 21, 2),
+  box4(side, 11, 24, 3, 1), box4(side, 24, 24, 3, 1), box4(side, 17, 24, 7, 1),
+  box4(f(12, 6, 4), 13, 19, 4, 4), box4(f(12, 6, 4), 23, 19, 4, 4),
 ];
 // a hermit's spiral shell, far too big, with something that is mostly eyes and feelers living in the mouth of it
 const shell = [196, 154, 108], band = [138, 86, 82], skin = [172, 92, 128], pale = [214, 134, 150];

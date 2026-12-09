@@ -578,9 +578,33 @@ function tuft(g, c, x, y, clock, viewer) {
   if (c.r > 0.9) box(g, c.r > 0.95 ? [224, 112, 84] : [190, 150, 214], x - 3 + sway, y - 22, 6, 6); // here and there a flower
 }
 
+const trail = []; // where you have just been, newest first, with how far apart
+const heading = []; // which way each follower last walked
+/** Your team, walking in your footsteps one behind another. */
+function team(g, ws, viewer, cx, cy, add) {
+  const head = trail[0], moved = head ? Math.hypot(viewer.x - head.x, viewer.y - head.y) : 0;
+  if (!head || moved > 160) trail.splice(0, trail.length, { x: viewer.x, y: viewer.y, d: 0 }); // through a door, or carried off
+  else if (moved >= 3) trail.unshift({ x: viewer.x, y: viewer.y, d: moved });
+  if (trail.length > 120) trail.length = 120;
+  if (viewer.os?.mode === 'BATTLE' || ws.fight) return;
+  (ws.team ?? []).forEach((sp, i) => {
+    let left = (i + 1) * 80, n = 0;
+    while (n < trail.length - 1 && left > 0) left -= trail[n++].d;
+    const at = left > 0 ? null : trail[n], s = SPECIES[sp];
+    if (!at || !s) return; // still tucked in behind you
+    const dx = trail[Math.max(0, n - 3)].x - at.x;
+    if (Math.abs(dx) > 1.5) heading[i] = dx < 0;
+    add(`f${i}`, at.x, at.y + 14, () => {
+      shadow(g, at.x - cx, at.y - cy + 14, 26);
+      alien(g.ctx, s.art, s.col, at.x - cx, at.y - cy + 17, 3, { flip: heading[i] });
+    });
+  });
+}
+
 export function standingOs3(g, ws, cx, cy, clock, viewer) {
   if (!ws.os3 || !viewer) return [];
   const list = [], add = (id, x, y, draw) => { if (x > cx - 220 && x < cx + W + 220 && y > cy - 160 && y < cy + H + 220) list.push({ id, y, draw }); };
+  team(g, ws, viewer, cx, cy, add);
   if (M.inRooms(viewer.y)) {
     const r = M.roomOf(viewer.x, viewer.y);
     if (r) { const k = keeperOf(r); add(`k${r.id}`, k.x, k.y, () => { lacunari(g.ctx, k.x - cx, k.y - cy + 8 + Math.round(Math.sin(clock / 20) * 2), { tone: r.id * 3 + 2, px: 4 }); g.label(k.name, k.x - cx, k.y - cy - 72, 1, '#ffe8a0'); }); }

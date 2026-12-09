@@ -16,7 +16,7 @@ const say = (p, text) => { p.notice = text; p.noticeId++; };
 const tell = (p, ...lines) => { p.talk = { n: (p.talk?.n ?? 0) + 1, lines }; };
 export const mine = p => (p.os ??= { mode: 'OVERWORLD', b: null, walk: 0, hold: 0 });
 const canOpen = (ws, g) => (g.need.startsWith('seal:') ? ws.seals.includes(+g.need.slice(5)) : ws.tools.includes(g.need));
-const sync = (state, ws) => { const o = B.roster(state); ws.seals = [...o.seals]; ws.tools = [...B.toolsOf(o)]; ws.beaten = { ...o.beaten }; ws.chimes = { ...o.chimes }; ws.errands = errands(o).map(([, label, have, need]) => [`ERRAND: ${label} ${Math.min(have, need)}/${need}`, have >= need]); ws.caught = o.party.length + o.box.length > (o.starter ? 1 : 0); };
+const sync = (state, ws) => { const o = B.roster(state); ws.seals = [...o.seals]; ws.tools = [...B.toolsOf(o)]; ws.beaten = { ...o.beaten }; ws.chimes = { ...o.chimes }; ws.team = o.party.map(m => m.sp); ws.errands = errands(o).map(([, label, have, need]) => [`ERRAND: ${label} ${Math.min(have, need)}/${need}`, have >= need]); ws.caught = o.party.length + o.box.length > (o.starter ? 1 : 0); };
 const gateName = need => (need.startsWith('seal:') ? `SHUT. IT OPENS FOR THE ${CITIES[+need.slice(5)].trial.seal}.` : `YOU NEED ${TOOLS[need].name} HERE: A ${TOOLS[need].from} KNOWS HOW.`);
 
 function move(p, x, y) {
