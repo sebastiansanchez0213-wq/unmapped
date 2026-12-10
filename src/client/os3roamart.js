@@ -6,7 +6,7 @@ import { SPECIES } from '../sim/os3/data.js';
 import * as Q from '../sim/os3/quest.js';
 import { VIEW_W as W, VIEW_H as H } from '../sim/space.js';
 import { alien, lacunari } from './os3sprites.js';
-import { isCreepy, creepyImage } from './os3creepy.js';
+import { isCreepy, creepyImage, heapImage, HW, HH } from './os3creepy.js';
 import { shadow } from './planetdraw.js';
 
 const box = (g, c, x, y, w, h) => { g.color(...c); g.fill(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); };
@@ -18,16 +18,47 @@ function marks(g, m, x, y, top, clock) { // the warning, the stars and the healt
   if (m.hp < m.max) { box(g, [10, 4, 3], x - 24, y - top, 48, 8); box(g, [236, 80, 60], x - 22, y - top + 2, 44 * Math.max(0, m.hp / m.max), 4); }
 }
 
+// how big the heap stands just now: shrunk, it is hardly more than a swelling in the ground
+const heapShape = m => {
+  const size = m.size ?? 1, rise = m.s === 'rise' ? Math.max(0.05, 1 - m.t / 45) : 1;
+  return { w: HW * 4 * size, h: HH * 4 * Math.pow(size, 1.4) * rise };
+};
+function heapBody(g, m, x, y, clock) {
+  const { w, h } = heapShape(m), c = g.ctx;
+  for (let i = 0; i < 18; i++) { // loose sand creeping in towards it
+    const k = 1 - ((clock / 90 + i / 18) % 1), a = i * 2.4;
+    dot(g, x + Math.cos(a) * w * (0.42 + k * 0.3), y + 14 + Math.sin(a) * 18 * (0.5 + k), 4, i % 2 ? [134, 98, 70] : [92, 64, 48]);
+  }
+  c.save();
+  c.imageSmoothingEnabled = false;
+  c.globalAlpha = m.s === 'die' ? m.t / 24 : 1;
+  c.drawImage(heapImage(m.hit > 0 || (m.s === 'wind' && clock % 8 < 3)), Math.round(x - w / 2), Math.round(y + 26 - h), Math.round(w), Math.round(h));
+  c.restore();
+}
+function heapEyes(g, m, x, y, clock) {
+  const { w, h } = heapShape(m), blink = (clock + m.id * 37) % 190 < 7;
+  if (m.s === 'die') return;
+  const ex = n => x - w / 2 + (n / HW) * w, ey = y + 26 - h + (12 / HH) * h, s = w / HW;
+  for (const n of [15, 25]) {
+    box(g, [34, 18, 8], ex(n) - s * 0.5, ey - s * 0.5, s * 5, s * (blink ? 1.5 : 3));
+    if (blink) continue;
+    box(g, [255, 214, 32], ex(n) + s * 0.5, ey, s * 3, s * 2);
+    box(g, [255, 246, 170], ex(n) + s * 1.5, ey, s, s);
+  }
+  if (m.s !== 'rise') marks(g, m, x, y, Math.max(46, h - 10), clock);
+}
+
 function creep(g, m, x, y, clock, viewer) {
+  if (m.k === 'heap') return heapEyes(g, m, x, y, clock);
   const wind = m.s === 'wind', dead = m.s === 'die', c = g.ctx;
   const rise = m.s === 'rise' ? Math.max(0.08, 1 - m.t / 45) : 1;
-  const size = m.k === 'heap' ? m.size ?? 1 : 1;
+  const size = 1;
   const w = 128 * size, tall = 128 * size * (m.k === 'swallow' && wind ? 1.15 : 1);
   const shake = wind ? (clock % 4 < 2 ? 3 : -3) : 0;
-  const bob = m.k === 'dangler' ? Math.sin(clock / 5 + m.id) * 8 + 6 : m.k === 'watchsack' ? Math.abs(Math.sin(clock / 11 + m.id)) * 5 : m.k === 'heap' ? 0 : Math.sin(clock / 13 + m.id) * 2;
+  const bob = m.k === 'dangler' ? Math.sin(clock / 5 + m.id) * 8 + 6 : m.k === 'watchsack' ? Math.abs(Math.sin(clock / 11 + m.id)) * 5 : Math.sin(clock / 13 + m.id) * 2;
   const foot = y + 22 + (m.k === 'swallow' ? 20 : 0); // the hole lies flat in the ground
   if (m.k !== 'swallow') shadow(g, x, y + 20, 70 * size);
-  if (rise < 1 || m.k === 'heap') for (let i = 0; i < 14; i++) dot(g, x + Math.cos(i * 2.1 + clock / 9) * (w * 0.42), foot - 4 + Math.sin(i * 1.7 + clock / 7) * 8, 8, i % 2 ? [134, 96, 62] : [90, 62, 42]);
+  if (rise < 1) for (let i = 0; i < 14; i++) dot(g, x + Math.cos(i * 2.1 + clock / 9) * (w * 0.42), foot - 4 + Math.sin(i * 1.7 + clock / 7) * 8, 8, i % 2 ? [134, 96, 62] : [90, 62, 42]);
   c.save();
   c.imageSmoothingEnabled = false;
   c.globalAlpha = dead ? m.t / 24 : 1;
@@ -111,6 +142,7 @@ function thing(g, n, x, y, clock) {
 }
 
 export function roamArt(g, ws, cx, cy, clock, add, viewer) {
+  for (const m of ws.mobs ?? []) if (m.k === 'heap') add(`m${m.id}`, m.x, m.y - 8, () => heapBody(g, m, m.x - cx, m.y - cy, clock));
   const { people, fish, cave, graves, nodes } = Q.places();
   for (const q of people) add(`q${q.id}`, q.x, q.y + 16, () => person(g, q, q.x - cx, q.y - cy, clock));
   for (const n of nodes) if (Q.grown(ws, n)) add(`n${n.id}`, n.x, n.y, () => thing(g, n, n.x - cx, n.y - cy, clock));
