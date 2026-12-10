@@ -4,30 +4,47 @@
 
 export const SQUARE = 200, ACROSS = 34, DOWN = 26;
 
-// Each street is a line of points, drawn from one end to the other. It is laid out the way a real town is: two main
-// roads that cross at the square, an avenue looping round the middle, and side streets that run square to them and
-// always lead somewhere.
-export const STREETS = [
-  // the high street, north to south, and out to Route 1
-  [[17, 1.5], [17, 25.8]],
-  // the long road, west to east
-  [[1.2, 12.8], [32.8, 12.8]],
-  // the avenue, with its corners rounded
-  [[7.2, 4.9], [26.8, 4.9], [27.8, 5.3], [28.2, 6.3], [28.2, 19.5], [27.8, 20.5], [26.8, 20.9], [7.2, 20.9], [6.2, 20.5], [5.8, 19.5], [5.8, 6.3], [6.2, 5.3], [7.2, 4.9]],
-];
+// Each street is a few points that a smooth curve is run through. It is an old town that grew bit by bit: four roads
+// wander out of the square, and the lanes between them went wherever people happened to build.
+const bend = pts => pts.slice(1).reduce((out, to, k) => {
+  const a = pts[Math.max(0, k - 1)], b = pts[k], d = pts[Math.min(pts.length - 1, k + 2)];
+  for (let n = 1; n <= 6; n++) {
+    const t = n / 6;
+    out.push([0, 1].map(i => 0.5 * (2 * b[i] + (to[i] - a[i]) * t + (2 * a[i] - 5 * b[i] + 4 * to[i] - d[i]) * t * t + (3 * b[i] - a[i] - 3 * to[i] + d[i]) * t * t * t)));
+  }
+  return out;
+}, [pts[0]]);
 
-// Side streets: every one starts and ends on another road.
+export const STREETS = [
+  // the four old roads out of the square, none of them straight
+  [[17, 1.5], [15.1, 3.7], [15.9, 6.5], [18.3, 8.7], [17.6, 11], [17, 12.8]],
+  [[17, 12.8], [16.1, 15.3], [13.7, 17.3], [14.6, 20.5], [17.9, 22.6], [17, 25.8]],
+  [[17, 12.8], [13.6, 11.9], [10.4, 13.5], [7.5, 11.5], [4.4, 12.3], [1.2, 13.6]],
+  [[17, 12.8], [20.7, 13.7], [23.3, 11.5], [26.8, 10.3], [29.5, 12.5], [32.8, 12.8]],
+].map(bend);
+
 export const LANES = [
-  [[11.4, 2], [11.4, 23.8]],
-  [[22.8, 2], [22.8, 23.8]],
-  // the back street along the top, and the one along the bottom
-  [[5.8, 6.3], [5.8, 3], [6.8, 2], [27.2, 2], [28.2, 3], [28.2, 6.3]],
-  [[5.8, 19.5], [5.8, 22.8], [6.8, 23.8], [27.2, 23.8], [28.2, 22.8], [28.2, 19.5]],
-  // out to the houses at the edges
-  [[2.2, 12.8], [2.2, 20.9], [5.8, 20.9]],
-  [[32.1, 12.8], [32.1, 5.4], [31.6, 4.9], [28.2, 4.9]],
-  [[32.1, 12.8], [32.1, 20.4], [31.6, 20.9], [28.2, 20.9]],
-];
+  // the old cart road off to the north east, and the way down to the landing ground
+  [[17, 12.8], [18.8, 11.4], [21.5, 9], [22.1, 5.9], [26.3, 3.9], [30, 5.5]],
+  [[10.4, 13.5], [9.3, 16.1], [6.9, 18.5], [3.9, 20.9]],
+  // whatever got built in between
+  [[15.9, 6.5], [12.5, 5.3], [8.9, 7.3], [7.5, 11.5]],
+  [[12.5, 5.3], [10.4, 2.7], [6.5, 3.7], [4.5, 7.1], [4.4, 12.3]],
+  [[22.1, 5.9], [19.3, 3.1], [15.1, 3.7]],
+  [[26.3, 3.9], [27.7, 7.1], [26.8, 10.3]],
+  [[29.5, 12.5], [30.7, 16.5], [26.9, 18.3], [24.5, 21.9], [17.9, 22.6]],
+  [[23.3, 11.5], [24.3, 15.5], [26.9, 18.3]],
+  [[16.1, 15.3], [19.9, 17.5], [24.3, 15.5]],
+  [[13.7, 17.3], [11.4, 15.6], [9.3, 16.1]],
+  [[6.9, 18.5], [10.3, 21.9], [14.6, 20.5]],
+  // dead ends, going nowhere but somebody's door
+  [[4.4, 12.3], [2.6, 15.6], [3.5, 17.5]],
+  [[26.9, 18.3], [29.7, 21.1]],
+  [[8.9, 7.3], [11.3, 9.7]],
+  [[19.9, 17.5], [20.7, 20.1]],
+  [[30, 5.5], [31.4, 8.4]],
+  [[10.3, 21.9], [9.4, 24]],
+].map(bend);
 // Open paved ground: [left, top, right, bottom]
 export const SQUARES = [
   [13.4, 10.6, 20.8, 15.4], // the town square

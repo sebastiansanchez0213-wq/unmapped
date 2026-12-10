@@ -137,7 +137,7 @@ export const TOWNS = CITIES.map((c, ci) => {
       for (let j = Math.floor((b.y - b.h / 2 - 40) / CELLS); j <= Math.floor((b.y + b.h / 2 + 40) / CELLS); j++) (t.grid.get(cell(i, j)) ?? t.grid.set(cell(i, j), []).get(cell(i, j))).push(b);
   };
   const dry = (x, y, w, h) => [-0.5, 0, 0.5].every(a => [-0.5, 0, 0.5, 0.75].every(b => streetDist(c, x + a * w, y + b * h) > 20));
-  /** The nearest spot to (x, y) where a named building stands clear of the water roads and of the other named ones. */
+  /** The nearest spot to (x, y) where a named building stands clear of the roads and of the other named ones. */
   const ashore = (x, y, w, h) => {
     for (let r = 0; r < 1600; r += 40) for (let a = 0; a < 6.28; a += r ? 60 / r : 7) {
       const px = Math.round(x + Math.cos(a) * r), py = Math.round(y + Math.sin(a) * r);
@@ -146,7 +146,7 @@ export const TOWNS = CITIES.map((c, ci) => {
     return [x, y];
   };
   DOORS.forEach(([kind, i, j, name, look], n) => {
-    const [w, h] = SIZES[kind], [bx, by] = c.water ? ashore(Math.round(ox + i * SQUARE), Math.round(oy + j * SQUARE), w, h) : [Math.round(ox + i * SQUARE), Math.round(oy + j * SQUARE)];
+    const [w, h] = SIZES[kind], [bx, by] = ashore(Math.round(ox + i * SQUARE), Math.round(oy + j * SQUARE), w, h);
     const b = { x: bx, y: by, w, h, kind, name: ci > 1 ? name?.replace(/GLOAMHOLD|SALTMERE/, c.name) : name, look, city: ci, art: n * 3, face: 0 };
     put(b); t.doors.push(b);
   });
@@ -196,6 +196,10 @@ export const TOWNS = CITIES.map((c, ci) => {
     for (const g of GREENS.filter(g => g.city === ci)) { // round each green
       for (let x = g.x0 + 100; x < g.x1; x += 40) { place(x, g.y0 - 128); place(x, g.y1 + 134); }
       for (let y = g.y0 + 100; y < g.y1; y += 40) { place(g.x0 - 120, y); place(g.x1 + 120, y); }
+    }
+    for (let y = oy + 220; y < oy + DOWN * SQUARE; y += 52) for (let x = ox + 160; x < ox + ACROSS * SQUARE; x += 52) { // and wherever else somebody found room by a road
+      const px = x + (rnd(x, y, 31) - 0.5) * 50, py = y + (rnd(x, y, 32) - 0.5) * 50;
+      if (streetDist(c, px, py) < 330) place(px, py, 30 + rnd(x, y, 33) * 70);
     }
   }
   // row by row, each neighbourhood sets its houses down in its own order, shoulder to shoulder
