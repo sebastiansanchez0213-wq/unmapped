@@ -10,6 +10,7 @@ import { alien, lacunari } from './os3sprites.js';
 import { isCreepy, creepyImage, heapImage, HW, HH } from './os3creepy.js';
 import { gulletImage } from './os3gullet.js';
 import { cultureArt } from './os3culture.js';
+import { rayfolk } from './os3rayfolk.js';
 import { shadow } from './planetdraw.js';
 
 const box = (g, c, x, y, w, h) => { g.color(...c); g.fill(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); };
@@ -284,10 +285,13 @@ export function roamArt(g, ws, cx, cy, clock, add, viewer) {
   cultureArt(g, cx, cy, clock, add);
   const raft = (x, y, w) => { box(g, [235, 255, 252, 160], x - w / 2 - 8, y + 22, w + 16, 8); box(g, [34, 66, 150], x - w / 2, y, w, 14); box(g, [24, 46, 108], x - w / 2 + 10, y + 14, w - 20, 10); box(g, [190, 225, 255], x - w / 2, y, w, 4); };
   for (const t of M.TOWNS) if (t.water) { const b = bells[t.id]; add(`r${t.id}`, b.x, b.y - 1, () => raft(b.x - cx, b.y - cy, 130)); }
-  for (const q of people) if (M.townAt(q.x, q.y)?.water) add(`rp${q.id}`, q.x, q.y + 30, () => raft(q.x - cx, q.y - cy + 12, 80));
   for (const t of M.TOWNS) { const b = bells[t.id], quest = Q.STORY.find(s => s.town === t.id); add(`b${t.id}`, b.x, b.y, () => belfry(g, b.x - cx, b.y - cy, clock, !!ws.flags?.[quest?.id], now === quest)); }
   for (const q of Q.markers(ws)) add(`p${q.id}`, q.x, q.y, () => prize(g, q, q.x - cx, q.y - cy, clock));
-  for (const q of people) add(`q${q.id}`, q.x, q.y + 16, () => person(g, q, q.x - cx, q.y - cy, clock));
+  for (const q of people) add(`q${q.id}`, q.x, q.y + 16, () => {
+    if (!M.townAt(q.x, q.y)?.water) return person(g, q, q.x - cx, q.y - cy, clock);
+    rayfolk(g.ctx, q.x - cx, q.y - cy, { i: 1, clock, px: 5 }); // out here everybody is one of the Risen
+    label(g, q.name, q.x - cx, q.y - cy - 78);
+  });
   for (const n of nodes) if (Q.grown(ws, n)) add(`n${n.id}`, n.x, n.y, () => thing(g, n, n.x - cx, n.y - cy, clock));
   // scattered bones and stones, so open country has something to walk past
   for (let gy = Math.floor((cy - 40) / 260); gy <= (cy + H + 40) / 260; gy++) for (let gx = Math.floor((cx - 40) / 300); gx <= (cx + W + 40) / 300; gx++) {

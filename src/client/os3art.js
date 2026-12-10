@@ -4,6 +4,7 @@ import * as Q from '../sim/os3/quest.js';
 // are in os3ui.js. Everything is square pixels in deep blue, cyan and bone.
 
 import * as M from '../sim/os3/map.js';
+import { rayfolk } from './os3rayfolk.js';
 import { roamArt, roamOver } from './os3roamart.js';
 import { bury } from './os3buried.js';
 import { CITIES, SPECIES, ROUTES } from '../sim/os3/data.js';
@@ -793,6 +794,7 @@ export function standingOs3(g, ws, cx, cy, clock, viewer) {
     for (const [lx, ly] of lampsOf(t)) add(`l${lx},${ly}`, lx, ly, () => lamp(g, LOOK[M.TOWNS.indexOf(t)], lx - cx, ly - cy, clock));
     t.walkers.forEach((w, i) => {
       const at = M.walkerAt(w, ws.clock), way = Math.abs(at.dx) > Math.abs(at.dy) ? (at.dx < 0 ? 2 : 3) : at.dy < 0 ? 1 : 0;
+      if (t.water) return add(`w${t.id}${i}`, at.x, at.y + 18, () => rayfolk(g.ctx, at.x - cx, at.y - cy, { i, flip: at.dx < 0, clock }));
       add(`w${t.id}${i}`, at.x, at.y + 18, () => { if (!t.water) shadow(g, at.x - cx, at.y - cy + 15, 30); const step = t.water ? 0 : Math.floor(clock / 12 + i) % 2; blue(g.ctx, t.water || (t.id === 'cinderwell' && 'hue-rotate(-30deg) saturate(2) brightness(1.2)') || (t.bone && 'saturate(0.15) brightness(2.3)'), () => lacunari(g.ctx, at.x - cx, at.y - cy + 18 - step * 2, { tone: i * 5 + 1, way, step })); if (t.water) { tidehat(g, at.x - cx, at.y - cy - 34, i); boat(g, at.x - cx, at.y - cy + 10, i); } });
     });
     add(`n${t.id}`, t.x, t.y - 120, () => { // the city's name stone
