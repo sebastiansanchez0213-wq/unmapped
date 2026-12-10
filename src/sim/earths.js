@@ -148,3 +148,6 @@ export const earthWorld = d => ({
   objectives: ws => layout(d).sights.map(s => [ws.found[s.i] ? `${s.name}: SEEN` : `FIND ${s.name}`, ws.found[s.i]]),
   music: () => d.music,
 });
+
+// each of these worlds was settled by a different people, who build their own way (client/cultures.js)
+EARTHS.forEach((d, i) => { d.culture = i + 1; d.cseed = i * 7 + 3; });

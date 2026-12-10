@@ -196,7 +196,7 @@ async function start() {
       atTitle = false;
       showing = '';
     },
-    galaxies: () => cosmos.open(),
+    galaxies: () => cosmos.open(savedOutfit()),
     settings: () => menus.show('settings'),
     avatar: then => avatar.open(then),
     chosen: () => avatar.chosen,
@@ -271,7 +271,7 @@ async function start() {
     owed = Math.min(250, owed + now - last); // single player: a hidden tab pauses instead of racing to catch up
     last = now;
     while (owed >= TICK_MS) {
-      if (!cosmos.up && !atTitle && input.pressed.has('u') && !chat.typing && !panel.isOpen && !menus.up) { cosmos.open(); input.pressed.delete('u'); }
+      if (!cosmos.up && !atTitle && input.pressed.has('u') && !chat.typing && !panel.isOpen && !menus.up) { cosmos.open(savedOutfit()); input.pressed.delete('u'); }
       if (cosmos.up) { // out among the galaxies: your own game holds still
         cosmos.update(input);
         if (lobby) for (const event of session.tick([{ type: 'keys', x: 0, y: 0, e: false, shift: false }])) messages.notify(event);

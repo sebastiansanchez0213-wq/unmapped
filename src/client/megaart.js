@@ -5,7 +5,7 @@ const D = 4;
 
 export const MEGAS = ['monolith', 'reactor', 'gate', 'needle', 'dome', 'pylons'];
 
-function pen(ctx, x, y) {
+export function pen(ctx, x, y) {
   const R = (dx, dy, w, h, col) => { ctx.fillStyle = col; ctx.fillRect(Math.round(x / D + dx) * D, Math.round(y / D + dy) * D, Math.max(1, Math.round(w)) * D, Math.max(1, Math.round(h)) * D); };
   /** A filled ellipse in rows. */
   const oval = (dx, dy, rx, ry, col) => { for (let j = -Math.ceil(ry); j <= ry; j++) { const k = 1 - (j / ry) ** 2; if (k > 0) { const w = Math.round(rx * Math.sqrt(k)); R(dx - w, dy + j, w * 2 + 1, 1, col); } } };

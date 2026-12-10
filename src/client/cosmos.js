@@ -6,6 +6,10 @@ import { VIEW_W as W, VIEW_H as H } from '../sim/space.js';
 import { PAD, blocked, layout } from '../sim/earths.js';
 import { hash } from '../sim/smallplanet.js';
 import { paintEarth, standingEarth } from './earthart.js';
+import { drawCrewMember } from './outfitart.js';
+import { CULTURES } from './cultures.js';
+const cultureOf = (galaxy, people) => (galaxy * 2 + people) % CULTURES.length;
+import { politics, borders, standing, front, master } from './factions.js';
 import { G } from './g.js';
 import { drawText, drawShadowed, textWidth } from './pixeltext.js';
 
@@ -55,6 +59,7 @@ const WONDERS = [
 const css = ([r, g, b], a = 1) => `rgba(${r},${g},${b},${a})`;
 const S = 4, LW = W / S, LH = H / S;
 const BACK = [14, 14, 110, 34];
+const GX = 600;
 const inside = (p, [x, y, w, h]) => p.x >= x && p.x < x + w && p.y >= y && p.y < y + h;
 
 const galaxyAt = i => ({ x: 130 + (i % 4) * 232 + (i > 3 ? 20 : -10), y: 165 + Math.floor(i / 4) * 200 + (i % 2) * 28 });
@@ -72,9 +77,9 @@ function armDot(shape, i, n, of) {
 }
 
 function starsOf(i) {
-  return Array.from({ length: 64 }, (_, n) => {
-    const [dx, dy] = armDot(GALAXIES[i][3], i + 20, n, 64);
-    return { n, x: 480 + dx * 390 + (hash(n, i, 11) - 0.5) * 26, y: 302 + dy * 196 + (hash(i, n, 12) - 0.5) * 22, name: `${word(n, i, 40)} ${1 + Math.floor(hash(n, i, 13) * 899)}`, mega: MEGA[Math.floor(hash(n, i, 14) * MEGA.length)], hue: [[255, 224, 130], [160, 210, 255], [255, 150, 110], [255, 255, 255]][Math.floor(hash(n, i, 15) * 4)] };
+  return Array.from({ length: 80 }, (_, n) => {
+    const [dx, dy] = armDot(GALAXIES[i][3], i + 20, n, 80);
+    return { n, x: GX + dx * 318 + (hash(n, i, 11) - 0.5) * 26, y: 302 + dy * 196 + (hash(i, n, 12) - 0.5) * 22, name: `${word(n, i, 40)} ${1 + Math.floor(hash(n, i, 13) * 899)}`, mega: MEGA[Math.floor(hash(n, i, 14) * MEGA.length)], hue: [[255, 224, 130], [160, 210, 255], [255, 150, 110], [255, 255, 255]][Math.floor(hash(n, i, 15) * 4)] };
   });
 }
 
@@ -105,7 +110,8 @@ export class Cosmos {
     this.keys = new Set();
   }
 
-  open() {
+  open(outfit = 0) {
+    this.outfit = outfit;
     this.up = true;
     this.view = 'universe';
     this.fade = 20;
@@ -132,16 +138,23 @@ export class Cosmos {
     if (!click) return;
     if (this.view === 'universe') {
       const i = GALAXIES.findIndex((_, n) => Math.hypot(click.x - galaxyAt(n).x, click.y - galaxyAt(n).y) < 82);
-      if (i >= 0) { this.galaxy = i; this.stars = starsOf(i); this.go('galaxy'); }
+      if (i >= 0) { this.galaxy = i; this.stars = starsOf(i); this.politics = politics(i, this.stars); this.go('galaxy'); }
     } else if (this.view === 'galaxy') {
       const s = this.nearest(this.stars, click, s => [s.x, s.y], 20);
-      if (s) { this.star = s; this.planets = planetsOf(this.galaxy, s); this.go('system'); }
+      if (s) {
+        const p = this.politics;
+        this.star = s;
+        this.owner = p.owner[s.n];
+        this.foe = front(p, this.stars, s.n); // a system on a front is split between the two
+        this.planets = planetsOf(this.galaxy, s).map((w, k) => ({ ...w, held: this.foe !== null && k % 2 ? this.foe : this.owner }));
+        this.go('system');
+      }
     } else {
       const p = this.nearest(this.planets, click, p => this.planetAt(p), 30);
       if (p) {
         this.planet = p;
         this.world = worldOf(this.galaxy, this.star, p);
-        this.you = { x: PAD.x, y: PAD.y + 60, face: 1, step: 0 };
+        this.you = { x: PAD.x, y: PAD.y + 60, face: 'down', step: 0 };
         this.said = null;
         this.go('surface');
       }
@@ -171,7 +184,7 @@ export class Cosmos {
       dx *= fast / n; dy *= fast / n;
       if (!blocked(this.world, you.x + dx, you.y)) you.x += dx;
       if (!blocked(this.world, you.x, you.y + dy)) you.y += dy;
-      if (dx) you.face = Math.sign(dx);
+      you.face = dx ? (dx > 0 ? 'right' : 'left') : dy > 0 ? 'down' : 'up';
       you.step++;
     }
     const sight = layout(this.world).sights.find(s => Math.hypot(you.x - s.x, you.y - s.y) < 200);
@@ -330,7 +343,24 @@ export class Cosmos {
   lowGalaxy(c) {
     const [, , , , arm] = GALAXIES[this.galaxy];
     this.space(c, arm);
-    this.drawGalaxy(c, this.galaxy, 480 / S, 302 / S, 98, 2600, 0.75);
+    this.drawGalaxy(c, this.galaxy, GX / S, 302 / S, 82, 2400, 0.7);
+    const p = this.politics, land = borders(this.galaxy, this.stars, p, LW, LH, S);
+    c.drawImage(land.image, 0, 0);
+    land.fighting.forEach(([x, y, a, b], n) => { // shells going off along the fronts
+      const phase = (this.t + n * 17) % 60;
+      if (phase > 14) return;
+      c.fillStyle = phase < 5 ? '#ffffff' : css(p.who[phase < 10 ? a : b].colour);
+      const r = 1 + Math.floor(phase / 5);
+      c.fillRect(x - r, y, r * 2 + 1, 1); c.fillRect(x, y - r, 1, r * 2 + 1);
+    });
+    for (const [a, b] of p.ties.filter(t => t[0] === 'war').map(t => [t[1], t[2]])) { // fleets crossing between capitals at war
+      const from = this.stars[p.seat[a]], to = this.stars[p.seat[b]];
+      for (let k = 0; k < 8; k++) {
+        const go = (this.t * 0.003 + k / 8 + a * 0.13) % 1, mine = k % 2 === 0, u = mine ? go : 1 - go;
+        c.fillStyle = css(p.who[mine ? a : b].colour);
+        c.fillRect(Math.round((from.x + (to.x - from.x) * u) / S) - 1, Math.round((from.y + (to.y - from.y) * u + Math.sin(u * 3.14) * (mine ? -34 : 34)) / S), 3, 1);
+      }
+    }
     // their roads between the stars, with traffic on them
     this.stars.forEach((s, n) => {
       for (const m of [this.stars[n + 4], this.stars[(n * 7 + 3) % this.stars.length]]) {
@@ -346,21 +376,36 @@ export class Cosmos {
     const over = this.nearest(this.stars, this.mouse, s => [s.x, s.y], 20);
     for (const s of this.stars) {
       const x = Math.round(s.x / S), y = Math.round(s.y / S);
-      c.fillStyle = css(s.hue, 0.3); c.fillRect(x - 2, y - 1, 5, 3); c.fillRect(x - 1, y - 2, 3, 5);
+      c.fillStyle = css(p.who[p.owner[s.n]].colour, 0.55); c.fillRect(x - 2, y - 1, 5, 3); c.fillRect(x - 1, y - 2, 3, 5);
       c.fillStyle = css(s.hue); c.fillRect(x - 1, y - 1, 3, 3);
+      if (p.seat.includes(s.n)) { c.fillStyle = '#ffffff'; c.fillRect(x - 3, y - 4, 1, 3); c.fillRect(x, y - 5, 1, 4); c.fillRect(x + 3, y - 4, 1, 3); c.fillRect(x - 3, y - 2, 7, 1); } // a capital wears a crown
       if (s === over) this.loop(c, x, y, 7, 7, '#fff', 1, null, 4);
     }
   }
 
   textGalaxy(ctx) {
-    const [name, who, k, , , , text] = GALAXIES[this.galaxy];
-    this.centre(ctx, name, 22, 3, '#ffffff');
-    this.centre(ctx, 'CLICK A STAR', 52, 1, '#aab6e8');
+    const [name, who, k, , , , text] = GALAXIES[this.galaxy], p = this.politics;
+    this.centre(ctx, name, 14, 3, '#ffffff', GX);
+    this.centre(ctx, 'CLICK A STAR', 42, 1, '#aab6e8', GX);
+    p.seat.forEach((n, i) => this.centre(ctx, p.who[i].name, Math.round(this.stars[n].y) + 9, 1, css(p.who[i].colour.map(v => Math.min(255, v + 60))), this.stars[n].x));
+    // the list of peoples, and how they stand
+    let y = 60;
+    const rows = p.who.map((w, i) => ({ w, lines: standing(p, i).flatMap(l => fold(l, 200)).slice(0, p.who.length > 5 ? 2 : 3) }));
+    ctx.fillStyle = 'rgba(8,8,22,0.82)';
+    ctx.fillRect(10, 54, 232, rows.reduce((sum, r) => sum + 18 + r.lines.length * 11, 8));
+    for (const { w, lines } of rows) {
+      ctx.fillStyle = css(w.colour);
+      ctx.fillRect(18, y + 1, 9, 9);
+      drawText(ctx, w.name, 33, y + 2, 1, '#ffffff');
+      lines.forEach((l, i) => drawText(ctx, l, 33, y + 14 + i * 11, 1, l.startsWith('AT WAR') ? '#ff9a8a' : l.startsWith('ENSLAVE') ? '#ffc070' : l.startsWith('AT PEACE') ? '#9affb0' : '#c0ccff'));
+      y += 18 + lines.length * 11;
+    }
     const s = this.nearest(this.stars, this.mouse, s => [s.x, s.y], 20);
-    if (s) this.panel(ctx, `${s.name}: ${s.mega[1]}`, fold(s.mega[2], 460), k);
-    else this.panel(ctx, `RUN BY ${who}`, fold(text, 460), k);
+    if (s) {
+      const own = p.owner[s.n], foe = front(p, this.stars, s.n);
+      this.panel(ctx, `${s.name}: ${s.mega[1]}`, [`HELD BY ${p.who[own].name}`, foe === null ? 'QUIET HERE.' : `UNDER ATTACK BY ${p.who[foe].name}!`, ...fold(s.mega[2], 460)], k);
+    } else this.panel(ctx, `RUN BY ${who}`, fold(text, 460), k);
   }
-
   lowSystem(c) {
     const arm = GALAXIES[this.galaxy][4];
     this.space(c, arm);
@@ -374,11 +419,15 @@ export class Cosmos {
       for (let k = 0; k < p.size * 3; k++) { const dx = (hash(k, p.k, 70) - 0.5) * p.size * 1.6, dy = (hash(p.k, k, 71) - 0.5) * p.size * 1.6; if (Math.hypot(dx, dy) < p.size - 0.5) { c.fillStyle = css(p.look[1], dx > p.size * 0.3 ? 0.55 : 1); c.fillRect(Math.round(x + dx), Math.round(y + dy), 2, 1); } }
       for (let k = 0; k < p.size; k++) if ((k + p.k) % 2) { c.fillStyle = css(arm); c.fillRect(Math.round(x + p.size * 0.5 - (hash(k, 1, 72) * p.size) * 0.4), Math.round(y - p.size * 0.6 + k * 1.2), 1, 1); } // city lights
       if (p.rings) this.loop(c, x, y, p.size + 4, (p.size + 4) * 0.35, css(arm), 1, true);
+      const flag = this.politics.who[p.held].colour;
+      this.loop(c, x, y, p.size + 2, p.size + 2, css(flag, 0.9), 1, null, 3);
+      c.fillStyle = css(flag); c.fillRect(x - 1, y - p.size - 8, 1, 6); c.fillRect(x, y - p.size - 8, 4, 3);
       const moon = this.t * 0.03 + p.k; c.fillStyle = '#d8e0f0'; c.fillRect(Math.round(x + Math.cos(moon) * (p.size + 6)), Math.round(y + Math.sin(moon) * (p.size + 3)), 1, 1);
     };
     where.filter(w => w.at[1] < cy).sort((a, b) => a.at[1] - b.at[1]).forEach(body);
     this.drawMega(c, cx, cy);
     where.filter(w => w.at[1] >= cy).sort((a, b) => a.at[1] - b.at[1]).forEach(body);
+    if (this.foe !== null) this.battle(c);
     for (let k = 0; k < 16; k++) { // ships going about
       const run = (this.t * (0.4 + hash(k, 1, 80) * 0.7) + hash(k, 2, 80) * 400) % 280 - 20, y = 20 + hash(k, 3, 80) * 120, way = k % 2 ? 1 : -1;
       c.fillStyle = '#ffffff'; c.fillRect(Math.round(way > 0 ? run : LW - run), Math.round(y), 2, 1);
@@ -386,33 +435,61 @@ export class Cosmos {
     }
   }
 
+  /** Two fleets trading fire across the system. */
+  battle(c) {
+    const sides = [this.owner, this.foe].map(i => this.politics.who[i].colour);
+    const ship = (side, k) => [side ? LW - 14 - (k % 3) * 9 + Math.sin(this.t * 0.03 + k) * 3 : 14 + (k % 3) * 9 + Math.sin(this.t * 0.03 + k * 2) * 3, 26 + k * 11 + Math.cos(this.t * 0.025 + k * 3 + side) * 3];
+    for (const side of [0, 1]) for (let k = 0; k < 9; k++) {
+      const [x, y] = ship(side, k).map(Math.round), way = side ? -1 : 1;
+      c.fillStyle = css(sides[side]); c.fillRect(x - 3, y, 7, 2); c.fillRect(x + way * 3, y - 1, 2, 4); c.fillRect(x - way * 3, y - 2, 2, 6);
+      const beat = (this.t + k * 13 + side * 31) % 70;
+      if (beat > 22) continue;
+      const [tx, ty] = ship(1 - side, (k * 4 + 3) % 9), u = beat / 18;
+      if (u < 1) for (let n = 0; n < 7; n++) { const v = Math.max(0, u - n * 0.018); c.fillStyle = n ? css(sides[side], 1 - n * 0.13) : '#ffffff'; c.fillRect(Math.round(x + (tx - x) * v), Math.round(y + (ty - y) * v), 2, 1); }
+      else for (let n = 0; n < 9; n++) { const r = (beat - 17) * 1.2; c.fillStyle = n % 2 ? '#ffd060' : '#ffffff'; c.fillRect(Math.round(tx + Math.cos(n * 0.7) * r), Math.round(ty + Math.sin(n * 0.7) * r), 1, 1); }
+    }
+  }
+
   textSystem(ctx) {
+    const who = i => this.politics.who[i], under = master(this.politics, this.owner);
+    const rule = this.foe !== null ? `WAR ZONE: ${who(this.owner).name} AGAINST ${who(this.foe).name}`
+      : under ? `HELD BY ${who(this.owner).name}, WHO ARE ${under[0] === 'enslaves' ? 'ENSLAVED BY' : 'RULED BY'} ${who(under[1]).name}` : `HELD BY ${who(this.owner).name}`;
+    this.centre(ctx, rule, 68, 2, css(who(this.owner).colour.map(v => Math.min(255, v + 70))));
     this.centre(ctx, `THE ${this.star.name} SYSTEM`, 22, 3, '#ffffff');
     this.centre(ctx, 'CLICK A PLANET TO LAND', 52, 1, '#aab6e8');
     const p = this.nearest(this.planets, this.mouse, p => this.planetAt(p), 30);
     if (p) {
       const [x, y] = this.planetAt(p);
       this.centre(ctx, p.name, Math.round(y - p.size * S - 18), 2, '#ffffff', x);
-      this.panel(ctx, `${p.name}: ${p.look[0]}`, ['Click to land and walk around.'], GALAXIES[this.galaxy][2]);
+      this.panel(ctx, `${p.name}: ${p.look[0]}`, [`HELD BY ${who(p.held).name}`, ...standing(this.politics, p.held).slice(0, 1), 'Click to land and walk around.'], GALAXIES[this.galaxy][2]);
     } else this.panel(ctx, this.star.mega[1], fold(this.star.mega[2], 460), GALAXIES[this.galaxy][2]);
   }
 
   drawSurface(ctx) {
-    const d = this.world, you = this.you, g = new G(ctx);
+    const d = { ...this.world, glow: this.politics.who[this.planet.held].colour.map(v => Math.max(80, v)), name: `${this.world.name} ${this.planet.held}`, culture: cultureOf(this.galaxy, this.planet.held), cseed: this.galaxy * 10 + this.planet.held }, you = this.you, g = new G(ctx);
     const cx = Math.round((you.x - W / 2) / S) * S, cy = Math.round((you.y - H / 2) / S) * S;
     paintEarth(d, g, cx, cy);
     const walking = ['w', 'a', 's', 'd', 'arrowup', 'arrowleft', 'arrowdown', 'arrowright'].some(k => this.keys.has(k));
     const me = { y: you.y, draw: () => {
-      const x = Math.round((you.x - cx) / S) * S, y = Math.round((you.y - cy) / S) * S, step = walking && Math.floor(you.step / 8) % 2 ? 4 : 0;
-      const R = (c, dx, dy, w, h) => { ctx.fillStyle = c; ctx.fillRect(x + dx * S, y + dy * S, w * S, h * S); };
+      const x = Math.round(you.x - cx), y = Math.round(you.y - cy);
       ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.fillRect(x - 20, y - 4, 40, 12);
-      R('#20202c', -5, -17, 10, 13); R('#eef0f6', -4, -16, 8, 7); R('#3a78c8', you.face > 0 ? -1 : -3, -14, 4, 3);
-      R('#d0d4e0', -4, -9, 8, 5); R('#e8883c', -4, -8, 8, 1);
-      R('#20202c', -4, -4, 3, 4 - step / 4); R('#20202c', 1, -4, 3, 3 + step / 4);
+      drawCrewMember(ctx, this.outfit ?? 0, x, y - 24, 60, you.face, false, walking ? Math.floor(you.step / 15) % 2 : 0);
     } };
     [...standingEarth(d, g, cx, cy, this.t), me].sort((a, b) => a.y - b.y).forEach(s => s.draw());
     this.centre(ctx, `${this.planet.name}  -  ${d.kind}`, 22, 2, '#ffffff');
-    this.centre(ctx, 'WASD OR ARROWS TO WALK, SHIFT TO RUN', 44, 1, '#e0e8ff');
+    const holder = this.politics.who[this.planet.held], lines = standing(this.politics, this.planet.held);
+    this.centre(ctx, `TERRITORY OF ${holder.name}, ${CULTURES[d.culture].name}${lines[0] ? `  -  ${lines[0]}` : ''}`, 44, 1, css(holder.colour.map(v => Math.min(255, v + 70))));
+    this.centre(ctx, 'WASD OR ARROWS TO WALK, SHIFT TO RUN', 58, 1, '#e0e8ff');
+    if (this.foe !== null) { // the war overhead
+      for (let k = 0; k < 4; k++) {
+        const beat = (this.t + k * 47) % 150;
+        if (beat > 30) continue;
+        const x = hash(k, Math.floor((this.t + k * 47) / 150), 95) * W, y = 80 + hash(Math.floor((this.t + k * 47) / 150), k, 96) * 420;
+        ctx.fillStyle = css(this.politics.who[k % 2 ? this.foe : this.owner].colour, 1 - beat / 30);
+        if (beat < 10) for (let n = 0; n < 24; n++) ctx.fillRect(Math.round((x + (24 - n) * 14) / 4) * 4, Math.round((y - (24 - n) * 18 * (1 - beat / 10) - n) / 4) * 4, 8, 12);
+        else for (let n = 0; n < 16; n++) { const r = (beat - 8) * 5; ctx.fillRect(Math.round((x + Math.cos(n * 0.39) * r) / 4) * 4, Math.round((y + Math.sin(n * 0.39) * r * 0.6) / 4) * 4, 8, 8); }
+      }
+    }
     if (this.said) this.panel(ctx, this.said.name, fold(this.said.text, 900));
     else if (this.near) this.centre(ctx, `E: LOOK AT ${this.near.name}`, H - 60, 2, '#fff0a0');
   }

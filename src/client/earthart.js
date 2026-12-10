@@ -4,7 +4,8 @@
 import { VIEW_W as W, VIEW_H as H } from '../sim/space.js';
 import { terrain, things, street, WATER, SAND, GRASS, WOODS, ROCK, PATH, MW, MH } from '../sim/earths.js';
 import { fbm, hash } from '../sim/smallplanet.js';
-import { mega, MEGAS } from './megaart.js';
+import { mega } from './megaart.js';
+import { CULTURES, groundOf, build } from './cultures.js';
 
 const D = 4, N = 64, SPAN = N * D;
 const WONDER = { arch: 'gate', tower: 'needle', tree: 'reactor', stones: 'pylons' };
@@ -26,11 +27,13 @@ function tile(d, tx, ty) {
     let col = [d.water, d.sand, d.grass, d.forest, d.rock, d.sand][k], lift = 0.94 + Math.floor(fbm(wx, wy, 26, d.seed + 20) * 4) * 0.045;
     if (k === WATER) { if (fbm(wx * 0.5, wy * 2, 11, 5) > 0.72) lift += 0.18; }
     else if (k === PATH) { // their ground: dark plating with light running through the joins
+      const own = groundOf(d, wx, wy, r), lanes = CULTURES[d.culture ?? 0].lanes;
       col = [44, 50, 70]; lift = r > 0.97 ? 1.3 : (wx >> 4) + (wy >> 4) & 1 ? 1.08 : 0.96;
       const x = wx * D, y = wy * D, mx = ((x % 720) + 720) % 720, my = ((y % 720) + 720) % 720;
       if (wx % 16 === 0 || wy % 16 === 0) lift = 0.66;
       if ((wx % 32 === 0 && (wy >> 3) % 3 === 0) || (wy % 32 === 0 && (wx >> 3) % 4 === 0)) { col = d.glow; lift = 0.85; }
-      if (d.advanced && ((street(x) && Math.abs(mx - 55) < 4 && wy % 8 < 4) || (street(y) && Math.abs(my - 55) < 4 && wx % 8 < 4))) { col = d.glow; lift = 1; }
+      if (own) [col, lift] = own;
+      if (d.advanced && lanes && ((street(x) && Math.abs(mx - 55) < 4 && wy % 8 < 4) || (street(y) && Math.abs(my - 55) < 4 && wx % 8 < 4))) { col = d.glow; lift = 1; }
     } else if (k === ROCK) lift *= r > 0.9 ? 0.8 : r < 0.1 ? 1.16 : 1;
     else if (k !== SAND && r > 0.93) lift *= 1.2;
     else if (r < 0.05) lift *= 0.86;
@@ -124,9 +127,10 @@ export function standingEarth(d, g, cx, cy, clock) {
       id: `${t.kind}${t.x},${t.y}`, y: t.y,
       draw: () => {
         g.ctx.imageSmoothingEnabled = false;
-        const tech = t.kind === 'house' ? MEGAS[t.n % MEGAS.length] : t.kind === 'spire' ? MEGAS[t.n % MEGAS.length] : t.name ? WONDER[t.kind] : null;
+        const tech = t.kind === 'house' || t.kind === 'spire' ? 'own' : t.name ? WONDER[t.kind] : null;
         if (tech) {
-          mega(g.ctx, tech, x, y, d.glow, clock, t.n ?? t.i * 13);
+          if (tech === 'gate') mega(g.ctx, tech, x, y, d.glow, clock, t.i * 13); // the gates are the same everywhere: one people made them all
+          else build(g.ctx, d, x, y, clock, t.n ?? 50 + t.i * 7);
           if (t.name) g.label(t.name, x, y + 24, 1, '#fff0b0');
           return;
         }
