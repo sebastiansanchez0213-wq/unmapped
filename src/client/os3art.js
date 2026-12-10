@@ -94,11 +94,12 @@ function shoreline(wx, wy, k, r) {
     if (r > 0.9975 && d < 300) c = [206, 190, 160]; // a shell
     return c.map(v => v * grit);
   }
-  if (d > 6 || d < -5000) return [24 * grit, 130 * grit, 140 * grit]; // pools inland keep their colour
-  if (d > -26 + ripple * 22) return [190, 232, 220]; // foam
-  let c = mix([44, 150, 148], [18, 104, 124], -d / 340);
-  c = mix(c, [8, 48, 74], (-d - 340) / 1100);
-  if ((d > -150 && Math.abs(Math.sin(d / 21 + ripple * 4)) < 0.1) || Math.abs(soft(wx / 17, wy / 5) - 0.5) < 0.016) c = mix(c, [150, 214, 210], 0.4);
+  const swirl = soft(wx / 29 + 4, wy / 23), lime = c => mix(c, [168, 246, 150], (swirl - 0.52) * 2.4);
+  if (d > 6 || d < -5000) return lime([88, 206, 168]).map(v => v * grit); // pools inland
+  if (d > -30 + ripple * 24) return [232, 255, 228]; // foam
+  let c = mix([158, 240, 198], [102, 220, 192], -d / 340);
+  c = lime(mix(c, [70, 188, 184], (-d - 340) / 1300));
+  if ((d > -170 && Math.abs(Math.sin(d / 21 + ripple * 4)) < 0.1) || Math.abs(soft(wx / 17, wy / 5) - 0.5) < 0.016) c = mix(c, [226, 255, 226], 0.55);
   return c.map(v => v * grit);
 }
 const tiles = new Map();
@@ -129,7 +130,7 @@ function tile(tx, ty) {
         if (town.water && k === M.WALK) { // a boardwalk: long grey planks side by side, a nail now and then
           const plank = Math.floor(wx / 9), along = wy + (plank % 4) * 13, shade = 0.82 + hsh(plank, Math.floor(along / 46)) * 0.3;
           const nail = along % 46 === 3 && (wx % 9 === 3 || wx % 9 === 6);
-          c = nail ? [48, 60, 62] : [126, 138, 122].map(v => v * shade * (wx % 9 === 0 ? 0.42 : along % 46 === 0 ? 0.55 : r > 0.95 ? 0.86 : 1));
+          c = nail ? [38, 94, 88] : [112, 178, 152].map(v => v * shade * (wx % 9 === 0 ? 0.42 : along % 46 === 0 ? 0.55 : r > 0.95 ? 0.86 : 1));
         }
       }
       if (above !== k) {
@@ -150,7 +151,9 @@ function tile(tx, ty) {
         v = Math.max(-0.7, Math.min(v > 2 ? v : 1.5, v));
         c = [22 + 15 * v, 14 + 12 * v, 7 + 8 * v];
       }
-      if (!town && (k === M.SHORE || k === M.ACID)) c = shoreline(wx, wy, k, r);
+      if (k === M.ACID && (!town || town.water)) c = shoreline(wx, wy, k, r);
+      else if (!town && k === M.SHORE) c = shoreline(wx, wy, k, r);
+      if (town?.water && k === M.ACID && above === M.WALK) c = c.map(v => v * 0.62); // the shadow under the planks
       const p = (j * N + i) * 4;
       out.data[p] = c[0]; out.data[p + 1] = c[1]; out.data[p + 2] = c[2]; out.data[p + 3] = 255;
     }
@@ -246,10 +249,10 @@ export function paintOs3(g, ws, camX, camY, clock, viewer) {
   if (viewer && M.inRooms(viewer.y)) { const r = M.roomOf(viewer.x, viewer.y); if (r) room(g, ws, r, cx, cy, clock); return; }
   for (let ty = Math.floor(cy / TILE); ty <= Math.floor((cy + H) / TILE); ty++)
     for (let tx = Math.floor(cx / TILE); tx <= Math.floor((cx + W) / TILE); tx++) ctx.drawImage(tile(tx, ty), tx * TILE - cx, ty * TILE - cy, TILE, TILE);
-  // the acid glimmers
-  for (let gy = Math.floor(cy / 56); gy <= (cy + H) / 56; gy++) for (let gx = Math.floor(cx / 56); gx <= (cx + W) / 56; gx++) {
-    const r = hsh(gx, gy), phase = (clock / 60 + r * 7) % 1, x = gx * 56 + Math.floor(r * 48), y = gy * 56 + Math.floor(hsh(gy, gx) * 48), kind = M.terrain(x, y);
-    if (kind === M.ACID && phase < 0.5) { box(g, [210, 255, 255, 220 * Math.sin(phase * 6.28)], x - cx, y - cy, 12, 4); box(g, [90, 230, 255, 60], x - cx - 8, y - cy - 6, 28, 16); }
+  // the acid boils
+  for (let gy = Math.floor(cy / 44); gy <= (cy + H) / 44; gy++) for (let gx = Math.floor(cx / 44); gx <= (cx + W) / 44; gx++) {
+    const r = hsh(gx, gy), phase = (clock / 60 + r * 7) % 1, x = gx * 44 + Math.floor(r * 40), y = gy * 44 + Math.floor(hsh(gy, gx) * 40), kind = M.terrain(x, y);
+    if (kind === M.ACID && r > 0.28) bubble(g, x - cx, y - cy, (clock / (34 + r * 40) + r * 7) % 1, r);
     else if (kind === M.TUFT && r > 0.8) box(g, [255, 220, 130, 90 + 80 * Math.sin(clock / 25 + r * 40)], x - cx, y - cy - 6 - phase * 14, 4, 4);
   }
   const ring = frame('osseon/bonering', 1);
@@ -699,9 +702,37 @@ export function standingOs3(g, ws, cx, cy, clock, viewer) {
   return list;
 }
 
-/** Under your feet: the ray that carries you when you glide. */
+/** One bubble of acid: it swells up out of the water, then bursts into drops. Square pixels. */
+function bubble(g, x, y, phase, r) {
+  const X = Math.round(x / 4) * 4, Y = Math.round(y / 4) * 4;
+  if (phase < 0.72) {
+    const n = 1 + Math.floor(phase / 0.72 * (r > 0.9 ? 4 : 2)), s = n * 4, up = Math.floor(phase * 3) * 4;
+    box(g, [38, 128, 112, 90], X - s, Y + s - up, s * 2, 4); // its shadow
+    box(g, [214, 255, 190, 150], X - s + 4, Y - s - up + 4, s * 2 - 8, s * 2 - 8);
+    for (const [dx, dy, w, h] of [[-s + 4, -s, s * 2 - 8, 4], [-s + 4, s - 4, s * 2 - 8, 4], [-s, -s + 4, 4, s * 2 - 8], [s - 4, -s + 4, 4, s * 2 - 8]]) box(g, [240, 255, 224], X + dx, Y + dy - up, Math.max(4, w), Math.max(4, h));
+    if (n > 1) box(g, [255, 255, 255], X - s + 4, Y - s - up + 4, 4, 4);
+  } else if (phase < 0.9) {
+    const k = (phase - 0.72) / 0.18, s = 8 + k * 14, a = 240 * (1 - k);
+    for (const [dx, dy] of [[-1, -1], [1, -1], [-1, 1], [1, 1], [0, -1.4]]) box(g, [232, 255, 214, a], X + Math.round(dx * s / 4) * 4, Y + Math.round(dy * s / 4) * 4 - 8, 4, 4);
+  }
+}
+
+/** The boat: a hull of rib and tarred skin. */
+function skiff(g, x, y, face) {
+  const row = (c, dy, half) => box(g, c, x - half, y + dy, half * 2, 4);
+  const side = face === 'left' || face === 'right';
+  const shape = side ? [[-4, 36], [0, 44], [4, 44], [8, 40], [12, 32], [16, 20]] : [[-16, 12], [-12, 20], [-8, 28], [-4, 28], [0, 28], [4, 28], [8, 28], [12, 24], [16, 20], [20, 12]];
+  shape.forEach(([dy, half], i) => {
+    row([30, 18, 10], dy + 4, half + 4);
+    row(i === 0 ? [214, 196, 160] : i % 2 ? [112, 76, 46] : [92, 60, 36], dy + 4, half);
+    box(g, [214, 196, 160], x - half, y + dy + 4, 4, 4); box(g, [214, 196, 160], x + half - 4, y + dy + 4, 4, 4);
+  });
+}
+
+/** Under your feet: your skiff at sea, or the ray that carries you over a pool. */
 export function underOs3(g, p, x, y) {
   if (M.inRooms(p.y) || M.terrain(p.x, p.y) !== M.ACID) return;
+  if (M.coast(p.x, p.y) < 0) return skiff(g, x, y + 8, p.face);
   const a = { right: 0, down: Math.PI / 2, left: Math.PI, up: -Math.PI / 2 }[p.face] ?? 0, k = Math.round(a / (Math.PI / 12));
   centred(g, frame('osseon/ray', 24, (k + 24) % 24), x, y + 12);
 }

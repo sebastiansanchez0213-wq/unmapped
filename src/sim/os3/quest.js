@@ -5,9 +5,10 @@
 
 import * as M from './map.js';
 import * as Boss from './boss.js';
+import { PARTS } from './roam.js';
 import { CURRENCY } from './data.js';
 
-export const ROD = 40, SIEVE = 40, HORN = 50, PRICE = 8;
+export const ROD = 40, SIEVE = 40, HORN = 50, PRICE = 8, BOAT = 100, EACH = 2;
 export const GOODS = {
   coral: { name: 'FEN CORAL', col: [240, 130, 130] }, pearl: { name: 'ACID PEARL', col: [150, 255, 220] }, bulb: { name: 'LURE BULB', col: [255, 220, 110] },
   glass: { name: 'SOUL GLASS', col: [190, 160, 255] }, ember: { name: 'SOUL EMBER', col: [255, 140, 60] }, cap: { name: 'SOUL CAP', col: [200, 100, 170] },
@@ -28,12 +29,14 @@ let built = null;
 export function places() {
   if (built) return built;
   const [glo, salt] = M.TOWNS;
+  const hut = M.OUTPOSTS.find(h => h.name === 'THE DRY HUT');
   const who = (id, name, tone, x, y) => ({ id, name, tone, ...free(x, y) });
   const people = [
     who('ashwright', 'THE ASHWRIGHT', 4, glo.x + 190, glo.y + 130),
     who('exchange', 'THE EXCHANGE', 11, glo.x - 230, glo.y + 130),
     who('keeper', 'THE PIER KEEPER', 7, salt.x - 160, salt.y + 90),
     who('ray', 'RAY CENTER CLERK', 2, salt.x + 320, salt.y - 180),
+    who('ferry', 'FERRY KEEPER ODA', 9, hut.x + 150, hut.y + 40),
   ];
   const fish = free(salt.x + 140, salt.y + 360), cave = free(salt.x + 3600, salt.y + 900);
   const graves = [free(glo.x - 3100, glo.y + 700), free(M.ARENA_AT[0] + 1500, M.ARENA_AT[1] - 700), free(M.ARENA_AT[0] - 1300, M.ARENA_AT[1] + 900)];
@@ -49,7 +52,8 @@ export function places() {
 }
 
 export function ensure(ws) {
-  ws.bag ??= {}; ws.picked ??= {}; ws.dug ??= []; ws.casts ??= 0;
+  ws.bag ??= {}; ws.picked ??= {}; ws.dug ??= []; ws.casts ??= 0; ws.skiff ??= false;
+  if (ws.pass || ws.checkedIn) ws.skiff = true; // you have been out there before
 }
 const REGROW = 9000;
 export const grown = (ws, n) => !(ws.clock - (ws.picked?.[n.id] ?? -REGROW) < REGROW);
@@ -74,6 +78,17 @@ const tell = (p, ...lines) => { p.talk = { n: (p.talk?.n ?? 0) + 1, lines }; };
 
 function talk(ws, o, p, id) {
   const bag = ws.bag;
+  if (id === 'ferry') {
+    if (ws.skiff) return tell(p, 'ODA: Your skiff floats. Saltmere is straight out, past the surf.');
+    ws.metOda = true;
+    const short = Object.values(PARTS).filter(k => (bag[k.id] ?? 0) < EACH);
+    if (short.length) return tell(p, 'ODA: Walk into that sea and it eats your legs. You want Saltmere, you want a BONE SKIFF.', `Bring me ${EACH} sack skins off watchsacks, ${EACH} lumps of tar off sand heaps and ${EACH} long sinews off danglers. And ${BOAT} ${CURRENCY}.`, `STILL NEEDED: ${short.map(k => `${EACH - (bag[k.id] ?? 0)} ${k.name}`).join(', ')}`);
+    if (o.glint < BOAT) return tell(p, `ODA: That is every part. The work costs ${BOAT} ${CURRENCY}, and you have ${o.glint}.`);
+    for (const k of Object.values(PARTS)) bag[k.id] -= EACH;
+    o.glint -= BOAT;
+    ws.skiff = true;
+    return tell(p, 'ODA: Skin over the ribs, tar in the seams, sinew to hold it. There.', 'THE BONE SKIFF IS YOURS. Walk into the sea and it carries you.');
+  }
   if (id === 'keeper') {
     if (ws.pass) return tell(p, 'PIER KEEPER: You have your Tide Pass. Show it to the clerk at the Ray Center.');
     const missing = NEEDED.filter(k => !bag[k]);
@@ -176,5 +191,11 @@ export function steps(ws, o) {
   const end = ws.stored ? ['OSSEON COMPLETE!', true, null]
     : ws.orb && ws.crescent ? ['ECLIPSE STONE: FORGE IT AT YOUR ROCKET', false, ws.home ? [ws.home.x, ws.home.y] : null]
       : ['ECLIPSE STONE: NEEDS THE ORB AND THE CRESCENT', false, null];
-  return [tide, soul, end];
+  const have = Object.values(PARTS).map(k => `${k.name} ${Math.min(EACH, ws.bag[k.id] ?? 0)}/${EACH}`);
+  const ready = Object.values(PARTS).every(k => (ws.bag[k.id] ?? 0) >= EACH);
+  const boat = !ws.metOda ? ['BOAT: ASK FERRY KEEPER ODA ON THE BEACH BY SALTMERE', false, at('ferry')]
+    : !ready ? [`BOAT: HUNT ${have.join(', ')}`, false, null]
+      : coins < BOAT ? [`BOAT: ODA WANTS ${BOAT} GLINT (${coins}/${BOAT})`, false, null]
+        : ['BOAT: TAKE THE PARTS TO ODA', false, at('ferry')];
+  return [ws.skiff || ws.orb ? tide : boat, soul, end];
 }
