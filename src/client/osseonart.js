@@ -13,6 +13,9 @@ import { drawTide, drawDrop, hudTide, glowTide, blindTide } from './tidemotherar
 import { inked } from '../sim/tidemother.js';
 import { paintCave, darken } from './seacaveart.js';
 import { apart } from './apart.js';
+import { paintTowns } from './towns/townart.js';
+import { liveRay } from './towns/os3liveray.js';
+import { TOWNS } from '../sim/towns.js';
 
 // ---- the ground: 4 px blocks sampled from squares the game painted ----
 
@@ -66,6 +69,7 @@ function townsfolk() {
   folk = [];
   const clear = (x, y) => !O.housesIn(x - 16, y - 16, x + 16, y + 16).length;
   for (const c of M.CITIES) {
+    if (c.old) continue; // those two have their own people now
     const [x0, y0, w, h] = c.inner;
     for (let x = x0 + 150; x < x0 + w - 150; x += 520) {
       for (let y = y0 + 150; y < y0 + h - 150; y += 520) {
@@ -128,8 +132,9 @@ export function paintOsseon(g, ws, camX, camY, clock, viewer) {
       if (image) ctx.drawImage(image, tx * TILE - ox, ty * TILE - oy, TILE, TILE);
     }
   }
+  paintTowns(g, ox, oy);
   for (const c of M.CITIES) {
-    if (c.x > ox + W || c.y > oy + H || c.x + c.w < ox || c.y + c.h < oy) continue;
+    if (c.old || c.x > ox + W || c.y > oy + H || c.x + c.w < ox || c.y + c.h < oy) continue;
     const image = frame(`osseon/city${c.id}`, 1);
     if (image) ctx.drawImage(image, c.x - ox, c.y - oy, c.w, c.h);
   }
@@ -405,9 +410,7 @@ export function underOsseon(g, player, x, y, ws) {
       for (const side of [-1, 1]) g.fill(Math.round((x - Math.cos(a) * far - Math.sin(a) * spread * side) / 4) * 4, Math.round((y + 12 - Math.sin(a) * far + Math.cos(a) * spread * side) / 4) * 4, 8, 4);
     }
   }
-  // the nearest of the 24 pictures, tipped the little way that is left, so that it never ticks round in steps
-  const k = Math.round(a / (Math.PI / 12));
-  centred(g, frame('osseon/ray', 24, (k % 24 + 24) % 24), x, y + 12, a - k * Math.PI / 12);
+  liveRay(g.ctx, { h: a, v: player.moving ? 1 : 0, f: now * (player.moving ? 0.008 : 0.004) }, x, y + 12, 0, 0, Math.floor(now / 20));
 }
 
 export function overOsseon(g, player, x, y) {
@@ -479,6 +482,7 @@ function picture() {
   // each city: its walls at their true line, its floor, and Tealmere's water
   for (const c of M.CITIES) {
     const wet = c.id === 4;
+    if (c.old) { rect(wet ? rgb(36, 168, 204) : rgb(104, 80, 62), c.inner); continue; }
     rect(rgb(40, 32, 36), [c.x, c.y, c.w, c.h], 2);
     rect(rgb(232, 220, 190), [c.x, c.y, c.w, c.h]);
     rect(wet ? rgb(36, 168, 204) : rgb(104, 80, 62), c.inner);
@@ -486,7 +490,7 @@ function picture() {
     for (let y = c.y; y <= c.y + c.h; y += 1600) for (const x of [c.x, c.x + c.w]) box(rgb(250, 242, 222), x * k - 3, y * k - 3, 6, 6);
   }
   // every house, on its own ground
-  for (const [x, y, kind, hw, hh] of M.HOUSES) {
+  for (const [x, y, kind, hw, hh] of [...O.HOUSES, ...TOWNS.flatMap(t => t.houses.map(h => [h.x, h.y, t.water ? 1 : 0, h.w, h.h]))]) {
     const left = (x - hw / 2) * k, top = (y - hh / 2) * k, bw = Math.max(2, hw * k), bh = Math.max(2, hh * k);
     const roof = ROOFS[kind % ROOFS.length];
     box(rgb(46, 36, 38), left, top, bw + 1, bh + 1);

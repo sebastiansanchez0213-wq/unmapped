@@ -14,6 +14,7 @@ const LIVES = {
     ['IRISPOD', 'plant', [120, 220, 200]], ['SKITTERLEG', 'scuttle', [230, 90, 130]], ['STALKCOIL', 'worm', [200, 140, 220]], ['LANTERN ORRERY', 'fly', [255, 214, 120]],
     ['SPIRAL SENTINEL', 'plant', [150, 190, 255]], ['CLOTLING', 'ghost', [255, 170, 130]], ['HEARTSNAIL', 'snail', [220, 80, 90]], ['VEINSTRIDER', 'spider', [190, 70, 100]], ['RIMJAW', 'fish', [110, 150, 190]],
     ['DEEP STAR', 'star', [255, 150, 120]], ['SIPHON', 'plant', [150, 120, 210]], ['LEVIATHAN', 'worm', [90, 130, 170]]],
+  Stormloom: [['PUFFMOTH', 'fly', [240, 216, 236]], ['NEEDLEBILL', 'fly', [92, 224, 208]], ['SKYRAY', 'fish', [120, 136, 216]], ['LANTERN JELLY', 'ghost', [255, 160, 180]], ['SAIL SERPENT', 'worm', [88, 200, 128]], ['CLOUDWING', 'fly', [108, 176, 236]]],
   Flesheng: [['MEATMITE', 'scuttle', [200, 110, 110]], ['SHOK', 'fish', [220, 90, 80]], ['WRANGLER', 'beast', [150, 60, 70]], ['PEST', 'scuttle', [190, 80, 100]]],
   Osseon: [['STILTON', 'spider', [220, 210, 190]], ['ACID RAY', 'fish', [120, 230, 190]], ['SOULMAW', 'beast', [226, 216, 190]]],
   Tempus: [['LUSK', 'star', [190, 170, 240]], ['FRAGSENSE', 'fly', [196, 150, 255]], ['ALLAY GHOST', 'ghost', [190, 220, 255]], ['THE PAUSE', 'spider', [92, 70, 124]], ['IVORY WORM', 'worm', [236, 228, 200]]],

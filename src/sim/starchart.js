@@ -4,8 +4,8 @@
 import { JavaRandom, javaHash } from './rng.js';
 import { BUILT } from './worlds.js';
 
-export const PLANETS = ['Primer', 'Flesheng', 'Corona', 'Derma', 'Circuitra', 'Osseon', 'Tempus', 'Empyrean'];
-const LEVELS = [0, 1, 2, 3, 4, 5, 5, 6]; // every level needs a planet, or the ones above it never open
+export const PLANETS = ['Primer', 'Stormloom', 'Flesheng', 'Corona', 'Derma', 'Circuitra', 'Osseon', 'Tempus', 'Empyrean'];
+const LEVELS = [0, 1, 1, 2, 3, 4, 5, 5, 6]; // every level needs a planet, or the ones above it never open
 export const FINAL = 6;
 const WORD = ['TUTORIAL', 'EASY', 'GENTLE', 'MEDIUM', 'HARD', 'VERY HARD', 'FINAL'];
 
@@ -36,7 +36,7 @@ export function maxLevel(progress) {
   if (progress.unlockAll) return FINAL;
   for (let l = 0; l <= FINAL; l++) {
     // only planets you can walk on hold you back: the rest cannot be finished in the browser yet
-    const walkable = PLANETS.filter((n, i) => LEVELS[i] === l && BUILT.has(n));
+    const walkable = PLANETS.filter((n, i) => LEVELS[i] === l && BUILT.has(n) && n !== 'Stormloom'); // Stormloom is open from the start and holds nobody back
     if (walkable.length === 0 || walkable.some(n => !isDone(progress, n))) return l;
   }
   return FINAL;

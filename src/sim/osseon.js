@@ -8,6 +8,7 @@
 
 import { gain, spend } from './bag.js';
 import * as M from './osseonmap.js';
+import * as Towns from './towns.js';
 import { nextRandom } from './rng.js';
 import { ask } from './choice.js';
 import * as Tide from './tidemother.js';
@@ -39,15 +40,22 @@ export function amount(kind, x, y) {
 }
 
 export const city = id => M.CITIES.find(c => c.id === id);
+// the old Gloamhold and Tealmere take over their two cities: remember where the walls were, then fit the new ground
+for (const c of M.CITIES) if (Towns.RECTS[c.id]) { c.old = c.inner; c.inner = Towns.RECTS[c.id]; }
 const inRect = ([x0, y0, w, h], x, y) => x >= x0 && x < x0 + w && y >= y0 && y < y0 + h;
 export const cityAt = (x, y) => M.CITIES.find(c => inRect(c.inner, x, y)) ?? null;
 const TEAL = city(4);
 export const inTealmere = (x, y) => inRect(TEAL.inner, x, y);
 /** Acid (or Tealmere's canals): only a ray goes there. */
-export const water = (x, y) => inTealmere(x, y) || (!cityAt(x, y) && amount(SEA, x, y) >= 0.5);
+export const water = (x, y) => {
+  const town = Towns.townAt(x, y);
+  if (town) return Towns.townWet(town, x, y);
+  return inTealmere(x, y) || (!cityAt(x, y) && amount(SEA, x, y) >= 0.5);
+};
 
 const BIN = 1000, bins = new Map();
-for (const h of M.HOUSES) {
+export const HOUSES = M.HOUSES.filter(([x, y]) => !M.CITIES.some(c => c.old && inRect(c.old, x, y))); // the old towns bring their own
+for (const h of HOUSES) {
   const [x, y, , w, hh] = h;
   for (let j = Math.floor((y - hh / 2) / BIN); j <= Math.floor((y + hh / 2) / BIN); j++) {
     for (let i = Math.floor((x - w / 2) / BIN); i <= Math.floor((x + w / 2) / BIN); i++) {
@@ -72,7 +80,7 @@ const inHouse = (x, y) => (bins.get(`${Math.floor(x / BIN)},${Math.floor(y / BIN
 const [HX, HY, HW, HH] = M.RAYHALL;
 export const DESK = [HX + HW / 2, HY + HH + 30];
 export const KEEPER = [HX + HW / 2 + 300, HY + HH + 110];
-export const [EXCHANGE, ASHWRIGHT, RING] = [M.EXCHANGE, M.ASHWRIGHT, M.RING];
+export const [EXCHANGE, ASHWRIGHT, RING] = [Towns.EXCHANGE_AT, M.ASHWRIGHT, M.RING];
 
 // ---- where the ship comes down: open soul sand between the two cities ----
 
@@ -135,7 +143,7 @@ let cave = null;
 /** Where the sea cave is: a long ride out from Tealmere, its mouth facing back toward it. */
 export function seaCave() {
   if (cave) return cave;
-  const [x0, y0, w, h] = TEAL.inner, cx = x0 + w / 2, cy = y0 + h / 2, edge = Cave.OUTER + 500;
+  const [x0, y0, w, h] = TEAL.old, cx = x0 + w / 2, cy = y0 + h / 2, edge = Cave.OUTER + 500;
   for (const from of [9000, 1000]) {
     for (let r = from; r < 40000; r += 400) {
       for (let k = 0; k < 48; k++) {
@@ -179,6 +187,7 @@ const sellable = ws => Object.keys(NAMES).reduce((n, k) => n + count(ws, k), 0);
 function solid(ws, x, y, player) {
   if (x < 30 || y < 30 || x > MW - 30 || y > MH - 30) return true;
   if (water(x, y) && !ws.checkedIn) return true;
+  if (Towns.townHouse(x, y) && !(player && Towns.townHouse(player.x, player.y))) return true; // (a save from before the move can walk out)
   if (inHouse(x, y) || (x > HX && x < HX + HW && y > HY && y < HY + HH)) return true;
   if (Cave.rock(seaCave(), x, y) && !(player && Cave.rock(seaCave(), player.x, player.y))) return true;
   if (ws.tide && player) { // the whirl round her water
@@ -217,6 +226,8 @@ function inReach(ws, player) {
   near(EXCHANGE[0], EXCHANGE[1], 110, { what: 'exchange' });
   near(ASHWRIGHT[0], ASHWRIGHT[1], 110, { what: 'ashwright' });
   near(RING[0], RING[1], 150, { what: 'ring' });
+  const walker = !best && Towns.walkerNear(ws.clock, px, py);
+  if (walker) near(walker.x, walker.y, 60, { what: 'chat', line: walker.line });
   if (ws.orb && ws.crescent && !ws.stored && ws.home) near(ws.home.x, ws.home.y, 90, { what: 'forge' });
   if (!best) {
     if (ws.conch && ws.checkedIn && Cave.within(seaCave(), px, py, Cave.CALL)) best = { what: 'conch', x: px, y: py - 40, d: 0 };
@@ -557,6 +568,8 @@ export const osseon = {
       found(state, player, ws, t.node.item);
       ws.taken[t.node.key] = ws.clock + 6000;
       say(player, `+1 ${NAMES[t.node.item]} (${count(ws, t.node.item)})`);
+    } else if (t.what === 'chat') {
+      tell(player, t.line);
     } else if (t.what === 'keeper') {
       if (ws.pass || ws.checkedIn) return say(player, ws.checkedIn ? 'YOU ARE CHECKED IN.' : 'CHECK IN WITH YOUR PASS AT THE RAY CENTER.');
       const missing = SHORE.filter(k => !count(ws, k));

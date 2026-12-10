@@ -58,6 +58,13 @@ const RULES = {
     [['CANDLE', 'MAUSOLEUM'], "The mausoleum is the great columned building at the very top of the moor, straight north of your rocket."],
     [[''], "Follow the paths of light. The ghosts are mischief: a lit brazier calms them. Waxstags (the candle deer) relight fires that the ghosts blow out."],
   ],
+  Stormloom: [
+    [['SKYBERR'], 'Skyberry bushes grow on the island you landed on and the two east of it. Walk over the bridges.'],
+    [['CLOUDWING'], 'It roosts on the farthest eastern island, across two bridges.'],
+    [['FLY TO'], 'Climb on your Cloudwing and fly straight out over the clouds. E over an island gets you down.'],
+    [['WATCH'], 'Each chain of islands has creatures of its own circling over it. Get close and press E.'],
+    [[''], 'Walk the bridges on a chain, fly between chains.'],
+  ],
   Tempus: [
     [['ALIEN', 'PLANT', 'SEED'], "The three alien plants grow in three different biomes; look for changes in the ground and vegetation."],
     [['FRAGMENT'], "Hold E at a clock to wind time back. When you let go, a time fragment drops on the ground where you stood, a moment later. Do it three times."],

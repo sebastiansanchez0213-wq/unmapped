@@ -15,8 +15,12 @@ import { corona } from './corona.js';
 import { tempus } from './tempus.js';
 import { osseon } from './osseon.js';
 import { swarm } from './swarm.js';
+import { stormAuto } from '../stormloom.js';
 
-export const PLAYS = { Primer: primer, Derma: derma, Lethe: lethe, Hollowhall: hollowhall, Empyrean: empyrean,
+// Stormloom's flying is not taught: the notepad is simply filled in
+function* stormPlay(h) { stormAuto(h.state.worlds.Stormloom); yield* h.wait(60); }
+
+export const PLAYS = { Stormloom: stormPlay, Primer: primer, Derma: derma, Lethe: lethe, Hollowhall: hollowhall, Empyrean: empyrean,
   Circuitra: circuitra, Doodlum: doodlum, Vigil: vigil, Flesheng: flesheng, Null: nullPlanet,
   Gambit: gambit,
   Corona: corona, Tempus: tempus, Osseon: osseon, Swarm: swarm };
