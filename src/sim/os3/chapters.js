@@ -53,7 +53,7 @@ gather('shards', 'shard', 3, 0, 'DIVE FOR THE THREE PIECES OF THE BELL', 'THE TH
 duel('kess2', 'KESS', 11, 'bell', 'KESS HAS BEEN PRACTISING. DUEL', 'KESS: One day. ONE day.');
 hunt('trial2', 'heap', 20, 4, 'pier5', 'THE TIDE TRIAL: CLEAR THE DEEP PIER', 'SULA: Nobody has cleared that pier since my mother. Come. Stand against me.');
 duel('warden2', 'TIDEMOTHER SULA', 13, 'bell', 'DUEL THE TIDE WARDEN', 'SULA: (smiling) Loud child. Take the bell. Ring it.');
-bell('bell2', 'saltmere', 'RING THE BELL OF TEALMERE', 'THE BELL OF TEALMERE SINGS ACROSS THE WATER. YOU RECEIVE THE TIDE BADGE.', 'SULA: Cinderwell is far to the west, on its own island. Something ate their bell.');
+bell('bell2', 'saltmere', 'RING THE BELL OF TEALMERE', 'THE BELL OF TEALMERE SINGS ACROSS THE WATER. YOU RECEIVE THE TIDE BADGE.', 'SULA: Cinderwell is far to the east, on its own island. Something ate their bell.');
 
 // ---- Cinderwell: smiths, who are blunt and feed everybody ----
 act = 2;

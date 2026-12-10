@@ -117,3 +117,48 @@ export function mawGate(g, x, y) {
   g.ctx.imageSmoothingEnabled = false;
   g.ctx.drawImage(gate, Math.round(x - 84 * D), Math.round(y - 80 * D), 168 * D, 84 * D);
 }
+
+// ---- the rocks of the island ----
+const stones = new Map();
+/** A lump of rock with its foot at (cx, foot): lit on top and to the left, split by a crack or two. */
+function lump(cx, foot, wide, tall, seed) {
+  for (let j = 0; j < tall; j++) {
+    const k = j / (tall - 1), half = Math.max(2, Math.round(wide * Math.min(1, 0.35 + Math.sin(k * 2.2) * 0.75) + (rnd(seed, j >> 2) - 0.5) * 4)), y = foot - tall + j;
+    R(cx - half - 1, y, half * 2 + 2, 1, INK);
+    R(cx - half, y, half * 2, 1, k < 0.25 ? '#b4503a' : k < 0.6 ? '#8a3428' : '#64221c');
+    R(cx - half, y, half * 0.5, 1, 'rgba(255,150,110,0.25)'); R(cx + half * 0.4, y, half * 0.6, 1, 'rgba(0,0,0,0.32)');
+    if (j % 7 === 3) R(cx - half + rnd(seed, j) * half, y, half * 0.7, 1, '#3a0f0e');
+  }
+  R(cx - 2, foot - tall - 1, 4, 1, INK);
+}
+function spire(cx, foot, wide, tall, lean, seed) {
+  for (let j = 0; j < tall; j++) {
+    const k = j / tall, half = Math.max(1, Math.round(wide * (1 - k) ** 0.8 + (rnd(seed, j >> 3) - 0.5) * 3)), x = cx + lean * k, y = foot - j;
+    R(x - half - 1, y, half * 2 + 2, 1, INK);
+    R(x - half, y, half * 2, 1, j % 9 < 2 ? '#52180f' : j % 23 < 11 ? '#8a3428' : '#76291f');
+    R(x - half, y, half * 0.6, 1, 'rgba(255,150,110,0.3)'); R(x + half * 0.3, y, half * 0.7, 1, 'rgba(0,0,0,0.35)');
+  }
+}
+function stone(kind, look) {
+  const key = `${kind} ${look}`;
+  let image = stones.get(key);
+  if (image) return image;
+  stones.set(key, image = canvas(56, 72));
+  const foot = 66, s = look * 13 + 1;
+  if (kind === 'spire') { spire(24, foot, 9, 44 + look * 6, (look - 1.5) * 4, s); spire(38, foot + 2, 5, 20 + look * 3, 3, s + 5); lump(15, foot + 4, 6, 9, s + 9); }
+  if (kind === 'boulder') { lump(28, foot, 17 + look, 24 + look * 3, s); lump(43, foot + 3, 6, 9, s + 4); }
+  if (kind === 'stack') { lump(27, foot, 15, 16, s); lump(25 + look, foot - 13, 11, 14, s + 3); lump(29 - look, foot - 24, 7, 11, s + 7); }
+  if (kind === 'rubble') for (let i = 0; i < 5; i++) lump(10 + rnd(s, i) * 36, foot - rnd(i, s) * 12, 2 + rnd(s + i, 2) * 4, 4 + rnd(s + i, 3) * 5, s + i);
+  if (kind === 'vent') { // a split in the ground with the heat showing
+    glow(12, foot - 9, 32, 6, 1.4);
+    for (let i = 0; i < 34; i++) { const y = foot - 8 + Math.round(Math.sin(i / 4 + look) * 3 + (rnd(s, i) - 0.5) * 2); R(11 + i, y - 2, 1, 5, '#2a0806'); R(11 + i, y - 1, 1, i % 7 < 4 ? 3 : 2, i % 5 < 2 ? '#ffb040' : '#ff5a20'); }
+  }
+  return image;
+}
+/** Draw one of the island's rocks, its foot at (x, y). */
+export function rockArt(g, rock, x, y) {
+  const image = stone(rock.kind, rock.look);
+  if (rock.wide) { g.ctx.fillStyle = 'rgba(0,0,0,0.35)'; g.ctx.fillRect(Math.round(x - rock.wide), Math.round(y - 12), rock.wide * 2 + 24, 24); }
+  g.ctx.imageSmoothingEnabled = false;
+  g.ctx.drawImage(image, Math.round(x - 28 * D), Math.round(y - 66 * D), 56 * D, 72 * D);
+}

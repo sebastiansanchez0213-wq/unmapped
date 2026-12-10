@@ -4,8 +4,8 @@
 // a smooth curve through a few points
 const bend = pts => pts.slice(1).reduce((out, to, k) => {
   const a = pts[Math.max(0, k - 1)], b = pts[k], d = pts[Math.min(pts.length - 1, k + 2)];
-  for (let n = 1; n <= 4; n++) {
-    const t = n / 4;
+  for (let n = 1; n <= 7; n++) {
+    const t = n / 7;
     out.push([0, 1].map(i => 0.5 * (2 * b[i] + (to[i] - a[i]) * t + (2 * a[i] - 5 * b[i] + 4 * to[i] - d[i]) * t * t + (3 * b[i] - a[i] - 3 * to[i] + d[i]) * t * t * t)));
   }
   return out;

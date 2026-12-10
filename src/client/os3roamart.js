@@ -298,13 +298,16 @@ export function roamArt(g, ws, cx, cy, clock, add, viewer) {
     const h = Math.abs(Math.sin(gx * 127.1 + gy * 311.7) * 43758.5453) % 1;
     if (h > 0.55) continue;
     const x = gx * 300 + (h * 977 % 1) * 220, y = gy * 260 + (h * 313 % 1) * 180;
-    if (M.terrain(x, y) !== M.WILD) continue;
+    if (M.terrain(x, y) !== M.WILD || M.onIsle(x, y)) continue; // the island has its own rocks
     add(`d${gx},${gy}`, x, y, () => {
       const sx = x - cx, sy = y - cy;
-      shadow(g, sx, sy + 2, 30);
+      if (h < 0.4) shadow(g, sx, sy + 2, 30);
       if (h < 0.2) { box(g, [24, 16, 10], sx - 18, sy - 16, 36, 18); box(g, [50, 36, 24], sx - 14, sy - 22, 24, 14); box(g, [68, 50, 34], sx - 10, sy - 20, 10, 6); }
       else if (h < 0.4) for (let i = 0; i < 3; i++) { box(g, [32, 22, 14], sx - 26 + i * 20, sy - 30 + i * 4, 10, 32 - i * 4); box(g, [92, 74, 54], sx - 24 + i * 20, sy - 30 + i * 4, 6, 28 - i * 4); box(g, [92, 74, 54], sx - 20 + i * 20, sy - 34 + i * 4, 10, 6); }
-      else { box(g, [32, 22, 14], sx - 16, sy - 18, 32, 20); box(g, [92, 74, 54], sx - 12, sy - 22, 24, 18); box(g, [10, 5, 3], sx - 8, sy - 16, 6, 6); box(g, [10, 5, 3], sx + 4, sy - 16, 6, 6); }
+      else { // two eyes and a mouth in the sand, a little paler than it, and no head round them
+        for (const e of [-20, 8]) { box(g, [72, 54, 34], sx + e, sy - 22, 12, 4); box(g, [72, 54, 34], sx + e - 4, sy - 18, 20, 4); box(g, [14, 9, 5], sx + e + 4, sy - 18, 4, 4); box(g, [72, 54, 34], sx + e, sy - 14, 12, 4); }
+        box(g, [72, 54, 34], sx - 16, sy, 4, 4); box(g, [72, 54, 34], sx - 12, sy + 4, 24, 4); box(g, [72, 54, 34], sx + 12, sy, 4, 4); box(g, [14, 9, 5], sx - 12, sy, 24, 4);
+      }
     });
   }
 }

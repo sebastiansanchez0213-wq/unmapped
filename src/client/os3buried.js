@@ -20,38 +20,24 @@ const stroke = (ctx, ax, ay, bx, by, tone, wide = 1) => {
   for (let i = 0; i <= n; i++) for (let w = 0; w < wide; w++) mark(ctx, ax + (bx - ax) * i / n + w, ay + (by - ay) * i / n, tone);
 };
 
-/** A face. `mood`: 0 screaming, 1 asleep, 2 half sunk, 3 staring. */
+/** Eyes and a mouth in the sand, with no head round them: ridges a little paler than the earth they are made of.
+ *  `mood`: 0 screaming, 1 asleep, 2 grinning, 3 staring. */
 function face(ctx, cx, cy, mood, seed) {
-  const lean = (rnd(seed, 1, 2) - 0.5) * 0.35;
-  for (let y = -17; y <= 17; y++) for (let x = -13; x <= 13; x++) {
-    if (mood === 2 && y > 3 + Math.sin(x * 0.6 + seed) * 2) continue; // the rest is under
-    const u = x - y * lean, wide = y > 4 ? 12 - (y - 4) * 0.45 : 12, e = (u / wide) ** 2 + (y / 16) ** 2;
-    if (e > 1) { if (e < 1.35 && u + y > 0) mark(ctx, cx + x, cy + y, -0.4); continue; }
-    if (e > 0.72 && rnd(x + seed, y, 3) < (e - 0.72) * 2.6) continue; // dirt over its edges
-    mark(ctx, cx + x, cy + y, 0.26 - (u * 0.5 + y * 0.35) / 60);
-  }
-  const at = (x, y) => [cx + x + y * lean, cy + y];
+  const lean = (rnd(seed, 1, 2) - 0.5) * 0.35, pale = 0.55;
+  const dot = (x, y, tone) => mark(ctx, cx + x + y * lean, cy + y, tone);
+  const lid = (x0, y0, half, high) => { // one curved ridge, with its shadow just under it
+    for (let x = -half; x <= half; x++) { const y = Math.round(y0 + high * (1 - (x / half) ** 2)); dot(x0 + x, y, pale); dot(x0 + x, y + 1, -0.3); }
+  };
   for (const s of [-1, 1]) {
-    stroke(ctx, ...at(s * 9, -7), ...at(s * 2, -8), 0.38, 1); // the brow
-    stroke(ctx, ...at(s * 9, -6), ...at(s * 2, -7), 0.3, 1);
-    oval(ctx, ...at(s * 5, -3), 3.8, 2.8, -0.55);
-    if (mood === 1) { stroke(ctx, ...at(s * 8, -3), ...at(s * 5, -2), 0.3); stroke(ctx, ...at(s * 5, -2), ...at(s * 2, -3), 0.3); }
-    else oval(ctx, ...at(s * 5, -3), 2, 1.6, -0.85);
-    if (mood === 3) mark(ctx, ...at(s * 5, -3), 0.8);
-    stroke(ctx, ...at(s * 9, 2), ...at(s * 6, 8), -0.35, 2); // hollow cheeks
+    if (mood === 1) { lid(s * 9, -6, 5, 2); continue; }
+    lid(s * 9, -6, 5, -3); lid(s * 9, -6, 5, 3);
+    for (let y = -7; y <= -5; y++) for (let x = -1; x <= 1; x++) dot(s * 9 + x, y, mood === 3 ? pale : -0.6);
   }
-  if (mood === 2) return;
-  stroke(ctx, ...at(0, -5), ...at(0, 3), 0.42, 1); stroke(ctx, ...at(1, -4), ...at(1, 3), -0.4, 1);
-  mark(ctx, ...at(-2, 4), -0.7); mark(ctx, ...at(2, 4), -0.7);
-  if (mood === 0) {
-    oval(ctx, ...at(0, 10), 4.5, 5, -0.85);
-    for (let x = -3; x <= 3; x += 2) { mark(ctx, ...at(x, 6), 0.7); mark(ctx, ...at(x, 14), 0.45); }
-  } else {
-    stroke(ctx, ...at(-5, 9), ...at(0, 8), -0.65); stroke(ctx, ...at(0, 8), ...at(5, 9), -0.65);
-    stroke(ctx, ...at(-3, 11), ...at(3, 11), 0.3);
-  }
+  if (mood === 0) { for (let y = -4; y <= 4; y++) for (let x = -4; x <= 4; x++) { const e = (x / 4.5) ** 2 + (y / 4.5) ** 2; if (e <= 1) dot(x, y + 9, e > 0.55 ? pale : -0.55); } }
+  else if (mood === 1) lid(0, 8, 5, 1);
+  else if (mood === 2) { lid(0, 6, 9, 3); lid(0, 6, 9, 7); for (let x = -6; x <= 6; x += 3) for (let y = 9; y <= 11; y++) dot(x, y, pale); }
+  else { lid(0, 8, 7, -2); lid(0, 8, 7, 2); }
 }
-
 function hand(ctx, cx, cy, seed) {
   const side = rnd(seed, 2, 5) < 0.5 ? -1 : 1;
   oval(ctx, cx, cy + 5, 6, 5, 0.26);
@@ -101,7 +87,7 @@ function roots(ctx, cx, cy, seed) {
 
 const open = (x, y) => {
   const k = M.terrain(x, y);
-  return !M.townAt(x, y) && (k === M.WILD || k === M.SAND || k === M.EDGE || k === M.DARK);
+  return !M.townAt(x, y) && !M.onIsle(x, y) && (k === M.WILD || k === M.SAND || k === M.EDGE || k === M.DARK);
 };
 const found = new Map();
 /** What is buried in this patch, if anything: { x, y } in ground squares, and which. */

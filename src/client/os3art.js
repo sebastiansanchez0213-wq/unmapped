@@ -15,7 +15,7 @@ import { frame, centred } from './gameart.js';
 import { shadow } from './planetdraw.js';
 import { drawFight } from './osseonart.js';
 import { alien, lacunari } from './os3sprites.js';
-import { redHouse, mawGate } from './os3red.js';
+import { redHouse, mawGate, rockArt } from './os3red.js';
 import { furnitureOf } from '../sim/os3/rooms.js';
 import { follower } from './os3follow.js';
 import { STEPS, OVER, GATE, spotOf } from '../sim/os3/story.js';
@@ -131,6 +131,34 @@ function planks(wx, wy, r, edge) {
   return [204, 160, 104].map(v => v * shade * (run % 7 === 0 ? 0.52 : along % 40 === 0 ? 0.64 : r > 0.95 ? 0.9 : 1));
 }
 const tiles = new Map();
+const LAVA = [[150, 66, 48], [124, 48, 38], [100, 40, 33], [166, 84, 60], [82, 30, 28], [114, 56, 46]];
+/** Lava rock, like the red gravel in a desert yard: small knobbly stones heaped together, each lit from the top left and
+ *  full of little holes, black between them, with a long crack in the ground here and there. `dim` darkens the lot. */
+function lava(wx, wy, dim) {
+  const split = Math.abs(soft(wx / 37 + 9, wy / 29) - 0.5) + (soft(wx / 7, wy / 7) - 0.5) * 0.02;
+  if (split < 0.011) return [14, 4, 4];
+  let near = 99, next = 99, own = 0, ox = 0, oy = 0;
+  const i = Math.floor(wx / 6), j = Math.floor(wy / 5);
+  for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
+    const p = i + a, q = j + b, sx = p * 6 + hsh(p, q) * 5, sy = q * 5 + hsh(q, p + 3) * 4;
+    const far = Math.abs(wx - sx) * 0.55 + Math.abs(wy - sy) * 0.6 + Math.hypot(wx - sx, wy - sy) * 0.5; // between round and square, so they come out knobbly
+    if (far < near) { next = near; near = far; own = hsh(p * 3 + 1, q * 7); ox = wx - sx; oy = wy - sy; } else if (far < next) next = far;
+  }
+  if (next - near < 0.9) return [30 * dim, 9 * dim, 8 * dim];
+  const hole = hsh(wx * 5 + 2, wy * 3), light = Math.max(0.62, Math.min(1.42, 1 - (ox + oy * 1.4) * 0.13)) * (hole > 0.85 ? 0.62 : hole < 0.04 ? 1.3 : 1);
+  const patch = 0.86 + soft(wx / 53, wy / 47) * 0.28;
+  return LAVA[Math.floor(own * LAVA.length)].map(v => v * light * patch * dim * (split < 0.026 ? 0.6 : 1));
+}
+/** Cinderwell underfoot, `d` paces from the nearest path. The paths are only where feet have crushed the rocks to grit:
+ *  they have no edge, they just thin out into the stones. */
+function redGround(wx, wy, d, r) {
+  const rock = lava(wx, wy, 0.58);
+  const worn = Math.max(0, Math.min(1, (10 - d - (soft(wx / 11, wy / 11) - 0.5) * 46 - (r - 0.5) * 16) / 42));
+  if (!worn) return rock;
+  const grit = [92, 46, 36].map(v => v * (0.9 + soft(wx / 19, wy / 15) * 0.18) * (r > 0.93 ? 1.24 : r < 0.1 ? 0.8 : 1));
+  const keep = worn * (hsh(Math.floor(wx / 3), Math.floor(wy / 3)) > 0.93 ? 0.35 : 0.9); // a few stones still poke through
+  return rock.map((v, n) => v + (grit[n] - v) * keep);
+}
 function tile(tx, ty) {
   const key = `${tx},${ty}`;
   let image = tiles.get(key);
@@ -204,17 +232,9 @@ function tile(tx, ty) {
           c = c.map(v => v * (r > 0.95 ? 1.05 : r < 0.05 ? 0.95 : 1));
         }
       }
-      if (!town && k !== M.ACID && M.onIsle(wx * CELL, wy * CELL)) { // the island is red rock: broad slabs, ledges and cracks
-        const slab = soft(wx / 43, wy / 31), grain = soft(wx / 11 + 5, wy / 9);
-        const crack = Math.abs(soft(wx / 21 + 9, wy / 17) - 0.5) < 0.018 || Math.abs(soft(wx / 9, wy / 13 + 4) - 0.5) < 0.011;
-        const ledge = Math.floor(slab * 7) !== Math.floor(soft(wx / 43, (wy - 2) / 31) * 7);
-        c = [66 + slab * 54, 22 + slab * 16, 18 + slab * 10].map(v => v * (crack ? 0.45 : ledge ? 1.4 : 0.9 + grain * 0.2) * (r > 0.94 ? 1.16 : r < 0.06 ? 0.82 : 1));
-      }
-      if (town?.red) { // dark red flagstones, the roads worn paler, with joints between the stones
-        const road = M.streetDist(town, wx * CELL, wy * CELL) < 0, row = Math.floor(wy / 7), along = wx + (row % 2) * 6;
-        const joint = wy % 7 === 0 || along % 12 === 0, tone = 0.88 + hsh(row, Math.floor(along / 12)) * 0.24;
-        c = (road ? [70, 28, 30] : [34, 10, 15]).map(v => v * tone * (joint ? 0.68 : r > 0.95 ? 1.18 : 1));
-      }      if (town?.id === 'brinehollow' && k === M.WALK) c = [c[0] * 0.62, c[1] * 0.78, c[2] * 0.68]; // old green timber
+      if (!town && k !== M.ACID && M.onIsle(wx * CELL, wy * CELL)) c = lava(wx, wy, 1);
+      if (town?.red) c = redGround(wx, wy, M.streetDist(town, wx * CELL, wy * CELL), r);
+      if (town?.id === 'brinehollow' && k === M.WALK) c = [c[0] * 0.62, c[1] * 0.78, c[2] * 0.68]; // old green timber
       if (town?.bone) c = [c[0] * 0.6 + 112, c[1] * 0.6 + 104, c[2] * 0.6 + 84]; // the streets of Marrowgate are bleached
       const p = (j * N + i) * 4;
       out.data[p] = c[0]; out.data[p + 1] = c[1]; out.data[p + 2] = c[2]; out.data[p + 3] = 255;
@@ -884,6 +904,7 @@ export function standingOs3(g, ws, cx, cy, clock, viewer) {
     });
   }
   roamArt(g, ws, cx, cy, clock, add, viewer);
+  if (M.onIsle(cx + W / 2, cy + H / 2) || M.onIsle(cx, cy) || M.onIsle(cx + W, cy + H)) for (const o of M.rocksIn(cx - 140, cy - 60, cx + W + 140, cy + H + 270)) add(`rk${o.x},${o.y}`, o.x, o.kind === 'vent' || o.kind === 'rubble' ? o.y - 60 : o.y, () => rockArt(g, o, o.x - cx, o.y - cy));
   // long grass, which stands in front of your legs as you wade through it
   for (let gy = Math.floor((cy - 20) / 30); gy <= (cy + H + 40) / 30; gy++) for (let gx = Math.floor((cx - 20) / 36); gx <= (cx + W + 20) / 36; gx++) {
     const key = gx * 100000 + gy;

@@ -11,7 +11,7 @@ import { GREENS, DUELISTS, parkAt } from './town.js';
 import { SOUTH_GATE, SPOTS } from './story.js';
 import { BRANCHES, MEADOWS, SITE, SITE_THINGS } from './wildroad.js';
 
-export const PAD = { x: 34220, y: 26010, down: 26010 };
+export const PAD = { x: 63000, y: 14200, down: 14200 };
 export const ARENA_AT = RING; // the Soulmaw's ring of bones, where it has always been
 
 const rnd = (x, y, s = 0) => { const n = Math.sin(x * 127.1 + y * 311.7 + s * 74.7) * 43758.5453; return n - Math.floor(n); };
@@ -292,26 +292,34 @@ GATES.length = 0; // nothing is shut any more
 TRAINERS.length = 0; // and nobody stands in the road wanting a bout
 export const OUT = 0, SAND = 1, EDGE = 2, ACID = 3, FLOOR = 4, ROAD = 5, TUFT = 6, DARK = 7, WALK = 8, WILD = 9, SHORE = 10;
 /** The ocean round Tealmere. */
-export const OCEAN = { x: 60000, y: 50200, rx: 5300, ry: 4200 };
+export const OCEAN = { x: 66000, y: 49500, rx: 5300, ry: 4200 };
 export const BEACH = 460;
 /** How far (x, y) is from the waterline: below nothing is out at sea. */
 export function coast(x, y) {
-  return Math.min(shoreOf(OCEAN, x, y), islandSea(x, y));
+  return shoreOf(OCEAN, x, y);
 }
-/** Cinderwell's island of red rock, and the sea that goes all the way round it. */
-export const ISLE = { x: 9000, y: 42000, rx: 4700, ry: 3800, wide: 1.6 };
-/** 0 at the middle of the island, 1 at its ragged edge. */
-function isleReach(x, y) {
-  const dx = (x - ISLE.x) / ISLE.rx, dy = (y - ISLE.y) / ISLE.ry, a = Math.atan2(dy, dx);
-  return Math.hypot(dx, dy) / (1 + 0.07 * Math.sin(a * 5 + 1) + 0.045 * Math.sin(a * 11) + 0.015 * Math.sin(a * 29));
+/** Is (x, y) on Cinderwell's island: the big lump of land in the south east, all of it red rock. */
+export const onIsle = (x, y) => ((x > 71000 && y > 48500) || (x > 82000 && y > 43000)) && y < 66000 && amount(SEA, x, y) < 0.5;
+const ROCKY = 190, rocks = new Map();
+/** The rock standing in one square of the island, if there is one: spires and boulders you must walk round, and rubble. */
+export function rockAt(i, j) {
+  const key = i * 100000 + j;
+  let rock = rocks.get(key);
+  if (rock !== undefined) return rock;
+  const x = Math.round(i * ROCKY + rnd(i, j, 71) * 150), y = Math.round(j * ROCKY + rnd(i, j, 72) * 150), h = rnd(i, j, 73);
+  const thick = swell(i / 5, j / 5); // they crowd together in some places and thin out in others
+  rock = null;
+  if (h < 0.45 + thick * 0.55 && onIsle(x, y) && onIsle(x - 130, y) && onIsle(x + 130, y) && onIsle(x, y + 60) && ![[0, 0], [-260, 0], [260, 0], [0, -260], [0, 300]].some(([a, b]) => townAt(x + a, y + b))) {
+    const pick = rnd(i, j, 74), kind = pick < 0.14 ? 'spire' : pick < 0.4 ? 'boulder' : pick < 0.55 ? 'stack' : pick < 0.6 ? 'vent' : 'rubble';
+    rock = { x, y, kind, look: Math.floor(rnd(i, j, 75) * 4), wide: { spire: 44, boulder: 62, stack: 50, vent: 0, rubble: 0 }[kind] };
+  }
+  rocks.set(key, rock);
+  return rock;
 }
-export const onIsle = (x, y) => Math.abs(x - ISLE.x) < ISLE.rx * 1.2 && Math.abs(y - ISLE.y) < ISLE.ry * 1.2 && isleReach(x, y) < 1;
-/** Below nothing in the water round the island, above it on the island or the mainland. */
-function islandSea(x, y) {
-  const out = Math.hypot((x - ISLE.x) / ISLE.rx, (y - ISLE.y) / ISLE.ry);
-  if (out > ISLE.wide + 0.3) return 99999;
-  const n = isleReach(x, y);
-  return (n < 1 ? 1 - n : out < ISLE.wide ? -Math.min(n - 1, ISLE.wide - out) : out - ISLE.wide) * 4000;
+export function rocksIn(x0, y0, x1, y1) {
+  const found = [];
+  for (let i = Math.floor(x0 / ROCKY) - 1; i <= x1 / ROCKY; i++) for (let j = Math.floor(y0 / ROCKY) - 1; j <= y1 / ROCKY; j++) { const rock = rockAt(i, j); if (rock) found.push(rock); }
+  return found;
 }
 function shoreOf(sea, x, y) {
   const dx = (x - sea.x) / sea.rx, dy = (y - sea.y) / sea.ry, a = Math.atan2(dy, dx);
@@ -372,8 +380,8 @@ export function terrain(x, y) {
 export const ROOM_W = 620, ROOM_H = 400;
 /** The six rooms the ordinary houses open into. */
 const HOUSE_ROOMS = HOMES.map((_, variant) => ({ kind: 'home', variant, city: 0, x: -9999, y: -9999, w: 0, h: 0, shared: true }));
-export const ROOMS = [...TOWNS.flatMap(t => t.doors), ...OUTPOSTS, ...HOUSE_ROOMS].map((b, i) => ({ ...b, id: i, rx: 3000 + (i % 24) * 1400, ry: 58000 + Math.floor(i / 24) * 1100, at: b }));
-export const inRooms = y => y > 57000;
+export const ROOMS = [...TOWNS.flatMap(t => t.doors), ...OUTPOSTS, ...HOUSE_ROOMS].map((b, i) => ({ ...b, id: i, rx: 3000 + (i % 24) * 1400, ry: 90000 + Math.floor(i / 24) * 1100, at: b }));
+export const inRooms = y => y > 85000;
 export const roomOf = (x, y) => ROOMS.find(r => x >= r.rx - 40 && x <= r.rx + ROOM_W + 40 && y >= r.ry - 40 && y <= r.ry + ROOM_H + 40) ?? null;
 
 /** Walls of the slice. open(gate) says whether a gate has been opened. */
@@ -391,6 +399,7 @@ export function blocked(x, y, open, canGlide) {
   if (kind === ACID && !canGlide) return true;
   const town = townAt(x, y);
   if (town && hits(town, x, y)) return true;
+  if (!town && rocksIn(x - 80, y - 80, x + 80, y + 80).some(o => o.wide && Math.abs(x - o.x) < o.wide && y > o.y - o.wide * 0.7 && y < o.y + 12)) return true;
   if (OUTPOSTS.some(o => Math.abs(x - o.x) < 80 && Math.abs(y - o.y + 4) < 56)) return true;
   for (const g of GATES) {
     if (Math.abs(x - g.x) > 260 || Math.abs(y - g.y) > 260 || open(g)) continue;
