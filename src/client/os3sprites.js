@@ -85,8 +85,8 @@ export const ROBES = [[66, 43, 29], [50, 32, 22], [80, 56, 37], [40, 27, 21], [7
 const robed = new Map();
 
 /** One Lacunari with its feet at (x, y). way: 0 towards you, 1 away, 2 left, 3 right. step: 0 or 1 while walking, -1 standing. */
-export function lacunari(ctx, x, y, { tone = 0, way = 0, step = -1, px = 3 } = {}) {
-  const robe = ROBES[tone % ROBES.length], key = `${tone % ROBES.length} ${way} ${step} ${px}`;
+export function lacunari(ctx, x, y, { tone = 0, way = 0, step = -1, px = 3, robe: own } = {}) {
+  const robe = own ?? ROBES[tone % ROBES.length], key = `${own ?? tone % ROBES.length} ${way} ${step} ${px}`;
   let image = robed.get(key);
   if (!image) {
     image = Object.assign(document.createElement('canvas'), { width: 16 * px, height: 19 * px });

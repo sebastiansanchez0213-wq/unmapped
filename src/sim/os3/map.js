@@ -237,13 +237,47 @@ function shoreOf(sea, x, y) {
   const dx = (x - sea.x) / sea.rx, dy = (y - sea.y) / sea.ry, a = Math.atan2(dy, dx);
   return (Math.hypot(dx, dy) - 1 - 0.05 * Math.sin(a * 7) - 0.035 * Math.sin(a * 13 + 2) - 0.012 * Math.sin(a * 31)) * 4400;
 }
-/** Each house stands on its own round bank of sand; neighbours' banks run together into bigger, bobbly islands. */
-const island = (t, x, y) => housesIn(t, x - 150, y - 180, x + 150, y + 150).some(h => ((x - h.x) / (h.w * 0.78)) ** 2 + ((y - h.y - h.h * 0.22) / (h.h * 0.58)) ** 2 < 1);
+/** Smooth lumpy noise, 0 to 1, the same every visit. */
+function swell(x, y) {
+  const i = Math.floor(x), j = Math.floor(y), u = x - i, v = y - j, a = u * u * (3 - 2 * u), b = v * v * (3 - 2 * v);
+  const at = (p, q) => { const n = Math.sin(p * 127.1 + q * 311.7) * 43758.5453; return n - Math.floor(n); };
+  return (at(i, j) * (1 - a) + at(i + 1, j) * a) * (1 - b) + (at(i, j + 1) * (1 - a) + at(i + 1, j + 1) * a) * b;
+}
+/** How far inland (x, y) is in a water town, roughly; under nothing it is water. Every house heaps up sand around itself,
+ *  the heaps run together, and the tide has chewed the edges into coves and points. */
+export function bank(t, x, y) {
+  const wx = x + (swell(x / 190, y / 190) - 0.5) * 120 + (swell(x / 64 + 7, y / 64) - 0.5) * 46 + (swell(x / 23, y / 23 + 3) - 0.5) * 14;
+  const wy = y + (swell(x / 190 + 31, y / 190) - 0.5) * 120 + (swell(x / 64, y / 64 + 19) - 0.5) * 46 + (swell(x / 23 + 11, y / 23) - 0.5) * 14;
+  let heap = 0;
+  for (const h of housesIn(t, wx - 330, wy - 300, wx + 330, wy + 280)) {
+    const q = ((wx - h.x) / (h.w * 0.84)) ** 2 + ((wy - h.y - h.h * 0.22) / (h.h * 0.62)) ** 2;
+    if (q < 2) heap += (1 - q / 2) ** 2;
+  }
+  if (heap <= 0) return -60;
+  return (Math.min(heap, 0.75) - 0.25 - Math.max(0, -26 - streetDist(t, wx, wy)) / 190) * 220; // the roads wear it away
+}const moorings = new Map();
+/** The posts along a water town's south shores where people leave their rays and go ashore on their own feet. */
+export function postsOf(t) {
+  let list = moorings.get(t.id);
+  if (list) return list;
+  moorings.set(t.id, list = []);
+  if (!t.water) return list;
+  const [ox, oy] = corner(t);
+  for (let y = oy + 120; y < oy + DOWN * SQUARE; y += 44) for (let x = ox + 60; x < ox + ACROSS * SQUARE; x += 52) {
+    if (!within(t, x, y, 0.95) || list.some(p => Math.hypot(p.x - x, (p.y - y) * 1.4) < 520)) continue;
+    const here = bank(t, x, y);
+    if (here > 4 || here < -40 || bank(t, x, y - 56) < 6 || bank(t, x + 80, y + 40) > -6 || bank(t, x - 80, y + 40) > -6) continue; // sand behind it, water in front
+    if (bank(t, x - 56, y - 50) < 10 || hits(t, x - 56, y - 50)) continue; // and somewhere dry for the rider to stand
+    if (hits(t, x, y) || hits(t, x, y - 40) || hits(t, x + 80, y + 20) || hits(t, x - 80, y + 20)) continue;
+    list.push({ x, y });
+  }
+  return list;
+}
 export function terrain(x, y) {
   if (onPier(x, y)) return WALK;
   const town = townAt(x, y);
   if (town) {
-    if (town.water) return streetDist(town, x, y) > -48 && island(town, x, y) ? FLOOR : ACID; // round banks of sand under the houses, water everywhere else
+    if (town.water) return bank(town, x, y) > 0 ? FLOOR : ACID; // sandbanks under the houses, water everywhere else
     if (streetDist(town, x, y) < 0) return ROAD;
     if (parkAt(x, y) && streetDist(town, x, y) > 22) return TUFT;
     return FLOOR;

@@ -4,7 +4,7 @@ import * as Q from '../sim/os3/quest.js';
 // are in os3ui.js. Everything is square pixels in deep blue, cyan and bone.
 
 import * as M from '../sim/os3/map.js';
-import { rayfolk } from './os3rayfolk.js';
+import { rayfolk, RISEN_ROBES } from './os3rayfolk.js';
 import { roamArt, roamOver } from './os3roamart.js';
 import { bury } from './os3buried.js';
 import { CITIES, SPECIES, ROUTES } from '../sim/os3/data.js';
@@ -182,13 +182,23 @@ function tile(tx, ty) {
       if (town?.water && k === M.ACID && above === M.WALK) c = c.map(v => v * 0.8); // the shadow under the planks
       if (k === M.WALK && (!town || town.water)) { const at = (j + 1) * N + i; c = planks(wx, wy, r, kinds[at - N] === M.ACID || kinds[at + N] === M.ACID || (i > 0 && kinds[at - 1] === M.ACID) || (i < N - 1 && kinds[at + 1] === M.ACID)); }
       if (town?.water) {
-        const at = (j + 1) * N + i, near = (want, far) => kinds[at - far] === want || kinds[at + far] === want || (i >= far && kinds[at - N * 0 - far] === want) || kinds[at - N * far] === want || kinds[at + N * far] === want;
-        if (k === M.FLOOR) { // dark teal sand: slow drifts, grains, the odd shell
-          const drift = 0.88 + soft(wx / 17, wy / 11) * 0.24;
-          c = (r > 0.985 ? [150, 196, 178] : r > 0.9 ? [48, 106, 100] : r < 0.09 ? [18, 56, 60] : [29, 78, 79]).map(v => v * drift);
-          if (near(M.ACID, 1) || near(M.ACID, 2)) c = [104, 164, 150]; else if (near(M.ACID, 4)) c = [60, 122, 112];
-        } else if (k === M.ACID) {
-          if (near(M.FLOOR, 1)) c = [200, 236, 244]; else if (near(M.FLOOR, 3)) c = [82, 164, 214]; else if (near(M.FLOOR, 7)) c = c.map(v => v * 0.88);
+        const inland = M.bank(town, wx * CELL, wy * CELL), mix = (p, q, u) => p.map((v, n) => v + (q[n] - v) * Math.max(0, Math.min(1, u)));
+        const wob = soft(wx / 5, wy / 5) - 0.5;
+        if (k === M.FLOOR) { // dark teal sand: wet at the edge, a paler tide line, weedy patches further in
+          const drift = 0.9 + soft(wx / 17, wy / 11) * 0.2;
+          let sand = mix([66, 116, 108], [32, 82, 80], (inland - 14 + wob * 22) / 26);
+          sand = mix([44, 96, 96], sand, (inland - 5 + wob * 8) / 8);
+          if (inland > 34 && soft(wx / 11 + 40, wy / 9) > 0.62) sand = r > 0.6 ? [34, 100, 78] : [22, 68, 62]; // weed
+          if (r > 0.992) sand = [140, 186, 168]; else if (r > 0.93) sand = sand.map(v => v * 1.22); else if (r < 0.07) sand = sand.map(v => v * 0.8);
+          c = sand.map(v => v * drift);
+        } else if (k === M.ACID) { // clear over the shallows, darkening as it drops away; a broken lick of foam
+          const out = -inland + wob * 9;
+          c = mix([62, 142, 150], [44, 128, 188], out / 26);
+          c = mix(c, [36, 112, 176], (out - 26) / 28 + (soft(wx / 61, wy / 43) - 0.5) * 1.4);
+          if (soft(wx / 11, wy / 3) > 0.75 && out > 20) c = mix(c, [108, 184, 224], 0.55); // little waves
+          if (out < 5 && soft(wx / 7 + 3, wy / 7) > 0.42) c = [172, 218, 218];
+          else if (Math.abs(out - 17) < 1.6 && soft(wx / 13, wy / 13 + 8) > 0.6) c = [104, 176, 200];
+          c = c.map(v => v * (r > 0.95 ? 1.05 : r < 0.05 ? 0.95 : 1));
         }
       }
       if (town?.id === 'cinderwell') c =[c[0] * 1.45 + 6, c[1] * 0.9, c[2] * 0.75]; // red with forge dust
@@ -791,6 +801,27 @@ function team(g, ws, viewer, cx, cy, add) {
     });
   });
 }
+/** A mooring post: one ray always waiting at it, and another whose rider keeps stepping off, going up the sand and coming back. */
+function moored(g, add, t, p, n, cx, cy, clock) {
+  const ctx = g.ctx, box = (c, x, y, w, h) => { ctx.fillStyle = c; ctx.fillRect(Math.round(x), Math.round(y), w, h); };
+  const tie = (fx, fy, tx, ty) => { for (let s = 0; s <= 1; s += 0.04) box(s % 0.12 < 0.08 ? '#d8c89a' : '#8a7a54', fx + (tx - fx) * s, fy + (ty - fy) * s + Math.sin(s * Math.PI) * 14, 4, 4); };
+  const phase = (clock + n * 173) % 900, joined = phase < 220;
+  const a = { x: p.x + 78, y: p.y + 26 }, b = { x: p.x - 80, y: p.y + 30 };
+  add(`m${t.id}${n}`, p.x, p.y + 4, () => {
+    const x = p.x - cx, y = p.y - cy;
+    box('rgba(4,20,40,0.4)', x - 12, y - 2, 30, 8);
+    box('#07101c', x - 9, y - 54, 18, 58); box('#6a4a30', x - 6, y - 51, 12, 52); box('#8c6640', x - 6, y - 51, 4, 52);
+    box('#07101c', x - 12, y - 63, 24, 12); box('#e8dcb4', x - 9, y - 60, 18, 6);
+    box('#d8c89a', x - 6, y - 40, 12, 4); box('#d8c89a', x - 6, y - 33, 12, 4);
+    tie(x, y - 38, a.x - cx - 18, a.y - cy - 6); tie(x, y - 34, b.x - cx + 18, b.y - cy - 6);
+  });
+  add(`mb${t.id}${n}`, b.x, b.y + 12, () => rayfolk(ctx, b.x - cx, b.y - cy, { i: n + 1, way: 1, clock, bare: true }));
+  add(`ma${t.id}${n}`, a.x, a.y + 12, () => rayfolk(ctx, a.x - cx, a.y - cy, { i: n, way: 1, clock, bare: !joined }));
+  if (joined) return;
+  const s = (phase - 220) / 680, far = Math.min(1, s * 4, (1 - s) * 4), walking = far < 1;
+  const x = a.x + (p.x - 56 - a.x) * far, y = a.y + (p.y - 50 - a.y) * far;
+  add(`mp${t.id}${n}`, x, y + 2, () => lacunari(ctx, x - cx, y - cy, { robe: RISEN_ROBES[n % 3], way: !walking ? 0 : s < 0.5 ? 2 : 3, step: walking ? Math.floor(clock / 12) % 2 : -1 }));
+}
 export function standingOs3(g, ws, cx, cy, clock, viewer) {
   if (!ws.os3 || !viewer) return [];
   const list = [], add = (id, x, y, draw) => { if (x > cx - 220 && x < cx + W + 220 && y > cy - 160 && y < cy + H + 220) list.push({ id, y, draw }); };
@@ -803,6 +834,7 @@ export function standingOs3(g, ws, cx, cy, clock, viewer) {
     if (Math.abs(t.x - cx - W / 2) > 6200 || Math.abs(t.y - cy - H / 2) > 4600) continue;
     for (const h of M.housesIn(t, cx - 240, cy - 200, cx + W + 240, cy + H + 340)) add(`h${h.x},${h.y}`, h.x, h.y + h.h / 2, () => house(g, h, h.x - cx, h.y - cy, clock));
     for (const [lx, ly] of lampsOf(t)) add(`l${lx},${ly}`, lx, ly, () => lamp(g, LOOK[M.TOWNS.indexOf(t)], lx - cx, ly - cy, clock));
+    M.postsOf(t).forEach((p, n) => moored(g, add, t, p, n, cx, cy, clock));
     t.walkers.forEach((w, i) => {
       const at = M.walkerAt(w, ws.clock), way = Math.abs(at.dx) > Math.abs(at.dy) ? (at.dx < 0 ? 2 : 3) : at.dy < 0 ? 1 : 0;
       if (t.water) return add(`w${t.id}${i}`, at.x, at.y + 18, () => rayfolk(g.ctx, at.x - cx, at.y - cy, { i, way, clock }));
