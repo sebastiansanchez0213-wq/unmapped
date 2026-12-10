@@ -122,6 +122,7 @@ function tile(tx, ty) {
         if (town) { if (town.water && above === M.WALK) c = [4, 20, 28]; }
         else if (above === M.OUT) c = [22, 14, 13]; else if (k === M.ACID) c = [150, 240, 226]; else if (above === M.ACID) c = [60, 42, 34];
       }
+      if (k !== M.ACID && !(town?.water && k === M.WALK)) c = [c[0] * 0.52, c[1] * 0.49, c[2] * 0.47]; // Osseon's earth is a really dark brown
       const p = (j * N + i) * 4;
       out.data[p] = c[0]; out.data[p + 1] = c[1]; out.data[p + 2] = c[2]; out.data[p + 3] = 255;
     }

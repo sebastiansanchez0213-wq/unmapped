@@ -22,6 +22,7 @@ function paint(draw) {
     const i = (y * S + x) * 4;
     let k = !on(x - 1, y) || !on(x + 1, y) || !on(x, y + 1) ? 0.62 : !on(x, y - 1) || !on(x - 2, y - 2) ? 1.16 : !on(x + 3, y + 3) ? 0.8 : 1;
     if (Math.abs(Math.sin(x * 12.9 + y * 78.23) * 43758.5) % 1 > 0.86) k *= 0.9;
+    if (d[i] * 0.3 + d[i + 1] * 0.6 + d[i + 2] * 0.1 < 135) k *= 0.7; // bodies sink to the colour of the earth; eyes and teeth stay
     for (let n = 0; n < 3; n++) d[i + n] = Math.min(255, d[i + n] * k);
   }
   c.putImageData(img, 0, 0);
@@ -84,31 +85,47 @@ export function creepyImage(kind, flash) {
   return image;
 }
 
-// The Sand Heap, 44 by 28 squares the size of the ground's own, in the ground's own colours and speckle. It has no
-// outline anywhere: its skirts break up into loose squares until you cannot say where it ends and the ground begins.
+// The Sand Heap, 44 by 28 squares the size of the ground's own: a slumping sludge of earth with a head, two heavy
+// arms and a sagging mouth. It is the ground's own colour and speckle, lit a little so that you can make it out,
+// and its base runs off into loose squares until you cannot say where it ends and the ground begins.
 export const HW = 44, HH = 28;
-const GROUND = [[112, 80, 58], [134, 98, 70], [92, 64, 48]];
+const GROUND = [[58, 39, 27], [70, 48, 33], [48, 31, 23]];
 const hash = (x, y) => Math.abs(Math.sin(x * 12.9898 + y * 78.233) * 43758.5453) % 1;
-const hump = (x, at, wide, high) => high * Math.max(0, 1 - ((x - at) / wide) ** 2);
+// lumps from back to front: [middle x, middle y, half width, half height]
+const LUMPS = [
+  [22, 24, 20, 4], // the puddle it stands in
+  [22, 19, 14, 8], // the belly
+  [22, 12, 10, 9], // the chest
+  [21, 8, 8, 7], // the head
+  [8, 16, 4.5, 6], [6, 22, 5.5, 4.5], // one arm, slumped
+  [37, 14, 4.5, 6], [38, 21, 6, 5.5], // the other, raised
+];
 const heaps = [];
 export function heapImage(flash) {
   const n = flash ? 1 : 0;
   if (heaps[n]) return heaps[n];
   const cv = Object.assign(document.createElement('canvas'), { width: HW, height: HH }), c = cv.getContext('2d');
-  const top = x => HH - 2 - Math.max(hump(x, 22, 13, 24), hump(x, 14, 9, 15), hump(x, 31, 10, 17), hump(x, 22, 22, 7));
   for (let x = 0; x < HW; x++) for (let y = 0; y < HH; y++) {
-    const edge = top(x) + (hash(x, 3) - 0.5) * 1.6;
-    if (y < edge) continue;
-    const skirt = Math.max(0, (Math.abs(x - HW / 2) - 12) / 10, (y - (HH - 7)) / 7); // 0 in the body, 1 at the very edge
-    if (hash(x + 7, y + 11) < skirt * 0.95) continue;
-    const r = hash(x, y);
-    let col = GROUND[r > 0.9 ? 1 : r < 0.1 ? 2 : 0];
-    let k = y - edge < 1.3 ? 1.24 : y - edge < 3 ? 1.1 : 1; // light along the crest
-    if (x > 26 && y - edge > 3) k *= 0.88;
-    if (Math.abs(Math.sin(x * 0.55 + Math.sin(y * 0.4) * 2.2)) < 0.14 && y - edge > 2) k *= 0.8; // sand sliding down it
-    if (y > 9 && y < 12 && Math.abs(x - 22) < 11) k *= 0.78; // under the brow
-    k = 1 + (k - 1) * Math.max(0, 1 - skirt * 1.6);
-    if (Math.abs(x - 22) < 7 && y >= 17 && y <= 19 && !(y === 17 && x % 3 === 0) && !(y === 19 && x % 3 === 2)) k = 0.38; // the mouth: a ragged crack
+    const wob = (Math.sin(x * 1.3 + y * 0.7) + Math.sin(y * 1.9 - x * 0.5)) * 0.045; // no lump is perfectly round
+    let k = 0;
+    LUMPS.forEach(([cx, cy, rx, ry], i) => {
+      const dx = (x - cx) / rx, dy = (y - cy) / ry, far = Math.hypot(dx, dy) + wob;
+      if (far > 1) return;
+      const lit = -(dx * 0.45 + dy * 0.8);
+      k = i === 0 ? 1.12 + lit * 0.2 : 1.4 + lit * 0.5;
+      if (i > 0 && far > 0.8) k = lit > 0.25 ? 2 : lit < -0.2 ? 0.7 : k; // a wet shine along the top, a shadow tucked underneath
+    });
+    if (!k) continue;
+    const skirt = Math.max(0, (Math.abs(x - HW / 2) - 16) / 6, (y - 24) / 4);
+    if (hash(x + 7, y + 11) < skirt * 0.8) continue;
+    for (const [dx, from, to] of [[13, 15, 22], [30, 13, 21], [17, 20, 25], [27, 21, 26], [38, 17, 23], [7, 18, 23]]) { // runs of sludge
+      if (y >= from && y <= to && Math.abs(x - dx) < (y > to - 2 ? 1.5 : 0.8)) k = y > to - 2 ? k * 1.18 : k * 0.72;
+    }
+    const mx = (x - 21.5) / 7.5, my = (y - 15.5 - mx * mx * 1.8) / 2.8; // the mouth sags at the corners
+    if (mx * mx + my * my < 1) k = 0.28;
+    if ((x === 18 || x === 25) && y >= 14 && y <= 16) k = 1.25; // strings of it hang across
+    const r = hash(x, y), col = GROUND[r > 0.9 ? 1 : r < 0.1 ? 2 : 0];
+    k = 1 + (k - 1) * Math.max(0, 1 - skirt * 0.9);
     c.fillStyle = flash ? '#fff' : `rgb(${col.map(v => Math.round(v * k)).join()})`;
     c.fillRect(x, y, 1, 1);
   }

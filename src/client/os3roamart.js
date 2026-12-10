@@ -27,7 +27,7 @@ function heapBody(g, m, x, y, clock) {
   const { w, h } = heapShape(m), c = g.ctx;
   for (let i = 0; i < 18; i++) { // loose sand creeping in towards it
     const k = 1 - ((clock / 90 + i / 18) % 1), a = i * 2.4;
-    dot(g, x + Math.cos(a) * w * (0.42 + k * 0.3), y + 14 + Math.sin(a) * 18 * (0.5 + k), 4, i % 2 ? [134, 98, 70] : [92, 64, 48]);
+    dot(g, x + Math.cos(a) * w * (0.42 + k * 0.3), y + 14 + Math.sin(a) * 18 * (0.5 + k), 4, i % 2 ? [70, 48, 33] : [48, 31, 23]);
   }
   c.save();
   c.imageSmoothingEnabled = false;
@@ -38,8 +38,8 @@ function heapBody(g, m, x, y, clock) {
 function heapEyes(g, m, x, y, clock) {
   const { w, h } = heapShape(m), blink = (clock + m.id * 37) % 190 < 7;
   if (m.s === 'die') return;
-  const ex = n => x - w / 2 + (n / HW) * w, ey = y + 26 - h + (12 / HH) * h, s = w / HW;
-  for (const n of [15, 25]) {
+  const ex = n => x - w / 2 + (n / HW) * w, ey = y + 26 - h + (7 / HH) * h, s = w / HW;
+  for (const n of [16, 24]) {
     box(g, [34, 18, 8], ex(n) - s * 0.5, ey - s * 0.5, s * 5, s * (blink ? 1.5 : 3));
     if (blink) continue;
     box(g, [255, 214, 32], ex(n) + s * 0.5, ey, s * 3, s * 2);
