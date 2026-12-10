@@ -27,7 +27,7 @@ const panel = (g, x, y, w, h) => { box(g, [18, 10, 7], x - 7, y - 7, w + 14, h +
 const bar = (g, x, y, w, k, c) => { box(g, [8, 6, 18], x - 2, y - 2, w + 4, 12); box(g, [76, 54, 40], x, y, w, 8); box(g, c, x, y, w * Math.max(0, Math.min(1, k)), 8); };
 const left = (g, text, x, y, s, c) => g.label(text, x + text.length * 3 * s, y, s, c);
 
-let tab = null, last = null, ended = null; // tab: 'map' or 'admin'
+let tab = null, last = {}, ended = null; // tab: 'map' or 'admin'
 export const capturesOs3 = () => !!tab;
 
 const there = (x, y) => () => ({ x, y });
