@@ -1,3 +1,4 @@
+import { blue } from './os3art.js';
 // What free roam puts on the ground: the aliens that come for you, everything flying about, the quest people, the
 // things to pick up, the pier, the sea cave and the graves. All square pixels.
 
@@ -129,7 +130,7 @@ function over(g, ws, cx, cy, clock) {
 const label = (g, text, x, y) => { const w = text.length * 6 + 12; box(g, [24, 13, 9, 215], x - w / 2, y - 3, w, 14); g.label(text, x, y, 1, '#ffe8a0'); };
 const person = (g, q, x, y, clock) => {
   shadow(g, x, y + 14, 34);
-  lacunari(g.ctx, x, y + 16 + Math.round(Math.sin(clock / 18 + q.tone) * 2), { tone: q.tone * 3 + 1, px: 4 });
+  blue(g.ctx, ['keeper', 'ray', 'ferry'].includes(q.id), () => lacunari(g.ctx, x, y + 16 + Math.round(Math.sin(clock / 18 + q.tone) * 2), { tone: q.tone * 3 + 1, px: 4 }));
   label(g, q.name, x, y - 70);
 };
 

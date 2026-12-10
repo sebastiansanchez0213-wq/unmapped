@@ -112,6 +112,20 @@ export function hoodAt(x, y) {
   const [ox, oy] = corner(t), hoods = planOf(t).HOODS, n = hoodOf(hoods, (x - ox) / SQUARE, (y - oy) / SQUARE);
   return { n, name: parkAt(x, y)?.name ?? hoods[n][0] };
 }
+/** Saltmere's piers: long walks out from its sides over open water, each ending in a platform. */
+export const PIERS = (() => {
+  const c = CITIES.find(c => c.water), HX = ACROSS * SQUARE / 2, HY = DOWN * SQUARE / 2;
+  return [[0, -1, -1500], [0, -1, 1100], [0, 1, -1000], [0, 1, 1400], [-1, 0, -700], [-1, 0, 900], [1, 0, -900], [1, 0, 500]].flatMap(([dx, dy, off]) => {
+    const from = (dx ? HX : HY) - 1100, to = (dx ? HX : HY) + 750, d = dx || dy;
+    const rect = (a, b, half) => {
+      const lo = (dx ? c.x : c.y) + Math.min(d * a, d * b), hi = (dx ? c.x : c.y) + Math.max(d * a, d * b), mid = (dx ? c.y : c.x) + off;
+      return dx ? { x0: lo, x1: hi, y0: mid - half, y1: mid + half, flat: true } : { x0: mid - half, x1: mid + half, y0: lo, y1: hi, flat: false };
+    };
+    return [rect(from, to, 56), rect(to - 190, to, 150)];
+  });
+})();
+export const onPier = (x, y) => PIERS.some(r => x > r.x0 && x < r.x1 && y > r.y0 && y < r.y1);
+
 export const TOWNS = CITIES.map((c, ci) => {
   const t = { ...c, houses: [], doors: [], grid: new Map(), walkers: [], lamps: [] };
   const [ox, oy] = corner(c), { DOORS, HOODS } = planOf(c);
@@ -126,6 +140,7 @@ export const TOWNS = CITIES.map((c, ci) => {
   });
   const free = (x, y, w, h) => {
     if (!within(c, x, y, 0.98) || Math.hypot(x - PAD.x, y - PAD.y) < 300) return false;
+    if (c.water && PIERS.some(r => x + w / 2 > r.x0 - 20 && x - w / 2 < r.x1 + 20 && y + h / 2 > r.y0 - 20 && y - h / 2 < r.y1 + 20)) return false;
     if (GREENS.some(p => x + w / 2 > p.x0 + 20 && x - w / 2 < p.x1 - 20 && y + h / 2 > p.y0 + 20 && y - h / 2 < p.y1 - 20)) return false;
     // neighbours may overlap a little: their roofs cover the join, and no yard is left between them
     if (housesIn(t, x - w / 2, y - h / 2, x + w / 2, y + h / 2).some(o => Math.abs(o.x - x) < (o.w + w) / 2 - 24 && Math.abs(o.y - y) < (o.h + h) / 2 - 34)) return false;
@@ -209,6 +224,7 @@ export function coast(x, y) {
   return (Math.hypot(dx, dy) - 1 - 0.05 * Math.sin(a * 7) - 0.035 * Math.sin(a * 13 + 2) - 0.012 * Math.sin(a * 31)) * 4400;
 }
 export function terrain(x, y) {
+  if (onPier(x, y)) return WALK;
   const town = townAt(x, y);
   if (town) {
     if (streetDist(town, x, y) < 0) return town.water ? WALK : ROAD;

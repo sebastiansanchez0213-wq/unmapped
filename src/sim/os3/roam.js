@@ -36,7 +36,7 @@ export const PICKS = [
 ];
 
 // how each kind goes for you
-/** What a boat is made of, and which creature carries it. */
+/** What ray bait is made of, and which creature carries it. */
 export const PARTS = { watchsack: { id: 'skin', name: 'SACK SKIN', from: 'WATCHSACKS' }, heap: { id: 'tar', name: 'HEAP TAR', from: 'SAND HEAPS' }, dangler: { id: 'sinew', name: 'LONG SINEW', from: 'DANGLERS' } };
 const HOW = {
   fumaro: 'spit', hollowex: 'spit', wick: 'spit', parasol: 'spit',
@@ -101,7 +101,7 @@ function hit(state, ws, o, p, m, dmg, stun, push) {
   m.s = 'die'; m.t = 24;
   if (m.spot) (ws.gone ??= {})[m.spot] = ws.clock;
   const part = PARTS[m.k];
-  if (part && !ws.skiff) {
+  if (part && !ws.mount) {
     (ws.bag ??= {})[part.id] = (ws.bag[part.id] ?? 0) + 1;
     flash(ws, 'num', m.x, m.y - 84, [255, 224, 130], { n: `+1 ${part.name}` });
   }
@@ -221,7 +221,7 @@ export function tick(state, ws, o, out) {
     if (f.dash > 0) {
       f.dash--;
       const x = p.x + f.vx * 11, y = p.y + f.vy * 11;
-      if (!M.blocked(x, y, () => true, true) && (ws.skiff || p.hover?.on || M.coast(x, y) >= -20) && (!ws.fight || Math.hypot(x - M.ARENA_AT[0], y - M.ARENA_AT[1]) < 500)) { p.x = x; p.y = y; delete p.drift; }
+      if (!M.blocked(x, y, () => true, true) && (ws.mount || p.hover?.on || M.coast(x, y) >= -20) && (!ws.fight || Math.hypot(x - M.ARENA_AT[0], y - M.ARENA_AT[1]) < 500)) { p.x = x; p.y = y; delete p.drift; }
       flash(ws, 'trail', p.x, p.y, f.cut ? [255, 140, 120] : [255, 226, 160]);
       if (f.cut) for (const q of ws.mobs) if (dist(q, p) < 70 + (q.r ?? 0) && !f.cut.includes(q.id)) { f.cut.push(q.id); hit(state, ws, o, p, q, 34); }
     }

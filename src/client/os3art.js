@@ -1,3 +1,4 @@
+import * as Q from '../sim/os3/quest.js';
 // Drawing and keys of Osseon 3.0: the land, the cities, the rooms, and who stands in them. Battle, menus and maps
 // are in os3ui.js. Everything is square pixels in deep blue, cyan and bone.
 
@@ -42,7 +43,7 @@ const LOOK = [BROWN, TEAL, BROWN, TEAL, BROWN];
 /** Saltmere's houses are the same shapes, weathered the colour of the sea. */
 function seaworn(image) {
   const out = Object.assign(document.createElement('canvas'), { width: image.width, height: image.height }), c = out.getContext('2d');
-  c.filter = 'hue-rotate(150deg) saturate(0.75) brightness(1.12)';
+  c.filter = 'hue-rotate(178deg) saturate(1.05) brightness(1.55)';
   c.drawImage(image, 0, 0);
   return out;
 }
@@ -94,13 +95,26 @@ function shoreline(wx, wy, k, r) {
     if (r > 0.9975 && d < 300) c = [206, 190, 160]; // a shell
     return c.map(v => v * grit);
   }
-  const swirl = soft(wx / 29 + 4, wy / 23), lime = c => mix(c, [168, 246, 150], (swirl - 0.52) * 2.4);
-  if (d > 6 || d < -5000) return lime([88, 206, 168]).map(v => v * grit); // pools inland
-  if (d > -30 + ripple * 24) return [232, 255, 228]; // foam
-  let c = mix([158, 240, 198], [102, 220, 192], -d / 340);
-  c = lime(mix(c, [70, 188, 184], (-d - 340) / 1300));
-  if ((d > -170 && Math.abs(Math.sin(d / 21 + ripple * 4)) < 0.1) || Math.abs(soft(wx / 17, wy / 5) - 0.5) < 0.016) c = mix(c, [226, 255, 226], 0.55);
+  const tone = 0.92 + soft(wx / 29 + 4, wy / 23) * 0.16;
+  if (d > 6 || d < -5000) return [30, 150, 150].map(v => v * grit * tone); // pools inland
+  if (d > -30 + ripple * 24) return [226, 252, 246]; // foam
+  let c = mix([96, 208, 198], [24, 142, 148], -d / 340);
+  c = mix(c, [12, 104, 122], (-d - 340) / 1300).map(v => v * tone);
+  if ((d > -170 && Math.abs(Math.sin(d / 21 + ripple * 4)) < 0.1) || Math.abs(soft(wx / 17, wy / 5) - 0.5) < 0.014) c = mix(c, [150, 232, 222], 0.5);
   return c.map(v => v * grit);
+}
+/** Pier and boardwalk timber: warm tan planks laid across the way you walk, dark at the edges. */
+function planks(wx, wy, r, edge) {
+  const x = wx * CELL, y = wy * CELL, pier = M.PIERS.find(p => x > p.x0 && x < p.x1 && y > p.y0 && y < p.y1);
+  const run = pier?.flat ? wx : wy, over = pier?.flat ? wy : wx, board = Math.floor(run / 7), along = over + (board % 4) * 11;
+  if (pier) {
+    const side = pier.flat ? Math.min(y - pier.y0, pier.y1 - y) : Math.min(x - pier.x0, pier.x1 - x);
+    if (side < 11) return run % 12 < 3 ? [244, 218, 166] : [92, 56, 30]; // a rail with its posts
+  }
+  if (edge) return [78, 46, 24];
+  const shade = 0.86 + hsh(board, Math.floor(along / 40)) * 0.24;
+  if (along % 40 === 3 && run % 7 === 3) return [70, 44, 26];
+  return [204, 160, 104].map(v => v * shade * (run % 7 === 0 ? 0.52 : along % 40 === 0 ? 0.64 : r > 0.95 ? 0.9 : 1));
 }
 const tiles = new Map();
 function tile(tx, ty) {
@@ -112,7 +126,8 @@ function tile(tx, ty) {
   const ctx = image.getContext('2d'), out = ctx.createImageData(N, N), kinds = [];
   for (let j = 0; j <= N; j++) for (let i = 0; i < N; i++) { // sampled a little astray, so that one ground frays into the next
     const x = (tx * N + i) * CELL + 2, y = (ty * N + j - 1) * CELL + 2;
-    kinds[j * N + i] = M.terrain(x + (soft(x / 36, y / 36) - 0.5) * 34 + (hsh(x, y) - 0.5) * 10, y + (soft(y / 36 + 9, x / 36) - 0.5) * 34);
+    const jig = M.coast(x, y) < -80 ? 0 : 1; // timber out at sea has straight edges
+    kinds[j * N + i] = M.terrain(x + jig * ((soft(x / 36, y / 36) - 0.5) * 34 + (hsh(x, y) - 0.5) * 10), y + jig * (soft(y / 36 + 9, x / 36) - 0.5) * 34);
   }
   for (let j = 0; j < N; j++) {
     for (let i = 0; i < N; i++) {
@@ -154,6 +169,7 @@ function tile(tx, ty) {
       if (k === M.ACID && (!town || town.water)) c = shoreline(wx, wy, k, r);
       else if (!town && k === M.SHORE) c = shoreline(wx, wy, k, r);
       if (town?.water && k === M.ACID && above === M.WALK) c = c.map(v => v * 0.62); // the shadow under the planks
+      if (k === M.WALK && (!town || town.water)) { const at = (j + 1) * N + i; c = planks(wx, wy, r, kinds[at - N] === M.ACID || kinds[at + N] === M.ACID || (i > 0 && kinds[at - 1] === M.ACID) || (i < N - 1 && kinds[at + 1] === M.ACID)); }
       const p = (j * N + i) * 4;
       out.data[p] = c[0]; out.data[p + 1] = c[1]; out.data[p + 2] = c[2]; out.data[p + 3] = 255;
     }
@@ -242,6 +258,25 @@ function room(g, ws, r, cx, cy, clock) {
   box(g, brass, kx - 76, ky + 2, 152, 8); box(g, [255, 232, 180], kx - 76, ky + 2, 152, 2);
 }
 
+/** Saltmere's Lacunari are blue, like the water they live on. */
+export function blue(ctx, on, draw) {
+  if (!on) return draw();
+  ctx.save();
+  ctx.filter = 'hue-rotate(185deg) saturate(1.7) brightness(1.55)';
+  draw();
+  ctx.restore();
+}
+
+/** The wild ray in the shallows, or the one trying to throw you off. */
+function wildRay(g, ws, cx, cy, clock, viewer) {
+  if (ws.mount || !ws.bait) return;
+  const mine = ws.buck && viewer?.id === ws.buck.who, at = mine ? viewer : Q.rayAt(ws);
+  const jolt = mine ? [Math.round(Math.sin(clock * 1.3) * 12), Math.round(Math.cos(clock * 1.7) * 9)] : [Math.round(Math.sin(clock / 40) * 30), Math.round(Math.sin(clock / 17) * 6)];
+  const x = at.x - cx + jolt[0], y = at.y - cy + jolt[1] + (mine ? 12 : 0), ray = frame('osseon/ray', 24, mine ? Math.floor(clock / 3) % 24 : Math.sin(clock / 40) > 0 ? 0 : 12);
+  if (!mine) for (let k = 0; k < 12; k++) box(g, [210, 255, 248, 170], x + Math.round(Math.cos(k * 0.524) * (60 + Math.sin(clock / 12) * 6) / 4) * 4, y + Math.round(Math.sin(k * 0.524) * 34 / 4) * 4, 6, 4);
+  if (ray) centred(g, ray, x, y);
+}
+
 export function paintOs3(g, ws, camX, camY, clock, viewer) {
   const cx = Math.round(camX), cy = Math.round(camY), ctx = g.ctx;
   seen = { ws, viewer, cx, cy, clock };
@@ -249,10 +284,11 @@ export function paintOs3(g, ws, camX, camY, clock, viewer) {
   if (viewer && M.inRooms(viewer.y)) { const r = M.roomOf(viewer.x, viewer.y); if (r) room(g, ws, r, cx, cy, clock); return; }
   for (let ty = Math.floor(cy / TILE); ty <= Math.floor((cy + H) / TILE); ty++)
     for (let tx = Math.floor(cx / TILE); tx <= Math.floor((cx + W) / TILE); tx++) ctx.drawImage(tile(tx, ty), tx * TILE - cx, ty * TILE - cy, TILE, TILE);
+  wildRay(g, ws, cx, cy, clock, viewer);
   // the acid boils
   for (let gy = Math.floor(cy / 44); gy <= (cy + H) / 44; gy++) for (let gx = Math.floor(cx / 44); gx <= (cx + W) / 44; gx++) {
     const r = hsh(gx, gy), phase = (clock / 60 + r * 7) % 1, x = gx * 44 + Math.floor(r * 40), y = gy * 44 + Math.floor(hsh(gy, gx) * 40), kind = M.terrain(x, y);
-    if (kind === M.ACID && r > 0.28) bubble(g, x - cx, y - cy, (clock / (34 + r * 40) + r * 7) % 1, r);
+    if (kind === M.ACID && r > 0.5) bubble(g, x - cx, y - cy, (clock / (34 + r * 40) + r * 7) % 1, r);
     else if (kind === M.TUFT && r > 0.8) box(g, [255, 220, 130, 90 + 80 * Math.sin(clock / 25 + r * 40)], x - cx, y - cy - 6 - phase * 14, 4, 4);
   }
   const ring = frame('osseon/bonering', 1);
@@ -659,7 +695,7 @@ export function standingOs3(g, ws, cx, cy, clock, viewer) {
   const list = [], add = (id, x, y, draw) => { if (x > cx - 220 && x < cx + W + 220 && y > cy - 160 && y < cy + H + 220) list.push({ id, y, draw }); };
   if (M.inRooms(viewer.y)) {
     const r = M.roomOf(viewer.x, viewer.y);
-    if (r) { const k = keeperOf(r); add(`k${r.id}`, k.x, k.y, () => { lacunari(g.ctx, k.x - cx, k.y - cy + 8 + Math.round(Math.sin(clock / 20) * 2), { tone: r.id * 3 + 2, px: 4 }); g.label(k.name, k.x - cx, k.y - cy - 72, 1, '#ffe8a0'); }); }
+    if (r) { const k = keeperOf(r); add(`k${r.id}`, k.x, k.y, () => { blue(g.ctx, r.kind !== 'outpost' && CITIES[r.at.city]?.water, () => lacunari(g.ctx, k.x - cx, k.y - cy + 8 + Math.round(Math.sin(clock / 20) * 2), { tone: r.id * 3 + 2, px: 4 })); g.label(k.name, k.x - cx, k.y - cy - 72, 1, '#ffe8a0'); }); }
     return list;
   }
   for (const t of M.TOWNS) {
@@ -668,7 +704,7 @@ export function standingOs3(g, ws, cx, cy, clock, viewer) {
     for (const [lx, ly] of lampsOf(t)) add(`l${lx},${ly}`, lx, ly, () => lamp(g, LOOK[M.TOWNS.indexOf(t)], lx - cx, ly - cy, clock));
     t.walkers.forEach((w, i) => {
       const at = M.walkerAt(w, ws.clock), way = Math.abs(at.dx) > Math.abs(at.dy) ? (at.dx < 0 ? 2 : 3) : at.dy < 0 ? 1 : 0;
-      add(`w${t.id}${i}`, at.x, at.y + 18, () => { shadow(g, at.x - cx, at.y - cy + 15, 30); const step = Math.floor(clock / 12 + i) % 2; lacunari(g.ctx, at.x - cx, at.y - cy + 18 - step * 2, { tone: i * 5 + 1, way, step }); if (t.water) tidehat(g, at.x - cx, at.y - cy - 34 - step * 2, i); });
+      add(`w${t.id}${i}`, at.x, at.y + 18, () => { shadow(g, at.x - cx, at.y - cy + 15, 30); const step = Math.floor(clock / 12 + i) % 2; blue(g.ctx, t.water, () => lacunari(g.ctx, at.x - cx, at.y - cy + 18 - step * 2, { tone: i * 5 + 1, way, step })); if (t.water) tidehat(g, at.x - cx, at.y - cy - 34 - step * 2, i); });
     });
     add(`n${t.id}`, t.x, t.y - 120, () => { // the city's name stone
       const x = t.x - cx, y = t.y - cy - 130;
@@ -707,32 +743,19 @@ function bubble(g, x, y, phase, r) {
   const X = Math.round(x / 4) * 4, Y = Math.round(y / 4) * 4;
   if (phase < 0.72) {
     const n = 1 + Math.floor(phase / 0.72 * (r > 0.9 ? 4 : 2)), s = n * 4, up = Math.floor(phase * 3) * 4;
-    box(g, [38, 128, 112, 90], X - s, Y + s - up, s * 2, 4); // its shadow
-    box(g, [214, 255, 190, 150], X - s + 4, Y - s - up + 4, s * 2 - 8, s * 2 - 8);
-    for (const [dx, dy, w, h] of [[-s + 4, -s, s * 2 - 8, 4], [-s + 4, s - 4, s * 2 - 8, 4], [-s, -s + 4, 4, s * 2 - 8], [s - 4, -s + 4, 4, s * 2 - 8]]) box(g, [240, 255, 224], X + dx, Y + dy - up, Math.max(4, w), Math.max(4, h));
+    box(g, [6, 70, 82, 90], X - s, Y + s - up, s * 2, 4); // its shadow
+    box(g, [140, 236, 226, 130], X - s + 4, Y - s - up + 4, s * 2 - 8, s * 2 - 8);
+    for (const [dx, dy, w, h] of [[-s + 4, -s, s * 2 - 8, 4], [-s + 4, s - 4, s * 2 - 8, 4], [-s, -s + 4, 4, s * 2 - 8], [s - 4, -s + 4, 4, s * 2 - 8]]) box(g, [200, 255, 248], X + dx, Y + dy - up, Math.max(4, w), Math.max(4, h));
     if (n > 1) box(g, [255, 255, 255], X - s + 4, Y - s - up + 4, 4, 4);
   } else if (phase < 0.9) {
     const k = (phase - 0.72) / 0.18, s = 8 + k * 14, a = 240 * (1 - k);
-    for (const [dx, dy] of [[-1, -1], [1, -1], [-1, 1], [1, 1], [0, -1.4]]) box(g, [232, 255, 214, a], X + Math.round(dx * s / 4) * 4, Y + Math.round(dy * s / 4) * 4 - 8, 4, 4);
+    for (const [dx, dy] of [[-1, -1], [1, -1], [-1, 1], [1, 1], [0, -1.4]]) box(g, [206, 255, 248, a], X + Math.round(dx * s / 4) * 4, Y + Math.round(dy * s / 4) * 4 - 8, 4, 4);
   }
-}
-
-/** The boat: a hull of rib and tarred skin. */
-function skiff(g, x, y, face) {
-  const row = (c, dy, half) => box(g, c, x - half, y + dy, half * 2, 4);
-  const side = face === 'left' || face === 'right';
-  const shape = side ? [[-4, 36], [0, 44], [4, 44], [8, 40], [12, 32], [16, 20]] : [[-16, 12], [-12, 20], [-8, 28], [-4, 28], [0, 28], [4, 28], [8, 28], [12, 24], [16, 20], [20, 12]];
-  shape.forEach(([dy, half], i) => {
-    row([30, 18, 10], dy + 4, half + 4);
-    row(i === 0 ? [214, 196, 160] : i % 2 ? [112, 76, 46] : [92, 60, 36], dy + 4, half);
-    box(g, [214, 196, 160], x - half, y + dy + 4, 4, 4); box(g, [214, 196, 160], x + half - 4, y + dy + 4, 4, 4);
-  });
 }
 
 /** Under your feet: your skiff at sea, or the ray that carries you over a pool. */
 export function underOs3(g, p, x, y) {
   if (M.inRooms(p.y) || M.terrain(p.x, p.y) !== M.ACID) return;
-  if (M.coast(p.x, p.y) < 0) return skiff(g, x, y + 8, p.face);
   const a = { right: 0, down: Math.PI / 2, left: Math.PI, up: -Math.PI / 2 }[p.face] ?? 0, k = Math.round(a / (Math.PI / 12));
   centred(g, frame('osseon/ray', 24, (k + 24) % 24), x, y + 12);
 }
@@ -741,14 +764,14 @@ export function underOs3(g, p, x, y) {
 export function shadeOs3(g, ws, x, y, clock, p) {
   if (M.inRooms(p.y)) return;
   const inTown = !!M.townAt(p.x, p.y) || Math.hypot(p.x - 35700, p.y - 43500) < 1300;
-  box(g, [40, 14, 20, inTown ? 6 : 30], 0, 0, W, H);
-  const sea = M.townAt(p.x, p.y)?.water || M.terrain(p.x, p.y) === M.ACID;
+  const sea = M.townAt(p.x, p.y)?.water || M.coast(p.x, p.y) < 0 || M.terrain(p.x, p.y) === M.ACID;
+  box(g, sea ? [0, 24, 40, 6] : [40, 14, 20, inTown ? 6 : 30], 0, 0, W, H);
   for (let i = 0; i < 70; i++) {
     const r = hsh(i, 3), px = (((hsh(i, 1) * 1400 - (p.x - x) * (0.5 + r) + Math.sin(clock / 60 + i) * 30) % W) + W) % W, py = (((hsh(i, 2) * 900 - (p.y - y) * (0.5 + r) - clock * (0.2 + r * 0.5)) % H) + H) % H;
     const a = 70 + 90 * Math.sin(clock / 20 + i * 7);
     box(g, sea ? [150, 255, 230, a] : [255, 188, 100, a], Math.round(px / 4) * 4, Math.round(py / 4) * 4, 4, 4);
   }
-  haze(g, p.x - x, p.y - y, clock);
+  if (!sea) haze(g, p.x - x, p.y - y, clock);
   const dim = g.ctx.createRadialGradient(x, y, 130, x, y, 560);
   dim.addColorStop(0, 'rgba(10,4,8,0)');
   dim.addColorStop(1, inTown ? 'rgba(10,4,8,0.34)' : 'rgba(10,4,8,0.62)');

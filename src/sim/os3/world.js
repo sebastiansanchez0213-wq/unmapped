@@ -121,7 +121,7 @@ export const osseon3 = {
     }
     const town = p && M.townAt(x, y);
     if (town && town.walkers.some(w => { const at = M.walkerAt(w, ws.clock), will = Math.hypot(x - at.x, y - at.y); return will < 24 && will < Math.hypot(p.x - at.x, p.y - at.y); })) return true;
-    if (!ws.skiff && !p?.hover?.on && M.coast(x, y) < -20) return true; // no boat, no sea
+    if (!ws.mount && !p?.hover?.on && M.coast(x, y) < -20) return true; // only the ray can take you out there
     return M.blocked(x, y, () => true, true);
   },
 
@@ -135,7 +135,7 @@ export const osseon3 = {
 
   free: (ws, p) => !!p, // walk any of eight ways
   speed(ws, p) {
-    if (mine(p).shop) return 0;
+    if (mine(p).shop || ws.buck?.who === p.id) return 0;
     if (M.inRooms(p.y)) return 1.2;
     if (ws.fight) return 1.7; // quick enough to get out of the way
     return M.terrain(p.x, p.y) === M.ACID ? 2.4 : 1.9;
@@ -161,11 +161,12 @@ export const osseon3 = {
     if (ws.slain) ws.crescent = true;
     for (const p of out) {
       const os = mine(p);
-      if (ws.skiff || p.hover?.on || M.inRooms(p.y)) continue;
+      if (ws.mount || p.hover?.on || M.inRooms(p.y)) continue;
       const d = M.coast(p.x, p.y);
-      if (d < -60) { const oda = Q.places().people.find(x => x.id === 'ferry'); move(p, oda.x, oda.y + 50); say(p, 'THE SEA SPITS YOU BACK OUT. YOU NEED A BOAT'); }
-      else if (d < 20 && !(ws.clock - (os.warned ?? -400) < 400)) { os.warned = ws.clock; say(p, 'THE SEA HISSES AT YOUR FEET. FERRY KEEPER ODA CAN BUILD YOU A BOAT'); }
+      if (d < -60) { const oda = Q.places().people.find(x => x.id === 'ferry'); move(p, oda.x, oda.y + 50); say(p, 'THE SEA SPITS YOU BACK OUT. YOU NEED THE RAY'); }
+      else if (d < 20 && !(ws.clock - (os.warned ?? -400) < 400)) { os.warned = ws.clock; say(p, 'THE SEA HISSES AT YOUR FEET. FERRY KEEPER ODA KNOWS ABOUT THE RAY'); }
     }
+    Q.buck(ws, out);
     for (const p of R.tick(state, ws, o, out) ?? []) { // knocked flat: somebody finds you and carries you in
       const town = M.TOWNS.find(t => t.id === o.last) ?? M.TOWNS[0];
       R.healFull(o, p);
@@ -220,7 +221,7 @@ export const osseon3 = {
       if (t.name) say(p, t.name);
       return;
     }
-    if (['person', 'node', 'fish', 'cave', 'grave', 'forge'].includes(t.what)) return Q.use(state, ws, o, p, t);
+    if (['wildray', 'person', 'node', 'fish', 'cave', 'grave', 'forge'].includes(t.what)) return Q.use(state, ws, o, p, t);
     if (t.what === 'ring') return Q.ring(state, ws, p);
     if (t.what === 'walker') return tell(p, `LACUNARI: ${M.TOWNS.find(x => x.id === t.town).walkers[t.i].say}`);
     if (t.what === 'builder') return tell(p, `${t.name}: ${t.say}`);

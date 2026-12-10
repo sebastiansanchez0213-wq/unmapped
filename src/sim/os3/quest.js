@@ -8,7 +8,7 @@ import * as Boss from './boss.js';
 import { PARTS } from './roam.js';
 import { CURRENCY } from './data.js';
 
-export const ROD = 40, SIEVE = 40, HORN = 50, PRICE = 8, BOAT = 100, EACH = 2;
+export const ROD = 40, SIEVE = 40, HORN = 50, PRICE = 8, EACH = 2, HOLD = 6;
 export const GOODS = {
   coral: { name: 'FEN CORAL', col: [240, 130, 130] }, pearl: { name: 'ACID PEARL', col: [150, 255, 220] }, bulb: { name: 'LURE BULB', col: [255, 220, 110] },
   glass: { name: 'SOUL GLASS', col: [190, 160, 255] }, ember: { name: 'SOUL EMBER', col: [255, 140, 60] }, cap: { name: 'SOUL CAP', col: [200, 100, 170] },
@@ -52,8 +52,8 @@ export function places() {
 }
 
 export function ensure(ws) {
-  ws.bag ??= {}; ws.picked ??= {}; ws.dug ??= []; ws.casts ??= 0; ws.skiff ??= false;
-  if (ws.pass || ws.checkedIn) ws.skiff = true; // you have been out there before
+  ws.bag ??= {}; ws.picked ??= {}; ws.dug ??= []; ws.casts ??= 0; ws.mount ??= false; ws.feeds ??= 0;
+  if (ws.pass || ws.checkedIn) ws.mount = true; // you have been out there before
 }
 const REGROW = 9000;
 export const grown = (ws, n) => !(ws.clock - (ws.picked?.[n.id] ?? -REGROW) < REGROW);
@@ -62,6 +62,7 @@ export const grown = (ws, n) => !(ws.clock - (ws.picked?.[n.id] ?? -REGROW) < RE
 export function reach(ws, p) {
   ensure(ws);
   const { people, fish, cave, graves, nodes } = places(), near = (q, r) => Math.hypot(p.x - q.x, p.y - q.y) < r;
+  if (ws.bait && !ws.mount && !ws.buck && near(rayAt(ws), 170)) return { what: 'wildray', ...rayAt(ws) };
   const who = people.find(q => near(q, 75));
   if (who) return { what: 'person', id: who.id, x: who.x, y: who.y };
   if (ws.rod && !ws.conch && near(fish, 110)) return { what: 'fish', x: fish.x, y: fish.y };
@@ -79,15 +80,14 @@ const tell = (p, ...lines) => { p.talk = { n: (p.talk?.n ?? 0) + 1, lines }; };
 function talk(ws, o, p, id) {
   const bag = ws.bag;
   if (id === 'ferry') {
-    if (ws.skiff) return tell(p, 'ODA: Your skiff floats. Saltmere is straight out, past the surf.');
+    if (ws.mount) return tell(p, 'ODA: Look at that, it likes you. Saltmere is straight out, past the surf.');
+    if (ws.bait) return tell(p, 'ODA: Find the wild ray along the water. Feed it three times. Then get on, and HOLD ON.');
     ws.metOda = true;
     const short = Object.values(PARTS).filter(k => (bag[k.id] ?? 0) < EACH);
-    if (short.length) return tell(p, 'ODA: Walk into that sea and it eats your legs. You want Saltmere, you want a BONE SKIFF.', `Bring me ${EACH} sack skins off watchsacks, ${EACH} lumps of tar off sand heaps and ${EACH} long sinews off danglers. And ${BOAT} ${CURRENCY}.`, `STILL NEEDED: ${short.map(k => `${EACH - (bag[k.id] ?? 0)} ${k.name}`).join(', ')}`);
-    if (o.glint < BOAT) return tell(p, `ODA: That is every part. The work costs ${BOAT} ${CURRENCY}, and you have ${o.glint}.`);
+    if (short.length) return tell(p, 'ODA: Walk into that sea and it eats your legs. Only a RAY can carry you to Saltmere, and a wild one must be tamed.', `It will only come for bait. Bring me ${EACH} sack skins off watchsacks, ${EACH} lumps of tar off sand heaps and ${EACH} long sinews off danglers.`, `STILL NEEDED: ${short.map(k => `${EACH - (bag[k.id] ?? 0)} ${k.name}`).join(', ')}`);
     for (const k of Object.values(PARTS)) bag[k.id] -= EACH;
-    o.glint -= BOAT;
-    ws.skiff = true;
-    return tell(p, 'ODA: Skin over the ribs, tar in the seams, sinew to hold it. There.', 'THE BONE SKIFF IS YOURS. Walk into the sea and it carries you.');
+    ws.bait = true;
+    return tell(p, 'ODA: Wrap, tar, tie. There: RAY BAIT. It stinks beautifully.', 'A wild ray feeds along this beach. Feed it three times, then get on its back and HOLD ON.');
   }
   if (id === 'keeper') {
     if (ws.pass) return tell(p, 'PIER KEEPER: You have your Tide Pass. Show it to the clerk at the Ray Center.');
@@ -136,6 +136,7 @@ function talk(ws, o, p, id) {
 
 export function use(state, ws, o, p, t) {
   ensure(ws);
+  if (t.what === 'wildray') return feed(ws, p);
   if (t.what === 'person') return talk(ws, o, p, t.id);
   if (t.what === 'node') {
     ws.picked[t.id] = ws.clock;
@@ -161,6 +162,51 @@ export function use(state, ws, o, p, t) {
     if (!state.progress.done.includes('Osseon')) state.progress.done.push('Osseon');
     return tell(p, 'The orb and the crescent close round each other with a sound like a jaw. THE ECLIPSE STONE.', 'OSSEON IS COMPLETE.');
   }
+}
+
+let shore = null;
+/** Where the wild ray is feeding now: it moves along the beach each time you feed it. */
+export function rayAt(ws) {
+  if (!shore) shore = [-300, 900, -1500].map(dx => {
+    const x = M.TOWNS[1].x + dx;
+    let y = M.OCEAN.y - M.OCEAN.ry - 900;
+    while (M.coast(x, y) > -60) y += 8;
+    return { x, y };
+  });
+  return shore[(ws.feeds ?? 0) % shore.length];
+}
+
+const WAYS = ['up', 'right', 'down', 'left'];
+const another = b => { b.want = WAYS[(WAYS.indexOf(b.want) + 1 + ((b.turn = (b.turn ?? 0) * 7 + 3) % 3)) % 4]; b.t = 110; };
+
+function feed(ws, p) {
+  if (ws.feeds < 2) {
+    ws.feeds++;
+    return say(p, `IT SNATCHES THE BAIT AND DARTS OFF DOWN THE BEACH (${ws.feeds}/3)`);
+  }
+  ws.buck = { who: p.id, n: 0, want: WAYS[ws.clock % 4], t: 200, held: true, turn: ws.clock % 11 };
+  return say(p, 'IT LETS YOU CLIMB ON... AND BUCKS! PRESS THE ARROW IT SHOWS');
+}
+
+/** Holding on: press the way it lurches, six times, before it throws you. */
+export function buck(ws, out) {
+  const b = ws.buck;
+  if (!b) return;
+  const p = out.find(q => q.id === b.who);
+  if (!p) { ws.buck = null; return; }
+  const k = p.keys ?? {}, way = k.x < 0 ? 'left' : k.x > 0 ? 'right' : k.y < 0 ? 'up' : k.y > 0 ? 'down' : null;
+  if (way && !b.held) {
+    if (way === b.want) {
+      if (++b.n >= HOLD) {
+        ws.buck = null;
+        ws.mount = true;
+        return tell(p, 'The ray shudders, sighs, and goes flat and calm under your feet.', 'THE RAY IS YOURS. Walk into the sea and ride it.');
+      }
+    } else b.n = Math.max(0, b.n - 1);
+    another(b);
+  }
+  b.held = !!way;
+  if (--b.t <= 0) { ws.buck = null; say(p, 'THROWN OFF! FEED IT AGAIN AND TRY ONCE MORE'); }
 }
 
 export function ring(state, ws, p) {
@@ -193,9 +239,9 @@ export function steps(ws, o) {
       : ['ECLIPSE STONE: NEEDS THE ORB AND THE CRESCENT', false, null];
   const have = Object.values(PARTS).map(k => `${k.name} ${Math.min(EACH, ws.bag[k.id] ?? 0)}/${EACH}`);
   const ready = Object.values(PARTS).every(k => (ws.bag[k.id] ?? 0) >= EACH);
-  const boat = !ws.metOda ? ['BOAT: ASK FERRY KEEPER ODA ON THE BEACH BY SALTMERE', false, at('ferry')]
-    : !ready ? [`BOAT: HUNT ${have.join(', ')}`, false, null]
-      : coins < BOAT ? [`BOAT: ODA WANTS ${BOAT} GLINT (${coins}/${BOAT})`, false, null]
-        : ['BOAT: TAKE THE PARTS TO ODA', false, at('ferry')];
-  return [ws.skiff || ws.orb ? tide : boat, soul, end];
+  const ray = ws.bait ? (ws.buck ? [`RAY: HOLD ON! ${ws.buck.n}/${HOLD}`, false, null] : [`RAY: FEED THE WILD RAY BY THE WATER (${ws.feeds}/3), THEN RIDE IT`, false, [rayAt(ws).x, rayAt(ws).y]])
+    : !ws.metOda ? ['RAY: ASK FERRY KEEPER ODA ON THE BEACH BY SALTMERE', false, at('ferry')]
+      : !ready ? [`RAY: HUNT FOR BAIT: ${have.join(', ')}`, false, null]
+        : ['RAY: TAKE THE PARTS TO ODA', false, at('ferry')];
+  return [ws.mount || ws.orb ? tide : ray, soul, end];
 }

@@ -158,9 +158,25 @@ function planetMap(g, state, ws, p) {
   g.label(p.hover?.on ? 'CLICK THE MAP TO GO THERE.  M TO CLOSE' : 'M TO CLOSE', W / 2, 560, 1, '#ffe4b8');
 }
 
+/** The ray is bucking: a big arrow for which way to lean, and how many you have left. */
+function bucking(g, b) {
+  const cx = W / 2, cy = 150, turn = { up: 0, right: 1, down: 2, left: 3 }[b.want];
+  panel(g, cx - 110, cy - 96, 220, 192);
+  g.label('HOLD ON! PRESS', cx, cy - 86, 2, '#ffe8a0');
+  const put = (x, y, w, h) => { // drawn pointing up, then turned a quarter at a time
+    for (let i = 0; i < turn; i++) [x, y, w, h] = [-y - h, x, h, w];
+    box(g, [110, 240, 215], cx + x, cy + y, w, h);
+  };
+  for (let i = 0; i < 5; i++) put(-8 - i * 8, -44 + i * 8, 16 + i * 16, 8);
+  put(-14, -4, 28, 44);
+  for (let i = 0; i < Q.HOLD; i++) box(g, i < b.n ? [255, 214, 80] : [90, 66, 48], cx - 81 + i * 28, cy + 58, 20, 12);
+  box(g, [220, 80, 60], cx - 80, cy + 78, 160 * Math.max(0, b.t) / 200, 8);
+}
+
 export function hudOs3(g, ws) {
   const { state, player: p } = last, os = p?.os, clock = seen.clock;
   if (!os || !ws.os3) return;
+  if (ws.buck?.who === p.id) bucking(g, ws.buck);
   if (ws.fight) {
     const boss = ws.mobs?.find(m => m.boss);
     if (boss) {
