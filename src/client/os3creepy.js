@@ -89,7 +89,7 @@ export function creepyImage(kind, flash) {
 // arms and a sagging mouth. It is the ground's own colour and speckle, lit a little so that you can make it out,
 // and its base runs off into loose squares until you cannot say where it ends and the ground begins.
 export const HW = 44, HH = 28;
-const GROUND = [[58, 39, 27], [70, 48, 33], [48, 31, 23]];
+const GROUND = [[37, 25, 15], [48, 33, 20], [26, 17, 9]];
 const hash = (x, y) => Math.abs(Math.sin(x * 12.9898 + y * 78.233) * 43758.5453) % 1;
 // lumps from back to front: [middle x, middle y, half width, half height]
 const LUMPS = [

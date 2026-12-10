@@ -3,6 +3,7 @@
 
 import * as M from '../sim/os3/map.js';
 import { roamArt, roamOver } from './os3roamart.js';
+import { bury } from './os3buried.js';
 import { CITIES, SPECIES, ROUTES } from '../sim/os3/data.js';
 import { keeperOf } from '../sim/os3/world.js';
 import { HOLE, WARN } from '../sim/os3/boss.js';
@@ -69,14 +70,14 @@ function paving(wx, wy, far, dirt, stone) {
 /** Brown dust hanging over everything: a thin wash, and thicker banks of it that drift past. */
 function haze(g, camX, camY, clock) {
   const c = g.ctx, wrap = (v, n) => ((v % n) + n) % n;
-  c.fillStyle = 'rgba(132,88,52,0.14)';
+  c.fillStyle = 'rgba(132,88,52,0.025)';
   c.fillRect(0, 0, W, H);
   for (let i = 0; i < 14; i++) {
     const x = wrap(hsh(i, 11) * 1900 + clock * (0.35 + hsh(i, 12) * 0.5) - camX * 1.15, 1900) - 470;
     const y = wrap(hsh(i, 13) * 1300 + Math.sin(clock / 130 + i) * 40 - camY * 1.15, 1300) - 330;
     const rad = 190 + hsh(i, 14) * 220;
     const bank = c.createRadialGradient(x, y, 0, x, y, rad);
-    bank.addColorStop(0, `rgba(158,110,68,${0.2 + 0.07 * Math.sin(clock / 90 + i * 2)})`);
+    bank.addColorStop(0, `rgba(158,110,68,${0.06 + 0.025 * Math.sin(clock / 90 + i * 2)})`);
     bank.addColorStop(1, 'rgba(158,110,68,0)');
     c.fillStyle = bank;
     c.fillRect(x - rad, y - rad, rad * 2, rad * 2);
@@ -122,12 +123,26 @@ function tile(tx, ty) {
         if (town) { if (town.water && above === M.WALK) c = [4, 20, 28]; }
         else if (above === M.OUT) c = [22, 14, 13]; else if (k === M.ACID) c = [150, 240, 226]; else if (above === M.ACID) c = [60, 42, 34];
       }
-      if (k !== M.ACID && !(town?.water && k === M.WALK)) c = [c[0] * 0.52, c[1] * 0.49, c[2] * 0.47]; // Osseon's earth is a really dark brown
+      if (k !== M.ACID && !(town?.water && k === M.WALK)) { // Osseon's earth: between #1a1109 and #2b1e12
+        let v = (c[0] * 0.3 + c[1] * 0.6 + c[2] * 0.1 - 50) / 100;
+        if (k === M.WILD) { // broad patches, ridges, cracks, clumps of pebbles
+          const big = soft(wx / 67, wy / 67), mid = soft(wx / 19 + 5, wy / 19);
+          v = 0.45 + (big - 0.5) * 1.9 + (mid - 0.5) * 0.8;
+          if (Math.abs(soft(wx / 31 + 9, wy / 13) - 0.5) < 0.022) v += 0.55;
+          if (Math.abs(soft(wx / 9, wy / 9) - 0.5) < 0.012) v = -0.6;
+          if (soft(wx / 4 + 3, wy / 4) > 0.76 && soft(wx / 43, wy / 43 + 7) > 0.56) v += 0.8;
+          if (r > 0.93) v += 0.4; else if (r < 0.08) v -= 0.5;
+          if (r > 0.9988) v = 2.6; // a chip of old bone
+        }
+        v = Math.max(-0.7, Math.min(v > 2 ? v : 1.5, v));
+        c = [22 + 15 * v, 14 + 12 * v, 7 + 8 * v];
+      }
       const p = (j * N + i) * 4;
       out.data[p] = c[0]; out.data[p + 1] = c[1]; out.data[p + 2] = c[2]; out.data[p + 3] = 255;
     }
   }
   ctx.putImageData(out, 0, 0);
+  bury(ctx, tx, ty);
   tiles.set(key, image);
   if (tiles.size > 120) tiles.delete(tiles.keys().next().value);
   return image;

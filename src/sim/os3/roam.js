@@ -89,12 +89,14 @@ function hit(state, ws, o, p, m, dmg, stun, push) {
   const n = Math.round(dmg * (1 + (hero(o).lvl - 1) * 0.06));
   m.hp -= n;
   m.hit = 8;
+  if (m.s === 'idle') m.s = 'stalk'; // that got its attention
   flash(ws, 'num', m.x, m.y - 40, [255, 240, 190], { n });
   const d = dist(m, p) || 1, k = push ?? 14;
   step(m, (m.x - p.x) / d * k, (m.y - p.y) / d * k);
   if (stun) { m.s = 'stun'; m.t = stun; }
   if (m.hp > 0) return;
   m.s = 'die'; m.t = 24;
+  if (m.spot) (ws.gone ??= {})[m.spot] = ws.clock;
   const h = hero(o), coins = 3 + m.tier * 2, xp = 14 + m.tier * 8;
   o.glint += coins;
   h.xp += xp;
@@ -162,9 +164,31 @@ function spawn(state, ws, p) {
   if (solid(x, y) || M.inRooms(y) || (M.townAt(x, y) && M.terrain(x, y) !== M.TUFT)) return;
   const away = Math.hypot(p.x - M.PAD.x, p.y - M.PAD.y), tier = away < 5000 ? 0 : away < 13000 ? 1 : away < 22000 ? 2 : 3;
   const pool = tier === 0 ? NEAR : tier === 1 ? MID : FAR;
-  const odd = Object.keys(CREEPY), k = nextRandom(state) < 0.65 ? odd[Math.floor(nextRandom(state) * odd.length)] : pool[Math.floor(nextRandom(state) * pool.length)];
+  const odd = Object.keys(CREEPY), k = odd[Math.floor(nextRandom(state) * odd.length)];
   const hp = Math.round((34 + tier * 26) * (CREEPY[k]?.hp ?? 1));
-  ws.mobs.push({ id: ++ws.next, k, x, y, hp, max: hp, tier, s: 'rise', t: 45, hit: 0, how: CREEPY[k]?.how ?? HOW[k] ?? 'lunge', size: 1, vx: 0, vy: 0, side: nextRandom(state) < 0.5 ? -1 : 1 });
+  ws.mobs.push({ id: ++ws.next, k, x, y, hp, max: hp, tier, s: 'idle', t: 0, hit: 0, how: CREEPY[k]?.how ?? HOW[k] ?? 'lunge', size: 1, vx: 0, vy: 0, side: nextRandom(state) < 0.5 ? -1 : 1 });
+}
+
+// Where they live. The same patch of ground always has the same thing in it, put there while it is still far off
+// screen, so you come upon it already going about its business.
+const CW = 480, CH = 420, BACK = 30000; // one you kill stays dead ten minutes
+const lot = (x, y, n) => { const v = Math.sin(x * 127.1 + y * 311.7 + n * 74.7) * 43758.5453; return v - Math.floor(v); };
+function populate(ws, p, f) {
+  const jumped = !f.at || Math.hypot(p.x - f.at[0], p.y - f.at[1]) > 300; // just landed, or just out of a door
+  f.at = [p.x, p.y];
+  const kinds = Object.keys(CREEPY);
+  for (let gy = Math.floor((p.y - 1200) / CH); gy <= (p.y + 1200) / CH; gy++) for (let gx = Math.floor((p.x - 1200) / CW); gx <= (p.x + 1200) / CW; gx++) {
+    if (lot(gx, gy, 1) > 0.12) continue; // few and far between
+    const x = Math.round((gx + 0.15 + lot(gx, gy, 2) * 0.7) * CW), y = Math.round((gy + 0.15 + lot(gx, gy, 3) * 0.7) * CH), d = Math.hypot(x - p.x, y - p.y);
+    if (d > 1200 || d < (jumped ? 330 : 640)) continue;
+    const spot = `${gx},${gy}`;
+    if (ws.clock - (ws.gone?.[spot] ?? -BACK) < BACK || ws.mobs.some(m => m.spot === spot)) continue;
+    if (solid(x, y) || M.inRooms(y) || (M.townAt(x, y) && M.terrain(x, y) !== M.TUFT) || Math.hypot(x - M.PAD.x, y - M.PAD.y) < 700) continue;
+    const k = kinds[Math.floor(lot(gx, gy, 4) * kinds.length)];
+    const away = Math.hypot(x - M.PAD.x, y - M.PAD.y), tier = away < 5000 ? 0 : away < 13000 ? 1 : away < 22000 ? 2 : 3;
+    const hp = Math.round((34 + tier * 26) * CREEPY[k].hp);
+    ws.mobs.push({ id: ++ws.next, spot, k, x, y, hp, max: hp, tier, s: 'idle', t: 0, hit: 0, how: CREEPY[k].how, size: CREEPY[k].how === 'heap' ? 0.6 : 1, vx: 0, vy: 0, side: lot(gx, gy, 5) < 0.5 ? -1 : 1 });
+  }
 }
 
 function wound(ws, o, p, n) {
@@ -194,34 +218,34 @@ export function tick(state, ws, o, out) {
       if (f.cut) for (const q of ws.mobs) if (dist(q, p) < 70 && !f.cut.includes(q.id)) { f.cut.push(q.id); hit(state, ws, o, p, q, 34); }
     }
     if (state.tick % 12 === 0 && (!f.hurt || kit(h).perks.includes('mend'))) f.hp = Math.min(maxHp(h), f.hp + 1);
-    // something stirs under the sand
-    const town = M.townAt(p.x, p.y), quiet = (town && M.terrain(p.x, p.y) !== M.TUFT) || Math.hypot(p.x - M.PAD.x, p.y - M.PAD.y) < 420;
-    if (!quiet && !p.hover?.on && --f.wait <= 0) {
-      f.wait = 130 + Math.floor(nextRandom(state) * 260);
-      const n = nextRandom(state) < 0.25 ? 2 : 1;
-      for (let i = 0; i < n && ws.mobs.filter(m => dist(m, p) < 700).length < 4; i++) spawn(state, ws, p);
-    }
+    if (state.tick % 10 === 0) populate(ws, p, f);
+    if (f.wait === 1) for (let i = 0; i < 4; i++) spawn(state, ws, p); // the admin page calls some over
+    f.wait = 0;
   }
   const down = [];
   ws.mobs = ws.mobs.filter(m => {
     if (m.hit > 0) m.hit--;
     const p = walking.slice().sort((a, b) => dist(a, m) - dist(b, m))[0];
     if (m.s === 'die') return --m.t > 0;
-    if (!p || dist(p, m) > 1000) return false;
+    if (!p || dist(p, m) > 1500 || !CREEPY[m.k]) return false;
     if (m.how === 'heap') { // it swells and shrinks as it pleases: huge to strike, small to scurry
-      const want = m.s === 'wind' || (m.s === 'rest' && m.t > 45) ? 1.9 : m.s === 'rest' ? 0.55 : m.s === 'stun' ? 1 : Math.sin((state.tick + m.id * 90) / 70) > 0.5 ? 1.4 : 0.6;
+      const want = m.s === 'idle' ? 0.6 : m.s === 'wind' || (m.s === 'rest' && m.t > 45) ? 1.9 : m.s === 'rest' ? 0.55 : m.s === 'stun' ? 1 : Math.sin((state.tick + m.id * 90) / 70) > 0.5 ? 1.4 : 0.6;
       m.size += (want - m.size) * 0.07;
     }
     const d = dist(p, m) || 1, ux = (p.x - m.x) / d, uy = (p.y - m.y) / d, speed = 2.1 + m.tier * 0.25 + (m.how === 'slam' ? -0.7 : 0);
     const hurt = 6 + m.tier * 4;
-    if (m.s === 'rise') { if (--m.t <= 0) m.s = 'stalk'; }
+    if (m.s === 'idle') { // minding its own business until you come close
+      if (d < 250 && !p.hover?.on) m.s = 'stalk';
+      else if (m.how !== 'pit' && m.how !== 'neck') { const a = (state.tick + m.id * 61) / 90; if (Math.sin(a * 0.7) > 0.2) step(m, Math.cos(a) * 0.5, Math.sin(a * 1.3) * 0.4); }
+    } else if (m.s === 'stalk' && d > 520) m.s = 'idle'; // you got away
+    else if (m.s === 'rise') { if (--m.t <= 0) m.s = 'stalk'; }
     else if (m.s === 'stun') { if (--m.t <= 0) m.s = 'stalk'; }
     else if (m.s === 'rest') { if (m.how !== 'pit' && m.how !== 'heap' && m.how !== 'neck') step(m, -uy * m.side * 1.2, ux * m.side * 1.2); if (--m.t <= 0) m.s = 'stalk'; }
     else if (m.s === 'back') { // the neck winds back in to its hole
       const bx = m.hx - m.x, by = m.hy - m.y, far = Math.hypot(bx, by);
       if (far < 9 || --m.t <= 0) { m.x = m.hx; m.y = m.hy; m.s = 'rest'; m.t = 55; } else { m.x += bx / far * 8; m.y += by / far * 8; }
     } else if (m.s === 'stalk' && m.how === 'pit') { // it never walks: it drags you in, or sinks and comes up closer
-      if (d > 340) { const x = p.x + (nextRandom(state) - 0.5) * 220, y = p.y + (nextRandom(state) - 0.5) * 220; if (!solid(x, y)) { m.x = Math.round(x); m.y = Math.round(y); m.s = 'rise'; m.t = 45; } }
+      if (d > 340) m.s = 'idle';
       else if (d < 100) { m.s = 'wind'; m.t = 36; }
       else if (p.os.f.dash <= 0 && !p.hover?.on) { const x = p.x - ux * 0.9, y = p.y - uy * 0.9; if (!M.blocked(x, y, () => true, true)) { p.x = x; p.y = y; delete p.drift; } }
     }

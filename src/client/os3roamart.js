@@ -27,7 +27,7 @@ function heapBody(g, m, x, y, clock) {
   const { w, h } = heapShape(m), c = g.ctx;
   for (let i = 0; i < 18; i++) { // loose sand creeping in towards it
     const k = 1 - ((clock / 90 + i / 18) % 1), a = i * 2.4;
-    dot(g, x + Math.cos(a) * w * (0.42 + k * 0.3), y + 14 + Math.sin(a) * 18 * (0.5 + k), 4, i % 2 ? [70, 48, 33] : [48, 31, 23]);
+    dot(g, x + Math.cos(a) * w * (0.42 + k * 0.3), y + 14 + Math.sin(a) * 18 * (0.5 + k), 4, i % 2 ? [54, 38, 23] : [30, 20, 11]);
   }
   c.save();
   c.imageSmoothingEnabled = false;
@@ -173,9 +173,9 @@ export function roamArt(g, ws, cx, cy, clock, add, viewer) {
     add(`d${gx},${gy}`, x, y, () => {
       const sx = x - cx, sy = y - cy;
       shadow(g, sx, sy + 2, 30);
-      if (h < 0.2) { box(g, [66, 46, 36], sx - 18, sy - 16, 36, 18); box(g, [104, 78, 60], sx - 14, sy - 22, 24, 14); box(g, [134, 104, 80], sx - 10, sy - 20, 10, 6); }
-      else if (h < 0.4) for (let i = 0; i < 3; i++) { box(g, [96, 74, 56], sx - 26 + i * 20, sy - 30 + i * 4, 10, 32 - i * 4); box(g, [206, 186, 152], sx - 24 + i * 20, sy - 30 + i * 4, 6, 28 - i * 4); box(g, [206, 186, 152], sx - 20 + i * 20, sy - 34 + i * 4, 10, 6); }
-      else { box(g, [96, 74, 56], sx - 16, sy - 18, 32, 20); box(g, [206, 186, 152], sx - 12, sy - 22, 24, 18); box(g, [30, 16, 12], sx - 8, sy - 16, 6, 6); box(g, [30, 16, 12], sx + 4, sy - 16, 6, 6); }
+      if (h < 0.2) { box(g, [24, 16, 10], sx - 18, sy - 16, 36, 18); box(g, [50, 36, 24], sx - 14, sy - 22, 24, 14); box(g, [68, 50, 34], sx - 10, sy - 20, 10, 6); }
+      else if (h < 0.4) for (let i = 0; i < 3; i++) { box(g, [32, 22, 14], sx - 26 + i * 20, sy - 30 + i * 4, 10, 32 - i * 4); box(g, [92, 74, 54], sx - 24 + i * 20, sy - 30 + i * 4, 6, 28 - i * 4); box(g, [92, 74, 54], sx - 20 + i * 20, sy - 34 + i * 4, 10, 6); }
+      else { box(g, [32, 22, 14], sx - 16, sy - 18, 32, 20); box(g, [92, 74, 54], sx - 12, sy - 22, 24, 18); box(g, [10, 5, 3], sx - 8, sy - 16, 6, 6); box(g, [10, 5, 3], sx + 4, sy - 16, 6, 6); }
     });
   }
 }
