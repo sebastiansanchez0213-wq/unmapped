@@ -1,6 +1,6 @@
 // The red city's buildings, seen from above: mostly roof, with a strip of front wall below. Painted small, one dot to
 // four paces, and blown up when drawn.
-const D = 4, UP = 6;
+const D = 4, UP = 6, SIDE = 9;
 const INK = '#0b0305';
 const rnd = (a, b) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
 let c;
@@ -54,8 +54,8 @@ function paint(kind, w, h, hue) {
   const key = `${kind} ${w} ${h} ${hue}`;
   let image = made.get(key);
   if (image) return image;
-  made.set(key, image = canvas(w + 4, h + UP + 4));
-  const x = 2, y = UP, shop = 'BKT'.includes(kind), tall = kind === 't' ? 24 : shop ? 22 : 13, d = h - tall;
+  made.set(key, image = canvas(w + SIDE * 2, h + UP + 9));
+  const x = SIDE, y = UP, shop = 'BKT'.includes(kind), tall = kind === 't' ? 24 : shop ? 22 : 13, d = h - tall;
   wall(x + 3, y + d, w - 6, tall);
   const mid = x + Math.round(w / 2) - 3;
   if (shop) {
@@ -80,7 +80,21 @@ function paint(kind, w, h, hue) {
   if (kind === 'H') { const m = y + d / 2; for (const s of [-1, 1]) bone(x + w / 2 + s * Math.max(6, (w - d) / 2 + 4), m + 4, s * 9, Math.min(22, Math.round(m - 1)), 5); eye(x + Math.round(w / 2), Math.round(m)); }
   if (kind === 't') { R(x + w / 2 - 1, y - 5, 2, d / 2, '#cbb3a0'); eye(x + Math.round(w / 2), y + Math.round(d / 2)); }
   if (kind === 'p' && hue !== 1) { R(x + 6, y + 5, 8, 8, INK); R(x + 7, y + 6, 6, 6, '#7a3a34'); R(x + 8, y + 7, 4, 4, '#1a0406'); }
+  bed(x + 3, x + w - 3, y + h, shop ? x + w - 11 : mid + 3, w * 31 + h * 7 + hue);
   return image;
+}
+/** Bed a wall into the ground along its foot, from x0 to x1: red dust blown up against it, and loose stones piled
+ *  at the corners and here and there along it, but never across the door (at `door`). */
+function bed(x0, x1, foot, door, seed) {
+  for (let x = x0 - 1; x < x1 + 1; x++) {
+    if (Math.abs(x - door) < 5) continue;
+    const high = Math.round(1 + rnd(seed, x >> 2) * 4);
+    for (let j = 0; j < high; j++) if (rnd(x * 3 + seed, j) > j / high * 0.8) dab(x, foot - j, ROCK[(x >> 1) % 3], 0.62);
+  }
+  scree(x0 - 7, x0 + 6, foot + 2, seed + 1, 0.85);
+  scree(x1 - 6, x1 + 7, foot + 2, seed + 2, 0.85);
+  for (let x = x0 + 8, n = 0; x < x1 - 10; x += 7 + Math.floor(rnd(seed, n) * 9), n++) if (Math.abs(x - door) > 9) pebble(x, foot + 2, 2 + Math.floor(rnd(n, seed) * 4), seed + n, 0.8);
+  pebble(x0 - 4, foot - 5, 4, seed + 31, 0.7); pebble(x1 + 4, foot - 8, 5, seed + 47, 0.7);
 }
 
 /** Draw one of the red city's buildings, its middle at (x, y). Named places get a sign. */
@@ -88,9 +102,10 @@ export function redHouse(g, h, x, y, clock) {
   if (h.kind === 'gatepost') return; // the gate is drawn all in one
   const kind = h.red ?? (h.kind === 'shop' ? 'T' : h.kind === 'trial' ? 'H' : 'p');
   const image = paint(kind, Math.round(h.w / D), Math.round(h.h / D), h.hue ?? 0);
-  const left = Math.round(x - h.w / 2) - 2 * D, top_ = Math.round(y - h.h / 2) - UP * D;
-  g.ctx.fillStyle = 'rgba(0,0,0,0.4)';
-  g.ctx.fillRect(left + 28, top_ + UP * D + 28, h.w, h.h - 20);
+  const left = Math.round(x - h.w / 2) - SIDE * D, top_ = Math.round(y - h.h / 2) - UP * D;
+  shade(g.ctx, x + 20, y + h.h / 2 - 12, h.w / 2 + 34);
+  g.ctx.fillStyle = 'rgba(15,0,0,0.3)';
+  g.ctx.fillRect(Math.round(x - h.w / 2) + 28, top_ + UP * D + 28, h.w - 12, h.h - 40);
   g.ctx.imageSmoothingEnabled = false;
   g.ctx.drawImage(image, left, top_, image.width * D, image.height * D);
   if (h.kind === 'deco') return;
@@ -113,6 +128,7 @@ export function mawGate(g, x, y) {
     eye(30, GY + 19); eye(138, GY + 19);
     for (let i = 0; i < 10; i++) { const tx = 50 + i * 7.6, n = i === 0 || i === 9 ? 17 : i % 2 ? 8 : 12; for (let j = 0; j < n; j++) { const w = Math.max(1, 6 * (1 - j / n)); R(tx - w / 2 - 1, GY + 35 + j, w + 2, 1, INK); R(tx - w / 2, GY + 35 + j, w, 1, '#d8c0a8'); } }
     for (const tx of [18, 32, 126, 140]) pane(tx, GY + 51);
+    bed(11, 49, GY + 66, -99, 5); bed(119, 157, GY + 66, -99, 8);
   }
   g.ctx.imageSmoothingEnabled = false;
   g.ctx.drawImage(gate, Math.round(x - 84 * D), Math.round(y - 80 * D), 168 * D, 84 * D);
@@ -120,24 +136,64 @@ export function mawGate(g, x, y) {
 
 // ---- the rocks of the island ----
 const stones = new Map();
-/** A lump of rock with its foot at (cx, foot): lit on top and to the left, split by a crack or two. */
-function lump(cx, foot, wide, tall, seed) {
+// the same reds as the ground they stand on
+const ROCK = [[112, 24, 18], [98, 18, 15], [86, 15, 14], [122, 30, 20], [76, 13, 12], [104, 22, 16]];
+const dab = (x, y, col, k) => R(x, y, 1, 1, `rgb(${Math.min(255, col[0] * k) | 0},${Math.min(255, col[1] * k) | 0},${Math.min(255, col[2] * k) | 0})`);
+/** One mass of rock, row by row: `edge(j)` gives [left, right] of row j (0 at the top). It is broken into facets and
+ *  pitted like the ground, lit from the top left, and its bottom rows crumble away into the earth. */
+function mass(foot, tall, seed, edge) {
   for (let j = 0; j < tall; j++) {
-    const k = j / (tall - 1), half = Math.max(2, Math.round(wide * Math.min(1, 0.35 + Math.sin(k * 2.2) * 0.75) + (rnd(seed, j >> 2) - 0.5) * 4)), y = foot - tall + j;
-    R(cx - half - 1, y, half * 2 + 2, 1, INK);
-    R(cx - half, y, half * 2, 1, k < 0.25 ? '#8c1e16' : k < 0.6 ? '#661310' : '#460b0b');
-    R(cx - half, y, half * 0.5, 1, 'rgba(255,90,60,0.22)'); R(cx + half * 0.4, y, half * 0.6, 1, 'rgba(0,0,0,0.32)');
-    if (j % 7 === 3) R(cx - half + rnd(seed, j) * half, y, half * 0.7, 1, '#260405');
+    const [a, b] = edge(j), y = foot - tall + j, low = j - (tall - 5);
+    if (low <= 0) { R(a - 1, y, 1, 1, 'rgba(18,0,0,0.75)'); R(b + 1, y, 2, 1, 'rgba(18,0,0,0.85)'); if (j === 0) R(a, y - 1, b - a + 1, 1, 'rgba(18,0,0,0.75)'); }
+    for (let x = a; x <= b; x++) {
+      if (low > 0 && rnd(seed + x * 3, y) < low * 0.19) continue; // no hard bottom edge
+      let near = 99, next = 99, own = 0, ox = 0, oy = 0;
+      const p = Math.floor(x / 8), q = Math.floor(y / 7);
+      for (let u = p - 1; u <= p + 1; u++) for (let v = q - 1; v <= q + 1; v++) {
+        const sx = u * 8 + rnd(u + seed, v) * 7, sy = v * 7 + rnd(v + seed, u) * 6, far = Math.hypot(x - sx, y - sy);
+        if (far < near) { next = near; near = far; own = rnd(u * 3 + seed, v * 5); ox = x - sx; oy = y - sy; } else if (far < next) next = far;
+      }
+      const across = (x - a) / Math.max(1, b - a), down = j / tall;
+      let k = 1.95 - across * 0.85 - down * 0.95 - (ox + oy) * 0.03;
+      if (next - near < 0.9 && own > 0.35) k *= 0.55; // the seams between its faces
+      if (x <= a + 1 || j <= 1) k *= 1.3;
+      if (x >= b - 1) k *= 0.6;
+      const hole = rnd(x * 5 + seed, y * 3);
+      if (hole > 0.91) k *= 0.7; else if (hole < 0.04) k *= 1.25;
+      dab(x, y, ROCK[Math.floor(own * ROCK.length)], k);
+    }
   }
-  R(cx - 2, foot - tall - 1, 4, 1, INK);
+}
+/** A small loose stone, its foot at (x, y). */
+function pebble(x, y, w, seed, dim = 1) {
+  const h = Math.max(2, Math.round(w * 0.65));
+  R(x - w / 2 + 1, y, w + 1, 1, 'rgba(15,0,0,0.55)');
+  for (let j = 0; j < h; j++) {
+    const half = Math.max(1, Math.round(w / 2 * Math.sin((j + 0.8) / (h + 0.4) * 2.4)));
+    for (let i = -half; i < half; i++) dab(Math.round(x) + i, Math.round(y) - h + j, ROCK[Math.floor(rnd(seed, 7) * ROCK.length)], (j === 0 ? 1.4 : j === h - 1 ? 0.65 : 1 - i / w * 0.35) * dim);
+  }
+}
+/** Loose stones strewn between x0 and x1 about height y, bigger ones toward the ends. */
+function scree(x0, x1, y, seed, dim = 1) {
+  for (let x = x0, n = 0; x < x1; n++) {
+    const w = 2 + Math.floor(rnd(seed, n) * rnd(seed, n) * 7);
+    pebble(x + w / 2, y + Math.round((rnd(n, seed) - 0.35) * 4), w, seed + n, dim);
+    x += w + Math.floor(rnd(seed + n, 3) * 4) - 1;
+  }
+}
+function lump(cx, foot, wide, tall, seed) {
+  mass(foot, tall, seed, j => {
+    const k = j / Math.max(1, tall - 1), half = Math.max(2, Math.round(wide * Math.min(1.08, 0.3 + Math.sin(k * 1.9) * 0.78)));
+    const l = Math.round((rnd(seed, j >> 2) - 0.5) * 5), r = Math.round((rnd(seed + 9, j >> 2) - 0.5) * 5);
+    return [Math.round(cx) - half + l, Math.round(cx) + half + r];
+  });
 }
 function spire(cx, foot, wide, tall, lean, seed) {
-  for (let j = 0; j < tall; j++) {
-    const k = j / tall, half = Math.max(1, Math.round(wide * (1 - k) ** 0.8 + (rnd(seed, j >> 3) - 0.5) * 3)), x = cx + lean * k, y = foot - j;
-    R(x - half - 1, y, half * 2 + 2, 1, INK);
-    R(x - half, y, half * 2, 1, j % 9 < 2 ? '#380807' : j % 23 < 11 ? '#661310' : '#56100d');
-    R(x - half, y, half * 0.6, 1, 'rgba(255,90,60,0.26)'); R(x + half * 0.3, y, half * 0.7, 1, 'rgba(0,0,0,0.35)');
-  }
+  mass(foot, tall, seed, j => {
+    const k = 1 - j / tall, half = Math.max(1, Math.round(wide * (1 - k) ** 0.75 + (k < 0.1 ? 3 * (1 - k * 10) : 0)));
+    const mid = Math.round(cx + lean * k), l = Math.round((rnd(seed, j >> 3) - 0.5) * 4), r = Math.round((rnd(seed + 9, j >> 3) - 0.5) * 4);
+    return [mid - half + l, mid + half + r];
+  });
 }
 function stone(kind, look) {
   const key = `${kind} ${look}`;
@@ -149,16 +205,27 @@ function stone(kind, look) {
   if (kind === 'boulder') { lump(28, foot, 17 + look, 24 + look * 3, s); lump(43, foot + 3, 6, 9, s + 4); }
   if (kind === 'stack') { lump(27, foot, 15, 16, s); lump(25 + look, foot - 13, 11, 14, s + 3); lump(29 - look, foot - 24, 7, 11, s + 7); }
   if (kind === 'rubble') for (let i = 0; i < 5; i++) lump(10 + rnd(s, i) * 36, foot - rnd(i, s) * 12, 2 + rnd(s + i, 2) * 4, 4 + rnd(s + i, 3) * 5, s + i);
+  if (kind === 'spire') scree(10, 46, foot + 2, s + 21);
+  if (kind === 'boulder') scree(7, 50, foot + 1, s + 21);
+  if (kind === 'stack') scree(9, 46, foot + 1, s + 21);
   if (kind === 'vent') { // a split in the ground with the heat showing
     glow(12, foot - 9, 32, 6, 1.4);
     for (let i = 0; i < 34; i++) { const y = foot - 8 + Math.round(Math.sin(i / 4 + look) * 3 + (rnd(s, i) - 0.5) * 2); R(11 + i, y - 2, 1, 5, '#2a0806'); R(11 + i, y - 1, 1, i % 7 < 4 ? 3 : 2, i % 5 < 2 ? '#ffb040' : '#ff5a20'); }
   }
   return image;
 }
+/** A soft shadow on the ground in flat steps, `half` wide each side of (x, y). */
+function shade(ctx, x, y, half) {
+  ctx.fillStyle = 'rgba(12,0,0,0.26)';
+  for (const [k, rows] of [[1, 4], [0.82, 7], [0.58, 9]]) for (let j = -rows; j < rows; j++) {
+    const w = Math.round(half * k * Math.sqrt(1 - ((j + 0.5) / rows) ** 2) / D) * D;
+    ctx.fillRect(Math.round(x) - w, Math.round(y) + j * D, w * 2, D);
+  }
+}
 /** Draw one of the island's rocks, its foot at (x, y). */
 export function rockArt(g, rock, x, y) {
   const image = stone(rock.kind, rock.look);
-  if (rock.wide) { g.ctx.fillStyle = 'rgba(0,0,0,0.35)'; g.ctx.fillRect(Math.round(x - rock.wide), Math.round(y - 12), rock.wide * 2 + 24, 24); }
+  if (rock.wide) shade(g.ctx, x + 12, y - 4, rock.wide + 20);
   g.ctx.imageSmoothingEnabled = false;
   g.ctx.drawImage(image, Math.round(x - 28 * D), Math.round(y - 66 * D), 56 * D, 72 * D);
 }
