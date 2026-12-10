@@ -269,7 +269,7 @@ export function tick(state, ws, o, out) {
     if (f.dash > 0) {
       f.dash--;
       const x = p.x + f.vx * 11, y = p.y + f.vy * 11;
-      if (!M.blocked(x, y, () => true, true) && (ws.riding === p.id || p.hover?.on || M.coast(x, y) >= -20 || M.terrain(x, y) !== M.ACID) && (!ws.fight || Math.hypot(x - M.ARENA_AT[0], y - M.ARENA_AT[1]) < 500)) { p.x = x; p.y = y; delete p.drift; }
+      if (!M.blocked(x, y, () => true, true) && (ws.riding === p.id || p.hover?.on || M.lagoon(x, y) || M.coast(x, y) >= -20 || M.terrain(x, y) !== M.ACID) && (!ws.fight || Math.hypot(x - M.ARENA_AT[0], y - M.ARENA_AT[1]) < 500)) { p.x = x; p.y = y; delete p.drift; }
       flash(ws, 'trail', p.x, p.y, f.cut ? [255, 140, 120] : [255, 226, 160]);
       if (f.cut) for (const q of ws.mobs) if (dist(q, p) < 70 + (q.r ?? 0) && !f.cut.includes(q.id)) { f.cut.push(q.id); hit(state, ws, o, p, q, 34); }
     }

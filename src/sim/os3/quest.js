@@ -19,7 +19,7 @@ const KINDS = Object.keys(GOODS);
 function free(x, y) {
   for (let r = 0; r < 900; r += 30) for (let a = 0; a < 6.28; a += r ? 30 / r : 7) {
     const px = Math.round(x + Math.cos(a) * r), py = Math.round(y + Math.sin(a) * r);
-    if ([[0, 0], [24, 0], [-24, 0], [0, 24], [0, -24]].every(([dx, dy]) => !M.blocked(px + dx, py + dy, () => true, false))) return { x: px, y: py };
+    if ([[0, 0], [24, 0], [-24, 0], [0, 24], [0, -24]].every(([dx, dy]) => !M.blocked(px + dx, py + dy, () => true, M.lagoon(px + dx, py + dy)))) return { x: px, y: py };
   }
   return { x: Math.round(x), y: Math.round(y) };
 }

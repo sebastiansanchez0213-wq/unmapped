@@ -63,6 +63,18 @@ function doorAt(p) {
   return null;
 }
 /** Who stands in a room, and what they are called. */
+/** Picked a city off the map: you are set down on the first open spot by its bell. */
+function warp(ws, p, id) {
+  const town = M.TOWNS.find(t => t.id === id), bell = town && Q.places().bells[town.id];
+  if (!bell) return;
+  let x = bell.x, y = bell.y + 110;
+  for (let k = 0; M.blocked(x, y, () => true, true) && k < 80; k++) { x = bell.x + Math.cos(k * 2.4) * (90 + k * 6); y = bell.y + Math.sin(k * 2.4) * (90 + k * 6); }
+  move(p, x, y);
+  if (ws.riding === p.id) ws.ray = { x, y, k: 6 };
+  ws.mobs = [];
+  ws.shots = [];
+  say(p, `YOU ARRIVE IN ${town.name}`);
+}
 export function keeperOf(r) {
   if (r.kind === 'outpost') return { name: r.keeper, x: r.rx + M.ROOM_W / 2, y: r.ry + 170 };
   const c = CITIES[r.at.city];
@@ -138,7 +150,7 @@ export const osseon3 = {
     }
     const town = p && M.townAt(x, y);
     if (town && town.walkers.some(w => { const at = M.walkerAt(w, ws.clock), will = Math.hypot(x - at.x, y - at.y); return will < 24 && will < Math.hypot(p.x - at.x, p.y - at.y); })) return true;
-    if (p && !p.hover?.on && M.coast(x, y) < -20 && (!Q.seaOpen(ws) || (ws.riding !== p.id && M.terrain(x, y) === M.ACID))) return true; // shut till the Soulmaw dies, and then only by ray
+    if (p && !p.hover?.on && !M.lagoon(x, y) && M.coast(x, y) < -20 && (!Q.seaOpen(ws) || (ws.riding !== p.id && M.terrain(x, y) === M.ACID))) return true; // shut till the Soulmaw dies, and then only by ray
     return M.blocked(x, y, () => true, true);
   },
 
@@ -179,7 +191,7 @@ export const osseon3 = {
     ws.glint = o.glint;
     for (const p of out) {
       const os = mine(p);
-      if (p.hover?.on || M.inRooms(p.y)) continue;
+      if (p.hover?.on || M.inRooms(p.y) || M.lagoon(p.x, p.y)) continue;
       const d = M.coast(p.x, p.y), open = Q.seaOpen(ws), warn = text => { if (!(ws.clock - (os.warned ?? -400) < 400)) { os.warned = ws.clock; say(p, text); } };
       if (open && ws.riding === p.id) continue;
       if (d < -60 && (!open || M.terrain(p.x, p.y) === M.ACID)) { // out where you cannot be
@@ -215,6 +227,7 @@ export const osseon3 = {
     ensure(ws);
     let no = null;
     if (c.act === 'admin') { if (p.hover?.on) admin(state, ws, p, c); }
+    else if (c.act === 'warp') { if (os.mode === 'OVERWORLD' && !ws.fight) warp(ws, p, c.town); }
     else if (c.act === 'attack') { if (os.mode !== 'SPACE' && !M.inRooms(p.y) && !os.shop) R.attack(state, ws, o, p, c.k); }
     else if (c.act === 'dash') { if (!M.inRooms(p.y)) R.dash(o, p); }
     else if (c.act === 'pick') {

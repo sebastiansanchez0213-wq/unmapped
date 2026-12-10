@@ -82,7 +82,10 @@ export function inputOs3({ input, state, ws, player, commands, busy }) {
       } else if (tab === 'admin') {
         const i = ADMIN.findIndex((_, n) => { const [x, y] = adminSpot(n); return inside(c, { x, y, w: 206, h: 34 }); });
         if (i >= 0) { const [, act, more] = ADMIN[i]; send({ act: 'admin', do: act, ...more?.() }); if (['go', 'maw', 'swarm', 'spawn', 'ray', 'wildray'].includes(act)) tab = null; }
-      } else if (player.hover?.on && inside(c, { x: 160, y: 112, w: 640, h: 427 })) { // admin: click the map to go there
+      } else if (!player.hover?.on) { // click a city on the map to teleport to it
+        const town = M.TOWNS.find(t => Math.hypot(c.x - 160 - t.x * 640 / MW, c.y - 112 - t.y * 640 / MW) < 34);
+        if (town) { send({ act: 'warp', town: town.id }); tab = null; }
+      } else if (inside(c, { x: 160, y: 112, w: 640, h: 427 })) { // admin: click the map to go there
         send({ act: 'admin', do: 'go', x: (c.x - 160) * MW / 640, y: (c.y - 112) * MW / 640 });
         tab = null;
       }
@@ -205,7 +208,7 @@ function planetMap(g, state, ws, p) {
   const to = goal(state, ws, p);
   if (to) mark(to[0], to[1], 'GO HERE', Math.floor(seen.clock / 15) % 2 ? [255, 90, 70] : [255, 220, 90]);
   if (!M.inRooms(p.y)) mark(p.x, p.y, 'YOU', [150, 255, 190]);
-  g.label(p.hover?.on ? 'CLICK THE MAP TO GO THERE.  M TO CLOSE' : 'M TO CLOSE', W / 2, 560, 1, '#ffe4b8');
+  g.label(p.hover?.on ? 'CLICK THE MAP TO GO THERE.  M TO CLOSE' : 'CLICK A CITY TO TELEPORT THERE.  M TO CLOSE', W / 2, 560, 1, '#ffe4b8');
 }
 
 export function hudOs3(g, ws) {

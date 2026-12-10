@@ -835,6 +835,7 @@ export function standingOs3(g, ws, cx, cy, clock, viewer) {
     for (const h of M.housesIn(t, cx - 240, cy - 200, cx + W + 240, cy + H + 340)) add(`h${h.x},${h.y}`, h.x, h.y + h.h / 2, () => house(g, h, h.x - cx, h.y - cy, clock));
     for (const [lx, ly] of lampsOf(t)) add(`l${lx},${ly}`, lx, ly, () => lamp(g, LOOK[M.TOWNS.indexOf(t)], lx - cx, ly - cy, clock));
     M.postsOf(t).forEach((p, n) => moored(g, add, t, p, n, cx, cy, clock));
+    if (t.water && ws.riding !== viewer.id && M.terrain(viewer.x, viewer.y) === M.ACID && M.townAt(viewer.x, viewer.y) === t) add('myray', viewer.x, viewer.y - 1, () => rayfolk(g.ctx, viewer.x - cx, viewer.y - cy - 6, { i: 2, way: 1, clock, bare: true })); // out on the water you are on a ray of your own
     t.walkers.forEach((w, i) => {
       const at = M.walkerAt(w, ws.clock), way = Math.abs(at.dx) > Math.abs(at.dy) ? (at.dx < 0 ? 2 : 3) : at.dy < 0 ? 1 : 0;
       if (t.water) return add(`w${t.id}${i}`, at.x, at.y + 18, () => rayfolk(g.ctx, at.x - cx, at.y - cy, { i, way, clock }));

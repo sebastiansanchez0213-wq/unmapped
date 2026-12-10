@@ -273,6 +273,8 @@ export function postsOf(t) {
   }
   return list;
 }
+/** The waters of a water town, its piers' reach included: calm enough that your own ray can take you anywhere on them. */
+export const lagoon = (x, y) => CITIES.some(c => c.water && Math.abs(x - c.x) < ACROSS * SQUARE / 2 + 900 && Math.abs(y - c.y) < DOWN * SQUARE / 2 + 900);
 export function terrain(x, y) {
   if (onPier(x, y)) return WALK;
   const town = townAt(x, y);
