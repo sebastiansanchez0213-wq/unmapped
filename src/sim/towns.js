@@ -23,6 +23,13 @@ export const RECTS = {
 };
 
 export const townAt = (x, y) => M.townAt(x, y);
+/** The bay Tealmere stands in: 0.5 and up is water. Its shore wanders like any other. */
+export function bay(x, y) {
+  const u = (x - TEAL.x) / 3900, v = (y - TEAL.y) / 3100, d = Math.hypot(u, v);
+  if (d > 1.4) return 0;
+  const a = Math.atan2(v, u), edge = 1 + 0.09 * Math.sin(a * 3 + 1) + 0.055 * Math.sin(a * 7 + 2) + 0.03 * Math.sin(a * 13) + 0.012 * Math.sin(x / 130 + y / 97) + 0.008 * Math.sin(y / 53 - x / 71);
+  return Math.max(0, Math.min(1, 0.5 + (edge - d) * 6));
+}
 /** Tealmere's lanes are water: true off its sandbanks. */
 export const townWet = (t, x, y) => !!t.water && M.bank(t, x, y) <= 0;
 export function townHouse(x, y) {

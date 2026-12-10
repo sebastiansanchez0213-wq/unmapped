@@ -50,7 +50,8 @@ export const inTealmere = (x, y) => inRect(TEAL.inner, x, y);
 export const water = (x, y) => {
   const town = Towns.townAt(x, y);
   if (town) return Towns.townWet(town, x, y);
-  return inTealmere(x, y) || (!cityAt(x, y) && amount(SEA, x, y) >= 0.5);
+  const c = cityAt(x, y);
+  return Towns.bay(x, y) >= 0.5 || ((!c || !!c.old) && amount(SEA, x, y) >= 0.5);
 };
 
 const BIN = 1000, bins = new Map();
@@ -498,6 +499,23 @@ function where(from, at) {
 /** On the back of your ray: checked in at the Center and out on the acid. */
 const astride = (ws, player) => ws.checkedIn && water(player.x, player.y);
 
+/** The map's travel buttons: straight to a town, or back to the rocket. */
+export const PLACES = [['gloamhold', 'GLOAMHOLD'], ['tealmere', 'TEALMERE'], ['soulreach', 'SOULREACH'], ['rocket', 'MY ROCKET']];
+function cityTp(ws, player, to) {
+  if (ws.fight || ws.tide || player.area !== 'planet') return say(player, 'NOT NOW.');
+  const [gloam] = Towns.TOWNS;
+  let [x, y] = to === 'tealmere' ? EXCHANGE : to === 'soulreach' ? [ASHWRIGHT[0], ASHWRIGHT[1] + 70] : to === 'rocket' ? [ws.home?.x ?? PAD.x, (ws.home?.y ?? PAD.y) + 60] : [gloam.x + 100, gloam.y];
+  for (let r = 24; r < 900 && solid(ws, x, y, null); r += 24) { // never inside a wall
+    const free = [[r, 0], [-r, 0], [0, r], [0, -r]].find(([dx, dy]) => !solid(ws, x + dx, y + dy, null));
+    if (free) { x += free[0]; y += free[1]; }
+  }
+  player.x = x;
+  player.y = y;
+  player.work = null;
+  delete player.drift;
+  say(player, PLACES.find(p => p[0] === to)?.[1] ?? 'GLOAMHOLD');
+}
+
 export const osseon = {
   name: 'Osseon',
   mapW: MW,
@@ -552,6 +570,7 @@ export const osseon = {
   },
 
   command(state, ws, player, c) {
+    if (c.type === 'cityTp') { cityTp(ws, player, c.to); return true; }
     if (c.type !== 'choose' || !player.choice) return false;
     const id = player.choice.id;
     player.choice = null;

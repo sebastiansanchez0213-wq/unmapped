@@ -15,7 +15,7 @@ import { paintCave, darken } from './seacaveart.js';
 import { apart } from './apart.js';
 import { paintTowns } from './towns/townart.js';
 import { liveRay } from './towns/os3liveray.js';
-import { TOWNS } from '../sim/towns.js';
+import * as Towns from '../sim/towns.js';
 
 // ---- the ground: 4 px blocks sampled from squares the game painted ----
 
@@ -46,11 +46,17 @@ function tile(tx, ty) {
   for (let j = 0; j < N; j++) {
     for (let i = 0; i < N; i++) {
       const wx = tx * N + i, wy = ty * N + j, x = wx * 4 + 2, y = wy * 4 + 2;
-      const sea = O.amount(O.SEA, x, y);
+      const bay = Towns.bay(x, y), sea = Math.max(O.amount(O.SEA, x, y), bay);
       const kind = sea >= 0.5 ? O.SEA : O.amount(O.BLUE, x, y) > 0.5 ? O.BLUE : O.SOUL;
       const data = texture(kind), at = (mirrored(wy) * 256 + mirrored(wx)) * 4, p = (j * N + i) * 4;
       const foam = sea > 0.42 && sea < 0.5 ? 40 : 0; // the pale line where the acid meets the land
       for (let k = 0; k < 3; k++) out.data[p + k] = data[at + k] + foam;
+      // Tealmere's bay is its own clear blue, breaking up into the sea (or the foam) round its rim
+      const dice = Math.abs(Math.sin(Math.floor(wx / 2) * 12.9898 + Math.floor(wy / 2) * 78.233) * 43758.5453) % 1;
+      if (bay >= 0.5 && (bay - 0.5) * 2.4 > dice * 0.9) {
+        const wave = Math.sin(wx / 9 + Math.sin(wy / 7) * 2) * Math.sin(wy / 4) > 0.72 ? 26 : bay < 0.72 ? 20 : 0;
+        out.data[p] = 38 + wave; out.data[p + 1] = 114 + wave; out.data[p + 2] = 176 + wave;
+      }
       out.data[p + 3] = 255;
     }
   }
@@ -482,7 +488,7 @@ function picture() {
   // each city: its walls at their true line, its floor, and Tealmere's water
   for (const c of M.CITIES) {
     const wet = c.id === 4;
-    if (c.old) { rect(wet ? rgb(36, 168, 204) : rgb(104, 80, 62), c.inner); continue; }
+    if (c.old) continue; // the old towns are drawn by their own houses, no walls round them
     rect(rgb(40, 32, 36), [c.x, c.y, c.w, c.h], 2);
     rect(rgb(232, 220, 190), [c.x, c.y, c.w, c.h]);
     rect(wet ? rgb(36, 168, 204) : rgb(104, 80, 62), c.inner);
@@ -490,7 +496,7 @@ function picture() {
     for (let y = c.y; y <= c.y + c.h; y += 1600) for (const x of [c.x, c.x + c.w]) box(rgb(250, 242, 222), x * k - 3, y * k - 3, 6, 6);
   }
   // every house, on its own ground
-  for (const [x, y, kind, hw, hh] of [...O.HOUSES, ...TOWNS.flatMap(t => t.houses.map(h => [h.x, h.y, t.water ? 1 : 0, h.w, h.h]))]) {
+  for (const [x, y, kind, hw, hh] of [...O.HOUSES, ...Towns.TOWNS.flatMap(t => t.houses.map(h => [h.x, h.y, t.water ? 1 : 0, h.w, h.h]))]) {
     const left = (x - hw / 2) * k, top = (y - hh / 2) * k, bw = Math.max(2, hw * k), bh = Math.max(2, hh * k);
     const roof = ROOFS[kind % ROOFS.length];
     box(rgb(46, 36, 38), left, top, bw + 1, bh + 1);
@@ -512,7 +518,13 @@ function picture() {
 
 export const osseonMapUp = () => open;
 
-export function inputOsseon({ input, busy }) {
+// the travel buttons along the bottom of the map: [x, y, wide, high]
+const button = i => [W / 2 - 382 + i * 192, H - 44, 180, 30];
+export function inputOsseon({ input, busy, commands }) {
+  if (open) for (const c of input.clicks) O.PLACES.forEach(([to], i) => {
+    const [x, y, w, h] = button(i);
+    if (c.x >= x && c.x <= x + w && c.y >= y && c.y <= y + h) { commands.push({ type: 'cityTp', to }); open = false; }
+  });
   if (!busy && input.pressed.has('m')) open = !open;
   else if (input.pressed.has('escape')) open = false;
 }
@@ -550,4 +562,11 @@ export function hudOsseon(g, ws) {
   g.color(20, 14, 26); g.fill(sx - 3, sy - 14, long + 6, 24);
   g.color(255, 255, 255); g.fill(sx, sy, long, 2); g.fill(sx, sy - 3, 2, 8); g.fill(sx + long - 2, sy - 3, 2, 8);
   g.label('10000 PACES', sx + long / 2, sy - 11, 1, '#fff');
+  O.PLACES.forEach(([, name], i) => { // click to travel
+    const [x, y, w, h] = button(i);
+    g.color(20, 14, 26); g.fill(x - 3, y - 3, w + 6, h + 6);
+    g.color(128, 90, 54); g.fill(x, y, w, h);
+    g.color(212, 160, 88); g.fill(x, y, w, 3);
+    g.label(`GO: ${name}`, x + w / 2, y + 9, 2, '#ffe8b0');
+  });
 }

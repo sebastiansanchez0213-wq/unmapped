@@ -161,6 +161,16 @@ function tile(tx, ty) {
     const jig = M.coast(x, y) < -80 ? 0 : 1; // timber out at sea has straight edges
     kinds[j * N + i] = M.terrain(x + jig * ((soft(x / 36, y / 36) - 0.5) * 34 + (hsh(x, y) - 0.5) * 10), y + jig * (soft(y / 36 + 9, x / 36) - 0.5) * 34);
   }
+  // how much of the ground round each spot is town (1 well inside, about a half on the edge), worked out every 16 dots
+  const REACH = 380, around = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [0.7, 0.7], [-0.7, 0.7], [0.7, -0.7], [-0.7, -0.7]], marks = [];
+  for (let b = 0; b <= 4; b++) for (let a = 0; a <= 4; a++) {
+    const x = (tx * N + a * 16) * CELL, y = (ty * N + b * 16) * CELL;
+    marks.push(around.filter(([u, v]) => M.townAt(x + u * REACH, y + v * REACH)).length / around.length);
+  }
+  const cover = (i, j) => {
+    const a = Math.min(3, Math.floor(i / 16)), b = Math.min(3, Math.floor(j / 16)), u = i / 16 - a, v = j / 16 - b, at = (p, q) => marks[q * 5 + p];
+    return (at(a, b) * (1 - u) + at(a + 1, b) * u) * (1 - v) + (at(a, b + 1) * (1 - u) + at(a + 1, b + 1) * u) * v;
+  };
   for (let j = 0; j < N; j++) {
     for (let i = 0; i < N; i++) {
       const wx = tx * N + i, wy = ty * N + j, k = kinds[(j + 1) * N + i], above = kinds[j * N + i], r = hsh(wx, wy);
@@ -227,6 +237,9 @@ function tile(tx, ty) {
       if (town?.id === 'brinehollow' && k === M.WALK) c = [c[0] * 0.62, c[1] * 0.78, c[2] * 0.68]; // old green timber
       if (town?.bone) c = [c[0] * 0.6 + 112, c[1] * 0.6 + 104, c[2] * 0.6 + 84]; // the streets of Marrowgate are bleached
       if (!M.townAt(wx * CELL, wy * CELL)) continue; // past the edge of town: leave it clear
+      // near the edge it thins out in clumps, so the paving (or the water) frays into the open country
+      const deep = cover(i, j), clump = soft(wx / 7 + 11, wy / 7) * 0.7 + hsh(wx, wy) * 0.3;
+      if (deep < 0.98 && (deep - 0.5) * 2.2 < clump) continue;
       const p = (j * N + i) * 4;
       out.data[p] = c[0]; out.data[p + 1] = c[1]; out.data[p + 2] = c[2]; out.data[p + 3] = 255;
     }
