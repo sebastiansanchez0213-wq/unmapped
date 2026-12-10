@@ -94,10 +94,10 @@ export const STEPS = [
     'LISE: Are you the one from the sky? My dad says sorry. He says it a lot.',
     'ELDER MOWE: The bell can ring just to tell the time now. Your rocket is free whenever you want it.',
     'THE END OF THE SILENT BELL. Thank you, friend.',
-    'ELDER MOWE: Oh, and a letter came from SALTMERE, past the building site. It is very damp. They need help.'] },
+    'ELDER MOWE: Oh, and a letter came from TEALMERE, past the building site. It is very damp. They need help.'] },
 
   // PART 2: THE TIDE THAT STAYED OUT
-  { door: 'THE NET HOUSE', goal: 'SALTMERE: ASK AT THE NET HOUSE', lines: [
+  { door: 'THE NET HOUSE', goal: 'TEALMERE: ASK AT THE NET HOUSE', lines: [
     'PART 2: THE TIDE THAT STAYED OUT',
     'NET MOTHER ILU: (Very quietly.) Four days ago the tide went out. It has not come all the way back.',
     'NET MOTHER ILU: Soon our houses will sit in the mud. We would rather die. Ask at the Ebb Shrine.'] },
@@ -111,7 +111,7 @@ export const STEPS = [
     'THE DAM BUILDER: Fine. FINE. I will pull the plug out. It was a very good wall.'] },
   { door: 'THE LIGHTHOUSE', goal: 'WATCH THE TIDE FROM THE LIGHTHOUSE', heal: true, lines: [
     'LAMP KEEPER VEY: Here she comes... all the way in. Look at them cheering. Silently.',
-    'LAMP KEEPER VEY: Saltmere owes you. The Tidemother will see you now, if you want her seal.',
+    'LAMP KEEPER VEY: Tealmere owes you. The Tidemother will see you now, if you want her seal.',
     'THE END OF PART 2.'] },
 ];
 

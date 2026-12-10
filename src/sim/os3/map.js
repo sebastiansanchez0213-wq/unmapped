@@ -135,7 +135,7 @@ export function hoodAt(x, y) {
   const [ox, oy] = corner(t), hoods = planOf(t).HOODS, n = hoodOf(hoods, (x - ox) / SQUARE, (y - oy) / SQUARE);
   return { n, name: parkAt(x, y)?.name ?? hoods[n][0] };
 }
-/** Saltmere's piers: long walks out from its sides over open water, each ending in a platform. */
+/** Tealmere's piers: long walks out from its sides over open water, each ending in a platform. */
 export const PIERS = (() => {
   const HX = ACROSS * SQUARE / 2, HY = DOWN * SQUARE / 2;
   return CITIES.filter(c => c.water).flatMap(c => [[0, -1, -1500], [0, -1, 1100], [0, 1, -1000], [0, 1, 1400], [-1, 0, -700], [-1, 0, 900], [1, 0, -900], [1, 0, 500]].flatMap(([dx, dy, off]) => {
@@ -168,7 +168,7 @@ export const TOWNS = CITIES.map((c, ci) => {
   };
   DOORS.forEach(([kind, i, j, name, look], n) => {
     const [w, h] = SIZES[kind], [bx, by] = ashore(Math.round(ox + i * SQUARE), Math.round(oy + j * SQUARE), w, h);
-    const b = { x: bx, y: by, w, h, kind, name: ci > 1 ? name?.replace(/GLOAMHOLD|SALTMERE/, c.name) : name, look, city: ci, art: n * 3, face: 0 };
+    const b = { x: bx, y: by, w, h, kind, name: ci > 1 ? name?.replace(/GLOAMHOLD|TEALMERE/, c.name) : name, look, city: ci, art: n * 3, face: 0 };
     put(b); t.doors.push(b);
   });
   const free = (x, y, w, h) => {
@@ -291,15 +291,28 @@ export const TRAINERS = [...DUELISTS, ...ROUTES.flatMap((r, i) => r.trainers.map
 GATES.length = 0; // nothing is shut any more
 TRAINERS.length = 0; // and nobody stands in the road wanting a bout
 export const OUT = 0, SAND = 1, EDGE = 2, ACID = 3, FLOOR = 4, ROAD = 5, TUFT = 6, DARK = 7, WALK = 8, WILD = 9, SHORE = 10;
-/** The ocean round Saltmere. */
-export const OCEAN = { x: 35700, y: 50200, rx: 5300, ry: 4200 };
+/** The ocean round Tealmere. */
+export const OCEAN = { x: 60000, y: 50200, rx: 5300, ry: 4200 };
 export const BEACH = 460;
 /** How far (x, y) is from the waterline: below nothing is out at sea. */
 export function coast(x, y) {
-  return Math.min(shoreOf(OCEAN, x, y), shoreOf(OCEAN2, x, y));
+  return Math.min(shoreOf(OCEAN, x, y), islandSea(x, y));
 }
-/** The water round Brinehollow, joined to the first. */
-export const OCEAN2 = { x: 45000, y: 50200, rx: 5300, ry: 4200 };
+/** Cinderwell's island of red rock, and the sea that goes all the way round it. */
+export const ISLE = { x: 9000, y: 42000, rx: 4700, ry: 3800, wide: 1.6 };
+/** 0 at the middle of the island, 1 at its ragged edge. */
+function isleReach(x, y) {
+  const dx = (x - ISLE.x) / ISLE.rx, dy = (y - ISLE.y) / ISLE.ry, a = Math.atan2(dy, dx);
+  return Math.hypot(dx, dy) / (1 + 0.07 * Math.sin(a * 5 + 1) + 0.045 * Math.sin(a * 11) + 0.015 * Math.sin(a * 29));
+}
+export const onIsle = (x, y) => Math.abs(x - ISLE.x) < ISLE.rx * 1.2 && Math.abs(y - ISLE.y) < ISLE.ry * 1.2 && isleReach(x, y) < 1;
+/** Below nothing in the water round the island, above it on the island or the mainland. */
+function islandSea(x, y) {
+  const out = Math.hypot((x - ISLE.x) / ISLE.rx, (y - ISLE.y) / ISLE.ry);
+  if (out > ISLE.wide + 0.3) return 99999;
+  const n = isleReach(x, y);
+  return (n < 1 ? 1 - n : out < ISLE.wide ? -Math.min(n - 1, ISLE.wide - out) : out - ISLE.wide) * 4000;
+}
 function shoreOf(sea, x, y) {
   const dx = (x - sea.x) / sea.rx, dy = (y - sea.y) / sea.ry, a = Math.atan2(dy, dx);
   return (Math.hypot(dx, dy) - 1 - 0.05 * Math.sin(a * 7) - 0.035 * Math.sin(a * 13 + 2) - 0.012 * Math.sin(a * 31)) * 4400;
@@ -350,6 +363,7 @@ export function terrain(x, y) {
   }
   const shore = coast(x, y);
   if (shore < 0) return ACID;
+  if (onIsle(x, y)) return WILD; // bare rock right to the edge
   if (shore < BEACH) return SHORE;
   return amount(SEA, x, y) >= 0.5 ? ACID : WILD; // bare open country, or a pool
 }

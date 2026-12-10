@@ -1,4 +1,4 @@
-// SALTMERE, the water town of the Tidefolk: boardwalks in a great wheel, houses on stilts, and the sea in between.
+// TEALMERE, the water town of the Tidefolk: boardwalks in a great wheel, houses on stilts, and the sea in between.
 // Drawn on the same sheet as Gloamhold: squares of 200 paces, 34 across and 26 down.
 
 const path = (n, f) => Array.from({ length: n + 1 }, (_, i) => f(i / n).map(v => Math.round(v * 100) / 100));

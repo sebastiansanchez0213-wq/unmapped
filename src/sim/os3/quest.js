@@ -28,15 +28,13 @@ let built = null;
 /** Where everybody and everything is (worked out the first time it is asked for). */
 export function places() {
   if (built) return built;
-  const [glo, salt, brine, cinder, marrow] = M.TOWNS, hut = M.OUTPOSTS.find(h => h.name === 'THE DRY HUT');
+  const [glo, salt, cinder] = M.TOWNS, hut = M.OUTPOSTS.find(h => h.name === 'THE DRY HUT');
   const who = (id, name, tone, x, y) => ({ id, name, tone, ...free(x, y) });
   const people = [
     who('ashwright', 'THE ASHWRIGHT', 4, glo.x + 190, glo.y + 130),
     who('ferry', 'FERRY KEEPER ODA', 9, hut.x + 150, hut.y + 40),
     who('sula', 'TIDEMOTHER SULA', 7, salt.x + 160, salt.y + 110),
-    who('murk', 'CAPTAIN MURK', 2, brine.x + 160, brine.y + 110),
     who('kettle', 'OLD KETTLE', 11, cinder.x + 190, cinder.y + 130),
-    who('regent', 'THE BONE REGENT', 3, marrow.x + 190, marrow.y + 130),
   ];
   const nodes = [];
   for (let i = 0; i < 24; i++) {
@@ -101,7 +99,7 @@ export function zoneOf(q) {
   if (z) return z;
   const town = M.TOWNS[q.act];
   if (q.where === 'bell') z = places().bells[town.id];
-  else if (q.where.startsWith('pier')) { const r = M.PIERS[(q.act === 2 ? 16 : 0) + Number(q.where.slice(4)) * 2 + 1]; z = { x: Math.round((r.x0 + r.x1) / 2), y: Math.round((r.y0 + r.y1) / 2) }; }
+  else if (q.where.startsWith('pier')) { const r = M.PIERS[Number(q.where.slice(4)) * 2 + 1]; z = { x: Math.round((r.x0 + r.x1) / 2), y: Math.round((r.y0 + r.y1) / 2) }; }
   else { const [dx, dy] = q.id === 'gullet' ? [4100, 900] : [[-4300, -600], [1200, 3600], [4400, 700], [-900, -3500]][Number(q.where.slice(3))]; z = free(town.x + dx, town.y + dy); }
   zones.set(q.id, z);
   return z;
@@ -177,7 +175,7 @@ function finish(ws, o, p, q) {
 }
 const CHAT = {
   ferry: ws => (seaOpen(ws) ? 'ODA: Flat calm. Rays lie about this beach, brown as the dirt. E to tame one, E again to ride.' : 'ODA: Look at that sea boil. It will not calm while the SOULMAW lives.'),
-  sula: () => 'SULA: Hush. In Saltmere we speak no louder than the water.',
+  sula: () => 'SULA: Hush. In Tealmere we speak no louder than the water.',
   murk: () => 'MURK: Mind the planks. Some of them are only pretending.',
   kettle: () => 'KETTLE: Sit a while. Nothing in Cinderwell has been in a hurry since before you were born.',
   regent: () => 'REGENT: Every wall here was somebody. Be polite to them.',
@@ -293,6 +291,6 @@ export function steps(ws, o, p) {
   if (!s) return [['THE GIANT SLEEPS. OSSEON IS COMPLETE', true, null]];
   const me = p ?? { x: M.TOWNS[0].x, y: M.TOWNS[0].y };
   const here = STORY.filter(q => q.act === s.act), i = here.indexOf(s);
-  return [[ACTS[s.act].split(',')[0], false, null], [`BADGES ${badges(ws)}/5    QUEST ${i + 1}/${here.length}`, false, null],
+  return [[ACTS[s.act].split(',')[0], false, null], [`BADGES ${badges(ws)}/3    QUEST ${i + 1}/${here.length}`, false, null],
     ...here.slice(Math.max(0, i - 1), i + 3).map(q => [q.text(ws), q.done(ws, o), q === s ? q.at(ws, me) : null])];
 }

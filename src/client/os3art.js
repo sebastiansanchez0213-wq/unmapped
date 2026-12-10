@@ -44,8 +44,8 @@ const GROUND = {
 const BROWN = { ground: [52, 36, 30], road: [104, 78, 58], walls: [[86, 60, 48], [74, 52, 46], [96, 68, 50]], roofs: [[58, 28, 24], [46, 26, 28], [70, 40, 24]], special: { trial: [112, 62, 22], shop: [88, 40, 22], rest: [70, 30, 34] }, trim: [38, 22, 18], rim: [168, 118, 76], glow: [255, 184, 82] };
 const TEAL = { ground: [8, 44, 56], road: [48, 98, 100], walls: [[30, 72, 80], [24, 62, 74], [36, 82, 84]], roofs: [[12, 44, 56], [10, 52, 60], [18, 38, 52]], special: { trial: [18, 96, 92], shop: [14, 72, 86], rest: [24, 58, 88] }, trim: [8, 30, 40], rim: [92, 184, 170], glow: [130, 255, 224] };
 const CRIMSON = { ...BROWN, glow: [255, 58, 32], rim: [134, 36, 40] };
-const LOOK = [BROWN, TEAL, BROWN, CRIMSON, BROWN];
-/** Saltmere's houses are the same shapes, weathered the colour of the sea. */
+const LOOK = [BROWN, TEAL, CRIMSON];
+/** Tealmere's houses are the same shapes, weathered the colour of the sea. */
 function seaworn(image, look = 'hue-rotate(178deg) saturate(1.05) brightness(1.55)') {
   const out = Object.assign(document.createElement('canvas'), { width: image.width, height: image.height }), c = out.getContext('2d');
   c.filter = look;
@@ -204,6 +204,12 @@ function tile(tx, ty) {
           c = c.map(v => v * (r > 0.95 ? 1.05 : r < 0.05 ? 0.95 : 1));
         }
       }
+      if (!town && k !== M.ACID && M.onIsle(wx * CELL, wy * CELL)) { // the island is red rock: broad slabs, ledges and cracks
+        const slab = soft(wx / 43, wy / 31), grain = soft(wx / 11 + 5, wy / 9);
+        const crack = Math.abs(soft(wx / 21 + 9, wy / 17) - 0.5) < 0.018 || Math.abs(soft(wx / 9, wy / 13 + 4) - 0.5) < 0.011;
+        const ledge = Math.floor(slab * 7) !== Math.floor(soft(wx / 43, (wy - 2) / 31) * 7);
+        c = [66 + slab * 54, 22 + slab * 16, 18 + slab * 10].map(v => v * (crack ? 0.45 : ledge ? 1.4 : 0.9 + grain * 0.2) * (r > 0.94 ? 1.16 : r < 0.06 ? 0.82 : 1));
+      }
       if (town?.red) { // dark red flagstones, the roads worn paler, with joints between the stones
         const road = M.streetDist(town, wx * CELL, wy * CELL) < 0, row = Math.floor(wy / 7), along = wx + (row % 2) * 6;
         const joint = wy % 7 === 0 || along % 12 === 0, tone = 0.88 + hsh(row, Math.floor(along / 12)) * 0.24;
@@ -298,7 +304,7 @@ function room(g, ws, r, cx, cy, clock) {
   box(g, brass, kx - 76, ky + 2, 152, 8); box(g, [255, 232, 180], kx - 76, ky + 2, 152, 2);
 }
 
-/** Saltmere's Lacunari are blue, like the water they live on. */
+/** Tealmere's Lacunari are blue, like the water they live on. */
 export function blue(ctx, on, draw) {
   if (!on) return draw();
   ctx.save();

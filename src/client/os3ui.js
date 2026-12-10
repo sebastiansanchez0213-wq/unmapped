@@ -18,7 +18,7 @@ function globe() {
   const c = land.getContext('2d');
   for (let j = 0; j < 107; j++) for (let i = 0; i < 160; i++) {
     const x = (i + 0.5) / 160 * MW, y = (j + 0.5) / 107 * MH, n = (i * 7 + j * 13) % 11 === 0;
-    c.fillStyle = amount(SEA, x, y) >= 0.5 || M.coast(x, y) < 0 ? (n ? '#1b7a84' : '#156a76') : amount(BLUE, x, y) > 0.5 ? (n ? '#8a6c52' : '#7c604a') : n ? '#654636' : '#573c30';
+    c.fillStyle = M.onIsle(x, y) ? (n ? '#a8382c' : '#8e2a22') : amount(SEA, x, y) >= 0.5 || M.coast(x, y) < 0 ? (n ? '#1b7a84' : '#156a76') : amount(BLUE, x, y) > 0.5 ? (n ? '#8a6c52' : '#7c604a') : n ? '#654636' : '#573c30';
     c.fillRect(i, j, 1, 1);
   }
   return land;
@@ -41,10 +41,10 @@ const ADMIN = [
   ['GIVE ME A RAY', 'ray'], ['SPAWN WILD RAY', 'wildray'], ['TAKE MY RAY AWAY', 'noray'],
   ['ADD SAND CRAWLER', 'spawn', () => ({ what: 'heap' })], ['ADD SAND GULLET', 'spawn', () => ({ what: 'gullet' })], ['SEND SEVERAL', 'swarm'], ['REMOVE THEM ALL', 'clear'],
   ['FIGHT THE SOULMAW', 'maw'], ['KILL THE SOULMAW', 'killmaw'], ['GIVE ALL FINDS', 'finds'],
-  ['GO: MY ROCKET', 'go', goTo(M.PAD.x, M.PAD.y + 90)], ['GO: GLOAMHOLD', 'go', () => there(M.TOWNS[0].x, M.TOWNS[0].y + 60)()], ['GO: SALTMERE', 'go', () => there(M.TOWNS[1].x, M.TOWNS[1].y + 60)()],
+  ['GO: MY ROCKET', 'go', goTo(M.PAD.x, M.PAD.y + 90)], ['GO: GLOAMHOLD', 'go', () => there(M.TOWNS[0].x, M.TOWNS[0].y + 60)()], ['GO: TEALMERE', 'go', () => there(M.TOWNS[1].x, M.TOWNS[1].y + 60)()],
   ['GO: THE BEACH', 'go', person('ferry')], ['GO: A SIFT MOUND', 'go', () => { const c = Q.places().nodes[0]; return { x: c.x, y: c.y + 50 }; }], ['GO: BONE RING', 'go', goTo(M.ARENA_AT[0], M.ARENA_AT[1] + 200)],
-  ['GO: ASHWRIGHT', 'go', person('ashwright')], ['GO: BRINEHOLLOW', 'go', () => there(M.TOWNS[2].x, M.TOWNS[2].y + 60)()], ['GO: CINDERWELL', 'go', () => there(M.TOWNS[3].x, M.TOWNS[3].y + 60)()],
-  ['GO: MARROWGATE', 'go', () => there(M.TOWNS[4].x, M.TOWNS[4].y + 60)()],
+  ['GO: ASHWRIGHT', 'go', person('ashwright')], ['GO: CINDERWELL', 'go', () => there(M.TOWNS[2].x, M.TOWNS[2].y + 60)()],
+  
 ];
 const adminSpot = n => [163 + (n % 3) * 214, 118 + Math.floor(n / 3) * 38];
 const cardAt = i => (i < 2 ? { x: 190 + i * 300, y: 92, w: 280, h: 118 } : { x: 330, y: 220, w: 300, h: 34 });
@@ -263,7 +263,7 @@ export function hudOs3(g, ws) {
     if (ended > 150) {
       box(g, [6, 5, 14, Math.min(235, (ended - 150) * 4)], 0, 0, W, H);
       g.label('THE SOULMAW IS DEAD', W / 2, 240, 4, '#ffe4b8');
-      g.label('THE SEA IS CALM. SALTMERE IS OPEN', W / 2, 320, 3, '#ffe8a0');
+      g.label('THE SEA IS CALM. TEALMERE IS OPEN', W / 2, 320, 3, '#ffe8a0');
       g.label('PRESS ENTER', W / 2, 400, 2, '#fff');
     }
   }

@@ -1,4 +1,4 @@
-// THE RISEN: Saltmere's people, who grew into their rays so long ago that the two are one animal now.
+// THE RISEN: Tealmere's people, who grew into their rays so long ago that the two are one animal now.
 // Seen from above, the way you see everybody: the ray spread flat on the water, and the hooded one growing out of its back.
 
 import { FRONT, BACK, SIDE } from './os3sprites.js';

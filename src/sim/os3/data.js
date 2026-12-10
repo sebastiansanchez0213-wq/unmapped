@@ -105,10 +105,10 @@ export const CITIES = [
     greet: 'WARDEN OHM: Catch yourself a friend out on Route 1 first. The road to the ring of bones is shut to the unproven.',
     trial: { name: 'THE BELL TRIAL', keeper: 'WARDEN OHM', seal: 'BELL SEAL', team: [['wick', 3], ['drift', 4]], pay: 40 },
     folk: ['South of town the tufts are full of aliens. Wear one down, then throw a Jelly Orb. A healthy one just spits it out.', 'The Bell Trial is on the far side of the city. Follow the ring streets.', 'We Lacunari measure wealth in GLINT. Trainers carry it.', 'Past the gatehouse, down Route 1, the Soulmaw sleeps.', 'Aliens grow. Fight with one enough and it changes shape.', 'Press C to see everyone who walks with you.'] },
-  { id: 'saltmere', name: 'SALTMERE', x: 35700, y: 50200, r: 900, edge: 2650, water: true, music: 'osseon_soulsand', tint: [60, 130, 140], seed: 11,
+  { id: 'saltmere', name: 'TEALMERE', x: 60000, y: 50200, r: 900, edge: 2650, water: true, music: 'osseon_soulsand', tint: [60, 130, 140], seed: 11,
     greet: 'TIDEMOTHER SULA: (She says it so softly you lean in.) Dry-walker. The tide does not wait, and neither do my fighters.',
     trial: { name: 'THE TIDE TRIAL', keeper: 'TIDEMOTHER SULA', seal: 'TIDE SEAL', team: [['parasol', 8], ['shellbit', 8], ['scree', 9]], pay: 90 },
-    folk: ['Hush. In Saltmere we speak no louder than the water.', 'We count our years in tides. I am about nine thousand.', 'When a fight starts out here the tide joins in. Dodge through the wave.', 'It is rude to be dry. Splash a little. People will like you.', 'Nobody owns a house here. You sleep in whichever one has floated closest.', 'The eels keep our records. Do not ask to read them.'] },
+    folk: ['Hush. In Tealmere we speak no louder than the water.', 'We count our years in tides. I am about nine thousand.', 'When a fight starts out here the tide joins in. Dodge through the wave.', 'It is rude to be dry. Splash a little. People will like you.', 'Nobody owns a house here. You sleep in whichever one has floated closest.', 'The eels keep our records. Do not ask to read them.'] },
 ];
 
 import { MAIN } from './wildroad.js';
@@ -120,10 +120,10 @@ export const ROUTES = [
     wild: [[0.04, [['drift', 2]]], [0.1, [['wick', 3], ['drift', 3], ['wispbone', 3]]], [0.28, [['parasol', 4], ['wick', 4], ['drift', 4]]], [0.46, [['parasol', 4], ['wispbone', 4]]], [0.66, [['duskhorn', 5], ['parasol', 5]]], [0.86, [['duskhorn', 6], ['wispbone', 6]]]],
     trainers: [[0.22, 'DUNE PICKER IPP', [['wick', 3]], 'My little one has been so bored.'], [0.34, 'LOST SURVEYOR PIM', [['drift', 4], ['wick', 4]], 'I took the left fork. Do not take the left fork.'], [0.44, 'LAST WATCHER OHN', [['drift', 5], ['duskhorn', 5]], 'Turn back. No? Then be strong enough.'], [0.63, 'MARROW MINER GUS', [['wispbone', 5], ['parasol', 5]], 'Found this one in a rib. You want to meet it?'], [0.78, 'HOD CARRIER LUM', [['duskhorn', 6]], 'Heavy load, short temper.'], [0.92, 'SITE GUARD VOLL', [['parasol', 6], ['duskhorn', 7]], 'No hard hat, no entry. Unless you are very strong.']],
     gates: [[0.16, 'seal:0']], outpost: { t: 0.55, name: 'THE KNUCKLE GATEHOUSE', keeper: 'TOLL SPEAKER NIM', line: 'Rest your aliens. The building site is a long way yet, and half these paths go nowhere.', heals: true, shop: true } },
-  { id: 'r2', name: 'ROUTE 2: THE SALT CAUSEWAY', from: 'site', to: 'saltmere', pts: [[34200, 44900], [37100, 45900], [35700, 47100]], music: 'osseon_plains',
+  { id: 'r2', name: 'ROUTE 2: THE SALT CAUSEWAY', from: 'site', to: 'saltmere', pts: [[37000, 45000], [43500, 46200], [50500, 43600], [57200, 44000], [60000, 45600]], music: 'osseon_plains',
     wild: [[0.2, [['shellbit', 6], ['leechee', 6]]], [0.75, [['scree', 7], ['leechee', 7], ['hollowex', 7]]]],
     trainers: [[0.35, 'SALT RAKER BRIN', [['shellbit', 7]], 'Wet feet, short temper.'], [0.62, 'EEL WALKER IMO', [['wispbone', 7], ['parasol', 7]], 'My eel is shy. These are not.']],
-    gates: [], outpost: { t: 0.5, name: 'THE DRY HUT', keeper: 'FERRY KEEPER ODA', line: 'Last dry floor you will stand on. Saltmere is just down the causeway.', heals: true, shop: true } },
+    gates: [], outpost: { t: 0.5, name: 'THE DRY HUT', keeper: 'FERRY KEEPER ODA', line: 'Last dry floor you will stand on. Tealmere is just down the causeway.', heals: true, shop: true } },
 ];
 
 export const ROUTE_W = 240;
@@ -137,14 +137,10 @@ export const matchup = (a, b) => (!a || !b ? 1 : BEATS[a] === b ? 1.5 : BEATS[b]
 // The cities are big, so the places stand far apart: everything is spread out from the ring of bones (33500, 35000).
 const spread = (x, y) => [Math.round(33500 + (x - 33500) * 1.7), Math.round(35000 + (y - 35000) * 1.7)];
 for (const c of CITIES) { [c.x, c.y] = spread(c.x, c.y); c.r = 4200; }
-Object.assign(CITIES[1], { x: 35700, y: 50200, r: 900 }); // Saltmere: out on the water, south of the building site
+Object.assign(CITIES[1], { x: 60000, y: 50200, r: 900 }); // Tealmere: out on the water, far to the south east
 Object.assign(CITIES[0], { x: 36220, y: 24810, r: 2300 }); // Gloamhold: a middle-sized town, its south end on the road
-// three more, laid out like the first two: a second town on the acid sea, a second in the soul sand, and one of bone
+// the third: the red city, far to the west on an island of its own
 CITIES.push(
-  { ...CITIES[1], id: 'brinehollow', plan: 'saltmere', name: 'BRINEHOLLOW', x: 45000, y: 50200, tint: [70, 150, 120], seed: 23,
-    folk: ['Dark out on the piers lately. Dark and splashy.', 'We came over from Saltmere. Too quiet there.', 'My grandmother rang that bell every morning for ninety years.'] },
-  { ...CITIES[0], id: 'cinderwell', plan: 'cinderwell', red: true, name: 'CINDERWELL', x: 22500, y: 33500, tint: [140, 80, 60], seed: 31,
+  { ...CITIES[0], id: 'cinderwell', plan: 'cinderwell', red: true, name: 'CINDERWELL', x: 9000, y: 42000, tint: [140, 80, 60], seed: 31,
     folk: ['The ground ate our bell. The GROUND.', 'Watch east of town. The sand there breathes.', 'We keep the fires low so nothing notices.'] },
-  { ...CITIES[0], id: 'marrowgate', plan: 'gloamhold', bone: true, name: 'MARROWGATE', x: 49000, y: 31500, tint: [170, 160, 130], seed: 47,
-    folk: ['These walls were somebody. We say good morning to them.', 'Three keys, three graves. Nobody has dared.', 'You can hear the giant breathing, if you lie down.'] },
 );
