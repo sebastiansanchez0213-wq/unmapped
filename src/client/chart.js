@@ -174,6 +174,7 @@ export class StarChartScreen {
   drawLevels(ctx, progress, focus) {
     let y = 42;
     for (let l = 0; l <= FINAL; l++) {
+      if (l === 0 && !progress.school) continue; // training is only in the tutorial
       const mine = PLANETS.filter(n => level(n) === l);
       const open = mine.filter(n => unlocked(progress, n) || isDone(progress, n));
       const head = (l === 0 ? 'TRAINING' : l === FINAL ? 'FINAL LEVEL' : `LEVEL ${l}`) + (open.length ? '' : '  (LOCKED)');

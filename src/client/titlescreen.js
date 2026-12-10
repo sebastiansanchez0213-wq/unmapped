@@ -1,4 +1,4 @@
-﻿// MyWorld.java, the title screen: the name hangs over a field of stars that shifts with your mouse while every
+// MyWorld.java, the title screen: the name hangs over a field of stars that shifts with your mouse while every
 // planet circles it. Point at a planet to hear what it is, click it to burst it, point at a letter to make it hop,
 // click empty sky for a shooting star. Here it also holds the update board.
 
@@ -84,7 +84,8 @@ export class TitleScreen {
 
   pointed() {
     let found = -1;
-    PLANETS.forEach((_, i) => {
+    PLANETS.forEach((name, i) => {
+      if (name === 'Primer') return;
       const [ox, oy, s] = this.orbit(i);
       if (Math.hypot(this.x - ox, this.y - oy) < s / 2 + 4) found = i;
     });
@@ -194,6 +195,7 @@ export class TitleScreen {
     let pointed = -1;
     for (let pass = 0; pass < 2; pass++) { // the far half behind the name, the near half in front
       PLANETS.forEach((name, i) => {
+        if (name === 'Primer') return; // only in the tutorial
         const [ox, oy, size] = this.orbit(i);
         if ((oy >= Math.trunc(H * 44 / 100)) !== (pass === 1)) return;
         const over = !this.board && Math.hypot(this.x - ox, this.y - oy) < size / 2 + 4;

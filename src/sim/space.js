@@ -122,6 +122,7 @@ export function createSpaceState({ unlockAll = false, seed = 1, outfit = 0 } = {
 export function createSchoolState(outfit, seed) {
   const state = createSpaceState({ seed, outfit });
   state.school = { step: 0, done: 0 };
+  state.progress.school = true; // Primer is out there (starchart.js)
   state.asteroid.at = Infinity;
   return state;
 }

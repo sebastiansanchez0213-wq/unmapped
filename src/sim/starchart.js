@@ -43,14 +43,18 @@ export function maxLevel(progress) {
 }
 
 export function unlocked(progress, name) {
+  if (!here(progress, name)) return false;
   const l = level(name);
   return l >= 0 && l <= maxLevel(progress);
 }
 
+/** Primer is flight school's own planet: it is only out there on the tutorial's ship. */
+const here = (progress, name) => name !== 'Primer' || !!progress.school;
+
 /** The planets that are out there now. */
 export function planetsOut(progress) {
   const top = maxLevel(progress);
-  return PLANETS.filter(n => level(n) <= top || isDone(progress, n));
+  return PLANETS.filter(n => here(progress, n) && (level(n) <= top || isDone(progress, n)));
 }
 
 const positions = new Map();

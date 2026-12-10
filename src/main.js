@@ -293,7 +293,8 @@ async function start() {
       }
       if (session === solo) setBot(solo.state, prefs.botMode > 0);
       else if (session.state) delete session.state.justTamed; // (lobbies have each other)
-      if (prefs.skipTutorial && (session === solo || lobby?.isHost) && session.state) skipTutorial(session.state);
+      // Primer is only in the TUTORIAL: an ordinary flight starts with its tools in hand (skipTutorial leaves the school alone)
+      if ((session === solo || lobby?.isHost) && session.state) skipTutorial(session.state);
       if (!lobby && session.state) session.state.players[session.me].name = myName;
       if (session === solo && solo.state && prefs.botMode > 0) {
         // the setting and the chat both change it: whichever changed last wins

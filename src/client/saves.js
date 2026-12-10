@@ -72,7 +72,7 @@ function ready(state) {
     player.keys = { x: 0, y: 0, e: false, shift: false };
     delete player.holding;
   }
-  if (state.landed && state.landed !== 'Primer' && !WORLDS[state.landed]) { // saved on a planet that was taken out: lifted off
+  if (state.landed && !WORLDS[state.landed] && (state.landed !== 'Primer' || !state.school)) { // (Primer is only in the tutorial now) // saved on a planet that was taken out: lifted off
     state.landed = null; state.airlock = null; state.hatch = false;
     for (const player of Object.values(state.players)) if (player.area === 'planet' || player.area === 'ashore') player.area = 'deck';
   }
