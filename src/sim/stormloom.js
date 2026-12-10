@@ -92,12 +92,30 @@ export const stormloom = {
     if (x < 40 || y < 40 || x > MW - 40 || y > MH - 40) return true;
     return player?.sky ? false : !walkable(x, y);
   },
-  free: (ws, player) => !!player.sky, // on the wing you go any way you like
-  speed: (ws, player) => (player.sky ? 2.7 : 1),
+  free: (ws, player) => !!player.sky,
+  heavy: (ws, player) => (player.sky ? 0.02 : 0), // it carries on gliding when you let go
+
+  // a bird is not a pair of legs: you only ask it which way. It banks round in a wide curve, takes a while to get
+  // going and longer to stop, surges with each wing beat and gets pushed about by the wind.
+  slide(ws, player, x, y) {
+    if (!player.sky) return null;
+    const w = player.wing ??= { a: player.face === 'left' ? Math.PI : 0, v: 0, t: 0 }, k = player.keys;
+    w.t++;
+    if (k && (k.x || k.y)) {
+      const off = Math.atan2(k.y, k.x) - w.a, turn = Math.atan2(Math.sin(off), Math.cos(off));
+      w.a += Math.max(-0.03, Math.min(0.03, turn));
+      w.v += ((Math.abs(turn) > 1.6 ? 5 : 10) - w.v) * 0.02; // it loses speed hauling right round
+    } else w.v *= 0.985;
+    player.face = Math.cos(w.a) < 0 ? 'left' : 'right';
+    const beat = 1 + Math.sin(w.t * 0.18) * 0.22;
+    return [player.x + Math.cos(w.a) * w.v * beat + Math.sin(w.t * 0.021) * 1.1,
+      player.y + Math.sin(w.a) * w.v * beat + Math.cos(w.t * 0.016) * 0.9];
+  },
 
   arrive(state, ws, player) {
     delete player.sky;
     delete player.lift;
+    delete player.wing;
     tell(player, 'STORMLOOM: there is no ground here. Islands hang in the clouds, and everything that lives on them learned to fly.',
       'Bridges join the islands of a chain. To cross to another chain you will need wings that are not yours.',
       'A big blue Cloudwing roosts on the far eastern island. It is very fond of skyberries. Pick three and take them to it.');
@@ -105,7 +123,7 @@ export const stormloom = {
   walked() {},
 
   tick(state, ws, out) {
-    for (const p of Object.values(state.players)) if (p.sky && p.area !== 'planet') { delete p.sky; delete p.lift; }
+    for (const p of Object.values(state.players)) if (p.sky && p.area !== 'planet') { delete p.sky; delete p.lift; delete p.wing; }
     for (const p of out) {
       if (p.sky) p.lift = 34 + Math.round(Math.sin(state.tick * 0.09) * 5);
       const i = isleAt(p.x, p.y);
@@ -113,12 +131,15 @@ export const stormloom = {
       const c = ISLES[i][4];
       if (!ws.reached[c]) { ws.reached[c] = true; say(p, `YOU REACHED ${CHAINS[c]}`); }
     }
-    // your Cloudwing keeps close to whoever is on foot
+    // your Cloudwing comes after whoever is on foot, in big flapping hops
     const lead = out.find(p => !p.sky);
     if (!ws.tamed || !lead) return;
     const b = ws.bird, tx = lead.x - 90, ty = lead.y - 6, d = Math.hypot(tx - b.x, ty - b.y);
-    if (d < 16) return;
-    const step = Math.min(d, Math.max(4, d * 0.04));
+    const phase = state.tick % 55;
+    if (phase === 0) b.going = d > 90; // it looks up, and only bothers if you have got away from it
+    b.up = b.going && phase < 30 ? Math.round(Math.sin(phase / 30 * Math.PI) * 30) : 0;
+    if (!b.going || phase >= 30 || d < 16) return;
+    const step = Math.min(d, Math.max(6, d * 0.07));
     b.flip = tx < b.x;
     b.x += (tx - b.x) / d * step;
     b.y += (ty - b.y) / d * step;
@@ -140,7 +161,7 @@ export const stormloom = {
       if (picked(ws) < 3) return say(player, `IT SNIFFS YOUR HANDS. BRING ${3 - picked(ws)} MORE SKYBERRIES.`);
       ws.tamed = true;
       say(player, 'THE CLOUDWING IS YOUR FRIEND');
-      tell(player, 'It eats all three, hums, and tucks its head under your arm.', 'Stand by it and press E to climb on. Fly anywhere. Press E over an island to get down.');
+      tell(player, 'It eats all three, hums, and tucks its head under your arm.', 'Stand by it and press E to climb on. It has its own ideas about turning, so steer early. Press E over an island to get down.');
     } else if (t.kind === 'mount') {
       player.sky = true;
       player.lift = 34;
@@ -150,6 +171,8 @@ export const stormloom = {
     } else {
       delete player.sky;
       delete player.lift;
+      delete player.wing;
+      delete player.drift;
       ws.bird.x = player.x - 90;
       ws.bird.y = player.y;
     }

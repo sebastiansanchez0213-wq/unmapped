@@ -247,7 +247,7 @@ export function standingStorm(g, ws, cx, cy, clock, viewer) {
       cloudwing(ctx, ROOST.x - cx, ROOST.y - cy - 4, clock, true, false);
       g.label('CLOUDWING', ROOST.x - cx, ROOST.y - cy + 40, 1, '#d0e8ff');
     } });
-  } else if (!viewer?.sky && seen(ws.bird.x, ws.bird.y)) out.push({ id: 'mybird', y: ws.bird.y, draw: () => cloudwing(ctx, ws.bird.x - cx, ws.bird.y - cy, clock, ws.bird.flip, false) });
+  } else if (!viewer?.sky && seen(ws.bird.x, ws.bird.y)) out.push({ id: 'mybird', y: ws.bird.y, draw: () => cloudwing(ctx, ws.bird.x - cx, ws.bird.y - cy - (ws.bird.up ?? 0), clock, ws.bird.flip, !!ws.bird.up) });
   return out;
 }
 
