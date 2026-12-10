@@ -48,13 +48,6 @@ export function inputOs3({ input, state, ws, player, commands, busy }) {
   const hit = k => input.pressed.has(k), send = o => commands.push({ type: 'os', ...o });
   if (ws.ended && ended === null) ended = 0;
   if (ended > 0 && hit('enter')) ended = -1;
-  if (os.mode === 'BOSS') {
-    if (hit('j') || input.clicks.length) send({ act: 'attack', k: 'click' });
-    if (hit('q') || hit('l')) send({ act: 'attack', k: 'q' });
-    if (hit('k')) send({ act: 'regrow' });
-    if (hit('h')) send({ act: 'salve' });
-    return;
-  }
   if (os.shop) {
     Object.keys(ITEMS).filter(k => k !== 'orb').forEach((item, i) => hit(String(i + 1)) && send({ act: 'buy', item }));
     if (hit('x') || hit('escape')) send({ act: 'close' });
@@ -169,10 +162,15 @@ export function hudOs3(g, ws) {
   const { state, player: p } = last, os = p?.os, clock = seen.clock;
   if (!os || !ws.os3) return;
   if (ws.fight) {
-    g.label(`THE SOULMAW   SHARDS ${ws.fight.hits}/3`, W / 2, 18, 2, '#ff9a9a');
-    bar(g, W / 2 - 150, 40, 300, ws.fight.state === 'stuck' ? 1 : ws.fight.cycle / 3600, [190, 150, 255]);
-    panel(g, W / 2 - 190, H - 30, 380, 18);
-    g.label(`CLICK KNIFE  Q ACID (${roster(state).acid})  K REGROW (SAND ${ws.maw?.sand ?? 0})  E CORE`, W / 2, H - 25, 1, '#fff');
+    const boss = ws.mobs?.find(m => m.boss);
+    if (boss) {
+      panel(g, W / 2 - 222, 14, 444, 40);
+      g.label('THE SOULMAW', W / 2, 20, 2, '#ffb0a0');
+      bar(g, W / 2 - 210, 40, 420, boss.hp / boss.max, ws.fight.state === 'stuck' ? [255, 214, 80] : [220, 60, 50]);
+    }
+    moves(g, state, p, clock);
+    const f = os.f;
+    if (f?.hurt > 130) { const a = (f.hurt - 130) * 6; for (const [x, y, w, h] of [[0, 0, W, 16], [0, H - 16, W, 16], [0, 16, 16, H - 32], [W - 16, 16, 16, H - 32]]) box(g, [220, 40, 30, a], x, y, w, h); }
   } else {
     if (!tab && !os.shop && !M.inRooms(p.y)) { // an arrow to the next goal
       const to = goal(state, ws, p);

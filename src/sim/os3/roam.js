@@ -77,7 +77,7 @@ const solid = (x, y) => M.blocked(x, y, () => true, false);
 const flash = (ws, kind, x, y, col, more) => ws.fx.push({ kind, x: Math.round(x), y: Math.round(y), t: 0, col, ...more });
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const alive = m => m.s !== 'rise' && m.s !== 'die';
-const nearest = (ws, p, r) => ws.mobs.filter(m => alive(m) && dist(m, p) < r).sort((a, b) => dist(a, p) - dist(b, p))[0];
+const nearest = (ws, p, r) => ws.mobs.filter(m => alive(m) && dist(m, p) - (m.r ?? 0) < r).sort((a, b) => dist(a, p) - dist(b, p))[0];
 
 function step(m, dx, dy) {
   if (!solid(m.x + dx, m.y)) m.x += dx;
@@ -91,8 +91,9 @@ function hit(state, ws, o, p, m, dmg, stun, push) {
   m.hit = 8;
   if (m.s === 'idle') m.s = 'stalk'; // that got its attention
   flash(ws, 'num', m.x, m.y - 40, [255, 240, 190], { n });
-  const d = dist(m, p) || 1, k = push ?? 14;
+  const d = dist(m, p) || 1, k = m.boss ? 0 : push ?? 14;
   step(m, (m.x - p.x) / d * k, (m.y - p.y) / d * k);
+  if (m.boss) { m.hp = Math.max(0, m.hp); return; } // too big to push or stun; boss.js decides when it is dead
   if (stun) { m.s = 'stun'; m.t = stun; }
   if (m.hp > 0) return;
   m.s = 'die'; m.t = 24;
@@ -117,11 +118,11 @@ export function attack(state, ws, o, p, slot) {
   const e = nearest(ws, p, 420);
   let [ux, uy] = f.face;
   if (e) { const d = dist(e, p) || 1; ux = (e.x - p.x) / d; uy = (e.y - p.y) / d; }
-  const around = r => ws.mobs.filter(q => dist(q, p) < r);
+  const around = r => ws.mobs.filter(q => dist(q, p) - (q.r ?? 0) < r);
   if (m.kind === 'arc') {
     flash(ws, 'slash', p.x + ux * 48, p.y + uy * 48 - 12, m.col, { a: Math.atan2(uy, ux), twin: id === 'twin' });
     let bit = false;
-    for (const q of around(m.range)) if (((q.x - p.x) * ux + (q.y - p.y) * uy) / (dist(q, p) || 1) > 0.2 || dist(q, p) < 50) { hit(state, ws, o, p, q, m.dmg); bit = true; }
+    for (const q of around(m.range)) if (((q.x - p.x) * ux + (q.y - p.y) * uy) / (dist(q, p) || 1) > 0.2 || dist(q, p) < 50 + (q.r ?? 0)) { hit(state, ws, o, p, q, m.dmg); bit = true; }
     if (bit && m.heal) f.hp = Math.min(maxHp(hero(o)), f.hp + m.heal);
   } else if (m.kind === 'ring') {
     flash(ws, 'ring', p.x, p.y, m.col, { r: m.range });
@@ -138,7 +139,7 @@ export function attack(state, ws, o, p, slot) {
     const at = e ?? { x: p.x + ux * 160, y: p.y + uy * 160 };
     for (let i = 0; i < m.drops; i++) ws.falls.push({ x: at.x + (i ? Math.cos(i * 2.4) * 70 : 0), y: at.y + (i ? Math.sin(i * 2.4) * 50 : 0), t: 20 + i * 7, of: 20 + i * 7, dmg: m.dmg, col: m.col, by: p.id });
   } else if (m.kind === 'flip') {
-    if (!e || dist(e, p) > m.range) { f.cd[slot] = 10; return say(p, 'NOTHING CLOSE ENOUGH TO LEAP AT'); }
+    if (!e || dist(e, p) - (e.r ?? 0) > m.range) { f.cd[slot] = 10; return say(p, 'NOTHING CLOSE ENOUGH TO LEAP AT'); }
     flash(ws, 'ring', p.x, p.y, m.col, { r: 50 });
     const x = e.x + ux * 60, y = e.y + uy * 60;
     if (!solid(x, y)) { p.x = x; p.y = y; delete p.drift; }
@@ -191,7 +192,7 @@ function populate(ws, p, f) {
   }
 }
 
-function wound(ws, o, p, n) {
+export function wound(ws, o, p, n) {
   const f = body(o, p);
   if (f.safe > 0 || p.hover?.on) return;
   f.hp -= n;
@@ -203,7 +204,7 @@ function wound(ws, o, p, n) {
 /** Everything that moves. `out` are the players walking about on the planet. */
 export function tick(state, ws, o, out) {
   ensure(ws);
-  const walking = out.filter(p => p.os?.mode === 'OVERWORLD' && !M.inRooms(p.y) && !ws.fight);
+  const walking = out.filter(p => !M.inRooms(p.y) && (ws.fight ? p.os?.mode === 'BOSS' : p.os?.mode === 'OVERWORLD'));
   for (const p of walking) {
     const f = body(o, p), h = hero(o);
     for (const k in f.cd) if (f.cd[k] > 0) f.cd[k]--;
@@ -213,12 +214,12 @@ export function tick(state, ws, o, out) {
     if (f.dash > 0) {
       f.dash--;
       const x = p.x + f.vx * 11, y = p.y + f.vy * 11;
-      if (!M.blocked(x, y, () => true, true)) { p.x = x; p.y = y; delete p.drift; }
+      if (!M.blocked(x, y, () => true, true) && (!ws.fight || Math.hypot(x - M.ARENA_AT[0], y - M.ARENA_AT[1]) < 500)) { p.x = x; p.y = y; delete p.drift; }
       flash(ws, 'trail', p.x, p.y, f.cut ? [255, 140, 120] : [255, 226, 160]);
-      if (f.cut) for (const q of ws.mobs) if (dist(q, p) < 70 && !f.cut.includes(q.id)) { f.cut.push(q.id); hit(state, ws, o, p, q, 34); }
+      if (f.cut) for (const q of ws.mobs) if (dist(q, p) < 70 + (q.r ?? 0) && !f.cut.includes(q.id)) { f.cut.push(q.id); hit(state, ws, o, p, q, 34); }
     }
     if (state.tick % 12 === 0 && (!f.hurt || kit(h).perks.includes('mend'))) f.hp = Math.min(maxHp(h), f.hp + 1);
-    if (state.tick % 10 === 0) populate(ws, p, f);
+    if (state.tick % 10 === 0 && !ws.fight) populate(ws, p, f);
     if (f.wait === 1) for (let i = 0; i < 4; i++) spawn(state, ws, p); // the admin page calls some over
     f.wait = 0;
   }
@@ -226,6 +227,7 @@ export function tick(state, ws, o, out) {
   ws.mobs = ws.mobs.filter(m => {
     if (m.hit > 0) m.hit--;
     const p = walking.slice().sort((a, b) => dist(a, m) - dist(b, m))[0];
+    if (m.boss) return true; // it moves by its own rules
     if (m.s === 'die') return --m.t > 0;
     if (!p || dist(p, m) > 1500 || !CREEPY[m.k]) return false;
     if (m.how === 'heap') { // it swells and shrinks as it pleases: huge to strike, small to scurry
@@ -286,19 +288,19 @@ export function tick(state, ws, o, out) {
       if (p) wound(ws, o, p, s.dmg);
       return !p;
     }
-    const m = foes.find(m => alive(m) && Math.hypot(s.x - m.x, s.y - m.y + 14) < 34);
+    const m = foes.find(m => alive(m) && Math.hypot(s.x - m.x, s.y - m.y + 14) < 34 + (m.r ?? 0));
     if (m) hit(state, ws, o, owner(s.by), m, s.dmg);
     return !m;
   });
   ws.traps = ws.traps.filter(q => {
-    const m = walking.length && foes.find(m => alive(m) && dist(m, q) < 50);
+    const m = walking.length && foes.find(m => alive(m) && dist(m, q) < 50 + (m.r ?? 0));
     if (m) { flash(ws, 'ring', q.x, q.y, q.col, { r: 80 }); hit(state, ws, o, owner(q.by), m, q.dmg, q.stun); return false; }
     return --q.t > 0;
   });
   ws.falls = ws.falls.filter(q => {
     if (--q.t > 0) return true;
     flash(ws, 'ring', q.x, q.y, q.col, { r: 55 });
-    if (walking.length) for (const m of foes) if (dist(m, q) < 62) hit(state, ws, o, owner(q.by), m, q.dmg);
+    if (walking.length) for (const m of foes) if (dist(m, q) < 62 + (m.r ?? 0)) hit(state, ws, o, owner(q.by), m, q.dmg);
     return false;
   });
   ws.fx = ws.fx.filter(v => ++v.t < (v.kind === 'num' ? 40 : v.kind === 'trail' ? 10 : 18));

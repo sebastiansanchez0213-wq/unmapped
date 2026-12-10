@@ -183,6 +183,6 @@ export function roamArt(g, ws, cx, cy, clock, add, viewer) {
 /** The fight itself, drawn after the evening haze so that nothing coming for you is lost in it. */
 export function roamOver(g, ws, cx, cy, clock, viewer) {
   for (const q of ws.traps ?? []) for (let i = -4; i <= 4; i++) dot(g, q.x - cx + i * 10, q.y - cy + 12 + (i % 2) * 6, 8, Math.floor(clock / 6 + i) % 3 ? q.col : [255, 240, 180]);
-  for (const m of [...(ws.mobs ?? [])].sort((a, b) => a.y - b.y)) if (Math.abs(m.x - cx - W / 2) < W && Math.abs(m.y - cy - H / 2) < H) mob(g, m, m.x - cx, m.y - cy, clock, viewer);
+  for (const m of [...(ws.mobs ?? [])].sort((a, b) => a.y - b.y)) if (!m.boss && Math.abs(m.x - cx - W / 2) < W && Math.abs(m.y - cy - H / 2) < H) mob(g, m, m.x - cx, m.y - cy, clock, viewer);
   over(g, ws, cx, cy, clock);
 }

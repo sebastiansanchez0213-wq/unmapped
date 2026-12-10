@@ -71,7 +71,7 @@ export function keeperOf(r) {
 // ---- what E does ----
 function inReach(ws, p) {
   const near = (x, y, r) => Math.hypot(p.x - x, p.y - y) < r;
-  if (ws.fight) return ws.fight.state === 'stuck' && near(ws.fight.sx, ws.fight.sy, 110) ? { what: 'core', x: ws.fight.sx, y: ws.fight.sy } : null;
+  if (ws.fight) return null;
   const door = doorAt(p);
   if (M.inRooms(p.y)) {
     const r = M.roomOf(p.x, p.y), k = r && keeperOf(r);
@@ -135,7 +135,8 @@ export const osseon3 = {
   free: (ws, p) => !!p, // walk any of eight ways
   speed(ws, p) {
     if (mine(p).shop) return 0;
-    if (M.inRooms(p.y) || ws.fight) return 1.2;
+    if (M.inRooms(p.y)) return 1.2;
+    if (ws.fight) return 1.7; // quick enough to get out of the way
     return M.terrain(p.x, p.y) === M.ACID ? 2.4 : 1.9;
   },
 
@@ -178,10 +179,8 @@ export const osseon3 = {
     ensure(ws);
     let no = null;
     if (c.act === 'admin') { if (p.hover?.on) admin(state, ws, p, c); }
-    else if (c.act === 'attack') {
-      if (ws.fight) no = Boss.strike(state, ws, p, c.k === 'click' ? 0 : 1);
-      else if (os.mode === 'OVERWORLD' && !M.inRooms(p.y) && !os.shop) R.attack(state, ws, o, p, c.k);
-    } else if (c.act === 'dash') { if (!ws.fight && !M.inRooms(p.y)) R.dash(o, p); }
+    else if (c.act === 'attack') { if (os.mode !== 'SPACE' && !M.inRooms(p.y) && !os.shop) R.attack(state, ws, o, p, c.k); }
+    else if (c.act === 'dash') { if (!M.inRooms(p.y)) R.dash(o, p); }
     else if (c.act === 'pick') {
       const h = R.hero(o), pair = R.offer(h);
       if (pair && (c.n === 0 || c.n === 1)) {
@@ -198,7 +197,6 @@ export const osseon3 = {
       if (o.glint < it.cost) no = `NOT ENOUGH ${CURRENCY}`;
       else { o.glint -= it.cost; o[c.item] += it.gives; say(p, `+${it.gives} ${it.name}`); }
     } else if (c.act === 'close') os.shop = false;
-    else if (c.act === 'regrow' && ws.fight) no = Boss.regrow(ws, p);
     if (no) say(p, no);
     return true;
   },
@@ -208,7 +206,6 @@ export const osseon3 = {
     ensure(ws);
     const t = inReach(ws, p);
     if (!t) return;
-    if (t.what === 'core') return Boss.takeCore(ws, p);
     if (t.what === 'door') {
       if (t.from) os.from = t.from;
       move(p, ...t.to);

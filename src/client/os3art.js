@@ -6,7 +6,6 @@ import { roamArt, roamOver } from './os3roamart.js';
 import { bury } from './os3buried.js';
 import { CITIES, SPECIES, ROUTES } from '../sim/os3/data.js';
 import { keeperOf } from '../sim/os3/world.js';
-import { HOLE, WARN } from '../sim/os3/boss.js';
 import { VIEW_W as W, VIEW_H as H } from '../sim/space.js';
 import { frame, centred } from './gameart.js';
 import { shadow } from './planetdraw.js';
@@ -240,21 +239,7 @@ export function paintOs3(g, ws, camX, camY, clock, viewer) {
   }
   const ring = frame('osseon/bonering', 1);
   if (ring && Math.abs(M.ARENA_AT[0] - cx - W / 2) < 1300) centred(g, ring, M.ARENA_AT[0] - cx, M.ARENA_AT[1] - cy);
-  const w = ws.maw;
-  if (w) {
-    for (const h of w.holes) {
-      const x = h.x - cx, y = h.y - cy, grown = h.t > WARN;
-      for (let j = -HOLE; j < HOLE; j += 8) {
-        const half = Math.round(Math.sqrt(HOLE * HOLE - j * j) * (grown ? 1 : h.t / WARN) / 8) * 8;
-        box(g, grown ? [18, 120, 170] : [90, 220, 255, 90], x - half, y + j * 0.8, half * 2, 7);
-      }
-      for (let k = 0; k < 5; k++) { const p = (clock / 30 + k * 0.2) % 1; box(g, [200, 255, 255, 230 * (1 - p)], x + Math.cos(k * 2.4) * 36, y + Math.sin(k * 2.4) * 28 - p * 20, 6, 6); }
-    }
-    for (const [mx, my] of w.motes) { const bob = Math.sin(clock / 12 + mx) * 5; box(g, [255, 224, 160, 70], mx - cx - 16, my - cy - 16 + bob, 32, 32); box(g, [255, 232, 180], mx - cx - 7, my - cy - 7 + bob, 14, 14); box(g, [255, 255, 240], mx - cx - 3, my - cy - 3 + bob, 6, 6); }
-    for (const s of w.sprouts) for (let k = 0; k < 16; k++) { const a = k * 0.39, d = (45 - s.t) * 1.6; box(g, [240, 214, 160, s.t * 5], s.x - cx + Math.cos(a) * d, s.y - cy + Math.sin(a) * d * 0.8, 10, 10); }
-  }
   if (ws.fight) drawFight(g, ws.fight, cx, cy, ws.clock);
-  if (w) for (const b of w.bolts) { const k = 1 - b.t / 14; box(g, b.col, b.x + (b.tx - b.x) * k - cx - 5, b.y + (b.ty - b.y) * k - cy - 5, 10, 10); }
 }
 
 // ---- things that stand up ----
@@ -702,11 +687,6 @@ export function standingOs3(g, ws, cx, cy, clock, viewer) {
   for (const w of waysideList()) add(`s${w.x},${w.y}`, w.x, w.y, () => wayside(g, w, w.x - cx, w.y - cy, clock));
   for (const p of M.OUTPOSTS) add(`o${p.route}`, p.x, p.y + 46, () => outpost(g, p, p.x - cx, p.y - cy, clock));
   for (const gt of M.GATES) add(`g${gt.route}${gt.t}`, gt.x, gt.y + 10, () => gate(g, gt, gt.x - cx, gt.y - cy, gt.need === 'story' ? (ws.story ?? 0) >= GATE : gt.need.startsWith('seal:') ? ws.seals.includes(+gt.need.slice(5)) : ws.tools.includes(gt.need), clock));
-  for (const al of ws.maw?.allies ?? []) add(`a${al.sp}${al.x | 0}`, al.x, al.y + 12, () => {
-    const s = SPECIES[al.sp];
-    shadow(g, al.x - cx, al.y - cy + 10, 34);
-    alien(g.ctx, s.art, s.col, al.x - cx, al.y - cy + 14 - (al.down ? 0 : Math.abs(Math.sin(clock / 9)) * 4), s.big ? 4 : 3, { alpha: al.down ? 0.4 : 1, flip: ws.fight && al.x > ws.fight.mx });
-  });
   return list;
 }
 
