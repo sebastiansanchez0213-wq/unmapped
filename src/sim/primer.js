@@ -1,4 +1,4 @@
-﻿// PRIMER, the training planet (from Primer.java), and the way down to it: land, stand in the airlock's
+// PRIMER, the training planet (from Primer.java), and the way down to it: land, stand in the airlock's
 // decontamination chamber, wait for the hatch, walk out. The crew share one set of lessons, tools and bag.
 // No drawing, no input; the state is plain data.
 
@@ -86,8 +86,15 @@ export function hullRect(place) {
   return place.up ? { x0, x1, y0: place.ground, y1: place.ground + HULL_H } : { x0, x1, y0: place.ground - HULL_H, y1: place.ground };
 }
 
+/** After a boss teleport (hover.js) the ship stays out of sight for as long as someone is at the fight. */
+export function shipHidden(state) {
+  const a = state.shipAway;
+  return !!a && a.planet === state.landed && Object.values(state.players).some(p => p.area === 'planet' && Math.hypot(p.x - a.x, p.y - a.y) < 1500);
+}
+
 /** Is this spot on the planet taken up by the ship? */
 export function inHull(state, place, x, y) {
+  if (shipHidden(state)) return false;
   const r = hullRect(place);
   return x >= r.x0 && x <= r.x1 && y >= r.y0 && y <= r.y1;
 }
@@ -176,16 +183,13 @@ export function rowsLeft(state, viewer) {
 export function liftProblem(state) {
   if (Object.values(state.players).some(p => p.area === 'planet' && !p.bot)) return 'WAIT: CREW ARE STILL OUTSIDE.';
   if (state.landed === 'Primer' && kingUp(state)) return 'THE SPARK KING WILL NOT LET YOU LEAVE.';
-  if (mayLeave(state)) return null;
-  if (state.landed === 'Primer') return "FINISH PIP'S LESSONS BEFORE LIFTING OFF.";
-  const left = rowsLeft(state);
-  const first = left.slice(0, 3).map(r => String(r[0]).replace(/\s+/g, ' ').slice(0, 48)).join(' / ');
-  return `FINISH EVERYTHING ON THE NOTEPAD FIRST (${left.length} LEFT): ${first}${left.length > 3 ? ' ...' : ''}`;
+  return null; // nothing is locked: leave whenever you like
 }
 
 export function liftOff(state) {
   if (!state.progress.done.includes(state.landed)) state.progress.done.push(state.landed);
   state.landed = null;
+  delete state.shipAway;
   state.airlock = null;
   state.hatch = false;
 }

@@ -10,6 +10,7 @@ import { DeckScreen } from './client/deckscreen.js';
 import { PrimerScreen } from './client/primerscreen.js';
 import { WaitingRoom } from './client/waitingroom.js';
 import { TitleScreen } from './client/titlescreen.js';
+import { Cosmos } from './client/cosmos.js';
 import { Cinema } from './client/cinema.js';
 import { DeathScreen } from './client/deathscreen.js';
 import { doom, URGENT } from './sim/shipsim.js';
@@ -195,10 +196,12 @@ async function start() {
       atTitle = false;
       showing = '';
     },
+    galaxies: () => cosmos.open(),
     settings: () => menus.show('settings'),
     avatar: then => avatar.open(then),
     chosen: () => avatar.chosen,
   });
+  const cosmos = new Cosmos();
   const toTitle = () => { atTitle = true; title.reset(); };
 
   const panel = new LobbyPanel({
@@ -268,6 +271,14 @@ async function start() {
     owed = Math.min(250, owed + now - last); // single player: a hidden tab pauses instead of racing to catch up
     last = now;
     while (owed >= TICK_MS) {
+      if (!cosmos.up && !atTitle && input.pressed.has('u') && !chat.typing && !panel.isOpen && !menus.up) { cosmos.open(); input.pressed.delete('u'); }
+      if (cosmos.up) { // out among the galaxies: your own game holds still
+        cosmos.update(input);
+        if (lobby) for (const event of session.tick([{ type: 'keys', x: 0, y: 0, e: false, shift: false }])) messages.notify(event);
+        input.endTick();
+        owed -= TICK_MS;
+        continue;
+      }
       const menuWas = menus.up;
       menus.update(panel.isOpen || chat.typing || cinema.up ? noInput : input);
       if (menuWas || menus.up) {
@@ -430,7 +441,14 @@ async function start() {
     requestAnimationFrame(frame); // asked for first: a drawing slip then costs one picture, not the whole game
     advance();
     // on the title screen the lobby button lives in the settings instead
-    document.getElementById('lobby-open').style.display = atTitle && !lobby ? 'none' : '';
+    document.getElementById('lobby-open').style.display = (atTitle && !lobby) || cosmos.up ? 'none' : '';
+    if (cosmos.up) {
+      chat.show(null);
+      music('mysteric_milkyway');
+      cosmos.draw(ctx);
+      messages.draw(ctx);
+      return;
+    }
     if (atTitle) {
       chat.show(null);
       music('title');

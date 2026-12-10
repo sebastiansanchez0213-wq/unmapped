@@ -2,6 +2,7 @@
 // (PlanetStyle.java). Drawn pixel by pixel into small buffers so the squares stay hard-edged.
 
 import { JavaRandom, javaHash } from '../sim/rng.js';
+import { EARTHS } from '../sim/earths.js';
 
 const N = 48;
 const T = 96;
@@ -28,6 +29,7 @@ const STYLE = {
   Empyrean: [c(250, 240, 214), c(120, 24, 14), 'WHAT YOU DID'],
   Swarm: [c(24, 26, 36), c(6, 7, 11), 'IT NEVER KEEPS STILL'],
 };
+for (const d of EARTHS) STYLE[d.name] = [c(...d.grass), c(...d.water), d.blurb];
 const UNKNOWN = [c(66, 104, 224), c(40, 40, 80), ''];
 
 export const css = ([r, g, b, a = 255], alpha = a) => `rgba(${r},${g},${b},${alpha / 255})`;

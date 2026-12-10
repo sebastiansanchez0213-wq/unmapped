@@ -2,6 +2,8 @@
 // view of someone standing outside, `over` for what covers each person standing on it, and for planets with their own
 // controls, `input` and `hud`.
 
+import { EARTHS } from '../sim/earths.js';
+import { paintEarth, standingEarth } from './earthart.js';
 import { standingWild } from './wildlife.js';
 import { standingHaul } from './haulart.js';
 import { standingCurios } from './curioart.js';
@@ -36,6 +38,11 @@ const wild = (name, paint) => (g, ws, cx, cy, clock, viewer) => {
 };
 
 export const ART = {
+  ...Object.fromEntries(EARTHS.map(d => [d.name, {
+    paint: (g, ws, cx, cy) => paintEarth(d, g, cx, cy),
+    standing: (g, ws, cx, cy, clock) => standingEarth(d, g, cx, cy, clock),
+    banner: ws => `SIGHTS ${ws.found.filter(Boolean).length} / 5`,
+  }])),
   Derma: {
     paint: paintDerma, shade: shadeDerma, banner: ws => `ODDITIES ${ws.odd.filter(Boolean).length} / 9`,
     standing: (g, ws, cx, cy, clock, viewer, keep) => [...standingBeasts(g, ws, cx, cy, clock, viewer), ...standingBrutes(g, ws, cx, cy, clock, viewer),

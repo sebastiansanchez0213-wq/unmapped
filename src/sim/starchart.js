@@ -2,12 +2,9 @@
 // From Progress.java and StarChart.java. No drawing, no input.
 
 import { JavaRandom, javaHash } from './rng.js';
-import { BUILT } from './worlds.js';
 
-export const PLANETS = ['Primer', 'Vigil', 'Doodlum', 'Hollowhall', 'Flesheng', 'Corona', 'Gambit', 'Circuitra', 'Osseon', 'Tempus', 'Null',
-  'Derma', 'Lethe', 'Swarm', 'Empyrean'];
-const LEVELS = [0, 1, 1, 2, 2, 3, 4, 4, 5, 5, 5,
-  4, 4, 3, 6];
+export const PLANETS = ['Primer', 'Verdalis', 'Pelagos', 'Marigold', 'Sakurel', 'Flesheng', 'Redmesa', 'Highpine', 'Corona', 'Circuitra', 'Derma', 'Osseon', 'Tempus', 'Empyrean'];
+const LEVELS = [0, 1, 1, 2, 2, 2, 3, 3, 3, 4, 4, 5, 5, 6];
 export const FINAL = 6;
 const WORD = ['TUTORIAL', 'EASY', 'GENTLE', 'MEDIUM', 'HARD', 'VERY HARD', 'FINAL'];
 
@@ -26,23 +23,15 @@ export function label(name) {
 
 // `progress` is { done: [planet names], unlockAll: boolean }.
 
-/** Every planet finished, or Empyrean beaten: the ship can fold space (the Fold Drive, G). */
-export const canFold = progress => progress.done.includes('Empyrean') || PLANETS.every(name => progress.done.includes(name));
+/** Nothing is locked: the Fold Drive (G) is yours from the start. */
+export const canFold = () => true;
 
 export function isDone(progress, name) {
   return progress.done.includes(name);
 }
 
-/** The hardest level you may meet in space now. */
-export function maxLevel(progress) {
-  if (progress.unlockAll) return FINAL;
-  for (let l = 0; l <= FINAL; l++) {
-    // only planets you can walk on hold you back: the rest cannot be finished in the browser yet
-    const walkable = PLANETS.filter((n, i) => LEVELS[i] === l && BUILT.has(n));
-    if (walkable.length === 0 || walkable.some(n => !isDone(progress, n))) return l;
-  }
-  return FINAL;
-}
+/** The hardest level you may meet in space now: all of them, always. */
+export const maxLevel = () => FINAL;
 
 export function unlocked(progress, name) {
   const l = level(name);
