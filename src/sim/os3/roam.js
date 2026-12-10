@@ -24,15 +24,11 @@ export const MOVES = {
   mend: { name: 'QUICK MENDING', kind: 'perk', icon: 'glow', col: [150, 255, 190], desc: 'WOUNDS CLOSE EVEN WHILE FIGHTING' },
 };
 
-// what you are offered, one pair to a level: [which button it goes on, A, B]
+// you have two moves, your main attack and your dash. What you are offered, one pair to a level: [which it changes, A, B]. You can always keep what you have (2)
 export const PICKS = [
-  ['q', 'spike', 'quake'],
-  ['r', 'wire', 'leech'],
   ['dash', 'longdash', 'cutdash'],
   ['click', 'twin', 'cleave'],
-  ['q', 'rain', 'seekers'],
   ['perk', 'tough', 'mend'],
-  ['r', 'scream', 'flip'],
 ];
 
 // how each kind goes for you
@@ -51,8 +47,8 @@ const FAR = ['craggler', 'duskhorn', 'leechee', 'shellbit', 'scapula', 'tindrin'
 export const hero = o => (o.hero ??= { lvl: 1, xp: 0, picks: [] });
 export const need = lvl => 30 + (lvl - 1) * 25;
 export function kit(h) {
-  const k = { click: 'slash', q: null, r: null, dash: 'dash', perks: [] };
-  h.picks.forEach((n, i) => { const [slot, a, b] = PICKS[i]; if (slot === 'perk') k.perks.push(n ? b : a); else k[slot] = n ? b : a; });
+  const k = { click: 'slash', dash: 'dash', perks: [] };
+  h.picks.slice(0, PICKS.length).forEach((n, i) => { const [slot, a, b] = PICKS[i]; if (n !== 0 && n !== 1) return; if (slot === 'perk') k.perks.push(n ? b : a); else k[slot] = n ? b : a; });
   return k;
 }
 /** The pair waiting to be chosen from, or null. */

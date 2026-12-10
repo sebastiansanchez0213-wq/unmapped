@@ -45,7 +45,7 @@ const ADMIN = [
   ['GO: ASHWRIGHT', 'go', person('ashwright')],
 ];
 const adminSpot = n => [163 + (n % 3) * 214, 122 + Math.floor(n / 3) * 44];
-const cardAt = i => ({ x: 190 + i * 300, y: 92, w: 280, h: 118 });
+const cardAt = i => (i < 2 ? { x: 190 + i * 300, y: 92, w: 280, h: 118 } : { x: 330, y: 220, w: 300, h: 34 });
 const inside = (c, r) => c.x >= r.x && c.x <= r.x + r.w && c.y >= r.y && c.y <= r.y + r.h;
 
 export function inputOs3({ input, state, ws, player, commands, busy }) {
@@ -78,12 +78,10 @@ export function inputOs3({ input, state, ws, player, commands, busy }) {
     return;
   }
   const h = R.hero(roster(state));
-  if (R.offer(h)) { // two new moves on offer: 1 or 2, or click one
-    for (let n = 0; n < 2; n++) if (hit(String(n + 1)) || input.clicks.some(c => inside(c, cardAt(n)))) return send({ act: 'pick', n });
+  if (R.offer(h)) { // two new moves on offer: 1 or 2 takes one, 3 keeps what you have
+    for (let n = 0; n < 3; n++) if (hit(String(n + 1)) || input.clicks.some(c => inside(c, cardAt(n)))) return send({ act: 'pick', n });
   }
   if (input.clicks.length || hit('j')) send({ act: 'attack', k: 'click' });
-  if (hit('q')) send({ act: 'attack', k: 'q' });
-  if (hit('r')) send({ act: 'attack', k: 'r' });
   if (hit(' ')) send({ act: 'dash' });
   if (hit('h')) send({ act: 'salve' });
 }
@@ -97,15 +95,8 @@ function moves(g, state, p, clock) {
   bar(g, 22, H - 76, 160, hp / max, hp / max > 0.5 ? [110, 240, 170] : hp / max > 0.25 ? [255, 200, 80] : [255, 100, 90]);
   left(g, `${Math.ceil(hp)}/${max}`, 190, H - 76, 1, '#fff');
   bar(g, 22, H - 58, 216, h.xp / R.need(h.lvl), [190, 150, 255]);
-  const slots = [['click', 'CLICK'], ['q', 'Q'], ['r', 'R'], ['dash', 'SPACE']];
-  slots.forEach(([slot, key], i) => {
-    const m = R.MOVES[k[slot]], x = 316 + i * 88, y = H - 96;
-    if (!m) {
-      box(g, [18, 10, 7, 180], x + 6, y + 6, 56, 56);
-      g.label(key, x + 34, y + 20, 1, '#a08a74');
-      g.label(`LV ${slot === 'q' ? 2 : 3}`, x + 34, y + 38, 1, '#a08a74');
-      return;
-    }
+  [['click', 'CLICK'], ['dash', 'SPACE']].forEach(([slot, key], i) => {
+    const m = R.MOVES[k[slot]], x = 404 + i * 88, y = H - 96;
     const c = g.ctx;
     c.save(); c.translate(x, y); c.scale(0.66, 0.66);
     ben(g, 0, 0, m.icon, m.col, (f?.cd?.[slot] ?? 0) / m.cd, key, m.name, clock);
@@ -117,7 +108,7 @@ function moves(g, state, p, clock) {
 function choose(g, state, clock) {
   const pair = R.offer(R.hero(roster(state)));
   if (!pair) return;
-  const [slot, a, b] = pair, where = { click: 'YOUR CLICK', q: 'YOUR Q', r: 'YOUR R', dash: 'YOUR DASH', perk: 'YOU' }[slot];
+  const [slot, a, b] = pair, where = { click: 'YOUR MAIN ATTACK', dash: 'YOUR DASH', perk: 'YOU' }[slot];
   g.label(`NEW MOVE FOR ${where}. CHOOSE ONE:`, W / 2, 62, 2, '#ffe8a0');
   [a, b].forEach((id, n) => {
     const m = R.MOVES[id], r = cardAt(n);
@@ -129,6 +120,9 @@ function choose(g, state, clock) {
     lines.forEach((t, i) => g.label(t.trim(), r.x + r.w / 2, r.y + 56 + i * 16, 1, '#ffe4b8'));
     g.label(`PRESS ${n + 1} OR CLICK`, r.x + r.w / 2, r.y + 96, 1, Math.floor(clock / 20) % 2 ? '#ffe8a0' : '#c8a878');
   });
+  const keep = cardAt(2);
+  panel(g, keep.x, keep.y, keep.w, keep.h);
+  g.label('3: NO THANKS, KEEP MY MOVES', keep.x + keep.w / 2, keep.y + 13, 1, '#fff');
 }
 
 function shop(g, state) {

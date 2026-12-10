@@ -217,10 +217,10 @@ export const osseon3 = {
     else if (c.act === 'dash') { if (!M.inRooms(p.y)) R.dash(o, p); }
     else if (c.act === 'pick') {
       const h = R.hero(o), pair = R.offer(h);
-      if (pair && (c.n === 0 || c.n === 1)) {
+      if (pair && [0, 1, 2].includes(c.n)) {
         h.picks.push(c.n);
         R.healFull(o, p);
-        say(p, `YOU LEARNED ${R.MOVES[pair[1 + c.n]].name}`);
+        say(p, c.n === 2 ? 'YOU KEEP YOUR MOVES' : `YOU LEARNED ${R.MOVES[pair[1 + c.n]].name}`);
       }
     } else if (c.act === 'salve') {
       if (o.salve < 1) no = 'NO SOUL SALVE LEFT';
