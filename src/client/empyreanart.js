@@ -25,7 +25,6 @@ const TREE = ['.ggg.', 'ggggg', 'ggggg', '.gfg.', '..f..', '..f..', '.fff.'];
 const CLOUDLET = ['..ee..', '.eeee.', 'eeeeee'];
 const SPIRE = ['..c..', '..c..', '.ccc.', '.chc.', 'ccccc', 'ccccc'];
 const CHAIN = ['d..', '.d.', 'd..', '.d.', 'd..', 'cc.'];
-const SHRINE = ['..aaaaa..', '.abbbbba.', '..abcba..', '...abba...', '...abba...', '..abcbba..', '..abbbba..', '.abbbbbba.', 'aabbbbbbaa'];
 const RECORD = ['...a...', '..aba..', '.ababa.', 'abacaba', 'abacaba', 'abacaba', '.ababa.', '..bbb..', '..b.b..'];
 
 const diamond = (g, x, y, rx, ry) => g.poly([x, x + rx, x, x - rx], [y - ry, y, y + ry, y]);
@@ -95,21 +94,6 @@ export function paintEmpyrean(g, ws, cx, cy, clock, viewer) {
     g.shadowed(name, x - cx - textWidth(name) / 2, y - cy - 80, 1, up ? rgb(255, 236, 170) : rgb(255, 140, 120));
     });
     if (ws.atoneWho === i) holdBar(g, x - cx, y - cy - 44, ws.atoneT / E.ATONE);
-  });
-  // the eight trial shrines: a pillar with a lit bowl, gold in the light and red in the fire; the bowl fills as you hold E
-  (ws.trial ?? []).forEach((done, i) => {
-    const [x, y] = E.trialSpot(ws, i);
-    if (!on(x, y, 160)) return;
-    const up = E.heaven(ws, x, y), pal = up ? GOLD : RED, name = E.TRIALS[i][0], fill = done ? 1 : (ws.trialT?.[i] ?? 0) / E.TRIAL_TICKS;
-    apart(`trial ${i}`, () => {
-      q.color(0, 0, 0, 60); diamond(q, x - cx, y - cy, 44, 12);
-      sprite(g, SHRINE, pal, x - cx, y - cy, 6);
-      const bx = Math.round((x - cx) / 3) * 3, by = Math.round((y - cy - 108) / 3) * 3, lit = Math.floor(fill * 4);
-      for (let k = 0; k < 4; k++) { g.color(...(k < lit || done ? (up ? [255, 236, 160] : [255, 150, 60]) : [60, 52, 60])); g.fill(bx - 12 + k * 6, by, 6, 6); }
-      if (done || fill > 0) { const f = Math.floor(clock / 6 + i) % 3; g.color(...(up ? [255, 250, 220] : [255, 210, 90])); g.fill(bx - 3, by - 12 - f * 3, 6, 6 + f * 3); }
-      g.shadowed(name, x - cx - textWidth(name) / 2, y - cy - 132, 1, done ? rgb(160, 240, 170) : up ? rgb(255, 236, 170) : rgb(255, 140, 120));
-    });
-    if (!done && ws.trialWho === i) holdBar(g, x - cx, y - cy - 150, fill);
   });
   if (on(wx, wy, 1100)) apart('great stage', () => paintGreatStage(g, wx - cx, wy - cy, clock, { locked: !ws.won && E.locked(ws), beaten: ws.won }));
   if (ws.won && on(E.HEAVEN.x, E.HEAVEN.y, 900)) apart('gates', () => paintGates(g, E.HEAVEN.x - cx, E.HEAVEN.y - cy, clock));

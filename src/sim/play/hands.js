@@ -65,7 +65,7 @@ export function makeHands(state, send, id = 1) { // id: whose walking it is (1 y
       const goal = () => (typeof to === 'function' ? to() : to);
       const nav = NAV[state.landed];
       if (nav && goal() && nav.should(h, goal())) return yield* nav.go(h, goal, r, stop);
-      let path = null, aimed = null, last = null, still = 0, tries = 0, planned = 0, bestGap = Infinity, lastGain = 0, watched = null, mark = 0;
+      let path = null, aimed = null, last = null, still = 0, tries = 0, planned = 0;
       for (let t = 0; t < 60000; t++) {
         const g = goal();
         if (!g || !state.landed || me().area !== 'planet' || stop?.()) break;
@@ -79,12 +79,6 @@ export function makeHands(state, send, id = 1) { // id: whose walking it is (1 y
         const near = me().fly ? 44 : Math.max(6, h.slack() + 1);
         while (path.length && Math.abs(me().x - path[0].x) <= near && Math.abs(me().y - path[0].y) <= near) path.shift();
         h.step(path[0] ?? aimed);
-        // a current can drag you off the way while you chase a waypoint behind you: if that waypoint is not getting nearer, look again
-        const gap = path[0] ? dist(me(), path[0]) : 0;
-        if (path[0] !== watched) { watched = path[0]; bestGap = Infinity; lastGain = t; }
-        if (path[0] && gap < bestGap - 20) { bestGap = gap; lastGain = t; }
-        else if (path[0] && t - lastGain > 150) { path = null; bestGap = Infinity; lastGain = t; }
-        if (!path) bestGap = Infinity;
         if (last && dist(me(), last) < 0.5) still++;
         else still = 0;
         last = { x: me().x, y: me().y };

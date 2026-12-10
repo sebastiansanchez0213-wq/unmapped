@@ -3,8 +3,8 @@
 // do not hurt the bot (player.untouched). All of it goes through the same commands your own keys send.
 
 import { WORLDS } from '../worlds.js';
-import { DEEP_OWN } from './dpjobs.js';
 import * as Haul from '../haul.js';
+import { swarmAll } from './swarm.js';
 import { puppet as puppetFight } from './empyrean.js';
 import * as Q from '../pals.js';
 import * as Ark from '../ark.js';
@@ -14,13 +14,17 @@ import { FOLK, folkOf, lamps, residents } from '../folk.js';
 import { PLACES } from '../villages.js';
 import { ODD } from '../derma.js';
 import * as Beasts from '../dermabeasts.js';
+import { scrapOn, middle, stretch } from '../lethe.js';
 import * as King from '../shokking.js';
 import * as Flesh from '../fleshland.js';
 import { PLACE, at as circuitAt } from '../circuitra.js';
+import { geo as nullGeo, ROOM_X, ROOM_Y, ROOM_W, ROOM_H } from '../null.js';
+import * as City from '../nullcity.js';
+import * as G from '../gambit.js';
 import { SWITCHES, RUINS, clocks } from '../tempus.js';
 import * as Y from '../ysmere.js';
 import * as Pause from '../pause.js';
-import { trees, onRoute, underShip, BULBS_TO_TAME } from '../corona.js';
+import { trees, onRoute, BULBS_TO_TAME } from '../corona.js';
 import * as Sky from '../heaven.js';
 import { DEEDS } from '../empyrean.js';
 import * as Story from '../story.js';
@@ -29,7 +33,7 @@ import { cityAt, water, ASHWRIGHT } from '../osseon.js';
 import { things } from '../vigil.js';
 import { findPath } from './path.js';
 import { inkbeard } from './osseon.js';
-import { deeperAll } from './deeper.js';
+import { route, travel } from './gambit.js';
 
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const xy = ([x, y], dy = 0) => ({ x, y: y + dy });
@@ -306,7 +310,7 @@ function* tame(h, name) {
   }
 }
 
-// ---- the people of Derma ----
+// ---- the people of Derma and Lethe ----
 
 function* folk(h, name) {
   const ws = h.ws, f = folkOf(name, ws), F = FOLK[name], P = PLACES[name];
@@ -371,6 +375,30 @@ function* skin(h) {
   }
 }
 
+// ---- Lethe ----
+
+function* memories(h) {
+  const ws = h.ws, skip = new Set();
+  for (let tries = 0; ws.memory.includes(false) && tries < 80; tries++) {
+    const [si, sj] = stretch(h.me.x, h.me.y);
+    let best = null;
+    for (let r = 1; r < 40 && !best; r++) {
+      for (let j = sj - r; j <= sj + r; j++) {
+        for (let i = si - r; i <= si + r; i++) {
+          if (Math.max(Math.abs(i - si), Math.abs(j - sj)) !== r || skip.has(`${i},${j}`) || !scrapOn(ws, i, j)) continue;
+          const m = middle(i, j);
+          if (m.x < 100 || m.y < 100 || m.x > WORLDS.Lethe.mapW - 100 || m.y > WORLDS.Lethe.mapH - 100 || h.blocked()(m.x, m.y)) continue;
+          if (!best || dist(h.me, m) < dist(h.me, best)) best = { ...m, key: `${i},${j}` };
+        }
+      }
+    }
+    if (!best) { skip.clear(); yield* h.far({ x: 2000 + tries * 977 % 20000, y: 2000 + tries * 631 % 14000 }, 300); continue; }
+    const had = ws.memory.filter(Boolean).length;
+    yield* h.far(best, 30, () => ws.memory.filter(Boolean).length > had);
+    if (ws.memory.filter(Boolean).length === had) skip.add(best.key);
+  }
+}
+
 // ---- Flesheng: the Shokking ----
 
 function* shokking(h) {
@@ -425,6 +453,87 @@ function* vault(h) {
   }
 }
 
+// ---- Null ----
+
+function* lanterns(h) {
+  const s = City.spots(h.ws.flip), c = City.city(h.ws);
+  for (let i = 0; i < s.lamps.length; i++) if (!c.lamps[i]) yield* tap(h, xy(s.lamps[i]), () => c.lamps[i], 40);
+}
+function* nothing(h) {
+  const ws = h.ws, geo = nullGeo(ws.flip);
+  // the corner kept for indoors whisks you off: never plan a way through it
+  h.never = (x, y) => x > ROOM_X - 320 && x < ROOM_X + ROOM_W + 320 && y > ROOM_Y - 320 && y < ROOM_Y + ROOM_H + 320;
+  for (let i = 0; i < 5 && !ws.done; i++) if (!ws.coreGot[i]) yield* tap(h, xy(geo.cores[i]), () => ws.coreGot[i], 40);
+  for (let i = 0; i < 4 && ws.carried > 0; i++) yield* tap(h, ws.home, () => ws.carried === 0, 80);
+  for (let i = 0; i < 12; i++) if (!ws.echoes[i]) yield* tap(h, xy(geo.echoes[i]), () => ws.echoes[i], 40);
+  // the elder's lantern, without which the anchors will not hold
+  if (!ws.lantern) yield* tap(h, xy(geo.spire, 70), () => ws.lantern, 40);
+  for (let k = 0; k < 4 && !ws.saved; k++) {
+    if (!ws.anchored[k]) yield* holdAt(h, xy(geo.stones[k], 40), () => ws.anchored[k], 40, 1400);
+  }
+  if (!ws.saved) yield* holdAt(h, xy(geo.spire, 90), () => ws.saved, 50, 2200);
+}
+
+
+// ---- Gambit's story ----
+
+function* chessWalk(h, to, r = 50) {
+  const [tx, ty] = [Math.floor(to.x / G.TILE), Math.floor(to.y / G.TILE)];
+  if (dist(h.me, to) > 600) {
+    const points = route(h, (x, y) => Math.abs(x - tx) <= 1 && Math.abs(y - ty) <= 1);
+    if (points) yield* travel(h, points, () => dist(h.me, to) < 400);
+  }
+  yield* h.walk(to, r);
+}
+
+function* chess(h) {
+  const ws = h.ws;
+  const inRoom = () => h.me.gambitRoom !== null && h.me.gambitRoom !== undefined;
+  /** In at a door, up to whoever is there, and out again. */
+  function* visit(door, done) {
+    for (let i = 0; i < 4 && !done(); i++) {
+      if (!inRoom()) {
+        yield* chessWalk(h, door, 40);
+        yield* h.use();
+        yield* h.wait(20);
+        if (!inRoom()) continue;
+      }
+      const kind = h.me.gambitRoom, people = G.roomPeople(ws, kind);
+      if (people.length) {
+        const mean = k => people.reduce((a, q) => a + q[k], 0) / people.length;
+        yield* h.walk(xy(G.roomSpot(kind, mean(2), mean(3) + 20)), 30);
+        yield* h.use();
+        while (h.me.mini?.id) { h.keys(); yield; }
+        yield* h.wait(20);
+        if (h.me.choice) yield* h.answer(0);
+      }
+      const out = xy(G.roomSpot(kind, 300, 440));
+      yield* h.walk(xy(G.roomSpot(kind, 300, 390)), 14); // round the furniture, to before the door
+      for (let t = 0; t < 600 && inRoom(); t++) { creep(h, out, 6); yield; }
+    }
+  }
+
+  if (!ws.talked) { yield* chessWalk(h, xy(G.KING), 50); yield* h.use(); }
+  for (let go = 0; go < 6 && !ws.knightsFree; go++) {
+    if (!ws.tour) { yield* chessWalk(h, xy(G.STABLE, 14), 50); yield* h.use(); }
+    while (ws.tour) {
+      const { x, y, step } = ws.tour;
+      yield* h.walk({ x: x * G.TILE + 120, y: y * G.TILE + 120 }, 50, () => !ws.tour || ws.tour.step !== step);
+      yield;
+    }
+  }
+  yield* visit(xy(G.CATH, 24), () => ws.bishopsFree);
+  for (let k = 0; k < 4 && !ws.rooksFree; k++) {
+    if (ws.beacons & (1 << k)) continue;
+    const t = G.BEACON_T[k], at = { x: t[0] * G.TILE + 120, y: t[1] * G.TILE + 126 };
+    for (let i = 0; i < 4 && !(ws.beacons & (1 << k)); i++) { yield* chessWalk(h, at, 40); yield* h.use(); }
+  }
+  yield* visit(xy(G.CASTLE, 22), () => ws.rooksFree);
+  if (!ws.queenHired) ws.shards = Math.max(ws.shards, 3);
+  yield* visit(xy(G.IVORY, 22), () => ws.queenHired);
+  for (let go = 0; go < 12 && !ws.kingBeaten; go++) yield* visit(xy(G.BLACK, 24), () => ws.kingBeaten);
+}
+
 // ---- Corona: a veinstrider ----
 
 function* strider(h) {
@@ -441,7 +550,7 @@ function* strider(h) {
     for (let r = 0; r < 4; r++) {
       for (let d = 0; d < 60000; d += 300) {
         const [x, y] = onRoute(r, d);
-        const side = around({ x, y }, 110, 8).find(p => !h.blocked()(p.x, p.y) && !underShip(ws.up, p.x, p.y));
+        const side = around({ x, y }, 110, 8).find(p => !h.blocked()(p.x, p.y));
         if (side && (!best || dist(h.me, side) < dist(h.me, best))) best = side;
       }
     }
@@ -597,11 +706,15 @@ export function* spark(h) {
 // ---- each planet ----
 
 const OWN = {
-  Derma: [oddities, skin, h => folk(h, 'Derma'), h => deeperAll(h, 'Derma')],
+  Derma: [oddities, skin, h => folk(h, 'Derma')],
+  Lethe: [memories, h => folk(h, 'Lethe')],
   Circuitra: [vault],
   Flesheng: [shokking],
+  Null: [h => tame(h, 'Null'), lanterns, nothing],
+  Gambit: [chess],
   Corona: [strider, h => tame(h, 'Corona')],
   Tempus: [ysmere],
+  Swarm: [swarmAll],
   Osseon: [inkbeard, h => tame(h, 'Osseon')],
   Empyrean: [paradise],
 };
@@ -614,7 +727,7 @@ export function* extras(h, name) {
     yield* within(60000, CATCH[kind](h));
     h.keys();
   }
-  for (const job of [...(OWN[name] ?? []), ...(DEEP_OWN[name] ?? [])]) {
+  for (const job of OWN[name] ?? []) {
     yield* within(150000, job(h));
     h.keys();
     h.never = h.avoid = null;

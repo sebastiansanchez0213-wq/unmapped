@@ -34,7 +34,7 @@ const PAD = (() => {
 })();
 
 /** The ground the ship covers (it reaches south when `up`), kept free of growths. */
-export const underShip = (up, x, y) => x > PAD.x - 4900 && x < PAD.x + 3700 && y > PAD.y - (up ? 260 : 2000) && y < PAD.y + (up ? 2000 : 260);
+const underShip = (up, x, y) => x > PAD.x - 4900 && x < PAD.x + 3700 && y > PAD.y - (up ? 260 : 2000) && y < PAD.y + (up ? 2000 : 260);
 
 // ---- the woods and growths: always the same in the same place ----
 

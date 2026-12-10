@@ -7,7 +7,7 @@ import { HELPERS, IDS, tamedBy as tamed, whatItDoes } from './helpers.js';
 import { shipKeep } from './shipzone.js';
 
 // (the Lusk is won as one of the creatures now: pals.js)
-export const WILD_ON = { Osseon: 'lacunari', Corona: 'corona' };
+export const WILD_ON = { Osseon: 'lacunari', Null: 'hushed', Corona: 'corona' };
 export const TRUST = 3, FEED_TICKS = 60, HOP_TICKS = 50;
 const NEAR = 84, STARTLE = 270;
 const SHORT = { lusk: 'LUSK', lacunari: 'LACUNARI', hushed: 'HUSHED ONE', corona: 'CLOTLING' };

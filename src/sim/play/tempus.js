@@ -4,8 +4,6 @@
 import { MW, MH, VISITABLE, PLANTS, biomeAt, clocks, pickups } from '../tempus.js';
 import * as Y from '../ysmere.js';
 import { shipPlace } from '../primer.js';
-import { DEF } from '../tempusquest.js';
-import { questJob } from './kitplay.js';
 
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const sand = (x, y) => Y.cityDist(x, y) < Y.MOAT_IN + Y.MOAT_W + 60;
@@ -85,6 +83,5 @@ export function* tempus(h) {
       if (!job.got()) skip.add(job.at.i);
     }
   }
-  yield* questJob(h, DEF);
 }
 tempus.home = home;

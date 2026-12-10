@@ -20,7 +20,7 @@ import { SideMenu } from './client/sidemenu.js';
 import { loadOutfitArt } from './client/outfitart.js';
 import { BOT_ID } from './sim/bot.js';
 import { HelperPanel } from './client/helperpanel.js';
-import { skipTutorial, startOnOsseon } from './sim/primer.js';
+import { skipTutorial } from './sim/primer.js';
 import { setMode, COWORKER, SPECTATOR, AUTO_SPEED } from './sim/autoplay.js';
 import { LobbyPanel } from './client/lobbypanel.js';
 import { HoverPanel } from './client/hoverpanel.js';
@@ -170,7 +170,7 @@ async function start() {
     const player = state.players[session.me], area = player.area;
     if (state.school || state.phase === 'lobby' || player.mini?.id || player.sitting > 0) return null;
     if (area === 'deck') return deck.game || deck.dressing || deck.tab >= 0 ? null : 'deck';
-    if (area === 'planet') return screens.planet.inventory.panel || player.choice || (state.landed === 'Osseon' && ['BATTLE', 'ENCOUNTER'].includes(player.os?.mode)) ? null : 'planet';
+    if (area === 'planet') return screens.planet.inventory.panel || player.choice ? null : 'planet';
     return screens.flight.chart || state.asking ? null : 'seat';
   }
   let crab = false; // TurboBot was started from the title screen
@@ -184,7 +184,6 @@ async function start() {
       showing = '';
       crab = !!turbo;
       playSince = Date.now();
-      if (!solo.state.progress.done.length) skipTutorial(solo.state); // a new game begins on Osseon (the school is its own button)
       if (turbo) { // typing CRAB on the title screen: the bot plays the whole game, at TURBO
         skipTutorial(solo.state);
         setMode(solo.state, SPECTATOR, 4);
@@ -198,18 +197,9 @@ async function start() {
     },
     settings: () => menus.show('settings'),
     avatar: then => avatar.open(then),
-    chosen: () => true, // straight into the game; AVATAR on the menu still changes your name and outfit
+    chosen: () => avatar.chosen,
   });
   const toTitle = () => { atTitle = true; title.reset(); };
-  const watching = params.has('bot'); // ?bot: sit back and watch it play Osseon's whole story. Nothing of it is saved.
-  if (watching) {
-    atTitle = false;
-    showing = '';
-    skipTutorial(solo.state);
-    solo.state.botWatch = true;
-    solo.state.watchSpeed = 4;
-    window.addEventListener('keydown', e => { const k = '1234'.indexOf(e.key); if (k >= 0) solo.state.watchSpeed = [1, 4, 10, 24][k]; });
-  }
 
   const panel = new LobbyPanel({
     async create(fresh) {
@@ -269,29 +259,6 @@ async function start() {
   window.addEventListener('pagehide', () => lobby?.leave());
   window.unmapped = { get state() { return session.state; } }; // for looking at in the browser console
 
-  // the game ticks 50 times a second but is drawn as often as the screen can: each player is drawn a fraction of the way
-  // from where it stood before the last tick, so a walk runs smooth at any refresh rate (a jump of more than a step is not blended)
-  const glide = {
-    state: null, from: new Map(), saved: [],
-    before(state) {
-      if (!state) return;
-      if (this.state !== state) { this.state = state; this.from.clear(); }
-      for (const [id, p] of Object.entries(state.players ?? {})) this.from.set(id, { x: p.x, y: p.y, area: p.area });
-    },
-    on(state, k) {
-      this.saved = [];
-      if (!state || this.state !== state || !(k > 0 && k < 1)) return;
-      for (const [id, p] of Object.entries(state.players ?? {})) {
-        const o = this.from.get(id);
-        if (!o || o.area !== p.area || !Number.isFinite(p.x) || Math.hypot(p.x - o.x, p.y - o.y) > 90) continue;
-        this.saved.push([p, p.x, p.y]);
-        p.x = o.x + (p.x - o.x) * k;
-        p.y = o.y + (p.y - o.y) * k;
-      }
-    },
-    off() { for (const [p, x, y] of this.saved) { p.x = x; p.y = y; } this.saved = []; },
-  };
-
   let skipping = prefs.skipTutorial;
   let modeWas = ''; // the mode and speed last agreed between the setting and the game
   let last = performance.now();
@@ -327,7 +294,6 @@ async function start() {
       if (session === solo) setBot(solo.state, prefs.botMode > 0);
       else if (session.state) delete session.state.justTamed; // (lobbies have each other)
       if (prefs.skipTutorial && (session === solo || lobby?.isHost) && session.state) skipTutorial(session.state);
-      if (session === solo && solo.state && !atTitle) startOnOsseon(solo.state);
       if (!lobby && session.state) session.state.players[session.me].name = myName;
       if (session === solo && solo.state && prefs.botMode > 0) {
         // the setting and the chat both change it: whichever changed last wins
@@ -406,19 +372,13 @@ async function start() {
         if (!panel.isOpen) messages.update(input);
         for (const c of commands) if (c.type === 'setOutfit') visit.setItem('unmapped.outfit', c.outfit);
       }
-      glide.before(session.state);
       for (const event of session.tick(commands)) messages.notify(event);
       // while BOLT plays, time runs faster by its speed
       for (let i = 1; session === solo && solo.state?.auto && i < AUTO_SPEED[solo.state.auto.level]; i++) {
-        glide.before(session.state);
-        for (const event of session.tick([])) messages.notify(event);
-      }
-      for (let i = 1; watching && session === solo && i < (solo.state.watchSpeed ?? 1); i++) { // the bot, fast forwarded
-        glide.before(session.state);
         for (const event of session.tick([])) messages.notify(event);
       }
       if (session.state) noises.tick(session.state, session.me);
-      if (session === solo && !watching && autosave.tick(solo.state, prefs.autosave)) saved = 150;
+      if (session === solo && autosave.tick(solo.state, prefs.autosave)) saved = 150;
       if (saved > 0) saved--;
       input.endTick();
       owed -= TICK_MS;
@@ -501,10 +461,7 @@ async function start() {
     if (session.state) {
       if (session.state.dead) death.draw(ctx, session.state, session.me === HOST_ID, session === solo);
       else {
-        glide.on(session.state, owed / TICK_MS);
-        try {
-          screenFor(session.state).draw(ctx, session.state, session.me, lobby?.code);
-        } finally { glide.off(); }
+        screenFor(session.state).draw(ctx, session.state, session.me, lobby?.code);
         guide.draw(ctx, session.state, session.me, deck);
         if (tabsFor(session.state)) side.draw(ctx);
         if (session.me === HOST_ID) hover.draw(ctx, session.state, session.me);

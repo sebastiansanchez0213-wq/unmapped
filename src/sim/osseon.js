@@ -349,7 +349,7 @@ export function inGap(ang, g0, gaps) {
   return false;
 }
 
-function fight(state, ws, out, onHit) {
+function fight(state, ws, out) {
   const f = ws.fight;
   const inside = out.filter(p => Math.hypot(p.x - RING[0], p.y - RING[1]) <= ARENA);
   if (!inside.length) { // nobody left: it sinks back and the walls fall
@@ -358,7 +358,7 @@ function fight(state, ws, out, onHit) {
   }
   const target = inside[0], phase = Math.min(2, f.hits);
   const go = next => { f.state = next; f.t = 0; f.step = 0; };
-  const kill = test => { for (const p of inside) if (!(p.frozen > 0) && test(p)) { if (onHit) onHit(p); else die(ws, p); } };
+  const kill = test => { for (const p of inside) if (!(p.frozen > 0) && test(p)) die(ws, p); };
   f.t++;
   if (f.state === 'intro') {
     const a = f.t * 0.035;

@@ -12,6 +12,7 @@ const MOST_FLOWERS = 250, MOST_LIFE = 30, STRIDE = 64;
 // the life of the worlds the Ark takes nothing living from: [name, how it is built, its colour]
 const MORE = {
   Primer: [['MEADOW BUNNY', 'hop', [236, 232, 220]], ['PUFF MOTH', 'fly', [180, 220, 255]], ['GRASS SNAIL', 'snail', [160, 210, 120]]],
+  Null: [['GREY GHOST', 'ghost', [190, 190, 200]], ['GREY HOPPER', 'hop', [140, 140, 150]], ['STATIC MOTH', 'fly', [230, 120, 200]]],
   Empyrean: [['DOVE', 'fly', [250, 250, 255]], ['WHITE STAG', 'beast', [240, 232, 214]], ['HALO MOTH', 'fly', [255, 224, 120]], ['LAMB', 'hop', [250, 246, 236]], ['SKY KOI', 'fish', [255, 196, 90]], ['PEARL SNAIL', 'snail', [236, 214, 240]]],
 };
 // (nobody wants the first three coming up out of the ground; the rest are drawn by their own worlds, or not at all)

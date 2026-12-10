@@ -14,6 +14,7 @@ const dark = (c, k = 0.55) => c.map(v => Math.round(v * k));
 
 const LOOK = {
   Derma: { main: [214, 128, 118], second: [150, 66, 78], glow: [255, 236, 220] },
+  Lethe: { main: [140, 52, 74], second: [90, 54, 40], glow: [255, 214, 150] },
 };
 
 /** (x, y) is its foot; `on` is how many ticks of its act are left. */

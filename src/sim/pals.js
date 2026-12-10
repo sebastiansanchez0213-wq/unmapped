@@ -15,8 +15,8 @@ export const PALS = {
   float: pal('VEYL FLOATER', 'Vigil', 'FLOAT', 'BRING 3 LEVLEDGE (HOLD E)', [-700, -500]),
   dig: pal('IVORY WORM', 'Tempus', 'DIG', 'GO NEAR, THEN GET CLEAR OF ITS STRIKE 3 TIMES', [800, 500]),
   smash: pal('BELLBACK', 'Derma', 'SMASH', 'E: HEAR ITS TUNE, THEN RING IT BACK', [-800, 600]),
-  reveal: pal('LAMPLOOKER', 'Derma', 'REVEAL', 'MOVE ONLY WHILE ITS EYES ARE SHUT', [900, -500]),
-  pull: pal('HOOKNECK', 'Derma', 'PULL', 'E: TAKE ITS HOOK, AND WIN THE TUG OF WAR', [700, 520]),
+  reveal: pal('LAMPLOOKER', 'Lethe', 'REVEAL', 'MOVE ONLY WHILE ITS EYES ARE SHUT', [900, -500]),
+  pull: pal('HOOKNECK', 'Lethe', 'PULL', 'E: TAKE ITS HOOK, AND WIN THE TUG OF WAR', [700, 520]),
   climb: pal('LUSK', 'Tempus', 'CLIMB', 'DO AS IT DOES: STAND, WALK, RUN (SHIFT)', [-800, 500]),
   gnaw: pal('MEATMITE', 'Flesheng', 'GNAW', 'E: THEN DROP TREATS ALL THE WAY TO YOUR SHIP', [900, -600]),
   unlock: pal('CURSOR MOUSE', 'Circuitra', 'UNLOCK', 'CLICK IT 5 TIMES AS IT DARTS', [-700, -500]),
@@ -32,7 +32,12 @@ const depth = (planet, name, needs, off, find) => ({ planet, name, needs, off, f
 export const DEPTHS = {
   tears: depth('Vigil', 'UNDER THE EYE', ['float'], [-900, -500], 'One drop, as big as your fist, that never dries.'),
   vessels: depth('Derma', 'BENEATH THE SKIN', ['stride'], [-760, 480], 'A little drum that beats when you hold it.'),
+  crypts: depth('Hollowhall', 'THE UNLIT CRYPT', ['glow', 'reveal'], [-800, 500], 'A candle that was never lit, with a wish still in it.'),
+  erased: depth('Null', 'WHAT WAS DELETED', ['reveal', 'dig'], [760, 460], 'A page of the world that was rubbed out: it has your ship on it.'),
+  velvet: depth('Lethe', 'THE LINING', ['smash', 'glow'], [-720, -460], 'A button from a coat far too big to be anybody.'),
   coolant: depth('Circuitra', 'THE COOLANT DEEPS', ['float', 'swim'], [700, 520], 'A spool of gold thread, wired into the machine. Somebody was listening.'),
+  cellars: depth('Gambit', 'BENEATH THE BOARD', ['pull'], [-620, 480], 'A white pawn that was never taken off the board, still waiting for its turn.'),
+  steps: depth('Doodlum', 'THE PENCIL STEPS', ['climb'], [720, -480], 'A pencil stub worn to nothing, kept like a medal.'),
   artery: depth('Corona', 'THE KNOTTED ARTERY', ['gnaw'], [-700, 460], 'A small knot that was holding something very big shut. It is quiet now.'),
   archive: depth('Osseon', 'THE BONE ARCHIVE', ['unlock'], [-760, -520], 'A bone tablet that lists every ship ever to land here. Yours is already on it.'),
 };
@@ -99,10 +104,8 @@ function wild(state, kind) {
   return (p.wild[kind] ??= { ...place(state, kind, 0), n: 0, t: 0, s: 'idle', hop: 0 });
 }
 /** The creatures still wild on this planet: { kind, x, y, n, t, s }. */
-const OWN = ['Osseon']; // worlds with creatures of their own
-
 export function wildsOn(state) {
-  if (state.school || !state.landed || OWN.includes(state.landed)) return [];
+  if (state.school || !state.landed) return [];
   return KINDS.filter(k => PALS[k].home === state.landed && !has(state, k)).map(kind => {
     if (kind === 'smash') bellsOf(state);
     return Object.assign(wild(state, kind), { kind });
@@ -305,7 +308,7 @@ function befriend(state, player, kind) {
 
 /** The ways down on this planet. */
 export function doorsOn(state) {
-  if (state.school || !state.landed || OWN.includes(state.landed)) return [];
+  if (state.school || !state.landed) return [];
   return Object.entries(DEPTHS).filter(([, d]) => d.planet === state.landed).map(([id, d]) => ({ id, ...spot(state, d.planet, id, ...d.off) }));
 }
 
@@ -505,7 +508,7 @@ export function usePal(state, player) {
 
 /** The lines for the notepad: [text, done, extra, no hint to ask for]. */
 export function palRows(state) {
-  if (state.school || OWN.includes(state.landed)) return [];
+  if (state.school) return [];
   const got = state.pals?.got ?? [], here = Object.entries(DEPTHS).filter(([, d]) => d.planet === state.landed);
   const rows = [[`CREATURES ${got.length}/${KINDS.length}   DEPTHS ${state.pals?.found.length ?? 0}/${Object.keys(DEPTHS).length}`, false, true, true]];
   for (const k of KINDS) if (PALS[k].home === state.landed && !got.includes(k)) rows.push([`${PALS[k].name}: ${PALS[k].how}`, false, true, true]);

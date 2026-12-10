@@ -4,7 +4,9 @@
 
 import { gain } from './bag.js';
 import { JavaRandom, nextRandom } from './rng.js';
+import * as G from './gambit.js';
 import * as C from './circuitra.js';
+import * as D from './doodlum.js';
 
 export const NONE = 0, BREAK = 1, OPEN = 2, READ = 3, PICK = 4;
 export const WANDER = 0, FLEE = 1, HOP = 2, FLY = 3, SCUTTLE = 4;
@@ -60,6 +62,39 @@ const solidAtStart = (spec, n, x, y) => spec.solid((bare[n] ??= { ...spec.create
 
 /** The three worlds' wilds. `host(spec)` says where things may lie, in the planet's unmirrored coordinates. */
 export const WILDS = {
+  Gambit: {
+    n: 0, w: G.MAP_W, h: G.MAP_H, seed: 7777,
+    kinds: [
+      kind('PEBBLES', 0, NONE, null, 60, null, true), kind('MARBLE BOULDER', 20, BREAK, [MARBLE, MARBLE, EBONY], 10),
+      kind('PAWN STUMP', 12, NONE, null, 8), kind('LOST CROWN', 0, PICK, [CROWN], 2), kind('CHESS CLOCK', 10, READ, null, 3),
+      kind('CHEST', 14, OPEN, [MARBLE, EBONY, CROWN, MARBLE], 3), kind('TUFT', 0, NONE, null, 70, null, true),
+      kind('HEDGE BUSH', 18, NONE, null, 18, [2, 10, 12, 1]), kind('SIGNPOST', 8, READ, null, 3),
+      kind('TILE SHARDS', 0, NONE, null, 40, [11, 9, 5, 15], true), kind('CHECKER FLOWERS', 0, NONE, null, 40, [2, 10, 12, 13, 1], true),
+      kind('FALLEN ROOK', 26, BREAK, [MARBLE, EBONY], 3, [11, 9, 14]),
+    ],
+    beasts: [beast('PAWNLING', HOP, false, null, 40, 1.0), beast('CHECKER BEETLE', SCUTTLE, false, null, 40, 0.9), beast('KNIGHT MOTH', FLY, false, null, 24, 1.3),
+      beast('ROOK CRAB', WANDER, true, MARBLE, 18, 0.5), beast('BOARD PIGEON', FLY, false, null, 18, 1.6)],
+    host: spec => {
+      const T = G.TILE;
+      const spots = [[G.PAD.x, G.PAD.y], G.KING, G.TABLE, G.TENT, G.STABLE, G.CASTLE, G.IVORY, G.BLACK, G.MAZE_CHEST];
+      return {
+        ground: (x, y) => {
+          const tx = Math.floor(x / T), ty = Math.floor(y / T);
+          return G.walkTile(tx, ty) && G.terrainAt(tx, ty) === 0 && !solidAtStart(spec, 0, x, y);
+        },
+        clear: (x, y) => {
+          const tx = Math.trunc(x / T), ty = Math.trunc(y / T), at = G.regionAt(tx, ty);
+          const near = ([a, b], r) => Math.hypot(x - a, y - b) < r;
+          if (at === G.CATHEDRAL_B || at === G.GREAT || at === G.OPENING) return true;
+          if (spots.some(q => near(q, 200))) return true;
+          if (G.PAWN_T.some(([a, b]) => near([a * T + 120, b * T + 120], 70)) || G.BEACON_T.some(([a, b]) => near([a * T + 120, b * T + 120], 80))) return true;
+          const span = G.MAZE_CELLS * G.MAZE_C;
+          return tx >= G.MAZE_X0 && ty >= G.MAZE_Y0 && tx <= G.MAZE_X0 + span && ty <= G.MAZE_Y0 + span;
+        },
+        zone: (x, y) => G.regionAt(Math.trunc(x / T), Math.trunc(y / T)),
+      };
+    },
+  },
   Circuitra: {
     n: 1, w: C.MW, h: C.MH, seed: 5150, flips: C.Y,
     kinds: [
@@ -85,6 +120,28 @@ export const WILDS = {
         zone: (x, y) => C.zoneCell(cell(x), cell(y)),
       };
     },
+  },
+  Doodlum: {
+    n: 2, w: D.MW, h: D.MH, seed: 4321, flips: D.Y,
+    kinds: [
+      kind('DRAWN PEBBLES', 0, NONE, null, 50, null, true), kind('ERASER ROCK', 20, BREAK, [GRAPHITE, GRAPHITE, CRAYON], 9),
+      kind('PENCIL SHAVINGS', 0, NONE, null, 25, null, true), kind('STICKY NOTE', 0, READ, null, 4, null, true),
+      kind('CRAYON BOX', 14, OPEN, [CRAYON, PAINT, GRAPHITE, CRAYON], 3), kind('PAPER FLOWER', 0, NONE, null, 45, null, true),
+      kind('PAPER BALL', 10, NONE, null, 10), kind('PAPERCLIP', 0, NONE, null, 12, null, true), kind('INK SPOT', 0, NONE, null, 14, null, true),
+      kind('SHARPENER', 14, BREAK, [GRAPHITE, GRAPHITE], 4), kind('PAINT TUBE', 0, PICK, [PAINT], 3), kind('ORIGAMI TREE', 22, NONE, null, 14, [6, 4, 1, 6]),
+    ],
+    beasts: [beast('PAPER CRANE', FLY, false, null, 30, 1.4), beast('SKETCH RABBIT', HOP, false, null, 36, 1.2), beast('DOODLE SNAIL', WANDER, true, GRAPHITE, 20, 0.25),
+      beast('SCRIBBLE BIRD', FLY, false, null, 24, 1.7), beast('PAINT BUG', SCUTTLE, true, PAINT, 30, 0.7)],
+    host: spec => ({
+      ground: (x, y) => x > 20 && y > 20 && x < D.MW - 20 && y < D.MH - 20 && Math.abs(y - D.riverAt(x)) >= D.RIVER_HALF && !solidAtStart(spec, 2, x, y),
+      clear: (x, y) => {
+        if ([[D.PAD.x, D.PAD.y], ...Object.values(D.SPOT)].some(([a, b]) => Math.hypot(x - a, y - b) < 230)) return true;
+        if (Math.abs(x - D.SPOT.blank[0]) < D.BLANK_W / 2 + 60 && Math.abs(y - D.SPOT.blank[1]) < D.BLANK_H / 2 + 60) return true;
+        if (Math.abs(y - D.riverAt(x)) < D.RIVER_HALF + 50) return true;
+        return D.TOOL_SPOT.some(q => q && Math.hypot(x - q[0], y - q[1]) < 80);
+      },
+      zone: (x, y) => D.pageOf(x, y),
+    }),
   },
 };
 

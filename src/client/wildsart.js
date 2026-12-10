@@ -4,6 +4,8 @@ import { VIEW_W as W, VIEW_H as H } from '../sim/space.js';
 import { WILDS, wildsOf, near, beastAt, FLY, HOP } from '../sim/wilds.js';
 import { WORLDS } from '../sim/worlds.js';
 import { frame } from './gameart.js';
+import { thing } from './doodletint.js';
+import { RGB } from './doodleart.js';
 import { apart } from './apart.js';
 
 export function paintWilds(name, g, ws, camX, camY, tick) {

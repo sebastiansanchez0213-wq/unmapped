@@ -1,4 +1,4 @@
-// DEEP: the long quest chain laid over Flesheng, Corona, Vigil and Null. Each planet hands in a table (cfg): named
+﻿// DEEP: the long quest chain laid over Flesheng, Corona, Vigil and Null. Each planet hands in a table (cfg): named
 // places and people scattered over its map, a chain of steps (talk, gather, read, visit, pylons, hunt, fight) grouped
 // into acts that show up on the notepad, and the creatures that make the walk dangerous (lurkers that stalk and lunge,
 // guardians that also shoot). Where everything stands is made from fixed numbers the first time a planet is visited
@@ -36,35 +36,15 @@ export const deepOf = ws => (ws.deep ??= { sites: null, i: 0, n: 0, taken: {}, s
 
 // ---- where everything stands ----
 
-/** A flood of open ground from the ship, on the same 32 px grid auto play walks, inside a box: so nothing is put in a shut courtyard. */
-function floodFrom(spec, ws, pad, box, cell = 32) {
-  const W = Math.ceil((box.x1 - box.x0) / cell), H = Math.ceil((box.y1 - box.y0) / cell), seen = new Uint8Array(W * H), open = (i, j) => !spec.solid(ws, box.x0 + (i + 0.5) * cell, box.y0 + (j + 0.5) * cell, NOBODY);
-  let si = Math.floor((pad.x - box.x0) / cell), sj = Math.floor((pad.y - box.y0) / cell);
-  for (let r = 0; r < 40 && !(si >= 0 && sj >= 0 && si < W && sj < H && open(si, sj)); r++) { si += r % 2 ? 1 : -1; sj += r % 3 ? 1 : 0; }
-  const stack = [si + sj * W];
-  while (stack.length) {
-    const k = stack.pop(), i = k % W, j = (k - i) / W;
-    if (i < 0 || j < 0 || i >= W || j >= H || seen[k] || !open(i, j)) continue;
-    seen[k] = 1;
-    if (i + 1 < W) stack.push(k + 1);
-    if (i > 0) stack.push(k - 1);
-    if (j + 1 < H) stack.push(k + W);
-    if (j > 0) stack.push(k - W);
-  }
-  return (x, y) => { const i = Math.floor((x - box.x0) / cell), j = Math.floor((y - box.y0) / cell); return i >= 0 && j >= 0 && i < W && j < H && !!seen[i + j * W]; };
-}
-
 function layout(spec, ws, cfg) {
   const D = deepOf(ws), sites = {}, list = [], pad = { x: spec.pad.x, y: spec.pad.down ?? spec.pad.y };
-  const flood = cfg.flood ? floodFrom(spec, ws, pad, cfg.flood(ws, pad)) : null;
-  const M = cfg.margin ?? 500, ring = [[0, 0], [70, 0], [-70, 0], [0, 70], [0, -70], [50, 50], [-50, -50], [50, -50], [-50, 50]];
-  const okay = (x, y, sep, keepOut, def) => {
-    if (x < M || y < M || x > (cfg.mapW ?? spec.mapW) - M || y > (cfg.mapH ?? spec.mapH) - M) return false;
+  const M = 500, ring = [[0, 0], [70, 0], [-70, 0], [0, 70], [0, -70], [50, 50], [-50, -50], [50, -50], [-50, 50]];
+  const okay = (x, y, sep, keepOut) => {
+    if (x < M || y < M || x > spec.mapW - M || y > spec.mapH - M) return false;
     if (cfg.reach && !cfg.reach(x, y)) return false;
-    if (flood && !flood(x, y)) return false;
     for (const [dx, dy] of ring) if (spec.solid(ws, x + dx, y + dy, NOBODY)) return false;
-    if (cfg.ok && !cfg.ok(ws, x, y, def)) return false;
-    if (Math.hypot(x - pad.x, y - pad.y) < (cfg.keep ?? 1400)) return false;
+    if (cfg.ok && !cfg.ok(ws, x, y)) return false;
+    if (Math.hypot(x - pad.x, y - pad.y) < 1400) return false;
     return !list.some(s => Math.hypot(s.x - x, s.y - y) < Math.min(sep, s.sep ?? sep) + keepOut);
   };
   const put = (key, kind, def, idx, first) => {
@@ -80,7 +60,7 @@ function layout(spec, ws, cfg) {
         x = pad.x + Math.cos(a) * d; y = pad.y + Math.sin(a) * d;
       }
       x = Math.round(x); y = Math.round(y);
-      if (!okay(x, y, t > 600 ? sep / 3 : sep, 0, def)) continue;
+      if (!okay(x, y, t > 600 ? sep / 3 : sep, 0)) continue;
       const s = { key, kind, x, y, name: def.name, r: def.r ?? 0, sep };
       list.push(s);
       return s;
@@ -96,10 +76,9 @@ function layout(spec, ws, cfg) {
   };
   for (const def of cfg.sites) {
     const n = def.n ?? 1;
-    let first = def.near ? list.find(s => s.key === def.near) : null;
-    const nearOne = !!def.near;
+    let first = null;
     for (let k = 0; k < n; k++) {
-      const key = n > 1 ? `${def.key}#${k}` : def.key, s = put(key, def.kind, nearOne ? { ...def, spread: def.nd ?? 400 } : def, nearOne ? k + 1 : k, first);
+      const key = n > 1 ? `${def.key}#${k}` : def.key, s = put(key, def.kind, def, k, first);
       if (!first) first = s;
       sites[key] = { x: s.x, y: s.y, kind: s.kind, name: n > 1 ? `${def.name}` : def.name, r: s.r, grp: n > 1 ? def.key : undefined, look: def.look ?? 0, i: k };
     }
@@ -153,7 +132,7 @@ export function goal(cfg, D) {
 
 function progressText(st, D) {
   if (st.t === 'gather' || st.t === 'read') return ` (${Math.min(D.n, st.n)}/${st.n})`;
-  if (st.t === 'hunt') return ` (${Math.min(D.n, st.total)}/${st.total})`;
+  if (st.t === 'hunt') return ` (${Math.min(D.kills, st.total)}/${st.total})`;
   if (st.t === 'pylons') return ` (${D.n}/${st.keys.length})`;
   return '';
 }
@@ -264,8 +243,8 @@ function foeTick(spec, ws, cfg, D, f, out) {
       f.hold = 0;
       if (--f.hp <= 0) {
         f.dead = T.def.type === 'lurker' ? 4200 : -1;
-        if (T.def.type === 'lurker') { D.kills++; if (stepOf(cfg, D)?.t === 'hunt') D.n++; }
-        for (const p of out) say(p, T.def.type === 'lurker' ? `${T.def.name} DOWN (${D.n})` : `${T.def.name} IS BEATEN`);
+        if (T.def.type === 'lurker') D.kills++;
+        for (const p of out) say(p, T.def.type === 'lurker' ? `${T.def.name} DOWN (${D.kills})` : `${T.def.name} IS BEATEN`);
         D.beaten ??= {};
         D.beaten[f.def] = 1;
         return;
@@ -293,7 +272,7 @@ function shotTick(spec, ws, cfg, D, out) {
 /** The site (or sprawled thing) E would work on near a player: {kind, key, x, y, hold}. */
 function reach(ws, cfg, p) {
   const D = deepOf(ws);
-  if (!D.sites || p.eaten || (cfg.inside && !cfg.inside(p))) return null;
+  if (!D.sites || p.eaten) return null;
   const st = stepOf(cfg, D);
   let best = null, bd = REACH;
   for (const [key, s] of Object.entries(D.sites)) {
@@ -323,7 +302,7 @@ function talk(state, ws, cfg, D, p, key) {
 }
 
 function lore(ws, cfg, D, p, key) {
-  const s = D.sites[key], lines = cfg.lore[((s.i ?? 0) + (s.look ?? 0)) % cfg.lore.length];
+  const s = D.sites[key], lines = cfg.lore[(s.look ?? 0) % cfg.lore.length];
   tell(p, ...lines);
   const st = stepOf(cfg, D);
   if (st?.t === 'read' && s.grp === st.grp && !D.taken[key]) {
@@ -365,7 +344,7 @@ export function withDeep(name, spec, cfg) {
       if (!out.length) return;
       if (!D.sites) layout(spec, ws, cfg);
       D.clock++;
-      const here = out.filter(p => (p.area === 'planet' || p.area === undefined) && (!cfg.inside || cfg.inside(p)));
+      const here = out.filter(p => p.area === 'planet' || p.area === undefined);
       // the creatures only think when someone is within a few screens
       for (const f of Object.values(D.foes)) {
         if (f.dead < 0) continue;
@@ -401,7 +380,7 @@ export function withDeep(name, spec, cfg) {
       // exploring and the like finish by themselves
       const cur = stepOf(cfg, D);
       if (cur?.t === 'visit' && D.seen[cur.at]) advance(state, ws, cfg, here, cur.done);
-      else if (cur?.t === 'hunt' && D.n >= cur.total) advance(state, ws, cfg, here, cur.done);
+      else if (cur?.t === 'hunt' && D.kills >= cur.total) advance(state, ws, cfg, here, cur.done);
       else if (cur?.t === 'fight' && D.beaten?.[cur.foe]) advance(state, ws, cfg, here, cur.done);
     },
     objectives(ws, viewer, clock) {
@@ -423,8 +402,4 @@ export function withDeep(name, spec, cfg) {
     },
   };
 }
-
-
-
-
 

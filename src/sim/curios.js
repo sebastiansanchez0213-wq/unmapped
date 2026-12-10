@@ -12,13 +12,13 @@ import { inVillage, PLACES } from './villages.js';
 import { shipKeep } from './shipzone.js';
 import { bearing } from './folk.js';
 import { ODD } from './derma.js';
-import { withDeeper, DEEP } from './deeper.js';
 
 export const SORTS = ['launch', 'door', 'gift', 'guide', 'show'];
 export const CURIOS = {
   Derma: { launch: 'A SNEEZING PORE', door: 'A SWALLOWING MOUTH', gift: 'A FAT BLISTER', guide: 'A POINTING FINGER', show: 'A YAWNING LUMP' },
+  Lethe: { launch: 'A LONG SWING', door: 'A STANDING DOOR', gift: 'A WISHING WELL', guide: 'A WEATHERVANE', show: 'A MUSIC BOX' },
 };
-const SEED = { Derma: 8300 };
+const SEED = { Derma: 8300, Lethe: 8400 };
 const CELL = 2100, MW = 24000, MH = 18000;
 export const FLIGHT = 42, REACH = 90, SHOW = 400;
 const AGAIN = 50 * 180; // a gift comes back after three minutes
@@ -144,8 +144,7 @@ function use(name, spec, state, ws, player, hit) {
   say(player, `${title} PERFORMS`);
 }
 
-export function withCurios(name, base) {
-  const spec = DEEP[name] ? withDeeper(name, base) : base;
+export function withCurios(name, spec) {
   return {
     ...spec,
     create: state => ({ ...spec.create(state), curio: { used: {}, on: {} } }),

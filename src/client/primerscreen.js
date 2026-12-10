@@ -15,6 +15,7 @@ import * as P from '../sim/primer.js';
 import { WORLDS } from '../sim/worlds.js';
 import { ART } from './worldart.js';
 import { apart } from './apart.js';
+import { ChessDuel } from './chessgame.js';
 import { shadow } from './planetdraw.js';
 import { displayName } from '../sim/names.js';
 import { G, rgb, mod } from './g.js';
@@ -30,6 +31,7 @@ import { Inventory, picture } from './inventory.js';
 import { ChoiceBox } from './choicebox.js';
 import { BugDesktop } from './bugdesktop.js';
 import { sfx } from './audio.js';
+import { underClump } from './swarmart.js';
 import { JavaRandom } from '../sim/rng.js';
 import { hintFor } from './hints.js';
 import { SIZES, ZOOMS } from '../sim/hover.js';
@@ -83,7 +85,6 @@ export class PrimerScreen {
     this.hintY = 0;
     this.choosing = false; // picking the notepad line to get a hint about
     this.rowsAt = []; // where each objective line sits on the notepad
-    this.notePage = 0; this.notePages = 1; // a long list is turned over a page at a time
     this.enter();
   }
 
@@ -191,8 +192,7 @@ export class PrimerScreen {
 
     const primer = state.landed === 'Primer';
     // what a planet says to this player
-    const fighting = ART[state.landed]?.fighting?.(player);
-    if (!fighting && !primer && player.talk && this.told !== `${state.landed} ${player.talk.n}`) {
+    if (!primer && player.talk && this.told !== `${state.landed} ${player.talk.n}`) {
       this.told = `${state.landed} ${player.talk.n}`;
       this.talk = [...player.talk.lines];
       this.typed = 0;
@@ -206,15 +206,6 @@ export class PrimerScreen {
       this.typed = 0;
       sfx('blip', 60);
     }
-    if (fighting) { // a fight takes the whole screen: whatever was open shuts, and no click or key reaches anything under it
-      this.talk = [];
-      this.choosing = false;
-      if (this.inventory.panel) this.inventory.open(null, commands);
-      const axis = (a, b) => (a.some(k => held.has(k)) ? -1 : b.some(k => held.has(k)) ? 1 : 0);
-      this.keys(player, axis(['a', 'arrowleft'], ['d', 'arrowright']), axis(['w', 'arrowup'], ['s', 'arrowdown']), false, held.has('shift') || held.has(' '), commands);
-      ART[state.landed].input({ input, state, ws: state.worlds[state.landed], player, camera: this.camera, commands, busy: false, onThing: () => false });
-      return commands;
-    }
     this.typed += 2;
     if (this.talk.length > 0 && dialogueOver(this.talk[0], this.typed, 2)) { this.talk.shift(); this.typed = 0; } // it goes by itself
     this.react(player, p, input);
@@ -225,11 +216,6 @@ export class PrimerScreen {
       return commands;
     }
     const hint = { x: 8 + 49, y: 92 + this.hintY, w: 70, h: 15 };
-    if (this.notes && !this.inventory.panel && this.notePages > 1 && clicks.some(c => inRect(c, { x: 8 + 124, y: 92 + this.hintY, w: 38, h: 15 }))) { // the page corner
-      this.notePage = (this.notePage + 1) % this.notePages;
-      sfx('select', 60);
-      return commands;
-    }
     const inv = this.inventory;
     const spent = !!p.hinted?.includes(state.landed);
     if (!this.notes || inv.panel || spent) this.choosing = false;
@@ -287,6 +273,7 @@ export class PrimerScreen {
     this.keys(player, x, y, held.has('e') && !wasOpen, held.has('shift') || held.has(' '), commands);
 
     if (pressed.has('f')) inv.toggle(commands);
+    if (pressed.has('g') && player.area === 'planet' && state.landed !== 'Empyrean' && !inv.panel && p.bag.includes('microbot_clump')) { commands.push({ type: 'swarm' }); sfx('select', 60); } // the Planet Clump
     // what you took from him: Q puts it on or off (R, the mask's view, is above; long strings are below)
     if (took(state) && player.area === 'planet' && pressed.has('q')) { commands.push({ type: 'wear' }); sfx('select', 60); }
 
@@ -367,7 +354,7 @@ export class PrimerScreen {
         y: at.y,
         draw: () => {
           const x = Math.round(at.x - cx), y = Math.round(at.y - cy);
-          if (o.area === 'planet') { ART[state.landed]?.under?.(g, o, x, y, state.worlds[state.landed]); }
+          if (o.area === 'planet') { underClump(g, o, x, y, clock); ART[state.landed]?.under?.(g, o, x, y, state.worlds[state.landed]); }
           const size = o.hover?.on ? SIZES[o.hover.size] : 1; // hovermode: you stand on the same spot, bigger or smaller
           shadow(g, x, y + 26, 34 * size);
           if (o.bot) drawHelper(ctx, o.kind, x, y, o.face, o.moving, clock);
@@ -375,10 +362,7 @@ export class PrimerScreen {
             const walking = o.moving && !(o.area === 'planet' && ART[state.landed]?.riding?.(state.worlds[state.landed], o)) ? Math.trunc(clock / 15) % 2 : 0;
             const up = this.strings.legs(g, state, o, me, x, y, cx, cy); // carried on its tentacles
             drawGeared(ctx, g, state, o, x, y + 30 - 30 * size - (o.lift ?? 0) - up, 60 * size, clock, up ? 0 : walking,
-              (px, py, face, frame) => {
-              const k = o.keys, slant = o.moving && k?.x && k?.y;
-              return drawCrewMember(ctx, o.outfit, px, py, 60 * size, slant ? (k.x < 0 ? 'left' : 'right') : face, false, frame);
-            });
+              (px, py, face, frame) => drawCrewMember(ctx, o.outfit, px, py, 60 * size, face, false, frame));
           }
           if (o.area === 'planet') ART[state.landed]?.over?.(g, o, x, y, state.worlds[state.landed]);
           if (outside && o.stamina < 1) { // the breath bar, under your feet
@@ -472,17 +456,17 @@ export class PrimerScreen {
     if (ang != null) ctx.restore();
     ctx.restore();
     const ui = (c, gg) => { // the banner, the notepad, what people say and the question boxes
-      if (!player.deep && !art?.full?.(player)) this.drawBanner(gg, state);
+      if (!player.deep) this.drawBanner(gg, state);
       if (!player.deep && !this.inventory.panel && this.talk.length === 0) art?.hud?.(gg, state.worlds[state.landed]);
     };
     const upright = (c, gg) => { // the notepad, what people say and the question boxes stay upright, to be read
-      if (this.notes && !this.inventory.panel && !held && !player.deep && !art?.full?.(player)) this.drawNotes(gg, state);
+      if (this.notes && !this.inventory.panel && !held && !player.deep) this.drawNotes(gg, state);
       if (!this.inventory.panel && this.talk.length > 0) drawDialogue(c, this.talk[0], this.typed);
       else if (!this.inventory.panel && player.choice && state.landed !== 'Primer') this.choice.draw(gg, player.choice);
     };
     if (ang != null && art?.sideways) this.sidewaysUi(ctx, ang, ui); else ui(ctx, g);
     upright(ctx, g);
-    if (!this.inventory.panel && !held && this.talk.length === 0 && !art?.full?.(player)) arkHud(g, state, player);
+    if (!this.inventory.panel && !held && this.talk.length === 0) arkHud(g, state, player);
     if (this.inventory.panel) this.inventory.draw(ctx, state, player);
     this.ark.draw(g, state, state.tick);
     this.overlook.draw(g, state);
@@ -618,70 +602,23 @@ export class PrimerScreen {
     g.ctx.fillText('E', x + 10, y + 15);
   }
   drawGround(g, p, cx, cy) {
-    // the school grounds, on a 6 px grid (the same fineness as everything else): mown grass with tufts, a sandy path with
-    // pebbles, the concrete yard with painted lines and cracks, a hedge along the edge of the course, and night beyond it
-    const T = 6, ctx = g.ctx;
-    const hs = (a, b, c = 0) => { let h = (a * 374761393 + b * 668265263 + c * 2147483647) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
-    const rgbOf = (c, k) => `rgb(${Math.max(0, Math.min(255, c[0] + k))},${Math.max(0, Math.min(255, c[1] + k))},${Math.max(0, Math.min(255, c[2] + k))})`;
-    const isOut = (wx, wy) => wx < 160 || wy < 420 || wx > P.MAP_W - 160 || wy > 980;
-    const clock = Math.floor(performance.now() / 600);
+    const T = 40;
     for (let y = Math.floor(cy / T); y <= (cy + H) / T; y++) {
       for (let x = Math.floor(cx / T); x <= (cx + W) / T; x++) {
-        const wx = x * T + 3, wy = y * T + 3, r = hs(x, y), px = x * T - cx, py = y * T - cy;
-        let col, k = Math.floor(r * 3) * 5 - 5;
-        if (isOut(wx, wy)) {
-          const edge = !isOut(wx + 30, wy) || !isOut(wx - 30, wy) || !isOut(wx, wy + 30) || !isOut(wx, wy - 30);
-          col = edge ? [26, 22, 52] : [34, 28, 66];
-          ctx.fillStyle = rgbOf(col, k);
-          ctx.fillRect(px, py, T, T);
-          if (!edge && r > 0.965) { // stars, some of which twinkle
-            const tw = (clock + x * 3 + y) % 7 === 0;
-            ctx.fillStyle = tw ? '#fff6c8' : '#9a90d8';
-            ctx.fillRect(px + 3, py + 3, 3, 3);
-            if (tw) { ctx.fillRect(px, py + 3, 3, 3); ctx.fillRect(px + 6, py + 3, 3, 3); ctx.fillRect(px + 3, py, 3, 3); ctx.fillRect(px + 3, py + 6, 3, 3); }
-          }
-          continue;
-        }
-        const path = Math.abs(wy - 690) < 50, yard = !path && wx > P.YARD_X0 && wx < P.YARD_X1;
-        const nearEdge = isOut(wx + 24, wy) || isOut(wx - 24, wy) || isOut(wx, wy + 24) || isOut(wx, wy - 24);
-        if (nearEdge && !path) { // the hedge, leafy
-          col = [46, 108, 62];
-          ctx.fillStyle = rgbOf(col, (r < 0.3 ? -14 : r > 0.8 ? 20 : 0));
-          ctx.fillRect(px, py, T, T);
-          if (r > 0.55 && r < 0.62) { ctx.fillStyle = '#e8708a'; ctx.fillRect(px + 3, py + 3, 3, 3); } // a blossom
-          continue;
-        }
-        if (path) {
-          col = [194, 166, 116];
-          ctx.fillStyle = rgbOf(col, k);
-          ctx.fillRect(px, py, T, T);
-          if (Math.abs(wy - 690) > 41) { ctx.fillStyle = 'rgb(150,124,84)'; ctx.fillRect(px, py, T, T); } // the kerb
-          else if (r > 0.9) { ctx.fillStyle = 'rgb(160,134,94)'; ctx.fillRect(px + 3, py + 3, 3, 3); } // pebbles
-          else if (r < 0.04) { ctx.fillStyle = 'rgb(214,190,140)'; ctx.fillRect(px, py, 3, 3); }
-        } else if (yard) {
-          col = [118, 118, 126];
-          ctx.fillStyle = rgbOf(col, k + ((x + y) % 2 ? 3 : -3));
-          ctx.fillRect(px, py, T, T);
-          if (wy % 120 < T) { ctx.fillStyle = 'rgb(226,220,170)'; ctx.fillRect(px, py + 2, T, 2); } // painted lines
-          if (r > 0.93) { ctx.fillStyle = 'rgb(86,86,96)'; ctx.fillRect(px, py + (r > 0.96 ? 3 : 0), 6, 3); } // cracks
-        } else {
-          col = [92, 164, 90];
-          ctx.fillStyle = rgbOf(col, k + (Math.floor(wy / 48) % 2 ? 4 : -2)); // mown in stripes
-          ctx.fillRect(px, py, T, T);
-          if (r > 0.86) { ctx.fillStyle = 'rgb(66,134,70)'; ctx.fillRect(px + 3, py + 3, 3, 3); ctx.fillRect(px, py + 6, 3, 3); } // a tuft
-          else if (r > 0.82) { ctx.fillStyle = 'rgb(126,196,112)'; ctx.fillRect(px, py, 3, 3); }
-        }
+        const wx = x * T + 20, wy = y * T + 20, odd = (x + y) % 2 === 0;
+        const out = wx < 160 || wy < 420 || wx > P.MAP_W - 160 || wy > 980;
+        const path = !out && Math.abs(wy - 690) < 50;
+        const yard = !out && !path && wx > P.YARD_X0 && wx < P.YARD_X1;
+        g.color(...(out ? (odd ? [46, 40, 86] : [52, 44, 94]) : path ? (odd ? [196, 170, 120] : [186, 160, 112])
+          : yard ? (odd ? [120, 120, 128] : [110, 110, 118]) : odd ? [98, 170, 96] : [90, 160, 88]));
+        g.fill(x * T - cx, y * T - cy, T, T);
+        if (out && mod(x * 7 + y * 3, 5) === 0) { g.color(90, 50, 120); g.oval(x * T - cx + 6, y * T - cy + 6, 27, 27); }
       }
     }
     const petals = [[250, 240, 120], [250, 150, 170], [230, 230, 250], [250, 180, 90]];
     for (const [x, y, kind] of FLOWERS) {
       if (x < 160 || y < 420 || x > P.MAP_W - 160 || y > 980 || Math.abs(y - 690) < 55) continue;
-      apart(`flower ${x},${y}`, () => {
-        const fx = Math.round((x - cx) / 3) * 3, fy = Math.round((y - cy) / 3) * 3, c = petals[kind];
-        g.color(60, 130, 60); g.fill(fx, fy + 3, 3, 6);
-        g.color(...c); g.fill(fx - 3, fy, 3, 3); g.fill(fx + 3, fy, 3, 3); g.fill(fx, fy - 3, 3, 3); g.fill(fx, fy + 0, 3, 3);
-        g.color(255, 244, 190); g.fill(fx, fy, 3, 3);
-      });
+      apart(`flower ${x},${y}`, () => { g.color(...petals[kind]); g.fill(Math.trunc(x - cx), Math.trunc(y - cy), 4, 4); });
     }
   }
 
@@ -821,11 +758,8 @@ export class PrimerScreen {
       if (line) rows.push([line, done, info ? null : text]);
       rows.push(null);
     }
-    const PER = 14;
-    this.notePages = Math.max(1, Math.ceil(rows.length / PER));
-    if (this.notePage >= this.notePages) this.notePage = 0;
-    const shown = rows.slice(this.notePage * PER, this.notePage * PER + PER);
-    const high = Math.min(268, Math.max(W0 - 30, 34 + shown.length * 12 + 10) + 22);
+    while (rows.length > 15) rows.pop();
+    const high = Math.min(268, Math.max(W0 - 30, 34 + rows.length * 12 + 10) + 22);
     const x = 8, y = 92;
     g.color(60, 44, 30); g.fill(x, y + 4, W0, high - 4);
     g.color(240, 232, 206); g.fill(x + 2, y + 6, W0 - 4, high - 8);
@@ -838,11 +772,7 @@ export class PrimerScreen {
     g.text('OBJECTIVES', x + 20, y + 16, 2, ink);
     g.text('J', x + W0 - 14, y + 18, 1, rgb(120, 110, 120));
     this.rowsAt = [];
-    if (this.notePages > 1) {
-      g.color(170, 110, 60); g.fill(x + 124, y + high - 22, 38, 15);
-      g.text(`/ >`, x + 128, y + high - 18, 1, '#fff');
-    }
-    shown.forEach((row, i) => {
+    rows.forEach((row, i) => {
       if (!row) return;
       const [text, done, whole] = row, ry = y + 34 + i * 12;
       if (!done && whole !== null) this.rowsAt.push({ x: x + 16, y: ry - 2, w: W0 - 22, h: 12, line: whole });

@@ -18,12 +18,18 @@ const LIVES = {
   Osseon: [['STILTON', 'spider', [220, 210, 190]], ['ACID RAY', 'fish', [120, 230, 190]], ['SOULMAW', 'beast', [226, 216, 190]]],
   Tempus: [['LUSK', 'star', [190, 170, 240]], ['FRAGSENSE', 'fly', [196, 150, 255]], ['ALLAY GHOST', 'ghost', [190, 220, 255]], ['THE PAUSE', 'spider', [92, 70, 124]], ['IVORY WORM', 'worm', [236, 228, 200]]],
   Vigil: [['VEYL', 'ghost', [230, 220, 240]], ['VIGIL GRAZER', 'beast', [180, 200, 220]], ['VESPER', 'fly', [240, 150, 210]]],
+  Gambit: [['PAWNLING', 'hop', [236, 228, 208]], ['CHECKER BEETLE', 'scuttle', [60, 56, 66]], ['KNIGHT MOTH', 'fly', [230, 222, 200]], ['ROOK CRAB', 'scuttle', [200, 190, 170]], ['BOARD PIGEON', 'fly', [150, 146, 160]]],
   Circuitra: [['CURSOR MOUSE', 'hop', [200, 240, 255]], ['PIXEL CRAB', 'scuttle', [90, 220, 140]], ['GLOWFLY', 'fly', [255, 240, 120]], ['SOLDER SNAIL', 'snail', [180, 190, 200]],
     ['HOVER DRONE', 'fly', [120, 160, 200]], ['BUG', 'scuttle', [230, 80, 60]], ['WIRE SNAKE', 'worm', [240, 180, 60]], ['STATIC MOTH', 'fly', [170, 170, 220]]],
+  Doodlum: [['PAPER CRANE', 'fly', [250, 250, 244]], ['SKETCH RABBIT', 'hop', [220, 216, 206]], ['DOODLE SNAIL', 'snail', [140, 200, 240]], ['SCRIBBLE BIRD', 'fly', [240, 120, 140]],
+    ['PAINT BUG', 'scuttle', [140, 220, 90]], ['DOODLE HOUND', 'beast', [80, 76, 90]], ['INK BAT', 'fly', [50, 44, 80]]],
+  Hollowhall: [['CANDLE SOUL', 'ghost', [255, 220, 150]], ['GHOST STAG', 'beast', [225, 216, 214]], ['SPIRIT MOUSE', 'hop', [200, 196, 230]], ['GRAVE CROW', 'fly', [96, 90, 130]], ['GHOST MOLE', 'hop', [170, 160, 170]]],
   Derma: [['KNUCKLE HULK', 'beast', [200, 112, 108]], ['GAPING MOUND', 'snail', [170, 84, 92]], ['BRISTLE BULL', 'beast', [150, 90, 80]], ['DERMA TICK', 'scuttle', [190, 130, 100]], ['CRAWLING SPINE', 'worm', [214, 120, 112]], ['STARER', 'spider', [200, 112, 108]], ['LISTENER', 'ghost', [220, 148, 134]], ['LEAPER', 'scuttle', [200, 96, 100]],
     ['PORELING', 'ghost', [232, 168, 150]], ['SKIN MOTH', 'fly', [236, 190, 170]], ['PORE WORM', 'worm', [210, 120, 130]], ['DUST MITE', 'scuttle', [216, 190, 150]], ['FUZZ HOPPER', 'hop', [200, 150, 120]],
     ['HAND SPIDER', 'spider', [204, 114, 108]], ['EAR CRAWLER', 'scuttle', [224, 140, 128]], ['FINGERLING', 'worm', [240, 172, 158]], ['BLINKER', 'ghost', [204, 114, 108]], ['MOUTHLET', 'hop', [190, 70, 80]], ['TONGUE SLUG', 'snail', [236, 150, 150]],
     ['NAIL BEETLE', 'scuttle', [250, 212, 208]], ['NOSE SNUFFLER', 'beast', [220, 140, 124]], ['TOOTH TICK', 'scuttle', [244, 236, 216]], ['EYELID MOTH', 'fly', [216, 128, 118]], ['SKIN MITE', 'scuttle', [190, 100, 96]]],
+  Lethe: [['BONE BIRD', 'fly', [236, 230, 214]], ['KEEPER', 'ghost', [232, 224, 216]], ['PALE MOTH', 'fly', [240, 232, 226]], ['VELVET HARE', 'hop', [170, 50, 66]], ['WICK SNAIL', 'snail', [244, 214, 150]], ['QUIET DEER', 'beast', [214, 196, 190]], ['KEYHOLE BEETLE', 'scuttle', [212, 168, 72]], ['RIBBON ADDER', 'worm', [224, 72, 112]], ['CANDLE WALKER', 'ghost', [236, 224, 204]], ['CLOCK MOUSE', 'hop', [168, 160, 180]], ['AIR KOI', 'fly', [240, 144, 76]], ['PARASOL CRANE', 'beast', [140, 44, 72]], ['BUTTON MITE', 'scuttle', [92, 124, 204]], ['PORCH CAT', 'beast', [90, 70, 110]], ['VELVET STAG', 'beast', [156, 36, 56]], ['LAMPLOOKER', 'scuttle', [190, 60, 80]],
+    ['GRINNER', 'beast', [214, 200, 196]], ['FIVE LEGS', 'spider', [200, 180, 186]], ['LONG NECK', 'beast', [190, 150, 150]], ['EAR MOTH', 'fly', [224, 170, 170]], ['THE LOOKERS', 'ghost', [232, 224, 216]], ['BACKWARDS ONE', 'beast', [150, 110, 130]], ['PALE FEEDERS', 'worm', [236, 228, 220]], ['WRONG STAG', 'beast', [120, 50, 66]]],
   Empyrean: [['HALO STRIDER', 'spider', [255, 232, 170]], ['SERAPH JELLY', 'ghost', [230, 220, 255]], ['EYE WHEEL', 'wheel', [255, 210, 90]], ['CHOIR WORM', 'worm', [250, 236, 214]], ['TOWER SNAIL', 'snail', [214, 190, 240]], ['WINGED KNOT', 'fly', [255, 250, 236]]],
 };
 
@@ -35,6 +41,10 @@ const FROM = {
   Circuitra: 'data_shard grounding_rod root_key bug_shell scrap_metal battery_cell',
   Tempus: 'hourglass clock_gear time_fragment tockcoil echo_lantern gnomon_spine spire_wood fungus_cap basalt_chip dust_glass rime_crystal pale_glass marsh_moss echo_pod marsh_berry echo_fruit hollow_heart pause_flesh time_seed glowling chronoheart epoch_key deep_shard pause_core stillcharm',
   Vigil: 'vigil_levledge',
+  Gambit: 'ebony_shard black_crown chess_map marble_chip lost_crown',
+  Doodlum: 'crayon_stub graphite_chunk paint_tube',
+  Null: 'null_heart',
+  Swarm: 'microbot_clump',
 };
 
 const home = id => Object.keys(FROM).find(world => FROM[world].split(' ').includes(id)) ?? 'Empyrean';

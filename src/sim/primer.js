@@ -1,4 +1,4 @@
-// PRIMER, the training planet (from Primer.java), and the way down to it: land, stand in the airlock's
+﻿// PRIMER, the training planet (from Primer.java), and the way down to it: land, stand in the airlock's
 // decontamination chamber, wait for the hatch, walk out. The crew share one set of lessons, tools and bag.
 // No drawing, no input; the state is plain data.
 
@@ -8,6 +8,7 @@ import * as D from './deck.js';
 import { has as helperIs } from './helpers.js';
 import { hoverCommand, outside, SPEEDS, petTick } from './hover.js';
 import { goodTick } from './good.js';
+import { useSwarm, tickSwarm, swift } from './swarmtool.js';
 import { kingUp, tickKing, cut, ARENA } from './sparkking.js';
 import { usePal, tickPal, walkDeep, clickPal } from './pals.js';
 import { WORLDS, BUILT } from './worlds.js';
@@ -153,20 +154,6 @@ export function skipTutorial(state) {
   state.progress.done.push('Primer');
 }
 
-/** A new game begins on Osseon: the ship is already down beside Gloamhold, with you standing outside it. */
-export function startOnOsseon(state) {
-  const old = state.worlds.Osseon;
-  if (old && !(old.os3 >= 8)) { // a save from an older, smaller Osseon: the ship and whoever is out go to where it lands now
-    const pad = WORLDS.Osseon.pad;
-    state.worlds.Osseon = { ...WORLDS.Osseon.create(state), slain: !!old.slain, home: { x: pad.x, y: pad.y + 24 } };
-    if (state.landed === 'Osseon') for (const p of Object.values(state.players)) if (p.area === 'planet') Object.assign(p, { x: pad.x, y: pad.y + 40, os: null });
-  }
-  if (!state.progress.done.includes('Primer') || state.landed || state.worlds.Osseon) return;
-  land(state, 'Osseon');
-  const home = state.worlds.Osseon.home;
-  for (const p of Object.values(state.players)) Object.assign(p, { area: 'planet', x: home.x, y: home.y, keys: { x: 0, y: 0 }, stamina: 1, winded: false });
-}
-
 /** Is everything on this planet's notepad done? */
 export function mayLeave(state) {
   if (state.progress.done.includes(state.landed) || state.progress.waived?.includes(state.landed)) return true; // finished before (or given up by auto play)
@@ -278,6 +265,9 @@ export function primerCommand(state, player, c) {
     return;
   }
   switch (c.type) {
+    case 'swarm': // G: the Planet Clump, on any planet
+      useSwarm(state, player);
+      break;
     case 'wear':
       if (took(state)) { player.worn = !player.worn; delete player.fly; say(player, `${took(state).toUpperCase()} ${player.worn ? 'ON' : 'OFF'}`); }
       break;
@@ -400,7 +390,6 @@ function walk(state, player) {
   const { x: kx, y: ky, shift } = player.keys;
   if (heldUp(state, player)) { player.moving = false; return; } // up on somebody's strings
   if (player.deep) return walkDeep(state, player);
-  if (!(player.stamina >= 0)) player.stamina = 1; // set down on a planet without any breath counted: give it a full one
   if (player.frozen > 0) player.frozen--;
   const free = !!WORLDS[state.landed]?.free?.(state.worlds[state.landed], player); // some fights, and the ray, go any of 8 ways
   const dx = (ky !== 0 && !free) || player.frozen > 0 ? 0 : kx; // else one direction at a time, as in the game
@@ -409,7 +398,7 @@ function walk(state, player) {
   let speed = SPEED;
   if (player.moving && shift && !player.winded && player.stamina > 0) {
     speed *= SPRINT_SPEED * (player.puppet ? (player.puppet.slip > 0 ? 1.6 : 1.25) : 1); // faster against the last boss, and fastest just after tearing free
-    if (state.landed !== 'Osseon') player.stamina -= 1 / 360; // Osseon is far too big to get winded on
+    player.stamina -= 1 / 360;
     if (player.stamina <= 0) { player.stamina = 0; player.winded = true; }
   } else {
     player.stamina = Math.min(1, player.stamina + 1 / 180);
@@ -423,8 +412,9 @@ function walk(state, player) {
     player.winded = false;
     player.frozen = 0;
   } else if (player.moving) speed *= world?.speed?.(state.worlds[state.landed], player) ?? 1; // ground that drags at you
+  if (state.primer.bag.includes('null_heart')) speed *= 1.3; // the Heart of Null
+  speed *= swift(player); // the Planet Clump, spread
   if (!player.bot && helperIs(state, 'lusk')) speed *= 1.15; // a Lusk sets the pace
-  if (!hover && world?.drive?.(state.worlds[state.landed], player, kx, ky)) return; // you are steering something with a mind of its own
   if (!hover && (winging(state, player) || world?.wings?.(state.worlds[state.landed]))) return fly(state, player, dx, dy);
   delete player.fly;
   // heavy water: you are slow to get going, slow to turn and slow to stop
@@ -549,6 +539,7 @@ export function tickLanded(state) {
   const world = WORLDS[state.landed];
   if (world) {
     for (const player of out) {
+      tickSwarm(state, player);
       walk(state, player);
       if (!player.bot) tickPal(state, player);
       if (player.area !== 'planet' || player.deep || heldUp(state, player)) continue; // that step took you inside, or you hang in the air

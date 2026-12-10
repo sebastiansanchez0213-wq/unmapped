@@ -14,13 +14,19 @@ const WHITE = c(255, 255, 255);
 const STYLE = {
   Primer: [c(86, 176, 132), c(52, 44, 94), 'A TRAINING GROUND'],
   Vigil: [c(158, 116, 196), c(84, 132, 84), 'THE WATCHING STORM'],
+  Doodlum: [c(236, 232, 214), c(90, 130, 200), 'A DRAWN WORLD'],
+  Hollowhall: [c(84, 46, 124), c(54, 28, 86), 'THE UNLIT MANOR'],
   Flesheng: [c(170, 44, 73), c(92, 20, 40), 'THE LIVING GROUND'],
   Corona: [c(200, 60, 60), c(110, 30, 60), 'INSIDE THE GIANT'],
+  Gambit: [c(232, 224, 200), c(28, 26, 30), 'THE CHESS WORLD'],
   Circuitra: [c(24, 52, 40), c(10, 18, 16), 'THE MACHINE WORLD'],
   Osseon: [c(0, 140, 186), c(52, 36, 28), 'THE BONE WORLD'],
   Tempus: [c(214, 184, 128), c(86, 102, 88), 'THE TIME WORLD'],
+  Null: [c(60, 60, 72), c(14, 12, 20), 'BEING DELETED'],
   Derma: [c(220, 166, 140), c(180, 110, 96), 'IT LOOKS AT YOU'],
+  Lethe: [c(122, 16, 40), c(70, 6, 24), 'YOU WILL FORGET'],
   Empyrean: [c(250, 240, 214), c(120, 24, 14), 'WHAT YOU DID'],
+  Swarm: [c(24, 26, 36), c(6, 7, 11), 'IT NEVER KEEPS STILL'],
 };
 const UNKNOWN = [c(66, 104, 224), c(40, 40, 80), ''];
 
@@ -197,6 +203,26 @@ const GROUND = {
       return h > 0.62 ? c(224, 136, 128) : h > 0.5 ? c(168, 46, 52) : h > 0.4 ? c(132, 40, 74) : c(96, 24, 50);
     });
   },
+  Hollowhall() {
+    const g = fill((x, y) => {
+      const h = fbm(x, y, 90);
+      return h > 0.6 ? c(96, 56, 140) : h > 0.44 ? c(74, 38, 112) : hash(x, y, 5) > 0.9 ? c(78, 44, 116) : c(54, 28, 86);
+    });
+    for (const x of [22, 38, 70]) {
+      g.color = c(176, 164, 232, 110); g.rect(x, 8, 3, 44);
+      g.color = c(32, 22, 52); g.rect(x - 4, 52, 11, 3); g.rect(x, 54, 3, 8);
+    }
+    g.color = c(26, 16, 40); g.rect(42, 52, 28, 18); g.polygon([40, 56, 72], [52, 40, 52]);
+    g.color = c(255, 182, 72);
+    for (let x = 45; x < 68; x += 6) for (let y = 55; y < 66; y += 6) g.rect(x, y, 3, 3);
+    return g;
+  },
+  Gambit() {
+    return fill((x, y) => {
+      const cream = (idiv(x, 12) + idiv(y, 12)) % 2 === 0, crack = hash(idiv(x, 2), idiv(y, 2), 8) > 0.94, edge = x % 12 === 0 || y % 12 === 0;
+      return cream ? (crack || edge ? c(200, 190, 164) : c(236, 226, 198)) : (crack || edge ? c(66, 62, 70) : c(34, 32, 38));
+    });
+  },
   Circuitra(r) {
     const g = fill((x, y) => hash(idiv(x, 3), idiv(y, 3), 11) > 0.86 ? c(24, 66, 42) : fbm(x, y, 3) > 0.55 ? c(18, 30, 24) : c(9, 12, 12));
     for (let k = 0; k < 26; k++) {
@@ -205,6 +231,21 @@ const GROUND = {
       g.rect(x, y, len, 2); g.rect(x + len - 2, y, 2, 4 + r.nextInt(16));
       g.color = c(150, 255, 190); g.rect(x - 1, y - 1, 3, 3);
     }
+    return g;
+  },
+  Doodlum(r) {
+    const g = fill((x, y) => x === 20 ? c(224, 120, 120) : y % 9 === 0 ? c(156, 194, 232) : c(244, 238, 222));
+    g.color = c(70, 110, 200);
+    for (let x = 0; x < T; x++) g.rect(x, 56 + Math.trunc(Math.sin(x * 0.12) * 9), 1, 6);
+    const paint = [c(222, 70, 70), c(240, 190, 50), c(70, 150, 80), c(150, 90, 190)];
+    for (let k = 0; k < 9; k++) {
+      const x = 14 + r.nextInt(66), y = 12 + r.nextInt(66);
+      g.color = paint[k % 4]; g.oval(x, y, 9, 8);
+      for (let i = 0; i < 6; i++) { const dx = r.nextInt(15), dy = r.nextInt(14); g.rect(x - 3 + dx, y - 3 + dy, 2, 2); }
+    }
+    g.color = c(30, 28, 36); g.oval(52, 28, 15, 14);
+    g.color = c(222, 70, 70); g.rect(54, 26, 11, 4);
+    g.color = WHITE; g.rect(56, 33, 2, 3); g.rect(62, 33, 2, 3);
     return g;
   },
   Primer(r) {
@@ -222,6 +263,15 @@ const GROUND = {
     }
     return g;
   },
+  Null(r) {
+    const g = fill((x, y) => hash(x, y, 70) > 0.9 ? c(76, 74, 84) : fbm(x, y, 71) > 0.55 ? c(48, 46, 54) : c(30, 29, 35));
+    for (let k = 0; k < 20; k++) {
+      g.color = k % 5 === 0 ? c(200, 80, 220) : k % 4 === 0 ? c(236, 232, 244) : c(4, 4, 8);
+      const w = 3 + r.nextInt(7), x = 10 + r.nextInt(70), y = 10 + r.nextInt(70);
+      g.rect(x, y, w, w);
+    }
+    return g;
+  },
   Derma(r) {
     const g = fill((x, y) => Math.abs(noise(x / 14, y / 14, 52) - 0.5) < 0.012 ? c(204, 150, 126) : c(222, 168, 142));
     for (let k = 0; k < 6; k++) {
@@ -230,6 +280,19 @@ const GROUND = {
     }
     g.color = c(70, 46, 36);
     for (let k = 0; k < 14; k++) { const x = 8 + r.nextInt(80), y = 8 + r.nextInt(80); g.rect(x, y, 1, 5); }
+    return g;
+  },
+  Lethe() {
+    const g = fill((x, y) => hash(idiv(x, 2), y, 40) > 0.82 ? c(140, 24, 50) : fbm(x, y, 41) > 0.52 ? c(122, 14, 38) : c(96, 8, 28));
+    bones(g, c(244, 238, 224), 18, 30, 52, 22, 60, 52, 28, 62, 48, 72);
+    g.color = c(244, 238, 224); g.oval(38, 36, 15, 13); g.rect(42, 46, 8, 6);
+    g.color = c(96, 8, 28); g.rect(41, 41, 4, 4); g.rect(48, 41, 4, 4);
+    return g;
+  },
+  Swarm() {
+    const g = fill((x, y) => hash(idiv(x, 2), idiv(y, 2), 90) > 0.93 ? c(70, 170, 220) : fbm(x + 20, y, 91) > 0.55 ? c(34, 38, 52) : c(14, 15, 22));
+    g.color = c(4, 5, 9); g.rect(0, 40, T, 7);
+    for (let k = 0; k < 6; k++) { g.color = c(44, 50, 70); g.rect(10 + k * 14, 52 - (k % 3) * 6, 5, 6 + (k % 3) * 6); }
     return g;
   },
   Empyrean() {

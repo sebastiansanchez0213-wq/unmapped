@@ -218,7 +218,26 @@ export const PIECES = {
     ],
   },
 
+  gambit: {
+    title: 'A Game in the Garden', bpm: 126, hall: 0.26, loud: 0.13, voices: { lead: 'harp', pad: 'strings', bass: 'cello', arp: 'harp', counter: 'violin' },
+    drums: { court: { wood: 'x...o...x...o...', tick: '..o...o...o...o.' } },
+    sections: [
+      { name: 'intro', prog: 'Am Dm E7 Am', arp: 'up:2:0', pad: 'whole', bass: 'walk', vol: 0.8 },
+      { name: 'a', prog: 'Am Dm E7 Am F Dm E7 Am', lead: GAMBIT_A, arp: 'ping:2:-12', bass: 'walk', pad: 'whole', drums: 'court' },
+      { name: 'b', prog: 'C G Am E7 F C E7 Am', lead: GAMBIT_B, v: { lead: 'violin' }, arp: 'ping:2:-12', bass: 'walk', pad: 'whole', drums: 'court', hit: 'crash', vol: 1.08 },
+      { name: 'a2', prog: 'Am Dm E7 Am F Dm E7 Am', lead: GAMBIT_A, double: { voice: 'violin', shift: 12, gain: 0.45 }, arp: 'ping:1:-12', bass: 'pulse', pad: 'whole', drums: 'court', fill: true, vol: 1.1 },
+    ],
+  },
 
+  gambit_duel: {
+    title: 'Mate in Nine', bpm: 140, hall: 0.3, loud: 0.17, fill: 'snare2', voices: { lead: 'organ', pad: 'strings', bass: 'contra', arp: 'harp', counter: 'horn' },
+    drums: { tense: { timpani: 'x.......x.......', rim: '....x.......x...' }, hard: { kick2: 'x.....x.x.......', snare2: '....x.......x...', hat: 'o.o.o.o.o.o.o.o.', timpani: 'x.......x.......' } },
+    sections: [
+      { name: 'a', prog: 'Am F Dm E7 Am F E7 E7', lead: DUEL_A, arp: 'up:2:-12', pad: 'stab', stab: [0, 6, 10], bass: 'gallop', drums: 'tense', hit: 'boom', vol: 0.95 },
+      { name: 'b', prog: 'Dm Am Bdim E7 Dm Am E7 Am', lead: DUEL_B, double: { voice: 'horn', shift: -12, gain: 0.5 }, arp: 'up:1:-12', pad: 'pulse', bass: 'gallop', drums: 'hard', hit: 'crash', fill: true, riser: true, vol: 1.1 },
+      { name: 'a2', prog: 'Am F Dm E7 Am F E7 E7', lead: DUEL_A, double: { voice: 'strings', shift: 12, gain: 0.5 }, arp: 'up:1:-12', pad: 'pulse', bass: 'gallop', drums: 'hard', hit: 'crash', fill: true, vol: 1.15 },
+    ],
+  },
 
   circuitra: {
     title: 'Nightshift', bpm: 128, hall: 0.2, loud: 0.15, pump: 0.55, voices: { lead: 'synth', pad: 'super', bass: 'moog', arp: 'pluck', counter: 'epiano' },
@@ -242,6 +261,14 @@ export const PIECES = {
     ],
   },
 
+  null: {
+    title: 'What the Silence Kept', bpm: 58, hall: 0.65, loud: 0.11, voices: { lead: 'piano', pad: 'drone', bass: 'drone', arp: 'bell', counter: 'cello' },
+    drums: { low: { boom: 'x...............' } }, mix: { pad: 0.35, arp: 0.3 },
+    sections: [
+      { name: 'a', prog: 'Dm Bbmaj7 Gm7 A Dm Bbmaj7 Gm7 Dm', lead: NULL_A, pad: 'whole', bass: 'long', arp: 'broken:8:12' },
+      { name: 'b', prog: 'Gm7 Dm Bbmaj7 A Gm7 Dm Bbmaj7 A', lead: NULL_B, v: { lead: 'piano' }, counter: bars('G3:16', 'D4:16', 'Bb3:16', 'E3:16', 'G3:16', 'D4:16', 'Bb3:16', 'E3:16'), pad: 'whole', bass: 'long', arp: 'broken:4:12', drums: 'low', vol: 1.05 },
+    ],
+  },
 
   corona_muscle: {
     title: 'Under the Skin', bpm: 72, hall: 0.34, loud: 0.13, voices: { lead: 'cello', pad: 'organ', bass: 'sub', arp: 'pluck', counter: 'choir' },
@@ -261,6 +288,14 @@ export const PIECES = {
     ],
   },
 
+  lethe: {
+    title: 'A Room That Forgets You', bpm: 46, hall: 0.7, loud: 0.11, voices: { lead: 'theremin', pad: 'drone', bass: 'sub', arp: 'box', counter: 'cello' },
+    drums: { low: { boom: 'x...............' } }, mix: { pad: 0.4 },
+    sections: [
+      { name: 'a', prog: 'Em Fmaj7 Em Bdim Em Fmaj7 Bdim Em', lead: LETHE_A, pad: 'whole', bass: 'long', arp: 'broken:4:12' },
+      { name: 'b', prog: 'Fmaj7 Em Bdim Em C Em Fmaj7 Em', lead: LETHE_B, v: { lead: 'ocarina' }, pad: 'whole', bass: 'long', arp: 'broken:4:12', drums: 'low', vol: 1.05 },
+    ],
+  },
 
 
 

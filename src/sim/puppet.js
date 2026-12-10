@@ -14,7 +14,7 @@ import { RING } from './osseonmap.js';
 export const ARENA = { x: 19200, y: 15000 }; // the middle of the screen while you fight
 export const FLOOR = { x0: -440, x1: 440, y0: -90, y1: 270 }; // where you can stand, from the middle
 const WIDE = { x0: -450, x1: 450, y0: -250, y1: 260 }; // the memories have the whole screen
-export const MEMORIES = ['pause', 'shokking', 'maw', 'bug', 'inkbeard'];
+export const MEMORIES = ['pause', 'shokking', 'maw', 'bug', 'inkbeard', 'king'];
 export const CURTAIN = { x: 16200, y: 14960 }; // the middle of the great stage, where you wake him
 export const HEARTS = 4, STRING_TICKS = 70, INTRO = 170;
 // The weakness: three sandbags hang over the stage. Pull the rope at a peg (E) and its bag comes down that line. It
@@ -32,6 +32,7 @@ export const PHASES = [
   { kind: 'duel', set: 2, name: 'THE PUPPET MASTER', hp: 2, line: 'No little doll walks off my stage.', hint: LEAD },
   { kind: 'bug', name: 'BACK ON CIRCUITRA: THE BUG', hp: 3, line: 'Remember what was eating the machine?', hint: '' },
   { kind: 'inkbeard', name: 'BACK ON THE ACID SEA: CAPTAIN INKBEARD', hp: 3, line: 'Remember the captain who would not drown?', hint: '' },
+  { kind: 'king', name: 'BACK ON GAMBIT: THE BLACK KING', hp: 3, line: 'Your last game on the black board. Finish it again.', hint: '' },
   { kind: 'finale', name: 'THE PUPPET MASTER', hp: 3, line: 'No more memories. Now YOU dance.', hint: 'CUT THE FOUR STRINGS (HOLD E)' },
 ];export const MASK = { x: 0, y: -150 }; // where his face comes out of the curtains, from the middle
 export const MOUTH = 48; // its mouth, from there
@@ -274,7 +275,14 @@ function advance(ws, out) {
 }
 
 /** A game of chess in the memory is over. */
-export function duelDone() {} // (the chess memory is gone with Gambit)
+export function duelDone(ws, player, result, out) {
+  const b = ws.puppet;
+  if (b?.state !== 'fight' || kind(b) !== 'king') return;
+  if (result === 1) return advance(ws, out);
+  b.next = 90;
+  line(ws, 'That is not how you remember it. Again.', 90);
+  say(player, 'PLAY IT AGAIN');
+}
 
 /** One tick inside a memory: the real fight, with a heart lost wherever it would have got you. */
 function remember(state, ws, cast, out) {
@@ -310,6 +318,9 @@ function remember(state, ws, cast, out) {
     }
     b.hp = SHARDS - f.hits;
     for (let i = 0; i < cast.length; i++) if (there[i].zapped && struckBy(cast[i])) return;
+  } else { // the Black King: the fight was a game of chess, and so is this
+    if (b.next > 0) { b.next--; return; }
+    for (const c of cast) if (!c.mini?.id) c.mini = { n: (c.mini?.n ?? 0) + 1, id: 'chess', army: { memory: true } };
   }
 }
 

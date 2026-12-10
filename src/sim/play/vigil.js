@@ -1,7 +1,6 @@
 // VIGIL: gather levledge, feed a floater three and ride it, rest at a storm shrine.
 
 import { things, floaterAt, beastHomes, underShip, FLOATERS } from '../vigil.js';
-import { questPlay } from './questplay.js';
 
 export function* vigil(h) {
   const ws = h.ws, T = things(ws.up), spots = list => list.map(([x, y]) => ({ x, y }));
@@ -37,6 +36,5 @@ export function* vigil(h) {
     }
   }
   for (let tries = 0; !ws.rested && tries < 8; tries++) yield* h.go(h.closest(spots(T.shrines)), 80);
-  yield* questPlay(h, 'Vigil');
   h.avoid = null;
 }

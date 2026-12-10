@@ -23,7 +23,9 @@ export const ATONE = 300;
 // Deeds.LIST: only ever add to the end
 export const DEEDS = [
   ['derma_tick', 'THE SKIN'],
-  ['pause_spider', 'THE PAUSE'], ['circuit_root', 'ROOT'],
+  ['lethe_stranger', 'THE FORGETFUL ONE'], ['null_world', 'NULL'], ['pause_spider', 'THE PAUSE'], ['gambit_king', 'THE BLACK KING'],
+  ['circuit_root', 'ROOT'], ['hollow_souls', 'THE CANDLE SOULS'],
+  ['lethe_bird', 'THE BONE BIRD'],
 ];
 export const NONE = 0, HELPED = 1, HURT = 2;
 const N = DEEDS.length;
@@ -47,40 +49,7 @@ export const unatoned = ws => ws.deed.filter((d, i) => d === HURT && !ws.atoned[
 export const unread = ws => ws.deed.filter((d, i) => d === HELPED && !ws.met[i]).length;
 export const unfaced = ws => ws.deed.filter((d, i) => d === HURT && !ws.faced[i]).length;
 /** The stage stays shut until every record has been looked at. */
-export const locked = ws => unread(ws) + unfaced(ws) + trialsLeft(ws) > 0;
-// THE EIGHT TRIALS: shrines far apart across the whole land, four in the light and four in the fire. Each wants you to stand
-// at it and hold E a long while, and the stage stays shut until all eight are done. (Old saves get the fields on arrival.)
-export const TRIALS = [
-  ['THE LONG WALK', 'You have come a very long way to stand here.', 'Every step was yours.'],
-  ['THE WEIGHT', 'Everything you carried is set down, one thing at a time.', 'It was heavier than you remembered.'],
-  ['THE HUNGER', 'You were hungry for something that was never food.', 'It is quiet now.'],
-  ['THE SILENCE', 'No one speaks. No one has to.', 'You hear your own name, once, from far off.'],
-  ['THE MIRROR', 'The glass shows who stood next to you the whole way.', 'You look away, and then you do not.'],
-  ['THE FLAME', 'Your hands are held in it, and are not burned.', 'It only wanted to be looked at.'],
-  ['THE BELL', 'It rings once, and every world you visited answers.', 'You count them, and none are missing.'],
-  ['THE LAST LIGHT', 'The light goes out of the shrine and into you.', 'The way east is open.'],
-];
-export const TRIAL_TICKS = 420;
-const TRIAL_X = [2600, 21200, 9800, 15800, 5200, 18400, 12400, 7800];
-const ensureTrials = ws => { ws.trial ??= TRIALS.map(() => false); ws.trialT ??= TRIALS.map(() => 0); ws.trialWho ??= -1; };
-export const trialsLeft = ws => { ensureTrials(ws); return ws.trial.filter(d => !d).length; };
-/** Where trial i stands: light and fire alternate, and a hell shrine is moved clear of the vents. */
-export function trialSpot(ws, i) {
-  const x = TRIAL_X[i], up = i % 2 === 0, base = edge(x), far = (i % 3) * 900;
-  let y = up ? base - 1300 - far : base + 1500 + far;
-  y = Math.max(top(ws) + 900, Math.min(bottom(ws) - 900, y));
-  if (!up) {
-    for (let k = 0; k < 24; k++) { // a shrine in a vent would send you back while you stand at it
-      const v = nearest(700, 611, 0.4, x, y + k * 160);
-      if (!v || v[3] > 220) { y += k * 160; break; }
-    }
-    y = Math.min(y, bottom(ws) - 900);
-  }
-  const ship = ws.ship;
-  if (ship && x > ship.x0 - 100 && x < ship.x1 + 100 && y > ship.y0 - 100 && y < ship.y1 + 100) return [x, up ? ship.y0 - 150 : ship.y1 + 150];
-  return [Math.round(x), Math.round(y)];
-}
-
+export const locked = ws => unread(ws) + unfaced(ws) > 0;
 const nearStage = (x, y) => Math.abs(x - WX) < 750 && Math.abs(y - LINE) < 800;
 
 const mod = (a, n) => ((a % n) + n) % n;
@@ -138,8 +107,6 @@ function inReach(ws, player) {
     else if (!ws.faced[i]) add(x, y, 130, { record: i });
     else if (!ws.atoned[i]) add(x, y, 140, { amend: i });
   }
-  ensureTrials(ws);
-  for (let i = 0; i < TRIALS.length; i++) if (!ws.trial[i]) { const [x, y] = trialSpot(ws, i); add(x, y, 150, { trial: i }); }
   return list.sort((a, b) => a.d - b.d)[0] ?? null;
 }
 
@@ -188,7 +155,6 @@ export const empyrean = {
     if (Boss.beaten(ws)) ws.beatenOnce = true;
     if (ws.won && !ws.beatenOnce) Object.assign(ws, { won: false, after: 0 }); // saved back when the scales won it
     readDeeds(state, ws);
-    ensureTrials(ws);
     ws.ship = shipBox(state);
     player.safe = [PAD.x + 60, PAD.y - 24];
     const h = ws.deed.filter(d => d === HELPED).length, b = ws.deed.filter(d => d === HURT).length;
@@ -248,31 +214,6 @@ export const empyrean = {
       ws.atoneT = Math.max(0, ws.atoneT - 3);
       if (ws.atoneT === 0) ws.atoneWho = -1;
     }
-    // a trial: hold E at its shrine; letting go lets it fade
-    ensureTrials(ws);
-    let trying = null;
-    for (const p of out) {
-      if (!p.keys?.e) continue;
-      const t = inReach(ws, p);
-      if (t?.trial !== undefined && (ws.trialWho < 0 || ws.trialWho === t.trial)) { trying = [p, t.trial]; break; }
-    }
-    if (trying) {
-      const [p, i] = trying;
-      if (ws.trialWho !== i) { ws.trialWho = i; say(p, TRIALS[i][0]); }
-      ws.trialT[i]++;
-      if (ws.trialT[i] === Math.floor(TRIAL_TICKS / 3)) tell(p, TRIALS[i][0], TRIALS[i][1]);
-      if (ws.trialT[i] === Math.floor(TRIAL_TICKS * 2 / 3)) say(p, TRIALS[i][2]);
-      if (ws.trialT[i] >= TRIAL_TICKS) {
-        ws.trial[i] = true;
-        ws.trialWho = -1;
-        const left = trialsLeft(ws);
-        say(p, left ? `${TRIALS[i][0]}: DONE. ${left} LEFT` : 'ALL EIGHT TRIALS ARE DONE');
-        tell(p, TRIALS[i][0] + ': done.', TRIALS[i][2], left ? `${left} trials are still waiting.` : 'The great stage is open to you now, far to the east.');
-      }
-    } else if (ws.trialWho >= 0) {
-      ws.trialT[ws.trialWho] = Math.max(0, ws.trialT[ws.trialWho] - 4);
-      if (ws.trialT[ws.trialWho] === 0) ws.trialWho = -1;
-    }
   },
 
   target(state, ws, player) {
@@ -282,7 +223,7 @@ export const empyrean = {
   use(state, ws, player) {
     const out = Object.values(state.players).filter(p => p.area === 'planet');
     if (Boss.puppetTarget(ws, player)?.curtain && !ws.won && locked(ws)) {
-      return tell(player, 'THE GREAT STAGE is shut.', unread(ws) ? 'Some records of help are still unread in the light.' : unfaced(ws) ? 'Some records of harm are still unread in the fire.' : trialsLeft(ws) + ' of the eight trials are still undone. They stand far apart, in the light and in the fire.');
+      return tell(player, 'THE GREAT STAGE is shut.', unread(ws) ? 'Some records of help are still unread in the light.' : 'Some records of harm are still unread in the fire.');
     }
     if (Boss.puppetUse(state, ws, player, out)) return;
     if (Sky.open(ws)) return void (Story.takeUse(state, ws, player) || Sky.use(state, ws, player, DEEDS));
@@ -305,8 +246,6 @@ export const empyrean = {
     if (ws.won) return !ws.took ? [(Story.TAKES.mask[0] + Story.TAKES.wings[0]) / 2, Story.TAKES.mask[1]] : !ws.sky?.pip ? Sky.PIP : null;
     for (let i = 0; i < N; i++) if (ws.deed[i] === HELPED && !ws.met[i]) return spot(ws, i);
     for (let i = 0; i < N; i++) if (ws.deed[i] === HURT && !ws.faced[i]) return spot(ws, i);
-    ensureTrials(ws);
-    for (let i = 0; i < TRIALS.length; i++) if (!ws.trial[i]) return trialSpot(ws, i);
     return [Boss.CURTAIN.x, Boss.CURTAIN.y];
   },
 
@@ -322,7 +261,6 @@ export const empyrean = {
     return [
       [h === 0 ? 'RECORDS OF HELP: READ' : `READ THE RECORDS OF HELP (${h} LEFT)`, h === 0],
       [b === 0 ? 'RECORDS OF HARM: REVIEWED' : `REVIEW THE RECORDS OF HARM (${b} LEFT)`, b === 0],
-      [trialsLeft(ws) === 0 ? 'THE EIGHT TRIALS: DONE' : 'THE EIGHT TRIALS (HOLD E AT EACH SHRINE): ' + trialsLeft(ws) + ' LEFT', trialsLeft(ws) === 0],
       [Boss.beaten(ws) ? 'THE PUPPET MASTER: DEFEATED. YOU BEAT THE GAME'
         : locked(ws) ? 'THEN: THE GREAT STAGE (EAST)' : 'ON THE GREAT STAGE (EAST), PRESS E', Boss.beaten(ws)],
       [left === 0 ? 'NOTHING LEFT UNAMENDED' : `AMEND THE RECORDS (HOLD E): ${left} LEFT`, left === 0, true],

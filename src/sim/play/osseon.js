@@ -9,8 +9,6 @@ import {
 import * as Tide from '../tidemother.js';
 import * as Cave from '../seacave.js';
 import { shipPlace } from '../primer.js';
-import { DEF } from '../osseonquest.js';
-import { questJob } from './kitplay.js';
 
 const NODE = 420, GAP = 0.8;
 const SHORE = ['sample_fen_coral', 'sample_acid_pearl', 'sample_lure_bulb'];
@@ -273,8 +271,6 @@ export function* osseon(h) {
     yield* h.walk(ws.home, 70);
     yield* h.use();
   }
-  // ---- the Bone Roads (sim/osseonquest.js) ----
-  yield* questJob(h, DEF);
 }
 osseon.home = home;
 

@@ -5,6 +5,7 @@
 import { frame } from './gameart.js';
 import { sprite } from './planetdraw.js';
 import { LANDS } from './empyreanwild.js';
+import { PAL as LETHE_PAL, ART as LETHE_ART } from './letheart.js';
 import { lashImage } from './vigilart.js';
 import { rgb } from './g.js';
 
@@ -70,8 +71,11 @@ const own = (pal, a, b, c, big) => () => [a, b, c].flatMap(art => [letters(art, 
 
 const BUILD = {
   Derma: own(FLESH, HAIR_TUFT, CURLS, TAG_BUD, HAIR_TREE),
+  Null: own(HUSH, STATIC, QUIET_BUD, STATIC, BLANK_TREE),
   Primer: own(FIRST, FERN, BERRIES, DAISY, FIRST_TREE),
+  Gambit: () => [...wild(0, 6, 0), ...wild(0, 7, 2), ...wild(0, 10, 2), ...wild(0, 2, 0)],
   Circuitra: () => [...wild(1, 8, 0), ...wild(1, 6, 0)],
+  Doodlum: () => [...wild(2, 5, 0), ...wild(2, 5, 0), ...wild(2, 11, 0, true)],
   Corona: () => [0, 1, 2, 3, 4].flatMap(kind => [0, 1].map(biome => (kind < 2 ? tree : plant)(() => frame(`corona/plant${kind}_${biome}_${biome}`, 1)))),
   Flesheng: () => [
     ...[0, 1, 2, 3].map(n => tree(() => frame(`flesh/white${n}`, 1))),
@@ -83,6 +87,8 @@ const BUILD = {
   ],
   Osseon: () => ['osseon/sample_fen_coral', 'osseon/sample_soul_cap', 'items/sample_stalkcoil'].map(path => plant(() => frame(path, 1), 40)),
   Vigil: () => [-10, 0, 10].map(sway => plant(() => lashImage(0, sway, false), 96)),
+  Lethe: () => [letters(LETHE_ART[23], LETHE_PAL, 5), letters(LETHE_ART[23], LETHE_PAL, 4), letters(LETHE_ART[9], LETHE_PAL, 8, true)],
+  Hollowhall: () => [letters(CANDLES, MOOR, 4), letters(DEAD_TREE, MOOR, 8, true)],
   Empyrean: () => Object.values(LANDS).slice(0, 4).flatMap(land => land.grows.map(([art, colours, px]) => letters(art, colours, px - 2, art.length > 8))),
 };
 

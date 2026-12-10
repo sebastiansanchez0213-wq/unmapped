@@ -44,6 +44,32 @@ export const FOLK = {
       sight('THE DRUM MEMBRANE', 'A tight round window in the ground. You tap out a rhythm and something taps it back.', 'tune'),
     ],
   },
+  Lethe: {
+    people: 'KEEPER', coin: 'MARBLES', part: 'MUSIC BOX PIN', villages: ['THE LAST PARLOUR', 'STILLHOUSE'], light: 'WINDOW CANDLE',
+    greet: 'Lit windows that stay where they are. Somebody lives here, and remembers it. A signpost by the ship shows the way.',
+    wares: [{ id: 'wick', name: 'LONG WICK', price: 20, about: 'A name you carry stays twice as long.' }, { id: 'slippers', name: 'QUIET SLIPPERS', price: 25, about: 'You walk faster out here.' }],
+    names: [['MRS TALLOW', 'THE WIDOW FERN', 'OLD AMBROSE', 'BUTTONS THE TRADER'], ['SISTER VESPER', 'MR HALF', 'THE LAMPLIGHTER', 'THE ASKER']],
+    talk: [
+      ['I write my name on my sleeve each morning. Today it is spelled right.', 'We never all sleep at once. Somebody has to watch the house.', 'Sit. You look like somebody who was just about to remember something.'],
+      ['Do not trust a path you have turned your back on.', 'The candles you light out there help us too.', 'I had a husband. I am nearly sure it was a husband.'],
+      ['The ground by Stillhouse has not changed in years. We take turns looking at it.', 'The bone bird knows where the names go.', 'A kind thing said twice is harder to lose.'],
+      ['The Parlour keeps talking. We keep quiet. Quiet things last.', 'Look at me while you speak, or I may be somebody else.', 'Marbles hold. Nobody knows why.'],
+    ],
+    riddle: { ask: 'THE ASKER: What can you keep only after you have given it away?', options: ['YOUR WORD', 'YOUR HAT'], right: 0 },
+    errand: 'My music box plays nothing now. It has lost five pins, out where nobody is looking.',
+    child: { name: 'WEND', plea: 'Little Wend walked off to the far north east and we keep forgetting to be worried. Please, bring Wend home.', found: 'WEND: Is it supper? I forgot which way supper was.' },
+    lights: 'Three of our window candles have gone out. Would you light them, before we forget those rooms?',
+    beasts: [life('PALE MOTH', 'fly', [240, 232, 226], 'fly'), life('VELVET HARE', 'hop', [170, 50, 66], 'flee'), life('WICK SNAIL', 'snail', [244, 214, 150], 'crawl', true), life('QUIET DEER', 'beast', [214, 196, 190], 'crawl', true)],
+    caches: 'A HATBOX', heap: 'A DUSTSHEET OVER SOMETHING',
+    sights: [
+      sight('THE DOOR ALONE', 'A front door, standing by itself. You knock. After a while, someone knocks back.', 'tune'),
+      sight('THE PIANO PLAYING', 'It plays the first half of a song, very well, and stops where it always stops.', 'tune'),
+      sight('THE LAID TABLE', 'A birthday tea, candles ready. The chairs are pushed back as if everyone just stood up.', 'coins'),
+      sight('THE ONE SWING', 'You sit. It goes higher than you meant to let it, and you are not afraid.', 'spin'),
+      sight('THE LONG CLOCK', 'It runs seven minutes fast. You feel, for no reason, that this is correct.'),
+      sight('THE WARM BED', 'Somebody has turned the covers down. You lie back for one moment.', 'heal'),
+    ],
+  },
 };
 
 // ---- state ----
@@ -66,7 +92,7 @@ export const houses = name => PLACES[name].villages.flatMap((v, n) => HOUSES.map
 export const lamps = name => [[-180, 40], [20, -120], [190, 30]].map(([dx, dy]) => ({ x: PLACES[name].villages[1].x + dx, y: PLACES[name].villages[1].y + dy }));
 /** The signpost by the ship. */
 export const signpost = name => {
-  const pad = { Derma: [12330, 8960] }[name];
+  const pad = { Derma: [12330, 8960], Lethe: [12330, 9560] }[name];
   return { x: pad[0], y: pad[1] };
 };
 
@@ -89,9 +115,9 @@ export function residents(name, tick) {
 // ---- what lies about ----
 
 const SCATTER = { coins: [900, 21, 0.4], cache: [2600, 31, 0.45], heap: [1500, 41, 0.4] };
-const SEED = { Derma: 1200 };
+const SEED = { Derma: 1200, Lethe: 1300 };
 const jobSpots = {
-  Derma: [[12000, 9000], [12000, 15800], [7200, 6200]],
+  Derma: [[12000, 9000], [12000, 15800], [7200, 6200]], Lethe: [[12000, 9600], [12000, 6400]],
 };
 
 /** The loose things in a box: { key, what: 'coins' | 'cache' | 'heap', x, y, h }. `open` says where nothing can lie. */
@@ -306,7 +332,7 @@ function choose(name, ws, player, k) {
 export const owns = (ws, id) => !!ws.folk?.owned[id];
 
 // each people's village has its own tune
-const VILLAGE_SONG = { Derma: 'flesheng_village' };
+const VILLAGE_SONG = { Derma: 'flesheng_village', Lethe: 'rogue_planet' };
 
 export function withFolk(name, spec) {
   const F = FOLK[name];
