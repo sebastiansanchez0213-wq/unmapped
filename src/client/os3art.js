@@ -15,6 +15,7 @@ import { frame, centred } from './gameart.js';
 import { shadow } from './planetdraw.js';
 import { drawFight } from './osseonart.js';
 import { alien, lacunari } from './os3sprites.js';
+import { redHouse, mawGate } from './os3red.js';
 import { furnitureOf } from '../sim/os3/rooms.js';
 import { follower } from './os3follow.js';
 import { STEPS, OVER, GATE, spotOf } from '../sim/os3/story.js';
@@ -42,7 +43,8 @@ const GROUND = {
 
 const BROWN = { ground: [52, 36, 30], road: [104, 78, 58], walls: [[86, 60, 48], [74, 52, 46], [96, 68, 50]], roofs: [[58, 28, 24], [46, 26, 28], [70, 40, 24]], special: { trial: [112, 62, 22], shop: [88, 40, 22], rest: [70, 30, 34] }, trim: [38, 22, 18], rim: [168, 118, 76], glow: [255, 184, 82] };
 const TEAL = { ground: [8, 44, 56], road: [48, 98, 100], walls: [[30, 72, 80], [24, 62, 74], [36, 82, 84]], roofs: [[12, 44, 56], [10, 52, 60], [18, 38, 52]], special: { trial: [18, 96, 92], shop: [14, 72, 86], rest: [24, 58, 88] }, trim: [8, 30, 40], rim: [92, 184, 170], glow: [130, 255, 224] };
-const LOOK = [BROWN, TEAL, BROWN, TEAL, BROWN];
+const CRIMSON = { ...BROWN, glow: [255, 58, 32], rim: [134, 36, 40] };
+const LOOK = [BROWN, TEAL, BROWN, CRIMSON, BROWN];
 /** Saltmere's houses are the same shapes, weathered the colour of the sea. */
 function seaworn(image, look = 'hue-rotate(178deg) saturate(1.05) brightness(1.55)') {
   const out = Object.assign(document.createElement('canvas'), { width: image.width, height: image.height }), c = out.getContext('2d');
@@ -202,8 +204,11 @@ function tile(tx, ty) {
           c = c.map(v => v * (r > 0.95 ? 1.05 : r < 0.05 ? 0.95 : 1));
         }
       }
-      if (town?.id === 'cinderwell') c =[c[0] * 1.45 + 6, c[1] * 0.9, c[2] * 0.75]; // red with forge dust
-      if (town?.id === 'brinehollow' && k === M.WALK) c = [c[0] * 0.62, c[1] * 0.78, c[2] * 0.68]; // old green timber
+      if (town?.red) { // dark red flagstones, the roads worn paler, with joints between the stones
+        const road = M.streetDist(town, wx * CELL, wy * CELL) < 0, row = Math.floor(wy / 7), along = wx + (row % 2) * 6;
+        const joint = wy % 7 === 0 || along % 12 === 0, tone = 0.88 + hsh(row, Math.floor(along / 12)) * 0.24;
+        c = (road ? [70, 28, 30] : [34, 10, 15]).map(v => v * tone * (joint ? 0.68 : r > 0.95 ? 1.18 : 1));
+      }      if (town?.id === 'brinehollow' && k === M.WALK) c = [c[0] * 0.62, c[1] * 0.78, c[2] * 0.68]; // old green timber
       if (town?.bone) c = [c[0] * 0.6 + 112, c[1] * 0.6 + 104, c[2] * 0.6 + 84]; // the streets of Marrowgate are bleached
       const p = (j * N + i) * 4;
       out.data[p] = c[0]; out.data[p + 1] = c[1]; out.data[p + 2] = c[2]; out.data[p + 3] = 255;
@@ -595,10 +600,11 @@ function halo() {
   return stamp;
 }
 export function house(g, h, x, y, clock) {
+  if (CITIES[h.city]?.red) return redHouse(g, h, x, y, clock);
   const lit = h.kind !== 'deco' || hsh(Math.round(h.x), Math.round(h.y) + 5) < (CITIES[h.city]?.water ? 0.6 : 1 / 15);
   const L = LOOK[h.city % 2], face = facing(h), paint = Math.floor(hsh(Math.round(h.x) + 3, Math.round(h.y)) * SEASIDE.length), key = `${h.city} ${h.kind} ${h.w} ${h.h} ${h.art} ${face} ${h.look} ${h.hood} ${lit} ${CITIES[h.city]?.water ? paint : 0}`;
   let b = built.get(key);
-  if (!b) { built.set(key, b = paintHouse(h, lit)); const c = CITIES[h.city]; if (c?.water) b.image = seaworn(b.image, SEASIDE[paint]); else if (c?.bone) b.image = seaworn(b.image, 'saturate(0.25) brightness(1.9)'); else if (h.city === 3) b.image = seaworn(b.image, 'hue-rotate(-18deg) saturate(1.5) brightness(0.9)'); }
+  if (!b) { built.set(key, b = paintHouse(h, lit)); const c = CITIES[h.city]; if (c?.water) b.image = seaworn(b.image, SEASIDE[paint]); else if (c?.bone) b.image = seaworn(b.image, 'saturate(0.25) brightness(1.9)'); }
   const left = Math.round(x - h.w / 2) - b.pad * D, top = Math.round(y - h.h / 2) - b.up * D, base = top + b.base * D;
   if (CITIES[h.city]?.water) box(g, [6, 26, 32, 120], x - h.w * 0.5 + 12, y + h.h / 2 - 8, h.w, 20); // its shadow on the sand
   if (false) { // reflections, for houses that stand in water
@@ -862,8 +868,10 @@ export function standingOs3(g, ws, cx, cy, clock, viewer) {
     t.walkers.forEach((w, i) => {
       const at = M.walkerAt(w, ws.clock), way = Math.abs(at.dx) > Math.abs(at.dy) ? (at.dx < 0 ? 2 : 3) : at.dy < 0 ? 1 : 0;
       if (t.water) return add(`w${t.id}${i}`, at.x, at.y + 18, () => rayfolk(g.ctx, at.x - cx, at.y - cy, { i, way, clock }));
+      if (t.red) return add(`w${t.id}${i}`, at.x, at.y + 18, () => lacunari(g.ctx, at.x - cx, at.y - cy + 18, { robe: i % 3 ? [112, 24, 30] : [74, 12, 22], way, step: Math.floor(clock / 9 + i) % 2 }));
       add(`w${t.id}${i}`, at.x, at.y + 18, () => { if (!t.water) shadow(g, at.x - cx, at.y - cy + 15, 30); const step = t.water ? 0 : Math.floor(clock / 12 + i) % 2; blue(g.ctx, t.water || (t.id === 'cinderwell' && 'hue-rotate(-30deg) saturate(2) brightness(1.2)') || (t.bone && 'saturate(0.15) brightness(2.3)'), () => lacunari(g.ctx, at.x - cx, at.y - cy + 18 - step * 2, { tone: i * 5 + 1, way, step })); if (t.water) { tidehat(g, at.x - cx, at.y - cy - 34, i); boat(g, at.x - cx, at.y - cy + 10, i); } });
     });
+    if (t.gate) add(`gate${t.id}`, t.gate.x, t.gate.y, () => mawGate(g, t.gate.x - cx, t.gate.y - cy));
     add(`n${t.id}`, t.x, t.y - 120, () => { // the city's name stone
       const x = t.x - cx, y = t.y - cy - 130;
       box(g, [20, 11, 8], x - 84, y - 34, 168, 42); box(g, [110, 76, 48], x - 80, y - 30, 160, 34); box(g, [212, 160, 88], x - 76, y - 26, 152, 3); g.label(t.name, x, y - 16, 2, '#ffe8b0');
@@ -922,7 +930,7 @@ export function shadeOs3(g, ws, x, y, clock, p) {
   for (let i = 0; i < 70; i++) {
     const r = hsh(i, 3), px = (((hsh(i, 1) * 1400 - (p.x - x) * (0.5 + r) + Math.sin(clock / 60 + i) * 30) % W) + W) % W, py = (((hsh(i, 2) * 900 - (p.y - y) * (0.5 + r) - clock * (0.2 + r * 0.5)) % H) + H) % H;
     const a = 70 + 90 * Math.sin(clock / 20 + i * 7);
-    box(g, sea ? [150, 255, 230, a] : [255, 188, 100, a], Math.round(px / 4) * 4, Math.round(py / 4) * 4, 4, 4);
+    box(g, sea ? [150, 255, 230, a] : M.townAt(p.x, p.y)?.red ? [255, 90, 60, a] : [255, 188, 100, a], Math.round(px / 4) * 4, Math.round(py / 4) * 4, 4, 4);
   }
   if (!sea) haze(g, p.x - x, p.y - y, clock);
   const dim = g.ctx.createRadialGradient(x, y, 130, x, y, 560);

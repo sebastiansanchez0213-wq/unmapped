@@ -4,6 +4,7 @@ import { amount, SEA } from '../osseon.js';
 import { CITIES, ROUTES, ROUTE_W } from './data.js';
 import { RING } from '../osseon.js';
 import { SQUARE, ACROSS, DOWN, STREETS, LANES, SQUARES, DOORS, HOUSES, HOODS } from './gloamhold.js';
+import * as RED from './redplan.js';
 import { HOMES, furnitureOf } from './rooms.js';
 import * as SALT from './saltmere.js';
 import { GREENS, DUELISTS, parkAt } from './town.js';
@@ -63,7 +64,7 @@ export const inHouse = (h, x, y, pad = 0) => Math.abs(x - h.x) < h.w / 2 + 8 + p
 const SIZES = { trial: [480, 360], shop: [390, 300], rest: [390, 300], civic: [520, 370] };
 const CELLS = 400, cell = (i, j) => i * 100000 + j;
 const corner = c => [c.x - ACROSS * SQUARE / 2, c.y - DOWN * SQUARE / 2];
-const PLANS = { gloamhold: { STREETS, LANES, SQUARES, DOORS, HOODS }, saltmere: SALT };
+const PLANS = { gloamhold: { STREETS, LANES, SQUARES, DOORS, HOODS }, saltmere: SALT, cinderwell: RED };
 const planOf = c => PLANS[c.plan ?? c.id];
 const lines = new Map(); // every straight piece of street, in paces
 function streetsOf(c) {
@@ -117,6 +118,10 @@ const hits = (t, x, y, pad = 0) => (t.grid.get(cell(Math.floor(x / CELLS), Math.
 const within = (c, x, y, k = 1) => {
   const u = (x - c.x) / (ACROSS * SQUARE / 2), v = (y - c.y) / (DOWN * SQUARE / 2);
   if ((u / k) ** 6 + (v / k) ** 6 >= 1) return false;
+  if (c.red) { // the red city is a ragged blot, running out further along its roads
+    const t = Math.atan2(v, u), rim = Math.max(0.76, 0.82 + 0.17 * Math.sin(4 * t + 2.1) + 0.11 * Math.sin(7 * t) + 0.05 * Math.sin(13 * t + 1));
+    return Math.hypot(u, v) < rim * k || streetDist(c, x, y) < 260 * k;
+  }
   if (c.id !== 'gloamhold') return true;
   // Gloamhold is no shape at all: it bulges here and is bitten into there, and trails off in fingers along its roads
   const a = Math.atan2(v, u), edge = Math.max(0.77, 0.8 + 0.2 * Math.sin(3 * a + 0.6) + 0.12 * Math.sin(5 * a + 2.3) + 0.06 * Math.sin(11 * a));
@@ -182,8 +187,43 @@ export const TOWNS = CITIES.map((c, ci) => {
     build(Math.round(ox + i * SQUARE), Math.round(oy + j * SQUARE), { w: 240 + (n % 3) * 24, h: 246 + (n % 2) * 30, art: 0, shape: 'gable' }, 0);
     Object.assign(t.houses.at(-1), { art: 200 + n * 7, lone: n % 3 !== 2 });
   });
+  if (c.red) huddle();
+  function huddle() {
+    const gx = ox + RED.GATE[0] * SQUARE, gy = oy + RED.GATE[1] * SQUARE;
+    for (const side of [-1, 1]) put({ x: gx + side * 216, y: gy - 100, w: 176, h: 200, kind: 'gatepost', city: ci, face: 0 });
+    t.gate = { x: gx, y: gy };
+    const BUILDS = { h: [112, 124], p: [208, 188], s: [152, 148], t: [160, 240], l: [300, 172], H: [232, 208], B: [200, 200], K: [200, 200], T: [200, 200] };
+    const fits = (x, y, w, h) => {
+      if (!within(c, x, y, 0.98) || (Math.abs(x - gx) < 360 + w / 2 && y + h / 2 > gy - 330)) return false;
+      if (housesIn(t, x - w / 2 - 20, y - h / 2 - 20, x + w / 2 + 20, y + h / 2 + 20).some(o => Math.abs(o.x - x) < (o.w + w) / 2 - 12 && Math.abs(o.y - y) < (o.h + h) / 2 - 24)) return false;
+      if (t.doors.some(q => Math.abs(q.x - x) < (w + q.w) / 2 + 12 && y - h / 2 < q.y + q.h / 2 + 90 && y + h / 2 > q.y - q.h / 2 - 20)) return false;
+      const across = Math.ceil(w / 48), down = Math.ceil(h / 48);
+      for (let i = 0; i <= across; i++) for (let j = 0; j <= down; j++) if (streetDist(c, x - w / 2 + w * i / across, y - h / 2 + h * j / down) < 4) return false;
+      return true;
+    };
+    const spots = [];
+    for (let y = oy; y < oy + DOWN * SQUARE; y += 24) for (let x = ox; x < ox + ACROSS * SQUARE; x += 24) {
+      const px = Math.round((x + (rnd(x, y, 41) - 0.5) * 30) / 4) * 4, py = Math.round((y + (rnd(x, y, 42) - 0.5) * 30) / 4) * 4;
+      spots.push([px, py, rnd(x, y, 43)]);
+    }
+    spots.sort((p, q) => p[2] - q[2]); // in no order at all, so nothing lines up
+    const place = (x, y, kind, hood) => {
+      const [w, h] = BUILDS[kind];
+      if (!fits(x, y, w, h)) return false;
+      put({ x, y, w, h, kind: 'deco', city: ci, face: 0, red: kind, hue: (hood[5] + (rnd(x, y, 45) < 0.2 ? 1 : 0)) % 3, art: 0, shape: 'gable' });
+      return true;
+    };
+    const hoodFor = (x, y) => HOODS[hoodOf(HOODS, (x - ox) / SQUARE + Math.sin(y / 340) * 1.3, (y - oy) / SQUARE + Math.sin(x / 290) * 1.3)];
+    for (const [x, y] of spots) { // first, whatever the neighbourhood likes, along the roads
+      if (streetDist(c, x, y) > 190) continue;
+      const hood = hoodFor(x, y), mix = hood[6];
+      place(x, y, mix[Math.floor(rnd(x, y, 44) * mix.length)], hood);
+    }
+    for (const [x, y] of spots) { const hood = hoodFor(x, y), mix = hood[6].replace(/[BKT]/g, 'p'); place(x, y, mix[Math.floor(rnd(x, y, 46) * mix.length)], hood); } // then behind
+    for (const kind of ['s', 'h']) for (const [x, y] of spots) place(x, y, kind, hoodFor(x, y)); // and a hut in every gap left
+  }
   // row by row, each neighbourhood sets its houses down in its own order, shoulder to shoulder
-  for (const [, left, top, right, bottom, colour, order] of HOODS) {
+  for (const [, left, top, right, bottom, colour, order] of c.red ? [] : HOODS) {
     for (let row = 0, y = oy + top * SQUARE + 130; y < oy + bottom * SQUARE; row++, y += c.water ? 172 : 218) {
       for (let x = ox + left * SQUARE, n = row * 5; x < ox + right * SQUARE;) {
         const bend = c.water ? Math.round(Math.sin(x / 330 + row * 0.9) * 105 + Math.sin(x / 140 + row * 2) * 35) : 0; // on the water the rows snake about
@@ -195,12 +235,12 @@ export const TOWNS = CITIES.map((c, ci) => {
     }
   }
   // and sheds and lean-tos in every corner that is left
-  for (const [w, h] of c.water ? [[216, 234], [192, 216], [176, 200], [150, 170]] : [[168, 200], [128, 150], [96, 112]]) for (let y = oy; y < oy + DOWN * SQUARE; y += 24) for (let x = ox; x < ox + ACROSS * SQUARE; x += 24) {
+  for (const [w, h] of c.red ? [] : c.water ? [[216, 234], [192, 216], [176, 200], [150, 170]] : [[168, 200], [128, 150], [96, 112]]) for (let y = oy; y < oy + DOWN * SQUARE; y += 24) for (let x = ox; x < ox + ACROSS * SQUARE; x += 24) {
     if (!hits(t, x, y) && free(x, y, w, h)) build(x, y, { w, h, art: 3, face: 0, shape: ['dome', 'mushroom', 'gable'][(x + y) / 24 % 3] }, Math.floor((x - ox) / 1600) * 4);
   }
   // each house turns its door to whatever street it is nearest; the ones tucked in behind face any open side
   for (const h of t.houses) {
-    if (h.kind !== 'deco') continue;
+    if (h.kind !== 'deco' || h.red) continue; // the red city's doors are all painted facing you
     const open = [0, 2, 3, 1].map(face => { const [x, y] = doorstep({ ...h, face }); return { face, near: streetDist(c, x, y), free: !hits(t, x, y) }; }).filter(q => q.free);
     if (!open.length) { h.face = 0; continue; }
     const best = open.reduce((p, q) => (q.near < p.near ? q : p));
