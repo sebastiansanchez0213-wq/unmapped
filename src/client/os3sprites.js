@@ -78,9 +78,9 @@ export function alien(ctx, kind, col, x, y, px = 3, { flip = false, flash = fals
 
 // ---- the Lacunari: a hooded cloak that reaches the ground, and two yellow eyes in the dark of it.
 // Every cloak is brown, no two quite the same shade. ----
-const FRONT = ['......oo', '....ooaa', '...oacca', '..oaccoo', '..oacokk', '..oaokkk', '..oaokgk', '..oaokgk', '..oaaokk', '..oaaaoo', '..oaabaa', '.oaaabaa', '.oaabaaa', '.oaabaab', '.oaabaab', 'oaaabaab', 'oaabaaab', 'oaabaaab'];
-const BACK = ['......oo', '....ooaa', '...oaaaa', '..oaaaab', '..oaaaab', '..oaaaab', '..oaaaab', '..oaaaab', '..oaaaab', '..oaaaab', '..oaabab', '.oaaabab', '.oaabaab', '.oaabaab', '.oaabaab', 'oaaabaab', 'oaabaaab', 'oaabaaab'];
-const SIDE = ['......oooo', '....ooaaaao', '...oaccaaaao', '..ocoooaaaaao', '..ookkkoaaaaao', '..okkkkkoaaaaao', '..okgkgkoaaaaao', '..okgkgkoaaaaao', '...okkkoaaaaao', '....oooaaaaabo', '....oaaaaabaabo', '...oaaaaaabaabo', '...oaaaaabaaabo', '...oaaaaabaaabo', '..oaaaaaabaaabo', '..oaaaaabaaaaabo', '.oaaaaaabaaaaabo', '.oaaaaabaaaaabbo'];
+export const FRONT = ['......oo', '....ooaa', '...oacca', '..oaccoo', '..oacokk', '..oaokkk', '..oaokgk', '..oaokgk', '..oaaokk', '..oaaaoo', '..oaabaa', '.oaaabaa', '.oaabaaa', '.oaabaab', '.oaabaab', 'oaaabaab', 'oaabaaab', 'oaabaaab'];
+export const BACK = ['......oo', '....ooaa', '...oaaaa', '..oaaaab', '..oaaaab', '..oaaaab', '..oaaaab', '..oaaaab', '..oaaaab', '..oaaaab', '..oaabab', '.oaaabab', '.oaabaab', '.oaabaab', '.oaabaab', 'oaaabaab', 'oaabaaab', 'oaabaaab'];
+export const SIDE = ['......oooo', '....ooaaaao', '...oaccaaaao', '..ocoooaaaaao', '..ookkkoaaaaao', '..okkkkkoaaaaao', '..okgkgkoaaaaao', '..okgkgkoaaaaao', '...okkkoaaaaao', '....oooaaaaabo', '....oaaaaabaabo', '...oaaaaaabaabo', '...oaaaaabaaabo', '...oaaaaabaaabo', '..oaaaaaabaaabo', '..oaaaaabaaaaabo', '.oaaaaaabaaaaabo', '.oaaaaabaaaaabbo'];
 export const ROBES = [[66, 43, 29], [50, 32, 22], [80, 56, 37], [40, 27, 21], [72, 51, 39], [60, 37, 21], [86, 65, 47], [52, 40, 33]];
 const robed = new Map();
 

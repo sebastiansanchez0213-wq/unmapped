@@ -70,7 +70,7 @@ function streetsOf(c) {
   if (lines.has(c.id)) return lines.get(c.id);
   const [ox, oy] = corner(c), at = ([i, j]) => [ox + i * SQUARE, oy + j * SQUARE];
   const pieces = (list, half) => list.flatMap(s => s.slice(1).map((p, k) => [...at(s[k]), ...at(p), half])); // x, y, x, y, half its width
-  const all = [...pieces(planOf(c).STREETS, c.water ? 78 : 74), ...pieces(planOf(c).LANES, c.water ? 52 : 46), ...pieces(planOf(c).ALLEYS ?? [], 16)]; // canals want more room than streets
+  const all = [...pieces(planOf(c).STREETS, c.water ? 108 : 74), ...pieces(planOf(c).LANES, c.water ? 76 : 46), ...pieces(planOf(c).ALLEYS ?? [], 30)]; // canals want more room than streets
   lines.set(c.id, all);
   return all;
 }
@@ -237,11 +237,16 @@ function shoreOf(sea, x, y) {
   const dx = (x - sea.x) / sea.rx, dy = (y - sea.y) / sea.ry, a = Math.atan2(dy, dx);
   return (Math.hypot(dx, dy) - 1 - 0.05 * Math.sin(a * 7) - 0.035 * Math.sin(a * 13 + 2) - 0.012 * Math.sin(a * 31)) * 4400;
 }
+/** Round the loners there is water, but for a little island under each. */
+function openWater(c, x, y) {
+  const [ox, oy] = corner(c);
+  return (planOf(c).LONE ?? []).some(([i, j, r]) => { const d = Math.hypot(x - ox - i * SQUARE, (y - oy - j * SQUARE - 60) * 1.3); return d > 175 && d < r * SQUARE + 40; });
+}
 export function terrain(x, y) {
   if (onPier(x, y)) return WALK;
   const town = townAt(x, y);
   if (town) {
-    if (town.water) return ACID; // no land at all: the streets are canals
+    if (town.water) return streetDist(town, x, y) < 0 || openWater(town, x, y) ? ACID : FLOOR; // houses on sand, and the roads are water
     if (streetDist(town, x, y) < 0) return ROAD;
     if (parkAt(x, y) && streetDist(town, x, y) > 22) return TUFT;
     return FLOOR;

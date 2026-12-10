@@ -106,12 +106,12 @@ function shoreline(wx, wy, k, r) {
     return c.map(v => v * grit);
   }
   const tone = 0.92 + soft(wx / 29 + 4, wy / 23) * 0.16;
-  if (d > 6 || d < -5000) return [70, 178, 245].map(v => v * grit * tone); // pools inland
+  if (d > 6 || d < -5000) return [52, 140, 200].map(v => v * grit * tone); // pools inland
   if (d > -30 + ripple * 24) return [244, 255, 252]; // foam
-  let c = mix([176, 232, 255], [84, 190, 255], -d / 340); // bright blue, with lighter patches drifting in it
-  c = mix(c, [50, 160, 248], (-d - 340) / 1300);
-  c = mix(c, [112, 206, 255], (soft(wx / 83, wy / 61) - 0.52) * 2.2).map(v => v * (0.97 + (tone - 0.92) * 0.4));
-  if ((d > -170 && Math.abs(Math.sin(d / 21 + ripple * 4)) < 0.1) || Math.abs(soft(wx / 17, wy / 5) - 0.5) < 0.014) c = mix(c, [226, 246, 255], 0.7);
+  let c = mix([132, 206, 232], [52, 142, 204], -d / 340); // clear sea water
+  c = mix(c, [34, 110, 178], (-d - 340) / 1300);
+  c = mix(c, [46, 128, 192], (soft(wx / 83, wy / 61) - 0.52) * 2.2).map(v => v * (0.97 + (tone - 0.92) * 0.4));
+  if ((d > -170 && Math.abs(Math.sin(d / 21 + ripple * 4)) < 0.1) || Math.abs(soft(wx / 17, wy / 5) - 0.5) < 0.014) c = mix(c, [150, 214, 240], 0.6);
   return c.map(v => v * (1 + (grit - 1) * 0.35));
 }
 /** Pier and boardwalk timber: warm tan planks laid across the way you walk, dark at the edges. */
@@ -181,7 +181,17 @@ function tile(tx, ty) {
       else if (!town && k === M.SHORE) c = shoreline(wx, wy, k, r);
       if (town?.water && k === M.ACID && above === M.WALK) c = c.map(v => v * 0.8); // the shadow under the planks
       if (k === M.WALK && (!town || town.water)) { const at = (j + 1) * N + i; c = planks(wx, wy, r, kinds[at - N] === M.ACID || kinds[at + N] === M.ACID || (i > 0 && kinds[at - 1] === M.ACID) || (i < N - 1 && kinds[at + 1] === M.ACID)); }
-      if (town?.id === 'cinderwell') c = [c[0] * 1.45 + 6, c[1] * 0.9, c[2] * 0.75]; // red with forge dust
+      if (town?.water) {
+        const at = (j + 1) * N + i, near = (want, far) => kinds[at - far] === want || kinds[at + far] === want || (i >= far && kinds[at - N * 0 - far] === want) || kinds[at - N * far] === want || kinds[at + N * far] === want;
+        if (k === M.FLOOR) { // dark teal sand: slow drifts, grains, the odd shell
+          const drift = 0.88 + soft(wx / 17, wy / 11) * 0.24;
+          c = (r > 0.985 ? [150, 196, 178] : r > 0.9 ? [48, 106, 100] : r < 0.09 ? [18, 56, 60] : [29, 78, 79]).map(v => v * drift);
+          if (near(M.ACID, 1) || near(M.ACID, 2)) c = [104, 164, 150]; else if (near(M.ACID, 4)) c = [60, 122, 112];
+        } else if (k === M.ACID) {
+          if (near(M.FLOOR, 1)) c = [200, 236, 244]; else if (near(M.FLOOR, 3)) c = [82, 164, 214]; else if (near(M.FLOOR, 7)) c = c.map(v => v * 0.88);
+        }
+      }
+      if (town?.id === 'cinderwell') c =[c[0] * 1.45 + 6, c[1] * 0.9, c[2] * 0.75]; // red with forge dust
       if (town?.id === 'brinehollow' && k === M.WALK) c = [c[0] * 0.62, c[1] * 0.78, c[2] * 0.68]; // old green timber
       if (town?.bone) c = [c[0] * 0.6 + 112, c[1] * 0.6 + 104, c[2] * 0.6 + 84]; // the streets of Marrowgate are bleached
       const p = (j * N + i) * 4;
@@ -315,7 +325,7 @@ export function paintOs3(g, ws, camX, camY, clock, viewer) {
   // the acid boils
   for (let gy = Math.floor(cy / 44); gy <= (cy + H) / 44; gy++) for (let gx = Math.floor(cx / 44); gx <= (cx + W) / 44; gx++) {
     const r = hsh(gx, gy), phase = (clock / 60 + r * 7) % 1, x = gx * 44 + Math.floor(r * 40), y = gy * 44 + Math.floor(hsh(gy, gx) * 40), kind = M.terrain(x, y);
-    if (kind === M.ACID && r > 0.5) bubble(g, x - cx, y - cy, (clock / (34 + r * 40) + r * 7) % 1, r);
+    if (kind === M.ACID && r > 0.5 && M.coast(x, y) > 0 && !M.townAt(x, y)?.water) bubble(g, x - cx, y - cy, (clock / (34 + r * 40) + r * 7) % 1, r);
     else if (kind === M.TUFT && r > 0.8) box(g, [255, 220, 130, 90 + 80 * Math.sin(clock / 25 + r * 40)], x - cx, y - cy - 6 - phase * 14, 4, 4);
   }
   const ring = frame('osseon/bonering', 1);
@@ -568,10 +578,11 @@ export function house(g, h, x, y, clock) {
   let b = built.get(key);
   if (!b) { built.set(key, b = paintHouse(h, lit)); const c = CITIES[h.city]; if (c?.water) b.image = seaworn(b.image, SEASIDE[paint]); else if (c?.bone) b.image = seaworn(b.image, 'saturate(0.25) brightness(1.9)'); else if (h.city === 3) b.image = seaworn(b.image, 'hue-rotate(-18deg) saturate(1.5) brightness(0.9)'); }
   const left = Math.round(x - h.w / 2) - b.pad * D, top = Math.round(y - h.h / 2) - b.up * D, base = top + b.base * D;
-  if (CITIES[h.city]?.water) { // its reflection, broken up by the ripples, so it sits down in the sea
+  if (CITIES[h.city]?.water) box(g, [6, 26, 32, 120], x - h.w * 0.5 + 12, y + h.h / 2 - 8, h.w, 20); // its shadow on the sand
+  if (false) { // reflections, for houses that stand in water
     for (let j = 0; j < 7; j++) { const wide = h.w * (0.96 - j * 0.07), sway = Math.round(Math.sin(clock / 22 + j * 1.7 + h.x) * 2) * 4; box(g, [12, 72, 156, 150 - j * 19], x - wide / 2 + sway, y + h.h / 2 + j * 9, wide, 6); }
   }
-  if (CITIES[h.city]?.water) for (let k = 0; k <= 3; k++) { // stilts down into the water, and the ring each makes
+  if (false) for (let k = 0; k <= 3; k++) { // stilts down into the water, and the ring each makes
     const sx = Math.round(x - h.w / 2 + 14 + (h.w - 40) * k / 3);
     box(g, [24, 44, 48], sx, base - 8, 12, 40); box(g, [74, 96, 90], sx + 3, base - 8, 5, 40); box(g, [150, 220, 215, 110], sx - 6, base + 30 + Math.round(Math.sin(clock / 18 + k) * 2), 24, 4);
   }
@@ -794,7 +805,7 @@ export function standingOs3(g, ws, cx, cy, clock, viewer) {
     for (const [lx, ly] of lampsOf(t)) add(`l${lx},${ly}`, lx, ly, () => lamp(g, LOOK[M.TOWNS.indexOf(t)], lx - cx, ly - cy, clock));
     t.walkers.forEach((w, i) => {
       const at = M.walkerAt(w, ws.clock), way = Math.abs(at.dx) > Math.abs(at.dy) ? (at.dx < 0 ? 2 : 3) : at.dy < 0 ? 1 : 0;
-      if (t.water) return add(`w${t.id}${i}`, at.x, at.y + 18, () => rayfolk(g.ctx, at.x - cx, at.y - cy, { i, flip: at.dx < 0, clock }));
+      if (t.water) return add(`w${t.id}${i}`, at.x, at.y + 18, () => rayfolk(g.ctx, at.x - cx, at.y - cy, { i, way, clock }));
       add(`w${t.id}${i}`, at.x, at.y + 18, () => { if (!t.water) shadow(g, at.x - cx, at.y - cy + 15, 30); const step = t.water ? 0 : Math.floor(clock / 12 + i) % 2; blue(g.ctx, t.water || (t.id === 'cinderwell' && 'hue-rotate(-30deg) saturate(2) brightness(1.2)') || (t.bone && 'saturate(0.15) brightness(2.3)'), () => lacunari(g.ctx, at.x - cx, at.y - cy + 18 - step * 2, { tone: i * 5 + 1, way, step })); if (t.water) { tidehat(g, at.x - cx, at.y - cy - 34, i); boat(g, at.x - cx, at.y - cy + 10, i); } });
     });
     add(`n${t.id}`, t.x, t.y - 120, () => { // the city's name stone
