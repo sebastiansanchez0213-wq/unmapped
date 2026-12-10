@@ -136,12 +136,15 @@ function ready(q) {
 }
 export const STORY = CHAPTERS.map(ready);
 /** What you are on now, or null once it is all done. */
-export const current = (ws, o) => { ensure(ws); return STORY.find(s => !s.done(ws, o)) ?? null; };
+export const current = (ws, o) => { ensure(ws); return exploring(ws) ? null : STORY.find(s => !s.done(ws, o)) ?? null; };
+/** For now Osseon is just for looking round: the story only runs for the bot you can watch. */
+export const exploring = ws => !ws.bot;
 export const finalReady = ws => current(ws)?.id === 'waker';
 export const badges = ws => STORY.filter(s => s.kind === 'bell' && ws.flags?.[s.id]).length;
 
 /** What E would do here, if anything. */
 export function reach(ws, p) {
+  if (exploring(ws)) return null;
   const { people, nodes, bells } = places(), near = (q, r) => Math.hypot(p.x - q.x, p.y - q.y) < r, s = current(ws);
   if (s?.kind === 'bell' && near(bells[s.town], 90)) return { what: 'bell', id: s.id, ...bells[s.town] };
   if (s && ['gather', 'deliver', 'chimes'].includes(s.kind)) {
@@ -285,6 +288,7 @@ export function skip(ws, o) {
 
 /** For the notepad: the town, your badges, the quest you are on and what comes after. */
 export function steps(ws, o, p) {
+  if (exploring(ws)) return [['LOOK ROUND THE CITIES. PRESS M AND CLICK ONE TO GO THERE', false, null]];
   const s = current(ws, o);
   if (!s) return [['THE GIANT SLEEPS. OSSEON IS COMPLETE', true, null]];
   const me = p ?? { x: M.TOWNS[0].x, y: M.TOWNS[0].y };

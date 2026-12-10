@@ -292,7 +292,7 @@ export function roamArt(g, ws, cx, cy, clock, add, viewer) {
     rayfolk(g.ctx, q.x - cx, q.y - cy, { i: 1, way: 0, clock, px: 4 }); // out here everybody is one of the Risen
     label(g, q.name, q.x - cx, q.y - cy - 130);
   });
-  for (const n of nodes) if (Q.grown(ws, n)) add(`n${n.id}`, n.x, n.y, () => thing(g, n, n.x - cx, n.y - cy, clock));
+  for (const n of nodes) if (!Q.exploring(ws) && Q.grown(ws, n)) add(`n${n.id}`, n.x, n.y, () => thing(g, n, n.x - cx, n.y - cy, clock));
   // scattered bones and stones, so open country has something to walk past
   for (let gy = Math.floor((cy - 40) / 260); gy <= (cy + H + 40) / 260; gy++) for (let gx = Math.floor((cx - 40) / 300); gx <= (cx + W + 40) / 300; gx++) {
     const h = Math.abs(Math.sin(gx * 127.1 + gy * 311.7) * 43758.5453) % 1;

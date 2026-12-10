@@ -93,7 +93,7 @@ function inReach(ws, p) {
   }
   const q = Q.reach(ws, p);
   if (q) return q;
-  if (near(M.ARENA_AT[0], M.ARENA_AT[1], 170) && (!Q.seaOpen(ws) || Q.finalReady(ws))) return { what: 'ring', x: M.ARENA_AT[0], y: M.ARENA_AT[1] };
+  if (near(M.ARENA_AT[0], M.ARENA_AT[1], 170) && !Q.exploring(ws) && (!Q.seaOpen(ws) || Q.finalReady(ws))) return { what: 'ring', x: M.ARENA_AT[0], y: M.ARENA_AT[1] };
   const beast = Rays.reach(ws, p);
   if (beast?.what === 'tame' || (beast?.what === 'ride' && !ws.rode)) return beast; // a new ray at your feet comes before any door
   if (door) return door;
@@ -157,9 +157,8 @@ export const osseon3 = {
   arrive(state, ws, p) {
     mine(p);
     ensure(ws);
-    tell(p, 'OSSEON is the body of a sleeping giant. Five cities keep five bells that sing it to sleep. The bells have stopped, and it is waking.',
-      'Ring all five. Start in GLOAMHOLD: sift the mounds, then see the ASHWRIGHT.',
-      'CLICK to cut, SPACE to dash, SHIFT to sprint. FOLLOW THE GOLD ARROW. M IS YOUR MAP.');
+    tell(p, 'OSSEON is the body of a sleeping giant, and five cities are built on it.',
+      'Walk wherever you like. PRESS M AND CLICK A CITY TO TELEPORT THERE. SHIFT to sprint.');
   },
 
   free: (ws, p) => !!p, // walk any of eight ways
@@ -215,6 +214,7 @@ export const osseon3 = {
       R.body(o, p).wait = 500;
       tell(p, `EVERYTHING GOES DARK. SOMEBODY CARRIES YOU BACK TO ${town.name} AND PATCHES YOU UP.`);
     }
+    if (Q.exploring(ws) && !ws.fight) { ws.mobs = []; ws.shots = []; } // nothing out to get you
     Boss.tick(state, ws, out);
     Q.finale(state, ws, out);
   },

@@ -103,6 +103,7 @@ export function inputOs3({ input, state, ws, player, commands, busy }) {
 }
 
 function moves(g, state, p, clock) {
+  if (last.ws && Q.exploring(last.ws)) return left(g, 'M MAP', 690, H - 40, 1, '#ffe4b8');
   const o = roster(state), h = R.hero(o), k = R.kit(h), f = p.os.f, max = R.maxHp(h), hp = Math.max(0, f?.hp ?? max);
   // health, level and how far to the next one
   panel(g, 14, H - 104, 232, 60);
