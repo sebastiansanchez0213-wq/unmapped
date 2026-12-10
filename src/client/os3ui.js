@@ -179,11 +179,12 @@ function movesScreen(g, state) {
 }
 
 /** Watching the bot: which act it is on, what it is doing, and what is being said. */
-function subtitles(g, ws) {
+function subtitles(g, ws, state) {
   const b = ws.bot, wrap = text => { const out = ['']; for (const w of text.split(' ')) if ((out.at(-1) + w).length > 84) out.push(`${w} `); else out[out.length - 1] += `${w} `; return out; };
   const top = ws.fight ? 62 : 52;
   panel(g, 190, top, 580, 40);
-  g.label(`BOT PLAYING  -  ${b.act ?? Q.ACTS[0]}`, W / 2, top + 6, 2, '#ffe8a0');
+  g.label((b.act ?? Q.ACTS[0]).split(',')[0], W / 2, top + 6, 2, '#ffe8a0');
+  g.label(`BOT SPEED x${state.watchSpeed ?? 4}  (PRESS 1 2 3 4)`, W / 2, top + 46, 1, '#a8ffd0');
   g.label(b.goal ?? '', W / 2, top + 27, 1, '#ffe4b8');
   if (b.lines !== b.shown) { b.shown = b.lines; b.since = ws.clock; }
   if (!b.lines || ws.clock - b.since > 420) return;
@@ -242,7 +243,7 @@ export function hudOs3(g, ws) {
     g.label('ADMIN', W / 2, 82, 3, '#ffe8a0');
     ADMIN.forEach(([name], n) => { const [x, y] = adminSpot(n); box(g, [96, 64, 40], x, y, 206, 34); g.label(name, x + 103, y + 12, 1, '#fff'); });
   }
-  if (ws.bot) subtitles(g, ws);
+  if (ws.bot) subtitles(g, ws, state);
   if (ws.finale && ws.clock - ws.finale < 900) {
     box(g, [6, 5, 14, 200], 0, 190, W, 190);
     g.label('THE GIANT SLEEPS', W / 2, 220, 5, '#ffe4b8');

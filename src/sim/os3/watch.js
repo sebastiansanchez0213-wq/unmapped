@@ -71,11 +71,13 @@ export function tick(state, ws, p, world) {
   if (ws.fight) { const boss = ws.mobs.find(m => m.boss); if (boss) swing(boss, 120); return; }
   if (b.wait > 0) { b.wait--; return; }
   const s = Q.current(ws, o);
-  b.goal = s ? (typeof s.text === 'function' ? s.text(ws, o) : s.text) : 'THE END';
+  b.goal = s ? s.text(ws) : 'THE END';
   b.act = s ? Q.ACTS[s.act] : 'THE END';
   if (!s) return;
-  const quest = ws.mobs.find(m => m.quest && m.s !== 'die');
-  if (s.kind === 'gullet' && quest) return swing(quest, 130);
+  const key = `${s.id} ${s.text(ws)}`; // if nothing changes for a few minutes, it gives itself a push
+  if (key !== b.key) { b.key = key; b.at = state.tick; } else if (state.tick - b.at > 9000) { Q.skip(ws, o); b.pushed = (b.pushed ?? 0) + 1; return; }
+  const quest = ws.mobs.find(m => m.quest && m.s !== 'die' && dist(p.x, p.y, m.x, m.y) < 750);
+  if (quest) return swing(quest, quest.k === 'gullet' ? 130 : quest.k === 'champion' ? 95 : 70);
   const near = ws.mobs.find(m => !m.boss && m.k !== 'gullet' && m.s !== 'die' && m.s !== 'rise' && dist(p.x, p.y, m.x, m.y) < 130);
   if (near) return swing(near, 70);
   let [tx, ty] = s.at(ws, p);
@@ -91,11 +93,11 @@ export function tick(state, ws, p, world) {
     return;
   }
   const t = d < 120 ? world.target(state, ws, p) : null;
-  const wanted = { sift: 'node', talk: 'person', bell: 'bell', gather: 'part', ring: 'ring', tame: 'tame' }[s.kind];
+  const wanted = { sift: 'node', talk: 'person', bell: 'bell', gather: 'part', deliver: 'part', chimes: 'part', ring: 'ring', tame: 'tame' }[s.kind];
   if (t && t.what === wanted && (wanted !== 'person' || t.id === s.who)) {
     world.use(state, ws, p);
     b.path = null;
-    b.wait = wanted === 'person' || wanted === 'bell' ? 260 : wanted === 'part' ? 120 : 40;
+    b.wait = wanted === 'person' || wanted === 'bell' ? 220 : 35;
     return;
   }
   if (d < 30) { b.wait = 20; b.path = null; return; }

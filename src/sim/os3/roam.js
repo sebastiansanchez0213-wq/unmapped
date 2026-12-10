@@ -39,6 +39,9 @@ const HOW = {
 // the creepy ones: how each fights, how much it can take, and the colour of what it throws
 const CREEPY = { // the only thing out there: it swims about under the sand, and bursts up to strike
   heap: { how: 'heap', hp: 2.1, col: [156, 116, 78] },
+  hush: { how: 'jerk', hp: 1.3, col: [150, 140, 160] }, // THE HUSH, in their grey hoods
+  caster: { how: 'spit', hp: 1.1, col: [200, 130, 240] },
+  champion: { how: 'slam', hp: 6, col: [255, 200, 90] }, // somebody with a name, who wants a duel
   gullet: { how: 'gullet', hp: 8, col: [140, 102, 65] }, // a giant: rare, and only hurt while it is up out of the sand
 };
 const NEAR = ['knuckleworm', 'soulmite', 'wick', 'scree'];
@@ -92,7 +95,7 @@ function hit(state, ws, o, p, m, dmg, stun, push) {
   if (m.hp > 0) return;
   m.s = 'die'; m.t = 24;
   if (m.spot) (ws.gone ??= {})[m.spot] = ws.clock;
-  if (m.quest) (ws.flags ??= {}).gullet = true; // the one that swallowed the bell
+  if (m.quest) (ws.n ??= {})[m.quest] = (ws.n[m.quest] ?? 0) + 1; // one more towards the quest
   const h = hero(o), coins = (3 + m.tier * 2) * (big ? 10 : 1), xp = (14 + m.tier * 8) * (big ? 6 : 1);
   o.glint += coins;
   h.xp += xp;
@@ -224,7 +227,7 @@ function populate(ws, p, f) {
     const spot = `${gx},${gy}`;
     if (ws.clock - (ws.gone?.[spot] ?? -BACK) < BACK || ws.mobs.some(m => m.spot === spot)) continue;
     if (solid(x, y) || M.inRooms(y) || M.terrain(x, y) === M.ACID || (M.townAt(x, y) && M.terrain(x, y) !== M.TUFT) || Math.hypot(x - M.PAD.x, y - M.PAD.y) < 700) continue;
-    const k = kinds[Math.floor(lot(gx, gy, 4) * kinds.length)];
+    const k = lot(gx, gy, 4) < 0.22 ? 'hush' : kinds[0]; // now and then, one of the Hush waiting on the road
     const away = Math.hypot(x - M.PAD.x, y - M.PAD.y), tier = away < 5000 ? 0 : away < 13000 ? 1 : away < 22000 ? 2 : 3;
     const hp = Math.round((34 + tier * 26) * CREEPY[k].hp);
     const pack = lot(gx, gy, 6) < 0.2 ? 2 : 1; // now and then two together
@@ -234,6 +237,14 @@ function populate(ws, p, f) {
       ws.mobs.push({ id: ++ws.next, spot, k, x: ax, y: ay, hp, max: hp, tier, s: 'idle', t: 0, hit: 0, how: CREEPY[k].how, size: CREEPY[k].how === 'heap' ? 0.6 : 1, vx: 0, vy: 0, side: i % 2 ? -1 : 1 });
     }
   }
+}
+
+/** A quest well done: experience, and any levels that come with it. */
+export function reward(o, p, xp) {
+  const h = hero(o);
+  h.xp += xp;
+  while (h.xp >= need(h.lvl)) { h.xp -= need(h.lvl); h.lvl++; }
+  healFull(o, p);
 }
 
 export function wound(ws, o, p, n) {

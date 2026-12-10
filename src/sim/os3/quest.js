@@ -1,19 +1,20 @@
 // THE FIVE BELLS. Osseon is the body of a sleeping giant, and five cities each keep a bell that sings it to sleep.
-// The bells have stopped, and the giant is waking. Five acts, one to a city; each ends with its bell rung.
+// The bells have stopped, and the giant is waking. The quests themselves are in chapters.js; this makes them work.
 
 import * as M from './map.js';
 import * as Boss from './boss.js';
 import * as Rays from './rays.js';
 import * as R from './roam.js';
 import { CURRENCY } from './data.js';
+import { STORY as CHAPTERS, ACTS } from './chapters.js';
+
+export { ACTS };
 
 export const HORN = 150, PRICE = 15;
 export const GOODS = {
   glass: { name: 'SOUL GLASS', col: [190, 160, 255] }, ember: { name: 'SOUL EMBER', col: [255, 140, 60] }, cap: { name: 'SOUL CAP', col: [200, 100, 170] },
 };
 const KINDS = Object.keys(GOODS);
-export const ACTS = ['ACT 1: THE SILENT BELL', 'ACT 2: UNDER THE TIDE', 'ACT 3: THE DARK PIERS', 'ACT 4: THE SWALLOWED BELL', 'ACT 5: THE WAKING ONE'];
-
 /** The nearest place to (x, y) you can stand. */
 function free(x, y) {
   for (let r = 0; r < 900; r += 30) for (let a = 0; a < 6.28; a += r ? 30 / r : 7) {
@@ -43,17 +44,11 @@ export function places() {
     nodes.push({ id: `s${i}`, ...free(glo.x + Math.cos(a) * r, glo.y + Math.sin(a) * r * 0.8) });
   }
   const bells = Object.fromEntries(M.TOWNS.map(t => [t.id, free(t.x - 190, t.y + 60)]));
-  const parts = {
-    shard: [[salt.x, salt.y - 3300], [salt.x - 4100, salt.y + 500], [salt.x + 700, salt.y + 3350]].map(([x, y], i) => ({ id: `shard${i}`, x, y })),
-    lamp: [17, 21, 25, 29].map((n, i) => { const r = M.PIERS[n]; return { id: `lamp${i}`, x: Math.round((r.x0 + r.x1) / 2), y: Math.round((r.y0 + r.y1) / 2) }; }),
-    key: [[-3950, 200], [3950, -300], [300, 3150]].map(([dx, dy], i) => ({ id: `key${i}`, ...free(marrow.x + dx, marrow.y + dy) })),
-  };
-  const lair = free(cinder.x + 4100, cinder.y + 900);
-  return (built = { people, nodes, bells, parts, lair });
+  return (built = { people, nodes, bells });
 }
 
 export function ensure(ws) {
-  ws.bag ??= {}; ws.picked ??= {}; ws.sifted ??= 0; ws.mount ??= false; ws.flags ??= {};
+  ws.n ??= {}; ws.bag ??= {}; ws.picked ??= {}; ws.sifted ??= 0; ws.mount ??= false; ws.flags ??= {};
   if (ws.slain || ws.reached || ws.checkedIn) ws.sea = true;
 }
 const REGROW = 4500;
@@ -68,57 +63,115 @@ const held = ws => KINDS.reduce((n, k) => n + (ws.bag?.[k] ?? 0), 0);
 const coins = (ws, o) => o?.glint ?? ws.glint ?? 0;
 const person = id => places().people.find(q => q.id === id);
 const spot = q => [q.x, q.y];
-const found = (ws, kind) => places().parts[kind].filter(q => ws.flags?.[q.id]).length;
 const closest = (list, p) => list.slice().sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0];
 
-// ---- the story, in order ----
-const talk = (id, act, who, text, lines) => ({ id, act, kind: 'talk', who, text, lines, done: ws => !!ws.flags[id], at: () => spot(person(who)) });
-const bell = (id, act, town, text, lines) => ({ id, act, kind: 'bell', town, text, lines, done: ws => !!ws.flags[id], at: () => spot(places().bells[town]) });
-const gather = (id, act, part, text, lines) => ({ id, act, kind: 'gather', part, lines, text: ws => `${text} (${found(ws, part)}/${places().parts[part].length})`,
-  done: ws => found(ws, part) === places().parts[part].length,
-  at: (ws, p) => spot(closest(places().parts[part].filter(q => !ws.flags[q.id]), p) ?? places().parts[part][0]) });
+// ---- where each quest happens ----
+const LABEL = { lantern: 'LIGHT IT (E)', net: 'MEND (E)', cargo: 'HAUL IT UP (E)', lamp: 'LIGHT IT (E)', shard: 'BELL PIECE (E)', ore: 'DIG (E)', page: 'PICK UP (E)', key: 'DIG (E)' };
+export const STONES = ['RED', 'GOLD', 'GREEN', 'BLUE'];
+/** The song, as the stones to strike in order. */
+export const tune = q => Array.from({ length: q.n }, (_, i) => (i * i * 3 + i * 5 + q.n) % 4);
+const frac = v => v - Math.floor(v);
+const spotCache = new Map();
+/** Every spot a quest uses. */
+export function spotsOf(q) {
+  let list = spotCache.get(q.id);
+  if (list) return list;
+  const c = M.TOWNS[q.act], seed = [...q.id].reduce((n, ch) => n + ch.charCodeAt(0), 0);
+  const around = (n, spread) => Array.from({ length: n }, (_, i) => {
+    const a = seed + i * 2.4, r = spread * (0.3 + 0.7 * frac(i * 0.618 + seed * 0.13));
+    return free(c.x + Math.cos(a) * r * 1.3, c.y + Math.sin(a) * r);
+  });
+  const atSea = n => Array.from({ length: n }, (_, i) => { // out on open water, all the way round the town
+    const a = i / n * 6.283 + (seed % 7);
+    return { x: Math.round(c.x + Math.cos(a) * (4150 + (i % 3) * 180)), y: Math.round(c.y + Math.sin(a) * (3250 + (i % 3) * 140)) };
+  });
+  if (q.id === 'shards') list = [[c.x, c.y - 3300], [c.x - 4100, c.y + 500], [c.x + 700, c.y + 3350]].map(([x, y]) => ({ x, y }));
+  else if (q.id === 'lamps') list = [17, 21, 25, 29].map(n => { const r = M.PIERS[n]; return { x: Math.round((r.x0 + r.x1) / 2), y: Math.round((r.y0 + r.y1) / 2) }; });
+  else if (q.id === 'keys') list = [[-3950, 200], [3950, -300], [300, 3150]].map(([dx, dy]) => free(c.x + dx, c.y + dy));
+  else if (q.id === 'cargo' || q.kind === 'race') list = atSea(q.n);
+  else if (q.kind === 'chimes') { const b = places().bells[c.id]; list = [[-170, -90], [170, -90], [-170, 130], [170, 130]].map(([dx, dy]) => free(b.x + dx, b.y + dy)); }
+  else list = around(q.n, c.water ? Math.min(q.spread, 2400) : q.spread);
+  spotCache.set(q.id, list);
+  return list;
+}
+const zones = new Map();
+/** Where a fight takes place. */
+export function zoneOf(q) {
+  let z = zones.get(q.id);
+  if (z) return z;
+  const town = M.TOWNS[q.act];
+  if (q.where === 'bell') z = places().bells[town.id];
+  else if (q.where.startsWith('pier')) { const r = M.PIERS[(q.act === 2 ? 16 : 0) + Number(q.where.slice(4)) * 2 + 1]; z = { x: Math.round((r.x0 + r.x1) / 2), y: Math.round((r.y0 + r.y1) / 2) }; }
+  else { const [dx, dy] = q.id === 'gullet' ? [4100, 900] : [[-4300, -600], [1200, 3600], [4400, 700], [-900, -3500]][Number(q.where.slice(3))]; z = free(town.x + dx, town.y + dy); }
+  zones.set(q.id, z);
+  return z;
+}
 
-export const STORY = [
-  { id: 'sift', act: 0, kind: 'sift', text: ws => `SIFT THE MOUNDS ROUND GLOAMHOLD (${held(ws)} HELD)`, done: (ws, o) => !!(ws.horn || seaOpen(ws) || coins(ws, o) + held(ws) * PRICE >= HORN),
-    at: (ws, p) => spot(closest(places().nodes.filter(n => grown(ws, n)), p) ?? places().nodes[0]) },
-  { id: 'horn', act: 0, kind: 'talk', who: 'ashwright', text: 'SELL TO THE ASHWRIGHT AND BUY THE GRAVE HORN', done: ws => !!(ws.horn || seaOpen(ws)), at: () => spot(person('ashwright')) },
-  { id: 'maw', act: 0, kind: 'ring', text: 'SOUND THE HORN AT THE BONE RING AND KILL THE SOULMAW', done: ws => seaOpen(ws), at: () => M.ARENA_AT },
-  bell('bell1', 0, 'gloamhold', 'RING THE BELL OF GLOAMHOLD', ['THE SOULMAW HAD SWALLOWED THE CLAPPER. YOU HANG IT BACK, AND THE BELL OF GLOAMHOLD SINGS.',
-    'Far below you something enormous sighs. ONE BELL OF FIVE. The sea has gone calm: Saltmere is next.']),
-  { id: 'tame', act: 1, kind: 'tame', text: 'TAME A RAY ON THE BEACH (E, THEN E TO RIDE)', done: ws => !!ws.mount,
-    at: ws => { const r = Rays.nearest(ws, M.TOWNS[1].x, M.OCEAN.y - M.OCEAN.ry - 200); return r ? [r.x, r.y] : spot(person('ferry')); } },
-  talk('sula', 1, 'sula', 'RIDE TO SALTMERE AND FIND TIDEMOTHER SULA', ['SULA: A dry-walker, on a ray. So the Soulmaw is dead.', 'SULA: Our bell broke in three the night the giant stirred. The pieces lie out in the sea. Bring them up.']),
-  gather('shards', 1, 'shard', 'DIVE FOR THE THREE PIECES OF THE BELL', ['THE THIRD PIECE COMES UP DRIPPING. The three knit together in your hands like bone healing.']),
-  bell('bell2', 1, 'saltmere', 'RING THE BELL OF SALTMERE', ['THE BELL OF SALTMERE SINGS ACROSS THE WATER. TWO OF FIVE.', 'SULA: Brinehollow lies east over the sea. Their lamps have gone dark. Go.']),
-  talk('murk', 2, 'murk', 'RIDE EAST TO BRINEHOLLOW AND FIND CAPTAIN MURK', ['MURK: Four pier lamps, all out. Nobody here will touch the bell rope in the dark.', 'MURK: Light every one. End of each pier.']),
-  gather('lamps', 2, 'lamp', 'LIGHT THE FOUR PIER LAMPS', ['THE LAST LAMP CATCHES. All of Brinehollow comes out onto the boards to look.']),
-  bell('bell3', 2, 'brinehollow', 'RING THE BELL OF BRINEHOLLOW', ['THE BELL OF BRINEHOLLOW SINGS. THREE OF FIVE.', 'MURK: West, inland, is Cinderwell. Something ate their bell. Whole.']),
-  talk('kettle', 3, 'kettle', 'GO TO CINDERWELL AND FIND OLD KETTLE', ['KETTLE: It came up through the square, opened its mouth, and the bell was gone.', 'KETTLE: The SAND GULLET. It nests east of town. Cut our bell out of it.']),
-  { id: 'gullet', act: 3, kind: 'gullet', text: 'KILL THE SAND GULLET EAST OF CINDERWELL', done: ws => !!ws.flags.gullet, at: () => spot(places().lair) },
-  bell('bell4', 3, 'cinderwell', 'HANG THE BELL IN CINDERWELL AND RING IT', ['THE BELL OF CINDERWELL SINGS. FOUR OF FIVE. The ground shudders: the giant is fighting sleep.', 'KETTLE: The last is in Marrowgate, the bone city, far to the east. Hurry.']),
-  talk('regent', 4, 'regent', 'GO TO MARROWGATE AND FIND THE BONE REGENT', ['REGENT: Our bell is locked in its own tower. Three rib keys, buried with the three who held them.', 'REGENT: Dig them up. They will forgive you. Probably.']),
-  gather('keys', 4, 'key', 'DIG UP THE THREE RIB KEYS OUTSIDE THE WALLS', ['THREE KEYS. They hum against each other.']),
-  bell('bell5', 4, 'marrowgate', 'UNLOCK THE LAST BELL AND RING IT', ['ALL FIVE BELLS SING TOGETHER.', 'REGENT: It is not enough. The giant has woken a part of itself to stop you. Back to the RING OF BONES!']),
-  { id: 'waker', act: 4, kind: 'ring', text: 'FACE THE WAKING ONE AT THE RING OF BONES', done: ws => !!ws.flags.waker, at: () => M.ARENA_AT },
-];
+const count = (ws, q) => (q.kind === 'gather' ? spotsOf(q).filter((_, i) => ws.flags?.[`${q.id}.${i}`]).length : ws.n?.[q.id] ?? 0);
 
+/** One quest, with what it needs to be asked: is it done, what does it say, where to go. */
+function ready(q) {
+  const done = q.id === 'sift' ? (ws, o) => !!(ws.horn || seaOpen(ws) || coins(ws, o) + held(ws) * PRICE >= HORN)
+    : q.id === 'horn' ? ws => !!(ws.horn || seaOpen(ws))
+      : q.id === 'maw' ? ws => seaOpen(ws)
+        : q.id === 'tame' ? ws => !!ws.mount
+          : ws => !!ws.flags[q.id];
+  const text = ws => {
+    if (q.id === 'sift') return `${q.text} (${held(ws)} HELD)`;
+    if (q.kind === 'chimes') { const k = count(ws, q); return k ? `${q.text} (${k}/${q.n})` : `STRIKE IN ORDER: ${tune(q).map(s => STONES[s]).join(' ')}`; }
+    return q.n > 1 ? `${q.text} (${count(ws, q)}/${q.n})` : q.text;
+  };
+  const at = (ws, p) => {
+    if (q.id === 'sift') return spot(closest(places().nodes.filter(n => grown(ws, n)), p) ?? places().nodes[0]);
+    if (q.kind === 'talk') return spot(person(q.who));
+    if (q.kind === 'bell') return spot(places().bells[q.town]);
+    if (q.kind === 'ring') return M.ARENA_AT;
+    if (q.kind === 'tame') { const r = Rays.nearest(ws, M.TOWNS[1].x, M.OCEAN.y - M.OCEAN.ry - 200); return r ? [r.x, r.y] : spot(person('ferry')); }
+    if (q.kind === 'hunt') return spot(ws.mobs?.find(m => m.quest === q.id && m.s !== 'die') ?? zoneOf(q));
+    if (q.kind === 'gather') return spot(closest(spotsOf(q).filter((_, i) => !ws.flags[`${q.id}.${i}`]), p) ?? spotsOf(q)[0]);
+    if (q.kind === 'chimes') return spot(spotsOf(q)[tune(q)[count(ws, q)] ?? 0]);
+    return spot(spotsOf(q)[count(ws, q)] ?? spotsOf(q)[0]);
+  };
+  return { ...q, done, text, at };
+}
+export const STORY = CHAPTERS.map(ready);
 /** What you are on now, or null once it is all done. */
 export const current = (ws, o) => { ensure(ws); return STORY.find(s => !s.done(ws, o)) ?? null; };
 export const finalReady = ws => current(ws)?.id === 'waker';
-const words = (s, ws) => (typeof s.text === 'function' ? s.text(ws) : s.text);
-export const goalText = (ws, o) => { const s = current(ws, o); return s ? words(s, ws) : 'THE GIANT SLEEPS'; };
+export const badges = ws => STORY.filter(s => s.kind === 'bell' && ws.flags?.[s.id]).length;
 
 /** What E would do here, if anything. */
 export function reach(ws, p) {
-  const { people, nodes, bells, parts } = places(), near = (q, r) => Math.hypot(p.x - q.x, p.y - q.y) < r, s = current(ws);
+  const { people, nodes, bells } = places(), near = (q, r) => Math.hypot(p.x - q.x, p.y - q.y) < r, s = current(ws);
   if (s?.kind === 'bell' && near(bells[s.town], 90)) return { what: 'bell', id: s.id, ...bells[s.town] };
-  if (s?.kind === 'gather') { const q = parts[s.part].find(q => !ws.flags[q.id] && near(q, 130)); if (q) return { what: 'part', id: q.id, x: q.x, y: q.y }; }
+  if (s && ['gather', 'deliver', 'chimes'].includes(s.kind)) {
+    const list = spotsOf(s), i = list.findIndex((q, i) => near(q, s.kind === 'chimes' ? 80 : 130) && (s.kind === 'gather' ? !ws.flags[`${s.id}.${i}`] : s.kind === 'deliver' ? i === count(ws, s) : true));
+    if (i >= 0) return { what: 'part', id: i, x: list[i].x, y: list[i].y };
+  }
   const who = people.find(q => near(q, 75));
   if (who) return { what: 'person', id: who.id, x: who.x, y: who.y };
   const n = nodes.find(q => near(q, 60) && grown(ws, q));
   return n ? { what: 'node', id: n.id, x: n.x, y: n.y } : null;
 }
 
+/** What the story wants shown on the ground just now. */
+export function markers(ws) {
+  const s = ws.flags ? current(ws) : null;
+  if (!s || !['gather', 'deliver', 'chimes', 'race'].includes(s.kind)) return [];
+  const k = count(ws, s);
+  return spotsOf(s).map((q, i) => ({ ...q, i, id: `${s.id}.${i}`, look: s.kind === 'chimes' ? 'stone' : s.kind === 'race' ? 'gate' : s.look,
+    label: s.kind === 'chimes' ? `${STONES[i]} (E)` : s.kind === 'deliver' ? `${s.names[i]} (E)` : s.kind === 'race' ? `GATE ${i + 1}` : LABEL[s.look] }))
+    .filter(m => (s.kind === 'gather' ? !ws.flags[m.id] : s.kind === 'chimes' || (m.i >= k && m.i < k + 2)));
+}
+
+/** A quest is over: the reward, and whatever there is to be said. */
+function finish(ws, o, p, q) {
+  ws.flags[q.id] = true;
+  o.glint += 40 + q.act * 15;
+  R.reward(o, p, 40 + q.act * 20);
+  if (q.lines?.length) tell(ws, p, ...q.lines);
+  else say(p, 'QUEST COMPLETE');
+}
 const CHAT = {
   ferry: ws => (seaOpen(ws) ? 'ODA: Flat calm. Rays lie about this beach, brown as the dirt. E to tame one, E again to ride.' : 'ODA: Look at that sea boil. It will not calm while the SOULMAW lives.'),
   sula: () => 'SULA: Hush. In Saltmere we speak no louder than the water.',
@@ -129,7 +182,7 @@ const CHAT = {
 
 function speak(ws, o, p, id) {
   const s = current(ws, o);
-  if (s?.kind === 'talk' && s.who === id && s.lines) { ws.flags[s.id] = true; return tell(ws, p, ...s.lines); }
+  if (s?.kind === 'talk' && s.who === id && s.lines) return finish(ws, o, p, s);
   if (id !== 'ashwright') return tell(ws, p, CHAT[id](ws));
   const sold = held(ws);
   for (const k of KINDS) ws.bag[k] = 0;
@@ -155,9 +208,19 @@ export function use(state, ws, o, p, t) {
   const s = current(ws, o);
   if (!s) return;
   if (t.what === 'part') {
-    ws.flags[t.id] = true;
-    if (s.done(ws)) { o.glint += 40; return tell(ws, p, ...s.lines); }
-    return say(p, words(s, ws));
+    ws.n ??= {};
+    if (s.kind === 'gather') {
+      ws.flags[`${s.id}.${t.id}`] = true;
+      return count(ws, s) >= s.n ? finish(ws, o, p, s) : say(p, s.text(ws));
+    }
+    if (s.kind === 'chimes') {
+      const k = count(ws, s), right = tune(s)[k] === t.id;
+      ws.n[s.id] = right ? k + 1 : 0;
+      if (ws.n[s.id] >= s.n) return finish(ws, o, p, s);
+      return say(p, right ? `${STONES[t.id]}... (${k + 1}/${s.n})` : 'A SOUR NOTE. FROM THE TOP AGAIN');
+    }
+    ws.n[s.id] = count(ws, s) + 1;
+    return ws.n[s.id] >= s.n ? finish(ws, o, p, s) : say(p, `${s.names[t.id]}: THANK YOU. (${ws.n[s.id]}/${s.n})`);
   }
   if (t.what === 'bell') {
     ws.flags[s.id] = true;
@@ -165,17 +228,34 @@ export function use(state, ws, o, p, t) {
     o.salve += 1;
     R.healFull(o, p);
     ws.rung = ws.clock;
-    return tell(ws, p, ...s.lines);
+    return tell(ws, p, ...s.lines, `YOU HAVE ${badges(ws)} OF 5 BADGES.`);
   }
 }
 
-/** The story's own giant waits in its lair until you come for it. */
-export function tick(ws, p) {
-  if (current(ws)?.id !== 'gullet') return;
-  const { lair } = places();
-  if (Math.hypot(p.x - lair.x, p.y - lair.y) < 800 && !ws.mobs.some(m => m.quest)) { R.add(ws, 'gullet', lair.x, lair.y); ws.mobs.at(-1).quest = true; }
+/** Fights start when you get there; race gates count as you pass through them. */
+export function tick(ws, p, o) {
+  const s = current(ws, o);
+  if (!s) return;
+  if (s.kind === 'race') {
+    const k = count(ws, s), q = spotsOf(s)[k];
+    if (k && ws.clock - ws.raceFrom > s.secs * 50) { ws.n[s.id] = 0; say(p, 'TOO SLOW! BACK TO THE FIRST GATE'); }
+    else if (q && Math.hypot(p.x - q.x, p.y - q.y) < 150) {
+      if (!k) ws.raceFrom = ws.clock;
+      ws.n[s.id] = k + 1;
+      if (k + 1 >= s.n) finish(ws, o, p, s);
+      else say(p, `GATE ${k + 1}/${s.n}   ${Math.max(0, Math.round(s.secs - (ws.clock - ws.raceFrom) / 50))} SECONDS LEFT`);
+    }
+  }
+  if (s.kind !== 'hunt') return;
+  if (count(ws, s) >= s.n) return finish(ws, o, p, s);
+  const z = zoneOf(s);
+  if (Math.hypot(p.x - z.x, p.y - z.y) > 650 || ws.mobs.some(m => m.quest === s.id)) return;
+  for (let i = 0; i < Math.min(s.pack, s.n - count(ws, s)); i++) {
+    const a = i * 2.1 + count(ws, s), kind = s.foe === 'hush' && i % 3 === 2 ? 'caster' : s.foe;
+    R.add(ws, kind, z.x + Math.cos(a) * 190, z.y + Math.sin(a) * 130);
+    Object.assign(ws.mobs.at(-1), { quest: s.id, tier: Math.min(3, s.act), s: 'stalk' }, s.name ? { name: s.name, hp: s.hp * 40, max: s.hp * 40 } : null);
+  }
 }
-
 export function ring(state, ws, p) {
   if (finalReady(ws)) { ws.final = true; ws.slain = false; return Boss.start(state, ws, p); }
   if (!ws.horn) return tell(ws, p, 'A ring of old bones, half sunk in the sand. Something huge sleeps under it. It would take a very particular noise to wake it.');
@@ -199,14 +279,16 @@ export function skip(ws, o) {
   if (s.id === 'sift' || s.id === 'horn') ws.horn = true;
   else if (s.id === 'maw') ws.slain = ws.sea = true;
   else if (s.id === 'tame') ws.mount = true;
-  else if (s.kind === 'gather') for (const q of places().parts[s.part]) ws.flags[q.id] = true;
   else ws.flags[s.id] = true;
+  ws.mobs = (ws.mobs ?? []).filter(m => !m.quest);
 }
 
-/** This act's steps, as [text, done, [x, y]], under its name. */
+/** For the notepad: the town, your badges, the quest you are on and what comes after. */
 export function steps(ws, o, p) {
   const s = current(ws, o);
   if (!s) return [['THE GIANT SLEEPS. OSSEON IS COMPLETE', true, null]];
   const me = p ?? { x: M.TOWNS[0].x, y: M.TOWNS[0].y };
-  return [[ACTS[s.act], false, null], ...STORY.filter(q => q.act === s.act).map(q => [words(q, ws), q.done(ws, o), q === s ? q.at(ws, me) : null])];
+  const here = STORY.filter(q => q.act === s.act), i = here.indexOf(s);
+  return [[ACTS[s.act].split(',')[0], false, null], [`BADGES ${badges(ws)}/5    QUEST ${i + 1}/${here.length}`, false, null],
+    ...here.slice(Math.max(0, i - 1), i + 3).map(q => [q.text(ws), q.done(ws, o), q === s ? q.at(ws, me) : null])];
 }

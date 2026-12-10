@@ -151,6 +151,7 @@ export const osseon3 = {
   },
 
   free: (ws, p) => !!p, // walk any of eight ways
+  drive: (ws, p, kx, ky) => Rays.drive(ws, p, kx, ky, (x, y) => osseon3.solid(ws, x, y, p)),
   speed(ws, p) {
     if (mine(p).shop) return 0;
     if (ws.riding === p.id) return M.terrain(p.x, p.y) === M.ACID ? 2.8 : 0.6; // quick in the water, a turtle on land
@@ -191,7 +192,7 @@ export const osseon3 = {
     }
     if (state.botWatch && !ws.bot) ws.bot = { wait: 150, lines: ['OSSEON IS THE BODY OF A SLEEPING GIANT.', 'Five cities keep five bells that sing it to sleep. The bells have stopped. It is waking.'] };
     if (ws.bot) for (const p of out) Watch.tick(state, ws, p, osseon3);
-    for (const p of out) Q.tick(ws, p);
+    for (const p of out) if (p.area === 'planet') Q.tick(ws, p, o);
     Rays.tick(ws, out);
     for (const p of R.tick(state, ws, o, out) ?? []) { // knocked flat: somebody finds you and carries you in
       const town = M.TOWNS.find(t => t.id === o.last) ?? M.TOWNS[0];

@@ -424,6 +424,7 @@ function walk(state, player) {
     player.frozen = 0;
   } else if (player.moving) speed *= world?.speed?.(state.worlds[state.landed], player) ?? 1; // ground that drags at you
   if (!player.bot && helperIs(state, 'lusk')) speed *= 1.15; // a Lusk sets the pace
+  if (!hover && world?.drive?.(state.worlds[state.landed], player, kx, ky)) return; // you are steering something with a mind of its own
   if (!hover && (winging(state, player) || world?.wings?.(state.worlds[state.landed]))) return fly(state, player, dx, dy);
   delete player.fly;
   // heavy water: you are slow to get going, slow to turn and slow to stop

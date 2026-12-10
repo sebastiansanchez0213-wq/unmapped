@@ -9,6 +9,7 @@ import { VIEW_W as W, VIEW_H as H } from '../sim/space.js';
 import { alien, lacunari } from './os3sprites.js';
 import { isCreepy, creepyImage, heapImage, HW, HH } from './os3creepy.js';
 import { gulletImage } from './os3gullet.js';
+import { cultureArt } from './os3culture.js';
 import { shadow } from './planetdraw.js';
 
 const box = (g, c, x, y, w, h) => { g.color(...c); g.fill(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); };
@@ -146,6 +147,7 @@ function gulletArt(g, m, x, y, clock) {
 }
 
 function mob(g, m, x, y, clock, viewer) {
+  if (['hush', 'caster', 'champion'].includes(m.k)) return foeArt(g, m, x, y, clock);
   if (isCreepy(m.k)) return creep(g, m, x, y, clock, viewer);
   const s = SPECIES[m.k], flip = viewer.x < m.x;
   if (m.s === 'rise') { // the sand heaves before anything shows
@@ -216,20 +218,55 @@ function belfry(g, x, y, clock, rung, wanted) {
   if (wanted) label(g, 'RING THE BELL (E)', x, y - 126);
 }
 
-/** The thing the story wants picked up: a piece of bell, a dead lamp to light, or a grave with a key in it. */
-function prize(g, kind, x, y, clock) {
-  const bob = Math.round(Math.sin(clock / 12 + x) * 2) * 4;
-  if (kind === 'shard') {
-    box(g, [210, 250, 240, 90], x - 32, y + 8, 64, 8);
-    [[8, -28], [20, -20], [32, -12], [36, -4], [24, 4]].forEach(([w, dy]) => { box(g, [244, 196, 84], x - w / 2, y + dy + bob, w, 8); box(g, [255, 232, 150], x - w / 2, y + dy + bob, 4, 8); });
-  } else if (kind === 'lamp') {
+/** Whatever the quest wants: something to pick up, somebody to call on, a stone to strike, a gate to ride through. */
+function prize(g, q, x, y, clock) {
+  const bob = Math.round(Math.sin(clock / 12 + x) * 2) * 4, glow = c => { box(g, [...c, 60], x - 24, y - 40 + bob, 48, 44); };
+  if (q.look === 'gate') {
+    for (const s of [-60, 52]) { box(g, [40, 90, 110], x + s, y - 70, 8, 78); box(g, [255, 140, 90], x + s - 4, y - 84, 16, 16); box(g, [240, 250, 250, 120], x + s - 12, y + 8, 32, 6); }
+    for (let i = 0; i < 6; i++) box(g, (i + Math.floor(clock / 10)) % 2 ? [255, 226, 130] : [255, 255, 255], x - 50 + i * 18, y - 64, 10, 8);
+  } else if (q.look === 'stone') {
+    const c = [[220, 70, 60], [240, 190, 60], [90, 200, 100], [80, 150, 240]][q.i];
+    shadow(g, x, y + 8, 56); box(g, [60, 52, 46], x - 22, y - 36, 44, 44); box(g, [96, 86, 74], x - 18, y - 40, 36, 8); box(g, c, x - 10, y - 28, 20, 24); box(g, [255, 255, 255, 120], x - 10, y - 28, 8, 8);
+  } else if (q.look === 'parcel') {
+    blue(g.ctx, false, () => lacunari(g.ctx, x, y + 16, { tone: q.i * 5 + 2, px: 4 }));
+    box(g, [255, 226, 90], x - 4, y - 96 + bob, 8, 16); box(g, [255, 226, 90], x - 4, y - 76 + bob, 8, 8);
+  } else if (q.look === 'lamp' || q.look === 'lantern') {
     box(g, [48, 34, 22], x - 4, y - 44, 8, 52); box(g, [48, 34, 22], x - 16, y - 68, 32, 28); box(g, [70, 76, 80], x - 10, y - 62, 20, 18);
-  } else {
+  } else if (q.look === 'key') {
     box(g, [30, 20, 12], x - 28, y + 4, 56, 12); box(g, [190, 176, 144], x - 16, y - 36, 32, 44); box(g, [216, 204, 174], x - 12, y - 40, 24, 8); box(g, [92, 80, 60], x - 4, y - 28, 8, 24); box(g, [92, 80, 60], x - 12, y - 20, 24, 8);
+  } else if (q.look === 'cargo') {
+    box(g, [230, 250, 245, 100], x - 32, y + 4, 64, 8); box(g, [110, 76, 44], x - 22, y - 30 + bob, 44, 36); box(g, [150, 110, 66], x - 22, y - 30 + bob, 44, 6); box(g, [70, 48, 30], x - 4, y - 30 + bob, 8, 36);
+  } else if (q.look === 'net') {
+    for (let i = 0; i < 6; i++) { box(g, [200, 225, 220], x - 28 + i * 11, y - 30, 3, 36); box(g, [200, 225, 220], x - 28, y - 30 + i * 7, 58, 3); } box(g, [255, 110, 90], x - 6, y - 16, 14, 14);
+  } else if (q.look === 'ore') {
+    shadow(g, x, y + 8, 48); [[-20, -16, 24, 24], [-2, -28, 22, 36], [10, -8, 18, 16]].forEach(([a, b, w, h]) => { box(g, [70, 60, 62], x + a, y + b, w, h); box(g, [255, 140, 60], x + a + 6, y + b + 6, 6, 6); });
+  } else if (q.look === 'page') {
+    glow([240, 230, 190]); box(g, [236, 226, 196], x - 14, y - 34 + bob, 28, 34); for (let i = 0; i < 4; i++) box(g, [110, 80, 56], x - 8, y - 28 + i * 7 + bob, 16, 3);
+  } else {
+    glow([255, 214, 90]); [[8, -28], [20, -20], [32, -12], [36, -4], [24, 4]].forEach(([w, dy]) => { box(g, [244, 196, 84], x - w / 2, y + dy + bob, w, 8); box(g, [255, 232, 150], x - w / 2, y + dy + bob, 4, 8); });
   }
-  label(g, { shard: 'BELL PIECE (E)', lamp: 'LIGHT IT (E)', key: 'DIG (E)' }[kind], x, y - 90);
+  label(g, q.label, x, y - 112);
 }
 
+/** The Hush, and everybody who wants a duel. */
+function foeArt(g, m, x, y, clock) {
+  const big = m.k === 'champion', dead = m.s === 'die', wind = m.s === 'wind', c = g.ctx;
+  const look = m.k === 'hush' ? 'grayscale(1) brightness(1.15) contrast(1.2)' : m.k === 'caster' ? 'hue-rotate(250deg) saturate(1.8) brightness(1.2)'
+    : m.name === 'KESS' ? 'hue-rotate(-40deg) saturate(2.4) brightness(1.4)' : m.name?.includes('HUSH') ? 'grayscale(1) brightness(0.7) contrast(1.4)' : 'hue-rotate(20deg) saturate(1.7) brightness(1.6)';
+  const shake = wind ? (clock % 4 < 2 ? 4 : -4) : 0, hop = m.s === 'stalk' ? Math.abs(Math.sin(clock / 6 + m.id)) * 8 : 0;
+  shadow(g, x, y + 16, big ? 70 : 40);
+  if (!dead) box(g, [255, 60, 40, 40], x - (big ? 46 : 28), y + 8, big ? 92 : 56, 14);
+  c.save();
+  c.globalAlpha = dead ? m.t / 24 : 1;
+  c.filter = m.hit > 0 ? 'brightness(3)' : look;
+  lacunari(c, x + shake, y + 18 - hop, { tone: m.id % 11, px: big ? 7 : 4 });
+  c.restore();
+  if (dead) return;
+  const eye = y - (big ? 66 : 32) - hop;
+  box(g, [255, 70, 50], x + shake - (big ? 12 : 8), eye, big ? 8 : 4, 4); box(g, [255, 70, 50], x + shake + (big ? 6 : 4), eye, big ? 8 : 4, 4);
+  if (m.name) label(g, m.name, x, y - 142);
+  marks(g, m, x, y, big ? 122 : 78, clock);
+}
 /** A mound of sand with something glinting in it. */
 function thing(g, n, x, y, clock) {
   shadow(g, x, y + 10, 40);
@@ -243,9 +280,10 @@ function thing(g, n, x, y, clock) {
 export function roamArt(g, ws, cx, cy, clock, add, viewer) {
   for (const m of ws.mobs ?? []) if (m.k === 'heap') add(`m${m.id}`, m.x, m.y - 8, () => heapBody(g, m, m.x - cx, m.y - cy, clock));
   for (const m of ws.mobs ?? []) if (m.k === 'gullet') add(`m${m.id}`, m.x, m.y, () => gulletArt(g, m, m.x - cx, m.y - cy, clock)); // it stands among things, so you can walk in front of it
-  const { people, nodes, bells, parts } = Q.places(), now = ws.flags ? Q.current(ws) : null;
+  const { people, nodes, bells } = Q.places(), now = ws.flags ? Q.current(ws) : null;
+  cultureArt(g, cx, cy, clock, add);
   for (const t of M.TOWNS) { const b = bells[t.id], quest = Q.STORY.find(s => s.town === t.id); add(`b${t.id}`, b.x, b.y, () => belfry(g, b.x - cx, b.y - cy, clock, !!ws.flags?.[quest?.id], now === quest)); }
-  if (now?.kind === 'gather') for (const q of parts[now.part]) if (!ws.flags[q.id]) add(`p${q.id}`, q.x, q.y, () => prize(g, now.part, q.x - cx, q.y - cy, clock));
+  for (const q of Q.markers(ws)) add(`p${q.id}`, q.x, q.y, () => prize(g, q, q.x - cx, q.y - cy, clock));
   for (const q of people) add(`q${q.id}`, q.x, q.y + 16, () => person(g, q, q.x - cx, q.y - cy, clock));
   for (const n of nodes) if (Q.grown(ws, n)) add(`n${n.id}`, n.x, n.y, () => thing(g, n, n.x - cx, n.y - cy, clock));
   // scattered bones and stones, so open country has something to walk past

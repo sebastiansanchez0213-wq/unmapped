@@ -87,6 +87,38 @@ export function use(ws, p, t) {
 }
 
 /** Your ray carries you, or comes along behind: slowly on land, fast in the water. */
+/**
+ * Steering the ray yourself. On the water it is heavy: it builds up speed, swings round only so fast, and slides on
+ * when you let go. On land it can barely drag itself along, a heave at a time.
+ */
+export function drive(ws, p, kx, ky, solid) {
+  if (ws.riding !== p.id) return false;
+  const ray = ws.ray ??= { x: p.x, y: p.y, k: 6 }, water = M.terrain(p.x, p.y) === M.ACID;
+  ray.h ??= Math.PI / 2;
+  ray.v ??= 0;
+  const want = kx || ky ? Math.atan2(ky, kx) : null;
+  let turn = 0;
+  if (want !== null) turn = Math.atan2(Math.sin(want - ray.h), Math.cos(want - ray.h));
+  if (water) {
+    ray.h += Math.max(-0.038, Math.min(0.038, turn)) * (ray.v > 5 ? 0.75 : 1); // the faster it goes, the wider it swings
+    if (want !== null) ray.v += 0.085 * Math.max(0.15, Math.cos(turn));
+    ray.v = Math.min(9, ray.v * (want !== null ? 0.992 : 0.982));
+  } else {
+    if (want !== null) ray.h += Math.max(-0.03, Math.min(0.03, turn));
+    ray.v = want !== null && Math.sin(ws.clock / 11) > 0.35 ? 0.9 : 0; // heave... and rest
+  }
+  const x = p.x + Math.cos(ray.h) * ray.v, y = p.y + Math.sin(ray.h) * ray.v;
+  if (!solid(x, y)) { p.x = x; p.y = y; }
+  else if (!solid(x, p.y)) { p.x = x; ray.v *= 0.9; }
+  else if (!solid(p.x, y)) { p.y = y; ray.v *= 0.9; }
+  else ray.v *= -0.45; // bounced off
+  delete p.drift;
+  p.moving = Math.abs(ray.v) > 0.2;
+  const c = Math.cos(ray.h), s = Math.sin(ray.h);
+  p.face = Math.abs(c) > Math.abs(s) ? (c < 0 ? 'left' : 'right') : s < 0 ? 'up' : 'down';
+  return true;
+}
+
 export function tick(ws, out) {
   if (!ws.mount) return;
   for (const p of out) {

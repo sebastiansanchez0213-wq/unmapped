@@ -171,6 +171,8 @@ function tile(tx, ty) {
       else if (!town && k === M.SHORE) c = shoreline(wx, wy, k, r);
       if (town?.water && k === M.ACID && above === M.WALK) c = c.map(v => v * 0.62); // the shadow under the planks
       if (k === M.WALK && (!town || town.water)) { const at = (j + 1) * N + i; c = planks(wx, wy, r, kinds[at - N] === M.ACID || kinds[at + N] === M.ACID || (i > 0 && kinds[at - 1] === M.ACID) || (i < N - 1 && kinds[at + 1] === M.ACID)); }
+      if (town?.id === 'cinderwell') c = [c[0] * 1.45 + 6, c[1] * 0.9, c[2] * 0.75]; // red with forge dust
+      if (town?.id === 'brinehollow' && k === M.WALK) c = [c[0] * 0.62, c[1] * 0.78, c[2] * 0.68]; // old green timber
       if (town?.bone) c = [c[0] * 0.6 + 112, c[1] * 0.6 + 104, c[2] * 0.6 + 84]; // the streets of Marrowgate are bleached
       const p = (j * N + i) * 4;
       out.data[p] = c[0]; out.data[p + 1] = c[1]; out.data[p + 2] = c[2]; out.data[p + 3] = 255;
@@ -719,7 +721,7 @@ export function standingOs3(g, ws, cx, cy, clock, viewer) {
     for (const [lx, ly] of lampsOf(t)) add(`l${lx},${ly}`, lx, ly, () => lamp(g, LOOK[M.TOWNS.indexOf(t)], lx - cx, ly - cy, clock));
     t.walkers.forEach((w, i) => {
       const at = M.walkerAt(w, ws.clock), way = Math.abs(at.dx) > Math.abs(at.dy) ? (at.dx < 0 ? 2 : 3) : at.dy < 0 ? 1 : 0;
-      add(`w${t.id}${i}`, at.x, at.y + 18, () => { shadow(g, at.x - cx, at.y - cy + 15, 30); const step = Math.floor(clock / 12 + i) % 2; blue(g.ctx, t.water, () => lacunari(g.ctx, at.x - cx, at.y - cy + 18 - step * 2, { tone: i * 5 + 1, way, step })); if (t.water) tidehat(g, at.x - cx, at.y - cy - 34 - step * 2, i); });
+      add(`w${t.id}${i}`, at.x, at.y + 18, () => { shadow(g, at.x - cx, at.y - cy + 15, 30); const step = Math.floor(clock / 12 + i) % 2; blue(g.ctx, t.water || (t.id === 'cinderwell' && 'hue-rotate(-30deg) saturate(2) brightness(1.2)') || (t.bone && 'saturate(0.15) brightness(2.3)'), () => lacunari(g.ctx, at.x - cx, at.y - cy + 18 - step * 2, { tone: i * 5 + 1, way, step })); if (t.water) tidehat(g, at.x - cx, at.y - cy - 34 - step * 2, i); });
     });
     add(`n${t.id}`, t.x, t.y - 120, () => { // the city's name stone
       const x = t.x - cx, y = t.y - cy - 130;

@@ -207,6 +207,8 @@ async function start() {
     showing = '';
     skipTutorial(solo.state);
     solo.state.botWatch = true;
+    solo.state.watchSpeed = 4;
+    window.addEventListener('keydown', e => { const k = '1234'.indexOf(e.key); if (k >= 0) solo.state.watchSpeed = [1, 4, 10, 24][k]; });
   }
 
   const panel = new LobbyPanel({
@@ -408,6 +410,10 @@ async function start() {
       for (const event of session.tick(commands)) messages.notify(event);
       // while BOLT plays, time runs faster by its speed
       for (let i = 1; session === solo && solo.state?.auto && i < AUTO_SPEED[solo.state.auto.level]; i++) {
+        glide.before(session.state);
+        for (const event of session.tick([])) messages.notify(event);
+      }
+      for (let i = 1; watching && session === solo && i < (solo.state.watchSpeed ?? 1); i++) { // the bot, fast forwarded
         glide.before(session.state);
         for (const event of session.tick([])) messages.notify(event);
       }
