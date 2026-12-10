@@ -31,13 +31,20 @@ let tab = null, last = {}, ended = null; // tab: 'map' or 'admin'
 export const capturesOs3 = () => !!tab;
 
 const there = (x, y) => () => ({ x, y });
+const goTo = (x, y) => () => ({ x, y });
+const person = id => () => { const q = Q.places().people.find(q => q.id === id); return { x: q.x, y: q.y + 60 }; };
 const ADMIN = [
-  ['MONEY AND SALVE', 'rich'], ['HEAL', 'heal'], ['LEVEL UP', 'level'], ['FORGET ALL MOVES', 'forget'],
-  ['NEXT QUEST STEP', 'step'], ['SEND ALIENS NOW', 'swarm'], ['FIGHT THE SOULMAW', 'maw'],
-  ['GO TO GLOAMHOLD', 'go', () => there(M.TOWNS[0].x, M.TOWNS[0].y + 60)()], ['GO TO SALTMERE', 'go', () => there(M.TOWNS[1].x, M.TOWNS[1].y + 60)()],
-  ['GO TO THE SEA CAVE', 'go', () => { const c = Q.places().cave; return { x: c.x, y: c.y + 80 }; }],
+  ['MONEY AND SALVE', 'rich'], ['HEAL', 'heal'], ['NO DAMAGE ON/OFF', 'god'],
+  ['LEVEL UP', 'level'], ['MAX LEVEL', 'max'], ['FORGET ALL MOVES', 'forget'],
+  ['NEXT QUEST STEP', 'step'], ['FINISH OSSEON', 'finish'], ['RESET OSSEON', 'reset'],
+  ['GIVE ME A RAY', 'ray'], ['SPAWN WILD RAY', 'wildray'], ['TAKE MY RAY AWAY', 'noray'],
+  ['ADD SAND CRAWLER', 'spawn', () => ({ what: 'heap' })], ['SEND SEVERAL', 'swarm'], ['REMOVE THEM ALL', 'clear'],
+  ['FIGHT THE SOULMAW', 'maw'], ['KILL THE SOULMAW', 'killmaw'], ['GIVE ALL FINDS', 'finds'],
+  ['GO: MY ROCKET', 'go', goTo(M.PAD.x, M.PAD.y + 90)], ['GO: GLOAMHOLD', 'go', () => there(M.TOWNS[0].x, M.TOWNS[0].y + 60)()], ['GO: SALTMERE', 'go', () => there(M.TOWNS[1].x, M.TOWNS[1].y + 60)()],
+  ['GO: THE BEACH', 'go', person('ferry')], ['GO: A SIFT MOUND', 'go', () => { const c = Q.places().nodes[0]; return { x: c.x, y: c.y + 50 }; }], ['GO: BONE RING', 'go', goTo(M.ARENA_AT[0], M.ARENA_AT[1] + 200)],
+  ['GO: ASHWRIGHT', 'go', person('ashwright')],
 ];
-const adminSpot = n => [166 + (n % 2) * 322, 130 + Math.floor(n / 2) * 52];
+const adminSpot = n => [163 + (n % 3) * 214, 122 + Math.floor(n / 3) * 44];
 const cardAt = i => ({ x: 190 + i * 300, y: 92, w: 280, h: 118 });
 const inside = (c, r) => c.x >= r.x && c.x <= r.x + r.w && c.y >= r.y && c.y <= r.y + r.h;
 
@@ -61,8 +68,8 @@ export function inputOs3({ input, state, ws, player, commands, busy }) {
   if (tab) {
     for (const c of input.clicks) {
       if (tab === 'admin') {
-        const i = ADMIN.findIndex((_, n) => { const [x, y] = adminSpot(n); return inside(c, { x, y, w: 306, h: 40 }); });
-        if (i >= 0) { const [, act, more] = ADMIN[i]; send({ act: 'admin', do: act, ...more?.() }); if (act === 'go' || act === 'maw' || act === 'swarm') tab = null; }
+        const i = ADMIN.findIndex((_, n) => { const [x, y] = adminSpot(n); return inside(c, { x, y, w: 206, h: 38 }); });
+        if (i >= 0) { const [, act, more] = ADMIN[i]; send({ act: 'admin', do: act, ...more?.() }); if (['go', 'maw', 'swarm', 'spawn', 'ray', 'wildray'].includes(act)) tab = null; }
       } else if (player.hover?.on && inside(c, { x: 160, y: 112, w: 640, h: 427 })) { // admin: click the map to go there
         send({ act: 'admin', do: 'go', x: (c.x - 160) * MW / 640, y: (c.y - 112) * MW / 640 });
         tab = null;
@@ -134,11 +141,11 @@ function shop(g, state) {
   g.label(`YOU HAVE ${o.glint} ${CURRENCY}     X TO LEAVE`, W / 2, 340, 1, '#ffe4b8');
 }
 
-/** The next thing to do that is nearest to you. */
+/** Where the next thing to do is. */
 function goal(state, ws, p) {
   if (!ws.bag) return null;
   const open = Q.steps(ws, roster(state)).filter(([, done, at]) => !done && at);
-  return open.sort((a, b) => Math.hypot(a[2][0] - p.x, a[2][1] - p.y) - Math.hypot(b[2][0] - p.x, b[2][1] - p.y))[0]?.[2] ?? null;
+  return open[0]?.[2] ?? null;
 }
 
 function planetMap(g, state, ws, p) {
@@ -150,33 +157,15 @@ function planetMap(g, state, ws, p) {
   const mark = (x, y, text, col) => { const [a, b] = at(x, y); box(g, [20, 10, 6], a - 6, b - 6, 12, 12); box(g, col, a - 4, b - 4, 8, 8); if (text) g.label(text, a, b + 10, 1, '#fff'); };
   for (const t of M.TOWNS) mark(t.x, t.y, t.name, [255, 214, 130]);
   mark(M.ARENA_AT[0], M.ARENA_AT[1], 'RING OF BONES', [230, 220, 200]);
-  const cave = Q.places().cave;
-  mark(cave.x, cave.y, 'SEA CAVE', [110, 230, 220]);
   const to = goal(state, ws, p);
   if (to) mark(to[0], to[1], 'GO HERE', Math.floor(seen.clock / 15) % 2 ? [255, 90, 70] : [255, 220, 90]);
   if (!M.inRooms(p.y)) mark(p.x, p.y, 'YOU', [150, 255, 190]);
   g.label(p.hover?.on ? 'CLICK THE MAP TO GO THERE.  M TO CLOSE' : 'M TO CLOSE', W / 2, 560, 1, '#ffe4b8');
 }
 
-/** The ray is bucking: a big arrow for which way to lean, and how many you have left. */
-function bucking(g, b) {
-  const cx = W / 2, cy = 150, turn = { up: 0, right: 1, down: 2, left: 3 }[b.want];
-  panel(g, cx - 110, cy - 96, 220, 192);
-  g.label('HOLD ON! PRESS', cx, cy - 86, 2, '#ffe8a0');
-  const put = (x, y, w, h) => { // drawn pointing up, then turned a quarter at a time
-    for (let i = 0; i < turn; i++) [x, y, w, h] = [-y - h, x, h, w];
-    box(g, [110, 240, 215], cx + x, cy + y, w, h);
-  };
-  for (let i = 0; i < 5; i++) put(-8 - i * 8, -44 + i * 8, 16 + i * 16, 8);
-  put(-14, -4, 28, 44);
-  for (let i = 0; i < Q.HOLD; i++) box(g, i < b.n ? [255, 214, 80] : [90, 66, 48], cx - 81 + i * 28, cy + 58, 20, 12);
-  box(g, [220, 80, 60], cx - 80, cy + 78, 160 * Math.max(0, b.t) / 200, 8);
-}
-
 export function hudOs3(g, ws) {
   const { state, player: p } = last, os = p?.os, clock = seen.clock;
   if (!os || !ws.os3) return;
-  if (ws.buck?.who === p.id) bucking(g, ws.buck);
   if (ws.fight) {
     const boss = ws.mobs?.find(m => m.boss);
     if (boss) {
@@ -206,14 +195,14 @@ export function hudOs3(g, ws) {
   if (tab === 'admin') {
     panel(g, 150, 66, 660, 520);
     g.label('ADMIN', W / 2, 82, 3, '#ffe8a0');
-    ADMIN.forEach(([name], n) => { const [x, y] = adminSpot(n); box(g, [96, 64, 40], x, y, 306, 40); g.label(name, x + 153, y + 15, 1, '#fff'); });
+    ADMIN.forEach(([name], n) => { const [x, y] = adminSpot(n); box(g, [96, 64, 40], x, y, 206, 38); g.label(name, x + 103, y + 14, 1, '#fff'); });
   }
   if (ended !== null && ended >= 0) {
     ended++;
     if (ended > 150) {
       box(g, [6, 5, 14, Math.min(235, (ended - 150) * 4)], 0, 0, W, H);
       g.label('THE SOULMAW IS DEAD', W / 2, 240, 4, '#ffe4b8');
-      g.label('THE SOUL CRESCENT IS YOURS', W / 2, 320, 3, '#ffe8a0');
+      g.label('THE SEA IS CALM. SALTMERE IS OPEN', W / 2, 320, 3, '#ffe8a0');
       g.label('PRESS ENTER', W / 2, 400, 2, '#fff');
     }
   }

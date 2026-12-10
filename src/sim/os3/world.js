@@ -7,6 +7,7 @@ import { BUILDERS, SITE } from './wildroad.js';
 import * as M from './map.js';
 import * as B from './battle.js';
 import * as Boss from './boss.js';
+import * as Rays from './rays.js';
 import * as R from './roam.js';
 import * as Q from './quest.js';
 import { MW, MH, ARENA } from '../osseon.js';
@@ -79,12 +80,15 @@ function inReach(ws, p) {
   }
   const q = Q.reach(ws, p);
   if (q) return q;
+  if (near(M.ARENA_AT[0], M.ARENA_AT[1], 170) && !ws.slain) return { what: 'ring', x: M.ARENA_AT[0], y: M.ARENA_AT[1] };
+  const beast = Rays.reach(ws, p);
+  if (beast?.what === 'tame' || (beast?.what === 'ride' && !ws.rode)) return beast; // a new ray at your feet comes before any door
   if (door) return door;
   if (near(M.ARENA_AT[0], M.ARENA_AT[1], 170) && !ws.slain) return { what: 'ring', x: M.ARENA_AT[0], y: M.ARENA_AT[1] };
   const town = M.townAt(p.x, p.y);
   if (town) for (const [i, w] of town.walkers.entries()) { const at = M.walkerAt(w, ws.clock); if (near(at.x, at.y, 60)) return { what: 'walker', town: town.id, i, x: at.x, y: at.y }; }
   const hand = BUILDERS.find(b => near(b.x, b.y, 70));
-  return hand ? { what: 'builder', name: hand.name, say: hand.say, x: hand.x, y: hand.y } : null;
+  return hand ? { what: 'builder', name: hand.name, say: hand.say, x: hand.x, y: hand.y } : Rays.reach(ws, p);
 }
 
 /** What the admin page asks for. */
@@ -94,13 +98,28 @@ function admin(state, ws, p, c) {
   else if (c.do === 'heal') R.healFull(o, p);
   else if (c.do === 'level') { h.lvl++; R.healFull(o, p); }
   else if (c.do === 'forget') { o.hero = null; R.healFull(o, p); }
-  else if (c.do === 'step') { // the next thing on the tide half, then the soul half
-    const tide = ['pass', 'checkedIn', 'rod', 'conch', 'orb'].find(k => !ws[k]);
-    if (tide) ws[tide] = true;
-    else if (!ws.sieve) ws.sieve = true;
-    else if (!ws.horn) { ws.dug = [0, 1, 2]; ws.horn = true; }
-    else { ws.slain = true; ws.crescent = true; }
+  else if (c.do === 'step') { // the next of the five things
+    if (!ws.horn) { ws.horn = true; }
+    else if (!ws.slain) ws.slain = true;
+    else Rays.give(ws, p);
   } else if (c.do === 'swarm') R.body(o, p).wait = 1;
+  else if (c.do === 'max') { h.lvl = 15; R.healFull(o, p); }
+  else if (c.do === 'god') ws.god = !ws.god;
+  else if (c.do === 'ray') Rays.give(ws, p);
+  else if (c.do === 'wildray') Rays.spawn(ws, p);
+  else if (c.do === 'noray') Rays.lose(ws);
+  else if (c.do === 'spawn') R.add(ws, c.what, p.x + 220, p.y);
+  else if (c.do === 'clear') { ws.mobs = (ws.mobs ?? []).filter(m => m.boss); ws.shots = []; }
+  else if (c.do === 'killmaw') { const boss = ws.mobs?.find(m => m.boss); if (boss) boss.hp = 0; }
+  else if (c.do === 'finds') { ws.bag ??= {}; for (const k of Object.keys(Q.GOODS)) ws.bag[k] = 9; }
+  else if (c.do === 'finish') {
+    ws.horn = ws.slain = ws.reached = true;
+    if (!state.progress.done.includes('Osseon')) state.progress.done.push('Osseon');
+  } else if (c.do === 'reset') {
+    for (const k of ['horn', 'slain', 'crescent', 'reached', 'checkedIn', 'rode']) ws[k] = false;
+    Object.assign(ws, { sifted: 0, bag: {}, picked: {}, tamedRays: [], extraRays: [] });
+    Rays.lose(ws);
+  }
   else if (c.do === 'go' && Number.isFinite(c.x) && Number.isFinite(c.y)) { mine(p).shop = false; move(p, c.x, c.y); }
   else if (c.do === 'maw' && !ws.fight) { ws.slain = false; ws.crescent = false; ws.horn = true; move(p, M.ARENA_AT[0], M.ARENA_AT[1] + 120); Boss.start(state, ws, p); }
   say(p, 'ADMIN: DONE');
@@ -121,21 +140,22 @@ export const osseon3 = {
     }
     const town = p && M.townAt(x, y);
     if (town && town.walkers.some(w => { const at = M.walkerAt(w, ws.clock), will = Math.hypot(x - at.x, y - at.y); return will < 24 && will < Math.hypot(p.x - at.x, p.y - at.y); })) return true;
-    if (!ws.mount && !p?.hover?.on && M.coast(x, y) < -20) return true; // only the ray can take you out there
+    if (p && !p.hover?.on && M.coast(x, y) < -20 && (!Q.seaOpen(ws) || (ws.riding !== p.id && M.terrain(x, y) === M.ACID))) return true; // shut till the Soulmaw dies, and then only by ray
     return M.blocked(x, y, () => true, true);
   },
 
   arrive(state, ws, p) {
     mine(p);
     ensure(ws);
-    tell(p, 'OSSEON. The whole planet is open to you, from the city of GLOAMHOLD to the boardwalks of SALTMERE. Two things are lost here: the TIDE ORB and the SOUL CRESCENT. Your rocket wants both.',
-      'Things live under the sand, and they will come for you. CLICK to cut, SPACE to dash. Each level you get stronger, you choose a new move.',
+    tell(p, 'OSSEON. SIFT the mounds round GLOAMHOLD, trade what you find to the ASHWRIGHT, and buy the GRAVE HORN. Kill the SOULMAW and the city of SALTMERE opens.',
+      'Things live under the sand, and they will come for you. CLICK to cut, SPACE to dash, SHIFT to sprint.',
       'FOLLOW THE GOLD ARROW. M IS YOUR MAP.');
   },
 
   free: (ws, p) => !!p, // walk any of eight ways
   speed(ws, p) {
-    if (mine(p).shop || ws.buck?.who === p.id) return 0;
+    if (mine(p).shop) return 0;
+    if (ws.riding === p.id) return M.terrain(p.x, p.y) === M.ACID ? 2.8 : 0.6; // quick in the water, a turtle on land
     if (M.inRooms(p.y)) return 1.2;
     if (ws.fight) return 1.7; // quick enough to get out of the way
     return M.terrain(p.x, p.y) === M.ACID ? 2.4 : 1.9;
@@ -158,15 +178,21 @@ export const osseon3 = {
     ws.clock++;
     const o = B.roster(state);
     ws.glint = o.glint;
-    if (ws.slain) ws.crescent = true;
     for (const p of out) {
       const os = mine(p);
-      if (ws.mount || p.hover?.on || M.inRooms(p.y)) continue;
-      const d = M.coast(p.x, p.y);
-      if (d < -60) { const oda = Q.places().people.find(x => x.id === 'ferry'); move(p, oda.x, oda.y + 50); say(p, 'THE SEA SPITS YOU BACK OUT. YOU NEED THE RAY'); }
-      else if (d < 20 && !(ws.clock - (os.warned ?? -400) < 400)) { os.warned = ws.clock; say(p, 'THE SEA HISSES AT YOUR FEET. FERRY KEEPER ODA KNOWS ABOUT THE RAY'); }
+      if (p.hover?.on || M.inRooms(p.y)) continue;
+      const d = M.coast(p.x, p.y), open = Q.seaOpen(ws), warn = text => { if (!(ws.clock - (os.warned ?? -400) < 400)) { os.warned = ws.clock; say(p, text); } };
+      if (open && !ws.reached && M.townAt(p.x, p.y)?.water) Q.arrived(state, ws, p);
+      if (open && ws.riding === p.id) continue;
+      if (d < -60 && (!open || M.terrain(p.x, p.y) === M.ACID)) { // out where you cannot be
+        if (open && ws.mount) { ws.riding = p.id; ws.ray = { x: p.x, y: p.y, k: 6 }; }
+        else { ws.riding = null; const oda = Q.places().people.find(x => x.id === 'ferry'); move(p, oda.x, oda.y + 50); say(p, 'THE SEA SPITS YOU BACK OUT'); }
+      } else if (d < 30 && d > -60) {
+        if (!open) warn('THE SEA IS BOILING. IT WILL CALM WHEN THE SOULMAW IS DEAD');
+        else if (!ws.mount) warn('ONLY A RAY CAN CARRY YOU OVER THE SEA');
+      }
     }
-    Q.buck(ws, out);
+    Rays.tick(ws, out);
     for (const p of R.tick(state, ws, o, out) ?? []) { // knocked flat: somebody finds you and carries you in
       const town = M.TOWNS.find(t => t.id === o.last) ?? M.TOWNS[0];
       R.healFull(o, p);
@@ -221,7 +247,8 @@ export const osseon3 = {
       if (t.name) say(p, t.name);
       return;
     }
-    if (['wildray', 'person', 'node', 'fish', 'cave', 'grave', 'forge'].includes(t.what)) return Q.use(state, ws, o, p, t);
+    if (['tame', 'ride', 'dismount'].includes(t.what)) return Rays.use(ws, p, t);
+    if (['person', 'node'].includes(t.what)) return Q.use(state, ws, o, p, t);
     if (t.what === 'ring') return Q.ring(state, ws, p);
     if (t.what === 'walker') return tell(p, `LACUNARI: ${M.TOWNS.find(x => x.id === t.town).walkers[t.i].say}`);
     if (t.what === 'builder') return tell(p, `${t.name}: ${t.say}`);

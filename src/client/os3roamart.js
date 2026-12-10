@@ -24,7 +24,43 @@ const heapShape = m => {
   const size = m.size ?? 1, rise = m.s === 'rise' ? Math.max(0.05, 1 - m.t / 45) : 1;
   return { w: HW * 4 * size, h: HH * 4 * Math.pow(size, 1.4) * rise };
 };
+const under = m => m.s === 'idle' || m.s === 'stalk' || (m.s === 'rest' && m.t <= 30);
+const trails = new Map();
+function hump(g, x, y, half, high) {
+  const X = Math.round(x / 4) * 4, Y = Math.round(y / 4) * 4;
+  box(g, [12, 7, 4, 170], X - half - 4, Y + 4, half * 2 + 8, 8);
+  for (let row = 0; row < high; row += 4) {
+    const k = row / high, w = Math.round(half * Math.sqrt(1 - k * k) / 4) * 4;
+    box(g, k > 0.66 ? [124, 92, 60] : k > 0.33 ? [94, 68, 43] : [66, 46, 29], X - w, Y - row, w * 2, 4);
+    box(g, [42, 29, 18], X + w - 8, Y - row, 8, 4); // its shaded side
+  }
+}
+function burrower(g, m, x, y, clock) {
+  const t = trails.get(m.id) ?? trails.set(m.id, []).get(m.id), end = t[t.length - 1];
+  if (!end || Math.hypot(end[0] - m.x, end[1] - m.y) > 7) { t.push([m.x, m.y]); if (t.length > 30) t.shift(); }
+  const ox = x - m.x, oy = y - m.y;
+  t.forEach(([a, b], i) => { // the furrow, fading out behind it
+    const k = i / t.length, wig = (i % 2 ? 4 : -4);
+    box(g, [14, 9, 5, 70 + 150 * k], Math.round((a + ox + wig) / 4) * 4 - 10, Math.round((b + oy) / 4) * 4 + 4, 20, 8);
+    if (i % 3 === 0) { box(g, [92, 66, 42, 200 * k], Math.round((a + ox - 18) / 4) * 4, Math.round((b + oy) / 4) * 4, 8, 4); box(g, [92, 66, 42, 200 * k], Math.round((a + ox + 14) / 4) * 4, Math.round((b + oy) / 4) * 4 + 8, 8, 4); }
+  });
+  for (let i = 4; i >= 0; i--) {
+    const [a, b] = t[Math.max(0, t.length - 1 - i * 4)] ?? [m.x, m.y], heave = Math.sin(clock / 4 - i * 1.4);
+    hump(g, (i ? a : m.x) + ox + Math.sin(clock / 6 - i * 1.7) * (i ? 10 : 2), (i ? b : m.y) + oy + 8, 52 - i * 8 + Math.round(heave * 4), 34 - i * 5 + Math.round(heave * 6));
+  }
+  for (let i = 0; i < 6; i++) { // cracks opening round its head
+    const a = i * 1.05 + Math.floor(clock / 14) * 0.5;
+    for (let k = 0; k < 3; k++) box(g, [10, 6, 3, 210], Math.round((x + Math.cos(a) * (58 + k * 8)) / 4) * 4, Math.round((y + 10 + Math.sin(a) * (24 + k * 5)) / 4) * 4, 4, 4);
+  }
+  for (let i = 0; i < 12; i++) { // sand spitting up off it
+    const k = (clock / 22 + i / 12) % 1, a = i * 2.4;
+    dot(g, x + Math.cos(a) * (32 + k * 40), y + 6 + Math.sin(a) * 14 - Math.sin(k * Math.PI) * 34, i % 3 ? 4 : 8, i % 2 ? [150, 116, 78] : [100, 74, 48]);
+  }
+  if (m.hit > 0) hump(g, x, y + 8, 30, 24);
+}
+
 function heapBody(g, m, x, y, clock) {
+  if (under(m)) return burrower(g, m, x, y, clock);
   const { w, h } = heapShape(m), c = g.ctx;
   for (let i = 0; i < 18; i++) { // loose sand creeping in towards it
     const k = 1 - ((clock / 90 + i / 18) % 1), a = i * 2.4;
@@ -39,6 +75,7 @@ function heapBody(g, m, x, y, clock) {
 function heapEyes(g, m, x, y, clock) {
   const { w, h } = heapShape(m), blink = (clock + m.id * 37) % 190 < 7;
   if (m.s === 'die') return;
+  if (under(m)) return marks(g, m, x, y, 46, clock);
   const ex = n => x - w / 2 + (n / HW) * w, ey = y + 26 - h + (7 / HH) * h, s = w / HW;
   for (const n of [16, 24]) {
     box(g, [34, 18, 8], ex(n) - s * 0.5, ey - s * 0.5, s * 5, s * (blink ? 1.5 : 3));
@@ -130,41 +167,25 @@ function over(g, ws, cx, cy, clock) {
 const label = (g, text, x, y) => { const w = text.length * 6 + 12; box(g, [24, 13, 9, 215], x - w / 2, y - 3, w, 14); g.label(text, x, y, 1, '#ffe8a0'); };
 const person = (g, q, x, y, clock) => {
   shadow(g, x, y + 14, 34);
-  blue(g.ctx, ['keeper', 'ray', 'ferry'].includes(q.id), () => lacunari(g.ctx, x, y + 16 + Math.round(Math.sin(clock / 18 + q.tone) * 2), { tone: q.tone * 3 + 1, px: 4 }));
+  blue(g.ctx, q.id === 'ferry', () => lacunari(g.ctx, x, y + 16 + Math.round(Math.sin(clock / 18 + q.tone) * 2), { tone: q.tone * 3 + 1, px: 4 }));
   label(g, q.name, x, y - 70);
 };
 
+/** A mound of sand with something glinting in it. */
 function thing(g, n, x, y, clock) {
-  const col = Q.GOODS[n.kind].col, glint = Math.floor(clock / 10 + x) % 8 === 0;
-  shadow(g, x, y + 8, 22);
-  box(g, [...col, 50], x - 14, y - 16, 28, 24);
-  box(g, col.map(v => v * 0.55), x - 8, y - 4, 16, 10); box(g, col, x - 6, y - 12, 12, 12); box(g, col.map(v => Math.min(255, v + 60)), x - 4, y - 10, 4, 4);
-  if (glint) { box(g, [255, 255, 255], x + 4, y - 20, 4, 12); box(g, [255, 255, 255], x, y - 16, 12, 4); }
+  shadow(g, x, y + 10, 40);
+  [[44, 8, [58, 40, 25]], [36, 2, [88, 64, 42]], [24, -4, [112, 84, 56]], [12, -8, [134, 104, 70]]].forEach(([w, dy, c]) => box(g, c, x - w / 2, y + dy, w, 8));
+  for (let i = 0; i < 5; i++) box(g, [150, 122, 88], x - 16 + ((i * 13) % 32), y - 4 + ((i * 7) % 12), 4, 4);
+  const beat = Math.floor(clock / 8 + x) % 6;
+  if (beat < 3) { const gx = x - 8 + beat * 8, gy = y - 14 - beat * 2; box(g, [255, 232, 150], gx, gy - 4, 4, 12); box(g, [255, 232, 150], gx - 4, gy, 12, 4); }
+  label(g, 'SIFT (E)', x, y - 36);
 }
 
 export function roamArt(g, ws, cx, cy, clock, add, viewer) {
   for (const m of ws.mobs ?? []) if (m.k === 'heap') add(`m${m.id}`, m.x, m.y - 8, () => heapBody(g, m, m.x - cx, m.y - cy, clock));
-  const { people, fish, cave, graves, nodes } = Q.places();
+  const { people, nodes } = Q.places();
   for (const q of people) add(`q${q.id}`, q.x, q.y + 16, () => person(g, q, q.x - cx, q.y - cy, clock));
   for (const n of nodes) if (Q.grown(ws, n)) add(`n${n.id}`, n.x, n.y, () => thing(g, n, n.x - cx, n.y - cy, clock));
-  add('pier', fish.x, fish.y - 20, () => {
-    const x = fish.x - cx, y = fish.y - cy;
-    for (let i = 0; i < 5; i++) { box(g, [60, 44, 32], x - 44 + i * 18, y - 8, 16, 30); box(g, [142, 112, 80], x - 42 + i * 18, y - 8, 12, 26); }
-    for (let i = 0; i < 6; i++) dot(g, x + 10 + i * 5, y - 44 + i * 6, 5, [220, 200, 160]);
-    label(g, 'THE PIER', x, y - 64);
-  });
-  add('cave', cave.x, cave.y - 10, () => {
-    const x = cave.x - cx, y = cave.y - cy;
-    for (const [w, h, c] of [[180, 40, [66, 48, 42]], [150, 70, [84, 62, 52]], [110, 96, [100, 76, 62]], [64, 112, [112, 86, 70]]]) box(g, c, x - w / 2, y - h, w, h);
-    box(g, [10, 22, 26], x - 36, y - 58, 72, 58); box(g, [10, 22, 26], x - 24, y - 74, 48, 18);
-    for (let i = 0; i < 6; i++) dot(g, x - 24 + i * 10, y - 8 - ((clock + i * 17) % 40), 4, [110, 230, 220], 160);
-    label(g, 'THE SEA CAVE', x, y - 134);
-  });
-  graves.forEach((q, i) => add(`gr${i}`, q.x, q.y - 6, () => {
-    const x = q.x - cx, y = q.y - cy, done = ws.dug?.includes(i);
-    box(g, [74, 52, 40], x - 40, y - 4, 80, 20); box(g, [150, 130, 108], x - 12, y - 48, 24, 46); box(g, [176, 156, 132], x - 8, y - 44, 16, 6); box(g, [150, 130, 108], x - 24, y - 36, 48, 10);
-    if (!done) label(g, 'OLD GRAVE', x, y - 66);
-  }));
   // scattered bones and stones, so open country has something to walk past
   for (let gy = Math.floor((cy - 40) / 260); gy <= (cy + H + 40) / 260; gy++) for (let gx = Math.floor((cx - 40) / 300); gx <= (cx + W + 40) / 300; gx++) {
     const h = Math.abs(Math.sin(gx * 127.1 + gy * 311.7) * 43758.5453) % 1;

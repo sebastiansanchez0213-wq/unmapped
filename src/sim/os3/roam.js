@@ -36,18 +36,12 @@ export const PICKS = [
 ];
 
 // how each kind goes for you
-/** What ray bait is made of, and which creature carries it. */
-export const PARTS = { watchsack: { id: 'skin', name: 'SACK SKIN', from: 'WATCHSACKS' }, heap: { id: 'tar', name: 'HEAP TAR', from: 'SAND HEAPS' }, dangler: { id: 'sinew', name: 'LONG SINEW', from: 'DANGLERS' } };
 const HOW = {
   fumaro: 'spit', hollowex: 'spit', wick: 'spit', parasol: 'spit',
   craggler: 'slam', duskhorn: 'slam', scree: 'slam',
 };
 // the creepy ones: how each fights, how much it can take, and the colour of what it throws
-const CREEPY = {
-  watchsack: { how: 'spit', hp: 1.5, col: [240, 192, 80] },
-  topsy: { how: 'neck', hp: 1.5, col: [207, 169, 120] },
-  dangler: { how: 'jerk', hp: 1.3, col: [188, 144, 94] },
-  swallow: { how: 'pit', hp: 1.9, col: [168, 104, 58] },
+const CREEPY = { // the only thing out there: it swims about under the sand, and bursts up to strike
   heap: { how: 'heap', hp: 2.1, col: [156, 116, 78] },
 };
 const NEAR = ['knuckleworm', 'soulmite', 'wick', 'scree'];
@@ -100,11 +94,6 @@ function hit(state, ws, o, p, m, dmg, stun, push) {
   if (m.hp > 0) return;
   m.s = 'die'; m.t = 24;
   if (m.spot) (ws.gone ??= {})[m.spot] = ws.clock;
-  const part = PARTS[m.k];
-  if (part && !ws.mount) {
-    (ws.bag ??= {})[part.id] = (ws.bag[part.id] ?? 0) + 1;
-    flash(ws, 'num', m.x, m.y - 84, [255, 224, 130], { n: `+1 ${part.name}` });
-  }
   const h = hero(o), coins = 3 + m.tier * 2, xp = 14 + m.tier * 8;
   o.glint += coins;
   h.xp += xp;
@@ -167,6 +156,15 @@ export function dash(o, p) {
   f.cut = m.cut ? [] : null;
 }
 
+/** Admin: this creature, here. */
+export function add(ws, k, x, y) {
+  const c = CREEPY[k];
+  if (!c) return;
+  ensure(ws);
+  const hp = Math.round(34 * c.hp);
+  ws.mobs.push({ id: ++ws.next, k, x: Math.round(x), y: Math.round(y), hp, max: hp, tier: 0, s: 'idle', t: 0, hit: 0, how: c.how, size: c.how === 'heap' ? 0.6 : 1, vx: 0, vy: 0, side: 1 });
+}
+
 function spawn(state, ws, p) {
   const a = nextRandom(state) * 6.283, d = 210 + nextRandom(state) * 150, x = Math.round(p.x + Math.cos(a) * d), y = Math.round(p.y + Math.sin(a) * d);
   if (solid(x, y) || M.inRooms(y) || M.terrain(x, y) === M.ACID || (M.townAt(x, y) && M.terrain(x, y) !== M.TUFT)) return;
@@ -201,7 +199,7 @@ function populate(ws, p, f) {
 
 export function wound(ws, o, p, n) {
   const f = body(o, p);
-  if (f.safe > 0 || p.hover?.on) return;
+  if (f.safe > 0 || p.hover?.on || ws.god) return;
   f.hp -= n;
   f.hurt = 150;
   f.safe = 25;
@@ -221,7 +219,7 @@ export function tick(state, ws, o, out) {
     if (f.dash > 0) {
       f.dash--;
       const x = p.x + f.vx * 11, y = p.y + f.vy * 11;
-      if (!M.blocked(x, y, () => true, true) && (ws.mount || p.hover?.on || M.coast(x, y) >= -20) && (!ws.fight || Math.hypot(x - M.ARENA_AT[0], y - M.ARENA_AT[1]) < 500)) { p.x = x; p.y = y; delete p.drift; }
+      if (!M.blocked(x, y, () => true, true) && (ws.riding === p.id || p.hover?.on || M.coast(x, y) >= -20 || M.terrain(x, y) !== M.ACID) && (!ws.fight || Math.hypot(x - M.ARENA_AT[0], y - M.ARENA_AT[1]) < 500)) { p.x = x; p.y = y; delete p.drift; }
       flash(ws, 'trail', p.x, p.y, f.cut ? [255, 140, 120] : [255, 226, 160]);
       if (f.cut) for (const q of ws.mobs) if (dist(q, p) < 70 + (q.r ?? 0) && !f.cut.includes(q.id)) { f.cut.push(q.id); hit(state, ws, o, p, q, 34); }
     }
@@ -238,13 +236,14 @@ export function tick(state, ws, o, out) {
     if (m.s === 'die') return --m.t > 0;
     if (!p || dist(p, m) > 1500 || !CREEPY[m.k]) return false;
     if (m.how === 'heap') { // it swells and shrinks as it pleases: huge to strike, small to scurry
-      const want = m.s === 'idle' ? 0.6 : m.s === 'wind' || (m.s === 'rest' && m.t > 45) ? 1.9 : m.s === 'rest' ? 0.55 : m.s === 'stun' ? 1 : Math.sin((state.tick + m.id * 90) / 70) > 0.5 ? 1.4 : 0.6;
+      const want = m.s === 'wind' || (m.s === 'rest' && m.t > 30) ? 1.9 : m.s === 'stun' ? 1.3 : 0.6; // up out of the sand only to strike
       m.size += (want - m.size) * 0.07;
     }
     const d = dist(p, m) || 1, ux = (p.x - m.x) / d, uy = (p.y - m.y) / d, speed = 2.1 + m.tier * 0.25 + (m.how === 'slam' ? -0.7 : 0);
     const hurt = 6 + m.tier * 4;
     if (m.s === 'idle') { // minding its own business until you come close
       if (d < 250 && !p.hover?.on) m.s = 'stalk';
+      else if (m.how === 'heap') { const a = (state.tick + m.id * 61) / 130; step(m, Math.cos(a) * 0.9, Math.sin(a * 1.3) * 0.7); } // always burrowing about
       else if (m.how !== 'pit' && m.how !== 'neck') { const a = (state.tick + m.id * 61) / 90; if (Math.sin(a * 0.7) > 0.2) step(m, Math.cos(a) * 0.5, Math.sin(a * 1.3) * 0.4); }
     } else if (m.s === 'stalk' && d > 520) m.s = 'idle'; // you got away
     else if (m.s === 'rise') { if (--m.t <= 0) m.s = 'stalk'; }
@@ -260,7 +259,7 @@ export function tick(state, ws, o, out) {
     }
     else if (m.s === 'stalk') {
       const reach = m.how === 'spit' ? 270 : m.how === 'slam' ? 95 : m.how === 'neck' ? 250 : m.how === 'heap' ? 110 : 150;
-      const pace = m.how === 'neck' ? 0.9 : m.how === 'jerk' ? ((state.tick + m.id * 7) % 34 < 11 ? 7 : 0) : m.how === 'heap' ? speed * (m.size < 1 ? 1.5 : 0.7) : speed;
+      const pace = m.how === 'neck' ? 0.9 : m.how === 'jerk' ? ((state.tick + m.id * 7) % 34 < 11 ? 7 : 0) : m.how === 'heap' ? speed * 1.2 : speed;
       if (d < reach) { m.s = 'wind'; m.t = m.how === 'slam' ? 42 : m.how === 'heap' ? 48 : m.how === 'jerk' ? 20 : 28; m.vx = ux; m.vy = uy; m.hx = m.x; m.hy = m.y; }
       else { const weave = Math.sin((state.tick + m.id * 40) / 14) * 0.7; step(m, (ux - uy * weave) * pace, (uy + ux * weave) * pace); }
     } else if (m.s === 'wind') {

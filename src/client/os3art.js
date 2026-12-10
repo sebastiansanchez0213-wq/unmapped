@@ -1,3 +1,4 @@
+import * as Rays from '../sim/os3/rays.js';
 import * as Q from '../sim/os3/quest.js';
 // Drawing and keys of Osseon 3.0: the land, the cities, the rooms, and who stands in them. Battle, menus and maps
 // are in os3ui.js. Everything is square pixels in deep blue, cyan and bone.
@@ -267,16 +268,29 @@ export function blue(ctx, on, draw) {
   ctx.restore();
 }
 
-/** The wild ray in the shallows, or the one trying to throw you off. */
-function wildRay(g, ws, cx, cy, clock, viewer) {
-  if (ws.mount || !ws.bait) return;
-  const mine = ws.buck && viewer?.id === ws.buck.who, at = mine ? viewer : Q.rayAt(ws);
-  const jolt = mine ? [Math.round(Math.sin(clock * 1.3) * 12), Math.round(Math.cos(clock * 1.7) * 9)] : [Math.round(Math.sin(clock / 40) * 30), Math.round(Math.sin(clock / 17) * 6)];
-  const x = at.x - cx + jolt[0], y = at.y - cy + jolt[1] + (mine ? 12 : 0), ray = frame('osseon/ray', 24, mine ? Math.floor(clock / 3) % 24 : Math.sin(clock / 40) > 0 ? 0 : 12);
-  if (!mine) for (let k = 0; k < 12; k++) box(g, [210, 255, 248, 170], x + Math.round(Math.cos(k * 0.524) * (60 + Math.sin(clock / 12) * 6) / 4) * 4, y + Math.round(Math.sin(k * 0.524) * 34 / 4) * 4, 6, 4);
-  if (ray) centred(g, ray, x, y);
+/** One ray. On land it is the colour of the dirt it lies in, with grit on its back; only the eyes give it away. */
+function ray(g, q, x, y, clock, mine) {
+  const image = frame('osseon/ray', 24, q.k ?? 0);
+  if (!image) return;
+  const land = M.terrain(q.x, q.y) !== M.ACID, c = g.ctx;
+  c.save();
+  if (land) c.filter = 'sepia(1) saturate(1.5) brightness(0.5)';
+  centred(g, image, x, y);
+  c.restore();
+  const a = (q.k ?? 0) * Math.PI / 12, fx = Math.cos(a), fy = Math.sin(a), snap = v => Math.round(v / 4) * 4;
+  if (land) for (let i = 0; i < 22; i++) box(g, i % 3 ? [34, 23, 13] : [62, 44, 28], snap(x + (hsh(i, 61) - 0.5) * 56), snap(y + (hsh(i, 62) - 0.5) * 40), 4, 4);
+  if (Math.floor(clock / 5 + q.x) % 40 > 1) for (const side of [-1, 1]) box(g, [255, 208, 90], snap(x + fx * 14 - fy * side * 8), snap(y + fy * 14 + fx * side * 8), 4, 4);
+  if (mine) { box(g, [20, 12, 8], snap(x - fx * 6) - 6, snap(y - fy * 6) - 6, 16, 16); box(g, [90, 230, 205], snap(x - fx * 6) - 2, snap(y - fy * 6) - 2, 8, 8); }
 }
 
+/** The wild ones lying about, and yours. */
+function rays(g, ws, cx, cy, clock, viewer) {
+  if (!viewer) return;
+  for (const q of Rays.wild(ws, viewer.x, viewer.y, 760)) ray(g, q, q.x - cx, q.y - cy, clock, false);
+  if (!ws.ray) return;
+  const q = ws.riding === viewer.id ? { ...ws.ray, x: viewer.x, y: viewer.y } : ws.ray;
+  ray(g, q, q.x - cx, q.y - cy + (ws.riding === viewer.id ? 10 : 0), clock, true);
+}
 export function paintOs3(g, ws, camX, camY, clock, viewer) {
   const cx = Math.round(camX), cy = Math.round(camY), ctx = g.ctx;
   seen = { ws, viewer, cx, cy, clock };
@@ -284,7 +298,7 @@ export function paintOs3(g, ws, camX, camY, clock, viewer) {
   if (viewer && M.inRooms(viewer.y)) { const r = M.roomOf(viewer.x, viewer.y); if (r) room(g, ws, r, cx, cy, clock); return; }
   for (let ty = Math.floor(cy / TILE); ty <= Math.floor((cy + H) / TILE); ty++)
     for (let tx = Math.floor(cx / TILE); tx <= Math.floor((cx + W) / TILE); tx++) ctx.drawImage(tile(tx, ty), tx * TILE - cx, ty * TILE - cy, TILE, TILE);
-  wildRay(g, ws, cx, cy, clock, viewer);
+  rays(g, ws, cx, cy, clock, viewer);
   // the acid boils
   for (let gy = Math.floor(cy / 44); gy <= (cy + H) / 44; gy++) for (let gx = Math.floor(cx / 44); gx <= (cx + W) / 44; gx++) {
     const r = hsh(gx, gy), phase = (clock / 60 + r * 7) % 1, x = gx * 44 + Math.floor(r * 40), y = gy * 44 + Math.floor(hsh(gy, gx) * 40), kind = M.terrain(x, y);
@@ -753,13 +767,8 @@ function bubble(g, x, y, phase, r) {
   }
 }
 
-/** Under your feet: your skiff at sea, or the ray that carries you over a pool. */
-export function underOs3(g, p, x, y) {
-  if (M.inRooms(p.y) || M.terrain(p.x, p.y) !== M.ACID) return;
-  const a = { right: 0, down: Math.PI / 2, left: Math.PI, up: -Math.PI / 2 }[p.face] ?? 0, k = Math.round(a / (Math.PI / 12));
-  centred(g, frame('osseon/ray', 24, (k + 24) % 24), x, y + 12);
-}
-
+/** Under your feet: nothing now; your ray is painted with the others. */
+export function underOs3() {}
 /** The light: a blue night over everything, and real dark in the pass. */
 export function shadeOs3(g, ws, x, y, clock, p) {
   if (M.inRooms(p.y)) return;
