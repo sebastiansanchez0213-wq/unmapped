@@ -4,8 +4,10 @@
 import { VIEW_W as W, VIEW_H as H } from '../sim/space.js';
 import { terrain, things, street, WATER, SAND, GRASS, WOODS, ROCK, PATH, MW, MH } from '../sim/earths.js';
 import { fbm, hash } from '../sim/smallplanet.js';
+import { mega, MEGAS } from './megaart.js';
 
 const D = 4, N = 64, SPAN = N * D;
+const WONDER = { arch: 'gate', tower: 'needle', tree: 'reactor', stones: 'pylons' };
 const css = ([r, g, b], k = 1) => `rgb(${Math.min(255, r * k) | 0},${Math.min(255, g * k) | 0},${Math.min(255, b * k) | 0})`;
 const canvas = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h });
 
@@ -23,9 +25,12 @@ function tile(d, tx, ty) {
     const k = kinds[sj * (N + 2) + si];
     let col = [d.water, d.sand, d.grass, d.forest, d.rock, d.sand][k], lift = 0.94 + Math.floor(fbm(wx, wy, 26, d.seed + 20) * 4) * 0.045;
     if (k === WATER) { if (fbm(wx * 0.5, wy * 2, 11, 5) > 0.72) lift += 0.18; }
-    else if (k === PATH) {
-      if (d.advanced) { col = [52, 58, 78]; lift = r > 0.97 ? 1.25 : 1; const x = wx * D, y = wy * D; if ((street(x) && Math.abs(((x % 720) + 720) % 720 - 55) < 4 && wy % 8 < 4) || (street(y) && Math.abs(((y % 720) + 720) % 720 - 55) < 4 && wx % 8 < 4)) { col = d.glow; lift = 1; } }
-      else lift = r > 0.93 ? 0.82 : r < 0.05 ? 1.14 : 0.98;
+    else if (k === PATH) { // their ground: dark plating with light running through the joins
+      col = [44, 50, 70]; lift = r > 0.97 ? 1.3 : (wx >> 4) + (wy >> 4) & 1 ? 1.08 : 0.96;
+      const x = wx * D, y = wy * D, mx = ((x % 720) + 720) % 720, my = ((y % 720) + 720) % 720;
+      if (wx % 16 === 0 || wy % 16 === 0) lift = 0.66;
+      if ((wx % 32 === 0 && (wy >> 3) % 3 === 0) || (wy % 32 === 0 && (wx >> 3) % 4 === 0)) { col = d.glow; lift = 0.85; }
+      if (d.advanced && ((street(x) && Math.abs(mx - 55) < 4 && wy % 8 < 4) || (street(y) && Math.abs(my - 55) < 4 && wx % 8 < 4))) { col = d.glow; lift = 1; }
     } else if (k === ROCK) lift *= r > 0.9 ? 0.8 : r < 0.1 ? 1.16 : 1;
     else if (k !== SAND && r > 0.93) lift *= 1.2;
     else if (r < 0.05) lift *= 0.86;
@@ -91,25 +96,6 @@ function tree(d, v) {
 
 const rock = (d, v) => picture(`${d.name} rock ${v}`, 28, 22, (R, blob) => { blob(13, 13, 11 - v, 8, d.rock); if (v !== 1) blob(21, 17, 5, 4, d.rock, 0.88); });
 
-// a house like an upturned shell: round walls, a domed roof, round windows
-const house = (d, v) => picture(`${d.name} house ${v}`, 44, 40, (R, blob) => {
-  R(7, 21, 30, 17, '#d8ceb8'); R(7, 21, 5, 17, '#ece4d0'); R(31, 21, 6, 17, '#aea48e'); R(7, 37, 30, 2, '#6a6254');
-  blob(22, 18, 19, 13, d.roof); R(3, 22, 39, 3, css(d.roof, 0.6));
-  R(20, 2, 4, 5, css(d.roof, 1.3));
-  R(18, 28, 9, 11, '#3a2a22'); R(19, 27, 7, 1, '#3a2a22'); R(24, 33, 1, 2, '#f0c860');
-  for (const x of [10, 31]) { R(x, 28, 5, 5, '#3a2a22'); R(x + 1, 29, 3, 3, v % 2 ? '#ffd878' : '#8ac8e8'); }
-});
-
-const spire = (d, v) => picture(`${d.name} spire ${v}`, 48, 108, (R, blob) => {
-  const wide = 22 + (v % 3) * 5, tall = 56 + (v % 4) * 13, x = 24 - wide / 2, y = 106 - tall;
-  R(x - 3, 100, wide + 6, 7, '#1a1e30');
-  R(x, y, wide, tall - 4, '#39415e'); R(x, y, wide * 0.3, tall - 4, '#56608a'); R(x + wide * 0.75, y, wide * 0.25, tall - 4, '#262c44');
-  for (let j = y + 6; j < 96; j += 7) for (let i = x + 3; i < x + wide - 3; i += 5) if (hash(i, j, v) > 0.35) R(i, j, 3, 3, hash(j, i, v) > 0.8 ? '#ffe9a8' : css(d.glow, 0.85));
-  if (v % 3 === 0) { blob(24, y, wide / 2 | 0, 7, [96, 108, 150]); R(23, y - 20, 2, 14, '#c8d4f0'); R(21, y - 22, 6, 4, css(d.glow)); }
-  else if (v % 3 === 1) { for (let j = 0; j < 12; j++) R(24 - (12 - j) * wide / 24, y - 12 + j, (12 - j) * wide / 12, 1, '#6a76a4'); R(23, y - 18, 2, 7, css(d.glow)); }
-  else { R(x - 6, y + 10, wide + 12, 4, '#8894c4'); R(x - 6, y + 13, wide + 12, 1, css(d.glow)); R(x + 4, y - 5, wide - 8, 5, '#56608a'); }
-});
-
 const sight = (d, kind) => picture(`${d.name} ${kind}`, 64, 76, (R, blob) => {
   if (kind === 'arch') { for (const x of [8, 42]) { R(x, 30, 14, 44, css(d.rock)); R(x, 30, 4, 44, css(d.rock, 1.3)); for (let j = 38; j < 72; j += 9) R(x, j, 14, 1, css(d.rock, 0.6)); } blob(32, 30, 26, 11, d.rock, 1.05); }
   if (kind === 'tower') { for (let j = 0; j < 56; j++) { const half = 7 + j * 0.15; R(32 - half, 18 + j, half * 2, 1, Math.floor(j / 8) % 2 ? '#d8d0c0' : '#b84a3a'); } R(23, 12, 18, 8, '#3a3440'); R(26, 13, 12, 6, '#ffe488'); blob(32, 10, 10, 4, [90, 80, 100]); R(29, 62, 6, 12, '#2a2024'); }
@@ -128,7 +114,7 @@ const put = (g, image, x, y, k = D) => g.ctx.drawImage(image, Math.round(x - ima
 /** Everything standing in view, each with the y it stands on, so people can walk behind it. */
 export function standingEarth(d, g, cx, cy, clock) {
   const out = [];
-  for (const t of things(d, cx - 140, cy - 60, cx + W + 140, cy + H + 440)) {
+  for (const t of things(d, cx - 220, cy - 60, cx + W + 220, cy + H + 1340)) {
     const x = t.x - cx, y = t.y - cy;
     if (t.kind === 'flowers') {
       out.push({ id: `f${t.x},${t.y}`, y: t.y - 40, draw: () => { for (let i = 0; i < 5; i++) { g.ctx.fillStyle = ['#ffe060', '#ff8ac0', '#ffffff', '#b090ff'][(t.n + i) % 4]; g.ctx.fillRect(Math.round(x + hash(t.n, i, 1) * 64 - 32), Math.round(y + hash(i, t.n, 2) * 32 - 16), D, D); } } });
@@ -138,14 +124,18 @@ export function standingEarth(d, g, cx, cy, clock) {
       id: `${t.kind}${t.x},${t.y}`, y: t.y,
       draw: () => {
         g.ctx.imageSmoothingEnabled = false;
-        shadow(g, x + 8, y, t.kind === 'spire' ? 150 : t.kind === 'house' ? 160 : t.r * 3);
+        const tech = t.kind === 'house' ? MEGAS[t.n % MEGAS.length] : t.kind === 'spire' ? MEGAS[t.n % MEGAS.length] : t.name ? WONDER[t.kind] : null;
+        if (tech) {
+          mega(g.ctx, tech, x, y, d.glow, clock, t.n ?? t.i * 13);
+          if (t.name) g.label(t.name, x, y + 24, 1, '#fff0b0');
+          return;
+        }
+        shadow(g, x + 8, y, t.r * 3);
         if (t.kind === 'tree') put(g, tree(d, t.n % 3), x, y);
         else if (t.kind === 'rock') put(g, rock(d, t.n % 3), x, y);
-        else if (t.kind === 'house') put(g, d.advanced ? spire(d, t.n % 12) : house(d, t.n % 4), x, y);
-        else if (t.kind === 'spire') put(g, spire(d, t.n % 12), x, y);
         else {
           put(g, sight(d, t.kind), x, y);
-          if (t.name) g.label(t.name, x, y - 76 * D - 6, 1, '#fff0b0');
+          if (t.name) g.label(t.name, x, y + 24, 1, '#fff0b0');
         }
       },
     });
