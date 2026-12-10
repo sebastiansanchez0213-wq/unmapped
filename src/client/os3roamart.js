@@ -289,8 +289,8 @@ export function roamArt(g, ws, cx, cy, clock, add, viewer) {
   for (const q of Q.markers(ws)) add(`p${q.id}`, q.x, q.y, () => prize(g, q, q.x - cx, q.y - cy, clock));
   for (const q of people) add(`q${q.id}`, q.x, q.y + 16, () => {
     if (!M.townAt(q.x, q.y)?.water) return person(g, q, q.x - cx, q.y - cy, clock);
-    rayfolk(g.ctx, q.x - cx, q.y - cy, { i: 1, clock, px: 5 }); // out here everybody is one of the Risen
-    label(g, q.name, q.x - cx, q.y - cy - 78);
+    rayfolk(g.ctx, q.x - cx, q.y - cy, { i: 1, clock, px: 4 }); // out here everybody is one of the Risen
+    label(g, q.name, q.x - cx, q.y - cy - 130);
   });
   for (const n of nodes) if (Q.grown(ws, n)) add(`n${n.id}`, n.x, n.y, () => thing(g, n, n.x - cx, n.y - cy, clock));
   // scattered bones and stones, so open country has something to walk past
