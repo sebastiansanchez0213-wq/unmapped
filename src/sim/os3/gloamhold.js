@@ -4,30 +4,30 @@
 
 export const SQUARE = 200, ACROSS = 34, DOWN = 26;
 
-// Each street is a line of points, drawn from one end to the other.
+// Each street is a line of points, drawn from one end to the other. It is laid out the way a real town is: two main
+// roads that cross at the square, an avenue looping round the middle, and side streets that run square to them and
+// always lead somewhere.
 export const STREETS = [
   // the high street, north to south, and out to Route 1
-  [[17, 1.5], [17.3, 5], [16.8, 9], [17, 12.7], [17.3, 17], [16.7, 21], [17, 25.8]],
+  [[17, 1.5], [17, 25.8]],
   // the long road, west to east
-  [[1.2, 13], [6, 12.6], [11, 13], [17, 12.7], [23, 12.4], [28, 13], [32.8, 12.8]],
-  // the ring road
-  [[6, 5], [12, 4.7], [17, 5], [23, 4.7], [28, 5.6], [28.4, 13], [28, 20], [23, 21], [16.7, 21], [11, 20.6], [6, 20.2], [5.7, 12.6], [6, 5]],
+  [[1.2, 12.8], [32.8, 12.8]],
+  // the avenue, with its corners rounded
+  [[7.2, 4.9], [26.8, 4.9], [27.8, 5.3], [28.2, 6.3], [28.2, 19.5], [27.8, 20.5], [26.8, 20.9], [7.2, 20.9], [6.2, 20.5], [5.8, 19.5], [5.8, 6.3], [6.2, 5.3], [7.2, 4.9]],
 ];
 
-// Narrow lanes off them.
+// Side streets: every one starts and ends on another road.
 export const LANES = [
-  [[11.7, 4.7], [11.3, 9], [11, 13], [11.4, 17], [11, 20.6]],
-  [[23, 4.7], [22.6, 9], [23, 12.4], [22.7, 17], [23, 21]],
-  [[6, 5], [3, 3.6]],
-  [[28, 5.6], [31, 3.8]],
-  [[6, 20.2], [3.4, 23]],
-  [[28, 20], [31, 22.6]],
-  [[11, 20.6], [11.4, 23.8]],
-  [[23, 21], [22.6, 24]],
-  [[22.8, 15.8], [24.6, 15.8]], // into Lantern Grass
-  [[11.3, 17], [12.8, 17]],     // into Sweepers Field
+  [[11.4, 2], [11.4, 23.8]],
+  [[22.8, 2], [22.8, 23.8]],
+  // the back street along the top, and the one along the bottom
+  [[5.8, 6.3], [5.8, 3], [6.8, 2], [27.2, 2], [28.2, 3], [28.2, 6.3]],
+  [[5.8, 19.5], [5.8, 22.8], [6.8, 23.8], [27.2, 23.8], [28.2, 22.8], [28.2, 19.5]],
+  // out to the houses at the edges
+  [[2.2, 12.8], [2.2, 20.9], [5.8, 20.9]],
+  [[32.1, 12.8], [32.1, 5.4], [31.6, 4.9], [28.2, 4.9]],
+  [[32.1, 12.8], [32.1, 20.4], [31.6, 20.9], [28.2, 20.9]],
 ];
-
 // Open paved ground: [left, top, right, bottom]
 export const SQUARES = [
   [13.4, 10.6, 20.8, 15.4], // the town square
@@ -43,7 +43,7 @@ export const PARKS = [
   ['LANTERN GRASS', 24, 13.9, 27.3, 17.6, [['wick', 4], ['wick', 5], ['wispbone', 4]]],
   ['SWEEPERS FIELD', 12.1, 15.9, 16, 18, [['wispbone', 3], ['drift', 3], ['wick', 3]]],
   ['THE LOST LAWN', 18, 15.9, 22.2, 18, [['parasol', 4], ['drift', 4], ['wispbone', 5]]],
-  ['THE DUKES HEDGE', 29, 14.2, 32.8, 18.8, [['duskhorn', 5], ['parasol', 5], ['duskhorn', 6]]],
+  ['THE DUKES HEDGE', 28.9, 14.2, 31.6, 18.8, [['duskhorn', 5], ['parasol', 5], ['duskhorn', 6]]],
 ];
 
 // The buildings you can tell the town by, and every one you can walk into: kind, where, what it is called, how it looks.
@@ -55,7 +55,7 @@ export const DOORS = [
   ['civic', 8.6, 11.1, 'THE TAVERN', 'tavern'],
   ['rest', 3.2, 11.2, 'REST HOUSE', 'rest'],
   ['civic', 25.7, 10.8, 'THE SCHOOL', 'school'],
-  ['civic', 31, 11.2, 'THE LIBRARY', 'library'],
+  ['civic', 30.2, 11.2, 'THE LIBRARY', 'library'],
   ['civic', 20, 19.2, 'THE BATHHOUSE', 'bath'],
   ['rest', 14, 19.1, 'SOUTH INN', 'rest'],
   ['shop', 25.6, 19.3, 'THE BAKERY', 'shop'],

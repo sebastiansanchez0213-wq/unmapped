@@ -169,7 +169,7 @@ export const TOWNS = CITIES.map((c, ci) => {
   const tidy = c.id === 'gloamhold';
   if (tidy) neighbourhoods();
   /** The town you start in is laid out in order: a row of houses fronting both sides of every street, a ring of them
-   *  looking in on each green, and a few more set well apart behind, with yards between. */
+   *  looking in on each green, and yards behind. */
   function neighbourhoods() {
     const apart = (x, y, w, h, gap) => !housesIn(t, x - w / 2 - gap, y - h / 2 - gap, x + w / 2 + gap, y + h / 2 + gap).some(o => Math.abs(o.x - x) < (o.w + w) / 2 + gap && Math.abs(o.y - y) < (o.h + h) / 2 + gap);
     let n = 0;
@@ -197,7 +197,6 @@ export const TOWNS = CITIES.map((c, ci) => {
       for (let x = g.x0 + 100; x < g.x1; x += 40) { place(x, g.y0 - 128); place(x, g.y1 + 134); }
       for (let y = g.y0 + 100; y < g.y1; y += 40) { place(g.x0 - 120, y); place(g.x1 + 120, y); }
     }
-    for (let y = oy + 220; y < oy + DOWN * SQUARE; y += 56) for (let x = ox + 160; x < ox + ACROSS * SQUARE; x += 56) place(x, y, 120); // the back houses
   }
   // row by row, each neighbourhood sets its houses down in its own order, shoulder to shoulder
   for (const [, left, top, right, bottom, colour, order] of tidy ? [] : HOODS) {
