@@ -214,8 +214,8 @@ export function groundOf(d, wx, wy, r) {
 }
 
 /** One of a people's buildings, its foot at (x, y). `n` picks which; their seed shapes it. */
-export function build(ctx, d, x, y, t, n) {
+export function build(ctx, d, x, y, t, n, k = 1, U = 4) {
   const c = CULTURES[d.culture ?? 0];
-  if (!BUILD[c.id]) mega(ctx, MEGAS[n % MEGAS.length], x, y, d.glow, t, n);
-  else BUILD[c.id](pen(ctx, x, y), palette(d), t, (d.cseed ?? 0) + 1, n);
+  if (!BUILD[c.id]) mega(ctx, MEGAS[n % MEGAS.length], x, y, d.glow, t, n, k, U);
+  else BUILD[c.id](pen(ctx, x, y, k, U), palette(d), t, (d.cseed ?? 0) + 1, n);
 }

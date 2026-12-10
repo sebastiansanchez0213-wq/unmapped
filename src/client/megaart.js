@@ -5,8 +5,10 @@ const D = 4;
 
 export const MEGAS = ['monolith', 'reactor', 'gate', 'needle', 'dome', 'pylons'];
 
-export function pen(ctx, x, y) {
-  const R = (dx, dy, w, h, col) => { ctx.fillStyle = col; ctx.fillRect(Math.round(x / D + dx) * D, Math.round(y / D + dy) * D, Math.max(1, Math.round(w)) * D, Math.max(1, Math.round(h)) * D); };
+/** k scales the whole drawing; U is how many screen pixels to a dot (1 when painting a small canvas to lay down later). */
+export function pen(ctx, x, y, k = 1, U = D) {
+  const size = v => Math.max(1, k === 1 ? Math.round(v) : Math.ceil(v * k - 0.01));
+  const R = (dx, dy, w, h, col) => { ctx.fillStyle = col; ctx.fillRect(Math.round(x / U + dx * k) * U, Math.round(y / U + dy * k) * U, size(w) * U, size(h) * U); };
   /** A filled ellipse in rows. */
   const oval = (dx, dy, rx, ry, col) => { for (let j = -Math.ceil(ry); j <= ry; j++) { const k = 1 - (j / ry) ** 2; if (k > 0) { const w = Math.round(rx * Math.sqrt(k)); R(dx - w, dy + j, w * 2 + 1, 1, col); } } };
   /** A tilted ring of dots; `half` is 0 for the far side, 1 for the near side. */
@@ -104,6 +106,6 @@ const DRAW = {
   },
 };
 
-export function mega(ctx, kind, x, y, glow, t, seed) {
-  DRAW[kind](pen(ctx, x, y), glow, t, seed % 97);
+export function mega(ctx, kind, x, y, glow, t, seed, k = 1, U = D) {
+  DRAW[kind](pen(ctx, x, y, k, U), glow, t, seed % 97);
 }
