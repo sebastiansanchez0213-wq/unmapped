@@ -2,7 +2,6 @@ import { amount, SEA } from '../osseon.js';
 // The ground of the slice, built from data.js: routes, organic cities, outposts, interiors. Pure geometry.
 
 import { CITIES, ROUTES, ROUTE_W } from './data.js';
-import { RING } from '../osseon.js';
 import { SQUARE, ACROSS, DOWN, STREETS, LANES, SQUARES, DOORS, HOUSES, HOODS } from './gloamhold.js';
 import * as RED from './redplan.js';
 import { HOMES, furnitureOf } from './rooms.js';
@@ -12,7 +11,7 @@ import { SOUTH_GATE, SPOTS } from './story.js';
 import { BRANCHES, MEADOWS, SITE, SITE_THINGS } from './wildroad.js';
 
 export const PAD = { x: 63000, y: 14200, down: 14200 };
-export const ARENA_AT = RING; // the Soulmaw's ring of bones, where it has always been
+export const ARENA_AT = [28000, 23500]; // the Soulmaw's ring of bones, alone in the far north west
 
 const rnd = (x, y, s = 0) => { const n = Math.sin(x * 127.1 + y * 311.7 + s * 74.7) * 43758.5453; return n - Math.floor(n); };
 
@@ -292,7 +291,7 @@ GATES.length = 0; // nothing is shut any more
 TRAINERS.length = 0; // and nobody stands in the road wanting a bout
 export const OUT = 0, SAND = 1, EDGE = 2, ACID = 3, FLOOR = 4, ROAD = 5, TUFT = 6, DARK = 7, WALK = 8, WILD = 9, SHORE = 10;
 /** The ocean round Tealmere. */
-export const OCEAN = { x: 66000, y: 49500, rx: 5300, ry: 4200 };
+export const OCEAN = { x: 16000, y: 49500, rx: 5300, ry: 4200 };
 export const BEACH = 460;
 /** How far (x, y) is from the waterline: below nothing is out at sea. */
 export function coast(x, y) {

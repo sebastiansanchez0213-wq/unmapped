@@ -131,23 +131,26 @@ function planks(wx, wy, r, edge) {
   return [204, 160, 104].map(v => v * shade * (run % 7 === 0 ? 0.52 : along % 40 === 0 ? 0.64 : r > 0.95 ? 0.9 : 1));
 }
 const tiles = new Map();
-const LAVA = [[150, 66, 48], [124, 48, 38], [100, 40, 33], [166, 84, 60], [82, 30, 28], [114, 56, 46]];
-/** Lava rock, like the red gravel in a desert yard: small knobbly stones heaped together, each lit from the top left and
- *  full of little holes, black between them, with a long crack in the ground here and there. `dim` darkens the lot. */
+const LAVA = [[142, 62, 46], [128, 52, 40], [116, 48, 38], [150, 72, 52], [108, 44, 36], [132, 62, 48]];
+/** The island's ground: big flat slabs of red lava rock split apart like dry earth. Each is pitted with little holes,
+ *  catches the light along its top edge and falls into shadow along its bottom one. `dim` darkens the lot. */
 function lava(wx, wy, dim) {
-  const split = Math.abs(soft(wx / 37 + 9, wy / 29) - 0.5) + (soft(wx / 7, wy / 7) - 0.5) * 0.02;
-  if (split < 0.011) return [14, 4, 4];
-  let near = 99, next = 99, own = 0, ox = 0, oy = 0;
-  const i = Math.floor(wx / 6), j = Math.floor(wy / 5);
+  const x = wx + (soft(wx / 13, wy / 13) - 0.5) * 11 + (soft(wx / 4, wy / 4 + 9) - 0.5) * 3; // so the cracks wander
+  const y = wy + (soft(wx / 13 + 7, wy / 13) - 0.5) * 11 + (soft(wx / 4 + 5, wy / 4) - 0.5) * 3;
+  let near = 1e9, next = 1e9, own = 0, ax = 0, ay = 0, bx = 0, by = 0;
+  const i = Math.floor(x / 44), j = Math.floor(y / 36);
   for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
-    const p = i + a, q = j + b, sx = p * 6 + hsh(p, q) * 5, sy = q * 5 + hsh(q, p + 3) * 4;
-    const far = Math.abs(wx - sx) * 0.55 + Math.abs(wy - sy) * 0.6 + Math.hypot(wx - sx, wy - sy) * 0.5; // between round and square, so they come out knobbly
-    if (far < near) { next = near; near = far; own = hsh(p * 3 + 1, q * 7); ox = wx - sx; oy = wy - sy; } else if (far < next) next = far;
+    const p = i + a, q = j + b, sx = p * 44 + hsh(p, q) * 38, sy = q * 36 + hsh(q, p + 3) * 31, far = Math.hypot(x - sx, y - sy);
+    if (far < near) { next = near; bx = ax; by = ay; near = far; own = hsh(p * 3 + 1, q * 7); ax = sx; ay = sy; }
+    else if (far < next) { next = far; bx = sx; by = sy; }
   }
-  if (next - near < 0.9) return [30 * dim, 9 * dim, 8 * dim];
-  const hole = hsh(wx * 5 + 2, wy * 3), light = Math.max(0.62, Math.min(1.42, 1 - (ox + oy * 1.4) * 0.13)) * (hole > 0.85 ? 0.62 : hole < 0.04 ? 1.3 : 1);
-  const patch = 0.86 + soft(wx / 53, wy / 47) * 0.28;
-  return LAVA[Math.floor(own * LAVA.length)].map(v => v * light * patch * dim * (split < 0.026 ? 0.6 : 1));
+  const apart = Math.hypot(bx - ax, by - ay) || 1, edge = (next * next - near * near) / (2 * apart); // dots to the crack
+  if (edge < 1.2) return [24 * dim, 7 * dim, 7 * dim];
+  const up = -((bx - ax) * 0.5 + (by - ay)) / apart; // which side of the slab that crack is on
+  const bevel = edge < 4 ? (up > 0.2 ? 1.3 : up < -0.2 ? 0.7 : 0.9) : 1;
+  const hole = hsh(wx * 5 + 2, wy * 3), grain = 0.9 + soft(wx / 7, wy / 6) * 0.2;
+  const pit = hole > 0.93 ? 0.72 : hole < 0.025 ? 1.18 : 1;
+  return LAVA[Math.floor(own * LAVA.length)].map(v => v * bevel * grain * pit * dim);
 }
 /** Cinderwell underfoot, `d` paces from the nearest path. The paths are only where feet have crushed the rocks to grit:
  *  they have no edge, they just thin out into the stones. */

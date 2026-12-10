@@ -120,7 +120,7 @@ export const ROUTES = [
     wild: [[0.04, [['drift', 2]]], [0.1, [['wick', 3], ['drift', 3], ['wispbone', 3]]], [0.28, [['parasol', 4], ['wick', 4], ['drift', 4]]], [0.46, [['parasol', 4], ['wispbone', 4]]], [0.66, [['duskhorn', 5], ['parasol', 5]]], [0.86, [['duskhorn', 6], ['wispbone', 6]]]],
     trainers: [[0.22, 'DUNE PICKER IPP', [['wick', 3]], 'My little one has been so bored.'], [0.34, 'LOST SURVEYOR PIM', [['drift', 4], ['wick', 4]], 'I took the left fork. Do not take the left fork.'], [0.44, 'LAST WATCHER OHN', [['drift', 5], ['duskhorn', 5]], 'Turn back. No? Then be strong enough.'], [0.63, 'MARROW MINER GUS', [['wispbone', 5], ['parasol', 5]], 'Found this one in a rib. You want to meet it?'], [0.78, 'HOD CARRIER LUM', [['duskhorn', 6]], 'Heavy load, short temper.'], [0.92, 'SITE GUARD VOLL', [['parasol', 6], ['duskhorn', 7]], 'No hard hat, no entry. Unless you are very strong.']],
     gates: [[0.16, 'seal:0']], outpost: { t: 0.55, name: 'THE KNUCKLE GATEHOUSE', keeper: 'TOLL SPEAKER NIM', line: 'Rest your aliens. The building site is a long way yet, and half these paths go nowhere.', heals: true, shop: true } },
-  { id: 'r2', name: 'ROUTE 2: THE SALT CAUSEWAY', from: 'site', to: 'saltmere', pts: [[38000, 45000], [48000, 46500], [57000, 43800], [63000, 44000], [66000, 45000]], music: 'osseon_plains',
+  { id: 'r2', name: 'ROUTE 2: THE SALT CAUSEWAY', from: 'site', to: 'saltmere', pts: [[34000, 45600], [30000, 48400], [26000, 50400], [22600, 49600], [19800, 49500]], music: 'osseon_plains',
     wild: [[0.2, [['shellbit', 6], ['leechee', 6]]], [0.75, [['scree', 7], ['leechee', 7], ['hollowex', 7]]]],
     trainers: [[0.35, 'SALT RAKER BRIN', [['shellbit', 7]], 'Wet feet, short temper.'], [0.62, 'EEL WALKER IMO', [['wispbone', 7], ['parasol', 7]], 'My eel is shy. These are not.']],
     gates: [], outpost: { t: 0.5, name: 'THE DRY HUT', keeper: 'FERRY KEEPER ODA', line: 'Last dry floor you will stand on. Tealmere is just down the causeway.', heals: true, shop: true } },
@@ -137,7 +137,7 @@ export const matchup = (a, b) => (!a || !b ? 1 : BEATS[a] === b ? 1.5 : BEATS[b]
 // The cities are big, so the places stand far apart: everything is spread out from the ring of bones (33500, 35000).
 const spread = (x, y) => [Math.round(33500 + (x - 33500) * 1.7), Math.round(35000 + (y - 35000) * 1.7)];
 for (const c of CITIES) { [c.x, c.y] = spread(c.x, c.y); c.r = 4200; }
-Object.assign(CITIES[1], { x: 66000, y: 49500, r: 900 }); // Tealmere: out on the water to the south east
+Object.assign(CITIES[1], { x: 16000, y: 49500, r: 900 }); // Tealmere: out on the water to the south west
 Object.assign(CITIES[0], { x: 65000, y: 13000, r: 2300 }); // Gloamhold: a middle-sized town up in the north east
 // the third: the red city, down in the south east on an island of rock
 CITIES.push(
