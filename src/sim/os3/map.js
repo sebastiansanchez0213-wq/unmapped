@@ -166,8 +166,41 @@ export const TOWNS = CITIES.map((c, ci) => {
     build(Math.round(ox + i * SQUARE), Math.round(oy + j * SQUARE), { w: 240 + (n % 3) * 24, h: 246 + (n % 2) * 30, art: 0, shape: 'gable' }, 0);
     Object.assign(t.houses.at(-1), { art: 200 + n * 7, lone: n % 3 !== 2 });
   });
+  const tidy = c.id === 'gloamhold';
+  if (tidy) neighbourhoods();
+  /** The town you start in is laid out in order: a row of houses fronting both sides of every street, a ring of them
+   *  looking in on each green, and a few more set well apart behind, with yards between. */
+  function neighbourhoods() {
+    const apart = (x, y, w, h, gap) => !housesIn(t, x - w / 2 - gap, y - h / 2 - gap, x + w / 2 + gap, y + h / 2 + gap).some(o => Math.abs(o.x - x) < (o.w + w) / 2 + gap && Math.abs(o.y - y) < (o.h + h) / 2 + gap);
+    let n = 0;
+    const place = (x, y, gap = 22) => {
+      const i = (x - ox) / SQUARE, j = (y - oy) / SQUARE, [, , , , , colour, order] = HOODS[hoodOf(HOODS, i, j)];
+      for (const kind of [HOUSES[order[n % order.length]], HOUSES.D]) {
+        const px = Math.round(x), py = Math.round(y);
+        if (!free(px, py, kind.w, kind.h) || !apart(px, py, kind.w, kind.h, gap)) continue;
+        build(px, py, kind, colour);
+        n++;
+        return true;
+      }
+      return false;
+    };
+    const { STREETS: main, LANES: side } = planOf(c);
+    for (const [list, half] of [[main, 74], [side, 46]]) for (const line of list) for (let k = 1; k < line.length; k++) {
+      const [ax, ay] = [ox + line[k - 1][0] * SQUARE, oy + line[k - 1][1] * SQUARE], [bx, by] = [ox + line[k][0] * SQUARE, oy + line[k][1] * SQUARE];
+      const flat = Math.abs(bx - ax) >= Math.abs(by - ay), long = Math.abs(flat ? bx - ax : by - ay);
+      for (const way of [-1, 1]) for (let d = 60; d < long; d += 36) {
+        const u = d / long, sx = ax + (bx - ax) * u, sy = ay + (by - ay) * u;
+        for (const off of [150, 180, 215]) if (flat ? place(sx, sy + way * (half + off - (way < 0 ? 0 : 6))) : place(sx + way * (half + off - 20), sy)) break;
+      }
+    }
+    for (const g of GREENS.filter(g => g.city === ci)) { // round each green
+      for (let x = g.x0 + 100; x < g.x1; x += 40) { place(x, g.y0 - 128); place(x, g.y1 + 134); }
+      for (let y = g.y0 + 100; y < g.y1; y += 40) { place(g.x0 - 120, y); place(g.x1 + 120, y); }
+    }
+    for (let y = oy + 220; y < oy + DOWN * SQUARE; y += 56) for (let x = ox + 160; x < ox + ACROSS * SQUARE; x += 56) place(x, y, 120); // the back houses
+  }
   // row by row, each neighbourhood sets its houses down in its own order, shoulder to shoulder
-  for (const [, left, top, right, bottom, colour, order] of HOODS) {
+  for (const [, left, top, right, bottom, colour, order] of tidy ? [] : HOODS) {
     for (let row = 0, y = oy + top * SQUARE + 130; y < oy + bottom * SQUARE; row++, y += c.water ? 172 : 218) {
       for (let x = ox + left * SQUARE, n = row * 5; x < ox + right * SQUARE;) {
         const bend = c.water ? Math.round(Math.sin(x / 330 + row * 0.9) * 105 + Math.sin(x / 140 + row * 2) * 35) : 0; // on the water the rows snake about
@@ -179,7 +212,7 @@ export const TOWNS = CITIES.map((c, ci) => {
     }
   }
   // and sheds and lean-tos in every corner that is left
-  for (const [w, h] of c.water ? [[216, 234], [192, 216], [176, 200], [150, 170]] : [[168, 200], [128, 150], [96, 112]]) for (let y = oy; y < oy + DOWN * SQUARE; y += 24) for (let x = ox; x < ox + ACROSS * SQUARE; x += 24) {
+  for (const [w, h] of tidy ? [] : c.water ? [[216, 234], [192, 216], [176, 200], [150, 170]] : [[168, 200], [128, 150], [96, 112]]) for (let y = oy; y < oy + DOWN * SQUARE; y += 24) for (let x = ox; x < ox + ACROSS * SQUARE; x += 24) {
     if (!hits(t, x, y) && free(x, y, w, h)) build(x, y, { w, h, art: 3, face: 0, shape: ['dome', 'mushroom', 'gable'][(x + y) / 24 % 3] }, Math.floor((x - ox) / 1600) * 4);
   }
   // each house turns its door to whatever street it is nearest; the ones tucked in behind face any open side
