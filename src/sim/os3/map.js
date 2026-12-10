@@ -75,14 +75,23 @@ function streetsOf(c) {
   lines.set(c.id, all);
   return all;
 }
+const sorted = new Map();
+/** The pieces of street sorted by which squares of ground they pass near (anything within 420 paces). */
+function nearStreets(c) {
+  let grid = sorted.get(c.id);
+  if (grid) return grid;
+  sorted.set(c.id, grid = new Map());
+  for (const s of streetsOf(c)) {
+    const pad = s[4] + 420;
+    for (let i = Math.floor((Math.min(s[0], s[2]) - pad) / CELLS); i <= Math.floor((Math.max(s[0], s[2]) + pad) / CELLS); i++)
+      for (let j = Math.floor((Math.min(s[1], s[3]) - pad) / CELLS); j <= Math.floor((Math.max(s[1], s[3]) + pad) / CELLS); j++) (grid.get(cell(i, j)) ?? grid.set(cell(i, j), []).get(cell(i, j))).push(s);
+  }
+  return grid;
+}
 /** How far (x, y) is from the nearest street of city c; nothing or less means on it. */
 export function streetDist(c, x, y) {
   let d = 999;
-  for (const s of streetsOf(c)) {
-    const reach = d + s[4];
-    if (Math.min(s[0], s[2]) - x > reach || x - Math.max(s[0], s[2]) > reach || Math.min(s[1], s[3]) - y > reach || y - Math.max(s[1], s[3]) > reach) continue;
-    d = Math.min(d, segDist(x, y, s) - s[4]);
-  }
+  for (const s of nearStreets(c).get(cell(Math.floor(x / CELLS), Math.floor(y / CELLS))) ?? []) d = Math.min(d, segDist(x, y, s) - s[4]);
   const [ox, oy] = corner(c);
   for (const [l, t, r, b] of planOf(c).SQUARES) {
     const dx = Math.max(ox + l * SQUARE - x, x - ox - r * SQUARE), dy = Math.max(oy + t * SQUARE - y, y - oy - b * SQUARE);
@@ -105,7 +114,14 @@ export function housesIn(t, x0, y0, x1, y1) {
 }
 const hits = (t, x, y, pad = 0) => (t.grid.get(cell(Math.floor(x / CELLS), Math.floor(y / CELLS))) ?? []).some(h => inHouse(h, x, y, pad));
 /** The city's outline: a sheet with its corners rounded off. */
-const within = (c, x, y, k = 1) => ((x - c.x) / (ACROSS * SQUARE / 2 * k)) ** 6 + ((y - c.y) / (DOWN * SQUARE / 2 * k)) ** 6 < 1;
+const within = (c, x, y, k = 1) => {
+  const u = (x - c.x) / (ACROSS * SQUARE / 2), v = (y - c.y) / (DOWN * SQUARE / 2);
+  if ((u / k) ** 6 + (v / k) ** 6 >= 1) return false;
+  if (c.id !== 'gloamhold') return true;
+  // Gloamhold is no shape at all: it bulges here and is bitten into there, and trails off in fingers along its roads
+  const a = Math.atan2(v, u), edge = Math.max(0.77, 0.8 + 0.2 * Math.sin(3 * a + 0.6) + 0.12 * Math.sin(5 * a + 2.3) + 0.06 * Math.sin(11 * a));
+  return Math.hypot(u, v) < edge * k || streetDist(c, x, y) < 270 * k;
+};
 /** Which neighbourhood a spot on the city's sheet is in. */
 const hoodOf = (hoods, i, j) => Math.max(0, hoods.findIndex(([, left, top, right, bottom]) => i >= left && i < right && j >= top && j < bottom));
 export function hoodAt(x, y) {
@@ -160,7 +176,7 @@ export const TOWNS = CITIES.map((c, ci) => {
     for (let i = 0; i <= across; i++) for (let j = 0; j <= down; j++) if (streetDist(c, x - w / 2 + w * i / across, y - h / 2 + h * j / down) < (c.water ? -14 : 0)) return false; // on the water, eaves may reach the shore
     return true;
   };
-  const build = (x, y, kind, colour) => put({ x, y, w: kind.w, h: kind.h, kind: 'deco', city: ci, art: c.water ? Math.floor(rnd(x, y, 17) * 180) : (kind.art + colour) % 36, face: 0, shape: kind.shape, hood: c.water ? 0 : HOODS[hoodOf(HOODS, (x - ox) / SQUARE, (y - oy) / SQUARE)][7] });
+  const build = (x, y, kind, colour) => put({ x, y, w: kind.w, h: kind.h, kind: 'deco', city: ci, art: c.water ? Math.floor(rnd(x, y, 17) * 180) : (kind.art + colour + Math.floor(rnd(x, y, 21) * 3) * 13) % 36, face: 0, shape: kind.shape, hood: c.water ? 0 : (HOODS[hoodOf(HOODS, (x - ox) / SQUARE, (y - oy) / SQUARE)][7] + [0, 0, 3, 6][Math.floor(rnd(x, y, 23) * 4)]) % 9 });
   (planOf(c).LONE ?? []).forEach(([i, j], n) => { // a house or a shop all on its own
     if (c.water) return; // no loners out here: every house is on an island with the rest
     build(Math.round(ox + i * SQUARE), Math.round(oy + j * SQUARE), { w: 240 + (n % 3) * 24, h: 246 + (n % 2) * 30, art: 0, shape: 'gable' }, 0);

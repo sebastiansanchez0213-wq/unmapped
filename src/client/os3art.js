@@ -585,6 +585,15 @@ function paintHouse(h, lit) {
   return { image, up, pad, windows, base, door: lit && !h.face };
 }
 
+let stamp = null;
+/** The square glow round one lit window. */
+function halo() {
+  if (stamp) return stamp;
+  stamp = Object.assign(document.createElement('canvas'), { width: 68, height: 68 });
+  const c = stamp.getContext('2d');
+  for (const [r, k] of [[68, 0.35], [44, 0.45], [24, 0.7]]) { c.fillStyle = `rgba(255,150,50,${k})`; c.fillRect(34 - r / 2, 34 - r / 2, r, r); }
+  return stamp;
+}
 export function house(g, h, x, y, clock) {
   const lit = h.kind !== 'deco' || hsh(Math.round(h.x), Math.round(h.y) + 5) < (CITIES[h.city]?.water ? 0.6 : 1 / 15);
   const L = LOOK[h.city % 2], face = facing(h), paint = Math.floor(hsh(Math.round(h.x) + 3, Math.round(h.y)) * SEASIDE.length), key = `${h.city} ${h.kind} ${h.w} ${h.h} ${h.art} ${face} ${h.look} ${h.hood} ${lit} ${CITIES[h.city]?.water ? paint : 0}`;
@@ -603,14 +612,15 @@ export function house(g, h, x, y, clock) {
   g.ctx.drawImage(b.image, left, top, b.image.width * D / 2, b.image.height * D / 2);
   // light spilling out of the windows, breathing
   const a = 0.2 + 0.04 * Math.sin(clock / 23 + h.x), ctx = g.ctx;
-  ctx.save();
-  ctx.globalCompositeOperation = 'lighter';
-  for (const [wx, wy] of b.windows) {
-    const px = Math.round(left + wx * D), py = Math.round(top + wy * D);
-    for (const [r, k] of [[68, 0.35], [44, 0.6], [24, 1]]) { ctx.fillStyle = `rgba(255,150,50,${a * k})`; ctx.fillRect(px - r / 2, py - r / 2, r, r); }
+  if (b.windows.length || b.door) {
+    const was = ctx.globalAlpha, mode = ctx.globalCompositeOperation, light = halo();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = a;
+    for (const [wx, wy] of b.windows) ctx.drawImage(light, Math.round(left + wx * D) - 34, Math.round(top + wy * D) - 34);
+    if (b.door) { ctx.fillStyle = 'rgb(255,160,60)'; ctx.fillRect(x - 40, base, 80, 14); ctx.fillRect(x - 24, base + 14, 48, 10); }
+    ctx.globalAlpha = was;
+    ctx.globalCompositeOperation = mode;
   }
-  if (b.door) { ctx.fillStyle = `rgba(255,160,60,${a})`; ctx.fillRect(x - 40, base, 80, 14); ctx.fillRect(x - 24, base + 14, 48, 10); }
-  ctx.restore();
   if (h.kind === 'deco') return;
   const sign = h.name, sw = sign.length * 12 + 24, sy = base + 12;
   box(g, [40, 24, 16], x - sw / 2 - 4, sy - 4, sw + 8, 28); box(g, L.rim, x - sw / 2, sy, sw, 20); box(g, [48, 30, 22], x - sw / 2 + 4, sy + 4, sw - 8, 12);
@@ -762,14 +772,22 @@ const grass = new Map();
 function tuft(g, c, x, y, clock, viewer) {
   const near = Math.abs(viewer.x - c.x) < 26 && Math.abs(viewer.y + 20 - c.y) < 22;
   const sway = near ? Math.sign(c.x - viewer.x || 1) * 5 : Math.round(Math.sin(clock / 22 + c.x / 70) * 2);
-  for (let i = 0; i < 5; i++) {
-    const bx = x - 16 + i * 7, tall = 11 + Math.floor((c.r * 97 + i * 5) % 11), lean = sway + (i - 2);
-    box(g, [92, 82, 38], bx, y - tall * 0.5, 6, tall * 0.5);
-    box(g, i % 2 ? [152, 138, 62] : [132, 122, 56], bx + Math.round(lean / 2), y - tall, 4, tall * 0.6);
-    box(g, [212, 188, 98], bx + lean, y - tall - 4, 3, 5);
+  const kind = Math.floor(c.r * 977) % 8, flower = c.r > 0.95 ? 2 : c.r > 0.9 ? 1 : 0, key = `${kind} ${flower} ${sway}`;
+  let image = clumps.get(key);
+  if (!image) {
+    clumps.set(key, image = Object.assign(document.createElement('canvas'), { width: 56, height: 36 }));
+    const p = image.getContext('2d'), dab = (colour, bx, by, w, h) => { p.fillStyle = colour; p.fillRect(Math.round(bx) + 28, Math.round(by) + 30, w, Math.round(h)); };
+    for (let i = 0; i < 5; i++) {
+      const bx = -16 + i * 7, tall = 11 + (kind * 3 + i * 5) % 11, lean = sway + (i - 2);
+      dab('rgb(92,82,38)', bx, -tall * 0.5, 6, tall * 0.5);
+      dab(i % 2 ? 'rgb(152,138,62)' : 'rgb(132,122,56)', bx + Math.round(lean / 2), -tall, 4, tall * 0.6);
+      dab('rgb(212,188,98)', bx + lean, -tall - 4, 3, 5);
+    }
+    if (flower) dab(flower === 2 ? 'rgb(224,112,84)' : 'rgb(190,150,214)', -3 + sway, -22, 6, 6); // here and there a flower
   }
-  if (c.r > 0.9) box(g, c.r > 0.95 ? [224, 112, 84] : [190, 150, 214], x - 3 + sway, y - 22, 6, 6); // here and there a flower
+  g.ctx.drawImage(image, Math.round(x) - 28, Math.round(y) - 30);
 }
+const clumps = new Map();
 
 /** The gold mark over wherever the story goes next. */
 function mark(g, x, y, clock) {
