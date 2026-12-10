@@ -4,10 +4,8 @@
 import { JavaRandom, javaHash } from './rng.js';
 import { BUILT } from './worlds.js';
 
-export const PLANETS = ['Primer', 'Vigil', 'Doodlum', 'Hollowhall', 'Flesheng', 'Corona', 'Gambit', 'Circuitra', 'Osseon', 'Tempus', 'Null',
-  'Derma', 'Lethe', 'Swarm', 'Empyrean'];
-const LEVELS = [0, 1, 1, 2, 2, 3, 4, 4, 5, 5, 5,
-  4, 4, 3, 6];
+export const PLANETS = ['Primer', 'Flesheng', 'Corona', 'Derma', 'Circuitra', 'Osseon', 'Tempus', 'Empyrean'];
+const LEVELS = [0, 1, 2, 3, 4, 5, 5, 6]; // every level needs a planet, or the ones above it never open
 export const FINAL = 6;
 const WORD = ['TUTORIAL', 'EASY', 'GENTLE', 'MEDIUM', 'HARD', 'VERY HARD', 'FINAL'];
 
