@@ -93,6 +93,7 @@ function hit(state, ws, o, p, m, dmg, stun, push) {
   const h = hero(o), coins = 3 + m.tier * 2, xp = 14 + m.tier * 8;
   o.glint += coins;
   h.xp += xp;
+  body(o, p).hp = Math.min(maxHp(h), body(o, p).hp + 12); // a kill patches you up, so you can take on the next
   flash(ws, 'num', m.x, m.y - 62, [150, 255, 190], { n: `+${xp} XP` });
   while (h.xp >= need(h.lvl)) {
     h.xp -= need(h.lvl);
@@ -173,14 +174,14 @@ function spawn(state, ws, p) {
 
 // Where they live. The same patch of ground always has the same thing in it, put there while it is still far off
 // screen, so you come upon it already going about its business.
-const CW = 480, CH = 420, BACK = 30000; // one you kill stays dead ten minutes
+const CW = 480, CH = 420, BACK = 3000; // one you kill is replaced after a minute
 const lot = (x, y, n) => { const v = Math.sin(x * 127.1 + y * 311.7 + n * 74.7) * 43758.5453; return v - Math.floor(v); };
 function populate(ws, p, f) {
   const jumped = !f.at || Math.hypot(p.x - f.at[0], p.y - f.at[1]) > 300; // just landed, or just out of a door
   f.at = [p.x, p.y];
   const kinds = Object.keys(CREEPY);
   for (let gy = Math.floor((p.y - 1200) / CH); gy <= (p.y + 1200) / CH; gy++) for (let gx = Math.floor((p.x - 1200) / CW); gx <= (p.x + 1200) / CW; gx++) {
-    if (lot(gx, gy, 1) > 0.12) continue; // few and far between
+    if (lot(gx, gy, 1) > 0.55) continue; // more patches than not have something in them
     const x = Math.round((gx + 0.15 + lot(gx, gy, 2) * 0.7) * CW), y = Math.round((gy + 0.15 + lot(gx, gy, 3) * 0.7) * CH), d = Math.hypot(x - p.x, y - p.y);
     if (d > 1200 || d < (jumped ? 330 : 640)) continue;
     const spot = `${gx},${gy}`;
@@ -189,7 +190,12 @@ function populate(ws, p, f) {
     const k = kinds[Math.floor(lot(gx, gy, 4) * kinds.length)];
     const away = Math.hypot(x - M.PAD.x, y - M.PAD.y), tier = away < 5000 ? 0 : away < 13000 ? 1 : away < 22000 ? 2 : 3;
     const hp = Math.round((34 + tier * 26) * CREEPY[k].hp);
-    ws.mobs.push({ id: ++ws.next, spot, k, x, y, hp, max: hp, tier, s: 'idle', t: 0, hit: 0, how: CREEPY[k].how, size: CREEPY[k].how === 'heap' ? 0.6 : 1, vx: 0, vy: 0, side: lot(gx, gy, 5) < 0.5 ? -1 : 1 });
+    const pack = lot(gx, gy, 6) < 0.2 ? 3 : lot(gx, gy, 6) < 0.5 ? 2 : 1; // they often hunt together
+    for (let i = 0; i < pack; i++) {
+      const ax = x + [0, 90, -80][i], ay = y + [0, 50, 70][i];
+      if (i && (solid(ax, ay) || M.terrain(ax, ay) === M.ACID)) continue;
+      ws.mobs.push({ id: ++ws.next, spot, k, x: ax, y: ay, hp, max: hp, tier, s: 'idle', t: 0, hit: 0, how: CREEPY[k].how, size: CREEPY[k].how === 'heap' ? 0.6 : 1, vx: 0, vy: 0, side: i % 2 ? -1 : 1 });
+    }
   }
 }
 
@@ -238,10 +244,10 @@ export function tick(state, ws, o, out) {
     const d = dist(p, m) || 1, ux = (p.x - m.x) / d, uy = (p.y - m.y) / d, speed = 2.1 + m.tier * 0.25 + (m.how === 'slam' ? -0.7 : 0);
     const hurt = 6 + m.tier * 4;
     if (m.s === 'idle') { // minding its own business until you come close
-      if (d < 250 && !p.hover?.on) m.s = 'stalk';
+      if (d < 460 && !p.hover?.on) m.s = 'stalk'; // they smell you from a long way off
       else if (m.how === 'heap') { const a = (state.tick + m.id * 61) / 130; step(m, Math.cos(a) * 0.9, Math.sin(a * 1.3) * 0.7); } // always burrowing about
       else if (m.how !== 'pit' && m.how !== 'neck') { const a = (state.tick + m.id * 61) / 90; if (Math.sin(a * 0.7) > 0.2) step(m, Math.cos(a) * 0.5, Math.sin(a * 1.3) * 0.4); }
-    } else if (m.s === 'stalk' && d > 520) m.s = 'idle'; // you got away
+    } else if (m.s === 'stalk' && d > 850) m.s = 'idle'; // you got away
     else if (m.s === 'rise') { if (--m.t <= 0) m.s = 'stalk'; }
     else if (m.s === 'stun') { if (--m.t <= 0) m.s = 'stalk'; }
     else if (m.s === 'rest') { if (m.how !== 'pit' && m.how !== 'heap' && m.how !== 'neck') step(m, -uy * m.side * 1.2, ux * m.side * 1.2); if (--m.t <= 0) m.s = 'stalk'; }
