@@ -131,10 +131,11 @@ function planks(wx, wy, r, edge) {
   return [204, 160, 104].map(v => v * shade * (run % 7 === 0 ? 0.52 : along % 40 === 0 ? 0.64 : r > 0.95 ? 0.9 : 1));
 }
 const tiles = new Map();
-const LAVA = [[142, 62, 46], [128, 52, 40], [116, 48, 38], [150, 72, 52], [108, 44, 36], [132, 62, 48]];
+const LAVA = [[112, 24, 18], [98, 18, 15], [86, 15, 14], [122, 30, 20], [76, 13, 12], [104, 22, 16]];
 /** The island's ground: big flat slabs of red lava rock split apart like dry earth. Each is pitted with little holes,
  *  catches the light along its top edge and falls into shadow along its bottom one. `dim` darkens the lot. */
 function lava(wx, wy, dim) {
+  wx = Math.floor(wx / 3) * 3 + 1; wy = Math.floor(wy / 3) * 3 + 1; // in fat square pixels
   const x = wx + (soft(wx / 13, wy / 13) - 0.5) * 11 + (soft(wx / 4, wy / 4 + 9) - 0.5) * 3; // so the cracks wander
   const y = wy + (soft(wx / 13 + 7, wy / 13) - 0.5) * 11 + (soft(wx / 4 + 5, wy / 4) - 0.5) * 3;
   let near = 1e9, next = 1e9, own = 0, ax = 0, ay = 0, bx = 0, by = 0;
@@ -145,11 +146,11 @@ function lava(wx, wy, dim) {
     else if (far < next) { next = far; bx = sx; by = sy; }
   }
   const apart = Math.hypot(bx - ax, by - ay) || 1, edge = (next * next - near * near) / (2 * apart); // dots to the crack
-  if (edge < 1.2) return [24 * dim, 7 * dim, 7 * dim];
+  if (edge < 2) return [20 * dim, 2 * dim, 3 * dim];
   const up = -((bx - ax) * 0.5 + (by - ay)) / apart; // which side of the slab that crack is on
-  const bevel = edge < 4 ? (up > 0.2 ? 1.3 : up < -0.2 ? 0.7 : 0.9) : 1;
-  const hole = hsh(wx * 5 + 2, wy * 3), grain = 0.9 + soft(wx / 7, wy / 6) * 0.2;
-  const pit = hole > 0.93 ? 0.72 : hole < 0.025 ? 1.18 : 1;
+  const bevel = edge < 5.5 ? (up > 0.2 ? 1.36 : up < -0.2 ? 0.64 : 0.86) : 1;
+  const hole = hsh(wx * 5 + 2, wy * 3), grain = 0.9 + Math.round(soft(wx / 11, wy / 9) * 3) * 0.07; // in steps, not a smooth wash
+  const pit = hole > 0.87 ? 0.68 : hole < 0.05 ? 1.28 : 1;
   return LAVA[Math.floor(own * LAVA.length)].map(v => v * bevel * grain * pit * dim);
 }
 /** Cinderwell underfoot, `d` paces from the nearest path. The paths are only where feet have crushed the rocks to grit:
@@ -158,7 +159,8 @@ function redGround(wx, wy, d, r) {
   const rock = lava(wx, wy, 0.58);
   const worn = Math.max(0, Math.min(1, (10 - d - (soft(wx / 11, wy / 11) - 0.5) * 46 - (r - 0.5) * 16) / 42));
   if (!worn) return rock;
-  const grit = [92, 46, 36].map(v => v * (0.9 + soft(wx / 19, wy / 15) * 0.18) * (r > 0.93 ? 1.24 : r < 0.1 ? 0.8 : 1));
+  const fat = hsh(Math.floor(wx / 3) * 7, Math.floor(wy / 3) * 5);
+  const grit = [74, 20, 15].map(v => v * (fat > 0.85 ? 1.3 : fat < 0.18 ? 0.76 : 1));
   const keep = worn * (hsh(Math.floor(wx / 3), Math.floor(wy / 3)) > 0.93 ? 0.35 : 0.9); // a few stones still poke through
   return rock.map((v, n) => v + (grit[n] - v) * keep);
 }

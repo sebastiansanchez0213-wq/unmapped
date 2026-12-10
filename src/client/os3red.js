@@ -125,9 +125,9 @@ function lump(cx, foot, wide, tall, seed) {
   for (let j = 0; j < tall; j++) {
     const k = j / (tall - 1), half = Math.max(2, Math.round(wide * Math.min(1, 0.35 + Math.sin(k * 2.2) * 0.75) + (rnd(seed, j >> 2) - 0.5) * 4)), y = foot - tall + j;
     R(cx - half - 1, y, half * 2 + 2, 1, INK);
-    R(cx - half, y, half * 2, 1, k < 0.25 ? '#b4503a' : k < 0.6 ? '#8a3428' : '#64221c');
-    R(cx - half, y, half * 0.5, 1, 'rgba(255,150,110,0.25)'); R(cx + half * 0.4, y, half * 0.6, 1, 'rgba(0,0,0,0.32)');
-    if (j % 7 === 3) R(cx - half + rnd(seed, j) * half, y, half * 0.7, 1, '#3a0f0e');
+    R(cx - half, y, half * 2, 1, k < 0.25 ? '#8c1e16' : k < 0.6 ? '#661310' : '#460b0b');
+    R(cx - half, y, half * 0.5, 1, 'rgba(255,90,60,0.22)'); R(cx + half * 0.4, y, half * 0.6, 1, 'rgba(0,0,0,0.32)');
+    if (j % 7 === 3) R(cx - half + rnd(seed, j) * half, y, half * 0.7, 1, '#260405');
   }
   R(cx - 2, foot - tall - 1, 4, 1, INK);
 }
@@ -135,8 +135,8 @@ function spire(cx, foot, wide, tall, lean, seed) {
   for (let j = 0; j < tall; j++) {
     const k = j / tall, half = Math.max(1, Math.round(wide * (1 - k) ** 0.8 + (rnd(seed, j >> 3) - 0.5) * 3)), x = cx + lean * k, y = foot - j;
     R(x - half - 1, y, half * 2 + 2, 1, INK);
-    R(x - half, y, half * 2, 1, j % 9 < 2 ? '#52180f' : j % 23 < 11 ? '#8a3428' : '#76291f');
-    R(x - half, y, half * 0.6, 1, 'rgba(255,150,110,0.3)'); R(x + half * 0.3, y, half * 0.7, 1, 'rgba(0,0,0,0.35)');
+    R(x - half, y, half * 2, 1, j % 9 < 2 ? '#380807' : j % 23 < 11 ? '#661310' : '#56100d');
+    R(x - half, y, half * 0.6, 1, 'rgba(255,90,60,0.26)'); R(x + half * 0.3, y, half * 0.7, 1, 'rgba(0,0,0,0.35)');
   }
 }
 function stone(kind, look) {
