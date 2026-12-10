@@ -227,6 +227,7 @@ export const osseon3 = {
     ensure(ws);
     let no = null;
     if (c.act === 'admin') { if (p.hover?.on) admin(state, ws, p, c); }
+    else if (c.act === 'steer') { if (Number.isFinite(c.a)) p.aim = c.a; else delete p.aim; }
     else if (c.act === 'warp') { if (os.mode === 'OVERWORLD' && !ws.fight) warp(ws, p, c.town); }
     else if (c.act === 'attack') { if (os.mode !== 'SPACE' && !M.inRooms(p.y) && !os.shop) R.attack(state, ws, o, p, c.k); }
     else if (c.act === 'dash') { if (!M.inRooms(p.y)) R.dash(o, p); }

@@ -94,7 +94,7 @@ export function use(ws, p, t) {
 export function drive(ws, p, kx, ky, solid) {
   const tamed = ws.riding === p.id, water = M.terrain(p.x, p.y) === M.ACID;
   if (!tamed && !(water && M.lagoon(p.x, p.y) && !p.hover?.on && !ws.fight)) { delete p.swim; return false; }
-  const want = kx || ky ? Math.atan2(ky, kx) : null;
+  const want = p.aim ?? (kx || ky ? Math.atan2(ky, kx) : null); // the mouse can point it any way at all; keys give you eight
   const ray = tamed ? (ws.ray ??= { x: p.x, y: p.y, k: 6 }) : (p.swim ??= { h: want ?? Math.PI / 2, v: want === null ? 0 : 1.6 });
   ray.h ??= Math.PI / 2;
   ray.v ??= 0;

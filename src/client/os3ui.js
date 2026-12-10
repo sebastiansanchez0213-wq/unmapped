@@ -8,6 +8,7 @@ import * as Q from '../sim/os3/quest.js';
 import { VIEW_W as W, VIEW_H as H } from '../sim/space.js';
 import { ben } from './os3ben.js';
 import { seen } from './os3art.js';
+import { onScreen } from './os3liveray.js';
 import { amount, SEA, BLUE, MW, MH } from '../sim/osseon.js';
 let land = null;
 /** All of Osseon from above, painted once. */
@@ -61,6 +62,9 @@ export function inputOs3({ input, state, ws, player, commands, busy }) {
   if (!os || !ws.os3) return;
   const hit = k => input.pressed.has(k), send = o => commands.push({ type: 'os', ...o });
   if (ws.ended && ended === null) ended = 0;
+  const onRay = ws.riding === player.id || !!player.swim; // hold the mouse down and the ray swims at it, any angle round
+  const aim = onRay && !tab && !busy && !os.shop && input.mouse.down ? Math.round(Math.atan2(input.mouse.y - onScreen.y, input.mouse.x - onScreen.x) * 50) / 50 : null;
+  if (aim !== (player.aim ?? null)) send({ act: 'steer', a: aim });
   if (ended > 0 && hit('enter')) ended = -1;
   if (os.shop) {
     Object.keys(ITEMS).filter(k => k !== 'orb').forEach((item, i) => hit(String(i + 1)) && send({ act: 'buy', item }));
@@ -97,7 +101,7 @@ export function inputOs3({ input, state, ws, player, commands, busy }) {
     for (let n = 0; n < 3; n++) if (hit(String(n + 1)) || input.clicks.some(c => inside(c, cardAt(n)))) return send({ act: 'pick', n });
   }
   if (h.picks.length && input.clicks.some(c => inside(c, MOVES_BTN))) { tab = 'moves'; return; }
-  if (input.clicks.length || hit('j')) send({ act: 'attack', k: 'click' });
+  if ((!onRay && input.clicks.length) || hit('j')) send({ act: 'attack', k: 'click' });
   if (hit(' ')) send({ act: 'dash' });
   if (hit('h')) send({ act: 'salve' });
 }

@@ -55,6 +55,8 @@ function body(h, f, bank, blink) {
   return sheet;
 }
 
+/** Where on the screen your ray was last drawn: the mouse steers from here. */
+export const onScreen = { x: 480, y: 320 };
 const wake = [];
 let beat = 0, then = 0;
 /** Foam peeling off both sides as it goes, and a ring of it thrown out by every stroke. */
@@ -80,6 +82,7 @@ function stir(ctx, s, x, y, cx, cy, clock) {
 /** Draw the ray you are on. `s` is how it is moving: heading h, speed v, wing stroke f, lean bank. */
 export function liveRay(ctx, s, x, y, cx, cy, clock, { land = false } = {}) {
   const f = s.f ?? clock * 0.05, v = Math.abs(s.v ?? 0), h = (s.h ?? Math.PI / 2) + Math.sin(f * 0.5) * 0.05;
+  Object.assign(onScreen, { x: x - cx, y: y - cy });
   if (!land) stir(ctx, { ...s, f }, x, y, cx, cy, clock);
   const image = body(Math.round(h * 32 / Math.PI) * Math.PI / 32, f, s.bank ?? 0, clock % 230 < 8);
   const heave = Math.round(Math.sin(f - 1.4) * (v > 0.5 ? 2 : 1)) * PX, sx = Math.round(x - cx), sy = Math.round(y - cy);
