@@ -2,7 +2,7 @@
 // rope bridges, cloud trees, the creatures that fly, and the Cloudwing you ride. All square pixels, four to a dot.
 
 import { VIEW_W as W, VIEW_H as H } from '../sim/space.js';
-import { ISLES, BRIDGES, BERRIES, ROOST, FLIERS, CHAINS, coast, isleAt, flierAt } from '../sim/stormloom.js';
+import { MW, MH, PAD, ISLES, BRIDGES, BERRIES, ROOST, FLIERS, SPECIES, WONDERS, WONDER_KINDS, CHAINS, LOOKS, coast, isleAt, flierAt } from '../sim/stormloom.js';
 import { hash, fbm } from '../sim/smallplanet.js';
 
 const D = 6;        // one pixel of this world, the same chunk as the rest of the game's ground
@@ -58,7 +58,9 @@ function sky(ctx, cx, cy, t) {
 
 // ---- the islands, each painted once ----
 const painted = new Map();
-const GRASS = [[116, 188, 104], [116, 188, 104], [150, 190, 90], [92, 172, 130]]; // a different green to each chain
+// by look: meadow, orchard, storm, lagoon, frost, ember, gold, gloom: [ground, bare patches]
+const GRASS = [[116, 188, 104], [116, 188, 104], [150, 190, 90], [92, 172, 130], [206, 224, 238], [178, 94, 78], [224, 180, 76], [112, 98, 150]];
+const BARE = [[206, 176, 128], [206, 176, 128], [180, 160, 130], [206, 176, 128], [156, 178, 206], [104, 62, 70], [176, 130, 70], [76, 66, 108]];
 function isle(i) {
   let out = painted.get(i);
   if (out) return out;
@@ -66,7 +68,7 @@ function isle(i) {
   const image = canvas(w, h), c = image.getContext('2d'), data = c.createImageData(w, h), px = data.data, mx = w >> 1, my = Math.ceil(ry * 1.15 / D);
   const set = (x, y, r, g, b) => { if (x < 0 || y < 0 || x >= w || y >= h) return; const k = (y * w + x) * 4; px[k] = r; px[k + 1] = g; px[k + 2] = b; px[k + 3] = 255; };
   const inside = (x, y) => { const dx = (x - mx) * D / rx, dy = (y - my) * D / ry, d = Math.hypot(dx, dy); return d < 1.15 && d < coast(i, Math.atan2(dy, dx)); };
-  const base = GRASS[chain];
+  const base = GRASS[LOOKS[chain]], bare = BARE[LOOKS[chain]];
   for (let x = 0; x < w; x++) {
     let low = -1;
     for (let y = h - 1; y >= 0; y--) if (inside(x, y)) { low = y; break; }
@@ -83,9 +85,9 @@ function isle(i) {
     const edge = !inside(x - 2, y) || !inside(x + 2, y) || !inside(x, y + 2) || !inside(x, y - 2), rim = !inside(x, y + 1) || !inside(x, y - 1) || !inside(x - 1, y) || !inside(x + 1, y);
     const n = fbm(x, y, 16, 64 + i), r = hash(x, y, 65);
     let col = base, k = (n > 0.55 ? 1.06 : n < 0.42 ? 0.92 : 1) + (r > 0.985 ? 0.12 : r < 0.012 ? -0.12 : 0);
-    if (fbm(x, y, 22, 66) > 0.68) { col = [206, 176, 128]; k = r > 0.98 ? 1.1 : 1; } // bare earth
-    if (edge) { col = [224, 232, 150]; k = 0.95; }
-    if (rim) { col = [74, 110, 70]; k = 1; }
+    if (fbm(x, y, 22, 66) > 0.68) { col = bare; k = r > 0.98 ? 1.1 : 1; } // bare earth
+    if (edge) { col = base.map(v => Math.min(255, v * 0.5 + 125)); k = 1; }
+    if (rim) { col = base; k = 0.6; }
     set(x, y, col[0] * k, col[1] * k, col[2] * k);
   }
   c.putImageData(data, 0, 0);
@@ -96,6 +98,7 @@ function isle(i) {
     c.fillRect(x, y, 1, 1); c.fillRect(x + 2, y + 1, 1, 1); c.fillRect(x - 1, y + 2, 1, 1);
   }
   painted.set(i, out = { image, mx, my });
+  if (painted.size > 24) painted.delete(painted.keys().next().value); // it is a big sky: only keep the ones lately seen
   return out;
 }
 
@@ -110,6 +113,7 @@ export function paintStorm(g, ws, cx, cy, clock) {
   }
   for (const [a, b] of BRIDGES) { // planks hung between two ropes, only over the open air
     const [ax, ay] = ISLES[a], [bx, by] = ISLES[b], len = Math.hypot(bx - ax, by - ay), ux = (bx - ax) / len, uy = (by - ay) / len;
+    if (Math.max(ax, bx) < cx - 80 || Math.min(ax, bx) > cx + W + 80 || Math.max(ay, by) < cy - 80 || Math.min(ay, by) > cy + H + 80) continue;
     for (let s = 0, n = 0; s < len; s += 24, n++) {
       const x = ax + ux * s, y = ay + uy * s;
       if (x < cx - 80 || x > cx + W + 80 || y < cy - 80 || y > cy + H + 80 || isleAt(x, y, 30) >= 0) continue;
@@ -127,17 +131,18 @@ function plantsOf(i) {
   if (list) return list;
   const [x, y, rx, ry, chain] = ISLES[i];
   list = [];
-  for (let n = 0; n < rx * ry / 9000 && list.length < 60; n++) {
+  for (let n = 0; n < rx * ry / 11000 && list.length < 110; n++) {
     const px = x + (hash(n, i, 70) * 2 - 1) * rx, py = y + (hash(i, n, 71) * 2 - 1) * ry;
-    if (isleAt(px, py, 90) !== i || (Math.abs(px - 3800) < 560 && py > 2500 && py < 4300)) continue; // not under the ship
+    if (isleAt(px, py, 90) !== i || (Math.abs(px - PAD.x) < 560 && py > PAD.y - 400 && py < PAD.down + 400)) continue; // not under the ship
+    if (WONDERS.some(w => Math.hypot(px - w.x, py - w.y) < 230)) continue;
     if (BERRIES.some(([bx, by]) => Math.hypot(px - bx, py - by) < 150) || Math.hypot(px - ROOST.x, py - ROOST.y) < 220) continue;
     if (list.some(p => Math.hypot(p.x - px, p.y - py) < 120)) continue;
-    list.push({ x: Math.round(px), y: Math.round(py), kind: Math.floor(hash(n, i, 72) * 5), chain, n });
+    list.push({ x: Math.round(px), y: Math.round(py), kind: Math.floor(hash(n, i, 72) * 5), chain: LOOKS[chain], n });
   }
   growth.set(i, list);
   return list;
 }
-const LEAF = [[['#8a4a86', '#d878b0', '#ffc0dc'], ['#3c8a80', '#68c8ac', '#bcf4d8']], [['#b4623c', '#ee9c54', '#ffd890'], ['#a04458', '#e0707c', '#ffb8ac']], [['#4c4c8c', '#7c80c8', '#c0c8f8'], ['#2c6c80', '#4ca4ac', '#98e0d8']], [['#6c8a3c', '#a8c458', '#e4f09c'], ['#3c8a80', '#68c8ac', '#bcf4d8']]];
+const LEAF = [[['#8a4a86', '#d878b0', '#ffc0dc'], ['#3c8a80', '#68c8ac', '#bcf4d8']], [['#b4623c', '#ee9c54', '#ffd890'], ['#a04458', '#e0707c', '#ffb8ac']], [['#4c4c8c', '#7c80c8', '#c0c8f8'], ['#2c6c80', '#4ca4ac', '#98e0d8']], [['#6c8a3c', '#a8c458', '#e4f09c'], ['#3c8a80', '#68c8ac', '#bcf4d8']], [['#7c9cc4', '#c4dcf0', '#ffffff'], ['#6c7cb4', '#a8b8e8', '#e0e8ff']], [['#7c2430', '#d04c40', '#ffa060'], ['#4c2840', '#8c4458', '#d87c70']], [['#a86c20', '#f0b834', '#fff09c'], ['#9c5028', '#e08040', '#ffc880']], [['#2c1c4c', '#54388c', '#a484e0'], ['#1c4c60', '#308c94', '#78e0cc']]];
 function plant(ctx, x, y, p, t) {
   const s = pen(ctx, x, y), [dark, mid, light] = LEAF[p.chain][p.n % 2], sway = Math.sin(t * 0.025 + p.n) * 1.2;
   s.oval(1, 0, 9, 3, 'rgba(30,20,50,0.28)');
@@ -155,6 +160,7 @@ function plant(ctx, x, y, p, t) {
 
 // ---- the creatures ----
 function flier(ctx, x, y, k, t, flip) {
+  if (k >= 5) return farFlier(ctx, x, y, k, t, flip);
   const s = pen(ctx, x, y), f = flip ? -1 : 1, beat = Math.sin(t * 0.16 + k * 2), up = -22 - Math.round(Math.sin(t * 0.04 + k) * 3);
   const R = (dx, dy, w, h, c) => s.R(f > 0 ? dx : -dx - w + 1, dy + up, w, h, c), O = (dx, dy, rx, ry, c) => s.oval(f * dx, dy + up, rx, ry, c);
   s.oval(0, 6, 10, 3, 'rgba(30,20,50,0.22)');
@@ -223,9 +229,119 @@ function cloudwing(ctx, x, y, t, flip, flying, part = 'all') {
   }
 }
 
+/** The seven that only live out in the far chains. */
+function farFlier(ctx, x, y, k, t, flip) {
+  const s = pen(ctx, x, y), f = flip ? -1 : 1, beat = Math.sin(t * 0.13 + k * 2), up = -30 - Math.round(Math.sin(t * 0.035 + k) * 4);
+  const R = (dx, dy, w, h, c) => s.R(f > 0 ? dx : -dx - w + 1, dy + up, w, h, c), O = (dx, dy, rx, ry, c) => s.oval(f * dx, dy + up, rx, ry, c), P = (dx, dy, r, a, b, c) => s.puff(f * dx, dy + up, r, a, b, c);
+  s.oval(0, 8, 14, 4, 'rgba(30,20,50,0.22)');
+  if (k === 5) { // SEEDWHALE: huge, with trees on its back
+    O(0, 0, 36, 16, '#3c5c84'); O(-3, -2, 32, 12, '#5c88b0'); O(6, 7, 26, 7, '#d8e0e8');
+    for (let j = 0; j < 5; j++) R(10 + j * 5, 8, 2, 7 - j, '#a8bccc');
+    for (let j = 0; j < 14; j++) R(-34 - j, -2 - j * 0.3 + beat * j * 0.4, 3, 3, '#3c5c84');
+    for (let j = 0; j < 12; j++) { R(-47, -8 + beat * 5 + j - 4, 4 + (j % 3), 1, '#5c88b0'); }
+    R(22, -3, 4, 4, '#101828'); R(23, -3, 2, 2, '#ffffff');
+    for (let j = 0; j < 16; j++) R(-2 + j * 1.2, 11 + beat * 4 + j * 0.7, 6, 2, '#3c5c84');
+    for (const [dx, h] of [[-18, 9], [-6, 15], [7, 10]]) { R(dx, -13 - h, 3, h, '#c8a888'); P(dx + 1, -15 - h, 6, '#2c7c50', '#50b870', '#a8f0a0'); }
+  } else if (k === 6) { // THUNDERBEAK
+    for (const side of [-1, 1]) for (let j = 0; j < 26; j++) R(side * j - (side < 0 ? 3 : 0) - 4, -4 - beat * j * 0.55 + (j % 5 === 4 ? 4 : 0), 4, 8 - j * 0.22, j % 5 === 4 ? '#f8e060' : side < 0 ? '#2c2450' : '#4c3c80');
+    O(0, 0, 10, 8, '#4c3c80'); O(2, 3, 7, 4, '#a890d0');
+    P(11, -8, 7, '#2c2450', '#5c4898', '#9c80d0');
+    for (let j = 0; j < 17; j++) R(16 + j, -9 + j * 0.25, 1, 6 - j * 0.3, j > 12 ? '#e08820' : '#ffc040');
+    R(13, -11, 3, 3, '#ffffa0'); R(14, -10, 1, 1, '#000000');
+    for (const [dx, dy] of [[6, -16], [2, -20], [5, -23], [0, -27], [-3, -30]]) R(dx, dy, 5, 4, '#f8e060');
+    for (let j = 0; j < 14; j++) R(-9 - j, 3 + j * 0.5, 4, 2, j > 9 ? '#f8e060' : '#2c2450');
+  } else if (k === 7) { // PINWHEEL
+    for (let a = 0; a < 5; a++) for (let j = 5; j < 24; j++) { const g = a * 1.2566 + t * 0.05 + j * 0.055; O(Math.cos(g) * j, Math.sin(g) * j, Math.max(1, 5 - j * 0.17), Math.max(1, 5 - j * 0.17), j > 18 ? '#ffe0a0' : a % 2 ? '#f07c4c' : '#e0507c'); }
+    P(0, 0, 9, '#a83c6c', '#f08c70', '#ffd0a8'); O(1, 0, 5, 5, '#ffffff'); O(2 + Math.sin(t * 0.03) * 1.5, 0, 2.5, 3, '#201030');
+  } else if (k === 8) { // DUSTWINGS: a hundred little ones
+    for (let n = 0; n < 46; n++) {
+      const a = n * 2.4 + t * (0.02 + (n % 5) * 0.004), r = 6 + (n * 7) % 28, dx = Math.cos(a) * r * 1.4, dy = Math.sin(a * 1.3) * r * 0.8, w = Math.sin(t * 0.4 + n) > 0 ? 3 : 1;
+      R(dx - w, dy - 1, w, 2, '#fff0b0'); R(dx + 2, dy - 1, w, 2, '#fff0b0'); R(dx, dy, 2, 2, n % 4 ? '#c88c30' : '#ff7050');
+    }
+  } else if (k === 9) { // SNAILOON
+    for (let j = 0; j < 28; j++) R(-18 + j, 12 + Math.sin(j * 0.2 + t * 0.05) * 2, 3, 6 - Math.abs(j - 18) * 0.2, '#a8d878');
+    P(-6, -8, 19, '#a84868', '#e8788c', '#ffc0c0');
+    for (let a = 0; a < 17; a += 0.22) { const r = a; O(-6 + Math.cos(a) * r, -8 + Math.sin(a) * r * 0.85, 1.6, 1.6, '#7c3050'); }
+    P(15, 8, 7, '#5c9850', '#8cc868', '#d0f0a0');
+    for (const side of [0, 7]) { for (let j = 0; j < 11; j++) R(15 + side + j * 0.3, 2 - j + Math.sin(t * 0.08 + side), 2, 2, '#8cc868'); P(19 + side, -10, 3, '#183018', '#ffffff', '#ffffff'); R(20 + side, -11, 2, 2, '#101820'); }
+  } else if (k === 10) { // GLASSFLY
+    for (const [dx, side] of [[-6, -1], [4, -1], [-6, 1], [4, 1]]) for (let j = 0; j < 20; j++) R(dx - j * 0.5, side * (3 + j * (0.7 + beat * 0.35)), 8 - Math.abs(j - 10) * 0.6, 2, j % 6 ? 'rgba(200,255,250,0.5)' : 'rgba(255,255,255,0.9)');
+    for (let i = 0; i < 9; i++) O(8 - i * 4.4, 0, 4.5 - i * 0.35, 4.5 - i * 0.35, 'rgba(150,230,255,0.65)');
+    R(-3, -1, 3, 3, '#ff5070'); R(-13, 0, 3, 2, '#80c040'); R(-23, 0, 2, 2, '#80c040');
+    P(14, -1, 6, 'rgba(80,160,200,0.9)', 'rgba(180,240,255,0.85)', '#ffffff'); R(15, -5, 4, 4, '#d03090'); R(16, -4, 2, 2, '#ffffff');
+  } else { // TWIN KITE
+    const ends = [[-26, Math.sin(t * 0.05) * 10], [26, -Math.sin(t * 0.05) * 10]];
+    for (let j = 0; j <= 30; j++) R(ends[0][0] + j * 52 / 30, ends[0][1] + (ends[1][1] - ends[0][1]) * j / 30 + Math.sin(j / 30 * Math.PI) * 9, 2, 1, '#f8e8c8');
+    ends.forEach(([ex, ey], n) => {
+      const [a, b] = n ? ['#2c8c9c', '#70e0d8'] : ['#9c3c8c', '#f078c8'];
+      for (let j = -11; j <= 11; j++) { const half = (11 - Math.abs(j)) * (0.85 + beat * 0.2 * (n ? 1 : -1)); R(ex - half, ey + j, half * 2 + 1, 1, j % 5 === 0 ? a : b); R(ex, ey + j, 1, 1, a); }
+      R(ex + (n ? 2 : -5), ey - 3, 3, 3, '#ffffff'); R(ex + (n ? 3 : -4), ey - 2, 1, 2, '#000000');
+    });
+  }
+}
+
+// ---- the landmarks ----
+function wonder(ctx, x, y, kind, t) {
+  const s = pen(ctx, x, y), { R, oval: O, puff: P } = s, glow = 0.5 + 0.5 * Math.sin(t * 0.05);
+  O(0, 2, 34, 8, 'rgba(30,20,50,0.28)');
+  if (kind === 0) { // a ribcage and a skull
+    for (let n = 0; n < 6; n++) { const dx = -34 + n * 12, h = 30 - Math.abs(n - 2.5) * 5; for (let a = 0; a <= 3.15; a += 0.07) R(dx + Math.cos(a) * 8, -Math.sin(a) * h, 3, 4, n % 2 ? '#e8dcc0' : '#d0c0a0'); }
+    P(42, -10, 11, '#a89878', '#e8dcc0', '#fff8e0'); R(40, -13, 5, 6, '#302028'); R(50, -7, 10, 4, '#e8dcc0');
+  } else if (kind === 1) { // crystals
+    for (const [dx, h, w] of [[-18, 30, 9], [0, 62, 14], [17, 38, 10], [29, 18, 7]]) for (let j = 0; j < h; j++) { const half = j > h - w ? (h - j) / 2 : w / 2; R(dx - half, -j, half, 1, '#6ce0e8'); R(dx, -j, half, 1, '#3c8cc8'); R(dx - half, -j, 2, 1, '#e0ffff'); }
+    O(0, -34, 30, 30, `rgba(140,255,255,${0.08 + glow * 0.1})`);
+  } else if (kind === 2) { // a pool
+    O(0, -4, 44, 18, '#b8a890'); O(0, -5, 38, 14, '#3c8cd0'); O(-6, -8, 24, 7, '#70c0f0');
+    for (let n = 0; n < 3; n++) { const k = (t * 0.012 + n / 3) % 1; O(14 - n * 12, -4 + n * 2, 3 + k * 9, 1 + k * 3, `rgba(230,250,255,${0.7 - k * 0.7})`); }
+    for (const dx of [-42, 40]) for (let j = 0; j < 16; j++) R(dx + Math.sin(j * 0.3), -4 - j, 2, 1, '#50a860');
+  } else if (kind === 3) { // eggs in a nest
+    O(0, -4, 36, 13, '#6c4830'); O(0, -7, 30, 8, '#9c7048');
+    for (const [dx, dy, c] of [[-14, -15, '#a8d8f0'], [12, -14, '#f0e0b0'], [-1, -20, '#e0b8e8']]) { O(dx, dy, 9, 12, '#706080'); O(dx - 1, dy - 1, 8, 11, c); O(dx - 4, dy - 5, 3, 4, '#ffffff'); R(dx + 2, dy + 2, 3, 3, '#907890'); }
+    for (let n = 0; n < 16; n++) R(-34 + n * 4.5, -4 + (n * 7) % 9, 8, 2, n % 2 ? '#c09860' : '#503420');
+  } else if (kind === 4) { // the old tree
+    for (let j = 0; j < 46; j++) { const w = 18 - Math.min(j, 20) * 0.45; R(-w / 2 + Math.sin(j * 0.12) * 4, -j, w, 1, j % 7 < 2 ? '#7c5c50' : '#a88470'); }
+    for (const dx of [-16, -10, 8, 15]) R(dx, -4, 7, 4, '#a88470');
+    for (const [dx, dy, r] of [[-28, -48, 17], [28, -50, 16], [-10, -68, 21], [17, -70, 17], [2, -50, 19]]) P(dx, dy, r, '#2c6454', '#459c70', '#9ce0a0');
+    R(-3, -22, 7, 10, '#2c1c20'); R(-1, -19, 2, 2, '#ffe070'); R(2, -19, 2, 2, '#ffe070');
+  } else if (kind === 5) { // an arch of rock
+    for (let a = 0; a <= 3.15; a += 0.05) { P(Math.cos(a) * 30, -Math.sin(a) * 46, 8, '#7c5c6c', '#b08c94', '#d8bcb8'); }
+    for (const dx of [-30, 30]) P(dx, -3, 11, '#7c5c6c', '#b08c94', '#d8bcb8');
+  } else if (kind === 6) { // a spout of gas
+    O(0, -4, 26, 11, '#8c7468'); O(0, -8, 16, 6, '#b09880'); O(0, -9, 9, 3, '#2c1c28');
+    for (let n = 0; n < 7; n++) { const k = (t * 0.009 + n / 7) % 1; O(Math.sin(k * 7 + n) * 8, -12 - k * 70, 4 + k * 12, 4 + k * 9, `rgba(240,255,220,${0.65 - k * 0.65})`); }
+  } else if (kind === 7) { // one enormous feather, stuck in the ground
+    for (let j = 0; j < 70; j++) { const bend = j * j / 260, half = j < 10 ? 0 : Math.sin((j - 10) / 60 * Math.PI) * 15; R(bend - half, -j - (j % 6 < 3 ? 0 : 2), half, 2, j % 12 < 6 ? '#6cb0ec' : '#a8dcff'); R(bend, -j, half * 0.8, 2, j % 12 < 6 ? '#4c8cd0' : '#8cc4f0'); R(bend - 1, -j, 2, 1, '#ffffff'); }
+  } else if (kind === 8) { // glowing fungus
+    for (const [dx, h, r] of [[-22, 20, 13], [3, 40, 19], [26, 14, 10]]) { R(dx - 3, -h, 7, h, '#e8d8c8'); O(dx, -h, r * 1.8, r * 1.4, `rgba(120,255,220,${0.07 + glow * 0.12})`); O(dx, -h, r, r * 0.6, '#2c8c94'); O(dx, -h - 3, r * 0.85, r * 0.45, '#5ce0c8'); for (const q of [-0.5, 0.1, 0.55]) R(dx + q * r, -h - 5, 3, 3, '#e0fff0'); }
+  } else if (kind === 9) { // a fallen stone
+    O(0, -2, 38, 12, '#5c4444'); O(0, -4, 28, 8, '#3c2c34');
+    P(0, -17, 20, '#1c1830', '#3c3860', '#7c74a8');
+    for (const [dx, dy] of [[-8, -22], [6, -12], [10, -25], [-3, -9]]) R(dx, dy, 4, 3, `rgba(150,240,255,${0.5 + glow * 0.5})`);
+  } else if (kind === 10) { // a very large flower
+    for (let j = 0; j < 30; j++) R(Math.sin(j * 0.15) * 3 - 2, -j, 4, 1, '#5ca860');
+    for (const side of [-1, 1]) O(side * 13, -8, 12, 4, '#6cc070');
+    for (let a = 0; a < 8; a++) { const g = a * 0.785 + Math.sin(t * 0.02) * 0.15; P(Math.cos(g) * 19, -42 + Math.sin(g) * 14, 10, '#c06ca8', '#ffa8d4', '#ffe0f0'); }
+    P(0, -42, 11, '#c89030', '#ffd860', '#fff8b8');
+  } else { // glass left by lightning
+    const fork = (dx, dy, len, lean, w) => { for (let j = 0; j < len; j++) { R(dx + j * lean + Math.sin(j * 0.7) * 2, dy - j, w, 2, '#b8f0ff'); R(dx + j * lean + Math.sin(j * 0.7) * 2, dy - j, 1, 2, '#ffffff'); } };
+    fork(-2, 0, 34, 0, 7); fork(-2, -30, 30, -0.75, 4); fork(1, -34, 36, 0.55, 4); fork(10, -52, 16, -0.4, 3);
+    if (t % 90 < 8) O(0, -38, 38, 42, 'rgba(255,255,200,0.3)');
+  }
+}
+
+let watcher = null; // whoever the screen is following, for the little map
 export function standingStorm(g, ws, cx, cy, clock, viewer) {
+  watcher = viewer;
   const ctx = g.ctx, out = [], seen = (x, y) => x > cx - 200 && x < cx + W + 200 && y > cy - 100 && y < cy + H + 260;
-  for (let i = 0; i < ISLES.length; i++) for (const p of plantsOf(i)) if (seen(p.x, p.y)) out.push({ id: `plant${p.x},${p.y}`, y: p.y, draw: () => plant(ctx, p.x - cx, p.y - cy, p, clock) });
+  for (let i = 0; i < ISLES.length; i++) {
+    const [x, y, rx, ry] = ISLES[i];
+    if (x + rx < cx - 200 || x - rx > cx + W + 200 || y + ry < cy - 100 || y - ry > cy + H + 260) continue;
+    for (const p of plantsOf(i)) if (seen(p.x, p.y)) out.push({ id: `plant${p.x},${p.y}`, y: p.y, draw: () => plant(ctx, p.x - cx, p.y - cy, p, clock) });
+  }
+  WONDERS.forEach((w, i) => {
+    if (!seen(w.x, w.y)) return;
+    out.push({ id: `wonder${i}`, y: w.y, draw: () => { wonder(ctx, w.x - cx, w.y - cy, w.kind, clock); if (!ws.found?.includes(i)) g.label(WONDER_KINDS[w.kind][0], w.x - cx, w.y - cy + 18, 1, '#fff0b0'); } });
+  });
   BERRIES.forEach(([x, y], i) => {
     if (!seen(x, y)) return;
     out.push({ id: `berry${i}`, y, draw: () => {
@@ -236,9 +352,9 @@ export function standingStorm(g, ws, cx, cy, clock, viewer) {
       if (!ws.berry[i]) g.label('SKYBERRIES', x - cx, y - cy + 14, 1, '#d0e8ff');
     } });
   });
-  FLIERS.forEach(([name], k) => {
+  FLIERS.forEach(([kind], k) => {
     const f = flierAt(k, clock);
-    if (seen(f.x, f.y)) out.push({ id: `flier${k}`, y: f.y + 60, draw: () => { flier(ctx, f.x - cx, f.y - cy, k, clock, !f.flip); if (!ws.seen[k]) g.label(name, f.x - cx, f.y - cy + 8, 1, '#fff0b0'); } });
+    if (seen(f.x, f.y)) out.push({ id: `flier${k}`, y: f.y + 60, draw: () => { flier(ctx, f.x - cx, f.y - cy, kind, clock, !f.flip); if (!ws.seen[kind]) g.label(SPECIES[kind][0], f.x - cx, f.y - cy + 14, 1, '#fff0b0'); } });
   });
   if (!ws.tamed) {
     if (seen(ROOST.x, ROOST.y)) out.push({ id: 'roost', y: ROOST.y, draw: () => {
@@ -249,6 +365,24 @@ export function standingStorm(g, ws, cx, cy, clock, viewer) {
     } });
   } else if (!viewer?.sky && seen(ws.bird.x, ws.bird.y)) out.push({ id: 'mybird', y: ws.bird.y, draw: () => cloudwing(ctx, ws.bird.x - cx, ws.bird.y - cy - (ws.bird.up ?? 0), clock, ws.bird.flip, !!ws.bird.up) });
   return out;
+}
+
+/** The little map in the corner: every island, the chains you have reached lit up, and you. */
+export function hudStorm(g, ws) {
+  const ctx = g.ctx, w = 200, h = 160, x = W - w - 12, y = H - h - 12, k = w / MW;
+  ctx.fillStyle = 'rgba(20,12,40,0.78)';
+  ctx.fillRect(x - 4, y - 4, w + 8, h + 8);
+  ISLES.forEach(([ix, iy, rx, ry, c]) => {
+    ctx.fillStyle = ws.reached[c] ? '#a8e080' : '#7c6c98';
+    ctx.fillRect(Math.round(x + (ix - rx) * k), Math.round(y + (iy - ry) * k), Math.max(2, Math.round(rx * 2 * k)), Math.max(2, Math.round(ry * 2 * k)));
+  });
+  ctx.fillStyle = '#ffd860';
+  WONDERS.forEach((p, i) => { if (ws.reached[ISLES[0][4]] && !ws.found?.includes(i) && ws.reached[ISLES[Math.max(0, isleAt(p.x, p.y))][4]]) ctx.fillRect(Math.round(x + p.x * k) - 1, Math.round(y + p.y * k) - 1, 2, 2); });
+  if (!watcher) return;
+  ctx.fillStyle = Math.floor(performance.now() / 300) % 2 ? '#ffffff' : '#ff5070';
+  ctx.fillRect(Math.round(x + watcher.x * k) - 3, Math.round(y + watcher.y * k) - 3, 6, 6);
+  const here = isleAt(watcher.x, watcher.y);
+  if (here >= 0) g.label(CHAINS[ISLES[here][4]], x + w / 2, y - 16, 1, '#ffffff');
 }
 
 export const ridingStorm = (ws, o) => !!o.sky;
@@ -264,5 +398,5 @@ export function overStorm(g, o, x, y) {
 }
 
 export function bannerStorm(ws) {
-  return `ISLE CHAINS ${ws.reached.filter(Boolean).length} / ${CHAINS.length}   CREATURES ${ws.seen.filter(Boolean).length} / ${FLIERS.length}`;
+  return `ISLE CHAINS ${ws.reached.filter(Boolean).length} / ${CHAINS.length}   WONDERS ${ws.found?.length ?? 0} / ${WONDERS.length}   CREATURES ${ws.seen.filter(Boolean).length} / ${SPECIES.length}`;
 }

@@ -1,51 +1,140 @@
 // Stormloom: no ground at all. Island chains hang in the clouds of a gas giant; bridges join the islands of a chain,
 // and only a Cloudwing can carry you from one chain to the next. Nothing here builds or speaks: it is all wildlife.
 
-export const MW = 7300, MH = 6200;
-export const PAD = { x: 3800, y: 2900, down: 3900 };
+export const MW = 40000, MH = 32000;
+export const PAD = { x: 20400, y: 16700, down: 17700 };
 
-export const CHAINS = ['THE LANDING ISLES', 'THE ORCHARD ISLES', 'THE THUNDER ISLES', 'THE NEST ISLES'];
-// [x, y, half width, half height, chain]
-export const ISLES = [
+const lot = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7 + 17.3) * 43758.5453; return v - Math.floor(v); };
+
+// ---- the four chains round the landing: drawn by hand on a small sheet, then spread out ----
+const NEAR = [ // [x, y, half width, half height, chain]
   [3800, 3400, 1100, 1150, 0], [5500, 3700, 430, 330, 0], [6300, 3050, 380, 300, 0],
   [5500, 1100, 520, 360, 1], [6600, 800, 380, 280, 1], [4500, 650, 340, 260, 1],
   [1200, 2300, 460, 360, 2], [900, 3500, 400, 320, 2], [1500, 4600, 380, 300, 2], [1500, 1100, 330, 260, 2],
   [3600, 5600, 520, 360, 3], [5000, 5500, 430, 300, 3], [6300, 5300, 400, 300, 3],
 ];
+const OX = 9000, OY = 7000;
+export const ISLES = NEAR.map(([x, y, rx, ry, c]) => [x * 3 + OX, y * 3 + OY, Math.round(rx * 1.7), Math.round(ry * 1.7), c]);
 export const BRIDGES = [[0, 1], [1, 2], [3, 4], [3, 5], [9, 6], [6, 7], [7, 8], [10, 11], [11, 12]];
+// and their outlying islands: [x, y, half width, half height, chain, the island it is bridged to]
+for (const [x, y, rx, ry, c, to] of [
+  [10800, 6600, 650, 500, 0, 0], [7800, 11200, 700, 550, 0, 0], [20300, 12600, 600, 450, 0, 1],
+  [10600, 2900, 700, 500, 1, 5], [19600, 5300, 650, 500, 1, 4], [14800, 5400, 600, 450, 1, 3],
+  [1500, 1500, 600, 460, 2, 9], [1600, 15600, 700, 550, 2, 8], [6600, 8900, 550, 420, 2, 6],
+  [7200, 15400, 650, 480, 3, 10], [21000, 17400, 550, 400, 3, 12], [13000, 13900, 600, 450, 3, 11],
+]) { BRIDGES.push([to, ISLES.length]); ISLES.push([x + OX, y + OY, rx, ry, c]); }
+
+export const CHAINS = ['THE LANDING ISLES', 'THE ORCHARD ISLES', 'THE THUNDER ISLES', 'THE NEST ISLES'];
+/** What each chain looks like: 0 meadow, 1 orchard, 2 storm, 3 lagoon, 4 frost, 5 ember, 6 gold, 7 gloom. */
+export const LOOKS = [0, 1, 2, 3];
+
+// ---- the far chains, out round the edges of the sky ----
+for (const [name, cx, cy, look] of [
+  ['THE FROST SHELF', 3600, 3600, 4], ['THE EMBER CROWN', 11800, 3200, 5], ['THE GOLDEN DRIFT', 20200, 3300, 6],
+  ['THE GLOOM HANGINGS', 28400, 3500, 7], ['THE FEATHER REACH', 36200, 4000, 1], ['THE HOLLOW WINDS', 4000, 12200, 7],
+  ['THE SUNBREAK STEPS', 36000, 12400, 6], ['THE RAIN GARDENS', 3800, 20600, 3], ['THE CINDER SCATTER', 35800, 21000, 5],
+  ['THE WHITE QUIET', 4800, 28300, 4], ['THE MOSS CRADLES', 13800, 28700, 0], ['THE SPARK FIELDS', 24800, 28800, 2],
+  ['THE LAST PERCH', 35000, 28500, 7],
+]) {
+  const c = CHAINS.length, hub = ISLES.length;
+  CHAINS.push(name);
+  LOOKS.push(look);
+  ISLES.push([cx, cy, 850 + Math.floor(lot(c, 1) * 350), 700 + Math.floor(lot(c, 2) * 250), c]);
+  const n = 6 + Math.floor(lot(c, 3) * 2), turn = lot(c, 4) * 6.28;
+  for (let k = 0; k < n; k++) {
+    const a = turn + k * Math.PI * 2 / n, far = 2100 + lot(c, 10 + k) * 600;
+    BRIDGES.push([hub, ISLES.length]);
+    ISLES.push([Math.round(cx + Math.cos(a) * far), Math.round(cy + Math.sin(a) * far * 0.95),
+      380 + Math.floor(lot(c, 20 + k) * 300), 300 + Math.floor(lot(c, 30 + k) * 220), c]);
+  }
+}
 
 /** How far island `i` reaches at angle `a`, as a share of its oval: the coast is not a smooth line. */
 export const coast = (i, a) => 1 + 0.05 * Math.sin(a * 5 + i * 1.7) + 0.035 * Math.sin(a * 9 + i * 4.1);
 
 export function isleAt(x, y, margin = 0) {
   for (let i = 0; i < ISLES.length; i++) {
-    const [ix, iy, rx, ry] = ISLES[i], dx = (x - ix) / rx, dy = (y - iy) / ry, d = Math.hypot(dx, dy);
-    if (d < 1.15 && d < coast(i, Math.atan2(dy, dx)) - margin / Math.min(rx, ry)) return i;
+    const [ix, iy, rx, ry] = ISLES[i];
+    if (Math.abs(x - ix) > rx * 1.15 || Math.abs(y - iy) > ry * 1.15) continue;
+    const dx = (x - ix) / rx, dy = (y - iy) / ry;
+    if (Math.hypot(dx, dy) < coast(i, Math.atan2(dy, dx)) - margin / Math.min(rx, ry)) return i;
   }
   return -1;
 }
 
 export function onBridge(x, y) {
   return BRIDGES.some(([a, b]) => {
-    const [ax, ay] = ISLES[a], [bx, by] = ISLES[b], vx = bx - ax, vy = by - ay;
-    const t = Math.max(0, Math.min(1, ((x - ax) * vx + (y - ay) * vy) / (vx * vx + vy * vy)));
+    const [ax, ay] = ISLES[a], [bx, by] = ISLES[b];
+    if (x < Math.min(ax, bx) - 50 || x > Math.max(ax, bx) + 50 || y < Math.min(ay, by) - 50 || y > Math.max(ay, by) + 50) return false;
+    const vx = bx - ax, vy = by - ay, t = Math.max(0, Math.min(1, ((x - ax) * vx + (y - ay) * vy) / (vx * vx + vy * vy)));
     return Math.hypot(x - ax - vx * t, y - ay - vy * t) < 46;
   });
 }
 
 export const walkable = (x, y) => isleAt(x, y, 18) >= 0 || onBridge(x, y);
 
-export const BERRIES = [[3050, 2700], [4400, 4120], [3100, 4150], [5600, 3620], [6150, 2950]];
-export const ROOST = { x: 6420, y: 3120 };
+/** A spot drawn on the small sheet, moved with its island `i`. */
+const moved = (i, x, y) => [Math.round(ISLES[i][0] + (x - NEAR[i][0]) * 1.7), Math.round(ISLES[i][1] + (y - NEAR[i][1]) * 1.7)];
+export const BERRIES = [moved(0, 3050, 2700), moved(0, 4400, 4120), moved(0, 3100, 4150), moved(1, 5600, 3620), moved(2, 6150, 2950)];
+const [RX, RY] = moved(2, 6420, 3120);
+export const ROOST = { x: RX, y: RY };
 
-/** The creatures that took to the air. [name, home x, home y, how far it ranges, speed, what you notice] */
-export const FLIERS = [
-  ['PUFFMOTH', 3050, 3100, 190, 0.006, 'It is mostly air and fur. When it is frightened it simply lets go of the ground and goes up.'],
-  ['NEEDLEBILL', 5500, 3700, 210, 0.016, 'It never lands. It sleeps on the wing and drinks rain on the way past.'],
-  ['SKYRAY', 5500, 1100, 300, 0.004, 'A living sail as wide as a house. It steers by tipping one edge into the wind.'],
-  ['LANTERN JELLY', 1200, 2300, 230, 0.003, 'A bag of warm gas that glows when lightning is near. It hunts with the threads underneath.'],
-  ['SAIL SERPENT', 3900, 5600, 420, 0.005, 'Long, thin and finned all down its sides. It swims through the cloud as if it were water.'],
+// ---- landmarks to find: [name, what you notice] ----
+export const WONDER_KINDS = [
+  ['SKY BONES', 'Ribs as long as bridges. Something this big once flew, and came down here to stop.'],
+  ['SINGING CRYSTAL', 'It hums one note when the wind is east and another when it is west.'],
+  ['RAIN POOL', 'The pool never empties and never overflows. Small things drink from it in turns.'],
+  ['GREAT NEST', 'Eggs the size of your helmet, still warm. Whatever laid them is circling very high up.'],
+  ['GRANDFATHER TREE', 'The oldest thing on this island. Its roots go right through and hang out of the bottom.'],
+  ['WIND ARCH', 'The wind cut this hole itself, over longer than your people have had fire.'],
+  ['GAS SPOUT', 'The island breathes out here. That is what keeps it up.'],
+  ['FALLEN PLUME', 'A single feather taller than you. You hope its owner has finished moulting.'],
+  ['LAMP CAPS', 'Fungus that glows brighter just before lightning. Things come to it to hide.'],
+  ['SKY STONE', 'It fell from further out than the giant. It is still colder than everything round it.'],
+  ['CLOUD BLOOM', 'A flower that opens only above the weather, and has never once seen rain.'],
+  ['GLASS FORK', 'Lightning struck the same spot a thousand times and left it standing there in glass.'],
 ];
+export const WONDERS = [];
+CHAINS.forEach((_, c) => {
+  const mine = ISLES.map((isle, i) => [isle, i]).filter(([isle, i]) => isle[4] === c && i !== 0 && i !== 2);
+  const want = Math.min(mine.length, c < 4 ? 3 : 5);
+  for (let k = 0; k < want; k++) {
+    const [[x, y, rx, ry], i] = mine[Math.floor(k * mine.length / want)];
+    const a = lot(i, 5) * 6.28;
+    WONDERS.push({ x: Math.round(x + Math.cos(a) * rx * 0.45), y: Math.round(y + Math.sin(a) * ry * 0.45), kind: (c * 5 + k * 7 + i) % WONDER_KINDS.length, chain: c });
+  }
+});
+
+// ---- the creatures that took to the air. [name, what you notice] ----
+export const SPECIES = [
+  ['PUFFMOTH', 'It is mostly air and fur. When it is frightened it simply lets go of the ground and goes up.'],
+  ['NEEDLEBILL', 'It never lands. It sleeps on the wing and drinks rain on the way past.'],
+  ['SKYRAY', 'A living sail as wide as a house. It steers by tipping one edge into the wind.'],
+  ['LANTERN JELLY', 'A bag of warm gas that glows when lightning is near. It hunts with the threads underneath.'],
+  ['SAIL SERPENT', 'Long, thin and finned all down its sides. It swims through the cloud as if it were water.'],
+  ['SEEDWHALE', 'Slow and enormous, with a garden growing on its back. It does not seem to know.'],
+  ['THUNDERBEAK', 'It carries the storm in its crest and snaps it shut like a jaw.'],
+  ['PINWHEEL', 'Five arms and one eye in the middle. It spins to stay up and is never dizzy.'],
+  ['DUSTWINGS', 'Not one animal but a hundred, all agreeing with each other about where to go.'],
+  ['SNAILOON', 'A snail that filled its own shell with gas and has not been down since.'],
+  ['GLASSFLY', 'You can see its lunch, its heart and the cloud behind it, all at once.'],
+  ['TWIN KITE', 'Two creatures joined by one long cord. They have clearly had arguments.'],
+];
+
+/** Each one out there: [species, home x, home y, how far it ranges, speed]. The first five live round the landing. */
+export const FLIERS = [
+  [0, ...moved(0, 3050, 3100), 320, 0.004], [1, ...moved(1, 5500, 3700), 330, 0.011], [2, ...moved(3, 5500, 1100), 480, 0.0026],
+  [3, ...moved(6, 1200, 2300), 360, 0.002], [4, ...moved(10, 3900, 5600), 620, 0.0034],
+];
+CHAINS.forEach((_, c) => {
+  if (c < 4) return;
+  const mine = ISLES.filter(isle => isle[4] === c);
+  for (let k = 0; k < 3; k++) {
+    const kind = k === 0 ? 5 + (c - 4) % 7 : k === 1 ? 5 + (c + 2) % 7 : (c * 3) % 5;
+    const [x, y, rx] = mine[(k * 2) % mine.length];
+    FLIERS.push([kind, x, y, Math.round(rx * (0.5 + k * 0.2)), 0.002 + lot(c, k) * 0.005]);
+  }
+});
 
 export function flierAt(k, tick) {
   const [, x, y, r, speed] = FLIERS[k], t = tick * speed + k * 2.1;
@@ -56,25 +145,38 @@ const dist = (a, x, y) => Math.hypot(a.x - x, a.y - y);
 const say = (p, text) => { p.notice = text; p.noticeId++; };
 const tell = (p, ...lines) => { p.talk = { n: (p.talk?.n ?? 0) + 1, lines }; };
 const picked = ws => ws.berry.filter(Boolean).length;
-const watched = ws => ws.seen.filter(Boolean).length;
+const count = list => list.filter(Boolean).length;
+
+/** A save from the smaller sky has shorter lists: fill them out. */
+function grown(ws) {
+  while (ws.reached.length < CHAINS.length) ws.reached.push(false);
+  while (ws.seen.length < SPECIES.length) ws.seen.push(false);
+  ws.found ??= [];
+}
 
 /** What E would do just now, nearest need first. */
 function inReach(state, ws, player) {
   for (let k = 0; k < FLIERS.length; k++) {
+    if (ws.seen[FLIERS[k][0]]) continue;
     const f = flierAt(k, state.tick);
-    if (!ws.seen[k] && dist(player, f.x, f.y) < 170) return { kind: 'watch', k, x: f.x, y: f.y };
+    if (dist(player, f.x, f.y) < 190) return { kind: 'watch', k, x: f.x, y: f.y };
   }
   if (player.sky) return { kind: 'land', x: player.x, y: player.y };
   for (let i = 0; i < BERRIES.length; i++) {
     if (!ws.berry[i] && dist(player, ...BERRIES[i]) < 90) return { kind: 'berry', i, x: BERRIES[i][0], y: BERRIES[i][1] };
   }
   if (!ws.tamed && dist(player, ROOST.x, ROOST.y) < 130) return { kind: 'tame', x: ROOST.x, y: ROOST.y };
+  for (let i = 0; i < WONDERS.length; i++) {
+    const w = WONDERS[i];
+    if (!ws.found?.includes(i) && dist(player, w.x, w.y) < 150) return { kind: 'wonder', i, x: w.x, y: w.y };
+  }
   if (ws.tamed && dist(player, ws.bird.x, ws.bird.y) < 150) return { kind: 'mount', x: ws.bird.x, y: ws.bird.y };
   return null;
 }
 
 /** Auto play does not fly: it is simply given what the notepad asks for. */
 export function stormAuto(ws) {
+  grown(ws);
   ws.berry = ws.berry.map(() => true);
   ws.tamed = true;
   ws.reached = ws.reached.map(() => true);
@@ -86,7 +188,7 @@ export const stormloom = {
   mapW: MW,
   mapH: MH,
   pad: PAD,
-  create: () => ({ berry: BERRIES.map(() => false), tamed: false, bird: { x: ROOST.x, y: ROOST.y, flip: false }, reached: [true, false, false, false], seen: FLIERS.map(() => false) }),
+  create: () => ({ berry: BERRIES.map(() => false), tamed: false, bird: { x: ROOST.x, y: ROOST.y, flip: false }, reached: CHAINS.map((_, c) => c === 0), seen: SPECIES.map(() => false), found: [] }),
 
   solid(ws, x, y, player) {
     if (x < 40 || y < 40 || x > MW - 40 || y > MH - 40) return true;
@@ -104,37 +206,44 @@ export const stormloom = {
     if (k && (k.x || k.y)) {
       const off = Math.atan2(k.y, k.x) - w.a, turn = Math.atan2(Math.sin(off), Math.cos(off));
       w.a += Math.max(-0.03, Math.min(0.03, turn));
-      w.v += ((Math.abs(turn) > 1.6 ? 5 : 10) - w.v) * 0.02; // it loses speed hauling right round
-    } else w.v *= 0.985;
+      // the longer you hold a straight line the faster it goes: it is a very big sky
+      const top = Math.abs(turn) > 1.6 ? 7 : Math.abs(turn) > 0.4 ? 12 : 24;
+      w.v += (top - w.v) * (top > w.v ? 0.012 : 0.03);
+    } else w.v *= 0.98;
     player.face = Math.cos(w.a) < 0 ? 'left' : 'right';
-    const beat = 1 + Math.sin(w.t * 0.18) * 0.22;
+    const beat = 1 + Math.sin(w.t * 0.18) * 0.18;
     return [player.x + Math.cos(w.a) * w.v * beat + Math.sin(w.t * 0.021) * 1.1,
       player.y + Math.sin(w.a) * w.v * beat + Math.cos(w.t * 0.016) * 0.9];
   },
 
   arrive(state, ws, player) {
+    grown(ws);
     delete player.sky;
     delete player.lift;
     delete player.wing;
     tell(player, 'STORMLOOM: there is no ground here. Islands hang in the clouds, and everything that lives on them learned to fly.',
       'Bridges join the islands of a chain. To cross to another chain you will need wings that are not yours.',
-      'A big blue Cloudwing roosts on the far eastern island. It is very fond of skyberries. Pick three and take them to it.');
+      'A big blue Cloudwing roosts on the far eastern island. It is very fond of skyberries. Pick three and take them to it.',
+      `The sky is enormous: ${CHAINS.length} chains of islands, with old wonders on them. The little map in the corner shows where you have been.`);
   },
   walked() {},
 
   tick(state, ws, out) {
+    grown(ws);
     for (const p of Object.values(state.players)) if (p.sky && p.area !== 'planet') { delete p.sky; delete p.lift; delete p.wing; }
     for (const p of out) {
       if (p.sky) p.lift = 34 + Math.round(Math.sin(state.tick * 0.09) * 5);
+      else if (!p.hover?.on && !walkable(p.x, p.y) && isleAt(p.x, p.y) < 0) { p.x = PAD.x; p.y = PAD.down + 60; } // (a save from the smaller sky)
       const i = isleAt(p.x, p.y);
       if (i < 0) continue;
       const c = ISLES[i][4];
-      if (!ws.reached[c]) { ws.reached[c] = true; say(p, `YOU REACHED ${CHAINS[c]}`); }
+      if (!ws.reached[c]) { ws.reached[c] = true; say(p, `YOU REACHED ${CHAINS[c]}  (${count(ws.reached)} OF ${CHAINS.length})`); }
     }
     // your Cloudwing comes after whoever is on foot, in big flapping hops
     const lead = out.find(p => !p.sky);
     if (!ws.tamed || !lead) return;
     const b = ws.bird, tx = lead.x - 90, ty = lead.y - 6, d = Math.hypot(tx - b.x, ty - b.y);
+    if (d > 2500) { b.x = tx - 300; b.y = ty - 200; return; } // it was never going to let you get that far
     const phase = state.tick % 55;
     if (phase === 0) b.going = d > 90; // it looks up, and only bothers if you have got away from it
     b.up = b.going && phase < 30 ? Math.round(Math.sin(phase / 30 * Math.PI) * 30) : 0;
@@ -148,12 +257,19 @@ export const stormloom = {
   target: (state, ws, player) => inReach(state, ws, player),
 
   use(state, ws, player) {
+    grown(ws);
     const t = inReach(state, ws, player);
     if (!t) return;
     if (t.kind === 'watch') {
-      ws.seen[t.k] = true;
-      say(player, `${FLIERS[t.k][0]}  (${watched(ws)} OF ${FLIERS.length})`);
-      tell(player, `${FLIERS[t.k][0]}.`, FLIERS[t.k][5]);
+      const kind = FLIERS[t.k][0];
+      ws.seen[kind] = true;
+      say(player, `${SPECIES[kind][0]}  (${count(ws.seen)} OF ${SPECIES.length})`);
+      tell(player, `${SPECIES[kind][0]}.`, SPECIES[kind][1]);
+    } else if (t.kind === 'wonder') {
+      const [name, text] = WONDER_KINDS[WONDERS[t.i].kind];
+      ws.found.push(t.i);
+      say(player, `${name}  (WONDER ${ws.found.length} OF ${WONDERS.length})`);
+      tell(player, `${name}.`, text);
     } else if (t.kind === 'berry') {
       ws.berry[t.i] = true;
       say(player, `SKYBERRIES (${Math.min(3, picked(ws))} OF 3)`);
@@ -178,11 +294,17 @@ export const stormloom = {
     }
   },
 
-  objectives: ws => [
-    [ws.tamed ? 'PICK SKYBERRIES: DONE' : `PICK SKYBERRIES (${Math.min(3, picked(ws))}/3)`, ws.tamed || picked(ws) >= 3],
-    [ws.tamed ? 'BEFRIEND THE CLOUDWING: DONE' : 'TAKE THEM TO THE CLOUDWING ON THE EASTERN ISLAND', ws.tamed],
-    ...[1, 2, 3].map(c => [`FLY TO ${CHAINS[c]} (${['', 'NORTH', 'WEST', 'SOUTH'][c]})`, ws.reached[c]]),
-    [`WATCH THE FLYING LIFE (${watched(ws)}/${FLIERS.length})`, watched(ws) === FLIERS.length],
-  ],
+  objectives: ws => {
+    const round = [0, 1, 2, 3, 4].filter(k => ws.seen[k]).length;
+    return [
+      [ws.tamed ? 'PICK SKYBERRIES: DONE' : `PICK SKYBERRIES (${Math.min(3, picked(ws))}/3)`, ws.tamed || picked(ws) >= 3],
+      [ws.tamed ? 'BEFRIEND THE CLOUDWING: DONE' : 'TAKE THEM TO THE CLOUDWING ON THE EASTERN ISLAND', ws.tamed],
+      ...[1, 2, 3].map(c => [`FLY TO ${CHAINS[c]} (${['', 'NORTH', 'WEST', 'SOUTH'][c]})`, !!ws.reached[c]]),
+      [`WATCH THE FLYING LIFE NEARBY (${round}/5)`, round === 5],
+      [`EXTRA: VISIT EVERY ISLE CHAIN (${count(ws.reached)}/${CHAINS.length})`, count(ws.reached) === CHAINS.length, true],
+      [`EXTRA: FIND THE SKY WONDERS (${ws.found?.length ?? 0}/${WONDERS.length})`, (ws.found?.length ?? 0) === WONDERS.length, true],
+      [`EXTRA: WATCH EVERY KIND OF FLIER (${count(ws.seen)}/${SPECIES.length})`, count(ws.seen) === SPECIES.length, true],
+    ];
+  },
   music: () => 'mellow_atmosphere',
 };
