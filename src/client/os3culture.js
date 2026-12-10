@@ -42,7 +42,7 @@ export function cultureArt(g, cx, cy, clock, add) {
     const h = hash(i, j);
     if (h > 0.55) continue;
     const x = i * 190 + Math.floor(hash(j, i) * 100), y = j * 150 + Math.floor(hash(i + 7, j) * 80), d = M.streetDist(town, x, y);
-    if (d > -6 || (d < -44 && h > 0.2) || M.townAt(x, y) !== town) continue; // mostly along the edges of the streets, some in the squares
+    if (d > -6 || (d < -44 && h > 0.2) || M.townAt(x, y) !== town || (town.water && M.terrain(x, y) !== M.WALK)) continue; // mostly along the edges of the streets, some in the squares
     if (Math.hypot(x - town.x + 40, y - town.y - 90) < 300) continue; // the bell and its keeper are given room
     add(`cu${i},${j}`, x, y, () => set[hash(i + 3, j + 9) < 0.5 ? 0 : 1](g, x - cx, y - cy, clock));
   }

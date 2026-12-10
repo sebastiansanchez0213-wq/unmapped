@@ -48,6 +48,14 @@ function seaworn(image, look = 'hue-rotate(178deg) saturate(1.05) brightness(1.5
   c.drawImage(image, 0, 0);
   return out;
 }
+/** The paint on the houses out at sea: all teal, a shade lighter or darker from one to the next. */
+const SEASIDE = [[142, 3.6, 0.8], [136, 3.2, 1.05], [140, 3.4, 1.4], [116, 2.8, 1.15], [156, 3, 1.1], [124, 1.8, 1.8], [140, 1.4, 1.3]]
+  .map(([turn, rich, light]) => `grayscale(1) sepia(1) hue-rotate(${turn}deg) saturate(${rich}) brightness(${light})`);
+function boat(g, x, y, i) {
+  const hull = [[196, 92, 60], [226, 176, 70], [240, 236, 224], [66, 110, 170]][i % 4];
+  box(g, [235, 255, 252, 150], x - 40, y + 16, 80, 6);
+  box(g, hull, x - 34, y, 68, 10); box(g, hull.map(v => v * 0.75), x - 28, y + 10, 56, 8); box(g, [255, 245, 215], x - 34, y, 68, 3);
+}
 /** Smooth noise, 0 to 1. */
 function soft(x, y) {
   const i = Math.floor(x), j = Math.floor(y), u = x - i, v = y - j, a = hsh(i, j), b = hsh(i + 1, j), c = hsh(i, j + 1), d = hsh(i + 1, j + 1);
@@ -97,12 +105,13 @@ function shoreline(wx, wy, k, r) {
     return c.map(v => v * grit);
   }
   const tone = 0.92 + soft(wx / 29 + 4, wy / 23) * 0.16;
-  if (d > 6 || d < -5000) return [30, 150, 150].map(v => v * grit * tone); // pools inland
-  if (d > -30 + ripple * 24) return [226, 252, 246]; // foam
-  let c = mix([96, 208, 198], [24, 142, 148], -d / 340);
-  c = mix(c, [12, 104, 122], (-d - 340) / 1300).map(v => v * tone);
-  if ((d > -170 && Math.abs(Math.sin(d / 21 + ripple * 4)) < 0.1) || Math.abs(soft(wx / 17, wy / 5) - 0.5) < 0.014) c = mix(c, [150, 232, 222], 0.5);
-  return c.map(v => v * grit);
+  if (d > 6 || d < -5000) return [70, 178, 245].map(v => v * grit * tone); // pools inland
+  if (d > -30 + ripple * 24) return [244, 255, 252]; // foam
+  let c = mix([176, 232, 255], [84, 190, 255], -d / 340); // bright blue, with lighter patches drifting in it
+  c = mix(c, [50, 160, 248], (-d - 340) / 1300);
+  c = mix(c, [112, 206, 255], (soft(wx / 83, wy / 61) - 0.52) * 2.2).map(v => v * (0.97 + (tone - 0.92) * 0.4));
+  if ((d > -170 && Math.abs(Math.sin(d / 21 + ripple * 4)) < 0.1) || Math.abs(soft(wx / 17, wy / 5) - 0.5) < 0.014) c = mix(c, [226, 246, 255], 0.7);
+  return c.map(v => v * (1 + (grit - 1) * 0.35));
 }
 /** Pier and boardwalk timber: warm tan planks laid across the way you walk, dark at the edges. */
 function planks(wx, wy, r, edge) {
@@ -150,7 +159,7 @@ function tile(tx, ty) {
         }
       }
       if (above !== k) {
-        if (town) { if (town.water && above === M.WALK) c = [4, 20, 28]; }
+        if (town) { if (town.water && above === M.WALK) c = [120, 74, 44]; }
         else if (above === M.OUT) c = [22, 14, 13]; else if (k === M.ACID) c = [150, 240, 226]; else if (above === M.ACID) c = [60, 42, 34];
       }
       if (k !== M.ACID && k !== M.SHORE && !(town?.water && k === M.WALK)) { // Osseon's earth: between #1a1109 and #2b1e12
@@ -169,7 +178,7 @@ function tile(tx, ty) {
       }
       if (k === M.ACID && (!town || town.water)) c = shoreline(wx, wy, k, r);
       else if (!town && k === M.SHORE) c = shoreline(wx, wy, k, r);
-      if (town?.water && k === M.ACID && above === M.WALK) c = c.map(v => v * 0.62); // the shadow under the planks
+      if (town?.water && k === M.ACID && above === M.WALK) c = c.map(v => v * 0.8); // the shadow under the planks
       if (k === M.WALK && (!town || town.water)) { const at = (j + 1) * N + i; c = planks(wx, wy, r, kinds[at - N] === M.ACID || kinds[at + N] === M.ACID || (i > 0 && kinds[at - 1] === M.ACID) || (i < N - 1 && kinds[at + 1] === M.ACID)); }
       if (town?.id === 'cinderwell') c = [c[0] * 1.45 + 6, c[1] * 0.9, c[2] * 0.75]; // red with forge dust
       if (town?.id === 'brinehollow' && k === M.WALK) c = [c[0] * 0.62, c[1] * 0.78, c[2] * 0.68]; // old green timber
@@ -432,7 +441,67 @@ function paintHouse(h, lit) {
       for (const x of [pad + 6, pad + 16, pad + w - 21, pad + w - 11]) { win(x, e + 1, 5, 6, false); win(x, base - 11, 5, 6, false); }
       win(mid - 3, e - 17, 6, 6, false);
     }
-    door(Math.round(w * 0.19), Math.round(tall * 0.34)); lantern(mid - Math.round(w * 0.17)); lantern(mid + Math.round(w * 0.17));
+    door(CITIES[h.city]?.water ? 9 : Math.round(w * 0.19), CITIES[h.city]?.water ? 14 : Math.round(tall * 0.34)); lantern(mid - Math.round(w * 0.17)); lantern(mid + Math.round(w * 0.17));
+  } else if (CITIES[h.city]?.water) {
+    // a house on stilts, put together its own way: roof, windows, door and odds and ends are all drawn by lot
+    const R = i => hsh(seed + i * 17, i * 31 + 5), pick = (i, m) => Math.floor(R(i) * m);
+    const r = ROOF[pick(1, 7)], v = WALL[pick(2, 7)], bx = pad + 2, bw = w - 4;
+    const wallH = Math.max(16, Math.round(tall * (0.42 + R(3) * 0.2))), e = base - wallH, top = pick(4, 6), shop = h.lone || R(5) > 0.86;
+    const high = Math.round(tall * (0.28 + R(6) * 0.26));
+    if (R(7) > 0.65 && top !== 2) wall(bx + bw - 9, e - high * 0.7 - 6, 4, high * 0.7 + 6, [118, 92, 76]); // a stovepipe
+    wall(bx, e, bw, wallH, v);
+    if (top === 0) roof(mid, e, high + 7, f => (half + 1) * (1 - f), r); // pointed
+    else if (top === 1) roof(mid, e, high, f => half * Math.sqrt(1 - f * f * 0.95), r); // domed
+    else if (top === 2) { // flat, railed, with a shack or a barrel up there
+      wall(bx - 1, e - 3, bw + 2, 3, r);
+      wall(bx + 3 + pick(8, Math.max(1, bw - 18)), e - 14, 9 + pick(9, 5), 11, WALL[pick(10, 7)]);
+      for (let x = bx; x < bx + bw; x += 5) dot(hue(r, 1.25), x, e - 8, 1, 5);
+      dot(hue(r, 1.25), bx, e - 8, bw, 1);
+    } else if (top === 3) { // one long slope
+      const lean = R(8) > 0.5;
+      for (let i = 0; i < bw + 4; i++) {
+        const t = lean ? i / (bw + 4) : 1 - i / (bw + 4), hh = Math.round(3 + t * high * 0.85);
+        dot(hue(r, i % 4 ? 0.96 : 0.76), bx - 2 + i, e - hh, 1, hh); dot(hue(r, 1.35), bx - 2 + i, e - hh, 1, 1.5);
+      }
+    } else if (top === 4) roof(mid, e, Math.max(6, high * 0.5), f => half + 3 - f * half * 0.55, r); // low and wide
+    else { // a little house on top of the house
+      const up2 = Math.round(high * 0.55);
+      roof(mid, e, 6, f => half + 2 - f * 6, r);
+      wall(mid - bw * 0.26, e - 6 - up2, bw * 0.52, up2, v); roof(mid, e - 6 - up2, high * 0.55, f => bw * 0.36 * (1 - f), r);
+    }
+    if (top < 2 && R(11) > 0.82) win(mid - 2, e - 9, 4, 4); // only now and then a window up in the roof
+    // the door: narrow, low, square to the wall, never more than the house can hold
+    const doored = shop || R(20) > 0.4; // plenty have none: you come at them from underneath
+    const dw = doored ? Math.max(4, Math.min(6, Math.round(w * 0.11))) : 0, dh = Math.max(7, Math.min(9, Math.round(wallH * 0.4)));
+    const side = pick(12, 3), dx = Math.round(!doored ? mid : side === 0 ? bx + 4 : side === 2 ? bx + bw - dw - 4 : mid - dw / 2);
+    if (doored) {
+    dot('rgb(40,24,16)', dx - 1, base - dh - 1, dw + 2, dh + 1); dot('rgb(132,88,52)', dx, base - dh, dw, dh);
+    dot('rgb(40,24,16)', dx, base - dh, 1, 1); dot('rgb(40,24,16)', dx + dw - 1, base - dh, 1, 1);
+    dot('rgb(94,60,36)', dx + Math.floor(dw / 2), base - dh + 1, 0.5, dh - 1); dot('rgb(255,220,130)', dx + dw - 2, base - Math.round(dh / 2), 1, 1);
+    dot('rgb(176,146,112)', dx - 2, base - 1, dw + 4, 1.5);
+    }
+    const style = pick(13, 5), wy = e + 3;
+    (doored ? [[bx + 2, dx - 3], [dx + dw + 3, bx + bw - 2]] : [[bx + 2, mid - 2], [mid + 2, bx + bw - 2]]).forEach(([from, to], n2) => { // windows go in whatever wall is left either side
+      const room = to - from, cx = Math.round((from + to) / 2);
+      if (room < 5) return;
+      if (shop && room >= 7) return win(from + 1, base - 9, Math.min(13, room - 2), 6, false);
+      if (style === 0) win(cx - 2, wy, 5, 6);
+      else if (style === 1) win(cx - Math.min(11, room - 2) / 2, wy + 1, Math.min(11, room - 2), 4);
+      else if (style === 2) { win(cx - 2, wy + 1, 4, 4); for (const [px, py] of [[-3, 0], [2, 0], [-3, 5], [2, 5]]) dot(hue(v, k), cx + px, wy + py, 1.5, 1.5); } // a porthole
+      else if (style === 3 && n2 === 0) win(cx - 1, wy, 3, Math.min(10, wallH - 8));
+      else if (style === 4 && room >= 11) { win(cx - 5, wy + 1, 4, 5); win(cx + 2, wy + 1, 4, 5); }
+    });
+    if (shop) { // a striped awning and a sign
+      for (let i = 0, x = bx - 2; x < bx + bw + 2; i++, x += 4) { const col = i % 2 ? 'rgb(236,244,230)' : hue(r, 1.3); const y = base - Math.max(dh + 5, 15); dot(col, x, y, Math.min(4, bx + bw + 2 - x), 3.5); dot(col, x + 1, y + 3.5, 2, 1); }
+      dot('rgb(50,30,20)', mid - 8, e - 2, 16, 6); dot('rgb(214,184,128)', mid - 7, e - 1, 14, 4);
+      for (let i = 0; i < 4; i++) dot('rgb(74,48,30)', mid - 5 + i * 3, e, 2, 2);
+    } else if (R(14) > 0.72 && wallH > 22) { // a balcony
+      dot(hue(r, 0.75), bx - 2, base - dh - 4, bw + 4, 1.5); dot(hue(r, 1.2), bx - 2, base - dh - 8, bw + 4, 0.75);
+      for (let x = bx - 1; x < bx + bw + 2; x += 4) dot(hue(r, 1.1), x, base - dh - 8, 0.75, 4);
+    }
+    if (R(15) > 0.8) flag(bx + 2 + pick(16, bw - 12), e - high - 9, hue(ROOF[pick(17, 7)], 1.6));
+    if (R(18) > 0.7) lantern(side === 2 ? dx - 4 : dx + dw + 3);
+    if (R(19) > 0.82) for (let i = 0; i < 4; i++) { dot('rgb(60,44,30)', bx - 1 + i * 2.5, e + 2, 0.5, 11); dot('rgb(190,220,205)', bx - 1, e + 3 + i * 3, 9, 0.5); } // a net hung out to dry
   } else {
     const r = ROOF[n], v = WALL[n], odd = hsh(seed, 4) > 0.5;
     const chimney = (x, y) => { wall(x, y, 5, 10, [118, 92, 76]); dot('rgb(80,58,48)', x - 1, y - 2, 7, 2); };
@@ -493,11 +562,14 @@ function paintHouse(h, lit) {
 }
 
 export function house(g, h, x, y, clock) {
-  const lit = h.kind !== 'deco' || hsh(Math.round(h.x), Math.round(h.y) + 5) < 1 / 15;
-  const L = LOOK[h.city % 2], face = facing(h), key = `${h.city} ${h.kind} ${h.w} ${h.h} ${h.art} ${face} ${h.look} ${h.hood} ${lit}`;
+  const lit = h.kind !== 'deco' || hsh(Math.round(h.x), Math.round(h.y) + 5) < (CITIES[h.city]?.water ? 0.6 : 1 / 15);
+  const L = LOOK[h.city % 2], face = facing(h), paint = Math.floor(hsh(Math.round(h.x) + 3, Math.round(h.y)) * SEASIDE.length), key = `${h.city} ${h.kind} ${h.w} ${h.h} ${h.art} ${face} ${h.look} ${h.hood} ${lit} ${CITIES[h.city]?.water ? paint : 0}`;
   let b = built.get(key);
-  if (!b) { built.set(key, b = paintHouse(h, lit)); const c = CITIES[h.city]; if (c?.water) b.image = seaworn(b.image, h.city === 1 ? undefined : 'hue-rotate(130deg) saturate(1) brightness(1.45)'); else if (c?.bone) b.image = seaworn(b.image, 'saturate(0.25) brightness(1.9)'); else if (h.city === 3) b.image = seaworn(b.image, 'hue-rotate(-18deg) saturate(1.5) brightness(0.9)'); }
+  if (!b) { built.set(key, b = paintHouse(h, lit)); const c = CITIES[h.city]; if (c?.water) b.image = seaworn(b.image, SEASIDE[paint]); else if (c?.bone) b.image = seaworn(b.image, 'saturate(0.25) brightness(1.9)'); else if (h.city === 3) b.image = seaworn(b.image, 'hue-rotate(-18deg) saturate(1.5) brightness(0.9)'); }
   const left = Math.round(x - h.w / 2) - b.pad * D, top = Math.round(y - h.h / 2) - b.up * D, base = top + b.base * D;
+  if (CITIES[h.city]?.water) { // its reflection, broken up by the ripples, so it sits down in the sea
+    for (let j = 0; j < 7; j++) { const wide = h.w * (0.96 - j * 0.07), sway = Math.round(Math.sin(clock / 22 + j * 1.7 + h.x) * 2) * 4; box(g, [12, 72, 156, 150 - j * 19], x - wide / 2 + sway, y + h.h / 2 + j * 9, wide, 6); }
+  }
   if (CITIES[h.city]?.water) for (let k = 0; k <= 3; k++) { // stilts down into the water, and the ring each makes
     const sx = Math.round(x - h.w / 2 + 14 + (h.w - 40) * k / 3);
     box(g, [24, 44, 48], sx, base - 8, 12, 40); box(g, [74, 96, 90], sx + 3, base - 8, 5, 40); box(g, [150, 220, 215, 110], sx - 6, base + 30 + Math.round(Math.sin(clock / 18 + k) * 2), 24, 4);
@@ -721,7 +793,7 @@ export function standingOs3(g, ws, cx, cy, clock, viewer) {
     for (const [lx, ly] of lampsOf(t)) add(`l${lx},${ly}`, lx, ly, () => lamp(g, LOOK[M.TOWNS.indexOf(t)], lx - cx, ly - cy, clock));
     t.walkers.forEach((w, i) => {
       const at = M.walkerAt(w, ws.clock), way = Math.abs(at.dx) > Math.abs(at.dy) ? (at.dx < 0 ? 2 : 3) : at.dy < 0 ? 1 : 0;
-      add(`w${t.id}${i}`, at.x, at.y + 18, () => { shadow(g, at.x - cx, at.y - cy + 15, 30); const step = Math.floor(clock / 12 + i) % 2; blue(g.ctx, t.water || (t.id === 'cinderwell' && 'hue-rotate(-30deg) saturate(2) brightness(1.2)') || (t.bone && 'saturate(0.15) brightness(2.3)'), () => lacunari(g.ctx, at.x - cx, at.y - cy + 18 - step * 2, { tone: i * 5 + 1, way, step })); if (t.water) tidehat(g, at.x - cx, at.y - cy - 34 - step * 2, i); });
+      add(`w${t.id}${i}`, at.x, at.y + 18, () => { if (!t.water) shadow(g, at.x - cx, at.y - cy + 15, 30); const step = t.water ? 0 : Math.floor(clock / 12 + i) % 2; blue(g.ctx, t.water || (t.id === 'cinderwell' && 'hue-rotate(-30deg) saturate(2) brightness(1.2)') || (t.bone && 'saturate(0.15) brightness(2.3)'), () => lacunari(g.ctx, at.x - cx, at.y - cy + 18 - step * 2, { tone: i * 5 + 1, way, step })); if (t.water) { tidehat(g, at.x - cx, at.y - cy - 34, i); boat(g, at.x - cx, at.y - cy + 10, i); } });
     });
     add(`n${t.id}`, t.x, t.y - 120, () => { // the city's name stone
       const x = t.x - cx, y = t.y - cy - 130;

@@ -1,13 +1,34 @@
 // SALTMERE, the water town of the Tidefolk: boardwalks in a great wheel, houses on stilts, and the sea in between.
 // Drawn on the same sheet as Gloamhold: squares of 200 paces, 34 across and 26 down.
 
+const path = (n, f) => Array.from({ length: n + 1 }, (_, i) => f(i / n).map(v => Math.round(v * 100) / 100));
+/** A lopsided ring round the middle, bulging in and out. */
+const ring = (rx, ry, lobes, turn, depth, n) => path(n, t => {
+  const a = t * Math.PI * 2, r = 1 + depth * Math.sin(a * lobes + turn) + depth * 0.45 * Math.sin(a * (lobes + 2) + turn * 2);
+  return [17 + Math.cos(a) * rx * r, 13 + Math.sin(a) * ry * r];
+});
+
 export const STREETS = [
-  [[17, 0.2], [17, 12], [17, 25]],                                                  // the causeway straight through
-  [[3, 13], [17, 13], [31, 13]],                                                    // the cross walk
-  [[11, 8], [23, 8], [26, 13], [23, 18], [11, 18], [8, 13], [11, 8]],               // the inner wheel
-  [[7, 4], [27, 4], [31, 13], [27, 22], [7, 22], [3, 13], [7, 4]],                  // the outer wheel
+  path(18, t => [17 + Math.sin((t * 25 - 13) / 2.6) * 2.6, 0.4 + t * 24.8]),   // the long snake, north to south
+  path(24, t => [2 + t * 30, 13 + Math.sin((t * 30 - 15) / 3) * 2.4]),         // and the one that crosses it
+  ring(6.4, 4.8, 3, 0.7, 0.2, 22),
+  ring(12.6, 9.8, 4, 2.2, 0.13, 40),
 ];
-export const LANES = [[[11, 8], [7, 4]], [[23, 8], [27, 4]], [[11, 18], [7, 22]], [[23, 18], [27, 22]]];
+export const LANES = [
+  path(7, t => [11 - t * 6 + Math.sin(t * 5) * 1.4, 9 - t * 6]),
+  path(7, t => [23 + t * 5, 8.6 - t * 5 + Math.sin(t * 6) * 1.5]),
+  path(7, t => [11 - t * 5 - Math.sin(t * 5) * 1.2, 17.4 + t * 5.4]),
+  path(7, t => [23 + t * 6, 17 + t * 4.4 - Math.sin(t * 6) * 1.5]),
+];
+/** Narrow crooked alleys cut every which way between the houses. */
+const part = v => v - Math.floor(v);
+export const ALLEYS = Array.from({ length: 24 }, (_, k) => {
+  const s = n => part(Math.abs(Math.sin(k * 91.7 + n * 37.3) * 43758.5));
+  const i = 3 + s(1) * 28, j = 2 + s(2) * 22, a = s(3) * 6.28, long = 1.8 + s(4) * 2.4;
+  return path(6, t => [i + Math.cos(a) * t * long + Math.sin(t * 7 + k) * 0.35, j + Math.sin(a) * t * long + Math.cos(t * 6 + k) * 0.35]);
+});
+/** Houses and shops that stand by themselves: where, and how much water is left round each. */
+export const LONE = [[13.6, 14.6, 1.25], [20.4, 15.3, 1.4], [21.7, 13.1, 1], [14.7, 9.7, 1.1], [19.3, 9.3, 1], [18.7, 17.2, 1.1], [6, 7, 1.4], [28, 19, 1.5], [8, 19.5, 1.3], [26.5, 6.5, 1.3]];
 
 // kind, where, what it is called, how it looks
 export const DOORS = [
@@ -22,7 +43,7 @@ export const DOORS = [
 ];
 
 // the open decks: the middle of the wheel, and a landing in front of every door
-export const SQUARES = [[14.4, 11, 19.6, 15], ...DOORS.map(([, i, j]) => [i - 1.4, j + 0.7, i + 1.4, j + 1.6])];
+export const SQUARES = [[16.1, 12.4, 18, 13.8], ...DOORS.map(([, i, j]) => [i - 0.75, j + 0.8, i + 0.75, j + 1.3])]; // kept clear of houses: open water
 
 export const PARKS = [
   ['THE REED RAFTS', 4.4, 6, 8.4, 10, [['shellbit', 7], ['parasol', 7]]],

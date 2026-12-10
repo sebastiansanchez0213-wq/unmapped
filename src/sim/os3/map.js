@@ -70,7 +70,7 @@ function streetsOf(c) {
   if (lines.has(c.id)) return lines.get(c.id);
   const [ox, oy] = corner(c), at = ([i, j]) => [ox + i * SQUARE, oy + j * SQUARE];
   const pieces = (list, half) => list.flatMap(s => s.slice(1).map((p, k) => [...at(s[k]), ...at(p), half])); // x, y, x, y, half its width
-  const all = [...pieces(planOf(c).STREETS, 74), ...pieces(planOf(c).LANES, 46)];
+  const all = [...pieces(planOf(c).STREETS, c.water ? 78 : 74), ...pieces(planOf(c).LANES, c.water ? 52 : 46), ...pieces(planOf(c).ALLEYS ?? [], 16)]; // canals want more room than streets
   lines.set(c.id, all);
   return all;
 }
@@ -78,7 +78,8 @@ function streetsOf(c) {
 export function streetDist(c, x, y) {
   let d = 999;
   for (const s of streetsOf(c)) {
-    if (Math.min(s[0], s[2]) - x > d + 74 || x - Math.max(s[0], s[2]) > d + 74 || Math.min(s[1], s[3]) - y > d + 74 || y - Math.max(s[1], s[3]) > d + 74) continue;
+    const reach = d + s[4];
+    if (Math.min(s[0], s[2]) - x > reach || x - Math.max(s[0], s[2]) > reach || Math.min(s[1], s[3]) - y > reach || y - Math.max(s[1], s[3]) > reach) continue;
     d = Math.min(d, segDist(x, y, s) - s[4]);
   }
   const [ox, oy] = corner(c);
@@ -124,7 +125,7 @@ export const PIERS = (() => {
     return [rect(from, to, 56), rect(to - 190, to, 150)];
   }));
 })();
-export const onPier = (x, y) => PIERS.some(r => x > r.x0 && x < r.x1 && y > r.y0 && y < r.y1);
+export const onPier = () => false; // no piers: out here you get about on the water
 
 export const TOWNS = CITIES.map((c, ci) => {
   const t = { ...c, houses: [], doors: [], grid: new Map(), walkers: [], lamps: [] };
@@ -140,27 +141,34 @@ export const TOWNS = CITIES.map((c, ci) => {
   });
   const free = (x, y, w, h) => {
     if (!within(c, x, y, 0.98) || Math.hypot(x - PAD.x, y - PAD.y) < 300) return false;
-    if (c.water && PIERS.some(r => x + w / 2 > r.x0 - 20 && x - w / 2 < r.x1 + 20 && y + h / 2 > r.y0 - 20 && y - h / 2 < r.y1 + 20)) return false;
+    if (planOf(c).LONE?.some(([i, j, r]) => Math.hypot(x - ox - i * SQUARE, y - oy - j * SQUARE) < r * SQUARE)) return false; // open water round the loners
     if (GREENS.some(p => x + w / 2 > p.x0 + 20 && x - w / 2 < p.x1 - 20 && y + h / 2 > p.y0 + 20 && y - h / 2 < p.y1 - 20)) return false;
     // neighbours may overlap a little: their roofs cover the join, and no yard is left between them
-    if (housesIn(t, x - w / 2, y - h / 2, x + w / 2, y + h / 2).some(o => Math.abs(o.x - x) < (o.w + w) / 2 - 24 && Math.abs(o.y - y) < (o.h + h) / 2 - 34)) return false;
+    if (housesIn(t, x - w / 2, y - h / 2, x + w / 2, y + h / 2).some(o => Math.abs(o.x - x) < (o.w + w) / 2 - (c.water ? 52 : 24) && Math.abs(o.y - y) < (o.h + h) / 2 - (c.water ? 96 : 34))) return false; // out at sea they crowd in closer still
     if (t.doors.some(d => Math.abs(d.x - x) < (w + d.w) / 2 && y - h / 2 < d.y + d.h / 2 + 110 && y + h / 2 > d.y)) return false; // doorsteps stay clear
     const across = Math.ceil(w / 56), down = Math.ceil(h / 56); // no part of it may stand on a path
     for (let i = 0; i <= across; i++) for (let j = 0; j <= down; j++) if (streetDist(c, x - w / 2 + w * i / across, y - h / 2 + h * j / down) < 0) return false;
     return true;
   };
-  const build = (x, y, kind, colour) => put({ x, y, w: kind.w, h: kind.h, kind: 'deco', city: ci, art: (kind.art + colour) % 36, face: 0, shape: kind.shape, hood: HOODS[hoodOf(HOODS, (x - ox) / SQUARE, (y - oy) / SQUARE)][7] });
+  const build = (x, y, kind, colour) => put({ x, y, w: kind.w, h: kind.h, kind: 'deco', city: ci, art: c.water ? Math.floor(rnd(x, y, 17) * 180) : (kind.art + colour) % 36, face: 0, shape: kind.shape, hood: c.water ? 0 : HOODS[hoodOf(HOODS, (x - ox) / SQUARE, (y - oy) / SQUARE)][7] });
+  (planOf(c).LONE ?? []).forEach(([i, j], n) => { // a house or a shop all on its own
+    build(Math.round(ox + i * SQUARE), Math.round(oy + j * SQUARE), { w: 240 + (n % 3) * 24, h: 246 + (n % 2) * 30, art: 0, shape: 'gable' }, 0);
+    Object.assign(t.houses.at(-1), { art: 200 + n * 7, lone: n % 3 !== 2 });
+  });
   // row by row, each neighbourhood sets its houses down in its own order, shoulder to shoulder
   for (const [, left, top, right, bottom, colour, order] of HOODS) {
-    for (let row = 0, y = oy + top * SQUARE + 130; y < oy + bottom * SQUARE; row++, y += 218) {
+    for (let row = 0, y = oy + top * SQUARE + 130; y < oy + bottom * SQUARE; row++, y += c.water ? 172 : 218) {
       for (let x = ox + left * SQUARE, n = row * 5; x < ox + right * SQUARE;) {
-        const kind = [HOUSES[order[n % order.length]], HOUSES.D, HOUSES.I].find(k => x + k.w <= ox + right * SQUARE + 40 && free(x + k.w / 2, y, k.w, k.h));
-        if (kind) { if (!c.water || rnd(x, y, 7) > 0.5) build(x + kind.w / 2, y, kind, colour); x += kind.w - 22; n++; } else x += 14; // on the water there is room between them
+        const bend = c.water ? Math.round(Math.sin(x / 330 + row * 0.9) * 105 + Math.sin(x / 140 + row * 2) * 35) : 0; // on the water the rows snake about
+        const big = 1.05 + rnd(x, y, 9) * 0.45; // out here: good-sized houses, none of them poky
+        const first = c.water ? { w: Math.round(205 * big / 6) * 6, h: Math.round(240 * (big * 0.75 + rnd(x, y, 13) * 0.35) / 6) * 6, art: 0, shape: 'gable' } : HOUSES[order[n % order.length]];
+        const kind = (c.water ? [first, HOUSES.C, HOUSES.D, HOUSES.I] : [first, HOUSES.D, HOUSES.I]).find(k => x + k.w <= ox + right * SQUARE + 40 && free(x + k.w / 2, y + bend, k.w, k.h));
+        if (kind) { build(x + kind.w / 2, y + bend, kind, colour); x += kind.w - 22; n++; } else x += 14;
       }
     }
   }
   // and sheds and lean-tos in every corner that is left
-  if (!c.water) for (const [w, h] of [[168, 200], [128, 150], [96, 112]]) for (let y = oy; y < oy + DOWN * SQUARE; y += 24) for (let x = ox; x < ox + ACROSS * SQUARE; x += 24) {
+  for (const [w, h] of c.water ? [[216, 234], [192, 216], [176, 200]] : [[168, 200], [128, 150], [96, 112]]) for (let y = oy; y < oy + DOWN * SQUARE; y += 24) for (let x = ox; x < ox + ACROSS * SQUARE; x += 24) {
     if (!hits(t, x, y) && free(x, y, w, h)) build(x, y, { w, h, art: 3, face: 0, shape: ['dome', 'mushroom', 'gable'][(x + y) / 24 % 3] }, Math.floor((x - ox) / 1600) * 4);
   }
   // each house turns its door to whatever street it is nearest; the ones tucked in behind face any open side
@@ -173,6 +181,7 @@ export const TOWNS = CITIES.map((c, ci) => {
   }
   // lamps down the sides of the streets, and Lacunari walking up and down them
   streetsOf(c).forEach((s, k) => {
+    if (s[4] < 40) return; // nothing stands about in an alley
     const [ax, ay, bx, by] = s, len = Math.hypot(bx - ax, by - ay), ux = (bx - ax) / len, uy = (by - ay) / len;
     for (let d = 150, side = k % 2 ? 1 : -1; d < len; d += 430, side = -side) {
       const x = Math.round(ax + ux * d - uy * (s[4] - 12) * side), y = Math.round(ay + uy * d + ux * (s[4] - 12) * side);
@@ -232,9 +241,10 @@ export function terrain(x, y) {
   if (onPier(x, y)) return WALK;
   const town = townAt(x, y);
   if (town) {
-    if (streetDist(town, x, y) < 0) return town.water ? WALK : ROAD;
+    if (town.water) return ACID; // no land at all: the streets are canals
+    if (streetDist(town, x, y) < 0) return ROAD;
     if (parkAt(x, y) && streetDist(town, x, y) > 22) return TUFT;
-    return town.water ? ACID : FLOOR;
+    return FLOOR;
   }
   const shore = coast(x, y);
   if (shore < 0) return ACID;

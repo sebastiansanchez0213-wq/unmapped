@@ -282,6 +282,9 @@ export function roamArt(g, ws, cx, cy, clock, add, viewer) {
   for (const m of ws.mobs ?? []) if (m.k === 'gullet') add(`m${m.id}`, m.x, m.y, () => gulletArt(g, m, m.x - cx, m.y - cy, clock)); // it stands among things, so you can walk in front of it
   const { people, nodes, bells } = Q.places(), now = ws.flags ? Q.current(ws) : null;
   cultureArt(g, cx, cy, clock, add);
+  const raft = (x, y, w) => { box(g, [235, 255, 252, 160], x - w / 2 - 8, y + 22, w + 16, 8); box(g, [34, 66, 150], x - w / 2, y, w, 14); box(g, [24, 46, 108], x - w / 2 + 10, y + 14, w - 20, 10); box(g, [190, 225, 255], x - w / 2, y, w, 4); };
+  for (const t of M.TOWNS) if (t.water) { const b = bells[t.id]; add(`r${t.id}`, b.x, b.y - 1, () => raft(b.x - cx, b.y - cy, 130)); }
+  for (const q of people) if (M.townAt(q.x, q.y)?.water) add(`rp${q.id}`, q.x, q.y + 30, () => raft(q.x - cx, q.y - cy + 12, 80));
   for (const t of M.TOWNS) { const b = bells[t.id], quest = Q.STORY.find(s => s.town === t.id); add(`b${t.id}`, b.x, b.y, () => belfry(g, b.x - cx, b.y - cy, clock, !!ws.flags?.[quest?.id], now === quest)); }
   for (const q of Q.markers(ws)) add(`p${q.id}`, q.x, q.y, () => prize(g, q, q.x - cx, q.y - cy, clock));
   for (const q of people) add(`q${q.id}`, q.x, q.y + 16, () => person(g, q, q.x - cx, q.y - cy, clock));
