@@ -237,16 +237,13 @@ function shoreOf(sea, x, y) {
   const dx = (x - sea.x) / sea.rx, dy = (y - sea.y) / sea.ry, a = Math.atan2(dy, dx);
   return (Math.hypot(dx, dy) - 1 - 0.05 * Math.sin(a * 7) - 0.035 * Math.sin(a * 13 + 2) - 0.012 * Math.sin(a * 31)) * 4400;
 }
-/** Round the loners there is water, but for a little island under each. */
-function openWater(c, x, y) {
-  const [ox, oy] = corner(c);
-  return (planOf(c).LONE ?? []).some(([i, j, r]) => { const d = Math.hypot(x - ox - i * SQUARE, (y - oy - j * SQUARE - 60) * 1.3); return d > 175 && d < r * SQUARE + 40; });
-}
+/** Each house stands on its own round bank of sand; neighbours' banks run together into bigger, bobbly islands. */
+const island = (t, x, y) => housesIn(t, x - 150, y - 180, x + 150, y + 150).some(h => ((x - h.x) / (h.w * 0.78)) ** 2 + ((y - h.y - h.h * 0.22) / (h.h * 0.58)) ** 2 < 1);
 export function terrain(x, y) {
   if (onPier(x, y)) return WALK;
   const town = townAt(x, y);
   if (town) {
-    if (town.water) return streetDist(town, x, y) < 0 || openWater(town, x, y) ? ACID : FLOOR; // houses on sand, and the roads are water
+    if (town.water) return streetDist(town, x, y) > -48 && island(town, x, y) ? FLOOR : ACID; // round banks of sand under the houses, water everywhere else
     if (streetDist(town, x, y) < 0) return ROAD;
     if (parkAt(x, y) && streetDist(town, x, y) > 22) return TUFT;
     return FLOOR;

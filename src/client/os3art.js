@@ -50,7 +50,7 @@ function seaworn(image, look = 'hue-rotate(178deg) saturate(1.05) brightness(1.5
   return out;
 }
 /** The paint on the houses out at sea: all teal, a shade lighter or darker from one to the next. */
-const SEASIDE = [[142, 3.6, 0.8], [136, 3.2, 1.05], [140, 3.4, 1.4], [116, 2.8, 1.15], [156, 3, 1.1], [124, 1.8, 1.8], [140, 1.4, 1.3]]
+const SEASIDE = [[138, 2.5, 0.72], [134, 2.3, 0.84], [142, 2.7, 0.64], [130, 2.1, 0.92], [146, 2.3, 0.76], [136, 1.8, 0.86], [140, 2, 0.68]]
   .map(([turn, rich, light]) => `grayscale(1) sepia(1) hue-rotate(${turn}deg) saturate(${rich}) brightness(${light})`);
 function boat(g, x, y, i) {
   const hull = [[196, 92, 60], [226, 176, 70], [240, 236, 224], [66, 110, 170]][i % 4];

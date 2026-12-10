@@ -12,7 +12,7 @@ const INKS = [
   [[14, 34, 50], [28, 66, 88], [44, 98, 122], [86, 148, 166], [166, 216, 222]],
   [[24, 28, 54], [46, 54, 94], [68, 82, 130], [112, 130, 176], [184, 200, 236]],
 ];
-const ROBES = [[104, 66, 42], [122, 80, 50], [88, 58, 40]]; // the same brown cloth as every other Lacunari
+const ROBES = [[28, 112, 120], [40, 134, 138], [34, 94, 128]]; // the hooded cut of every Lacunari, in sea teal
 const LINE = [4, 7, 16], NIGHT = [7, 12, 24], EYE = [255, 208, 90], SPARK = [255, 244, 190];
 const AHEAD = [[0, 1], [0, -1], [-1, 0], [1, 0]]; // which way it swims: towards you, away, left, right
 
