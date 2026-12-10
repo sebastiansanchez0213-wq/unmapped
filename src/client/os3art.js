@@ -2,6 +2,7 @@
 // are in os3ui.js. Everything is square pixels in deep blue, cyan and bone.
 
 import * as M from '../sim/os3/map.js';
+import { roamArt, roamOver } from './os3roamart.js';
 import { CITIES, SPECIES, ROUTES } from '../sim/os3/data.js';
 import { keeperOf } from '../sim/os3/world.js';
 import { HOLE, WARN } from '../sim/os3/boss.js';
@@ -23,6 +24,7 @@ export let seen = { ws: null, viewer: null, cx: 0, cy: 0, clock: 0 };
 // three shades of each ground: [base, speck, dark]. Soul sand is all browns; the acid is all teals.
 const GROUND = {
   [M.OUT]: [[40, 27, 24], [52, 36, 30], [30, 20, 19]],
+  [M.WILD]: [[112, 80, 58], [134, 98, 70], [92, 64, 48]],
   [M.SAND]: [[142, 106, 76], [164, 126, 92], [122, 90, 66]],
   [M.EDGE]: [[104, 76, 58], [124, 92, 70], [86, 62, 48]],
   [M.ACID]: [[24, 140, 148], [60, 186, 186], [16, 108, 122]],
@@ -100,6 +102,10 @@ function tile(tx, ty) {
         const off = M.onRoute(wx * CELL, wy * CELL).d, mix = Math.max(0, Math.min(1, (off - 34) / 80 + (soft(wx / 11, wy / 11) - 0.5) * 0.8));
         c = c.map((v, n) => (v + (GROUND[M.EDGE][0][n] - GROUND[M.SAND][0][n]) * (k === M.SAND ? mix : mix - 1)) * (soft(wx / 23, wy / 23) * 0.3 + 0.85));
         if (r > 0.9985) c = [255, 214, 150];
+      }
+      if (k === M.WILD) { // open country: slow dunes, cracks, a chip of old bone here and there
+        c = c.map(v => v * (soft(wx / 31, wy / 31) * 0.34 + 0.82) * (Math.abs(soft(wx / 9, wy / 9) - 0.5) < 0.012 ? 0.72 : 1));
+        if (r > 0.9975) c = [214, 190, 156];
       }
       const town = k === M.FLOOR || k === M.ROAD || k === M.WALK || k === M.ACID ? M.townAt(wx * CELL, wy * CELL) : null;
       if (town) {
@@ -638,11 +644,8 @@ function team(g, ws, viewer, cx, cy, add) {
 export function standingOs3(g, ws, cx, cy, clock, viewer) {
   if (!ws.os3 || !viewer) return [];
   const list = [], add = (id, x, y, draw) => { if (x > cx - 220 && x < cx + W + 220 && y > cy - 160 && y < cy + H + 220) list.push({ id, y, draw }); };
-  team(g, ws, viewer, cx, cy, add);
   if (M.inRooms(viewer.y)) {
     const r = M.roomOf(viewer.x, viewer.y);
-    const now = STEPS[ws.story ?? OVER];
-    if (r && now?.door && r.at?.name === now.door) { const k = keeperOf(r); add('storymark', k.x, k.y + 300, () => mark(g, k.x - cx, k.y - cy - 82, clock)); }
     if (r) { const k = keeperOf(r); add(`k${r.id}`, k.x, k.y, () => { lacunari(g.ctx, k.x - cx, k.y - cy + 8 + Math.round(Math.sin(clock / 20) * 2), { tone: r.id * 3 + 2, px: 4 }); g.label(k.name, k.x - cx, k.y - cy - 72, 1, '#ffe8a0'); }); }
     return list;
   }
@@ -659,17 +662,7 @@ export function standingOs3(g, ws, cx, cy, clock, viewer) {
       box(g, [20, 11, 8], x - 84, y - 34, 168, 42); box(g, [110, 76, 48], x - 80, y - 30, 160, 34); box(g, [212, 160, 88], x - 76, y - 26, 152, 3); g.label(t.name, x, y - 16, 2, '#ffe8b0');
     });
   }
-  const o = viewer.os;
-  const at = ws.story ?? OVER, step = STEPS[at];
-  if (step) {
-    const q = spotOf(at);
-    if (step.fight) add('storyfoe', q.x, q.y + 16, () => { // somebody in a grey hood, waiting
-      shadow(g, q.x - cx, q.y - cy + 14, 36);
-      lacunari(g.ctx, q.x - cx, q.y - cy + 16, { tone: 7, px: step.big || at === 6 ? 4 : 3 });
-      box(g, [150, 150, 158, 90], q.x - cx - 18, q.y - cy - 36, 36, 40);
-    });
-    add('storymark', q.x, q.y + 400, () => mark(g, q.x - cx, q.y - cy - (step.fight ? 78 : 110), clock));
-  }
+  roamArt(g, ws, cx, cy, clock, add, viewer);
   // long grass, which stands in front of your legs as you wade through it
   for (let gy = Math.floor((cy - 20) / 30); gy <= (cy + H + 40) / 30; gy++) for (let gx = Math.floor((cx - 20) / 36); gx <= (cx + W + 20) / 36; gx++) {
     const key = gx * 100000 + gy;
@@ -684,12 +677,6 @@ export function standingOs3(g, ws, cx, cy, clock, viewer) {
     const x = p.x0 + 150 - cx, y = p.y1 - 12 - cy, wide = p.name.length * 7 + 18;
     box(g, [48, 30, 20], x - 5, y - 26, 10, 28); box(g, [48, 30, 20], x - wide / 2, y - 48, wide, 24); box(g, [128, 90, 54], x - wide / 2 + 3, y - 45, wide - 6, 18); g.label(p.name, x, y - 36, 1, '#ffe8b0');
   });
-  for (const c of CHIMES) if (!ws.chimes?.[c.id]) add(`c${c.id}`, c.x, c.y + 6, () => { // a lost chime, bobbing and catching the light
-    const x = c.x - cx, y = Math.round(c.y - cy - 16 + Math.sin(clock / 14 + c.id) * 4), glow = 40 + 25 * Math.sin(clock / 9 + c.id);
-    shadow(g, x, c.y - cy + 6, 22);
-    box(g, [255, 214, 110, glow], x - 20, y - 22, 40, 40);
-    box(g, [150, 100, 40], x - 3, y - 16, 6, 6); box(g, [226, 170, 62], x - 7, y - 10, 14, 6); box(g, [244, 196, 80], x - 10, y - 4, 20, 10); box(g, [150, 100, 40], x - 13, y + 6, 26, 5); box(g, [255, 240, 180], x - 6, y - 7, 4, 10); box(g, [110, 70, 32], x - 3, y + 11, 6, 4);
-  });
   for (const o of SITE_THINGS) add(`b${o.x},${o.y}`, o.x, o.y, () => siteThing(g, o, o.x - cx, o.y - cy, clock));
   for (const [i, b] of BUILDERS.entries()) add(b.name, b.x, b.y + 16, () => {
     shadow(g, b.x - cx, b.y - cy + 14, 30);
@@ -699,12 +686,6 @@ export function standingOs3(g, ws, cx, cy, clock, viewer) {
   for (const w of waysideList()) add(`s${w.x},${w.y}`, w.x, w.y, () => wayside(g, w, w.x - cx, w.y - cy, clock));
   for (const p of M.OUTPOSTS) add(`o${p.route}`, p.x, p.y + 46, () => outpost(g, p, p.x - cx, p.y - cy, clock));
   for (const gt of M.GATES) add(`g${gt.route}${gt.t}`, gt.x, gt.y + 10, () => gate(g, gt, gt.x - cx, gt.y - cy, gt.need === 'story' ? (ws.story ?? 0) >= GATE : gt.need.startsWith('seal:') ? ws.seals.includes(+gt.need.slice(5)) : ws.tools.includes(gt.need), clock));
-  for (const t of M.TRAINERS) add(t.id, t.x, t.y + 16, () => {
-    const beaten = viewer && ws.beaten?.[t.id];
-    shadow(g, t.x - cx, t.y - cy + 14, 30);
-    lacunari(g.ctx, t.x - cx, t.y - cy + 16, { tone: t.id.charCodeAt(2) * 3 });
-    if (!beaten && !o?.b) g.label('!', t.x - cx, t.y - cy - 50 - Math.abs(Math.sin(clock / 12)) * 5, 2, '#ffd860');
-  });
   for (const al of ws.maw?.allies ?? []) add(`a${al.sp}${al.x | 0}`, al.x, al.y + 12, () => {
     const s = SPECIES[al.sp];
     shadow(g, al.x - cx, al.y - cy + 10, 34);
@@ -737,11 +718,12 @@ export function shadeOs3(g, ws, x, y, clock, p) {
   dim.addColorStop(1, inTown ? 'rgba(10,4,8,0.34)' : 'rgba(10,4,8,0.62)');
   g.ctx.fillStyle = dim;
   g.ctx.fillRect(0, 0, W, H);
+  roamOver(g, ws, p.x - x, p.y - y, clock, p);
   const on = M.onRoute(p.x, p.y);
   if (!on?.r.dark || on.d > 200) return;
   const depth = Math.max(0, Math.min(1, Math.min(on.t - on.r.dark[0] + 0.04, on.r.dark[1] + 0.04 - on.t) / 0.05));
   if (!depth) return;
-  const lit = ws.tools.includes('light'), reach = lit ? 230 : 80, ctx = g.ctx;
+  const reach = 230, ctx = g.ctx;
   const grad = ctx.createRadialGradient(x, y, reach * 0.4, x, y, reach);
   grad.addColorStop(0, 'rgba(255,220,140,0)');
   grad.addColorStop(1, `rgba(3,2,10,${0.96 * depth})`);

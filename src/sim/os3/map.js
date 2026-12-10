@@ -1,3 +1,4 @@
+import { amount, SEA } from '../osseon.js';
 // The ground of the slice, built from data.js: routes, organic cities, outposts, interiors. Pure geometry.
 
 import { CITIES, ROUTES, ROUTE_W } from './data.js';
@@ -196,7 +197,9 @@ export const TRAINERS = [...DUELISTS, ...ROUTES.flatMap((r, i) => r.trainers.map
 }))];
 
 // ---- terrain ----
-export const OUT = 0, SAND = 1, EDGE = 2, ACID = 3, FLOOR = 4, ROAD = 5, TUFT = 6, DARK = 7, WALK = 8;
+GATES.length = 0; // nothing is shut any more
+TRAINERS.length = 0; // and nobody stands in the road wanting a bout
+export const OUT = 0, SAND = 1, EDGE = 2, ACID = 3, FLOOR = 4, ROAD = 5, TUFT = 6, DARK = 7, WALK = 8, WILD = 9;
 export function terrain(x, y) {
   const town = townAt(x, y);
   if (town) {
@@ -211,7 +214,7 @@ export function terrain(x, y) {
   const on = onRoute(x, y);
   const half = ROUTE_W / 2 + 22 * Math.sin(x / 190) * Math.cos(y / 160);
   if (on.d > 40 && ZONES.some(z => Math.hypot(x - z.x, y - z.y) < z.rad * (1 + 0.12 * Math.sin(x / 130) * Math.cos(y / 110)))) return TUFT;
-  if (on.d > half) return OUT;
+  if (on.d > half) return amount(SEA, x, y) >= 0.5 ? ACID : WILD; // open country, or the sea
   const { r, t } = on;
   if (r.sea && t >= r.sea[0] && t <= r.sea[1]) return ACID;
   if (r.dark && t >= r.dark[0] && t <= r.dark[1]) return DARK;
@@ -242,14 +245,9 @@ export function blocked(x, y, open, canGlide) {
   const town = townAt(x, y);
   if (town && hits(town, x, y)) return true;
   if (OUTPOSTS.some(o => Math.abs(x - o.x) < 80 && Math.abs(y - o.y + 4) < 56)) return true;
-  if (TRAINERS.some(t => Math.hypot(x - t.x, y - t.y) < 24)) return true;
   for (const g of GATES) {
     if (Math.abs(x - g.x) > 260 || Math.abs(y - g.y) > 260 || open(g)) continue;
     if (Math.abs((x - g.x) * g.ux + (y - g.y) * g.uy) < 26) return true;
-  }
-  for (const o of OUTPOSTS) { // a wall across the road: the way on is through the house
-    if (Math.abs(x - o.x) > 260 || Math.abs(y - o.y) > 260) continue;
-    if (Math.abs((x - o.x) * o.ux + (y - o.y) * o.uy) < 34) return true;
   }
   return false;
 }

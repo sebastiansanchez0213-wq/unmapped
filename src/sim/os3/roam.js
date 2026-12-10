@@ -1,0 +1,261 @@
+// Free roam fighting: aliens come up out of the ground while you walk and go for you, right there. No battle screen,
+// nothing to catch. You fight with your own moves, and every level you choose one of two new ones.
+
+import * as M from './map.js';
+import { SPECIES } from './data.js';
+import { nextRandom } from '../rng.js';
+
+export const MOVES = {
+  slash: { name: 'BONE SLASH', kind: 'arc', dmg: 14, cd: 18, range: 100, icon: 'knife', col: [255, 236, 200], desc: 'A QUICK CUT IN FRONT OF YOU' },
+  twin: { name: 'TWIN SLASH', kind: 'arc', dmg: 24, cd: 18, range: 105, icon: 'rend', col: [255, 214, 150], desc: 'TWO CUTS AT ONCE. HITS MUCH HARDER' },
+  cleave: { name: 'FULL CIRCLE', kind: 'ring', dmg: 19, cd: 22, range: 125, icon: 'flare', col: [255, 236, 200], desc: 'CUTS EVERYTHING ALL AROUND YOU' },
+  spike: { name: 'BONE SPIKE', kind: 'shot', dmg: 30, cd: 45, fan: [0], speed: 13, icon: 'shard', col: [250, 240, 214], desc: 'THROW A SPIKE A LONG WAY' },
+  quake: { name: 'GROUND POUND', kind: 'ring', dmg: 22, cd: 95, range: 170, stun: 60, icon: 'slam', col: [214, 176, 120], desc: 'STUNS EVERYTHING NEAR YOU' },
+  wire: { name: 'TRIPWIRE', kind: 'trap', dmg: 55, cd: 110, stun: 90, icon: 'ember', col: [255, 140, 50], desc: 'LEAVE A TRAP THEY WALK INTO' },
+  leech: { name: 'LEECH BITE', kind: 'arc', dmg: 26, cd: 100, range: 120, heal: 24, icon: 'bite', col: [150, 230, 190], desc: 'BITE THEM AND HEAL YOURSELF' },
+  rain: { name: 'EMBER RAIN', kind: 'rain', dmg: 24, cd: 110, drops: 6, icon: 'ember', col: [255, 160, 60], desc: 'FIRE FALLS ON THE NEAREST ONE' },
+  seekers: { name: 'SOUL SEEKERS', kind: 'shot', dmg: 16, cd: 100, fan: [-1.2, -0.4, 0.4, 1.2], speed: 8, home: 0.15, icon: 'comet', col: [190, 150, 255], desc: 'FOUR SHOTS THAT HUNT THEM DOWN' },
+  scream: { name: 'BONE SCREAM', kind: 'ring', dmg: 18, cd: 120, range: 230, push: 190, icon: 'gaze', col: [236, 222, 190], desc: 'BLOWS THEM ALL FAR AWAY' },
+  flip: { name: 'BACKSTAB', kind: 'flip', dmg: 52, cd: 95, range: 360, icon: 'gore', col: [250, 240, 214], desc: 'LEAP BEHIND ONE AND STRIKE' },
+  dash: { name: 'DASH', kind: 'dash', cd: 46, far: 15, icon: 'dash', col: [255, 226, 130] },
+  longdash: { name: 'LONG DASH', kind: 'dash', cd: 36, far: 25, icon: 'dash', col: [255, 226, 130], desc: 'DASH MUCH FARTHER AND MORE OFTEN' },
+  cutdash: { name: 'BLADE DASH', kind: 'dash', cd: 46, far: 17, cut: 34, icon: 'dash', col: [255, 140, 120], desc: 'YOUR DASH CUTS WHATEVER IT PASSES' },
+  tough: { name: 'THICK BONES', kind: 'perk', icon: 'tide', col: [214, 196, 164], desc: '+60 HEALTH, ALWAYS' },
+  mend: { name: 'QUICK MENDING', kind: 'perk', icon: 'glow', col: [150, 255, 190], desc: 'WOUNDS CLOSE EVEN WHILE FIGHTING' },
+};
+
+// what you are offered, one pair to a level: [which button it goes on, A, B]
+export const PICKS = [
+  ['q', 'spike', 'quake'],
+  ['r', 'wire', 'leech'],
+  ['dash', 'longdash', 'cutdash'],
+  ['click', 'twin', 'cleave'],
+  ['q', 'rain', 'seekers'],
+  ['perk', 'tough', 'mend'],
+  ['r', 'scream', 'flip'],
+];
+
+// how each kind goes for you
+const HOW = {
+  fumaro: 'spit', hollowex: 'spit', wick: 'spit', parasol: 'spit',
+  craggler: 'slam', duskhorn: 'slam', scree: 'slam',
+};
+const NEAR = ['knuckleworm', 'soulmite', 'wick', 'scree'];
+const MID = ['tindrin', 'fumaro', 'scapula', 'hollowex', 'wispbone', 'parasol', 'drift'];
+const FAR = ['craggler', 'duskhorn', 'leechee', 'shellbit', 'scapula', 'tindrin'];
+
+export const hero = o => (o.hero ??= { lvl: 1, xp: 0, picks: [] });
+export const need = lvl => 30 + (lvl - 1) * 25;
+export function kit(h) {
+  const k = { click: 'slash', q: null, r: null, dash: 'dash', perks: [] };
+  h.picks.forEach((n, i) => { const [slot, a, b] = PICKS[i]; if (slot === 'perk') k.perks.push(n ? b : a); else k[slot] = n ? b : a; });
+  return k;
+}
+/** The pair waiting to be chosen from, or null. */
+export const offer = h => (h.picks.length < Math.min(PICKS.length, h.lvl - 1) ? PICKS[h.picks.length] : null);
+export const maxHp = h => 100 + (h.lvl - 1) * 12 + (kit(h).perks.includes('tough') ? 60 : 0);
+
+export function ensure(ws) {
+  ws.mobs ??= []; ws.shots ??= []; ws.traps ??= []; ws.falls ??= []; ws.fx ??= []; ws.next ??= 0;
+}
+export function body(o, p) {
+  const f = (p.os.f ??= { hp: maxHp(hero(o)), cd: {}, hurt: 0, safe: 0, dash: 0, vx: 0, vy: 0, wait: 600, face: [0, 1] });
+  return f;
+}
+export const healFull = (o, p) => { body(o, p).hp = maxHp(hero(o)); };
+
+const say = (p, text) => { p.notice = text; p.noticeId++; };
+const solid = (x, y) => M.blocked(x, y, () => true, false);
+const flash = (ws, kind, x, y, col, more) => ws.fx.push({ kind, x: Math.round(x), y: Math.round(y), t: 0, col, ...more });
+const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+const alive = m => m.s !== 'rise' && m.s !== 'die';
+const nearest = (ws, p, r) => ws.mobs.filter(m => alive(m) && dist(m, p) < r).sort((a, b) => dist(a, p) - dist(b, p))[0];
+
+function step(m, dx, dy) {
+  if (!solid(m.x + dx, m.y)) m.x += dx;
+  if (!solid(m.x, m.y + dy)) m.y += dy;
+}
+
+function hit(state, ws, o, p, m, dmg, stun, push) {
+  if (!alive(m)) return;
+  const n = Math.round(dmg * (1 + (hero(o).lvl - 1) * 0.06));
+  m.hp -= n;
+  m.hit = 8;
+  flash(ws, 'num', m.x, m.y - 40, [255, 240, 190], { n });
+  const d = dist(m, p) || 1, k = push ?? 14;
+  step(m, (m.x - p.x) / d * k, (m.y - p.y) / d * k);
+  if (stun) { m.s = 'stun'; m.t = stun; }
+  if (m.hp > 0) return;
+  m.s = 'die'; m.t = 24;
+  const h = hero(o), coins = 3 + m.tier * 2, xp = 14 + m.tier * 8;
+  o.glint += coins;
+  h.xp += xp;
+  flash(ws, 'num', m.x, m.y - 62, [150, 255, 190], { n: `+${xp} XP` });
+  while (h.xp >= need(h.lvl)) {
+    h.xp -= need(h.lvl);
+    h.lvl++;
+    healFull(o, p);
+    say(p, `LEVEL ${h.lvl}!${offer(h) ? ' CHOOSE A NEW MOVE: PRESS 1 OR 2' : ''}`);
+  }
+}
+
+/** One of your moves: 'click', 'q' or 'r'. */
+export function attack(state, ws, o, p, slot) {
+  const f = body(o, p), id = kit(hero(o))[slot], m = MOVES[id];
+  if (!m || slot === 'dash' || (f.cd[slot] ?? 0) > 0) return;
+  f.cd[slot] = m.cd;
+  const e = nearest(ws, p, 420);
+  let [ux, uy] = f.face;
+  if (e) { const d = dist(e, p) || 1; ux = (e.x - p.x) / d; uy = (e.y - p.y) / d; }
+  const around = r => ws.mobs.filter(q => dist(q, p) < r);
+  if (m.kind === 'arc') {
+    flash(ws, 'slash', p.x + ux * 48, p.y + uy * 48 - 12, m.col, { a: Math.atan2(uy, ux), twin: id === 'twin' });
+    let bit = false;
+    for (const q of around(m.range)) if (((q.x - p.x) * ux + (q.y - p.y) * uy) / (dist(q, p) || 1) > 0.2 || dist(q, p) < 50) { hit(state, ws, o, p, q, m.dmg); bit = true; }
+    if (bit && m.heal) f.hp = Math.min(maxHp(hero(o)), f.hp + m.heal);
+  } else if (m.kind === 'ring') {
+    flash(ws, 'ring', p.x, p.y, m.col, { r: m.range });
+    for (const q of around(m.range)) hit(state, ws, o, p, q, m.dmg, m.stun, m.push);
+  } else if (m.kind === 'shot') {
+    for (const turn of m.fan) {
+      const a = Math.atan2(uy, ux) + turn;
+      ws.shots.push({ x: p.x, y: p.y - 14, vx: Math.cos(a) * m.speed, vy: Math.sin(a) * m.speed, t: 75, dmg: m.dmg, home: m.home, col: m.col, by: p.id });
+    }
+  } else if (m.kind === 'trap') {
+    ws.traps.push({ x: p.x, y: p.y, t: 900, dmg: m.dmg, stun: m.stun, col: m.col, by: p.id });
+    if (ws.traps.length > 4) ws.traps.shift();
+  } else if (m.kind === 'rain') {
+    const at = e ?? { x: p.x + ux * 160, y: p.y + uy * 160 };
+    for (let i = 0; i < m.drops; i++) ws.falls.push({ x: at.x + (i ? Math.cos(i * 2.4) * 70 : 0), y: at.y + (i ? Math.sin(i * 2.4) * 50 : 0), t: 20 + i * 7, of: 20 + i * 7, dmg: m.dmg, col: m.col, by: p.id });
+  } else if (m.kind === 'flip') {
+    if (!e || dist(e, p) > m.range) { f.cd[slot] = 10; return say(p, 'NOTHING CLOSE ENOUGH TO LEAP AT'); }
+    flash(ws, 'ring', p.x, p.y, m.col, { r: 50 });
+    const x = e.x + ux * 60, y = e.y + uy * 60;
+    if (!solid(x, y)) { p.x = x; p.y = y; delete p.drift; }
+    f.safe = 20;
+    flash(ws, 'slash', e.x, e.y - 14, m.col, { a: Math.atan2(-uy, -ux), twin: true });
+    hit(state, ws, o, p, e, m.dmg);
+  }
+}
+
+export function dash(o, p) {
+  const f = body(o, p), m = MOVES[kit(hero(o)).dash];
+  if ((f.cd.dash ?? 0) > 0) return;
+  f.cd.dash = m.cd;
+  const kx = p.keys?.x ?? 0, ky = p.keys?.y ?? 0, d = Math.hypot(kx, ky);
+  [f.vx, f.vy] = d ? [kx / d, ky / d] : f.face;
+  f.dash = m.far;
+  f.safe = Math.max(f.safe, m.far + 4);
+  f.cut = m.cut ? [] : null;
+}
+
+function spawn(state, ws, p) {
+  const a = nextRandom(state) * 6.283, d = 210 + nextRandom(state) * 150, x = Math.round(p.x + Math.cos(a) * d), y = Math.round(p.y + Math.sin(a) * d);
+  if (solid(x, y) || M.inRooms(y) || (M.townAt(x, y) && M.terrain(x, y) !== M.TUFT)) return;
+  const away = Math.hypot(p.x - M.PAD.x, p.y - M.PAD.y), tier = away < 5000 ? 0 : away < 13000 ? 1 : away < 22000 ? 2 : 3;
+  const pool = tier === 0 ? NEAR : tier === 1 ? MID : FAR;
+  const k = pool[Math.floor(nextRandom(state) * pool.length)];
+  const hp = 34 + tier * 26;
+  ws.mobs.push({ id: ++ws.next, k, x, y, hp, max: hp, tier, s: 'rise', t: 45, hit: 0, how: HOW[k] ?? 'lunge', vx: 0, vy: 0, side: nextRandom(state) < 0.5 ? -1 : 1 });
+}
+
+function wound(ws, o, p, n) {
+  const f = body(o, p);
+  if (f.safe > 0 || p.hover?.on) return;
+  f.hp -= n;
+  f.hurt = 150;
+  f.safe = 25;
+  flash(ws, 'num', p.x, p.y - 46, [255, 120, 120], { n });
+}
+
+/** Everything that moves. `out` are the players walking about on the planet. */
+export function tick(state, ws, o, out) {
+  ensure(ws);
+  const walking = out.filter(p => p.os?.mode === 'OVERWORLD' && !M.inRooms(p.y) && !ws.fight);
+  for (const p of walking) {
+    const f = body(o, p), h = hero(o);
+    for (const k in f.cd) if (f.cd[k] > 0) f.cd[k]--;
+    if (p.keys?.x || p.keys?.y) { const d = Math.hypot(p.keys.x ?? 0, p.keys.y ?? 0); f.face = [(p.keys.x ?? 0) / d, (p.keys.y ?? 0) / d]; }
+    if (f.safe > 0) f.safe--;
+    if (f.hurt > 0) f.hurt--;
+    if (f.dash > 0) {
+      f.dash--;
+      const x = p.x + f.vx * 11, y = p.y + f.vy * 11;
+      if (!M.blocked(x, y, () => true, true)) { p.x = x; p.y = y; delete p.drift; }
+      flash(ws, 'trail', p.x, p.y, f.cut ? [255, 140, 120] : [255, 226, 160]);
+      if (f.cut) for (const q of ws.mobs) if (dist(q, p) < 70 && !f.cut.includes(q.id)) { f.cut.push(q.id); hit(state, ws, o, p, q, 34); }
+    }
+    if (state.tick % 12 === 0 && (!f.hurt || kit(h).perks.includes('mend'))) f.hp = Math.min(maxHp(h), f.hp + 1);
+    // something stirs under the sand
+    const town = M.townAt(p.x, p.y), quiet = (town && M.terrain(p.x, p.y) !== M.TUFT) || Math.hypot(p.x - M.PAD.x, p.y - M.PAD.y) < 420;
+    if (!quiet && !p.hover?.on && --f.wait <= 0) {
+      f.wait = 130 + Math.floor(nextRandom(state) * 260);
+      const n = nextRandom(state) < 0.25 ? 2 : 1;
+      for (let i = 0; i < n && ws.mobs.filter(m => dist(m, p) < 700).length < 4; i++) spawn(state, ws, p);
+    }
+  }
+  const down = [];
+  ws.mobs = ws.mobs.filter(m => {
+    if (m.hit > 0) m.hit--;
+    const p = walking.slice().sort((a, b) => dist(a, m) - dist(b, m))[0];
+    if (m.s === 'die') return --m.t > 0;
+    if (!p || dist(p, m) > 1000) return false;
+    const d = dist(p, m) || 1, ux = (p.x - m.x) / d, uy = (p.y - m.y) / d, speed = 2.1 + m.tier * 0.25 + (m.how === 'slam' ? -0.7 : 0);
+    const hurt = 6 + m.tier * 4;
+    if (m.s === 'rise') { if (--m.t <= 0) m.s = 'stalk'; }
+    else if (m.s === 'stun') { if (--m.t <= 0) m.s = 'stalk'; }
+    else if (m.s === 'rest') { step(m, -uy * m.side * 1.2, ux * m.side * 1.2); if (--m.t <= 0) m.s = 'stalk'; }
+    else if (m.s === 'stalk') {
+      const reach = m.how === 'spit' ? 270 : m.how === 'slam' ? 95 : 150;
+      if (d < reach) { m.s = 'wind'; m.t = m.how === 'slam' ? 42 : 28; m.vx = ux; m.vy = uy; }
+      else { const weave = Math.sin((state.tick + m.id * 40) / 14) * 0.7; step(m, (ux - uy * weave) * speed, (uy + ux * weave) * speed); }
+    } else if (m.s === 'wind') {
+      if (--m.t <= 0) {
+        if (m.how === 'spit') {
+          for (const turn of m.tier > 1 ? [-0.3, 0, 0.3] : [0]) { const a = Math.atan2(uy, ux) + turn; ws.shots.push({ x: m.x, y: m.y - 14, vx: Math.cos(a) * 6.5, vy: Math.sin(a) * 6.5, t: 70, dmg: hurt, col: SPECIES[m.k].col, bad: true }); }
+          m.s = 'rest'; m.t = 60;
+        } else if (m.how === 'slam') {
+          flash(ws, 'ring', m.x, m.y, [255, 120, 90], { r: 130 });
+          if (d < 130) wound(ws, o, p, Math.round(hurt * 1.5));
+          m.s = 'rest'; m.t = 70;
+        } else { m.s = 'lunge'; m.t = 18; m.vx = ux; m.vy = uy; m.bit = false; }
+      }
+    } else if (m.s === 'lunge') {
+      step(m, m.vx * 11, m.vy * 11);
+      if (!m.bit && dist(p, m) < 42) { m.bit = true; wound(ws, o, p, hurt); }
+      if (--m.t <= 0) { m.s = 'rest'; m.t = 50; }
+    }
+    return true;
+  });
+  const foes = ws.mobs, owner = id => walking.find(p => p.id === id) ?? walking[0];
+  ws.shots = ws.shots.filter(s => {
+    if (s.home) {
+      const e = foes.filter(alive).sort((a, b) => dist(a, s) - dist(b, s))[0];
+      if (e) { const dx = e.x - s.x, dy = e.y - 14 - s.y, d = Math.hypot(dx, dy) || 1, v = Math.hypot(s.vx, s.vy); s.vx += (dx / d * v - s.vx) * s.home; s.vy += (dy / d * v - s.vy) * s.home; }
+    }
+    s.x += s.vx; s.y += s.vy;
+    if (--s.t <= 0 || !walking.length) return false;
+    if (s.bad) {
+      const p = walking.find(p => Math.hypot(s.x - p.x, s.y - p.y + 14) < 24);
+      if (p) wound(ws, o, p, s.dmg);
+      return !p;
+    }
+    const m = foes.find(m => alive(m) && Math.hypot(s.x - m.x, s.y - m.y + 14) < 34);
+    if (m) hit(state, ws, o, owner(s.by), m, s.dmg);
+    return !m;
+  });
+  ws.traps = ws.traps.filter(q => {
+    const m = walking.length && foes.find(m => alive(m) && dist(m, q) < 50);
+    if (m) { flash(ws, 'ring', q.x, q.y, q.col, { r: 80 }); hit(state, ws, o, owner(q.by), m, q.dmg, q.stun); return false; }
+    return --q.t > 0;
+  });
+  ws.falls = ws.falls.filter(q => {
+    if (--q.t > 0) return true;
+    flash(ws, 'ring', q.x, q.y, q.col, { r: 55 });
+    if (walking.length) for (const m of foes) if (dist(m, q) < 62) hit(state, ws, o, owner(q.by), m, q.dmg);
+    return false;
+  });
+  ws.fx = ws.fx.filter(v => ++v.t < (v.kind === 'num' ? 40 : v.kind === 'trail' ? 10 : 18));
+  for (const p of walking) if (body(o, p).hp <= 0) down.push(p);
+  return down;
+}
