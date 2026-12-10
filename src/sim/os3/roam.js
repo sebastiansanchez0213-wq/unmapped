@@ -39,6 +39,7 @@ const HOW = {
 // the creepy ones: how each fights, how much it can take, and the colour of what it throws
 const CREEPY = { // the only thing out there: it swims about under the sand, and bursts up to strike
   heap: { how: 'heap', hp: 2.1, col: [156, 116, 78] },
+  gullet: { how: 'gullet', hp: 8, col: [140, 102, 65] }, // a giant: rare, and only hurt while it is up out of the sand
 };
 const NEAR = ['knuckleworm', 'soulmite', 'wick', 'scree'];
 const MID = ['tindrin', 'fumaro', 'scapula', 'hollowex', 'wispbone', 'parasol', 'drift'];
@@ -77,20 +78,21 @@ function step(m, dx, dy) {
 }
 
 function hit(state, ws, o, p, m, dmg, stun, push) {
-  if (!alive(m)) return;
+  if (!alive(m) || (m.how === 'gullet' && m.s !== 'up')) return;
+  const big = m.how === 'gullet';
   const n = Math.round(dmg * (1 + (hero(o).lvl - 1) * 0.06));
   m.hp -= n;
   m.hit = 8;
   if (m.s === 'idle') m.s = 'stalk'; // that got its attention
   flash(ws, 'num', m.x, m.y - 40, [255, 240, 190], { n });
-  const d = dist(m, p) || 1, k = m.boss ? 0 : push ?? 14;
+  const d = dist(m, p) || 1, k = m.boss || big ? 0 : push ?? 14;
   step(m, (m.x - p.x) / d * k, (m.y - p.y) / d * k);
   if (m.boss) { m.hp = Math.max(0, m.hp); return; } // too big to push or stun; boss.js decides when it is dead
-  if (stun) { m.s = 'stun'; m.t = stun; }
+  if (stun && !big) { m.s = 'stun'; m.t = stun; }
   if (m.hp > 0) return;
   m.s = 'die'; m.t = 24;
   if (m.spot) (ws.gone ??= {})[m.spot] = ws.clock;
-  const h = hero(o), coins = 3 + m.tier * 2, xp = 14 + m.tier * 8;
+  const h = hero(o), coins = (3 + m.tier * 2) * (big ? 10 : 1), xp = (14 + m.tier * 8) * (big ? 6 : 1);
   o.glint += coins;
   h.xp += xp;
   body(o, p).hp = Math.min(maxHp(h), body(o, p).hp + 12); // a kill patches you up, so you can take on the next
@@ -176,10 +178,44 @@ function spawn(state, ws, p) {
 // screen, so you come upon it already going about its business.
 const CW = 480, CH = 420, BACK = 3000; // one you kill is replaced after a minute
 const lot = (x, y, n) => { const v = Math.sin(x * 127.1 + y * 311.7 + n * 74.7) * 43758.5453; return v - Math.floor(v); };
+const GW = 1500, GH = 1300; // the giants have big patches of their own
+function giants(ws, p, jumped) {
+  for (let gy = Math.floor((p.y - 1200) / GH); gy <= (p.y + 1200) / GH; gy++) for (let gx = Math.floor((p.x - 1200) / GW); gx <= (p.x + 1200) / GW; gx++) {
+    if (lot(gx, gy, 11) > 0.6) continue;
+    const x = Math.round((gx + 0.2 + lot(gx, gy, 12) * 0.6) * GW), y = Math.round((gy + 0.2 + lot(gx, gy, 13) * 0.6) * GH), d = Math.hypot(x - p.x, y - p.y);
+    if (d > 1200 || d < (jumped ? 500 : 700)) continue;
+    const spot = `G${gx},${gy}`;
+    if (ws.clock - (ws.gone?.[spot] ?? -BACK) < BACK || ws.mobs.some(m => m.spot === spot)) continue;
+    if (solid(x, y) || M.inRooms(y) || M.terrain(x, y) === M.ACID || M.townAt(x, y) || Math.hypot(x - M.PAD.x, y - M.PAD.y) < 900) continue;
+    const away = Math.hypot(x - M.PAD.x, y - M.PAD.y), tier = away < 5000 ? 0 : away < 13000 ? 1 : away < 22000 ? 2 : 3;
+    const hp = Math.round((34 + tier * 26) * CREEPY.gullet.hp);
+    ws.mobs.push({ id: ++ws.next, spot, k: 'gullet', x, y, hp, max: hp, tier, s: 'idle', t: 0, hit: 0, how: 'gullet', size: 1, r: 90, vx: 0, vy: 0, side: 1 });
+  }
+}
+
+/** The Sand Gullet: swims up under your feet, bursts out, and sucks you toward its teeth. */
+function gullet(ws, o, p, m, d, ux, uy) {
+  const hurt = 6 + m.tier * 4;
+  m.r = 90;
+  if (m.s === 'idle') { if (d < 560 && !p.hover?.on) m.s = 'stalk'; }
+  else if (m.s === 'stalk') {
+    if (d > 1000) m.s = 'idle';
+    else if (d < 130) { m.s = 'wind'; m.t = 55; } // a moment to get out of the way
+    else step(m, ux * 3, uy * 3);
+  } else if (m.s === 'wind') {
+    if (--m.t <= 0) { m.s = 'up'; m.t = 280; flash(ws, 'ring', m.x, m.y, [200, 150, 96], { r: 150 }); if (d < 150) wound(ws, o, p, hurt * 2); }
+  } else if (m.s === 'up') {
+    if (d < 420 && d > 70 && p.os.f.dash <= 0 && !p.hover?.on) { const x = p.x - ux * 1.5, y = p.y - uy * 1.5; if (!M.blocked(x, y, () => true, true)) { p.x = x; p.y = y; delete p.drift; } }
+    if (d < 120 && m.t % 45 === 0) wound(ws, o, p, Math.round(hurt * 1.8));
+    if (--m.t <= 0) { m.s = 'rest'; m.t = 90; }
+  } else if (--m.t <= 0) m.s = 'stalk'; // gone back under
+}
+
 function populate(ws, p, f) {
   const jumped = !f.at || Math.hypot(p.x - f.at[0], p.y - f.at[1]) > 300; // just landed, or just out of a door
   f.at = [p.x, p.y];
-  const kinds = Object.keys(CREEPY);
+  const kinds = ['heap'];
+  giants(ws, p, jumped);
   for (let gy = Math.floor((p.y - 1200) / CH); gy <= (p.y + 1200) / CH; gy++) for (let gx = Math.floor((p.x - 1200) / CW); gx <= (p.x + 1200) / CW; gx++) {
     if (lot(gx, gy, 1) > 0.55) continue; // more patches than not have something in them
     const x = Math.round((gx + 0.15 + lot(gx, gy, 2) * 0.7) * CW), y = Math.round((gy + 0.15 + lot(gx, gy, 3) * 0.7) * CH), d = Math.hypot(x - p.x, y - p.y);
@@ -242,6 +278,7 @@ export function tick(state, ws, o, out) {
       m.size += (want - m.size) * 0.07;
     }
     const d = dist(p, m) || 1, ux = (p.x - m.x) / d, uy = (p.y - m.y) / d, speed = 2.1 + m.tier * 0.25 + (m.how === 'slam' ? -0.7 : 0);
+    if (m.how === 'gullet') { gullet(ws, o, p, m, d, ux, uy); return true; }
     const hurt = 6 + m.tier * 4;
     if (m.s === 'idle') { // minding its own business until you come close
       if (d < 460 && !p.hover?.on) m.s = 'stalk'; // they smell you from a long way off

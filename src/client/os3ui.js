@@ -38,7 +38,7 @@ const ADMIN = [
   ['LEVEL UP', 'level'], ['MAX LEVEL', 'max'], ['FORGET ALL MOVES', 'forget'],
   ['NEXT QUEST STEP', 'step'], ['FINISH OSSEON', 'finish'], ['RESET OSSEON', 'reset'],
   ['GIVE ME A RAY', 'ray'], ['SPAWN WILD RAY', 'wildray'], ['TAKE MY RAY AWAY', 'noray'],
-  ['ADD SAND CRAWLER', 'spawn', () => ({ what: 'heap' })], ['SEND SEVERAL', 'swarm'], ['REMOVE THEM ALL', 'clear'],
+  ['ADD SAND CRAWLER', 'spawn', () => ({ what: 'heap' })], ['ADD SAND GULLET', 'spawn', () => ({ what: 'gullet' })], ['SEND SEVERAL', 'swarm'], ['REMOVE THEM ALL', 'clear'],
   ['FIGHT THE SOULMAW', 'maw'], ['KILL THE SOULMAW', 'killmaw'], ['GIVE ALL FINDS', 'finds'],
   ['GO: MY ROCKET', 'go', goTo(M.PAD.x, M.PAD.y + 90)], ['GO: GLOAMHOLD', 'go', () => there(M.TOWNS[0].x, M.TOWNS[0].y + 60)()], ['GO: SALTMERE', 'go', () => there(M.TOWNS[1].x, M.TOWNS[1].y + 60)()],
   ['GO: THE BEACH', 'go', person('ferry')], ['GO: A SIFT MOUND', 'go', () => { const c = Q.places().nodes[0]; return { x: c.x, y: c.y + 50 }; }], ['GO: BONE RING', 'go', goTo(M.ARENA_AT[0], M.ARENA_AT[1] + 200)],

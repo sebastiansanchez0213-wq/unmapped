@@ -8,6 +8,7 @@ import * as Q from '../sim/os3/quest.js';
 import { VIEW_W as W, VIEW_H as H } from '../sim/space.js';
 import { alien, lacunari } from './os3sprites.js';
 import { isCreepy, creepyImage, heapImage, HW, HH } from './os3creepy.js';
+import { gulletImage } from './os3gullet.js';
 import { shadow } from './planetdraw.js';
 
 const box = (g, c, x, y, w, h) => { g.color(...c); g.fill(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); };
@@ -112,6 +113,38 @@ function creep(g, m, x, y, clock, viewer) {
   if (!dead && rise === 1) marks(g, m, x, y, (m.k === 'swallow' ? 96 : 116) * size, clock);
 }
 
+/** The giant. Under the sand it is a great moving hill; up, it towers over everything. */
+function gulletArt(g, m, x, y, clock) {
+  const c = g.ctx, bar = top => { if (m.hp < m.max) { box(g, [10, 4, 3], x - 62, y - top, 124, 10); box(g, [236, 80, 60], x - 60, y - top + 2, 120 * Math.max(0, m.hp / m.max), 6); } };
+  const rise = m.s === 'up' ? Math.min(1, (280 - m.t) / 16) : m.s === 'rest' ? Math.max(0, (m.t - 60) / 30) : m.s === 'die' ? 1 : 0;
+  if (rise <= 0) { // still underneath
+    if (m.s === 'wind') { // the ground is about to give way
+      for (let i = 0; i < 40; i++) { const a = i / 40 * 6.283; box(g, clock % 10 < 5 ? [255, 90, 60] : [180, 60, 40], Math.round((x + Math.cos(a) * 140) / 4) * 4, Math.round((y + 8 + Math.sin(a) * 80) / 4) * 4, 8, 8); }
+    }
+    const shake = m.s === 'wind' ? (clock % 4 < 2 ? 4 : -4) : Math.sin(clock / 6) * 4;
+    burrower(g, m, x, y, clock);
+    hump(g, x + shake, y + 16, 92, 48);
+    for (let i = -2; i <= 2; i++) { box(g, [164, 131, 92], Math.round((x + shake + i * 28) / 4) * 4, Math.round((y - 36 + Math.abs(i) * 8) / 4) * 4, 8, 12); box(g, [195, 165, 120], Math.round((x + shake + i * 28) / 4) * 4, Math.round((y - 40 + Math.abs(i) * 8) / 4) * 4, 4, 8); }
+    bar(76);
+    return;
+  }
+  shadow(g, x, y + 20, 220);
+  c.save();
+  c.imageSmoothingEnabled = false;
+  c.globalAlpha = m.s === 'die' ? m.t / 24 : 1;
+  c.beginPath(); c.rect(x - 200, y - 330, 400, 358); c.clip(); // it comes up out of the ground, not down onto it
+  if (m.hit > 0) c.filter = 'brightness(1.7)';
+  c.drawImage(gulletImage(), Math.round(x - 180), Math.round(y - 308 + (1 - rise) * 330), 320, 344);
+  c.restore();
+  if (m.s !== 'up') return;
+  const mx = x - 64, my = y - 192;
+  for (let i = 0; i < 26; i++) { // everything loose is going down its throat
+    const k = 1 - ((clock / 34 + i / 26) % 1), a = i * 2.4;
+    dot(g, mx + Math.cos(a) * (50 + k * 150), my + Math.sin(a) * (40 + k * 120) + k * 90, i % 3 ? 4 : 8, i % 2 ? [150, 116, 78] : [110, 82, 54]);
+  }
+  bar(332);
+}
+
 function mob(g, m, x, y, clock, viewer) {
   if (isCreepy(m.k)) return creep(g, m, x, y, clock, viewer);
   const s = SPECIES[m.k], flip = viewer.x < m.x;
@@ -183,6 +216,7 @@ function thing(g, n, x, y, clock) {
 
 export function roamArt(g, ws, cx, cy, clock, add, viewer) {
   for (const m of ws.mobs ?? []) if (m.k === 'heap') add(`m${m.id}`, m.x, m.y - 8, () => heapBody(g, m, m.x - cx, m.y - cy, clock));
+  for (const m of ws.mobs ?? []) if (m.k === 'gullet') add(`m${m.id}`, m.x, m.y, () => gulletArt(g, m, m.x - cx, m.y - cy, clock)); // it stands among things, so you can walk in front of it
   const { people, nodes } = Q.places();
   for (const q of people) add(`q${q.id}`, q.x, q.y + 16, () => person(g, q, q.x - cx, q.y - cy, clock));
   for (const n of nodes) if (Q.grown(ws, n)) add(`n${n.id}`, n.x, n.y, () => thing(g, n, n.x - cx, n.y - cy, clock));
@@ -205,6 +239,6 @@ export function roamArt(g, ws, cx, cy, clock, add, viewer) {
 /** The fight itself, drawn after the evening haze so that nothing coming for you is lost in it. */
 export function roamOver(g, ws, cx, cy, clock, viewer) {
   for (const q of ws.traps ?? []) for (let i = -4; i <= 4; i++) dot(g, q.x - cx + i * 10, q.y - cy + 12 + (i % 2) * 6, 8, Math.floor(clock / 6 + i) % 3 ? q.col : [255, 240, 180]);
-  for (const m of [...(ws.mobs ?? [])].sort((a, b) => a.y - b.y)) if (!m.boss && Math.abs(m.x - cx - W / 2) < W && Math.abs(m.y - cy - H / 2) < H) mob(g, m, m.x - cx, m.y - cy, clock, viewer);
+  for (const m of [...(ws.mobs ?? [])].sort((a, b) => a.y - b.y)) if (!m.boss && m.k !== 'gullet' && Math.abs(m.x - cx - W / 2) < W && Math.abs(m.y - cy - H / 2) < H) mob(g, m, m.x - cx, m.y - cy, clock, viewer);
   over(g, ws, cx, cy, clock);
 }
