@@ -70,7 +70,8 @@ function streetsOf(c) {
   if (lines.has(c.id)) return lines.get(c.id);
   const [ox, oy] = corner(c), at = ([i, j]) => [ox + i * SQUARE, oy + j * SQUARE];
   const pieces = (list, half) => list.flatMap(s => s.slice(1).map((p, k) => [...at(s[k]), ...at(p), half])); // x, y, x, y, half its width
-  const all = [...pieces(planOf(c).STREETS, c.water ? 108 : 74), ...pieces(planOf(c).LANES, c.water ? 76 : 46), ...pieces(planOf(c).ALLEYS ?? [], 30)]; // canals want more room than streets
+  // a water town has just its main roads, each wide enough for three rays abreast
+  const all = c.water ? pieces(planOf(c).STREETS, 232) : [...pieces(planOf(c).STREETS, 74), ...pieces(planOf(c).LANES, 46), ...pieces(planOf(c).ALLEYS ?? [], 30)];
   lines.set(c.id, all);
   return all;
 }
@@ -135,23 +136,33 @@ export const TOWNS = CITIES.map((c, ci) => {
     for (let i = Math.floor((b.x - b.w / 2 - 40) / CELLS); i <= Math.floor((b.x + b.w / 2 + 40) / CELLS); i++)
       for (let j = Math.floor((b.y - b.h / 2 - 40) / CELLS); j <= Math.floor((b.y + b.h / 2 + 40) / CELLS); j++) (t.grid.get(cell(i, j)) ?? t.grid.set(cell(i, j), []).get(cell(i, j))).push(b);
   };
+  const dry = (x, y, w, h) => [-0.5, 0, 0.5].every(a => [-0.5, 0, 0.5, 0.75].every(b => streetDist(c, x + a * w, y + b * h) > 20));
+  /** The nearest spot to (x, y) where a named building stands clear of the water roads and of the other named ones. */
+  const ashore = (x, y, w, h) => {
+    for (let r = 0; r < 1600; r += 40) for (let a = 0; a < 6.28; a += r ? 60 / r : 7) {
+      const px = Math.round(x + Math.cos(a) * r), py = Math.round(y + Math.sin(a) * r);
+      if (within(c, px, py, 0.9) && dry(px, py, w, h) && !t.doors.some(d => Math.abs(d.x - px) < (d.w + w) / 2 + 40 && Math.abs(d.y - py) < (d.h + h) / 2 + 130)) return [px, py];
+    }
+    return [x, y];
+  };
   DOORS.forEach(([kind, i, j, name, look], n) => {
-    const [w, h] = SIZES[kind], b = { x: Math.round(ox + i * SQUARE), y: Math.round(oy + j * SQUARE), w, h, kind, name: ci > 1 ? name?.replace(/GLOAMHOLD|SALTMERE/, c.name) : name, look, city: ci, art: n * 3, face: 0 };
+    const [w, h] = SIZES[kind], [bx, by] = c.water ? ashore(Math.round(ox + i * SQUARE), Math.round(oy + j * SQUARE), w, h) : [Math.round(ox + i * SQUARE), Math.round(oy + j * SQUARE)];
+    const b = { x: bx, y: by, w, h, kind, name: ci > 1 ? name?.replace(/GLOAMHOLD|SALTMERE/, c.name) : name, look, city: ci, art: n * 3, face: 0 };
     put(b); t.doors.push(b);
   });
   const free = (x, y, w, h) => {
-    if (!within(c, x, y, 0.98) || Math.hypot(x - PAD.x, y - PAD.y) < 300) return false;
-    if (planOf(c).LONE?.some(([i, j, r]) => Math.hypot(x - ox - i * SQUARE, y - oy - j * SQUARE) < r * SQUARE)) return false; // open water round the loners
-    if (GREENS.some(p => x + w / 2 > p.x0 + 20 && x - w / 2 < p.x1 - 20 && y + h / 2 > p.y0 + 20 && y - h / 2 < p.y1 - 20)) return false;
+    if (!within(c, x, y, c.water ? 0.91 : 0.98) || Math.hypot(x - PAD.x, y - PAD.y) < 300) return false;
+    if (!c.water && GREENS.some(p => x + w / 2 > p.x0 + 20 && x - w / 2 < p.x1 - 20 && y + h / 2 > p.y0 + 20 && y - h / 2 < p.y1 - 20)) return false;
     // neighbours may overlap a little: their roofs cover the join, and no yard is left between them
-    if (housesIn(t, x - w / 2, y - h / 2, x + w / 2, y + h / 2).some(o => Math.abs(o.x - x) < (o.w + w) / 2 - (c.water ? 52 : 24) && Math.abs(o.y - y) < (o.h + h) / 2 - (c.water ? 96 : 34))) return false; // out at sea they crowd in closer still
+    if (housesIn(t, x - w / 2, y - h / 2, x + w / 2, y + h / 2).some(o => Math.abs(o.x - x) < (o.w + w) / 2 - (c.water ? 64 : 24) && Math.abs(o.y - y) < (o.h + h) / 2 - (c.water ? 108 : 34))) return false; // out at sea they crowd in closer still
     if (t.doors.some(d => Math.abs(d.x - x) < (w + d.w) / 2 && y - h / 2 < d.y + d.h / 2 + 110 && y + h / 2 > d.y)) return false; // doorsteps stay clear
     const across = Math.ceil(w / 56), down = Math.ceil(h / 56); // no part of it may stand on a path
-    for (let i = 0; i <= across; i++) for (let j = 0; j <= down; j++) if (streetDist(c, x - w / 2 + w * i / across, y - h / 2 + h * j / down) < 0) return false;
+    for (let i = 0; i <= across; i++) for (let j = 0; j <= down; j++) if (streetDist(c, x - w / 2 + w * i / across, y - h / 2 + h * j / down) < (c.water ? -14 : 0)) return false; // on the water, eaves may reach the shore
     return true;
   };
   const build = (x, y, kind, colour) => put({ x, y, w: kind.w, h: kind.h, kind: 'deco', city: ci, art: c.water ? Math.floor(rnd(x, y, 17) * 180) : (kind.art + colour) % 36, face: 0, shape: kind.shape, hood: c.water ? 0 : HOODS[hoodOf(HOODS, (x - ox) / SQUARE, (y - oy) / SQUARE)][7] });
   (planOf(c).LONE ?? []).forEach(([i, j], n) => { // a house or a shop all on its own
+    if (c.water) return; // no loners out here: every house is on an island with the rest
     build(Math.round(ox + i * SQUARE), Math.round(oy + j * SQUARE), { w: 240 + (n % 3) * 24, h: 246 + (n % 2) * 30, art: 0, shape: 'gable' }, 0);
     Object.assign(t.houses.at(-1), { art: 200 + n * 7, lone: n % 3 !== 2 });
   });
@@ -168,7 +179,7 @@ export const TOWNS = CITIES.map((c, ci) => {
     }
   }
   // and sheds and lean-tos in every corner that is left
-  for (const [w, h] of c.water ? [[216, 234], [192, 216], [176, 200]] : [[168, 200], [128, 150], [96, 112]]) for (let y = oy; y < oy + DOWN * SQUARE; y += 24) for (let x = ox; x < ox + ACROSS * SQUARE; x += 24) {
+  for (const [w, h] of c.water ? [[216, 234], [192, 216], [176, 200], [150, 170]] : [[168, 200], [128, 150], [96, 112]]) for (let y = oy; y < oy + DOWN * SQUARE; y += 24) for (let x = ox; x < ox + ACROSS * SQUARE; x += 24) {
     if (!hits(t, x, y) && free(x, y, w, h)) build(x, y, { w, h, art: 3, face: 0, shape: ['dome', 'mushroom', 'gable'][(x + y) / 24 % 3] }, Math.floor((x - ox) / 1600) * 4);
   }
   // each house turns its door to whatever street it is nearest; the ones tucked in behind face any open side
@@ -243,18 +254,13 @@ function swell(x, y) {
   const at = (p, q) => { const n = Math.sin(p * 127.1 + q * 311.7) * 43758.5453; return n - Math.floor(n); };
   return (at(i, j) * (1 - a) + at(i + 1, j) * a) * (1 - b) + (at(i, j + 1) * (1 - a) + at(i + 1, j + 1) * a) * b;
 }
-/** How far inland (x, y) is in a water town, roughly; under nothing it is water. Every house heaps up sand around itself,
- *  the heaps run together, and the tide has chewed the edges into coves and points. */
+/** How far inland (x, y) is in a water town, roughly; under nothing it is water. It is one broad sandbank with water
+ *  roads cut through it, and no other holes; the tide has made the edges wander. */
 export function bank(t, x, y) {
   const wx = x + (swell(x / 190, y / 190) - 0.5) * 120 + (swell(x / 64 + 7, y / 64) - 0.5) * 46 + (swell(x / 23, y / 23 + 3) - 0.5) * 14;
   const wy = y + (swell(x / 190 + 31, y / 190) - 0.5) * 120 + (swell(x / 64, y / 64 + 19) - 0.5) * 46 + (swell(x / 23 + 11, y / 23) - 0.5) * 14;
-  let heap = 0;
-  for (const h of housesIn(t, wx - 330, wy - 300, wx + 330, wy + 280)) {
-    const q = ((wx - h.x) / (h.w * 0.84)) ** 2 + ((wy - h.y - h.h * 0.22) / (h.h * 0.62)) ** 2;
-    if (q < 2) heap += (1 - q / 2) ** 2;
-  }
-  if (heap <= 0) return -60;
-  return (Math.min(heap, 0.75) - 0.25 - Math.max(0, -26 - streetDist(t, wx, wy)) / 190) * 220; // the roads wear it away
+  const rim = (1 - ((wx - t.x) / (ACROSS * SQUARE * 0.47)) ** 6 - ((wy - t.y) / (DOWN * SQUARE * 0.47)) ** 6) * 260; // where the town gives out into the sea
+  return Math.max(-60, Math.min(120, rim, (streetDist(t, wx, wy) + 40) * 1.3));
 }const moorings = new Map();
 /** The posts along a water town's south shores where people leave their rays and go ashore on their own feet. */
 export function postsOf(t) {
@@ -264,7 +270,7 @@ export function postsOf(t) {
   if (!t.water) return list;
   const [ox, oy] = corner(t);
   for (let y = oy + 120; y < oy + DOWN * SQUARE; y += 44) for (let x = ox + 60; x < ox + ACROSS * SQUARE; x += 52) {
-    if (!within(t, x, y, 0.95) || list.some(p => Math.hypot(p.x - x, (p.y - y) * 1.4) < 520)) continue;
+    if (!within(t, x, y, 0.95) || list.some(p => Math.hypot(p.x - x, (p.y - y) * 1.4) < 390)) continue;
     const here = bank(t, x, y);
     if (here > 4 || here < -40 || bank(t, x, y - 56) < 6 || bank(t, x + 80, y + 40) > -6 || bank(t, x - 80, y + 40) > -6) continue; // sand behind it, water in front
     if (bank(t, x - 56, y - 50) < 10 || hits(t, x - 56, y - 50)) continue; // and somewhere dry for the rider to stand
@@ -275,6 +281,8 @@ export function postsOf(t) {
 }
 /** The waters of a water town, its piers' reach included: calm enough that your own ray can take you anywhere on them. */
 export const lagoon = (x, y) => CITIES.some(c => c.water && Math.abs(x - c.x) < ACROSS * SQUARE / 2 + 900 && Math.abs(y - c.y) < DOWN * SQUARE / 2 + 900);
+/** In a water town the water's edge is a wall: you go ashore, and come back off, only at a mooring post. */
+export const crosses = (p, x, y) => !!townAt(x, y)?.water && (terrain(p.x, p.y) === ACID) !== (terrain(x, y) === ACID);
 export function terrain(x, y) {
   if (onPier(x, y)) return WALK;
   const town = townAt(x, y);

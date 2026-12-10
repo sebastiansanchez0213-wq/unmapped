@@ -68,12 +68,13 @@ function warp(ws, p, id) {
   const town = M.TOWNS.find(t => t.id === id), bell = town && Q.places().bells[town.id];
   if (!bell) return;
   let x = bell.x, y = bell.y + 110;
-  for (let k = 0; M.blocked(x, y, () => true, true) && k < 80; k++) { x = bell.x + Math.cos(k * 2.4) * (90 + k * 6); y = bell.y + Math.sin(k * 2.4) * (90 + k * 6); }
+  for (let k = 0; (M.blocked(x, y, () => true, true) || (town.water && M.terrain(x, y) !== M.ACID)) && k < 160; k++) /* in a water town you arrive on the water */ { x = bell.x + Math.cos(k * 2.4) * (90 + k * 6); y = bell.y + Math.sin(k * 2.4) * (90 + k * 6); }
   move(p, x, y);
   if (ws.riding === p.id) ws.ray = { x, y, k: 6 };
   ws.mobs = [];
   ws.shots = [];
-  say(p, `YOU ARRIVE IN ${town.name}`);
+  delete p.moored;
+  say(p, town.water ? `YOU ARRIVE IN ${town.name}. TIE UP AT A POST TO GO ASHORE` : `YOU ARRIVE IN ${town.name}`);
 }
 export function keeperOf(r) {
   if (r.kind === 'outpost') return { name: r.keeper, x: r.rx + M.ROOM_W / 2, y: r.ry + 170 };
@@ -93,6 +94,8 @@ function inReach(ws, p) {
   }
   const q = Q.reach(ws, p);
   if (q) return q;
+  const post = postAt(p);
+  if (post) return post;
   if (near(M.ARENA_AT[0], M.ARENA_AT[1], 170) && !Q.exploring(ws) && (!Q.seaOpen(ws) || Q.finalReady(ws))) return { what: 'ring', x: M.ARENA_AT[0], y: M.ARENA_AT[1] };
   const beast = Rays.reach(ws, p);
   if (beast?.what === 'tame' || (beast?.what === 'ride' && !ws.rode)) return beast; // a new ray at your feet comes before any door
@@ -101,6 +104,28 @@ function inReach(ws, p) {
   if (town) for (const [i, w] of town.walkers.entries()) { const at = M.walkerAt(w, ws.clock); if (near(at.x, at.y, 60)) return { what: 'walker', town: town.id, i, x: at.x, y: at.y }; }
   const hand = BUILDERS.find(b => near(b.x, b.y, 70));
   return hand ? { what: 'builder', name: hand.name, say: hand.say, x: hand.x, y: hand.y } : Rays.reach(ws, p);
+}
+
+/** A mooring post in arm's reach: tie your ray to it and step ashore, or untie and get back on. */
+function postAt(p) {
+  const t = M.townAt(p.x, p.y), post = t?.water && M.postsOf(t).find(q => Math.hypot(p.x - q.x, p.y - q.y) < 145);
+  return post ? { what: M.terrain(p.x, p.y) === M.ACID ? 'moor' : 'cast', x: post.x, y: post.y - 30, post } : null;
+}
+function moor(ws, p, { what, post }) {
+  delete p.swim; delete p.aim; delete p.drift;
+  if (what === 'moor') {
+    if (ws.riding === p.id) { ws.riding = null; ws.ray = { x: post.x, y: post.y + 60, k: 18 }; }
+    move(p, post.x - 56, post.y - 50);
+    p.moored = { x: post.x, y: post.y };
+    return say(p, 'YOU TIE YOUR RAY TO THE POST AND STEP ASHORE');
+  }
+  for (let d = 40; d <= 150; d += 12) for (const turn of [0, 0.5, -0.5, 1, -1, 1.5, -1.5]) {
+    const x = Math.round(post.x + Math.sin(turn) * d), y = Math.round(post.y + Math.cos(turn) * d);
+    if (M.terrain(x, y) !== M.ACID || M.blocked(x, y, () => true, true)) continue;
+    move(p, x, y);
+    delete p.moored;
+    return say(p, 'YOU UNTIE YOUR RAY AND CLIMB ON');
+  }
 }
 
 /** What the admin page asks for. */
@@ -151,6 +176,7 @@ export const osseon3 = {
     const town = p && M.townAt(x, y);
     if (town && town.walkers.some(w => { const at = M.walkerAt(w, ws.clock), will = Math.hypot(x - at.x, y - at.y); return will < 24 && will < Math.hypot(p.x - at.x, p.y - at.y); })) return true;
     if (p && !p.hover?.on && !M.lagoon(x, y) && M.coast(x, y) < -20 && (!Q.seaOpen(ws) || (ws.riding !== p.id && M.terrain(x, y) === M.ACID))) return true; // shut till the Soulmaw dies, and then only by ray
+    if (p && !p.hover?.on && !ws.bot && M.crosses(p, x, y)) return true;
     return M.blocked(x, y, () => true, true);
   },
 
@@ -272,6 +298,7 @@ export const osseon3 = {
       if (t.name) say(p, t.name);
       return;
     }
+    if (t.what === 'moor' || t.what === 'cast') return moor(ws, p, t);
     if (['tame', 'ride', 'dismount'].includes(t.what)) return Rays.use(ws, p, t);
     if (['person', 'node', 'bell', 'part'].includes(t.what)) return Q.use(state, ws, o, p, t);
     if (t.what === 'ring') return Q.ring(state, ws, p);

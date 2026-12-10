@@ -74,6 +74,7 @@ export function use(ws, p, t) {
     return say(p, 'RIDING! IT FLIES THROUGH WATER AND PLODS ON LAND. E TO GET OFF');
   }
   // off: onto the nearest dry footing, if there is any within a hop
+  if (M.townAt(p.x, p.y)?.water) return say(p, 'TIE UP AT A POST TO GO ASHORE');
   for (let r = 0; r <= 100; r += 20) for (let a = 0; a < 6.28; a += 0.5) {
     const x = Math.round(p.x + Math.cos(a) * r), y = Math.round(p.y + Math.sin(a) * r);
     if (M.terrain(x, y) === M.ACID || M.blocked(x, y, () => true, false)) continue;

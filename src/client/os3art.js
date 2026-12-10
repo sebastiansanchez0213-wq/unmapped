@@ -324,6 +324,7 @@ function rays(g, ws, cx, cy, clock, viewer) {
   const wet = M.terrain(viewer.x, viewer.y) === M.ACID;
   if (ws.riding === viewer.id && ws.ray) return liveRay(g.ctx, ws.ray, viewer.x, viewer.y, cx, cy, clock, { land: !wet });
   if (ws.ray) ray(g, ws.ray, ws.ray.x - cx, ws.ray.y - cy, clock, true);
+  if (!wet && viewer.moored) liveRay(g.ctx, { h: -Math.PI / 2, v: 0, f: clock * 0.03 }, viewer.moored.x, viewer.moored.y + 66, cx, cy, clock); // yours, waiting where you tied it
   if (wet && M.lagoon(viewer.x, viewer.y) && !viewer.hover?.on) liveRay(g.ctx, viewer.swim ?? { v: 0 }, viewer.x, viewer.y, cx, cy, clock); // out on the water you are on a ray of your own
 }
 export function paintOs3(g, ws, camX, camY, clock, viewer) {
@@ -836,7 +837,10 @@ export function standingOs3(g, ws, cx, cy, clock, viewer) {
     if (Math.abs(t.x - cx - W / 2) > 6200 || Math.abs(t.y - cy - H / 2) > 4600) continue;
     for (const h of M.housesIn(t, cx - 240, cy - 200, cx + W + 240, cy + H + 340)) add(`h${h.x},${h.y}`, h.x, h.y + h.h / 2, () => house(g, h, h.x - cx, h.y - cy, clock));
     for (const [lx, ly] of lampsOf(t)) add(`l${lx},${ly}`, lx, ly, () => lamp(g, LOOK[M.TOWNS.indexOf(t)], lx - cx, ly - cy, clock));
-    M.postsOf(t).forEach((p, n) => moored(g, add, t, p, n, cx, cy, clock));
+    M.postsOf(t).forEach((p, n) => {
+      moored(g, add, t, p, n, cx, cy, clock);
+      if (Math.hypot(viewer.x - p.x, viewer.y - p.y) < 145) add(`tie${t.id}${n}`, p.x, p.y + 900, () => g.label(M.terrain(viewer.x, viewer.y) === M.ACID ? 'E: TIE UP AND GO ASHORE' : 'E: GET BACK ON YOUR RAY', p.x - cx, p.y - cy - 92, 1, '#ffe8a0'));
+    });
     t.walkers.forEach((w, i) => {
       const at = M.walkerAt(w, ws.clock), way = Math.abs(at.dx) > Math.abs(at.dy) ? (at.dx < 0 ? 2 : 3) : at.dy < 0 ? 1 : 0;
       if (t.water) return add(`w${t.id}${i}`, at.x, at.y + 18, () => rayfolk(g.ctx, at.x - cx, at.y - cy, { i, way, clock }));
