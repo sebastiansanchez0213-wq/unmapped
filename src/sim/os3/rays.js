@@ -86,23 +86,27 @@ export function use(ws, p, t) {
   say(p, 'NOWHERE TO STAND HERE. GET TO A BEACH OR A PIER');
 }
 
-/** Your ray carries you, or comes along behind: slowly on land, fast in the water. */
 /**
- * Steering the ray yourself. On the water it is heavy: it builds up speed, swings round only so fast, and slides on
- * when you let go. On land it can barely drag itself along, a heave at a time.
+ * Steering a ray. It is an animal, not a boat: it swims in wing strokes, surging on each downstroke and gliding between
+ * them, leans round into its turns, and drifts on when you let it be. On land your tamed one can barely drag itself
+ * along, a heave at a time. In a water town you are on a smaller, nimbler one whenever you are out on the water.
  */
 export function drive(ws, p, kx, ky, solid) {
-  if (ws.riding !== p.id) return false;
-  const ray = ws.ray ??= { x: p.x, y: p.y, k: 6 }, water = M.terrain(p.x, p.y) === M.ACID;
+  const tamed = ws.riding === p.id, water = M.terrain(p.x, p.y) === M.ACID;
+  if (!tamed && !(water && M.lagoon(p.x, p.y) && !p.hover?.on && !ws.fight)) { delete p.swim; return false; }
+  const want = kx || ky ? Math.atan2(ky, kx) : null;
+  const ray = tamed ? (ws.ray ??= { x: p.x, y: p.y, k: 6 }) : (p.swim ??= { h: want ?? Math.PI / 2, v: want === null ? 0 : 1.6 });
   ray.h ??= Math.PI / 2;
   ray.v ??= 0;
-  const want = kx || ky ? Math.atan2(ky, kx) : null;
+  ray.f = ((ray.f ?? 0) + (want !== null ? 0.085 + Math.abs(ray.v) * 0.006 : 0.035)) % (Math.PI * 4); // beating hard, or just idling
   let turn = 0;
   if (want !== null) turn = Math.atan2(Math.sin(want - ray.h), Math.cos(want - ray.h));
+  ray.bank = (ray.bank ?? 0) + (Math.max(-1, Math.min(1, turn * 1.4)) - (ray.bank ?? 0)) * 0.07;
   if (water) {
-    ray.h += Math.max(-0.038, Math.min(0.038, turn)) * (ray.v > 5 ? 0.75 : 1); // the faster it goes, the wider it swings
-    if (want !== null) ray.v += 0.085 * Math.max(0.15, Math.cos(turn));
-    ray.v = Math.min(9, ray.v * (want !== null ? 0.992 : 0.982));
+    const quick = tamed ? 0.038 : 0.058, stroke = Math.max(0, Math.sin(ray.f));
+    ray.h += Math.max(-quick, Math.min(quick, turn * 0.09)) * (ray.v > 5 ? 0.75 : 1); // eases into the turn, wider when fast
+    if (want !== null) ray.v += (tamed ? 0.085 : 0.075) * (0.25 + stroke * 2.35) * Math.max(0.15, Math.cos(turn)); // the push is in the stroke
+    ray.v = Math.min(tamed ? 9 : 5.2, ray.v * (want !== null ? 0.986 : 0.978));
   } else {
     if (want !== null) ray.h += Math.max(-0.03, Math.min(0.03, turn));
     ray.v = want !== null && Math.sin(ws.clock / 11) > 0.35 ? 0.9 : 0; // heave... and rest
@@ -118,7 +122,6 @@ export function drive(ws, p, kx, ky, solid) {
   p.face = Math.abs(c) > Math.abs(s) ? (c < 0 ? 'left' : 'right') : s < 0 ? 'up' : 'down';
   return true;
 }
-
 export function tick(ws, out) {
   if (!ws.mount) return;
   for (const p of out) {

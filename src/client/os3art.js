@@ -5,6 +5,7 @@ import * as Q from '../sim/os3/quest.js';
 
 import * as M from '../sim/os3/map.js';
 import { rayfolk, RISEN_ROBES } from './os3rayfolk.js';
+import { liveRay } from './os3liveray.js';
 import { roamArt, roamOver } from './os3roamart.js';
 import { bury } from './os3buried.js';
 import { CITIES, SPECIES, ROUTES } from '../sim/os3/data.js';
@@ -320,9 +321,10 @@ function ray(g, q, x, y, clock, mine) {
 function rays(g, ws, cx, cy, clock, viewer) {
   if (!viewer) return;
   for (const q of Rays.wild(ws, viewer.x, viewer.y, 760)) ray(g, q, q.x - cx, q.y - cy, clock, false);
-  if (!ws.ray) return;
-  const q = ws.riding === viewer.id ? { ...ws.ray, x: viewer.x, y: viewer.y } : ws.ray;
-  ray(g, q, q.x - cx, q.y - cy + (ws.riding === viewer.id ? 10 : 0), clock, true);
+  const wet = M.terrain(viewer.x, viewer.y) === M.ACID;
+  if (ws.riding === viewer.id && ws.ray) return liveRay(g.ctx, ws.ray, viewer.x, viewer.y, cx, cy, clock, { land: !wet });
+  if (ws.ray) ray(g, ws.ray, ws.ray.x - cx, ws.ray.y - cy, clock, true);
+  if (wet && M.lagoon(viewer.x, viewer.y) && !viewer.hover?.on) liveRay(g.ctx, viewer.swim ?? { v: 0 }, viewer.x, viewer.y, cx, cy, clock); // out on the water you are on a ray of your own
 }
 export function paintOs3(g, ws, camX, camY, clock, viewer) {
   const cx = Math.round(camX), cy = Math.round(camY), ctx = g.ctx;
@@ -835,7 +837,6 @@ export function standingOs3(g, ws, cx, cy, clock, viewer) {
     for (const h of M.housesIn(t, cx - 240, cy - 200, cx + W + 240, cy + H + 340)) add(`h${h.x},${h.y}`, h.x, h.y + h.h / 2, () => house(g, h, h.x - cx, h.y - cy, clock));
     for (const [lx, ly] of lampsOf(t)) add(`l${lx},${ly}`, lx, ly, () => lamp(g, LOOK[M.TOWNS.indexOf(t)], lx - cx, ly - cy, clock));
     M.postsOf(t).forEach((p, n) => moored(g, add, t, p, n, cx, cy, clock));
-    if (t.water && ws.riding !== viewer.id && M.terrain(viewer.x, viewer.y) === M.ACID && M.townAt(viewer.x, viewer.y) === t) add('myray', viewer.x, viewer.y - 1, () => rayfolk(g.ctx, viewer.x - cx, viewer.y - cy - 6, { i: 2, way: 1, clock, bare: true })); // out on the water you are on a ray of your own
     t.walkers.forEach((w, i) => {
       const at = M.walkerAt(w, ws.clock), way = Math.abs(at.dx) > Math.abs(at.dy) ? (at.dx < 0 ? 2 : 3) : at.dy < 0 ? 1 : 0;
       if (t.water) return add(`w${t.id}${i}`, at.x, at.y + 18, () => rayfolk(g.ctx, at.x - cx, at.y - cy, { i, way, clock }));
