@@ -83,7 +83,6 @@ function boss(state, player, id, at) {
   if (!ws || !out.includes(player)) return say(player, 'COULD NOT GET THERE');
   for (const p of out) p.talk = null;
   jump(state, ws, out, player, id, at !== 'start');
-  state.shipAway = { planet: fight.planet, x: player.x, y: player.y };
 }
 /** Straight to the Everything ending: every planet done, the game beaten, every tube of the Ark full, and the finale. */
 function everything(state, player) {

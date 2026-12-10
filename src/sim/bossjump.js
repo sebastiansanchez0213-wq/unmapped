@@ -18,6 +18,7 @@ import { gain } from './bag.js';
 
 export const FIGHTS = [
   { id: 'shokking', name: 'THE SHOKKING', planet: 'Flesheng' },
+  { id: 'king', name: 'THE BLACK KING', planet: 'Gambit' },
   { id: 'bug', name: 'THE BUG', planet: 'Circuitra' },
   { id: 'soulmaw', name: 'THE SOULMAW', planet: 'Osseon' },
   { id: 'inkbeard', name: 'CAPTAIN INKBEARD', planet: 'Osseon' },

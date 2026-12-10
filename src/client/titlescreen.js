@@ -1,4 +1,4 @@
-// MyWorld.java, the title screen: the name hangs over a field of stars that shifts with your mouse while every
+﻿// MyWorld.java, the title screen: the name hangs over a field of stars that shifts with your mouse while every
 // planet circles it. Point at a planet to hear what it is, click it to burst it, point at a letter to make it hop,
 // click empty sky for a shooting star. Here it also holds the update board.
 
@@ -13,13 +13,13 @@ import { pixelButton } from './buttons.js';
 import { visit } from './visit.js';
 
 const NAME = 'UNMAPPED';
-const BUTTON = ['PLAY', 'GALAXIES', 'SETTINGS', 'TUTORIAL', 'UPDATES']; // everything else is in the settings
-const TONE = ['gold', 'teal', 'blue', 'teal', 'green'];
-const ICON = ['play', 'star', 'gear', 'book', 'star'];
+const BUTTON = ['PLAY', 'SETTINGS', 'TUTORIAL', 'UPDATES']; // everything else is in the settings
+const TONE = ['gold', 'blue', 'teal', 'green'];
+const ICON = ['play', 'gear', 'book', 'star'];
 const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
 
 const button = i => {
-  const w = 176, gap = 12, x0 = W / 2 - Math.trunc((BUTTON.length * w + (BUTTON.length - 1) * gap) / 2);
+  const w = 200, gap = 22, x0 = W / 2 - Math.trunc((BUTTON.length * w + (BUTTON.length - 1) * gap) / 2);
   return [x0 + i * (w + gap), H - 82, w, 52];
 };
 const inside = (x, y, [bx, by, bw, bh]) => x >= bx && x < bx + bw && y >= by && y < by + bh;
@@ -149,7 +149,6 @@ export class TitleScreen {
       const which = BUTTON.findIndex((_, i) => inside(x, y, button(i)));
       const name = BUTTON[which];
       if (name === 'PLAY') this.start();
-      else if (name === 'GALAXIES') { this.actions.galaxies(); sfx('select'); }
       else if (name === 'SETTINGS') this.actions.settings();
       else if (name === 'TUTORIAL') { this.actions.tutorial(); sfx('select'); }
       else if (name === 'UPDATES') this.showUpdates();
@@ -269,8 +268,6 @@ export class TitleScreen {
     }
     const sub = 'EVERY WORLD IS WAITING';
     drawShadowed(ctx, sub, W / 2 - Math.trunc(textWidth(sub, 2) / 2), Math.trunc(H * 190 / 400), 2, 'rgb(255,224,140)', '#000');
-    const version = `UPDATE VERSION ${VERSION}`;
-    drawShadowed(ctx, version, W / 2 - Math.trunc(textWidth(version, 2) / 2), Math.trunc(H * 190 / 400) + 30, 2, 'rgb(120,240,244)', '#000');
   }
 
   drawBoard(ctx) {

@@ -337,8 +337,7 @@ export class PrimerScreen {
     this.drawDrops(g, state, cx, cy);
     // outside, only the compact hull shows; the whole deck is drawn once you are aboard
     const outsideView = mine.area === 'planet' || mine.area === 'ashore';
-    const hidden = outsideView && P.shipHidden(state);
-    if (hidden) { /* a boss fight: no ship in the way */ } else if (outsideView) this.deck.drawPad(g, state, cx, cy);
+    if (outsideView) this.deck.drawPad(g, state, cx, cy);
     else this.deck.drawHull(g, state, sx, sy);
     ctx.restore();
     if (!outsideView) this.deck.drawShip(g, state, sx, sy, clock);
@@ -380,7 +379,7 @@ export class PrimerScreen {
     things.push(...palStanding(g, state, cx, cy));
     if (mine.area === 'planet') things.push(...followers(g, state, mine, cx, cy));
     // the rocket and Pip are things like any other to the strings
-    if (!hidden) things.push({ id: 'rocket', y: place.console.y, draw: () => this.drawRocket(g, place.console.x - cx, place.console.y - cy) });
+    things.push({ id: 'rocket', y: place.console.y, draw: () => this.drawRocket(g, place.console.x - cx, place.console.y - cy) });
     if (primer && p.king) things.push(kingStanding(g, p.king, cx, cy, clock));
     if (primer && !p.pipGone && !p.king) things.push({ id: 'pip', y: p.tutor.y - 6, draw: () => this.drawPip(g, p, cx, cy, clock) });
     standing = standing.concat(this.strings.arrange(ctx, state, things, cx, cy), lifeStanding(g, state, cx, cy)); // moved ones where they were put

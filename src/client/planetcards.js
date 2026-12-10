@@ -2,7 +2,6 @@
 // on a 16 by 16 grid of square pixels.
 
 import { rgb } from './g.js';
-import { EARTHS } from '../sim/earths.js';
 
 const hash = (a, b) => {
   const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453;
@@ -76,11 +75,6 @@ export const CARDS = {
     back: [128, 96, 36], ink: [255, 240, 170], about: 'HEAVEN, HELL AND THE LAST BOSS',
     art(box) { ground(box, [176, 214, 255]); ground(box, [110, 28, 18], 8); box(0, 7, 16, 2, [255, 244, 200]); box(1, 2, 5, 2, [255, 255, 255]); box(9, 4, 6, 2, [255, 255, 255]); box(7, 1, 2, 5, [255, 214, 90]); box(5, 2, 6, 1, [255, 214, 90]); speck(box, [255, 140, 40], 14, 13, 9); box(2, 12, 2, 4, [255, 120, 30]); box(11, 11, 2, 5, [255, 120, 30]); box(6, 10, 4, 4, [92, 46, 120]); box(7, 11, 1, 1, [255, 255, 255]); box(8, 12, 1, 1, [20, 8, 30]); },
   },
-};
-
-for (const d of EARTHS) CARDS[d.name] = {
-  back: d.water.map(v => v >> 1), ink: [230, 248, 220], about: d.blurb,
-  art(box) { ground(box, [150, 200, 250]); ground(box, d.grass, 8); ground(box, d.water, 13); speck(box, d.leaf, 12, d.seed, 8); box(3, 6, 3, 3, d.leaf); box(4, 9, 1, 2, [90, 60, 40]); box(10, 8, 4, 3, [220, 210, 190]); box(10, 7, 4, 1, d.roof); },
 };
 
 /** The planet's picture with its top left at (x, y), `size` pixels a side. */
