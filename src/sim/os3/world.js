@@ -222,6 +222,13 @@ export const osseon3 = {
         R.healFull(o, p);
         say(p, c.n === 2 ? 'YOU KEEP YOUR MOVES' : `YOU LEARNED ${R.MOVES[pair[1 + c.n]].name}`);
       }
+    } else if (c.act === 'swap') { // changed your mind: any move you have been offered can be put back on
+      const h = R.hero(o);
+      if (h.picks[c.i] !== undefined && R.PICKS[c.i] && [0, 1, 2].includes(c.n)) {
+        h.picks[c.i] = c.n;
+        const f = R.body(o, p);
+        f.hp = Math.min(f.hp, R.maxHp(h));
+      }
     } else if (c.act === 'salve') {
       if (o.salve < 1) no = 'NO SOUL SALVE LEFT';
       else { o.salve--; R.healFull(o, p); say(p, 'SOUL SALVE: YOU ARE WHOLE AGAIN'); }

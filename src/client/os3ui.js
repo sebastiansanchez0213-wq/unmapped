@@ -48,6 +48,12 @@ const adminSpot = n => [163 + (n % 3) * 214, 122 + Math.floor(n / 3) * 44];
 const cardAt = i => (i < 2 ? { x: 190 + i * 300, y: 92, w: 280, h: 118 } : { x: 330, y: 220, w: 300, h: 34 });
 const inside = (c, r) => c.x >= r.x && c.x <= r.x + r.w && c.y >= r.y && c.y <= r.y + r.h;
 
+const MOVES_BTN = { x: 590, y: 562, w: 150, h: 28 };
+const swapAt = (i, col) => ({ x: 182 + col * 202, y: 196 + i * 96, w: 192, h: 52 });
+const PLAIN = { click: 'slash', dash: 'dash' };
+// the three choices on each line: what you started with (2), then the two you were offered (0 and 1)
+const choicesFor = i => { const [slot, a, b] = R.PICKS[i]; return [[2, R.MOVES[PLAIN[slot]]?.name ?? 'NOTHING EXTRA'], [0, R.MOVES[a].name], [1, R.MOVES[b].name]]; };
+
 export function inputOs3({ input, state, ws, player, commands, busy }) {
   last = { state, ws, player };
   const os = player.os;
@@ -64,10 +70,15 @@ export function inputOs3({ input, state, ws, player, commands, busy }) {
   if (!player.hover?.on && tab === 'admin') tab = null;
   if (player.hover?.on && hit('z')) tab = tab === 'admin' ? null : 'admin';
   if (hit('m')) tab = tab === 'map' ? null : 'map';
+  if (hit('v')) tab = tab === 'moves' ? null : 'moves';
   if (hit('escape')) tab = null;
   if (tab) {
     for (const c of input.clicks) {
-      if (tab === 'admin') {
+      if (tab === 'moves') {
+        const mine = R.hero(roster(state)).picks.slice(0, R.PICKS.length);
+        mine.forEach((_, i) => choicesFor(i).forEach(([n], col) => inside(c, swapAt(i, col)) && send({ act: 'swap', i, n })));
+        if (inside(c, MOVES_BTN)) tab = null;
+      } else if (tab === 'admin') {
         const i = ADMIN.findIndex((_, n) => { const [x, y] = adminSpot(n); return inside(c, { x, y, w: 206, h: 38 }); });
         if (i >= 0) { const [, act, more] = ADMIN[i]; send({ act: 'admin', do: act, ...more?.() }); if (['go', 'maw', 'swarm', 'spawn', 'ray', 'wildray'].includes(act)) tab = null; }
       } else if (player.hover?.on && inside(c, { x: 160, y: 112, w: 640, h: 427 })) { // admin: click the map to go there
@@ -81,6 +92,7 @@ export function inputOs3({ input, state, ws, player, commands, busy }) {
   if (R.offer(h)) { // two new moves on offer: 1 or 2 takes one, 3 keeps what you have
     for (let n = 0; n < 3; n++) if (hit(String(n + 1)) || input.clicks.some(c => inside(c, cardAt(n)))) return send({ act: 'pick', n });
   }
+  if (h.picks.length && input.clicks.some(c => inside(c, MOVES_BTN))) { tab = 'moves'; return; }
   if (input.clicks.length || hit('j')) send({ act: 'attack', k: 'click' });
   if (hit(' ')) send({ act: 'dash' });
   if (hit('h')) send({ act: 'salve' });
@@ -103,6 +115,10 @@ function moves(g, state, p, clock) {
     c.restore();
   });
   left(g, `H SALVE (${o.salve})   M MAP`, 690, H - 40, 1, '#ffe4b8');
+  if (h.picks.length) {
+    panel(g, MOVES_BTN.x, MOVES_BTN.y, MOVES_BTN.w, MOVES_BTN.h);
+    g.label('V: CHANGE MOVES', MOVES_BTN.x + MOVES_BTN.w / 2, MOVES_BTN.y + 10, 1, '#fff');
+  }
 }
 
 function choose(g, state, clock) {
@@ -140,6 +156,25 @@ function goal(state, ws, p) {
   if (!ws.bag) return null;
   const open = Q.steps(ws, roster(state)).filter(([, done, at]) => !done && at);
   return open[0]?.[2] ?? null;
+}
+
+function movesScreen(g, state) {
+  const h = R.hero(roster(state)), mine = h.picks.slice(0, R.PICKS.length);
+  panel(g, 150, 110, 660, 400);
+  g.label('YOUR MOVES', W / 2, 126, 3, '#ffe8a0');
+  g.label(mine.length ? 'CLICK ANY ONE TO SWITCH TO IT' : 'LEVEL UP TO BE OFFERED NEW MOVES', W / 2, 160, 1, '#ffe4b8');
+  mine.forEach((now, i) => {
+    const slot = R.PICKS[i][0];
+    g.label({ click: 'MAIN ATTACK', dash: 'DASH', perk: 'EXTRA' }[slot], W / 2, 180 + i * 96, 1, '#c8a878');
+    choicesFor(i).forEach(([n, name], col) => {
+      const r = swapAt(i, col), on = n === 2 ? now !== 0 && now !== 1 : now === n;
+      box(g, on ? [232, 180, 84] : [92, 66, 42], r.x, r.y, r.w, r.h);
+      box(g, on ? [104, 70, 34] : [36, 23, 14], r.x + 4, r.y + 4, r.w - 8, r.h - 8);
+      g.label(name, r.x + r.w / 2, r.y + 14, 1, '#fff');
+      g.label(on ? 'USING' : 'SWITCH', r.x + r.w / 2, r.y + 32, 1, on ? '#ffe8a0' : '#a08a74');
+    });
+  });
+  g.label('V TO CLOSE', W / 2, 488, 1, '#ffe4b8');
 }
 
 function planetMap(g, state, ws, p) {
@@ -186,6 +221,7 @@ export function hudOs3(g, ws) {
   if (os.shop) shop(g, state);
   if (p.hover?.on) { panel(g, 8, 76, 128, 26); g.label('ADMIN (Z)', 72, 82, 2, '#ffe8a0'); }
   if (tab === 'map') planetMap(g, state, ws, p);
+  if (tab === 'moves') movesScreen(g, state);
   if (tab === 'admin') {
     panel(g, 150, 66, 660, 520);
     g.label('ADMIN', W / 2, 82, 3, '#ffe8a0');

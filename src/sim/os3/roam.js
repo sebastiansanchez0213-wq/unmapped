@@ -176,12 +176,12 @@ function spawn(state, ws, p) {
 
 // Where they live. The same patch of ground always has the same thing in it, put there while it is still far off
 // screen, so you come upon it already going about its business.
-const CW = 480, CH = 420, BACK = 3000; // one you kill is replaced after a minute
+const CW = 480, CH = 420, BACK = 12000; // one you kill stays dead four minutes
 const lot = (x, y, n) => { const v = Math.sin(x * 127.1 + y * 311.7 + n * 74.7) * 43758.5453; return v - Math.floor(v); };
 const GW = 1500, GH = 1300; // the giants have big patches of their own
 function giants(ws, p, jumped) {
   for (let gy = Math.floor((p.y - 1200) / GH); gy <= (p.y + 1200) / GH; gy++) for (let gx = Math.floor((p.x - 1200) / GW); gx <= (p.x + 1200) / GW; gx++) {
-    if (lot(gx, gy, 11) > 0.6) continue;
+    if (lot(gx, gy, 11) > 0.25) continue;
     const x = Math.round((gx + 0.2 + lot(gx, gy, 12) * 0.6) * GW), y = Math.round((gy + 0.2 + lot(gx, gy, 13) * 0.6) * GH), d = Math.hypot(x - p.x, y - p.y);
     if (d > 1200 || d < (jumped ? 500 : 700)) continue;
     const spot = `G${gx},${gy}`;
@@ -217,7 +217,7 @@ function populate(ws, p, f) {
   const kinds = ['heap'];
   giants(ws, p, jumped);
   for (let gy = Math.floor((p.y - 1200) / CH); gy <= (p.y + 1200) / CH; gy++) for (let gx = Math.floor((p.x - 1200) / CW); gx <= (p.x + 1200) / CW; gx++) {
-    if (lot(gx, gy, 1) > 0.55) continue; // more patches than not have something in them
+    if (lot(gx, gy, 1) > 0.22) continue; // most patches are empty
     const x = Math.round((gx + 0.15 + lot(gx, gy, 2) * 0.7) * CW), y = Math.round((gy + 0.15 + lot(gx, gy, 3) * 0.7) * CH), d = Math.hypot(x - p.x, y - p.y);
     if (d > 1200 || d < (jumped ? 330 : 640)) continue;
     const spot = `${gx},${gy}`;
@@ -226,7 +226,7 @@ function populate(ws, p, f) {
     const k = kinds[Math.floor(lot(gx, gy, 4) * kinds.length)];
     const away = Math.hypot(x - M.PAD.x, y - M.PAD.y), tier = away < 5000 ? 0 : away < 13000 ? 1 : away < 22000 ? 2 : 3;
     const hp = Math.round((34 + tier * 26) * CREEPY[k].hp);
-    const pack = lot(gx, gy, 6) < 0.2 ? 3 : lot(gx, gy, 6) < 0.5 ? 2 : 1; // they often hunt together
+    const pack = lot(gx, gy, 6) < 0.2 ? 2 : 1; // now and then two together
     for (let i = 0; i < pack; i++) {
       const ax = x + [0, 90, -80][i], ay = y + [0, 50, 70][i];
       if (i && (solid(ax, ay) || M.terrain(ax, ay) === M.ACID)) continue;
@@ -281,7 +281,7 @@ export function tick(state, ws, o, out) {
     if (m.how === 'gullet') { gullet(ws, o, p, m, d, ux, uy); return true; }
     const hurt = 6 + m.tier * 4;
     if (m.s === 'idle') { // minding its own business until you come close
-      if (d < 460 && !p.hover?.on) m.s = 'stalk'; // they smell you from a long way off
+      if (d < 320 && !p.hover?.on) m.s = 'stalk';
       else if (m.how === 'heap') { const a = (state.tick + m.id * 61) / 130; step(m, Math.cos(a) * 0.9, Math.sin(a * 1.3) * 0.7); } // always burrowing about
       else if (m.how !== 'pit' && m.how !== 'neck') { const a = (state.tick + m.id * 61) / 90; if (Math.sin(a * 0.7) > 0.2) step(m, Math.cos(a) * 0.5, Math.sin(a * 1.3) * 0.4); }
     } else if (m.s === 'stalk' && d > 850) m.s = 'idle'; // you got away
