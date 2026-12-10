@@ -139,3 +139,12 @@ const spread = (x, y) => [Math.round(33500 + (x - 33500) * 1.7), Math.round(3500
 for (const c of CITIES) { [c.x, c.y] = spread(c.x, c.y); c.r = 4200; }
 Object.assign(CITIES[1], { x: 35700, y: 50200, r: 900 }); // Saltmere: out on the water, south of the building site
 Object.assign(CITIES[0], { x: 36220, y: 24810, r: 2300 }); // Gloamhold: a middle-sized town, its south end on the road
+// three more, laid out like the first two: a second town on the acid sea, a second in the soul sand, and one of bone
+CITIES.push(
+  { ...CITIES[1], id: 'brinehollow', plan: 'saltmere', name: 'BRINEHOLLOW', x: 45000, y: 50200, tint: [70, 150, 120], seed: 23,
+    folk: ['Dark out on the piers lately. Dark and splashy.', 'We came over from Saltmere. Too quiet there.', 'My grandmother rang that bell every morning for ninety years.'] },
+  { ...CITIES[0], id: 'cinderwell', plan: 'gloamhold', name: 'CINDERWELL', x: 22500, y: 33500, tint: [140, 80, 60], seed: 31,
+    folk: ['The ground ate our bell. The GROUND.', 'Watch east of town. The sand there breathes.', 'We keep the fires low so nothing notices.'] },
+  { ...CITIES[0], id: 'marrowgate', plan: 'gloamhold', bone: true, name: 'MARROWGATE', x: 49000, y: 31500, tint: [170, 160, 130], seed: 47,
+    folk: ['These walls were somebody. We say good morning to them.', 'Three keys, three graves. Nobody has dared.', 'You can hear the giant breathing, if you lie down.'] },
+);

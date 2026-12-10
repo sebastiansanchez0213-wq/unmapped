@@ -17,7 +17,7 @@ function globe() {
   const c = land.getContext('2d');
   for (let j = 0; j < 107; j++) for (let i = 0; i < 160; i++) {
     const x = (i + 0.5) / 160 * MW, y = (j + 0.5) / 107 * MH, n = (i * 7 + j * 13) % 11 === 0;
-    c.fillStyle = amount(SEA, x, y) >= 0.5 ? (n ? '#1b7a84' : '#156a76') : amount(BLUE, x, y) > 0.5 ? (n ? '#8a6c52' : '#7c604a') : n ? '#654636' : '#573c30';
+    c.fillStyle = amount(SEA, x, y) >= 0.5 || M.coast(x, y) < 0 ? (n ? '#1b7a84' : '#156a76') : amount(BLUE, x, y) > 0.5 ? (n ? '#8a6c52' : '#7c604a') : n ? '#654636' : '#573c30';
     c.fillRect(i, j, 1, 1);
   }
   return land;
@@ -42,9 +42,10 @@ const ADMIN = [
   ['FIGHT THE SOULMAW', 'maw'], ['KILL THE SOULMAW', 'killmaw'], ['GIVE ALL FINDS', 'finds'],
   ['GO: MY ROCKET', 'go', goTo(M.PAD.x, M.PAD.y + 90)], ['GO: GLOAMHOLD', 'go', () => there(M.TOWNS[0].x, M.TOWNS[0].y + 60)()], ['GO: SALTMERE', 'go', () => there(M.TOWNS[1].x, M.TOWNS[1].y + 60)()],
   ['GO: THE BEACH', 'go', person('ferry')], ['GO: A SIFT MOUND', 'go', () => { const c = Q.places().nodes[0]; return { x: c.x, y: c.y + 50 }; }], ['GO: BONE RING', 'go', goTo(M.ARENA_AT[0], M.ARENA_AT[1] + 200)],
-  ['GO: ASHWRIGHT', 'go', person('ashwright')],
+  ['GO: ASHWRIGHT', 'go', person('ashwright')], ['GO: BRINEHOLLOW', 'go', () => there(M.TOWNS[2].x, M.TOWNS[2].y + 60)()], ['GO: CINDERWELL', 'go', () => there(M.TOWNS[3].x, M.TOWNS[3].y + 60)()],
+  ['GO: MARROWGATE', 'go', () => there(M.TOWNS[4].x, M.TOWNS[4].y + 60)()],
 ];
-const adminSpot = n => [163 + (n % 3) * 214, 122 + Math.floor(n / 3) * 44];
+const adminSpot = n => [163 + (n % 3) * 214, 118 + Math.floor(n / 3) * 38];
 const cardAt = i => (i < 2 ? { x: 190 + i * 300, y: 92, w: 280, h: 118 } : { x: 330, y: 220, w: 300, h: 34 });
 const inside = (c, r) => c.x >= r.x && c.x <= r.x + r.w && c.y >= r.y && c.y <= r.y + r.h;
 
@@ -79,7 +80,7 @@ export function inputOs3({ input, state, ws, player, commands, busy }) {
         mine.forEach((_, i) => choicesFor(i).forEach(([n], col) => inside(c, swapAt(i, col)) && send({ act: 'swap', i, n })));
         if (inside(c, MOVES_BTN)) tab = null;
       } else if (tab === 'admin') {
-        const i = ADMIN.findIndex((_, n) => { const [x, y] = adminSpot(n); return inside(c, { x, y, w: 206, h: 38 }); });
+        const i = ADMIN.findIndex((_, n) => { const [x, y] = adminSpot(n); return inside(c, { x, y, w: 206, h: 34 }); });
         if (i >= 0) { const [, act, more] = ADMIN[i]; send({ act: 'admin', do: act, ...more?.() }); if (['go', 'maw', 'swarm', 'spawn', 'ray', 'wildray'].includes(act)) tab = null; }
       } else if (player.hover?.on && inside(c, { x: 160, y: 112, w: 640, h: 427 })) { // admin: click the map to go there
         send({ act: 'admin', do: 'go', x: (c.x - 160) * MW / 640, y: (c.y - 112) * MW / 640 });
@@ -154,7 +155,7 @@ function shop(g, state) {
 /** Where the next thing to do is. */
 function goal(state, ws, p) {
   if (!ws.bag) return null;
-  const open = Q.steps(ws, roster(state)).filter(([, done, at]) => !done && at);
+  const open = Q.steps(ws, roster(state), p).filter(([, done, at]) => !done && at);
   return open[0]?.[2] ?? null;
 }
 
@@ -162,7 +163,7 @@ function movesScreen(g, state) {
   const h = R.hero(roster(state)), mine = h.picks.slice(0, R.PICKS.length);
   panel(g, 150, 110, 660, 400);
   g.label('YOUR MOVES', W / 2, 126, 3, '#ffe8a0');
-  g.label(mine.length ? 'CLICK ANY ONE TO SWITCH TO IT' : 'LEVEL UP TO BE OFFERED NEW MOVES', W / 2, 160, 1, '#ffe4b8');
+  g.label(h.swapped ? 'YOU HAVE USED YOUR ONE SWITCH' : mine.length ? 'YOU CAN SWITCH ONE MOVE, ONCE. CHOOSE CAREFULLY' : 'LEVEL UP TO BE OFFERED NEW MOVES', W / 2, 160, 1, '#ffe4b8');
   mine.forEach((now, i) => {
     const slot = R.PICKS[i][0];
     g.label({ click: 'MAIN ATTACK', dash: 'DASH', perk: 'EXTRA' }[slot], W / 2, 180 + i * 96, 1, '#c8a878');
@@ -171,10 +172,24 @@ function movesScreen(g, state) {
       box(g, on ? [232, 180, 84] : [92, 66, 42], r.x, r.y, r.w, r.h);
       box(g, on ? [104, 70, 34] : [36, 23, 14], r.x + 4, r.y + 4, r.w - 8, r.h - 8);
       g.label(name, r.x + r.w / 2, r.y + 14, 1, '#fff');
-      g.label(on ? 'USING' : 'SWITCH', r.x + r.w / 2, r.y + 32, 1, on ? '#ffe8a0' : '#a08a74');
+      g.label(on ? 'USING' : h.swapped ? '-' : 'SWITCH', r.x + r.w / 2, r.y + 32, 1, on ? '#ffe8a0' : '#a08a74');
     });
   });
   g.label('V TO CLOSE', W / 2, 488, 1, '#ffe4b8');
+}
+
+/** Watching the bot: which act it is on, what it is doing, and what is being said. */
+function subtitles(g, ws) {
+  const b = ws.bot, wrap = text => { const out = ['']; for (const w of text.split(' ')) if ((out.at(-1) + w).length > 84) out.push(`${w} `); else out[out.length - 1] += `${w} `; return out; };
+  const top = ws.fight ? 62 : 52;
+  panel(g, 190, top, 580, 40);
+  g.label(`BOT PLAYING  -  ${b.act ?? Q.ACTS[0]}`, W / 2, top + 6, 2, '#ffe8a0');
+  g.label(b.goal ?? '', W / 2, top + 27, 1, '#ffe4b8');
+  if (b.lines !== b.shown) { b.shown = b.lines; b.since = ws.clock; }
+  if (!b.lines || ws.clock - b.since > 420) return;
+  const lines = b.lines.flatMap(wrap);
+  panel(g, 150, 420, 660, 16 + lines.length * 15);
+  lines.forEach((t, i) => g.label(t.trim(), W / 2, 429 + i * 15, 1, '#fff'));
 }
 
 function planetMap(g, state, ws, p) {
@@ -199,7 +214,7 @@ export function hudOs3(g, ws) {
     const boss = ws.mobs?.find(m => m.boss);
     if (boss) {
       panel(g, W / 2 - 222, 14, 444, 40);
-      g.label('THE SOULMAW', W / 2, 20, 2, '#ffb0a0');
+      g.label(ws.final ? 'THE WAKING ONE' : 'THE SOULMAW', W / 2, 20, 2, '#ffb0a0');
       bar(g, W / 2 - 210, 40, 420, boss.hp / boss.max, ws.fight.state === 'stuck' ? [255, 214, 80] : [220, 60, 50]);
     }
     moves(g, state, p, clock);
@@ -216,7 +231,7 @@ export function hudOs3(g, ws) {
     const f = os.f;
     if (f?.hurt > 130) { const a = (f.hurt - 130) * 6; for (const [x, y, w, h] of [[0, 0, W, 16], [0, H - 16, W, 16], [0, 16, 16, H - 32], [W - 16, 16, 16, H - 32]]) box(g, [220, 40, 30, a], x, y, w, h); }
     moves(g, state, p, clock);
-    if (!tab && !os.shop) choose(g, state, clock);
+    if (!tab && !os.shop && !ws.bot) choose(g, state, clock);
   }
   if (os.shop) shop(g, state);
   if (p.hover?.on) { panel(g, 8, 76, 128, 26); g.label('ADMIN (Z)', 72, 82, 2, '#ffe8a0'); }
@@ -225,9 +240,16 @@ export function hudOs3(g, ws) {
   if (tab === 'admin') {
     panel(g, 150, 66, 660, 520);
     g.label('ADMIN', W / 2, 82, 3, '#ffe8a0');
-    ADMIN.forEach(([name], n) => { const [x, y] = adminSpot(n); box(g, [96, 64, 40], x, y, 206, 38); g.label(name, x + 103, y + 14, 1, '#fff'); });
+    ADMIN.forEach(([name], n) => { const [x, y] = adminSpot(n); box(g, [96, 64, 40], x, y, 206, 34); g.label(name, x + 103, y + 12, 1, '#fff'); });
   }
-  if (ended !== null && ended >= 0) {
+  if (ws.bot) subtitles(g, ws);
+  if (ws.finale && ws.clock - ws.finale < 900) {
+    box(g, [6, 5, 14, 200], 0, 190, W, 190);
+    g.label('THE GIANT SLEEPS', W / 2, 220, 5, '#ffe4b8');
+    g.label('ALL FIVE BELLS ARE RINGING', W / 2, 290, 3, '#ffe8a0');
+    g.label('THE END OF OSSEON', W / 2, 340, 2, '#fff');
+  }
+  if (ended !== null && ended >= 0 && !ws.bot && !ws.final) {
     ended++;
     if (ended > 150) {
       box(g, [6, 5, 14, Math.min(235, (ended - 150) * 4)], 0, 0, W, H);

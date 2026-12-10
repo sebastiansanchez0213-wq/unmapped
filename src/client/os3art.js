@@ -42,9 +42,9 @@ const BROWN = { ground: [52, 36, 30], road: [104, 78, 58], walls: [[86, 60, 48],
 const TEAL = { ground: [8, 44, 56], road: [48, 98, 100], walls: [[30, 72, 80], [24, 62, 74], [36, 82, 84]], roofs: [[12, 44, 56], [10, 52, 60], [18, 38, 52]], special: { trial: [18, 96, 92], shop: [14, 72, 86], rest: [24, 58, 88] }, trim: [8, 30, 40], rim: [92, 184, 170], glow: [130, 255, 224] };
 const LOOK = [BROWN, TEAL, BROWN, TEAL, BROWN];
 /** Saltmere's houses are the same shapes, weathered the colour of the sea. */
-function seaworn(image) {
+function seaworn(image, look = 'hue-rotate(178deg) saturate(1.05) brightness(1.55)') {
   const out = Object.assign(document.createElement('canvas'), { width: image.width, height: image.height }), c = out.getContext('2d');
-  c.filter = 'hue-rotate(178deg) saturate(1.05) brightness(1.55)';
+  c.filter = look;
   c.drawImage(image, 0, 0);
   return out;
 }
@@ -171,6 +171,7 @@ function tile(tx, ty) {
       else if (!town && k === M.SHORE) c = shoreline(wx, wy, k, r);
       if (town?.water && k === M.ACID && above === M.WALK) c = c.map(v => v * 0.62); // the shadow under the planks
       if (k === M.WALK && (!town || town.water)) { const at = (j + 1) * N + i; c = planks(wx, wy, r, kinds[at - N] === M.ACID || kinds[at + N] === M.ACID || (i > 0 && kinds[at - 1] === M.ACID) || (i < N - 1 && kinds[at + 1] === M.ACID)); }
+      if (town?.bone) c = [c[0] * 0.6 + 112, c[1] * 0.6 + 104, c[2] * 0.6 + 84]; // the streets of Marrowgate are bleached
       const p = (j * N + i) * 4;
       out.data[p] = c[0]; out.data[p + 1] = c[1]; out.data[p + 2] = c[2]; out.data[p + 3] = 255;
     }
@@ -491,11 +492,11 @@ function paintHouse(h, lit) {
 
 export function house(g, h, x, y, clock) {
   const lit = h.kind !== 'deco' || hsh(Math.round(h.x), Math.round(h.y) + 5) < 1 / 15;
-  const L = LOOK[h.city], face = facing(h), key = `${h.city} ${h.kind} ${h.w} ${h.h} ${h.art} ${face} ${h.look} ${h.hood} ${lit}`;
+  const L = LOOK[h.city % 2], face = facing(h), key = `${h.city} ${h.kind} ${h.w} ${h.h} ${h.art} ${face} ${h.look} ${h.hood} ${lit}`;
   let b = built.get(key);
-  if (!b) { built.set(key, b = paintHouse(h, lit)); if (h.city === 1) b.image = seaworn(b.image); }
+  if (!b) { built.set(key, b = paintHouse(h, lit)); const c = CITIES[h.city]; if (c?.water) b.image = seaworn(b.image, h.city === 1 ? undefined : 'hue-rotate(130deg) saturate(1) brightness(1.45)'); else if (c?.bone) b.image = seaworn(b.image, 'saturate(0.25) brightness(1.9)'); else if (h.city === 3) b.image = seaworn(b.image, 'hue-rotate(-18deg) saturate(1.5) brightness(0.9)'); }
   const left = Math.round(x - h.w / 2) - b.pad * D, top = Math.round(y - h.h / 2) - b.up * D, base = top + b.base * D;
-  if (h.city === 1) for (let k = 0; k <= 3; k++) { // stilts down into the water, and the ring each makes
+  if (CITIES[h.city]?.water) for (let k = 0; k <= 3; k++) { // stilts down into the water, and the ring each makes
     const sx = Math.round(x - h.w / 2 + 14 + (h.w - 40) * k / 3);
     box(g, [24, 44, 48], sx, base - 8, 12, 40); box(g, [74, 96, 90], sx + 3, base - 8, 5, 40); box(g, [150, 220, 215, 110], sx - 6, base + 30 + Math.round(Math.sin(clock / 18 + k) * 2), 24, 4);
   }

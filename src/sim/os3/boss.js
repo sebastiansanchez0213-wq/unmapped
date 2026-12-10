@@ -18,12 +18,13 @@ export function start(state, ws, p) {
   p.os.mode = 'BOSS';
   Object.assign(p, { x: CX, y: CY + 300 });
   R.healFull(o, p);
-  ws.mobs = [{ id: 'boss', boss: true, k: 'boss', r: 60, x: CX, y: CY, hp: BOSS_HP, max: BOSS_HP, tier: 0, s: 'rise', t: 0, hit: 0, how: 'boss' }];
+  const hp = ws.final ? 1800 : BOSS_HP; // the last one is a good deal tougher
+  ws.mobs = [{ id: 'boss', boss: true, k: 'boss', r: 60, x: CX, y: CY, hp, max: hp, tier: 0, s: 'rise', t: 0, hit: 0, how: 'boss' }];
   ws.shots = [];
   ws.traps = [];
   ws.falls = [];
   ws.maw = { was: 'intro' };
-  say(p, 'THE SOULMAW WAKES. HIT IT WITH EVERYTHING YOU HAVE, AND KEEP MOVING');
+  say(p, `. HIT IT WITH EVERYTHING YOU HAVE, AND KEEP MOVING`);
 }
 
 const over = (ws, out) => {
@@ -39,6 +40,7 @@ export function tick(state, ws, out) {
   mawFight(state, ws, out, p => R.wound(ws, o, p, f.state === 'attack' ? HURT[f.attack] ?? 20 : 20));
   if (!ws.fight) { // it died, or there is nobody left in the ring
     if (ws.slain) {
+      ws.sea = true;
       ws.ended = (ws.ended ?? 0) + 1;
       o.glint += 100;
     }

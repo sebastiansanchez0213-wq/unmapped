@@ -64,7 +64,7 @@ const SIZES = { trial: [480, 360], shop: [390, 300], rest: [390, 300], civic: [5
 const CELLS = 400, cell = (i, j) => i * 100000 + j;
 const corner = c => [c.x - ACROSS * SQUARE / 2, c.y - DOWN * SQUARE / 2];
 const PLANS = { gloamhold: { STREETS, LANES, SQUARES, DOORS, HOODS }, saltmere: SALT };
-const planOf = c => PLANS[c.id];
+const planOf = c => PLANS[c.plan ?? c.id];
 const lines = new Map(); // every straight piece of street, in paces
 function streetsOf(c) {
   if (lines.has(c.id)) return lines.get(c.id);
@@ -114,15 +114,15 @@ export function hoodAt(x, y) {
 }
 /** Saltmere's piers: long walks out from its sides over open water, each ending in a platform. */
 export const PIERS = (() => {
-  const c = CITIES.find(c => c.water), HX = ACROSS * SQUARE / 2, HY = DOWN * SQUARE / 2;
-  return [[0, -1, -1500], [0, -1, 1100], [0, 1, -1000], [0, 1, 1400], [-1, 0, -700], [-1, 0, 900], [1, 0, -900], [1, 0, 500]].flatMap(([dx, dy, off]) => {
+  const HX = ACROSS * SQUARE / 2, HY = DOWN * SQUARE / 2;
+  return CITIES.filter(c => c.water).flatMap(c => [[0, -1, -1500], [0, -1, 1100], [0, 1, -1000], [0, 1, 1400], [-1, 0, -700], [-1, 0, 900], [1, 0, -900], [1, 0, 500]].flatMap(([dx, dy, off]) => {
     const from = (dx ? HX : HY) - 1100, to = (dx ? HX : HY) + 750, d = dx || dy;
     const rect = (a, b, half) => {
       const lo = (dx ? c.x : c.y) + Math.min(d * a, d * b), hi = (dx ? c.x : c.y) + Math.max(d * a, d * b), mid = (dx ? c.y : c.x) + off;
       return dx ? { x0: lo, x1: hi, y0: mid - half, y1: mid + half, flat: true } : { x0: mid - half, x1: mid + half, y0: lo, y1: hi, flat: false };
     };
     return [rect(from, to, 56), rect(to - 190, to, 150)];
-  });
+  }));
 })();
 export const onPier = (x, y) => PIERS.some(r => x > r.x0 && x < r.x1 && y > r.y0 && y < r.y1);
 
@@ -135,7 +135,7 @@ export const TOWNS = CITIES.map((c, ci) => {
       for (let j = Math.floor((b.y - b.h / 2 - 40) / CELLS); j <= Math.floor((b.y + b.h / 2 + 40) / CELLS); j++) (t.grid.get(cell(i, j)) ?? t.grid.set(cell(i, j), []).get(cell(i, j))).push(b);
   };
   DOORS.forEach(([kind, i, j, name, look], n) => {
-    const [w, h] = SIZES[kind], b = { x: Math.round(ox + i * SQUARE), y: Math.round(oy + j * SQUARE), w, h, kind, name, look, city: ci, art: n * 3, face: 0 };
+    const [w, h] = SIZES[kind], b = { x: Math.round(ox + i * SQUARE), y: Math.round(oy + j * SQUARE), w, h, kind, name: ci > 1 ? name?.replace(/GLOAMHOLD|SALTMERE/, c.name) : name, look, city: ci, art: n * 3, face: 0 };
     put(b); t.doors.push(b);
   });
   const free = (x, y, w, h) => {
@@ -220,7 +220,12 @@ export const OCEAN = { x: 35700, y: 50200, rx: 5300, ry: 4200 };
 export const BEACH = 460;
 /** How far (x, y) is from the waterline: below nothing is out at sea. */
 export function coast(x, y) {
-  const dx = (x - OCEAN.x) / OCEAN.rx, dy = (y - OCEAN.y) / OCEAN.ry, a = Math.atan2(dy, dx);
+  return Math.min(shoreOf(OCEAN, x, y), shoreOf(OCEAN2, x, y));
+}
+/** The water round Brinehollow, joined to the first. */
+export const OCEAN2 = { x: 45000, y: 50200, rx: 5300, ry: 4200 };
+function shoreOf(sea, x, y) {
+  const dx = (x - sea.x) / sea.rx, dy = (y - sea.y) / sea.ry, a = Math.atan2(dy, dx);
   return (Math.hypot(dx, dy) - 1 - 0.05 * Math.sin(a * 7) - 0.035 * Math.sin(a * 13 + 2) - 0.012 * Math.sin(a * 31)) * 4400;
 }
 export function terrain(x, y) {
@@ -241,7 +246,7 @@ export function terrain(x, y) {
 export const ROOM_W = 620, ROOM_H = 400;
 /** The six rooms the ordinary houses open into. */
 const HOUSE_ROOMS = HOMES.map((_, variant) => ({ kind: 'home', variant, city: 0, x: -9999, y: -9999, w: 0, h: 0, shared: true }));
-export const ROOMS = [...TOWNS.flatMap(t => t.doors), ...OUTPOSTS, ...HOUSE_ROOMS].map((b, i) => ({ ...b, id: i, rx: 3000 + (i % 8) * 1400, ry: 58000 + Math.floor(i / 8) * 1100, at: b }));
+export const ROOMS = [...TOWNS.flatMap(t => t.doors), ...OUTPOSTS, ...HOUSE_ROOMS].map((b, i) => ({ ...b, id: i, rx: 3000 + (i % 24) * 1400, ry: 58000 + Math.floor(i / 24) * 1100, at: b }));
 export const inRooms = y => y > 57000;
 export const roomOf = (x, y) => ROOMS.find(r => x >= r.rx - 40 && x <= r.rx + ROOM_W + 40 && y >= r.ry - 40 && y <= r.ry + ROOM_H + 40) ?? null;
 

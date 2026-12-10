@@ -92,6 +92,7 @@ function hit(state, ws, o, p, m, dmg, stun, push) {
   if (m.hp > 0) return;
   m.s = 'die'; m.t = 24;
   if (m.spot) (ws.gone ??= {})[m.spot] = ws.clock;
+  if (m.quest) (ws.flags ??= {}).gullet = true; // the one that swallowed the bell
   const h = hero(o), coins = (3 + m.tier * 2) * (big ? 10 : 1), xp = (14 + m.tier * 8) * (big ? 6 : 1);
   o.glint += coins;
   h.xp += xp;

@@ -201,6 +201,13 @@ async function start() {
     chosen: () => true, // straight into the game; AVATAR on the menu still changes your name and outfit
   });
   const toTitle = () => { atTitle = true; title.reset(); };
+  const watching = params.has('bot'); // ?bot: sit back and watch it play Osseon's whole story. Nothing of it is saved.
+  if (watching) {
+    atTitle = false;
+    showing = '';
+    skipTutorial(solo.state);
+    solo.state.botWatch = true;
+  }
 
   const panel = new LobbyPanel({
     async create(fresh) {
@@ -405,7 +412,7 @@ async function start() {
         for (const event of session.tick([])) messages.notify(event);
       }
       if (session.state) noises.tick(session.state, session.me);
-      if (session === solo && autosave.tick(solo.state, prefs.autosave)) saved = 150;
+      if (session === solo && !watching && autosave.tick(solo.state, prefs.autosave)) saved = 150;
       if (saved > 0) saved--;
       input.endTick();
       owed -= TICK_MS;

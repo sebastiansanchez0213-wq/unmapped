@@ -200,9 +200,35 @@ function over(g, ws, cx, cy, clock) {
 const label = (g, text, x, y) => { const w = text.length * 6 + 12; box(g, [24, 13, 9, 215], x - w / 2, y - 3, w, 14); g.label(text, x, y, 1, '#ffe8a0'); };
 const person = (g, q, x, y, clock) => {
   shadow(g, x, y + 14, 34);
-  blue(g.ctx, q.id === 'ferry', () => lacunari(g.ctx, x, y + 16 + Math.round(Math.sin(clock / 18 + q.tone) * 2), { tone: q.tone * 3 + 1, px: 4 }));
+  blue(g.ctx, ['ferry', 'sula', 'murk'].includes(q.id), () => lacunari(g.ctx, x, y + 16 + Math.round(Math.sin(clock / 18 + q.tone) * 2), { tone: q.tone * 3 + 1, px: 4 }));
   label(g, q.name, x, y - 70);
 };
+
+/** A city's bell in its frame: dull while it is silent, bright and swinging once rung. */
+function belfry(g, x, y, clock, rung, wanted) {
+  shadow(g, x, y + 8, 90);
+  for (const s of [-40, 32]) { box(g, [58, 40, 26], x + s, y - 92, 8, 100); box(g, [96, 68, 44], x + s, y - 92, 4, 100); }
+  box(g, [58, 40, 26], x - 48, y - 100, 96, 12); box(g, [96, 68, 44], x - 48, y - 100, 96, 4);
+  const sway = rung ? Math.round(Math.sin(clock / 9) * 3) * 4 : 0, gold = rung ? [[244, 196, 84], [255, 232, 150], [176, 128, 48]] : [[110, 92, 66], [138, 118, 86], [72, 60, 42]];
+  [[16, -84], [28, -76], [32, -68], [32, -60], [32, -52], [40, -44], [52, -36]].forEach(([w, dy]) => { box(g, gold[0], x + sway - w / 2, y + dy, w, 8); box(g, gold[1], x + sway - w / 2 + 4, y + dy, 4, 8); box(g, gold[2], x + sway + w / 2 - 8, y + dy, 8, 8); });
+  box(g, gold[2], x + sway * 2 - 4, y - 28, 8, 12);
+  if (rung) for (let i = 0; i < 3; i++) { const k = ((clock / 50 + i / 3) % 1) * 50; for (const s of [-1, 1]) box(g, [255, 232, 150, 220 - k * 4], x + s * (48 + k), y - 64 - k / 3, 4, 20); }
+  if (wanted) label(g, 'RING THE BELL (E)', x, y - 126);
+}
+
+/** The thing the story wants picked up: a piece of bell, a dead lamp to light, or a grave with a key in it. */
+function prize(g, kind, x, y, clock) {
+  const bob = Math.round(Math.sin(clock / 12 + x) * 2) * 4;
+  if (kind === 'shard') {
+    box(g, [210, 250, 240, 90], x - 32, y + 8, 64, 8);
+    [[8, -28], [20, -20], [32, -12], [36, -4], [24, 4]].forEach(([w, dy]) => { box(g, [244, 196, 84], x - w / 2, y + dy + bob, w, 8); box(g, [255, 232, 150], x - w / 2, y + dy + bob, 4, 8); });
+  } else if (kind === 'lamp') {
+    box(g, [48, 34, 22], x - 4, y - 44, 8, 52); box(g, [48, 34, 22], x - 16, y - 68, 32, 28); box(g, [70, 76, 80], x - 10, y - 62, 20, 18);
+  } else {
+    box(g, [30, 20, 12], x - 28, y + 4, 56, 12); box(g, [190, 176, 144], x - 16, y - 36, 32, 44); box(g, [216, 204, 174], x - 12, y - 40, 24, 8); box(g, [92, 80, 60], x - 4, y - 28, 8, 24); box(g, [92, 80, 60], x - 12, y - 20, 24, 8);
+  }
+  label(g, { shard: 'BELL PIECE (E)', lamp: 'LIGHT IT (E)', key: 'DIG (E)' }[kind], x, y - 90);
+}
 
 /** A mound of sand with something glinting in it. */
 function thing(g, n, x, y, clock) {
@@ -217,7 +243,9 @@ function thing(g, n, x, y, clock) {
 export function roamArt(g, ws, cx, cy, clock, add, viewer) {
   for (const m of ws.mobs ?? []) if (m.k === 'heap') add(`m${m.id}`, m.x, m.y - 8, () => heapBody(g, m, m.x - cx, m.y - cy, clock));
   for (const m of ws.mobs ?? []) if (m.k === 'gullet') add(`m${m.id}`, m.x, m.y, () => gulletArt(g, m, m.x - cx, m.y - cy, clock)); // it stands among things, so you can walk in front of it
-  const { people, nodes } = Q.places();
+  const { people, nodes, bells, parts } = Q.places(), now = ws.flags ? Q.current(ws) : null;
+  for (const t of M.TOWNS) { const b = bells[t.id], quest = Q.STORY.find(s => s.town === t.id); add(`b${t.id}`, b.x, b.y, () => belfry(g, b.x - cx, b.y - cy, clock, !!ws.flags?.[quest?.id], now === quest)); }
+  if (now?.kind === 'gather') for (const q of parts[now.part]) if (!ws.flags[q.id]) add(`p${q.id}`, q.x, q.y, () => prize(g, now.part, q.x - cx, q.y - cy, clock));
   for (const q of people) add(`q${q.id}`, q.x, q.y + 16, () => person(g, q, q.x - cx, q.y - cy, clock));
   for (const n of nodes) if (Q.grown(ws, n)) add(`n${n.id}`, n.x, n.y, () => thing(g, n, n.x - cx, n.y - cy, clock));
   // scattered bones and stones, so open country has something to walk past
