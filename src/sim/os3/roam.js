@@ -40,6 +40,14 @@ const HOW = {
   fumaro: 'spit', hollowex: 'spit', wick: 'spit', parasol: 'spit',
   craggler: 'slam', duskhorn: 'slam', scree: 'slam',
 };
+// the creepy ones: how each fights, how much it can take, and the colour of what it throws
+const CREEPY = {
+  watchsack: { how: 'spit', hp: 1.5, col: [240, 192, 80] },
+  topsy: { how: 'neck', hp: 1.5, col: [207, 169, 120] },
+  dangler: { how: 'jerk', hp: 1.3, col: [188, 144, 94] },
+  swallow: { how: 'pit', hp: 1.9, col: [168, 104, 58] },
+  heap: { how: 'heap', hp: 2.1, col: [156, 116, 78] },
+};
 const NEAR = ['knuckleworm', 'soulmite', 'wick', 'scree'];
 const MID = ['tindrin', 'fumaro', 'scapula', 'hollowex', 'wispbone', 'parasol', 'drift'];
 const FAR = ['craggler', 'duskhorn', 'leechee', 'shellbit', 'scapula', 'tindrin'];
@@ -154,9 +162,9 @@ function spawn(state, ws, p) {
   if (solid(x, y) || M.inRooms(y) || (M.townAt(x, y) && M.terrain(x, y) !== M.TUFT)) return;
   const away = Math.hypot(p.x - M.PAD.x, p.y - M.PAD.y), tier = away < 5000 ? 0 : away < 13000 ? 1 : away < 22000 ? 2 : 3;
   const pool = tier === 0 ? NEAR : tier === 1 ? MID : FAR;
-  const k = pool[Math.floor(nextRandom(state) * pool.length)];
-  const hp = 34 + tier * 26;
-  ws.mobs.push({ id: ++ws.next, k, x, y, hp, max: hp, tier, s: 'rise', t: 45, hit: 0, how: HOW[k] ?? 'lunge', vx: 0, vy: 0, side: nextRandom(state) < 0.5 ? -1 : 1 });
+  const odd = Object.keys(CREEPY), k = nextRandom(state) < 0.65 ? odd[Math.floor(nextRandom(state) * odd.length)] : pool[Math.floor(nextRandom(state) * pool.length)];
+  const hp = Math.round((34 + tier * 26) * (CREEPY[k]?.hp ?? 1));
+  ws.mobs.push({ id: ++ws.next, k, x, y, hp, max: hp, tier, s: 'rise', t: 45, hit: 0, how: CREEPY[k]?.how ?? HOW[k] ?? 'lunge', size: 1, vx: 0, vy: 0, side: nextRandom(state) < 0.5 ? -1 : 1 });
 }
 
 function wound(ws, o, p, n) {
@@ -200,30 +208,44 @@ export function tick(state, ws, o, out) {
     const p = walking.slice().sort((a, b) => dist(a, m) - dist(b, m))[0];
     if (m.s === 'die') return --m.t > 0;
     if (!p || dist(p, m) > 1000) return false;
+    if (m.how === 'heap') { // it swells and shrinks as it pleases: huge to strike, small to scurry
+      const want = m.s === 'wind' || (m.s === 'rest' && m.t > 45) ? 1.9 : m.s === 'rest' ? 0.55 : m.s === 'stun' ? 1 : Math.sin((state.tick + m.id * 90) / 70) > 0.5 ? 1.4 : 0.6;
+      m.size += (want - m.size) * 0.07;
+    }
     const d = dist(p, m) || 1, ux = (p.x - m.x) / d, uy = (p.y - m.y) / d, speed = 2.1 + m.tier * 0.25 + (m.how === 'slam' ? -0.7 : 0);
     const hurt = 6 + m.tier * 4;
     if (m.s === 'rise') { if (--m.t <= 0) m.s = 'stalk'; }
     else if (m.s === 'stun') { if (--m.t <= 0) m.s = 'stalk'; }
-    else if (m.s === 'rest') { step(m, -uy * m.side * 1.2, ux * m.side * 1.2); if (--m.t <= 0) m.s = 'stalk'; }
+    else if (m.s === 'rest') { if (m.how !== 'pit' && m.how !== 'heap' && m.how !== 'neck') step(m, -uy * m.side * 1.2, ux * m.side * 1.2); if (--m.t <= 0) m.s = 'stalk'; }
+    else if (m.s === 'back') { // the neck winds back in to its hole
+      const bx = m.hx - m.x, by = m.hy - m.y, far = Math.hypot(bx, by);
+      if (far < 9 || --m.t <= 0) { m.x = m.hx; m.y = m.hy; m.s = 'rest'; m.t = 55; } else { m.x += bx / far * 8; m.y += by / far * 8; }
+    } else if (m.s === 'stalk' && m.how === 'pit') { // it never walks: it drags you in, or sinks and comes up closer
+      if (d > 340) { const x = p.x + (nextRandom(state) - 0.5) * 220, y = p.y + (nextRandom(state) - 0.5) * 220; if (!solid(x, y)) { m.x = Math.round(x); m.y = Math.round(y); m.s = 'rise'; m.t = 45; } }
+      else if (d < 100) { m.s = 'wind'; m.t = 36; }
+      else if (p.os.f.dash <= 0 && !p.hover?.on) { const x = p.x - ux * 0.9, y = p.y - uy * 0.9; if (!M.blocked(x, y, () => true, true)) { p.x = x; p.y = y; delete p.drift; } }
+    }
     else if (m.s === 'stalk') {
-      const reach = m.how === 'spit' ? 270 : m.how === 'slam' ? 95 : 150;
-      if (d < reach) { m.s = 'wind'; m.t = m.how === 'slam' ? 42 : 28; m.vx = ux; m.vy = uy; }
-      else { const weave = Math.sin((state.tick + m.id * 40) / 14) * 0.7; step(m, (ux - uy * weave) * speed, (uy + ux * weave) * speed); }
+      const reach = m.how === 'spit' ? 270 : m.how === 'slam' ? 95 : m.how === 'neck' ? 250 : m.how === 'heap' ? 110 : 150;
+      const pace = m.how === 'neck' ? 0.9 : m.how === 'jerk' ? ((state.tick + m.id * 7) % 34 < 11 ? 7 : 0) : m.how === 'heap' ? speed * (m.size < 1 ? 1.5 : 0.7) : speed;
+      if (d < reach) { m.s = 'wind'; m.t = m.how === 'slam' ? 42 : m.how === 'heap' ? 48 : m.how === 'jerk' ? 20 : 28; m.vx = ux; m.vy = uy; m.hx = m.x; m.hy = m.y; }
+      else { const weave = Math.sin((state.tick + m.id * 40) / 14) * 0.7; step(m, (ux - uy * weave) * pace, (uy + ux * weave) * pace); }
     } else if (m.s === 'wind') {
       if (--m.t <= 0) {
         if (m.how === 'spit') {
-          for (const turn of m.tier > 1 ? [-0.3, 0, 0.3] : [0]) { const a = Math.atan2(uy, ux) + turn; ws.shots.push({ x: m.x, y: m.y - 14, vx: Math.cos(a) * 6.5, vy: Math.sin(a) * 6.5, t: 70, dmg: hurt, col: SPECIES[m.k].col, bad: true }); }
+          for (const turn of m.tier > 1 ? [-0.3, 0, 0.3] : [0]) { const a = Math.atan2(uy, ux) + turn; ws.shots.push({ x: m.x, y: m.y - 14, vx: Math.cos(a) * 6.5, vy: Math.sin(a) * 6.5, t: 70, dmg: hurt, col: CREEPY[m.k]?.col ?? SPECIES[m.k].col, bad: true }); }
           m.s = 'rest'; m.t = 60;
-        } else if (m.how === 'slam') {
-          flash(ws, 'ring', m.x, m.y, [255, 120, 90], { r: 130 });
-          if (d < 130) wound(ws, o, p, Math.round(hurt * 1.5));
+        } else if (m.how === 'slam' || m.how === 'pit' || m.how === 'heap') {
+          const r = m.how === 'pit' ? 105 : m.how === 'heap' ? 150 : 130;
+          flash(ws, 'ring', m.x, m.y, m.how === 'slam' ? [255, 120, 90] : [200, 150, 96], { r });
+          if (d < r) wound(ws, o, p, Math.round(hurt * (m.how === 'pit' ? 1.8 : 1.5)));
           m.s = 'rest'; m.t = 70;
         } else { m.s = 'lunge'; m.t = 18; m.vx = ux; m.vy = uy; m.bit = false; }
       }
     } else if (m.s === 'lunge') {
-      step(m, m.vx * 11, m.vy * 11);
+      if (m.how === 'neck') { m.x += m.vx * 15; m.y += m.vy * 15; } else step(m, m.vx * 11, m.vy * 11);
       if (!m.bit && dist(p, m) < 42) { m.bit = true; wound(ws, o, p, hurt); }
-      if (--m.t <= 0) { m.s = 'rest'; m.t = 50; }
+      if (--m.t <= 0) { if (m.how === 'neck') { m.s = 'back'; m.t = 50; } else { m.s = 'rest'; m.t = 50; } }
     }
     return true;
   });

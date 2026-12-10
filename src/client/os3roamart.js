@@ -6,12 +6,45 @@ import { SPECIES } from '../sim/os3/data.js';
 import * as Q from '../sim/os3/quest.js';
 import { VIEW_W as W, VIEW_H as H } from '../sim/space.js';
 import { alien, lacunari } from './os3sprites.js';
+import { isCreepy, creepyImage } from './os3creepy.js';
 import { shadow } from './planetdraw.js';
 
 const box = (g, c, x, y, w, h) => { g.color(...c); g.fill(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); };
 const dot = (g, x, y, s, c, a = 255) => box(g, [c[0], c[1], c[2], a], Math.round((x - s / 2) / 4) * 4, Math.round((y - s / 2) / 4) * 4, Math.max(4, Math.round(s / 4) * 4), Math.max(4, Math.round(s / 4) * 4));
 
+function marks(g, m, x, y, top, clock) { // the warning, the stars and the health bar
+  if (m.s === 'wind') { box(g, [30, 6, 4], x - 6, y - top - 28, 12, 26); box(g, [255, 70, 50], x - 3, y - top - 25, 6, 12); box(g, [255, 70, 50], x - 3, y - top - 10, 6, 5); }
+  if (m.s === 'stun') for (let i = 0; i < 3; i++) dot(g, x + Math.cos(clock / 6 + i * 2.1) * 20, y - top + 6 + Math.sin(clock / 6 + i * 2.1) * 5, 6, [255, 230, 110]);
+  if (m.hp < m.max) { box(g, [10, 4, 3], x - 24, y - top, 48, 8); box(g, [236, 80, 60], x - 22, y - top + 2, 44 * Math.max(0, m.hp / m.max), 4); }
+}
+
+function creep(g, m, x, y, clock, viewer) {
+  const wind = m.s === 'wind', dead = m.s === 'die', c = g.ctx;
+  const rise = m.s === 'rise' ? Math.max(0.08, 1 - m.t / 45) : 1;
+  const size = m.k === 'heap' ? m.size ?? 1 : 1;
+  const w = 128 * size, tall = 128 * size * (m.k === 'swallow' && wind ? 1.15 : 1);
+  const shake = wind ? (clock % 4 < 2 ? 3 : -3) : 0;
+  const bob = m.k === 'dangler' ? Math.sin(clock / 5 + m.id) * 8 + 6 : m.k === 'watchsack' ? Math.abs(Math.sin(clock / 11 + m.id)) * 5 : m.k === 'heap' ? 0 : Math.sin(clock / 13 + m.id) * 2;
+  const foot = y + 22 + (m.k === 'swallow' ? 20 : 0); // the hole lies flat in the ground
+  if (m.k !== 'swallow') shadow(g, x, y + 20, 70 * size);
+  if (rise < 1 || m.k === 'heap') for (let i = 0; i < 14; i++) dot(g, x + Math.cos(i * 2.1 + clock / 9) * (w * 0.42), foot - 4 + Math.sin(i * 1.7 + clock / 7) * 8, 8, i % 2 ? [134, 96, 62] : [90, 62, 42]);
+  c.save();
+  c.imageSmoothingEnabled = false;
+  c.globalAlpha = dead ? m.t / 24 : 1;
+  c.translate(Math.round(x + shake), Math.round(foot - bob));
+  if (viewer.x < m.x) c.scale(-1, 1);
+  const rows = Math.max(2, Math.round(64 * rise)); // it comes up out of the ground a row at a time
+  c.drawImage(creepyImage(m.k, m.hit > 0 || (wind && clock % 8 < 3)), 0, 0, 64, rows, -w / 2, -tall * rows / 64, w, tall * rows / 64);
+  c.restore();
+  if (m.k === 'topsy' && (m.s === 'lunge' || m.s === 'back')) { // the neck stretches all the way from its hole
+    const hx = x + (m.hx - m.x), hy = y + (m.hy - m.y), n = Math.ceil(Math.hypot(hx - x, hy - y) / 10);
+    for (let i = 1; i <= n; i++) { const k = i / n; dot(g, x + (hx - x) * k + Math.sin(i * 0.8 + clock / 3) * 6, y - 20 + (hy - y + 26) * k, 16, i % 3 ? [138, 96, 60] : [196, 154, 108]); }
+  }
+  if (!dead && rise === 1) marks(g, m, x, y, (m.k === 'swallow' ? 96 : 116) * size, clock);
+}
+
 function mob(g, m, x, y, clock, viewer) {
+  if (isCreepy(m.k)) return creep(g, m, x, y, clock, viewer);
   const s = SPECIES[m.k], flip = viewer.x < m.x;
   if (m.s === 'rise') { // the sand heaves before anything shows
     const k = 1 - m.t / 45;
