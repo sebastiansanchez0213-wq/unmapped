@@ -164,7 +164,7 @@ export function startOnOsseon(state) {
   if (!state.progress.done.includes('Primer') || state.landed || state.worlds.Osseon) return;
   land(state, 'Osseon');
   const home = state.worlds.Osseon.home;
-  for (const p of Object.values(state.players)) Object.assign(p, { area: 'planet', x: home.x, y: home.y, keys: { x: 0, y: 0 } });
+  for (const p of Object.values(state.players)) Object.assign(p, { area: 'planet', x: home.x, y: home.y, keys: { x: 0, y: 0 }, stamina: 1, winded: false });
 }
 
 /** Is everything on this planet's notepad done? */
@@ -400,6 +400,7 @@ function walk(state, player) {
   const { x: kx, y: ky, shift } = player.keys;
   if (heldUp(state, player)) { player.moving = false; return; } // up on somebody's strings
   if (player.deep) return walkDeep(state, player);
+  if (!(player.stamina >= 0)) player.stamina = 1; // set down on a planet without any breath counted: give it a full one
   if (player.frozen > 0) player.frozen--;
   const free = !!WORLDS[state.landed]?.free?.(state.worlds[state.landed], player); // some fights, and the ray, go any of 8 ways
   const dx = (ky !== 0 && !free) || player.frozen > 0 ? 0 : kx; // else one direction at a time, as in the game

@@ -199,7 +199,15 @@ export const TRAINERS = [...DUELISTS, ...ROUTES.flatMap((r, i) => r.trainers.map
 // ---- terrain ----
 GATES.length = 0; // nothing is shut any more
 TRAINERS.length = 0; // and nobody stands in the road wanting a bout
-export const OUT = 0, SAND = 1, EDGE = 2, ACID = 3, FLOOR = 4, ROAD = 5, TUFT = 6, DARK = 7, WALK = 8, WILD = 9;
+export const OUT = 0, SAND = 1, EDGE = 2, ACID = 3, FLOOR = 4, ROAD = 5, TUFT = 6, DARK = 7, WALK = 8, WILD = 9, SHORE = 10;
+/** The ocean round Saltmere. */
+export const OCEAN = { x: 35700, y: 50200, rx: 5300, ry: 4200 };
+export const BEACH = 460;
+/** How far (x, y) is from the waterline: below nothing is out at sea. */
+export function coast(x, y) {
+  const dx = (x - OCEAN.x) / OCEAN.rx, dy = (y - OCEAN.y) / OCEAN.ry, a = Math.atan2(dy, dx);
+  return (Math.hypot(dx, dy) - 1 - 0.05 * Math.sin(a * 7) - 0.035 * Math.sin(a * 13 + 2) - 0.012 * Math.sin(a * 31)) * 4400;
+}
 export function terrain(x, y) {
   const town = townAt(x, y);
   if (town) {
@@ -207,18 +215,10 @@ export function terrain(x, y) {
     if (parkAt(x, y) && streetDist(town, x, y) > 22) return TUFT;
     return town.water ? ACID : FLOOR;
   }
-  const ring = Math.hypot(x - ARENA_AT[0], y - ARENA_AT[1]);
-  if (ring < 760) return SAND;
-  if (Math.hypot(x - SITE.x, y - SITE.y) < SITE.r) return SAND;
-  if (Math.hypot(x - PAD.x, y - PAD.y) < 360 || segDist(x, y, [PAD.x, PAD.y, TOWNS[0].x, TOWNS[0].y]) < 130) return SAND;
-  const on = onRoute(x, y);
-  const half = ROUTE_W / 2 + 22 * Math.sin(x / 190) * Math.cos(y / 160);
-  if (on.d > 40 && ZONES.some(z => Math.hypot(x - z.x, y - z.y) < z.rad * (1 + 0.12 * Math.sin(x / 130) * Math.cos(y / 110)))) return TUFT;
-  if (on.d > half) return amount(SEA, x, y) >= 0.5 ? ACID : WILD; // open country, or the sea
-  const { r, t } = on;
-  if (r.sea && t >= r.sea[0] && t <= r.sea[1]) return ACID;
-  if (r.dark && t >= r.dark[0] && t <= r.dark[1]) return DARK;
-  return on.d > half - 34 ? EDGE : SAND;
+  const shore = coast(x, y);
+  if (shore < 0) return ACID;
+  if (shore < BEACH) return SHORE;
+  return amount(SEA, x, y) >= 0.5 ? ACID : WILD; // bare open country, or a pool
 }
 
 // ---- interiors: rooms far to the south, one for every door in the world ----

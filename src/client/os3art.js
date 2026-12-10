@@ -25,6 +25,7 @@ export let seen = { ws: null, viewer: null, cx: 0, cy: 0, clock: 0 };
 const GROUND = {
   [M.OUT]: [[40, 27, 24], [52, 36, 30], [30, 20, 19]],
   [M.WILD]: [[112, 80, 58], [134, 98, 70], [92, 64, 48]],
+  [M.SHORE]: [[150, 120, 80], [172, 142, 100], [126, 98, 64]],
   [M.SAND]: [[142, 106, 76], [164, 126, 92], [122, 90, 66]],
   [M.EDGE]: [[104, 76, 58], [124, 92, 70], [86, 62, 48]],
   [M.ACID]: [[24, 140, 148], [60, 186, 186], [16, 108, 122]],
@@ -82,6 +83,24 @@ function haze(g, camX, camY, clock) {
     c.fillRect(x - rad, y - rad, rad * 2, rad * 2);
   }
 }
+/** The beach and the sea: wet sand at the water's edge drying out into dark earth; foam, shallows, then deep water. */
+function shoreline(wx, wy, k, r) {
+  const d = M.coast(wx * CELL, wy * CELL), mix = (a, b, q) => a.map((v, n) => v + (b[n] - v) * Math.max(0, Math.min(1, q)));
+  const ripple = soft(wx / 21, wy / 7), grit = r > 0.94 ? 1.14 : r < 0.06 ? 0.86 : 1;
+  if (k === M.SHORE) {
+    const dry = mix([128, 102, 68], [43, 30, 18], (d - 190) / (M.BEACH - 200) + (soft(wx / 13, wy / 13) - 0.5) * 0.5);
+    let c = mix([74, 62, 46], dry, (d - 40) / 70);
+    if (d > 60 && Math.abs(Math.sin(d / 17 + ripple * 5)) < 0.12) c = c.map(v => v * 0.84);
+    if (r > 0.9975 && d < 300) c = [206, 190, 160]; // a shell
+    return c.map(v => v * grit);
+  }
+  if (d > 6 || d < -5000) return [24 * grit, 130 * grit, 140 * grit]; // pools inland keep their colour
+  if (d > -26 + ripple * 22) return [190, 232, 220]; // foam
+  let c = mix([44, 150, 148], [18, 104, 124], -d / 340);
+  c = mix(c, [8, 48, 74], (-d - 340) / 1100);
+  if ((d > -150 && Math.abs(Math.sin(d / 21 + ripple * 4)) < 0.1) || Math.abs(soft(wx / 17, wy / 5) - 0.5) < 0.016) c = mix(c, [150, 214, 210], 0.4);
+  return c.map(v => v * grit);
+}
 const tiles = new Map();
 function tile(tx, ty) {
   const key = `${tx},${ty}`;
@@ -98,11 +117,6 @@ function tile(tx, ty) {
     for (let i = 0; i < N; i++) {
       const wx = tx * N + i, wy = ty * N + j, k = kinds[(j + 1) * N + i], above = kinds[j * N + i], r = hsh(wx, wy);
       let c = GROUND[k][r > 0.93 ? 1 : r < 0.07 ? 2 : 0];
-      if (k === M.SAND || k === M.EDGE) {
-        const off = M.onRoute(wx * CELL, wy * CELL).d, mix = Math.max(0, Math.min(1, (off - 34) / 80 + (soft(wx / 11, wy / 11) - 0.5) * 0.8));
-        c = c.map((v, n) => (v + (GROUND[M.EDGE][0][n] - GROUND[M.SAND][0][n]) * (k === M.SAND ? mix : mix - 1)) * (soft(wx / 23, wy / 23) * 0.3 + 0.85));
-        if (r > 0.9985) c = [255, 214, 150];
-      }
       if (k === M.WILD) { // open country: slow dunes, cracks, a chip of old bone here and there
         c = c.map(v => v * (soft(wx / 31, wy / 31) * 0.34 + 0.82) * (Math.abs(soft(wx / 9, wy / 9) - 0.5) < 0.012 ? 0.72 : 1));
         if (r > 0.9975) c = [214, 190, 156];
@@ -117,12 +131,12 @@ function tile(tx, ty) {
           const nail = along % 46 === 3 && (wx % 9 === 3 || wx % 9 === 6);
           c = nail ? [48, 60, 62] : [126, 138, 122].map(v => v * shade * (wx % 9 === 0 ? 0.42 : along % 46 === 0 ? 0.55 : r > 0.95 ? 0.86 : 1));
         }
-      } else if (k === M.SAND || k === M.EDGE) c = paving(wx, wy, M.onRoute(wx * CELL, wy * CELL).d - 62, c, [142, 114, 88]);
+      }
       if (above !== k) {
         if (town) { if (town.water && above === M.WALK) c = [4, 20, 28]; }
         else if (above === M.OUT) c = [22, 14, 13]; else if (k === M.ACID) c = [150, 240, 226]; else if (above === M.ACID) c = [60, 42, 34];
       }
-      if (k !== M.ACID && !(town?.water && k === M.WALK)) { // Osseon's earth: between #1a1109 and #2b1e12
+      if (k !== M.ACID && k !== M.SHORE && !(town?.water && k === M.WALK)) { // Osseon's earth: between #1a1109 and #2b1e12
         let v = (c[0] * 0.3 + c[1] * 0.6 + c[2] * 0.1 - 50) / 100;
         if (k === M.WILD) { // broad patches, ridges, cracks, clumps of pebbles
           const big = soft(wx / 67, wy / 67), mid = soft(wx / 19 + 5, wy / 19);
@@ -136,6 +150,7 @@ function tile(tx, ty) {
         v = Math.max(-0.7, Math.min(v > 2 ? v : 1.5, v));
         c = [22 + 15 * v, 14 + 12 * v, 7 + 8 * v];
       }
+      if (!town && (k === M.SHORE || k === M.ACID)) c = shoreline(wx, wy, k, r);
       const p = (j * N + i) * 4;
       out.data[p] = c[0]; out.data[p + 1] = c[1]; out.data[p + 2] = c[2]; out.data[p + 3] = 255;
     }
@@ -518,12 +533,6 @@ let waysides = null;
 function waysideList() {
   if (waysides) return waysides;
   waysides = [];
-  for (const [ri, r] of ROUTES.entries()) for (let d = 0, n = 0; d < r.len; d += 46, n++) {
-    const p = M.pointAt(r, d / r.len), side = n % 2 ? 1 : -1, off = 150 + hsh(n, ri + 3) * 230;
-    const x = Math.round(p.x - p.uy * off * side), y = Math.round(p.y + p.ux * off * side);
-    if (M.townAt(x, y) || M.onRoute(x, y).d < 146 || Math.hypot(x - M.ARENA_AT[0], y - M.ARENA_AT[1]) < 800) continue;
-    waysides.push({ x, y, kind: Math.floor(hsh(n, ri + 9) * 4), size: 0.8 + hsh(ri, n) * 0.6, n });
-  }
   return waysides;
 }
 const props = new Map();

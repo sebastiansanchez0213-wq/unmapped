@@ -162,7 +162,7 @@ export function dash(o, p) {
 
 function spawn(state, ws, p) {
   const a = nextRandom(state) * 6.283, d = 210 + nextRandom(state) * 150, x = Math.round(p.x + Math.cos(a) * d), y = Math.round(p.y + Math.sin(a) * d);
-  if (solid(x, y) || M.inRooms(y) || (M.townAt(x, y) && M.terrain(x, y) !== M.TUFT)) return;
+  if (solid(x, y) || M.inRooms(y) || M.terrain(x, y) === M.ACID || (M.townAt(x, y) && M.terrain(x, y) !== M.TUFT)) return;
   const away = Math.hypot(p.x - M.PAD.x, p.y - M.PAD.y), tier = away < 5000 ? 0 : away < 13000 ? 1 : away < 22000 ? 2 : 3;
   const pool = tier === 0 ? NEAR : tier === 1 ? MID : FAR;
   const odd = Object.keys(CREEPY), k = odd[Math.floor(nextRandom(state) * odd.length)];
@@ -184,7 +184,7 @@ function populate(ws, p, f) {
     if (d > 1200 || d < (jumped ? 330 : 640)) continue;
     const spot = `${gx},${gy}`;
     if (ws.clock - (ws.gone?.[spot] ?? -BACK) < BACK || ws.mobs.some(m => m.spot === spot)) continue;
-    if (solid(x, y) || M.inRooms(y) || (M.townAt(x, y) && M.terrain(x, y) !== M.TUFT) || Math.hypot(x - M.PAD.x, y - M.PAD.y) < 700) continue;
+    if (solid(x, y) || M.inRooms(y) || M.terrain(x, y) === M.ACID || (M.townAt(x, y) && M.terrain(x, y) !== M.TUFT) || Math.hypot(x - M.PAD.x, y - M.PAD.y) < 700) continue;
     const k = kinds[Math.floor(lot(gx, gy, 4) * kinds.length)];
     const away = Math.hypot(x - M.PAD.x, y - M.PAD.y), tier = away < 5000 ? 0 : away < 13000 ? 1 : away < 22000 ? 2 : 3;
     const hp = Math.round((34 + tier * 26) * CREEPY[k].hp);
