@@ -7,7 +7,7 @@ import { label, isDone, canFold } from '../sim/starchart.js';
 import { JavaRandom } from '../sim/rng.js';
 import { Camera } from './camera.js';
 import { drawShadowed, textWidth } from './pixeltext.js';
-import { globe } from './planetart.js';
+import { globe, mainColor, css } from './planetart.js';
 import { CORNER, StarChartScreen, drawCorner } from './chart.js';
 import { DIAL, dialValue, drawDial, makeFlame, drawFlame, drawButton, drawDialogue, inRect } from './widgets.js';
 
@@ -32,10 +32,48 @@ function makeStars() {
   });
 }
 
+// ---- nebula clouds (parallax layers for deep-space travel) ----
+
+function makeNebula(count) {
+  const r = new JavaRandom(11);
+  const out = [];
+  for (let i = 0; i < count; i++) {
+    out.push({
+      x: r.nextInt(VIEW_W * 3) - VIEW_W,
+      y: r.nextInt(VIEW_H * 3) - VIEW_H,
+      w: 200 + r.nextInt(300),
+      h: 120 + r.nextInt(200),
+      depth: 0.15 + r.nextDouble() * 0.35,
+      color: `hsla(${240 + r.nextInt(60)}, ${60 + r.nextInt(40)}%, ${35 + r.nextInt(25)}%, ${0.06 + r.nextDouble() * 0.1})`,
+      vx: (r.nextDouble() - 0.5) * 0.08,
+      vy: (r.nextDouble() - 0.5) * 0.08,
+    });
+  }
+  return out;
+}
+
+// ---- engine exhaust trail particles ----
+
+function makeTrailParticle(ship) {
+  const angle = Math.atan2(ship.dirY, ship.dirX) + Math.PI + (Math.random() - 0.5) * 0.35;
+  const speed = 1.2 + Math.random() * 1.6;
+  return {
+    x: ship.x - ship.dirX * 40 + (Math.random() - 0.5) * 14,
+    y: ship.y - ship.dirY * 40 + (Math.random() - 0.5) * 14,
+    vx: Math.cos(angle) * speed,
+    vy: Math.sin(angle) * speed,
+    life: 1,
+    decay: 0.018 + Math.random() * 0.025,
+    size: 2 + Math.random() * 4,
+    color: `hsla(45, 100%, ${55 + Math.random() * 25}%, 1)`,
+  };
+}
+
 export class FlightScreen {
   constructor(images) {
     this.images = images; // { sky, rocket }
     this.stars = makeStars();
+    this.nebula = makeNebula(14);
     this.camera = new Camera();
     this.chart = null;
     this.menuOpen = false;
@@ -43,6 +81,8 @@ export class FlightScreen {
     this.mapShown = true;
     this.dragging = false;
     this.flame = [];
+    this.trail = []; // engine exhaust particles
+    this.shake = 0;  // screenshake ticks remaining
     this.askedTyped = 0;
     this.eReady = false;
   }
@@ -64,6 +104,27 @@ export class FlightScreen {
 
     const accelerating = !state.asking && state.ship.speed < state.ship.throttle - 0.05;
     this.flame = makeFlame(accelerating ? 0.4 + 0.6 * state.ship.speed / MAX_SPEED : 0);
+
+    // engine exhaust trail: more particles the faster you fly
+    if (state.ship.speed > 1 && state.moving && !state.asking) {
+      const count = Math.trunc(1 + state.ship.speed / 3);
+      for (let i = 0; i < count; i++) this.trail.push(makeTrailParticle(state.ship));
+    }
+    // age and prune trail particles
+    for (let i = this.trail.length - 1; i >= 0; i--) {
+      const p = this.trail[i];
+      p.x += p.vx; p.y += p.vy;
+      p.life -= p.decay;
+      if (p.life <= 0) this.trail.splice(i, 1);
+    }
+
+    // screenshake: decay, and trigger on asteroid warnings / emergencies
+    if (this.shake > 0) this.shake--;
+    if (state.asteroid && state.asteroid.warning && state.timeMs < state.asteroid.impactAt) {
+      this.shake = Math.max(this.shake, 6);
+    }
+    const doom = state.aboard && state.aboard.fault && state.aboard.fault.some(f => f !== 0);
+    if (doom) this.shake = Math.max(this.shake, 3);
 
     if (this.chart) {
       const result = this.chart.update(input, state);
@@ -158,22 +219,50 @@ export class FlightScreen {
     this.camera.follow(ship);
     ctx.imageSmoothingEnabled = false;
 
-    this.drawSky(ctx);
+    // screenshake offset
+    let sx = 0, sy = 0;
+    if (this.shake > 0) {
+      const r = this.shake * 1.6;
+      sx = (Math.random() - 0.5) * r;
+      sy = (Math.random() - 0.5) * r;
+    }
+    ctx.translate(sx, sy);
+
+    this.drawSky(ctx, state);
     this.drawReadouts(ctx, state);
+
+    // engine exhaust trail behind the ship (drawn before the rocket so it sits underneath)
+    this.drawTrail(ctx, ship);
 
     for (const planet of planetsInSight(state)) {
       const at = this.camera.toScreen(planet.x, planet.y);
+      // planetary glow / aura
+      const glow = planet.size * 1.75;
+      const grad = ctx.createRadialGradient(at.x, at.y, 0, at.x, at.y, glow);
+      const base = mainColor(planet.name);
+      const c = css(base);
+      grad.addColorStop(0, css(base, 45));
+      grad.addColorStop(0.35, css(base, 14));
+      grad.addColorStop(1, css(base, 0));
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(at.x, at.y, glow, 0, Math.PI * 2);
+      ctx.fill();
       ctx.drawImage(globe(planet.name), Math.round(at.x - planet.size / 2), Math.round(at.y - planet.size / 2), planet.size, planet.size);
+      // planet name label with a faint halo
+      const name = planet.name + (isDone(state.progress, planet.name) ? '  ·  DONE' : '');
+      drawShadowed(ctx, name, Math.round(at.x) - textWidth(name) / 2, Math.round(at.y + planet.size / 2) + 5, 1, '#fff');
     }
 
     drawFlame(ctx, this.flame, ship, ROCKET_L);
     ctx.save();
-    ctx.translate(VIEW_W / 2, VIEW_H / 2);
+    ctx.translate(VIEW_W / 2 + sx, VIEW_H / 2 + sy);
     ctx.rotate((Math.round(Math.atan2(ship.dirY, ship.dirX) * 180 / Math.PI) + 91) * Math.PI / 180);
     ctx.imageSmoothingEnabled = true;
     ctx.drawImage(this.images.rocket, -ROCKET_W / 2, -ROCKET_L / 2, ROCKET_W, ROCKET_L);
     ctx.restore();
     ctx.imageSmoothingEnabled = false;
+    ctx.translate(-sx, -sy); // undo shake for UI overlays
 
     if (this.radioShown) {
       const picture = radioPictures[state.radio?.link ? 'radio' : 'connect'];
@@ -199,11 +288,24 @@ export class FlightScreen {
     }
   }
 
-  drawSky(ctx) {
+  drawSky(ctx, state) {
     const { x, y } = this.camera;
     const ox = mod(Math.round(x * 0.2), SKY_W), oy = mod(Math.round(y * 0.2), SKY_H);
-    ctx.fillStyle = '#000';
+    ctx.fillStyle = '#02020a';
     ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+
+    // parallax nebula clouds: far layers drift slower, giving depth to space travel
+    for (const n of this.nebula) {
+      n.x -= n.vx * x * 0.05;
+      n.y -= n.vy * y * 0.05;
+      const nx = mod(Math.round(n.x - x * n.depth), VIEW_W + n.w) - n.w;
+      const ny = mod(Math.round(n.y - y * n.depth), VIEW_H + n.h) - n.h;
+      ctx.fillStyle = n.color;
+      ctx.beginPath();
+      ctx.ellipse(nx + n.w / 2, ny + n.h / 2, n.w / 2, n.h / 2, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
     for (const dx of [0, SKY_W]) {
       for (const dy of [0, SKY_H]) ctx.drawImage(this.images.sky, dx - ox, dy - oy, SKY_W, SKY_H);
     }
@@ -212,6 +314,18 @@ export class FlightScreen {
       const size = star.depth > 0.8 ? 2 : 1;
       ctx.fillStyle = star.color;
       ctx.fillRect(sx, sy, size, size);
+    }
+  }
+
+  /** Engine exhaust particles streaming behind the ship. */
+  drawTrail(ctx, ship) {
+    if (this.trail.length === 0) return;
+    for (const p of this.trail) {
+      const a = Math.max(0, Math.min(1, p.life));
+      ctx.fillStyle = `hsla(45, 100%, 65%, ${a * 0.55})`;
+      ctx.beginPath();
+      ctx.arc(Math.round(p.x), Math.round(p.y), p.size * a, 0, Math.PI * 2);
+      ctx.fill();
     }
   }
 
@@ -230,11 +344,38 @@ export class FlightScreen {
     const autopilot = state.target ? `   AUTOPILOT: ${state.target}` : '';
     centred(`FROM THE START: ${Math.trunc(Math.hypot(state.ship.x, state.ship.y) / 10)} KM${arrival}${autopilot}`, 8, 'rgb(190,205,255)');
 
+    // ---- system gauge bars ----
     const s = state.systems;
-    const low = s.oxygen < 25 || s.power < 20 || s.hull < 15 || s.fuel < 20 || s.shield < 20;
-    drawShadowed(ctx, `FUEL ${s.fuel}%   O2 ${s.oxygen}%   POWER ${s.power}%   HULL ${s.hull}%   SHIELD ${s.shield}%   CRATES ${s.supplyCrates}`,
-      142, VIEW_H - 20, 1, low ? 'rgb(255,130,110)' : 'rgb(190,220,205)');
-    drawShadowed(ctx, 'CLICK TO STEER   E / Q: SPEED   M: STAR CHART   H: READOUTS   CLICK YOUR ROCKET TO WALK THE SHIP' + (canFold(state.progress) ? '   G: FOLD DRIVE' : ''), 142, VIEW_H - 36, 1, 'rgb(150,170,215)');
+    const gauges = [
+      { key: 'fuel',   label: 'FUEL',   color: 'rgb(255,110,90)',   low: s.fuel < 20 },
+      { key: 'oxygen', label: 'OXYGEN', color: 'rgb(110,210,255)',  low: s.oxygen < 25 },
+      { key: 'power',  label: 'POWER',  color: 'rgb(180,230,255)',  low: s.power < 20 },
+      { key: 'hull',   label: 'HULL',   color: 'rgb(200,200,210)',  low: s.hull < 15 },
+      { key: 'shield', label: 'SHIELD', color: 'rgb(150,255,180)',  low: s.shield < 20 },
+    ];
+    const bw = 200, bh = 8, gap = 5, x0 = 12, y0 = VIEW_H - 50;
+    for (let i = 0; i < gauges.length; i++) {
+      const g = gauges[i];
+      const v = s[g.key];
+      const y = y0 + i * (bh + gap);
+      const low = g.low;
+      // background track
+      ctx.fillStyle = 'rgba(20,24,40,0.85)';
+      ctx.fillRect(x0, y, bw, bh);
+      // fill
+      ctx.fillStyle = low ? 'rgb(255,70,60)' : g.color;
+      ctx.fillRect(x0 + 1, y + 1, Math.trunc((bw - 2) * v / 100), bh - 2);
+      // border
+      ctx.strokeStyle = low ? 'rgb(255,90,80)' : 'rgb(90,100,130)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(x0, y, bw, bh);
+      // label + value
+      const txt = `${g.label} ${v}%`;
+      ctx.fillStyle = low ? 'rgb(255,150,140)' : 'rgb(200,215,240)';
+      drawShadowed(ctx, txt, x0 + bw + 8, y + bh - 1, 1, ctx.fillStyle);
+    }
+
+    centred('CLICK TO STEER   E / Q: SPEED   M: STAR CHART   H: READOUTS   CLICK YOUR ROCKET TO WALK THE SHIP' + (canFold(state.progress) ? '   G: FOLD DRIVE' : ''), VIEW_H - 34, 'rgb(150,170,215)');
 
     if (state.notice.ticks > 0) centred(state.notice.text, 28, 'rgb(255,216,130)');
   }

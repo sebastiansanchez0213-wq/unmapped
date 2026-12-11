@@ -1,6 +1,7 @@
 // The corner map and the full star chart (StarChart.java).
 
 import { VIEW_W, VIEW_H } from '../sim/space.js';
+import { JavaRandom } from '../sim/rng.js';
 import { PLANETS, FINAL, RING, level, label, isDone, maxLevel, unlocked, planetsOut, planetPos, reach } from '../sim/starchart.js';
 import { drawText, drawShadowed, textWidth } from './pixeltext.js';
 import { globe, brightColor, mainColor, blurb, css } from './planetart.js';
@@ -132,8 +133,31 @@ export class StarChartScreen {
     ctx.beginPath();
     ctx.rect(0, 0, CHART_W, CHART_H);
     ctx.clip();
-    ctx.fillStyle = css([6, 8, 22], 240);
+
+    // deep-space background with a faint starfield
+    const rnd = new JavaRandom(99);
+    ctx.fillStyle = css([4, 5, 14], 245);
     ctx.fillRect(0, 0, CHART_W, CHART_H);
+    for (let i = 0; i < 120; i++) {
+      const sx = rnd.nextInt(CHART_W), sy = rnd.nextInt(CHART_H);
+      const br = 140 + rnd.nextInt(115);
+      ctx.fillStyle = `rgb(${br},${br + 10},${br + 30})`;
+      ctx.fillRect(sx, sy, 1, 1);
+    }
+
+    // constellation lines: join planets on the same level ring
+    for (let l = 1; l <= maxLevel(progress); l++) {
+      const mine = planets.filter(n => level(n) === l);
+      if (mine.length < 2) continue;
+      const pts = mine.map(name => { const p = planetPos(name); return [mx + Math.trunc(p.x * k), my + Math.trunc(p.y * k)]; });
+      ctx.strokeStyle = 'rgb(70,80,130)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(...pts[0]);
+      for (let i = 1; i < pts.length; i++) ctx.lineTo(...pts[i]);
+      ctx.lineTo(...pts[0]);
+      ctx.stroke();
+    }
 
     for (let l = 1; l <= maxLevel(progress); l++) {
       ring(ctx, progress, l, mx, my, k, 2, 170);
@@ -141,6 +165,21 @@ export class StarChartScreen {
       const tag = l === FINAL ? 'FINAL' : `LV ${l}`;
       const tx = mx + Math.trunc(r * 0.38) - textWidth(tag) / 2, ty = my - Math.trunc(r * 0.925) - 4;
       if (ty > 24) drawShadowed(ctx, tag, tx, ty, 1, '#fff');
+    }
+
+    // route line from the ship to the selected planet
+    if (focus) {
+      const sx = mx + Math.trunc(state.ship.x * k), sy = my + Math.trunc(state.ship.y * k);
+      const fp = planetPos(focus);
+      const fx = mx + Math.trunc(fp.x * k), fy = my + Math.trunc(fp.y * k);
+      ctx.strokeStyle = 'rgb(255,220,92)';
+      ctx.lineWidth = 1;
+      ctx.setLineDash([6, 5]);
+      ctx.beginPath();
+      ctx.moveTo(sx, sy);
+      ctx.lineTo(fx, fy);
+      ctx.stroke();
+      ctx.setLineDash([]);
     }
 
     for (const name of planets) {
@@ -151,7 +190,7 @@ export class StarChartScreen {
         ctx.strokeStyle = 'rgb(255,220,92)';
         ctx.lineWidth = 1;
         ctx.beginPath();
-        ctx.arc(x, y, s / 2 + 7 + (Math.trunc(this.age / 8) % 2), 0, Math.PI * 2);
+        ctx.arc(x, y, s / 2 + 8 + (Math.trunc(this.age / 8) % 3), 0, Math.PI * 2);
         ctx.stroke();
       }
       ctx.drawImage(globe(name), x - s / 2, y - s / 2, s, s);
