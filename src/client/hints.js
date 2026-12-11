@@ -63,6 +63,7 @@ const RULES = {
     [['CLOUDWING'], 'It roosts on the farthest eastern island, across two bridges.'],
     [['FLY TO'], 'Climb on your Cloudwing and fly straight out over the clouds. E over an island gets you down.'],
     [['WATCH'], 'Each chain of islands has creatures of its own circling over it. Get close and press E.'],
+    [['SAMPLE'], 'Glowing crystals and blooms lie on the islands: press E on foot to collect them. Each chain has two of the four kinds.'],
     [[''], 'Walk the bridges on a chain, fly between chains.'],
   ],
   Tempus: [

@@ -2,7 +2,7 @@
 // rope bridges, cloud trees, the creatures that fly, and the Cloudwing you ride. All square pixels, four to a dot.
 
 import { VIEW_W as W, VIEW_H as H } from '../sim/space.js';
-import { MW, MH, PAD, ISLES, BRIDGES, BERRIES, ROOST, FLIERS, SPECIES, WONDERS, WONDER_KINDS, CHAINS, LOOKS, coast, isleAt, flierAt } from '../sim/stormloom.js';
+import { MW, MH, PAD, ISLES, BRIDGES, BERRIES, SNODES, SAMPLE_NAMES, ROOST, FLIERS, SPECIES, WONDERS, WONDER_KINDS, CHAINS, LOOKS, coast, isleAt, flierAt } from '../sim/stormloom.js';
 import { hash, fbm } from '../sim/smallplanet.js';
 
 const D = 6;        // one pixel of this world, the same chunk as the rest of the game's ground
@@ -350,6 +350,18 @@ export function standingStorm(g, ws, cx, cy, clock, viewer) {
       for (const [dx, dy, r] of [[-6, -5, 6], [6, -5, 6], [0, -10, 8]]) s.puff(dx, dy, r, '#2c6c50', '#4ca470', '#a0e0a0');
       if (!ws.berry[i]) for (const [dx, dy] of [[-7, -7], [-1, -13], [5, -8], [1, -4], [8, -3], [-4, -2]]) { s.R(dx, dy, 3, 3, '#4c8cf0'); s.R(dx, dy, 1, 1, '#e0f4ff'); }
       if (!ws.berry[i]) g.label('SKYBERRIES', x - cx, y - cy + 14, 1, '#d0e8ff');
+    } });
+  });
+  const GLOW = [[255, 160, 210], [255, 190, 70], [150, 220, 255], [200, 255, 200]];
+  SNODES.forEach((n, i) => {
+    if (ws.got?.[i] || !seen(n.x, n.y)) return;
+    out.push({ id: `sample${i}`, y: n.y, draw: () => {
+      const s = pen(ctx, n.x - cx, n.y - cy), [r, gr, b] = GLOW[n.kind], pulse = 0.5 + Math.sin(clock * 0.06 + i) * 0.5;
+      s.oval(0, 1, 9, 3, 'rgba(30,20,50,0.3)');
+      s.R(-3, -9, 6, 9, `rgb(${r * 0.6 | 0},${gr * 0.6 | 0},${b * 0.6 | 0})`);
+      s.R(-2, -12, 4, 4, `rgb(${r},${gr},${b})`);
+      s.R(-1, -14 - Math.round(pulse * 2), 2, 2, '#ffffff');
+      g.label(SAMPLE_NAMES[n.kind], n.x - cx, n.y - cy + 12, 1, `rgb(${r},${gr},${b})`);
     } });
   });
   FLIERS.forEach(([kind], k) => {

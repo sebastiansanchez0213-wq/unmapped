@@ -40,6 +40,7 @@ const FROM = {
   Flesheng: 'white_tissue tree_blood ocean_blood meatmite_treat mite_meat shok_meat',
   Corona: 'sample_pulse_bulb sample_orrery_bulb sample_fan_pearl sample_gristle_pearl sample_skitterleg sample_stalkcoil sample_tumor_lump sample_sac_fluid sample_suture_thread sample_bruise_jelly sample_fat_cell sample_nodule sample_clot_chunk sample_scab sample_blister_fluid sample_cyst_pearl sample_cilia_strand sample_pacemaker plateletswarm snail_meat',
   Osseon: 'sample_soul_glass sample_soul_ember sample_acid_pearl sample_fen_coral sample_lure_bulb sample_soul_cap sample_tide_orb sample_tide_pass sample_soul_crescent sample_eclipse_stone',
+  Stormloom: 'sample_cloud_bloom sample_orchard_amber sample_storm_glass sample_gas_pearl',
   Circuitra: 'data_shard grounding_rod root_key bug_shell scrap_metal battery_cell',
   Tempus: 'hourglass clock_gear time_fragment tockcoil echo_lantern gnomon_spine spire_wood fungus_cap basalt_chip dust_glass rime_crystal pale_glass marsh_moss echo_pod marsh_berry echo_fruit hollow_heart pause_flesh time_seed glowling chronoheart epoch_key deep_shard pause_core stillcharm',
   Vigil: 'vigil_levledge',

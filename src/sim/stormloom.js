@@ -1,7 +1,10 @@
 // Stormloom: no ground at all. Island chains hang in the clouds of a gas giant; bridges join the islands of a chain,
 // and only a Cloudwing can carry you from one chain to the next. Nothing here builds or speaks: it is all wildlife.
 
-export const MW = 40000, MH = 32000;
+import { gain } from './bag.js';
+import { ITEMS } from './items.js';
+
+export const MW = 32000, MH = 26500; // the first four chains and their outlying isles; the far sky can be added back later (FAR_CHAINS)
 export const PAD = { x: 20400, y: 16700, down: 17700 };
 
 const lot = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7 + 17.3) * 43758.5453; return v - Math.floor(v); };
@@ -28,8 +31,9 @@ export const CHAINS = ['THE LANDING ISLES', 'THE ORCHARD ISLES', 'THE THUNDER IS
 /** What each chain looks like: 0 meadow, 1 orchard, 2 storm, 3 lagoon, 4 frost, 5 ember, 6 gold, 7 gloom. */
 export const LOOKS = [0, 1, 2, 3];
 
-// ---- the far chains, out round the edges of the sky ----
-for (const [name, cx, cy, look] of [
+// ---- the far chains, out round the edges of the sky: parked for now, so the planet starts small and grows ----
+const FAR_CHAINS = false;
+for (const [name, cx, cy, look] of !FAR_CHAINS ? [] : [
   ['THE FROST SHELF', 3600, 3600, 4], ['THE EMBER CROWN', 11800, 3200, 5], ['THE GOLDEN DRIFT', 20200, 3300, 6],
   ['THE GLOOM HANGINGS', 28400, 3500, 7], ['THE FEATHER REACH', 36200, 4000, 1], ['THE HOLLOW WINDS', 4000, 12200, 7],
   ['THE SUNBREAK STEPS', 36000, 12400, 6], ['THE RAIN GARDENS', 3800, 20600, 3], ['THE CINDER SCATTER', 35800, 21000, 5],
@@ -136,10 +140,32 @@ CHAINS.forEach((_, c) => {
   }
 });
 
+/** The kinds of flier that live in the sky as it is now. */
+export const KINDS = [...new Set(FLIERS.map(f => f[0]))];
+
 export function flierAt(k, tick) {
   const [, x, y, r, speed] = FLIERS[k], t = tick * speed + k * 2.1;
   return { x: x + Math.cos(t) * r, y: y + Math.sin(t * 1.7) * r * 0.45, flip: Math.sin(t) > 0 };
 }
+
+// ---- sky samples: bits of the planet to pick up and keep (they go to the bag like any planet's samples) ----
+export const SAMPLE_IDS = ['sample_cloud_bloom', 'sample_orchard_amber', 'sample_storm_glass', 'sample_gas_pearl'];
+export const SAMPLE_NAMES = ['CLOUD BLOOM', 'ORCHARD AMBER', 'STORM GLASS', 'GAS PEARL'];
+Object.assign(ITEMS, {
+  sample_cloud_bloom: ['Cloud bloom', 'A flower that only opens above the weather. Its petals are so light that it floats a hand off the table.'],
+  sample_orchard_amber: ['Orchard amber', 'Sap from the orchard trees that set hard round a fruit fly. The fly looks perfectly content.'],
+  sample_storm_glass: ['Storm glass', 'A rod of glass that lightning made and left standing. It hums when the wind turns east.'],
+  sample_gas_pearl: ['Gas pearl', 'A pearl of the planet\'s own gas, caught in a skin of lagoon water. It tugs gently upward in your hand.'],
+});
+/** Where they lie: a couple on every island, two kinds to a chain, so getting all four means leaving the landing isles. */
+export const SNODES = [];
+ISLES.forEach(([x, y, rx, ry, c], i) => {
+  const n = rx > 800 ? 3 : 2;
+  for (let k = 0; k < n; k++) {
+    const a = lot(i, 50 + k) * 6.28, f = 0.25 + lot(i, 60 + k) * 0.35;
+    SNODES.push({ x: Math.round(x + Math.cos(a) * rx * f), y: Math.round(y + Math.sin(a) * ry * f), kind: (c + k % 2) % 4 });
+  }
+});
 
 const dist = (a, x, y) => Math.hypot(a.x - x, a.y - y);
 const say = (p, text) => { p.notice = text; p.noticeId++; };
@@ -152,6 +178,8 @@ function grown(ws) {
   while (ws.reached.length < CHAINS.length) ws.reached.push(false);
   while (ws.seen.length < SPECIES.length) ws.seen.push(false);
   ws.found ??= [];
+  ws.got ??= {};
+  ws.kinds ??= [false, false, false, false];
 }
 
 /** What E would do just now, nearest need first. */
@@ -164,6 +192,9 @@ function inReach(state, ws, player) {
   if (player.sky) return { kind: 'land', x: player.x, y: player.y };
   for (let i = 0; i < BERRIES.length; i++) {
     if (!ws.berry[i] && dist(player, ...BERRIES[i]) < 90) return { kind: 'berry', i, x: BERRIES[i][0], y: BERRIES[i][1] };
+  }
+  for (let i = 0; i < SNODES.length; i++) {
+    if (!ws.got[i] && dist(player, SNODES[i].x, SNODES[i].y) < 80) return { kind: 'sample', i, x: SNODES[i].x, y: SNODES[i].y };
   }
   if (!ws.tamed && dist(player, ROOST.x, ROOST.y) < 130) return { kind: 'tame', x: ROOST.x, y: ROOST.y };
   for (let i = 0; i < WONDERS.length; i++) {
@@ -179,6 +210,7 @@ export function stormAuto(ws) {
   grown(ws);
   ws.berry = ws.berry.map(() => true);
   ws.tamed = true;
+  ws.kinds = [true, true, true, true];
   ws.reached = ws.reached.map(() => true);
   ws.seen = ws.seen.map(() => true);
 }
@@ -188,7 +220,7 @@ export const stormloom = {
   mapW: MW,
   mapH: MH,
   pad: PAD,
-  create: () => ({ berry: BERRIES.map(() => false), tamed: false, bird: { x: ROOST.x, y: ROOST.y, flip: false }, reached: CHAINS.map((_, c) => c === 0), seen: SPECIES.map(() => false), found: [] }),
+  create: () => ({ berry: BERRIES.map(() => false), tamed: false, bird: { x: ROOST.x, y: ROOST.y, flip: false }, reached: CHAINS.map((_, c) => c === 0), seen: SPECIES.map(() => false), found: [], got: {}, kinds: [false, false, false, false] }),
 
   solid(ws, x, y, player) {
     if (x < 40 || y < 40 || x > MW - 40 || y > MH - 40) return true;
@@ -224,7 +256,7 @@ export const stormloom = {
     tell(player, 'STORMLOOM: there is no ground here. Islands hang in the clouds, and everything that lives on them learned to fly.',
       'Bridges join the islands of a chain. To cross to another chain you will need wings that are not yours.',
       'A big blue Cloudwing roosts on the far eastern island. It is very fond of skyberries. Pick three and take them to it.',
-      `The sky is enormous: ${CHAINS.length} chains of islands, with old wonders on them.`);
+      'Four chains of islands to start with. Pick up what you find: the sky gives four kinds of sample. The rest of the sky nobody has charted yet.');
   },
   walked() {},
 
@@ -232,6 +264,7 @@ export const stormloom = {
     grown(ws);
     for (const p of Object.values(state.players)) if (p.sky && p.area !== 'planet') { delete p.sky; delete p.lift; delete p.wing; }
     for (const p of out) {
+      if (p.x > MW - 60 || p.y > MH - 60) { p.x = PAD.x; p.y = PAD.down + 60; delete p.sky; delete p.lift; delete p.wing; } // (a save from the bigger sky)
       if (p.sky) p.lift = 34 + Math.round(Math.sin(state.tick * 0.09) * 5);
       else if (!p.hover?.on && !(state.progress?.took === 'wings' && p.worn) && !walkable(p.x, p.y) && isleAt(p.x, p.y) < 0) { p.x = PAD.x; p.y = PAD.down + 60; } // (a save from the smaller sky)
       const i = isleAt(p.x, p.y);
@@ -270,6 +303,12 @@ export const stormloom = {
       ws.found.push(t.i);
       say(player, `${name}  (WONDER ${ws.found.length} OF ${WONDERS.length})`);
       tell(player, `${name}.`, text);
+    } else if (t.kind === 'sample') {
+      const kind = SNODES[t.i].kind;
+      ws.got[t.i] = true;
+      ws.kinds[kind] = true;
+      gain(state, player, SAMPLE_IDS[kind]);
+      say(player, `${SAMPLE_NAMES[kind]}  (${count(ws.kinds)} OF 4 KINDS)`);
     } else if (t.kind === 'berry') {
       ws.berry[t.i] = true;
       say(player, `SKYBERRIES (${Math.min(3, picked(ws))} OF 3)`);
@@ -300,10 +339,11 @@ export const stormloom = {
       [ws.tamed ? 'PICK SKYBERRIES: DONE' : `PICK SKYBERRIES (${Math.min(3, picked(ws))}/3)`, ws.tamed || picked(ws) >= 3],
       [ws.tamed ? 'BEFRIEND THE CLOUDWING: DONE' : 'TAKE THEM TO THE CLOUDWING ON THE EASTERN ISLAND', ws.tamed],
       ...[1, 2, 3].map(c => [`FLY TO ${CHAINS[c]} (${['', 'NORTH', 'WEST', 'SOUTH'][c]})`, !!ws.reached[c]]),
+      [`GATHER ONE OF EACH SKY SAMPLE (${count(ws.kinds ?? [])}/4)`, count(ws.kinds ?? []) === 4],
       [`WATCH THE FLYING LIFE NEARBY (${round}/5)`, round === 5],
       [`EXTRA: VISIT EVERY ISLE CHAIN (${count(ws.reached)}/${CHAINS.length})`, count(ws.reached) === CHAINS.length, true],
       [`EXTRA: FIND THE SKY WONDERS (${ws.found?.length ?? 0}/${WONDERS.length})`, (ws.found?.length ?? 0) === WONDERS.length, true],
-      [`EXTRA: WATCH EVERY KIND OF FLIER (${count(ws.seen)}/${SPECIES.length})`, count(ws.seen) === SPECIES.length, true],
+      [`EXTRA: WATCH EVERY KIND OF FLIER (${KINDS.filter(k => ws.seen[k]).length}/${KINDS.length})`, KINDS.every(k => ws.seen[k]), true],
     ];
   },
   music: () => 'mellow_atmosphere',
