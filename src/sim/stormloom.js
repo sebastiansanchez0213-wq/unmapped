@@ -171,7 +171,7 @@ export const FLIERS = [
   [3, ...at0(-0.6, -0.2), 360, 0.002], [4, ...at0(0.1, 0.7), 620, 0.0034],
 ];
 // the cloud life: two or three of each on the clouds, never on the ground
-for (const [ci, kind] of [[2, 12], [4, 13], [6, 14], [9, 12], [11, 13], [13, 14], [0, 13], [5, 12], [1, 15], [3, 16], [5, 17], [8, 18], [10, 19], [12, 15], [14, 17], [7, 18], [0, 16], [11, 19], [13, 15], [9, 18], [4, 17], [6, 15]]) {
+for (const [ci, kind] of [[2, 12], [9, 12], [1, 15], [8, 15], [4, 16], [11, 16], [6, 17], [13, 17]]) {
   const [x, y, rx] = ISLES[1 + ci];
   FLIERS.push([kind, x, y, Math.round(rx * 0.45), 0.0025 + lot(ci, kind) * 0.004]);
 }
@@ -187,7 +187,7 @@ CHAINS.forEach((_, c) => {
 
 /** The kinds of flier that live in the sky as it is now. */
 export const KINDS = [...new Set(FLIERS.map(f => f[0]))];
-export const CLOUD_KINDS = [12, 13, 14, 15, 16, 17, 18, 19];
+export const CLOUD_KINDS = [12, 15, 16, 17];
 
 export function flierAt(k, tick, ws) {
   const [, x, y, r, speed] = FLIERS[k], t = tick * speed + k * 2.1, c = ws?.cl?.[k]; // c: how it has been moved by whoever is near
