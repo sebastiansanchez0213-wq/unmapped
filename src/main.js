@@ -172,7 +172,7 @@ async function start() {
     const player = state.players[session.me], area = player.area;
     if (state.school || state.phase === 'lobby' || player.mini?.id || player.sitting > 0) return null;
     if (area === 'deck') return deck.game || deck.dressing || deck.tab >= 0 ? null : 'deck';
-    if (area === 'planet') return screens.planet.inventory.panel || player.choice ? null : 'planet';
+    if (area === 'planet') return screens.planet.inventory.panel || player.choice || ART[state.landed]?.captures?.() ? null : 'planet'; // (a full map has no side tabs over it)
     return screens.flight.chart || state.asking ? null : 'seat';
   }
   let crab = false; // TurboBot was started from the title screen
@@ -415,6 +415,8 @@ async function start() {
 
   function soundHint() { // browsers stay silent until they have been clicked or a key pressed
     if (!prefs.music || !soundBlocked()) return;
+    const here = session.state?.landed;
+    if (here && ART[here]?.captures?.()) return; // not over a full map
     const text = 'CLICK OR PRESS A KEY FOR SOUND', w = textWidth(text, 1) + 16, x = Math.round((VIEW_W - w) / 2);
     ctx.fillStyle = 'rgba(10,8,20,0.8)';
     ctx.fillRect(x, 22, w, 16);
