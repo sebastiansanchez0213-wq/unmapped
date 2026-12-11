@@ -2,7 +2,7 @@
 // rope bridges, cloud trees, the creatures that fly, and the Cloudwing you ride. All square pixels, four to a dot.
 
 import { VIEW_W as W, VIEW_H as H } from '../sim/space.js';
-import { MW, MH, PAD, ISLES, onBridge, BRIDGES, BERRIES, POND, PATHS, SNODES, SAMPLE_NAMES, ROOST, FLIERS, SPECIES, WONDERS, WONDER_KINDS, CHAINS, LOOKS, coast, isleAt, flierAt } from '../sim/stormloom.js';
+import { MW, MH, PAD, ISLES, onBridge, BRIDGES, BERRIES, CLOUD, POND, PATHS, SNODES, SAMPLE_NAMES, ROOST, FLIERS, SPECIES, WONDERS, WONDER_KINDS, CHAINS, LOOKS, coast, isleAt, flierAt } from '../sim/stormloom.js';
 import { hash, fbm } from '../sim/smallplanet.js';
 
 const D = 6;        // one pixel of this world, the same chunk as the rest of the game's ground
@@ -22,31 +22,46 @@ function pen(ctx, x, y) {
 }
 
 // ---- the sky ----
-let backdrop = null;
-function sky(ctx, cx, cy, t) {
-  if (!backdrop) {
-    backdrop = canvas(Math.ceil(W / D), Math.ceil(H / D));
-    const c = backdrop.getContext('2d'), stops = [[44, 24, 76], [104, 50, 104], [212, 102, 96], [250, 178, 118]];
-    for (let y = 0; y < backdrop.height; y++) for (let x = 0; x < backdrop.width; x++) {
-      const k = Math.min(0.999, y / backdrop.height) * 3, i = Math.floor(k), f = Math.round((k - i) * 3) / 3;
-      c.fillStyle = rgb(...stops[i].map((v, n) => v + (stops[i + 1][n] - v) * f));
-      c.fillRect(x, y, 1, 1);
+// The islands float high above a gas giant: far below you is its banded atmosphere, with storms turning in it. It is drawn
+// once as a big tile and scrolled slowly (the farther away, the slower), with cloud decks between it and you.
+const GW = 500, GH = 390, PARALLAX = 0.06;
+const BANDS = [[252, 230, 190], [240, 184, 128], [214, 124, 86], [156, 74, 82], [112, 62, 106], [230, 154, 112], [248, 208, 156]];
+const STORMS = [[150, 120, 46, 26], [350, 270, 60, 34], [90, 300, 34, 20], [410, 80, 38, 22]]; // [x, y, half width, half height]
+let giant = null;
+function atmosphere() {
+  giant = canvas(GW, GH);
+  const c = giant.getContext('2d'), img = c.createImageData(GW, GH);
+  for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) {
+    let u = y + (fbm(x * 0.4, y * 0.4, 14, 5) - 0.5) * 30 + Math.sin(x * 0.04 + y * 0.09) * 4, tint = 0;
+    for (const [sx, sy, sw, sh] of STORMS) { // a storm bends the bands round it
+      const dx = (x - sx) / sw, dy = (y - sy) / sh, d = Math.hypot(dx, dy);
+      if (d < 1.6) { const a = Math.atan2(dy, dx); u += Math.sin(a * 2 - d * 5) * (1.6 - d) * 10; if (d < 1) tint = Math.sin(a * 2 + d * 9) * 0.5 + 0.5 - d * 0.25; }
     }
-    // the giant this all floats in, with its bands and its ring
-    for (let j = -23; j <= 23; j++) for (let i = -23; i <= 23; i++) {
-      const d = Math.hypot(i, j) / 23;
-      if (d > 1) continue;
-      const band = fbm((j + fbm(i, j, 6, 4) * 4) * 4.5, 0, 9, 8), light = Math.round(((-i - j) / 23 * 0.35 - d * d * 0.25 + (band - 0.5) * 0.8) * 5) / 5;
-      c.fillStyle = rgb(232 + light * 90, 156 + light * 110, 120 + light * 100);
-      c.fillRect(123 + i, 26 + j, 1, 1);
-    }
-    c.fillStyle = 'rgba(255,224,180,0.85)';
-    for (let x = -37; x <= 37; x++) if (Math.abs(x) > 23) c.fillRect(123 + x, 26 + Math.round(x * 0.2), 1, 2);
+    const b = Math.round(fbm(0, u * 0.8, 16, 7) * 9) / 9 * (BANDS.length - 1), i = Math.min(BANDS.length - 2, Math.floor(b)), f = b - i;
+    let col = BANDS[i].map((v, n) => v + (BANDS[i + 1][n] - v) * f);
+    if (tint) col = col.map((v, n) => v * (0.7 + tint * 0.5) + (n === 0 ? tint * 18 : 0));
+    const r = hash(x, y, 9);
+    const k = 0.78 + (r > 0.97 ? 0.12 : 0) + (fbm(x, y, 3, 10) - 0.5) * 0.12; // dimmer than the islands: it is far below
+    const o = (y * GW + x) * 4;
+    img.data[o] = col[0] * k; img.data[o + 1] = col[1] * k * 0.96; img.data[o + 2] = col[2] * k * 1.05; img.data[o + 3] = 255;
   }
+  c.putImageData(img, 0, 0);
+}
+
+function sky(ctx, cx, cy, t) {
+  if (!giant) atmosphere();
   ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(backdrop, 0, 0, backdrop.width * D, backdrop.height * D);
-  // three layers of cloud, the near ones passing faster
-  for (const [par, step, size, col, drift] of [[0.12, 420, 9, 'rgba(150,76,112,0.5)', 0.1], [0.28, 520, 13, 'rgba(236,140,120,0.45)', 0.25], [0.5, 640, 18, 'rgba(255,206,166,0.4)', 0.5]]) {
+  const dw = Math.ceil(W / D) + 1, dh = Math.ceil(H / D) + 1;
+  const sx = Math.max(0, Math.min(GW - dw, Math.round((cx * PARALLAX + Math.sin(t * 0.002) * 30) / D))), sy = Math.max(0, Math.min(GH - dh, Math.round(cy * PARALLAX / D)));
+  ctx.drawImage(giant, sx, sy, dw, dh, 0, 0, dw * D, dh * D);
+  // lightning far below, now and then
+  const flash = t % 480;
+  if (flash < 14) {
+    const n = Math.floor(t / 480), fx = hash(n, 1, 77) * W, fy = hash(n, 2, 77) * H, a = (1 - flash / 14) * 0.5, p = pen(ctx, fx, fy);
+    p.oval(0, 0, 80, 40, `rgba(255,236,255,${a * 0.5})`); p.oval(0, 0, 36, 18, `rgba(255,250,255,${a})`);
+  }
+  // three decks of cloud between it and you, the near ones passing faster
+  for (const [par, step, size, col, drift] of [[0.14, 420, 9, 'rgba(120,56,100,0.40)', 0.1], [0.28, 520, 13, 'rgba(236,150,130,0.42)', 0.25], [0.5, 640, 18, 'rgba(255,214,176,0.38)', 0.5]]) {
     const ox = cx * par - t * drift, oy = cy * par;
     for (let gy = Math.floor(oy / step) - 1; gy <= (oy + H) / step + 1; gy++) for (let gx = Math.floor(ox / step) - 1; gx <= (ox + W) / step + 1; gx++) {
       if (hash(gx, gy, size) > 0.7) continue;
@@ -55,7 +70,6 @@ function sky(ctx, cx, cy, t) {
     }
   }
 }
-
 // ---- the islands, each painted once ----
 const painted = new Map();
 // by look: meadow, orchard, storm, lagoon, frost, ember, gold, gloom: [ground, bare patches]
@@ -68,9 +82,14 @@ function isle(i) {
   const image = canvas(w, h), c = image.getContext('2d'), data = c.createImageData(w, h), px = data.data, mx = w >> 1, my = Math.ceil(ry * 1.15 / D);
   const set = (x, y, r, g, b) => { if (x < 0 || y < 0 || x >= w || y >= h) return; const k = (y * w + x) * 4; px[k] = r; px[k + 1] = g; px[k + 2] = b; px[k + 3] = 255; };
   const inside = (x, y) => { const dx = (x - mx) * D / rx, dy = (y - my) * D / ry, d = Math.hypot(dx, dy); return d < 1.15 && d < coast(i, Math.atan2(dy, dx)); };
-  const base = GRASS[LOOKS[chain]], bare = BARE[LOOKS[chain]];
+  const base = GRASS[LOOKS[chain]], bare = BARE[LOOKS[chain]], cloud = CLOUD.has(i);
+  const isHigh = (x, y) => { // the stone highland on the landing island
+    const wx = ISLES[0][0] + (x - mx) * D, wy = ISLES[0][1] + (y - my) * D, hy = (wy - ISLES[0][1]) / ISLES[0][3], hx = (wx - ISLES[0][0]) / ISLES[0][2];
+    return hy < -0.45 && hx > -0.1 && fbm(x, y, 14, 84) > 0.5 && Math.hypot((wx - POND.x) / POND.rx, (wy - POND.y) / POND.ry) >= 1.1;
+  };
   for (let x = 0; x < w; x++) {
     let low = -1;
+    if (cloud) continue; // a cloud has nothing hanging under it
     for (let y = h - 1; y >= 0; y--) if (inside(x, y)) { low = y; break; }
     if (low < 0) continue;
     const across = Math.min(1, Math.abs(x - mx) * D / rx), deep = Math.round((1 - across ** 2) * under * (0.45 + fbm(x, i * 31, 7, 61) * 1.1));
@@ -86,6 +105,14 @@ function isle(i) {
     const n = fbm(x, y, 16, 64 + i), r = hash(x, y, 65);
     let col = base, k = (n > 0.55 ? 1.06 : n < 0.42 ? 0.92 : 1) + (r > 0.985 ? 0.12 : r < 0.012 ? -0.12 : 0);
     if (fbm(x, y, 22, 66) > 0.68) { col = bare; k = r > 0.98 ? 1.1 : 1; } // bare earth
+    if (cloud) { // soft white tops, shaded blue-lilac in the folds
+      const puff = fbm(x, y, 10, 90), fold = fbm(x, y, 4, 91);
+      col = puff > 0.6 ? [252, 250, 255] : puff < 0.42 ? [206, 208, 238] : [232, 232, 250]; k = fold > 0.62 ? 0.96 : 1 + (r > 0.97 ? 0.04 : 0);
+      if (edge) { col = [255, 255, 255]; k = 1; }
+      if (rim) { col = [184, 188, 226]; k = 1; }
+      set(x, y, col[0] * k, col[1] * k, col[2] * k);
+      continue;
+    }
     if (i === 0) { // the landing island has worn paths, a pond with a sandy shore, and a rocky highland
       const wx = ISLES[0][0] + (x - mx) * D, wy = ISLES[0][1] + (y - my) * D, warp = (fbm(x, y, 9, 81) - 0.5) * 70;
       const away = Math.min(...PATHS.map(([a, b]) => { const vx = b[0] - a[0], vy = b[1] - a[1], u = Math.max(0, Math.min(1, ((wx - a[0]) * vx + (wy - a[1]) * vy) / (vx * vx + vy * vy))); return Math.hypot(wx - a[0] - vx * u, wy - a[1] - vy * u); }));
@@ -93,15 +120,16 @@ function isle(i) {
       const pd = Math.hypot((wx - POND.x) / POND.rx, (wy - POND.y) / POND.ry) + warp / 900;
       if (pd < 0.74) { const ripple = Math.sin((x + fbm(x, y, 6, 83) * 9) * 0.9) > 0.86; col = pd < 0.5 ? [52, 118, 190] : [84, 156, 214]; k = ripple ? 1.22 : r > 0.97 ? 1.14 : 1; }
       else if (pd < 1) { col = [232, 212, 156]; k = 0.94 + r * 0.12; } // wet sand and pebbles round it
-      const hy = (wy - ISLES[0][1]) / ISLES[0][3], hx = (wx - ISLES[0][0]) / ISLES[0][2];
-      if (hy < -0.45 && hx > -0.1 && fbm(x, y, 14, 84) > 0.5 && pd >= 1) { col = [150, 142, 150]; k = fbm(x, y, 3, 85) > 0.55 ? 1.08 : 0.94; } // grey stone on the north side
+      if (isHigh(x, y)) { col = [150, 142, 150]; k = fbm(x, y, 3, 85) > 0.55 ? 1.08 : 0.94; if (!isHigh(x, y - 2)) { col = [200, 194, 206]; k = 1; } } // grey stone, lit along its top lip
+      else if (isHigh(x, y - 1) || isHigh(x, y - 2) || isHigh(x, y - 3) || isHigh(x, y - 4)) { col = [88, 82, 100]; k = 0.88 + ((x + y) & 1) * 0.1; } // the cliff face under it
+      else if (isHigh(x, y - 5) || isHigh(x, y - 6)) k *= 0.78; // and its shadow on the grass
     }
     if (edge) { col = base.map(v => Math.min(255, v * 0.5 + 125)); k = 1; }
     if (rim) { col = base; k = 0.6; }
     set(x, y, col[0] * k, col[1] * k, col[2] * k);
   }
   c.putImageData(data, 0, 0);
-  for (let n = 0; n < rx * ry / 5200; n++) { // flowers
+  for (let n = 0; n < (cloud ? 0 : rx * ry / 5200); n++) { // flowers
     const x = Math.floor(hash(n, i, 67) * w), y = Math.floor(hash(i, n, 68) * my * 2);
     if (!inside(x - 3, y) || !inside(x + 3, y) || !inside(x, y + 3) || !inside(x, y - 3)) continue;
     c.fillStyle = ['#fff2a8', '#ff9ec0', '#ffffff', '#b8a0ff'][n % 4];
@@ -117,11 +145,18 @@ export function paintStorm(g, ws, cx, cy, clock, viewer) {
   last = { viewer };
   const ctx = g.ctx;
   sky(ctx, cx, cy, clock);
+  for (let i = 0; i < ISLES.length; i++) { // each one's shadow on the cloud deck far below: it slides against the island as you move
+    const [x, y, rx, ry] = ISLES[i], ex = x - cx - W / 2, ey = y - cy - H / 2, sx = W / 2 + ex * 0.6, sy = H / 2 + ey * 0.6 + ry * 0.45, cloud = CLOUD.has(i);
+    if (Math.abs(sx - W / 2) > W / 2 + rx * 0.9 || Math.abs(sy - H / 2) > H / 2 + ry * 0.9) continue;
+    const s = pen(ctx, sx, sy);
+    s.oval(0, 0, rx * 0.86 / 4, ry * 0.62 / 4, cloud ? 'rgba(60,24,70,0.16)' : 'rgba(50,16,60,0.26)');
+    s.oval(0, 0, rx * 0.6 / 4, ry * 0.42 / 4, cloud ? 'rgba(60,24,70,0.10)' : 'rgba(40,10,50,0.22)');
+  }
   for (let i = 0; i < ISLES.length; i++) {
     const [x, y, rx, ry] = ISLES[i];
     if (x + rx * 1.2 < cx || x - rx * 1.2 > cx + W || y + ry * 2 < cy || y - ry * 1.2 > cy + H) continue;
-    const p = isle(i);
-    ctx.drawImage(p.image, Math.round((x - cx) / D - p.mx) * D, Math.round((y - cy) / D - p.my) * D, p.image.width * D, p.image.height * D);
+    const p = isle(i), bob = CLOUD.has(i) ? Math.round(Math.sin(clock * 0.03 + i * 1.7) * 2) : 0; // clouds breathe a little
+    ctx.drawImage(p.image, Math.round((x - cx) / D - p.mx) * D, (Math.round((y - cy) / D - p.my) + bob) * D, p.image.width * D, p.image.height * D);
   }
   for (const [a, b] of BRIDGES) { // planks hung between two ropes, only over the open air
     const [ax, ay] = ISLES[a], [bx, by] = ISLES[b], len = Math.hypot(bx - ax, by - ay), ux = (bx - ax) / len, uy = (by - ay) / len;
@@ -143,6 +178,7 @@ function plantsOf(i) {
   if (list) return list;
   const [x, y, rx, ry, chain] = ISLES[i];
   list = [];
+  if (CLOUD.has(i)) { growth.set(i, list); return list; }
   for (let n = 0; n < rx * ry / 11000 && list.length < 110; n++) {
     const px = x + (hash(n, i, 70) * 2 - 1) * rx, py = y + (hash(i, n, 71) * 2 - 1) * ry;
     if (isleAt(px, py, 90) !== i || (Math.abs(px - PAD.x) < 560 && py > PAD.y - 400 && py < PAD.down + 400)) continue; // not under the ship
@@ -412,10 +448,11 @@ function picture() {
     const here = isleAt(x, y);
     if (here >= 0) {
       const look = LOOKS[ISLES[here][4]], inner = isleAt(x, y, 320) >= 0, n = fbm(i, j, 5, 11) - 0.5, grain = hash(i, j, 3);
-      if (inner) { const gcol = GRASS[look]; c = gcol.map(v => v * (1 + n * 0.45) + (grain > 0.93 ? 22 : grain < 0.05 ? -16 : 0)); }
+      if (CLOUD.has(here)) c = (isleAt(x, y, 100) < 0 ? [196, 198, 234] : [238, 238, 252]).map(v => v * (1 + n * 0.12));
+      else if (inner) { const gcol = GRASS[look]; c = gcol.map(v => v * (1 + n * 0.45) + (grain > 0.93 ? 22 : grain < 0.05 ? -16 : 0)); }
       else { const b = BARE[look]; c = b.map(v => v * (0.82 + n * 0.3)); }
-      if (isleAt(x, y, 120) < 0) c = c.map(v => v * 0.62); // the very edge of the cliff
-    } else if (isleAt(x, y - 560) >= 0 || isleAt(x + 120, y - 980) >= 0) {
+      if (!CLOUD.has(here) && isleAt(x, y, 120) < 0) c = c.map(v => v * 0.62); // the very edge of the cliff
+    } else if ((isleAt(x, y - 560) >= 0 && !CLOUD.has(isleAt(x, y - 560))) || (isleAt(x + 120, y - 980) >= 0 && !CLOUD.has(isleAt(x + 120, y - 980)))) {
       c = [74, 54, 76].map(v => v * (0.8 + hash(i, j, 7) * 0.4)); // the torn rock that hangs underneath
     } else {
       const k = j / h, cloud = fbm(i * 0.9, j * 0.9, 11, 29), puff = cloud > 0.62 ? (cloud - 0.62) * 260 : 0;

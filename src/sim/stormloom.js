@@ -59,6 +59,14 @@ if (ONE_ISLAND) { ISLES.length = 1; BRIDGES.length = 0; CHAINS.length = 1; CHAIN
 /** A spot on the landing island: fx and fy run from -1 to 1 across it. */
 const at0 = (fx, fy) => [Math.round(ISLES[0][0] + fx * ISLES[0][2]), Math.round(ISLES[0][1] + fy * ISLES[0][3])];
 
+// Clouds you can walk on: firm enough to stand on, strung out from the island like stepping stones. [dx, dy, half width, half height]
+export const CLOUD = new Set();
+const SOLO = ISLES.length === 1;
+for (const [dx, dy, rx, ry] of [
+  [2150, 950, 620, 400], [3050, 1450, 600, 380], [3950, 1700, 700, 420], [4900, 1300, 560, 360], [5650, 900, 700, 430], [6500, 600, 560, 340], [7300, 200, 800, 500],
+  [3800, 2450, 650, 420], [3450, 3200, 600, 380], [-300, -2250, 700, 420], [-1200, -2650, 640, 400],
+]) { CLOUD.add(ISLES.length); ISLES.push([ISLES[0][0] + dx, ISLES[0][1] + dy, rx, ry, 0]); }
+
 /** How far island `i` reaches at angle `a`, as a share of its oval: the coast is not a smooth line. */
 export const coast = (i, a) => 1 + 0.05 * Math.sin(a * 5 + i * 1.7) + 0.035 * Math.sin(a * 9 + i * 4.1);
 
@@ -110,6 +118,10 @@ export const WONDERS = [];
 for (let k = 0; k < 7; k++) { // spread round the island
   const a = 0.5 + k * Math.PI * 2 / 7, f = 0.58 + lot(k, 5) * 0.12, [x, y] = at0(Math.cos(a) * f, Math.sin(a) * f);
   WONDERS.push({ x, y, kind: (k * 5) % WONDER_KINDS.length, chain: 0 });
+}
+for (const [ci, kind] of [[4, 10], [6, 5]]) { // out on the clouds
+  const [x, y] = ISLES[1 + ci]; // (the first cloud is isle 1)
+  WONDERS.push({ x, y, kind, chain: 0 });
 }
 
 // ---- the creatures that took to the air. [name, what you notice] ----
@@ -163,10 +175,11 @@ Object.assign(ITEMS, {
 /** Where they lie: a couple on every island, two kinds to a chain, so getting all four means leaving the landing isles. */
 export const SNODES = [];
 ISLES.forEach(([x, y, rx, ry, c], i) => {
-  const n = ISLES.length === 1 ? 12 : rx > 800 ? 3 : 2;
+  if (CLOUD.has(i)) { SNODES.push({ x: Math.round(x + rx * 0.2), y: Math.round(y), kind: i % 4 }); return; } // one on each cloud
+  const n = SOLO ? 12 : rx > 800 ? 3 : 2;
   for (let k = 0; k < n; k++) {
-    const a = ISLES.length === 1 ? k * 6.28 / n + lot(i, 50 + k) * 0.4 : lot(i, 50 + k) * 6.28, f = 0.3 + lot(i, 60 + k) * 0.35;
-    SNODES.push({ x: Math.round(x + Math.cos(a) * rx * f), y: Math.round(y + Math.sin(a) * ry * f), kind: ISLES.length === 1 ? k % 4 : (c + k % 2) % 4 });
+    const a = SOLO ? k * 6.28 / n + lot(i, 50 + k) * 0.4 : lot(i, 50 + k) * 6.28, f = 0.3 + lot(i, 60 + k) * 0.35;
+    SNODES.push({ x: Math.round(x + Math.cos(a) * rx * f), y: Math.round(y + Math.sin(a) * ry * f), kind: SOLO ? k % 4 : (c + k % 2) % 4 });
   }
 });
 
