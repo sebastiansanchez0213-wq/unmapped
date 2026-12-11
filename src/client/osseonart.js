@@ -51,10 +51,14 @@ function tile(tx, ty) {
       const bay = Towns.bay(x, y), sea = Math.max(O.amount(O.SEA, x, y), bay);
       const kind = sea >= 0.5 ? O.SEA : O.amount(O.BLUE, x, y) > 0.5 ? O.BLUE : O.SOUL;
       const data = texture(kind), at = (mirrored(wy) * 256 + mirrored(wx)) * 4, p = (j * N + i) * 4;
+      const dice = Math.abs(Math.sin(Math.floor(wx / 2) * 12.9898 + Math.floor(wy / 2) * 78.233) * 43758.5453) % 1;
       const foam = sea > 0.42 && sea < 0.5 ? 40 : 0; // the pale line where the acid meets the land
       for (let k = 0; k < 3; k++) out.data[p + k] = data[at + k] + foam;
+      if (kind === O.BLUE) { // the shore sand is dark teal
+        const speck = dice > 0.965 ? 14 : dice < 0.03 ? -10 : 0; // one even colour, with the odd speck
+        out.data[p] = 28 + speck + foam; out.data[p + 1] = 112 + speck + foam; out.data[p + 2] = 106 + speck + foam;
+      }
       // Tealmere's bay is its own clear blue, breaking up into the sea (or the foam) round its rim
-      const dice = Math.abs(Math.sin(Math.floor(wx / 2) * 12.9898 + Math.floor(wy / 2) * 78.233) * 43758.5453) % 1;
       if (bay >= 0.5 && (bay - 0.5) * 2.4 > dice * 0.9) {
         const wave = Math.sin(wx / 9 + Math.sin(wy / 7) * 2) * Math.sin(wy / 4) > 0.72 ? 26 : bay < 0.72 ? 20 : 0;
         out.data[p] = 38 + wave; out.data[p + 1] = 114 + wave; out.data[p + 2] = 176 + wave;
@@ -126,6 +130,32 @@ export function groundOsseon(g, camX, camY) {
   return whole && !!ring;
 }
 
+/** The keeper's pier: planks over the acid, posts and rails down both edges, lamps, a landing at the end. */
+function paintPier(g, ox, oy, clock) {
+  const [px, py, pw, ph] = O.PIER;
+  if (px > ox + W || px + pw < ox || py > oy + H || py + ph < oy) return;
+  const ctx = g.ctx, B = 6, top = Math.max(py, Math.floor(oy / B) * B), bottom = Math.min(py + ph, oy + H + B);
+  for (let y = top - (top % 12); y < bottom; y += 12) { // planks, one dot-row thick, a dark gap between
+    const row = Math.floor(y / 12), tone = (row * 7) % 3;
+    ctx.fillStyle = ['#8a6238', '#7c5830', '#946a40'][tone]; ctx.fillRect(px - ox, y - oy, pw, 10);
+    ctx.fillStyle = '#c0925c'; ctx.fillRect(px - ox, y - oy, pw, 2);
+    ctx.fillStyle = '#3c2814'; ctx.fillRect(px - ox, y - oy + 10, pw, 2);
+    if (row % 5 === 2) { ctx.fillStyle = '#2c1c0c'; ctx.fillRect(px - ox + 18, y - oy + 3, 4, 4); ctx.fillRect(px + pw - ox - 22, y - oy + 3, 4, 4); }
+  }
+  for (const x of [px - 12, px + pw]) { // the rails
+    ctx.fillStyle = '#2c1c0c'; ctx.fillRect(x - ox, top - oy, 12, bottom - top);
+    ctx.fillStyle = '#6c4a28'; ctx.fillRect(x - ox + 2, top - oy, 6, bottom - top);
+    for (let y = py - (py % 90) + 90; y < bottom; y += 90) if (y > top - 20) { ctx.fillStyle = '#3c2814'; ctx.fillRect(x - ox - 6, y - oy, 24, 24); ctx.fillStyle = '#a07040'; ctx.fillRect(x - ox - 6, y - oy, 24, 6); }
+  }
+  const [kx, ky] = O.KEEPER; // the keeper's lamp and a crate or two
+  if (ky > oy - 80 && ky < oy + H + 80) {
+    const sx = kx - 70 - ox, sy = ky - 60 - oy;
+    ctx.fillStyle = '#2c1c0c'; ctx.fillRect(sx, sy, 8, 48); ctx.fillRect(sx - 8, sy - 8, 24, 12);
+    ctx.fillStyle = Math.floor(clock / 14) % 5 ? '#ffd870' : '#ffb840'; ctx.fillRect(sx - 4, sy - 4, 16, 8);
+    ctx.fillStyle = '#5c4020'; ctx.fillRect(kx + 40 - ox, ky - 24 - oy, 36, 30); ctx.fillStyle = '#8a6238'; ctx.fillRect(kx + 40 - ox, ky - 24 - oy, 36, 8); ctx.fillStyle = '#2c1c0c'; ctx.fillRect(kx + 40 - ox, ky + 6 - oy, 36, 4);
+  }
+}
+
 export function paintOsseon(g, ws, camX, camY, clock, viewer) {
   last = { ws, viewer };
   const ctx = g.ctx, smooth = ctx.imageSmoothingEnabled;
@@ -154,6 +184,7 @@ export function paintOsseon(g, ws, camX, camY, clock, viewer) {
     centred(g, frame(`osseon/${n.item}`, 1), n.x - ox, n.y - oy);
     });
   }
+  paintPier(g, ox, oy, clock);
   const [hx, hy, hw, hh] = M.RAYHALL;
   if (hx < ox + W && hy < oy + H && hx + hw > ox && hy + hh > oy) {
     const image = frame('osseon/rayhall', 1);
@@ -477,8 +508,8 @@ function picture() {
       kinds[j * cols + i] = O.amount(O.SEA, wx, wy) >= 0.5 ? 0 : O.amount(O.BLUE, wx, wy) > 0.5 ? 1 : 2;
     }
   }
-  const ground = [[[0, 126, 172], [0, 140, 186], [0, 112, 160]], [[74, 98, 196], [92, 118, 208], [64, 86, 178]], [[58, 42, 33], [74, 54, 42], [44, 31, 25]]]; // as it looks from space
-  const shore = [[52, 224, 240], [130, 160, 232], [24, 16, 14]];
+  const ground = [[[0, 126, 172], [0, 140, 186], [0, 112, 160]], [[28, 112, 106], [34, 122, 114], [24, 100, 96]], [[58, 42, 33], [74, 54, 42], [44, 31, 25]]]; // as it looks from space
+  const shore = [[52, 224, 240], [110, 226, 208], [24, 16, 14]];
   for (let j = 0; j < rows; j++) {
     for (let i = 0; i < cols; i++) {
       const at = j * cols + i, a = kinds[at];

@@ -49,6 +49,7 @@ const TEAL = city(4);
 export const inTealmere = (x, y) => inRect(TEAL.inner, x, y);
 /** Acid (or Tealmere's canals): only a ray goes there. */
 export const water = (x, y) => {
+  if (onPier(x, y)) return false;
   const town = Towns.townAt(x, y);
   if (town) return Towns.townWet(town, x, y);
   const c = cityAt(x, y);
@@ -81,7 +82,12 @@ const inHouse = (x, y) => (bins.get(`${Math.floor(x / BIN)},${Math.floor(y / BIN
 
 const [HX, HY, HW, HH] = M.RAYHALL;
 export const DESK = [HX + HW / 2, HY + HH + 30];
-export const KEEPER = [HX + HW / 2 + 300, HY + HH + 110];
+// The pier: a boardwalk that runs north from the Ray Center's shore out over the acid, with the keeper near its end.
+const PIER_X = HX + HW + 250;
+const shoreY = (() => { let y = HY + 300; while (y > HY - 6000 && amount(SEA, PIER_X, y) < 0.5) y -= 20; return y; })();
+export const PIER = [PIER_X - 90, shoreY - 900, 180, 1250];
+export function onPier(x, y) { return x > PIER[0] && x < PIER[0] + PIER[2] && y > PIER[1] && y < PIER[1] + PIER[3]; }
+export const KEEPER = [PIER_X, shoreY - 520];
 export const [EXCHANGE, ASHWRIGHT, RING] = [Towns.EXCHANGE_AT, M.ASHWRIGHT, M.RING];
 
 // ---- where the ship comes down: open soul sand between the two cities ----
@@ -117,7 +123,7 @@ function hash(x, y, s) {
 export function nodeIn(i, j) {
   const h = hash(i, j, 17), x = i * NODE + 60 + h % 300, y = j * NODE + 60 + (h >>> 9) % 300;
   const shore = amount(BLUE, x, y) > 0.5;
-  if ((h >>> 20) % 100 >= (shore ? 55 : 22) || cityAt(x, y) || water(x, y) || (x > HX - 100 && x < HX + HW + 100 && y > HY - 100 && y < HY + HH + 200)) return null;
+  if ((h >>> 20) % 100 >= (shore ? 55 : 22) || cityAt(x, y) || water(x, y) || onPier(x, y) || (x > HX - 100 && x < HX + HW + 100 && y > HY - 100 && y < HY + HH + 200)) return null;
   return { key: `${i},${j}`, x, y, item: (shore ? SHORE : VALLEY)[(h >>> 4) % 3] };
 }
 export function nodesIn(x0, y0, x1, y1) {
