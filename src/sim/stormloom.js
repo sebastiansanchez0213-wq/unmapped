@@ -53,6 +53,12 @@ for (const [name, cx, cy, look] of !FAR_CHAINS ? [] : [
   }
 }
 
+// The planet starts as a single island and grows from here: the other chains stay in the data, parked.
+const ONE_ISLAND = true;
+if (ONE_ISLAND) { ISLES.length = 1; BRIDGES.length = 0; CHAINS.length = 1; CHAINS[0] = 'THE LANDING ISLE'; LOOKS.length = 1; }
+/** A spot on the landing island: fx and fy run from -1 to 1 across it. */
+const at0 = (fx, fy) => [Math.round(ISLES[0][0] + fx * ISLES[0][2]), Math.round(ISLES[0][1] + fy * ISLES[0][3])];
+
 /** How far island `i` reaches at angle `a`, as a share of its oval: the coast is not a smooth line. */
 export const coast = (i, a) => 1 + 0.05 * Math.sin(a * 5 + i * 1.7) + 0.035 * Math.sin(a * 9 + i * 4.1);
 
@@ -78,10 +84,12 @@ export function onBridge(x, y) {
 export const walkable = (x, y) => isleAt(x, y, 18) >= 0 || onBridge(x, y);
 
 /** A spot drawn on the small sheet, moved with its island `i`. */
-const moved = (i, x, y) => [Math.round(ISLES[i][0] + (x - NEAR[i][0]) * 1.7), Math.round(ISLES[i][1] + (y - NEAR[i][1]) * 1.7)];
-export const BERRIES = [moved(0, 3050, 2700), moved(0, 4400, 4120), moved(0, 3100, 4150), moved(1, 5600, 3620), moved(2, 6150, 2950)];
-const [RX, RY] = moved(2, 6420, 3120);
+export const BERRIES = [at0(-0.45, -0.35), at0(0.3, 0.55), at0(-0.5, 0.4), at0(0.1, -0.62), at0(0.55, -0.3)];
+const [RX, RY] = at0(0.6, 0.12);
 export const ROOST = { x: RX, y: RY };
+// a pond with a sandy shore, and the paths worn between the ship, the berries and the roost
+export const POND = (([x, y]) => ({ x, y, rx: 430, ry: 270 }))(at0(-0.28, -0.02));
+export const PATHS = [[PAD.x, PAD.down], ...BERRIES, [ROOST.x, ROOST.y]].slice(1).map(p => [[PAD.x, PAD.down], p]);
 
 // ---- landmarks to find: [name, what you notice] ----
 export const WONDER_KINDS = [
@@ -99,15 +107,10 @@ export const WONDER_KINDS = [
   ['GLASS FORK', 'Lightning struck the same spot a thousand times and left it standing there in glass.'],
 ];
 export const WONDERS = [];
-CHAINS.forEach((_, c) => {
-  const mine = ISLES.map((isle, i) => [isle, i]).filter(([isle, i]) => isle[4] === c && i !== 0 && i !== 2);
-  const want = Math.min(mine.length, c < 4 ? 3 : 5);
-  for (let k = 0; k < want; k++) {
-    const [[x, y, rx, ry], i] = mine[Math.floor(k * mine.length / want)];
-    const a = lot(i, 5) * 6.28;
-    WONDERS.push({ x: Math.round(x + Math.cos(a) * rx * 0.45), y: Math.round(y + Math.sin(a) * ry * 0.45), kind: (c * 5 + k * 7 + i) % WONDER_KINDS.length, chain: c });
-  }
-});
+for (let k = 0; k < 7; k++) { // spread round the island
+  const a = 0.5 + k * Math.PI * 2 / 7, f = 0.58 + lot(k, 5) * 0.12, [x, y] = at0(Math.cos(a) * f, Math.sin(a) * f);
+  WONDERS.push({ x, y, kind: (k * 5) % WONDER_KINDS.length, chain: 0 });
+}
 
 // ---- the creatures that took to the air. [name, what you notice] ----
 export const SPECIES = [
@@ -127,8 +130,8 @@ export const SPECIES = [
 
 /** Each one out there: [species, home x, home y, how far it ranges, speed]. The first five live round the landing. */
 export const FLIERS = [
-  [0, ...moved(0, 3050, 3100), 320, 0.004], [1, ...moved(1, 5500, 3700), 330, 0.011], [2, ...moved(3, 5500, 1100), 480, 0.0026],
-  [3, ...moved(6, 1200, 2300), 360, 0.002], [4, ...moved(10, 3900, 5600), 620, 0.0034],
+  [0, ...at0(-0.3, 0.2), 320, 0.004], [1, ...at0(0.3, -0.3), 330, 0.011], [2, ...at0(0, -0.7), 480, 0.0026],
+  [3, ...at0(-0.6, -0.2), 360, 0.002], [4, ...at0(0.1, 0.7), 620, 0.0034],
 ];
 CHAINS.forEach((_, c) => {
   if (c < 4) return;
@@ -160,10 +163,10 @@ Object.assign(ITEMS, {
 /** Where they lie: a couple on every island, two kinds to a chain, so getting all four means leaving the landing isles. */
 export const SNODES = [];
 ISLES.forEach(([x, y, rx, ry, c], i) => {
-  const n = rx > 800 ? 3 : 2;
+  const n = ISLES.length === 1 ? 12 : rx > 800 ? 3 : 2;
   for (let k = 0; k < n; k++) {
-    const a = lot(i, 50 + k) * 6.28, f = 0.25 + lot(i, 60 + k) * 0.35;
-    SNODES.push({ x: Math.round(x + Math.cos(a) * rx * f), y: Math.round(y + Math.sin(a) * ry * f), kind: (c + k % 2) % 4 });
+    const a = ISLES.length === 1 ? k * 6.28 / n + lot(i, 50 + k) * 0.4 : lot(i, 50 + k) * 6.28, f = 0.3 + lot(i, 60 + k) * 0.35;
+    SNODES.push({ x: Math.round(x + Math.cos(a) * rx * f), y: Math.round(y + Math.sin(a) * ry * f), kind: ISLES.length === 1 ? k % 4 : (c + k % 2) % 4 });
   }
 });
 
@@ -256,7 +259,7 @@ export const stormloom = {
     tell(player, 'STORMLOOM: there is no ground here. Islands hang in the clouds, and everything that lives on them learned to fly.',
       'Bridges join the islands of a chain. To cross to another chain you will need wings that are not yours.',
       'A big blue Cloudwing roosts on the far eastern island. It is very fond of skyberries. Pick three and take them to it.',
-      'Four chains of islands to start with. Pick up what you find: the sky gives four kinds of sample. The rest of the sky nobody has charted yet.');
+      'One island to start with: berries, a pond, old wonders and four kinds of sample to pick up. The rest of the sky nobody has charted yet.');
   },
   walked() {},
 
@@ -337,11 +340,11 @@ export const stormloom = {
     const round = [0, 1, 2, 3, 4].filter(k => ws.seen[k]).length;
     return [
       [ws.tamed ? 'PICK SKYBERRIES: DONE' : `PICK SKYBERRIES (${Math.min(3, picked(ws))}/3)`, ws.tamed || picked(ws) >= 3],
-      [ws.tamed ? 'BEFRIEND THE CLOUDWING: DONE' : 'TAKE THEM TO THE CLOUDWING ON THE EASTERN ISLAND', ws.tamed],
-      ...[1, 2, 3].map(c => [`FLY TO ${CHAINS[c]} (${['', 'NORTH', 'WEST', 'SOUTH'][c]})`, !!ws.reached[c]]),
+      [ws.tamed ? 'BEFRIEND THE CLOUDWING: DONE' : 'TAKE THEM TO THE CLOUDWING ON THE EAST SIDE', ws.tamed],
+      ...[1, 2, 3].filter(c => c < CHAINS.length).map(c => [`FLY TO ${CHAINS[c]} (${['', 'NORTH', 'WEST', 'SOUTH'][c]})`, !!ws.reached[c]]),
       [`GATHER ONE OF EACH SKY SAMPLE (${count(ws.kinds ?? [])}/4)`, count(ws.kinds ?? []) === 4],
       [`WATCH THE FLYING LIFE NEARBY (${round}/5)`, round === 5],
-      [`EXTRA: VISIT EVERY ISLE CHAIN (${count(ws.reached)}/${CHAINS.length})`, count(ws.reached) === CHAINS.length, true],
+      ...(CHAINS.length > 1 ? [[`EXTRA: VISIT EVERY ISLE CHAIN (${count(ws.reached)}/${CHAINS.length})`, count(ws.reached) === CHAINS.length, true]] : []),
       [`EXTRA: FIND THE SKY WONDERS (${ws.found?.length ?? 0}/${WONDERS.length})`, (ws.found?.length ?? 0) === WONDERS.length, true],
       [`EXTRA: WATCH EVERY KIND OF FLIER (${KINDS.filter(k => ws.seen[k]).length}/${KINDS.length})`, KINDS.every(k => ws.seen[k]), true],
     ];

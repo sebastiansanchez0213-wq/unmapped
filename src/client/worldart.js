@@ -37,6 +37,7 @@ const wild = (name, paint) => (g, ws, cx, cy, clock, viewer) => {
 
 import { standingTowns } from './towns/townart.js';
 import { standingSoul } from './soulreachart.js';
+import { withMap } from './genericmap.js';
 import { paintStorm, standingStorm, ridingStorm, underStorm, overStorm, bannerStorm, inputStorm, hudStorm, stormMapUp } from './stormart.js';
 
 export const ART = {
@@ -67,6 +68,9 @@ export const ART = {
   Swarm: { paint: paintSwarm, standing: standingBots, shade: shadeSwarm, banner: bannerSwarm },
   Osseon: { standing: (g, ws, cx, cy, clock, viewer) => [...standingTowns(g, ws, cx, cy, clock, viewer), ...standingSoul(g, ws, cx, cy, clock)], paint: paintOsseon, under: underOsseon, riding: ridingOsseon, over: overOsseon, shade: shadeOsseon, banner: bannerOsseon, input: inputOsseon, hud: hudOsseon, captures: osseonMapUp },
 };
+
+// every planet gets the M map: its own if it has one, otherwise one sampled from where the ground is solid
+for (const name of Object.keys(ART)) if (name !== 'Gambit' && name !== 'Doodlum') ART[name] = withMap(name, ART[name]);
 
 // every planet also shows the survey stations of the Long Haul (sim/haul.js)
 for (const name of Object.keys(ART)) {

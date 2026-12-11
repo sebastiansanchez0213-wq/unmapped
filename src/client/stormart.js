@@ -2,7 +2,7 @@
 // rope bridges, cloud trees, the creatures that fly, and the Cloudwing you ride. All square pixels, four to a dot.
 
 import { VIEW_W as W, VIEW_H as H } from '../sim/space.js';
-import { MW, MH, PAD, ISLES, onBridge, BRIDGES, BERRIES, SNODES, SAMPLE_NAMES, ROOST, FLIERS, SPECIES, WONDERS, WONDER_KINDS, CHAINS, LOOKS, coast, isleAt, flierAt } from '../sim/stormloom.js';
+import { MW, MH, PAD, ISLES, onBridge, BRIDGES, BERRIES, POND, PATHS, SNODES, SAMPLE_NAMES, ROOST, FLIERS, SPECIES, WONDERS, WONDER_KINDS, CHAINS, LOOKS, coast, isleAt, flierAt } from '../sim/stormloom.js';
 import { hash, fbm } from '../sim/smallplanet.js';
 
 const D = 6;        // one pixel of this world, the same chunk as the rest of the game's ground
@@ -86,6 +86,16 @@ function isle(i) {
     const n = fbm(x, y, 16, 64 + i), r = hash(x, y, 65);
     let col = base, k = (n > 0.55 ? 1.06 : n < 0.42 ? 0.92 : 1) + (r > 0.985 ? 0.12 : r < 0.012 ? -0.12 : 0);
     if (fbm(x, y, 22, 66) > 0.68) { col = bare; k = r > 0.98 ? 1.1 : 1; } // bare earth
+    if (i === 0) { // the landing island has worn paths, a pond with a sandy shore, and a rocky highland
+      const wx = ISLES[0][0] + (x - mx) * D, wy = ISLES[0][1] + (y - my) * D, warp = (fbm(x, y, 9, 81) - 0.5) * 70;
+      const away = Math.min(...PATHS.map(([a, b]) => { const vx = b[0] - a[0], vy = b[1] - a[1], u = Math.max(0, Math.min(1, ((wx - a[0]) * vx + (wy - a[1]) * vy) / (vx * vx + vy * vy))); return Math.hypot(wx - a[0] - vx * u, wy - a[1] - vy * u); }));
+      if (away + warp < 60) { col = [196, 160, 112]; k = 0.92 + r * 0.14 + (fbm(x, y, 3, 82) > 0.6 ? -0.08 : 0); } // a trodden path
+      const pd = Math.hypot((wx - POND.x) / POND.rx, (wy - POND.y) / POND.ry) + warp / 900;
+      if (pd < 0.74) { const ripple = Math.sin((x + fbm(x, y, 6, 83) * 9) * 0.9) > 0.86; col = pd < 0.5 ? [52, 118, 190] : [84, 156, 214]; k = ripple ? 1.22 : r > 0.97 ? 1.14 : 1; }
+      else if (pd < 1) { col = [232, 212, 156]; k = 0.94 + r * 0.12; } // wet sand and pebbles round it
+      const hy = (wy - ISLES[0][1]) / ISLES[0][3], hx = (wx - ISLES[0][0]) / ISLES[0][2];
+      if (hy < -0.45 && hx > -0.1 && fbm(x, y, 14, 84) > 0.5 && pd >= 1) { col = [150, 142, 150]; k = fbm(x, y, 3, 85) > 0.55 ? 1.08 : 0.94; } // grey stone on the north side
+    }
     if (edge) { col = base.map(v => Math.min(255, v * 0.5 + 125)); k = 1; }
     if (rim) { col = base; k = 0.6; }
     set(x, y, col[0] * k, col[1] * k, col[2] * k);
@@ -137,6 +147,7 @@ function plantsOf(i) {
     const px = x + (hash(n, i, 70) * 2 - 1) * rx, py = y + (hash(i, n, 71) * 2 - 1) * ry;
     if (isleAt(px, py, 90) !== i || (Math.abs(px - PAD.x) < 560 && py > PAD.y - 400 && py < PAD.down + 400)) continue; // not under the ship
     if (WONDERS.some(w => Math.hypot(px - w.x, py - w.y) < 230)) continue;
+    if (i === 0 && Math.hypot((px - POND.x) / POND.rx, (py - POND.y) / POND.ry) < 1.2) continue;
     if (BERRIES.some(([bx, by]) => Math.hypot(px - bx, py - by) < 150) || Math.hypot(px - ROOST.x, py - ROOST.y) < 220) continue;
     if (list.some(p => Math.hypot(p.x - px, p.y - py) < 120)) continue;
     list.push({ x: Math.round(px), y: Math.round(py), kind: Math.floor(hash(n, i, 72) * 5), chain: LOOKS[chain], n });
@@ -467,5 +478,5 @@ export function overStorm(g, o, x, y) {
 }
 
 export function bannerStorm(ws) {
-  return `ISLE CHAINS ${ws.reached.filter(Boolean).length} / ${CHAINS.length}   WONDERS ${ws.found?.length ?? 0} / ${WONDERS.length}   CREATURES ${ws.seen.filter(Boolean).length} / ${SPECIES.length}`;
+  return `SAMPLES ${(ws.kinds ?? []).filter(Boolean).length} / 4   WONDERS ${ws.found?.length ?? 0} / ${WONDERS.length}   CREATURES ${ws.seen.filter(Boolean).length} / 5`;
 }
