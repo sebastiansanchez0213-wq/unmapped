@@ -217,8 +217,8 @@ function plant(ctx, x, y, p, t) {
 }
 
 // ---- the creatures ----
-function flier(ctx, x, y, k, t, flip) {
-  if (k >= 12) return cloudLife(ctx, x, y, k, t, flip);
+function flier(ctx, x, y, k, t, flip, mood = 0) {
+  if (k >= 12) return cloudLife(ctx, x, y, k, t, flip, mood);
   if (k >= 5) return farFlier(ctx, x, y, k, t, flip);
   const s = pen(ctx, x, y), f = flip ? -1 : 1, beat = Math.sin(t * 0.16 + k * 2), up = -22 - Math.round(Math.sin(t * 0.04 + k) * 3);
   const R = (dx, dy, w, h, c) => s.R(f > 0 ? dx : -dx - w + 1, dy + up, w, h, c), O = (dx, dy, rx, ry, c) => s.oval(f * dx, dy + up, rx, ry, c);
@@ -262,7 +262,7 @@ function flier(ctx, x, y, k, t, flip) {
 
 /** The Cloudwing: sky blue, long necked, two plumes trailing from its head, and wings made of cloud. `part` splits it round a rider. */
 /** The life of the clouds: three kinds that live nowhere else and are like nothing on the ground. */
-function cloudLife(ctx, x, y, k, t, flip) {
+function cloudLife(ctx, x, y, k, t, flip, mood = 0) {
   const s = pen(ctx, x, y), f = flip ? -1 : 1;
   s.oval(0, 8, 10, 3, 'rgba(60,40,90,0.22)');
   if (k === 12) { // GLIMMERLING: a bubble of gas with a lamp in it and two threads that trail
@@ -272,7 +272,7 @@ function cloudLife(ctx, x, y, k, t, flip) {
     s.oval(0, -14 + bob, 5, 5, `rgba(255,${Math.round(210 + glow * 40)},${Math.round(90 + glow * 80)},1)`); s.R(-1, -16 + bob, 2, 2, '#ffffff');
     s.R(f * 4 - 1, -17 + bob, 2, 2, '#1c3040'); s.R(f * 8 - 1, -15 + bob, 2, 2, '#1c3040');
   } else if (k === 13) { // TUMBLEBLOOM: a ball of fronds that rolls, and opens into a flower where it stops
-    const phase = (t * 0.012) % 1, open = phase > 0.7 ? Math.sin((phase - 0.7) / 0.3 * Math.PI) : 0, roll = phase < 0.7 ? t * 0.2 : 0;
+    const phase = (t * 0.012) % 1, open = Math.max(mood, phase > 0.7 ? Math.sin((phase - 0.7) / 0.3 * Math.PI) : 0), roll = phase < 0.7 && mood < 0.5 ? t * 0.2 : 0;
     s.puff(0, -10, 9 + open * 3, '#4c78b8', '#8cc4ee', '#e4f6ff');
     for (let a = 0; a < 10; a++) {
       const ang = a * Math.PI * 2 / 10 + roll, len = 8 + open * 9 + (a % 2) * 3;
@@ -303,7 +303,7 @@ function cloudLife(ctx, x, y, k, t, flip) {
       s.oval(px, py, r, r * 1.2, 'rgba(110,180,236,0.75)'); s.oval(px - 1, py - 1, r * 0.6, r * 0.7, 'rgba(230,248,255,0.9)'); s.R(px - 2, py - 3, 2, 2, '#ffffff');
     }
   } else if (k === 17) { // FRILLCHIME: a bell with ribbons that rings
-    const sway = Math.sin(t * 0.08) * 2, ring = (t % 90) < 12 ? 1 : 0, bob = Math.round(Math.sin(t * 0.06) * 3);
+    const sway = Math.sin(t * 0.08) * 2, ring = mood > 0.5 ? ((t % 36) < 10 ? 1 : 0) : ((t % 90) < 12 ? 1 : 0), bob = Math.round(Math.sin(t * 0.06) * 3);
     for (let j = -3; j <= 3; j++) for (let n = 0; n < 9; n++) s.R(j * 3 + Math.sin(t * 0.1 + n * 0.6 + j) * 2, -10 + bob + n * 1.6, 2, 2, n % 2 ? '#a8d4f4' : '#e8f6ff');
     s.oval(sway * 0.3, -22 + bob, 13, 11, '#6ca8e0'); s.oval(sway * 0.3, -24 + bob, 11, 8, '#a8d4f4'); s.oval(sway * 0.3 - 3, -27 + bob, 5, 3, '#e8f6ff');
     s.R(-1, -34 + bob, 2, 4, '#e8f6ff'); s.R(-2, -35 + bob, 4, 2, '#ffe89a');
@@ -315,7 +315,7 @@ function cloudLife(ctx, x, y, k, t, flip) {
     }
     s.oval(0, -18, 4, 3, '#7cb4e8'); s.R(-1, -19, 2, 2, '#ffffff');
   } else if (k === 19) { // AZURE KNOT: a ribbon that ties and unties itself
-    const tie = (Math.sin(t * 0.025) + 1) / 2;
+    const tie = (Math.sin(t * 0.025) + 1) / 2 * (1 - mood * 0.85);
     for (let j = 0; j < 46; j++) {
       const u = j / 46 * Math.PI * 2, loose = (1 - tie), px = Math.cos(u) * (7 + loose * 14) + Math.sin(u * 2) * tie * 5, py = -16 + Math.sin(u * (1 + tie)) * (5 + loose * 4) * 1.3 + Math.cos(u * 2) * tie * 3;
       s.R(px - 1, py, 3, 3, j % 7 === 0 ? '#ffffff' : j % 2 ? '#5c98d0' : '#8cc8f0');
@@ -511,9 +511,9 @@ export function standingStorm(g, ws, cx, cy, clock, viewer) {
     out.push({ id: `vent${i}`, y: v.y, draw: () => vent(ctx, v.x - cx, v.y - cy, geyser(i, clock), clock, i) });
   });
   FLIERS.forEach(([kind], k) => {
-    const f = flierAt(k, clock);
+    const f = flierAt(k, clock, ws), mood = ws.cl?.[k]?.mood ?? 0;
     const hi = kind >= 12 ? CLOUD_H : 0;
-    if (seen(f.x, f.y)) out.push({ id: `flier${k}`, y: f.y + 60, draw: () => { flier(ctx, f.x - cx, f.y - cy - hi, kind, clock, !f.flip); if (!ws.seen[kind]) g.label(SPECIES[kind][0], f.x - cx, f.y - cy - hi + 14, 1, '#fff0b0'); } });
+    if (seen(f.x, f.y)) out.push({ id: `flier${k}`, y: f.y + 60, draw: () => { flier(ctx, f.x - cx, f.y - cy - hi, kind, clock, !f.flip, mood); if (!ws.seen[kind]) g.label(SPECIES[kind][0], f.x - cx, f.y - cy - hi + 14, 1, '#fff0b0'); } });
   });
   if (!ws.tamed) {
     if (seen(ROOST.x, ROOST.y)) out.push({ id: 'roost', y: ROOST.y, draw: () => {

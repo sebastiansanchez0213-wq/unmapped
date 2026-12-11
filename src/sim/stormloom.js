@@ -189,9 +189,9 @@ CHAINS.forEach((_, c) => {
 export const KINDS = [...new Set(FLIERS.map(f => f[0]))];
 export const CLOUD_KINDS = [12, 13, 14, 15, 16, 17, 18, 19];
 
-export function flierAt(k, tick) {
-  const [, x, y, r, speed] = FLIERS[k], t = tick * speed + k * 2.1;
-  return { x: x + Math.cos(t) * r, y: y + Math.sin(t * 1.7) * r * 0.45, flip: Math.sin(t) > 0 };
+export function flierAt(k, tick, ws) {
+  const [, x, y, r, speed] = FLIERS[k], t = tick * speed + k * 2.1, c = ws?.cl?.[k]; // c: how it has been moved by whoever is near
+  return { x: x + Math.cos(t) * r + (c?.ox ?? 0), y: y + Math.sin(t * 1.7) * r * 0.45 + (c?.oy ?? 0), flip: Math.sin(t) > 0 };
 }
 
 // ---- sky samples: bits of the planet to pick up and keep (they go to the bag like any planet's samples) ----
@@ -235,6 +235,7 @@ function grown(ws) {
   while (ws.seen.length < SPECIES.length) ws.seen.push(false);
   ws.found ??= [];
   ws.got ??= {};
+  ws.cl ??= {};
   ws.rode ??= false;
   ws.floated ??= false;
   ws.kinds ??= [false, false, false, false];
@@ -247,7 +248,7 @@ function inReach(state, ws, player) {
   for (let k = 0; k < FLIERS.length; k++) {
     const kind = FLIERS[k][0];
     if (ws.seen[kind] || (kind >= 12 && !up)) continue; // the cloud life is only up on the clouds
-    const f = flierAt(k, state.tick);
+    const f = flierAt(k, state.tick, ws);
     if (dist(player, f.x, f.y) < 190) return { kind: 'watch', k, x: f.x, y: f.y - (kind >= 12 ? CLOUD_H : 0) };
   }
   if (player.sky) return { kind: 'land', x: player.x, y: player.y };
@@ -267,6 +268,33 @@ function inReach(state, ws, player) {
 
   if (ws.tamed && dist(player, ws.bird.x, ws.bird.y) < 150) return { kind: 'mount', x: ws.bird.x, y: ws.bird.y };
   return null;
+}
+
+/** The cloud life notices you. Each kind has its own way: some come close, some keep away, some just change. */
+function react(state, ws, out) {
+  const up = out.filter(p => p.layer === 'cloud');
+  FLIERS.forEach(([kind, hx, hy, range], k) => {
+    if (kind < 12) return;
+    const c = ws.cl[k] ??= { ox: 0, oy: 0, mood: 0 }, f = flierAt(k, state.tick, ws);
+    let near = null, d = 1e9;
+    for (const p of up) { const e = dist(p, f.x, f.y); if (e < d) { d = e; near = p; } }
+    const ux = near ? (near.x - f.x) / (d || 1) : 0, uy = near ? (near.y - f.y) / (d || 1) : 0;
+    let vx = 0, vy = 0, want = 0;
+    if (near && d < 520) {
+      if (kind === 12) { want = d < 380 ? 1 : 0; if (d > 150) { vx = ux * 1.3; vy = uy * 1.3; } else { vx = -ux * 2.6; vy = -uy * 2.6; } } // follows the light, then goes shy
+      else if (kind === 13) { want = d < 300 ? 1 : 0; if (d < 220) { vx = -ux * 0.9; vy = -uy * 0.9; } } // opens, and rolls off
+      else if (kind === 14) { want = d < 260 ? 1 : 0; if (d < 240) { vx = -ux * 1.1; vy = -uy * 1.1; } } // folds up and slips away
+      else if (kind === 15) { want = d < 520 ? 1 : 0; const rr = d - 250; vx = -uy * 1.7 + ux * rr * 0.01; vy = ux * 1.7 + uy * rr * 0.01; } // circles you, watching
+      else if (kind === 16) { want = d < 260 ? 1 : 0; if (d > 130) { vx = ux * 0.9; vy = uy * 0.9; } } // likes company
+      else if (kind === 17) want = d < 240 ? 1 : 0; // rings
+      else if (kind === 18) { want = d < 360 ? 1 : 0; if (d > 110) { vx = ux * 1.1; vy = uy * 1.1; } } // gathers round you
+      else if (kind === 19) want = d < 300 ? 1 : 0; // unties, reaching
+    } else { vx = -c.ox * 0.01; vy = -c.oy * 0.01; } // nobody near: it drifts back home
+    c.ox += vx; c.oy += vy;
+    const m = Math.hypot(c.ox, c.oy), cap = range * 0.7;
+    if (m > cap) { c.ox *= cap / m; c.oy *= cap / m; }
+    c.mood += (want - c.mood) * 0.06;
+  });
 }
 
 /** Auto play does not fly: it is simply given what the notepad asks for. */
@@ -374,6 +402,7 @@ export const stormloom = {
       const c = ISLES[i][4];
       if (!ws.reached[c]) { ws.reached[c] = true; say(p, `YOU REACHED ${CHAINS[c]}  (${count(ws.reached)} OF ${CHAINS.length})`); }
     }
+    react(state, ws, out);
     // your Cloudwing comes after whoever is on foot, in big flapping hops
     const lead = out.find(p => !p.sky);
     if (!ws.tamed || !lead) return;
