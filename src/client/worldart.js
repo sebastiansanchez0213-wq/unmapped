@@ -36,10 +36,11 @@ const wild = (name, paint) => (g, ws, cx, cy, clock, viewer) => {
 };
 
 import { standingTowns } from './towns/townart.js';
-import { paintStorm, standingStorm, ridingStorm, underStorm, overStorm, bannerStorm, hudStorm } from './stormart.js';
+import { standingSoul } from './soulreachart.js';
+import { paintStorm, standingStorm, ridingStorm, underStorm, overStorm, bannerStorm } from './stormart.js';
 
 export const ART = {
-  Stormloom: { paint: paintStorm, standing: standingStorm, riding: ridingStorm, under: underStorm, over: overStorm, banner: bannerStorm, hud: hudStorm },
+  Stormloom: { paint: paintStorm, standing: standingStorm, riding: ridingStorm, under: underStorm, over: overStorm, banner: bannerStorm },
   Derma: {
     paint: paintDerma, shade: shadeDerma, banner: ws => `ODDITIES ${ws.odd.filter(Boolean).length} / 9`,
     standing: (g, ws, cx, cy, clock, viewer, keep) => [...standingBeasts(g, ws, cx, cy, clock, viewer), ...standingBrutes(g, ws, cx, cy, clock, viewer),
@@ -64,7 +65,7 @@ export const ART = {
   },
   Tempus: { paint: paintTempus, standing: standingTempus, shade: shadeTempus, input: inputTempus, hud: hudTempus, captures: tempusMapUp },
   Swarm: { paint: paintSwarm, standing: standingBots, shade: shadeSwarm, banner: bannerSwarm },
-  Osseon: { standing: standingTowns, paint: paintOsseon, under: underOsseon, riding: ridingOsseon, over: overOsseon, shade: shadeOsseon, banner: bannerOsseon, input: inputOsseon, hud: hudOsseon, captures: osseonMapUp },
+  Osseon: { standing: (g, ws, cx, cy, clock, viewer) => [...standingTowns(g, ws, cx, cy, clock, viewer), ...standingSoul(g, ws, cx, cy, clock)], paint: paintOsseon, under: underOsseon, riding: ridingOsseon, over: overOsseon, shade: shadeOsseon, banner: bannerOsseon, input: inputOsseon, hud: hudOsseon, captures: osseonMapUp },
 };
 
 // every planet also shows the survey stations of the Long Haul (sim/haul.js)

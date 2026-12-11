@@ -367,24 +367,6 @@ export function standingStorm(g, ws, cx, cy, clock, viewer) {
   return out;
 }
 
-/** The little map in the corner: every island, the chains you have reached lit up, and you. */
-export function hudStorm(g, ws) {
-  const ctx = g.ctx, w = 200, h = 160, x = W - w - 12, y = H - h - 12, k = w / MW;
-  ctx.fillStyle = 'rgba(20,12,40,0.78)';
-  ctx.fillRect(x - 4, y - 4, w + 8, h + 8);
-  ISLES.forEach(([ix, iy, rx, ry, c]) => {
-    ctx.fillStyle = ws.reached[c] ? '#a8e080' : '#7c6c98';
-    ctx.fillRect(Math.round(x + (ix - rx) * k), Math.round(y + (iy - ry) * k), Math.max(2, Math.round(rx * 2 * k)), Math.max(2, Math.round(ry * 2 * k)));
-  });
-  ctx.fillStyle = '#ffd860';
-  WONDERS.forEach((p, i) => { if (ws.reached[ISLES[0][4]] && !ws.found?.includes(i) && ws.reached[ISLES[Math.max(0, isleAt(p.x, p.y))][4]]) ctx.fillRect(Math.round(x + p.x * k) - 1, Math.round(y + p.y * k) - 1, 2, 2); });
-  if (!watcher) return;
-  ctx.fillStyle = Math.floor(performance.now() / 300) % 2 ? '#ffffff' : '#ff5070';
-  ctx.fillRect(Math.round(x + watcher.x * k) - 3, Math.round(y + watcher.y * k) - 3, 6, 6);
-  const here = isleAt(watcher.x, watcher.y);
-  if (here >= 0) g.label(CHAINS[ISLES[here][4]], x + w / 2, y - 16, 1, '#ffffff');
-}
-
 export const ridingStorm = (ws, o) => !!o.sky;
 const clockNow = () => performance.now() / 20;
 export function underStorm(g, o, x, y) {

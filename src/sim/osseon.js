@@ -9,6 +9,7 @@
 import { gain, spend } from './bag.js';
 import * as M from './osseonmap.js';
 import * as Towns from './towns.js';
+import * as Soul from './soulreach.js';
 import { nextRandom } from './rng.js';
 import { ask } from './choice.js';
 import * as Tide from './tidemother.js';
@@ -516,6 +517,10 @@ function cityTp(ws, player, to) {
   say(player, PLACES.find(p => p[0] === to)?.[1] ?? 'GLOAMHOLD');
 }
 
+/** Where the Soulreach siege is laid out (round the Ashwright, in whatever streets are open). */
+export const soulPlaces = () => Soul.layout(ASHWRIGHT, (x, y) => inHouse(x, y) || water(x, y));
+const soulWall = ws => (x, y) => solid(ws, x, y, null);
+
 export const osseon = {
   name: 'Osseon',
   mapW: MW,
@@ -563,10 +568,12 @@ export const osseon = {
     if (ws.clock % 100 === 0) for (const [k, until] of Object.entries(ws.taken)) if (until < ws.clock) delete ws.taken[k];
     if (ws.fight) fight(state, ws, out);
     if (ws.tide) Tide.tickTide(state, ws, out);
+    if (!ws.fight && !ws.tide) Soul.tick(state, ws, out, soulPlaces(), soulWall(ws));
   },
 
   target(state, ws, player) {
-    return player.work ? { x: player.work.x + 60, y: player.work.y + 20 } : inReach(ws, player);
+    if (player.work) return { x: player.work.x + 60, y: player.work.y + 20 };
+    return (!ws.fight && !ws.tide && Soul.reach(state, ws, player, soulPlaces())) || inReach(ws, player);
   },
 
   command(state, ws, player, c) {
@@ -581,6 +588,8 @@ export const osseon = {
 
   use(state, ws, player) {
     if (player.work) return pull(state, ws, player);
+    const siege = !ws.fight && !ws.tide && Soul.reach(state, ws, player, soulPlaces());
+    if (siege) return Soul.use(state, ws, player, siege, soulPlaces(), n => { ws.halves += n * 2; });
     const t = inReach(ws, player);
     if (!t) return;
     if (t.what === 'node') {
@@ -653,7 +662,9 @@ export const osseon = {
           : ws.halves >= SIEVE_COINS * 2 ? `SOUL CRESCENT 3/6: BUY A SIFTER AT THE ASHWRIGHT${where(from, ASHWRIGHT)}`
             : sellable(ws) ? `SOUL CRESCENT 2/6: SELL THINGS AT THE ASHWRIGHT FOR ${SIEVE_COINS} COINS${where(from, ASHWRIGHT)}` : 'SOUL CRESCENT 1/6: GATHER THINGS TO SELL';
     const end = ws.stored ? 'OSSEON COMPLETE!' : ws.orb && ws.crescent ? 'ECLIPSE STONE: FORGE IT AND STORE IT (E AT THE ROCKET)' : 'ECLIPSE STONE: NEEDS THE ORB AND THE CRESCENT';
-    return [[tide, ws.orb], [soul, ws.crescent], [end, ws.stored]];
+    const main = [[tide, ws.orb], [soul, ws.crescent], [end, ws.stored]], city = Soul.rows(ws, where(from, soulPlaces().warden));
+    // in Soulreach, what is left to do there goes at the top
+    return from && cityAt(from.x, from.y)?.id === 3 ? [...city.filter(r => !r[1]), ...main, ...city.filter(r => r[1])] : [...main, ...city];
   },
 
   music(ws, player) {

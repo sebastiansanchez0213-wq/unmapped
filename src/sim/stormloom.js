@@ -224,7 +224,7 @@ export const stormloom = {
     tell(player, 'STORMLOOM: there is no ground here. Islands hang in the clouds, and everything that lives on them learned to fly.',
       'Bridges join the islands of a chain. To cross to another chain you will need wings that are not yours.',
       'A big blue Cloudwing roosts on the far eastern island. It is very fond of skyberries. Pick three and take them to it.',
-      `The sky is enormous: ${CHAINS.length} chains of islands, with old wonders on them. The little map in the corner shows where you have been.`);
+      `The sky is enormous: ${CHAINS.length} chains of islands, with old wonders on them.`);
   },
   walked() {},
 

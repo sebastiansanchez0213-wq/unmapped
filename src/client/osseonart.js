@@ -16,6 +16,9 @@ import { apart } from './apart.js';
 import { paintTowns } from './towns/townart.js';
 import { liveRay } from './towns/os3liveray.js';
 import * as Towns from '../sim/towns.js';
+import * as TownMap from '../sim/towns/map.js';
+import { decorate, landColour } from './osseonchart.js';
+import { swingSoul, hudSoul } from './soulreachart.js';
 
 // ---- the ground: 4 px blocks sampled from squares the game painted ----
 
@@ -420,6 +423,7 @@ export function underOsseon(g, player, x, y, ws) {
 }
 
 export function overOsseon(g, player, x, y) {
+  swingSoul(g, player, x, y, last.ws?.clock ?? 0);
   const w = player.work;
   if (!w) return;
   const fx = x + w.x - player.x + 60, fy = y + w.y - player.y + 20;
@@ -482,8 +486,15 @@ function picture() {
       const at = j * cols + i, a = kinds[at];
       const edge = (i > 0 && kinds[at - 1] !== a) || (i < cols - 1 && kinds[at + 1] !== a) || (j > 0 && kinds[at - cols] !== a) || (j < rows - 1 && kinds[at + cols] !== a);
       const speck = (i * 7 + j * 13 + (i * j) % 11) % 17;
-      box(rgb(...(edge ? shore[a] : ground[a][speck === 0 ? 1 : speck === 5 ? 2 : 0])), i * 2, j * 2, 2, 2);
+      box(rgb(...(edge ? shore[a] : landColour(kinds, cols, rows, i, j, ground[a][speck === 0 ? 1 : speck === 5 ? 2 : 0]))), i * 2, j * 2, 2, 2);
     }
+  }
+  decorate(m, kinds, cols, rows, k);
+  // the two old towns: their ground, their streets, and the bay
+  for (let j = 0; j < h; j += 2) for (let i = 0; i < w; i += 2) {
+    const x = (i + 1) / k, y = (j + 1) / k, bay = Towns.bay(x, y), t = Towns.townAt(x, y);
+    if (t) box(t.water ? (TownMap.bank(t, x, y) > 0 ? '#2c6c68' : '#2a7cc0') : TownMap.streetDist(t, x, y) < 40 ? '#c09870' : (i + j) % 6 ? '#4c342a' : '#5c4234', i, j, 2, 2);
+    else if (bay >= 0.5) box(bay < 0.7 ? '#8cd8e8' : (i * 3 + j) % 22 < 2 ? '#4c9cd0' : '#2672b0', i, j, 2, 2);
   }
   // each city: its walls at their true line, its floor, and Tealmere's water
   for (const c of M.CITIES) {
@@ -533,6 +544,7 @@ export function hudOsseon(g, ws) {
   if (ws.fight) bar(g, ws.fight);
   if (ws.tide) hudTide(g, ws.tide);
   const v = last.viewer;
+  if (!open) hudSoul(g, ws, v);
   if (!open || !v) return;
   g.color(12, 10, 24, 240);
   g.fill(MX - 8, 4, MW + 16, MY + MH + 4);
@@ -556,9 +568,21 @@ export function hudOsseon(g, ws) {
   pin(O.EXCHANGE, [150, 230, 255], 'EXCHANGE', 0, 7);
   pin(O.ASHWRIGHT, [232, 180, 255], 'ASHWRIGHT', 0, 7);
   pin(O.RING, [250, 242, 222], 'RING OF BONES', 0, 11);
+  const siege = O.soulPlaces(), sr = ws.sr;
+  const mark = ([x, y], c, size) => { const [px, py] = at(x, y); g.color(20, 14, 26); g.fill(px - size - 1, py - size - 1, size * 2 + 3, size * 2 + 3); g.color(...c); g.fill(px - size, py - size, size * 2 + 1, size * 2 + 1); };
+  pin(siege.warden, sr?.won && !sr.paid || !sr?.met ? [255, 216, 64] : [220, 190, 130], sr?.met ? 'WARDEN' : 'WARDEN !', 34, -10);
+  if (sr?.met) {
+    siege.braziers.forEach((b, i) => mark(b, sr.lit[i] ? [90, 220, 255] : [120, 110, 110], 2));
+    for (const f of sr.foes) if (!f.dead) mark([f.x, f.y], f.kind === 'hollow' ? [190, 120, 255] : [255, 70, 70], f.kind === 'hollow' ? 1 : 3);
+    g.color(20, 14, 26, 225); g.fill(MX + 6, MY + 6, 168, 62);
+    [[[90, 220, 255], 'BRAZIER (GREY: UNLIT)'], [[190, 120, 255], 'HOLLOW'], [[255, 70, 70], 'BRUTE OR WORSE'], [[255, 216, 64], 'WARDEN']].forEach(([c, name], i) => {
+      g.color(...c); g.fill(MX + 12, MY + 13 + i * 13, 6, 6);
+      g.label(name, MX + 24 + textWidth(name) / 2, MY + 12 + i * 13, 1, '#fff');
+    });
+  }
   pin([v.x, v.y], [255, 90, 90], 'YOU', 18, -3); // (beside the pin, clear of the names above and below)
   // how far is far
-  const long = Math.round(10000 * PER), sx = MX + 14, sy = MY + MH - 16;
+  const long = Math.round(10000 * PER), sx = MX + 14, sy = MY + MH - 50;
   g.color(20, 14, 26); g.fill(sx - 3, sy - 14, long + 6, 24);
   g.color(255, 255, 255); g.fill(sx, sy, long, 2); g.fill(sx, sy - 3, 2, 8); g.fill(sx + long - 2, sy - 3, 2, 8);
   g.label('10000 PACES', sx + long / 2, sy - 11, 1, '#fff');
