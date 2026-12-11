@@ -1,4 +1,4 @@
-﻿// PRIMER, the training planet (from Primer.java), and the way down to it: land, stand in the airlock's
+// PRIMER, the training planet (from Primer.java), and the way down to it: land, stand in the airlock's
 // decontamination chamber, wait for the hatch, walk out. The crew share one set of lessons, tools and bag.
 // No drawing, no input; the state is plain data.
 
@@ -469,7 +469,8 @@ function fly(state, player, dx, dy) {
   if (!v.x && !v.y) return;
   player.moving = true;
   if (dx || dy) player.face = dy < 0 ? 'up' : dy > 0 ? 'down' : dx < 0 ? 'left' : 'right';
-  const blocked = barred(state, player);
+  const air = winging(state, player) ? { ...player, sky: true, airborne: true } : player; // god wings carry you over water and the void
+  const blocked = barred(state, air);
   const steps = Math.ceil(Math.max(Math.abs(v.x), Math.abs(v.y)) / 12);
   const sx = v.x / steps, sy = v.y / steps;
   for (let i = 0; i < steps; i++) {

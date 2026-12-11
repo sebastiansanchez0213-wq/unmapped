@@ -52,11 +52,20 @@ function tile(tx, ty) {
       const kind = sea >= 0.5 ? O.SEA : O.amount(O.BLUE, x, y) > 0.5 ? O.BLUE : O.SOUL;
       const data = texture(kind), at = (mirrored(wy) * 256 + mirrored(wx)) * 4, p = (j * N + i) * 4;
       const dice = Math.abs(Math.sin(Math.floor(wx / 2) * 12.9898 + Math.floor(wy / 2) * 78.233) * 43758.5453) % 1;
-      const foam = sea > 0.42 && sea < 0.5 ? 40 : 0; // the pale line where the acid meets the land
+      const foam = sea > 0.36 && sea < 0.5 ? (sea > 0.45 ? 44 : 22) : 0; // the pale line where the acid meets the land
       for (let k = 0; k < 3; k++) out.data[p + k] = data[at + k] + foam;
       if (kind === O.BLUE) { // the shore sand is dark teal
-        const speck = dice > 0.965 ? 14 : dice < 0.03 ? -10 : 0; // one even colour, with the odd speck
-        out.data[p] = 28 + speck + foam; out.data[p + 1] = 112 + speck + foam; out.data[p + 2] = 106 + speck + foam;
+        let speck = dice > 0.97 ? 7 : dice < 0.025 ? -6 : 0; // one even colour, with the odd speck
+        const ripple = Math.sin(wx * 0.33 + wy * 0.86 + Math.sin(wx * 0.06 + wy * 0.02) * 4) > 0.9; // lines of wind-ripple
+        const wet = sea > 0.12 ? (sea - 0.12) / 0.3 : 0; // darker where the acid has just been
+        const big = Math.abs(Math.sin(wx * 91.7 + wy * 17.3) * 9631.3) % 1; // per dot: small pebbles and shells, not blocks
+        if (ripple) speck += 9;
+        let col = [28 + speck, 112 + speck, 106 + speck];
+        if (wet > 0) col = col.map((v, k) => v - wet * [12, 34, 30][k]);
+        if (big > 0.9985) col = [170, 214, 198]; // a shell
+        else if (big > 0.992) col = [20, 82, 80]; // a pebble
+        else if (big < 0.002) col = [56, 140, 124]; // a sprig of weed
+        out.data[p] = col[0] + foam; out.data[p + 1] = col[1] + foam; out.data[p + 2] = col[2] + foam;
       }
       // Tealmere's bay is its own clear blue, breaking up into the sea (or the foam) round its rim
       if (bay >= 0.5 && (bay - 0.5) * 2.4 > dice * 0.9) {
@@ -130,32 +139,53 @@ export function groundOsseon(g, camX, camY) {
   return whole && !!ring;
 }
 
-/** The keeper's pier: planks over the acid, posts and rails down both edges, lamps, a landing at the end. */
+const wob = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
+/** The piers: planks laid by hand, so none quite straight; leaning posts at uneven gaps, sagging rope, odd broken boards. */
 function paintPier(g, ox, oy, clock) {
-  const [px, py, pw, ph] = O.PIER;
-  if (px > ox + W || px + pw < ox || py > oy + H || py + ph < oy) return;
-  const ctx = g.ctx, B = 6, top = Math.max(py, Math.floor(oy / B) * B), bottom = Math.min(py + ph, oy + H + B);
-  for (let y = top - (top % 12); y < bottom; y += 12) { // planks, one dot-row thick, a dark gap between
-    const row = Math.floor(y / 12), tone = (row * 7) % 3;
-    ctx.fillStyle = ['#8a6238', '#7c5830', '#946a40'][tone]; ctx.fillRect(px - ox, y - oy, pw, 10);
-    ctx.fillStyle = '#c0925c'; ctx.fillRect(px - ox, y - oy, pw, 2);
-    ctx.fillStyle = '#3c2814'; ctx.fillRect(px - ox, y - oy + 10, pw, 2);
-    if (row % 5 === 2) { ctx.fillStyle = '#2c1c0c'; ctx.fillRect(px - ox + 18, y - oy + 3, 4, 4); ctx.fillRect(px + pw - ox - 22, y - oy + 3, 4, 4); }
+  const ctx = g.ctx, R = (x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(Math.round(x - ox), Math.round(y - oy), w, h); };
+  for (const p of O.PIERS) {
+    const top = Math.max(p.top, oy - 24), bottom = Math.min(p.bottom, oy + H + 24);
+    if (bottom <= top) continue;
+    for (let y = Math.floor(top / 12) * 12; y < bottom; y += 12) {
+      const row = y / 12, c = O.pierCentre(p, y), hw = O.pierHalf(p, y);
+      const x0 = c - hw + Math.round(wob(row, p.i) * 12 - 6) + (wob(row, p.i + 9) < 0.1 ? 22 : 0), x1 = c + hw + Math.round(wob(row, p.i + 3) * 12 - 6);
+      const tone = Math.floor(wob(row, p.i + 5) * 4), old = wob(row, p.i + 11) < 0.15;
+      R(x0, y, x1 - x0, 10, old ? '#6a5a44' : ['#8a6238', '#7c5830', '#946a40', '#6e4c2c'][tone]);
+      R(x0, y, x1 - x0, 2, old ? '#8a7a60' : '#c0925c');
+      R(x0, y + 10, x1 - x0, 2, '#2c1c0c');
+      if (wob(row, p.i + 13) < 0.5) { R(x0 + 8 + Math.round(wob(row, 2) * 6), y + 3, 4, 4, '#2c1c0c'); R(x1 - 14 - Math.round(wob(row, 4) * 6), y + 3, 4, 4, '#2c1c0c'); }
+      if (wob(row, p.i + 17) < 0.07) R(x0 + 30 + wob(row, 6) * 80, y + 2, 8, 6, '#1c3c44'); // a gap, with the acid showing through
+      if (wob(row, p.i + 21) < 0.06) R(x1 - 4, y + 2, 16 + Math.round(wob(row, 8) * 14), 8, '#7c5830'); // a loose board sticking out
+    }
+    let y = p.top + Math.round(wob(p.i, 1) * 50);
+    const posts = [];
+    for (; y < p.bottom; y += 70 + Math.round(wob(y, p.i) * 110)) posts.push(y);
+    for (const side of [-1, 1]) {
+      let last = null;
+      for (const py of posts) {
+        const px = O.pierCentre(p, py) + side * (O.pierHalf(p, py) + 10) + Math.round(wob(py, side) * 8 - 4), lean = Math.round((wob(py, 3) - 0.5) * 8), tall = 22 + Math.round(wob(py, 5) * 22);
+        if (py > oy - 80 && py < oy + H + 60 && px > ox - 40 && px < ox + W + 40) {
+          R(px - 6 + lean, py - tall, 12, tall + 20, '#2c1c0c'); R(px - 4 + lean, py - tall, 6, tall + 16, '#6c4a28');
+          R(px - 7 + lean, py - tall - 4, 14, 6, '#3c2814'); R(px - 7 + lean, py - tall - 4, 14, 2, '#a07040');
+          if (wob(py, 7) < 0.4) R(px - 6 + lean, py + 14, 12, 6, '#3c6a5a'); // weed at the waterline
+          if (wob(py, 9) < 0.18) { R(px - 3 + lean, py - tall - 18, 6, 12, '#2c1c0c'); R(px - 2 + lean, py - tall - 16, 4, 8, Math.floor(clock / 14 + py) % 6 ? '#ffd870' : '#ffb840'); } // a lamp
+        }
+        if (last) for (let k = 1; k < 8; k++) { // the rope sags between the posts
+          const u = k / 8, rx = last[0] + (px - last[0]) * u, ry = last[1] + (py - tall + 10 - last[1]) * u + Math.sin(u * Math.PI) * 14;
+          if (ry > oy - 20 && ry < oy + H + 20 && rx > ox - 20 && rx < ox + W + 20) R(rx, ry, 8, 3, '#8a7448');
+        }
+        last = [px + lean, py - tall + 10];
+      }
+    }
   }
-  for (const x of [px - 12, px + pw]) { // the rails
-    ctx.fillStyle = '#2c1c0c'; ctx.fillRect(x - ox, top - oy, 12, bottom - top);
-    ctx.fillStyle = '#6c4a28'; ctx.fillRect(x - ox + 2, top - oy, 6, bottom - top);
-    for (let y = py - (py % 90) + 90; y < bottom; y += 90) if (y > top - 20) { ctx.fillStyle = '#3c2814'; ctx.fillRect(x - ox - 6, y - oy, 24, 24); ctx.fillStyle = '#a07040'; ctx.fillRect(x - ox - 6, y - oy, 24, 6); }
-  }
-  const [kx, ky] = O.KEEPER; // the keeper's lamp and a crate or two
-  if (ky > oy - 80 && ky < oy + H + 80) {
-    const sx = kx - 70 - ox, sy = ky - 60 - oy;
-    ctx.fillStyle = '#2c1c0c'; ctx.fillRect(sx, sy, 8, 48); ctx.fillRect(sx - 8, sy - 8, 24, 12);
+  const [kx, ky] = O.KEEPER; // the keeper's lamp and crates
+  if (ky > oy - 90 && ky < oy + H + 90) {
+    const sx = kx - 76 - ox, sy = ky - 62 - oy;
+    ctx.fillStyle = '#2c1c0c'; ctx.fillRect(sx, sy, 8, 50); ctx.fillRect(sx - 8, sy - 8, 24, 12);
     ctx.fillStyle = Math.floor(clock / 14) % 5 ? '#ffd870' : '#ffb840'; ctx.fillRect(sx - 4, sy - 4, 16, 8);
-    ctx.fillStyle = '#5c4020'; ctx.fillRect(kx + 40 - ox, ky - 24 - oy, 36, 30); ctx.fillStyle = '#8a6238'; ctx.fillRect(kx + 40 - ox, ky - 24 - oy, 36, 8); ctx.fillStyle = '#2c1c0c'; ctx.fillRect(kx + 40 - ox, ky + 6 - oy, 36, 4);
+    for (const [dx, dy, w, h] of [[40, -24, 36, 30], [58, -44, 28, 24]]) { ctx.fillStyle = '#5c4020'; ctx.fillRect(kx + dx - ox, ky + dy - oy, w, h); ctx.fillStyle = '#8a6238'; ctx.fillRect(kx + dx - ox, ky + dy - oy, w, 8); ctx.fillStyle = '#2c1c0c'; ctx.fillRect(kx + dx - ox, ky + dy + h - 4 - oy, w, 4); }
   }
 }
-
 export function paintOsseon(g, ws, camX, camY, clock, viewer) {
   last = { ws, viewer };
   const ctx = g.ctx, smooth = ctx.imageSmoothingEnabled;

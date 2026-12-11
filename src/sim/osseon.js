@@ -82,12 +82,23 @@ const inHouse = (x, y) => (bins.get(`${Math.floor(x / BIN)},${Math.floor(y / BIN
 
 const [HX, HY, HW, HH] = M.RAYHALL;
 export const DESK = [HX + HW / 2, HY + HH + 30];
-// The pier: a boardwalk that runs north from the Ray Center's shore out over the acid, with the keeper near its end.
-const PIER_X = HX + HW + 250;
-const shoreY = (() => { let y = HY + 300; while (y > HY - 6000 && amount(SEA, PIER_X, y) < 0.5) y -= 20; return y; })();
-export const PIER = [PIER_X - 90, shoreY - 900, 180, 1250];
-export function onPier(x, y) { return x > PIER[0] && x < PIER[0] + PIER[2] && y > PIER[1] && y < PIER[1] + PIER[3]; }
-export const KEEPER = [PIER_X, shoreY - 520];
+// The piers: crooked boardwalks that run north from the Ray Center's shore out over the acid. The first one has the keeper.
+function shoreAt(x) { // the first acid going north from open land
+  let y = HY + 2500;
+  while (y < HY + 9000 && amount(SEA, x, y) >= 0.5) y += 40;
+  while (y > HY - 9000 && amount(SEA, x, y) < 0.5) y -= 20;
+  return y;
+}
+const pierAt = (i, x, len, phase) => { const shore = shoreAt(x); return { i, x, phase, shore, top: shore - len, bottom: shore + 330 }; };
+export const PIERS = [
+  pierAt(0, HX + HW + 250, 1000, 0), pierAt(1, HX + HW + 1150, 620, 900), pierAt(2, HX + HW + 2050, 840, 1700),
+  pierAt(3, HX - 1500, 700, 2600), pierAt(4, HX - 2500, 940, 3300),
+];
+export const pierCentre = (p, y) => Math.round(p.x + Math.sin((y + p.phase) / 310) * 70 + Math.sin((y + p.phase) / 117) * 18);
+export const pierHalf = (p, y) => Math.round(76 + Math.sin((y + p.phase) / 173 + 1) * 14 + Math.sin((y + p.phase) / 61) * 6);
+export function onPier(x, y) { return PIERS.some(p => y > p.top && y < p.bottom && Math.abs(x - pierCentre(p, y)) < pierHalf(p, y)); }
+const KEEPER_Y = PIERS[0].shore - 520;
+export const KEEPER = [pierCentre(PIERS[0], KEEPER_Y), KEEPER_Y];
 export const [EXCHANGE, ASHWRIGHT, RING] = [Towns.EXCHANGE_AT, M.ASHWRIGHT, M.RING];
 
 // ---- where the ship comes down: open soul sand between the two cities ----
@@ -194,7 +205,7 @@ const sellable = ws => Object.keys(NAMES).reduce((n, k) => n + count(ws, k), 0);
 
 function solid(ws, x, y, player) {
   if (x < 30 || y < 30 || x > MW - 30 || y > MH - 30) return true;
-  if (water(x, y) && !ws.checkedIn) return true;
+  if (water(x, y) && !ws.checkedIn && !player?.airborne) return true;
   if (Towns.townHouse(x, y) && !(player && Towns.townHouse(player.x, player.y))) return true; // (a save from before the move can walk out)
   if (inHouse(x, y) || (x > HX && x < HX + HW && y > HY && y < HY + HH)) return true;
   if (Cave.rock(seaCave(), x, y) && !(player && Cave.rock(seaCave(), player.x, player.y))) return true;

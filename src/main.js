@@ -28,6 +28,7 @@ import { UpdatesTab } from './client/updatestab.js';
 import { TonguePanel } from './client/tonguepanel.js';
 import { SongPanel } from './client/songpanel.js';
 import { ART } from './client/worldart.js';
+import { VERSION } from './client/updates.js';
 import { drawRecall } from './client/sparkart.js';
 import { HOST_ID } from './sim/space.js';
 import { ChatBox } from './client/chatbox.js';
@@ -452,11 +453,13 @@ async function start() {
     requestAnimationFrame(frame); // asked for first: a drawing slip then costs one picture, not the whole game
     advance();
     // on the title screen the lobby button lives in the settings instead
-    document.getElementById('lobby-open').style.display = atTitle && !lobby ? 'none' : '';
+    document.getElementById('lobby-open').style.display = '';
     if (atTitle) {
       chat.show(null);
       music('title');
       title.draw(ctx);
+      const ver = `VERSION ${VERSION}`;
+      drawText(ctx, ver, 14, VIEW_H - 24, 2, 'rgb(255,224,130)');
       soundHint();
       songCard(ctx, 'title');
       menus.draw(ctx);

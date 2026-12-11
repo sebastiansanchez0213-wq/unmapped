@@ -30,7 +30,7 @@ export function storyTick(state) {
   if (!s.began) {
     if (state.tick < 40) return;
     s.began = true;
-    if (!state.progress.done.some(n => n !== 'Primer')) show(s, 'prologue'); // a game only just begun
+    // (no opening film: a game starts straight on the ship)
     return;
   }
   if (state.tick % 25) return;

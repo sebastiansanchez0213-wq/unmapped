@@ -233,7 +233,7 @@ export const stormloom = {
     for (const p of Object.values(state.players)) if (p.sky && p.area !== 'planet') { delete p.sky; delete p.lift; delete p.wing; }
     for (const p of out) {
       if (p.sky) p.lift = 34 + Math.round(Math.sin(state.tick * 0.09) * 5);
-      else if (!p.hover?.on && !walkable(p.x, p.y) && isleAt(p.x, p.y) < 0) { p.x = PAD.x; p.y = PAD.down + 60; } // (a save from the smaller sky)
+      else if (!p.hover?.on && !(state.progress?.took === 'wings' && p.worn) && !walkable(p.x, p.y) && isleAt(p.x, p.y) < 0) { p.x = PAD.x; p.y = PAD.down + 60; } // (a save from the smaller sky)
       const i = isleAt(p.x, p.y);
       if (i < 0) continue;
       const c = ISLES[i][4];

@@ -64,9 +64,10 @@ function reach(state, ws, name, player) {
   return dist(player, w) <= NEAR ? { wild: true, x: w.x, y: w.y - 30 } : null;
 }
 
+const WILD_ALIENS = false; // nobody to come and find and help
 export function withTame(name, spec) {
   const id = WILD_ON[name];
-  if (!id) return spec;
+  if (!id || !WILD_ALIENS) return spec;
   return {
     ...spec,
     target: (state, ws, player) => spec.target(state, ws, player) ?? reach(state, ws, name, player),
