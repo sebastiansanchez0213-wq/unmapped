@@ -61,10 +61,12 @@ const at0 = (fx, fy) => [Math.round(ISLES[0][0] + fx * ISLES[0][2]), Math.round(
 
 // Clouds you can walk on: firm enough to stand on, strung out from the island like stepping stones. [dx, dy, half width, half height]
 export const CLOUD = new Set();
+export const CLOUD_H = 108; // how high the clouds hang over the ground they are above (the shadow is on the ground)
 const SOLO = ISLES.length === 1;
 for (const [dx, dy, rx, ry] of [
   [2150, 950, 620, 400], [3050, 1450, 600, 380], [3950, 1700, 700, 420], [4900, 1300, 560, 360], [5650, 900, 700, 430], [6500, 600, 560, 340], [7300, 200, 800, 500],
   [3800, 2450, 650, 420], [3450, 3200, 600, 380], [-300, -2250, 700, 420], [-1200, -2650, 640, 400],
+  [-3100, 200, 640, 400], [-4000, -100, 600, 380], [-200, 3300, 640, 400], [750, 3700, 600, 380],
 ]) { CLOUD.add(ISLES.length); ISLES.push([ISLES[0][0] + dx, ISLES[0][1] + dy, rx, ry, 0]); }
 
 /** How far island `i` reaches at angle `a`, as a share of its oval: the coast is not a smooth line. */
@@ -80,6 +82,20 @@ export function isleAt(x, y, margin = 0) {
   return -1;
 }
 
+const inIsle = (i, x, y, margin) => {
+  const [ix, iy, rx, ry] = ISLES[i];
+  if (Math.abs(x - ix) > rx * 1.15 || Math.abs(y - iy) > ry * 1.15) return false;
+  const dx = (x - ix) / rx, dy = (y - iy) / ry;
+  return Math.hypot(dx, dy) < coast(i, Math.atan2(dy, dx)) - margin / Math.min(rx, ry);
+};
+/** On the island itself. */
+export const groundAt = (x, y, margin = 0) => inIsle(0, x, y, margin);
+/** On one of the clouds hanging over it (you only get up there by a gas vent). */
+export function cloudAt(x, y, margin = 0) {
+  for (const i of CLOUD) if (inIsle(i, x, y, margin)) return true;
+  return false;
+}
+
 export function onBridge(x, y) {
   return BRIDGES.some(([a, b]) => {
     const [ax, ay] = ISLES[a], [bx, by] = ISLES[b];
@@ -89,7 +105,7 @@ export function onBridge(x, y) {
   });
 }
 
-export const walkable = (x, y) => isleAt(x, y, 18) >= 0 || onBridge(x, y);
+export const walkable = (x, y, layer) => (layer === 'cloud' ? cloudAt(x, y, 18) : groundAt(x, y, 18));
 
 /** A spot drawn on the small sheet, moved with its island `i`. */
 export const BERRIES = [at0(-0.45, -0.35), at0(0.3, 0.55), at0(-0.5, 0.4), at0(0.1, -0.62), at0(0.55, -0.3)];
@@ -121,7 +137,7 @@ for (let k = 0; k < 7; k++) { // spread round the island
 }
 for (const [ci, kind] of [[4, 10], [6, 5]]) { // out on the clouds
   const [x, y] = ISLES[1 + ci]; // (the first cloud is isle 1)
-  WONDERS.push({ x, y, kind, chain: 0 });
+  WONDERS.push({ x, y, kind, chain: 0, cloud: true });
 }
 
 // ---- the creatures that took to the air. [name, what you notice] ----
@@ -138,6 +154,10 @@ export const SPECIES = [
   ['SNAILOON', 'A snail that filled its own shell with gas and has not been down since.'],
   ['GLASSFLY', 'You can see its lunch, its heart and the cloud behind it, all at once.'],
   ['TWIN KITE', 'Two creatures joined by one long cord. They have clearly had arguments.'],
+  // the life of the clouds, found nowhere else (kinds 12 to 14)
+  ['GLIMMERLING', 'A bubble of warm gas with a lamp inside. It drifts after the brightest thing near, which is usually you, and goes shy when you reach out.'],
+  ['TUMBLEBLOOM', 'A ball of soft fronds that rolls along the cloud and opens like a flower wherever it stops. Nobody has seen it stay open for long.'],
+  ['SHEETFOLD', 'A creature as flat as a page. It folds itself smaller to cross a gap, and opens again on the far side with a faint click.'],
 ];
 
 /** Each one out there: [species, home x, home y, how far it ranges, speed]. The first five live round the landing. */
@@ -145,6 +165,11 @@ export const FLIERS = [
   [0, ...at0(-0.3, 0.2), 320, 0.004], [1, ...at0(0.3, -0.3), 330, 0.011], [2, ...at0(0, -0.7), 480, 0.0026],
   [3, ...at0(-0.6, -0.2), 360, 0.002], [4, ...at0(0.1, 0.7), 620, 0.0034],
 ];
+// the cloud life: two or three of each on the clouds, never on the ground
+for (const [ci, kind] of [[2, 12], [4, 13], [6, 14], [9, 12], [11, 13], [13, 14], [0, 13], [5, 12]]) {
+  const [x, y, rx] = ISLES[1 + ci];
+  FLIERS.push([kind, x, y, Math.round(rx * 0.45), 0.0025 + lot(ci, kind) * 0.004]);
+}
 CHAINS.forEach((_, c) => {
   if (c < 4) return;
   const mine = ISLES.filter(isle => isle[4] === c);
@@ -157,6 +182,7 @@ CHAINS.forEach((_, c) => {
 
 /** The kinds of flier that live in the sky as it is now. */
 export const KINDS = [...new Set(FLIERS.map(f => f[0]))];
+export const CLOUD_KINDS = [12, 13, 14];
 
 export function flierAt(k, tick) {
   const [, x, y, r, speed] = FLIERS[k], t = tick * speed + k * 2.1;
@@ -175,13 +201,22 @@ Object.assign(ITEMS, {
 /** Where they lie: a couple on every island, two kinds to a chain, so getting all four means leaving the landing isles. */
 export const SNODES = [];
 ISLES.forEach(([x, y, rx, ry, c], i) => {
-  if (CLOUD.has(i)) { SNODES.push({ x: Math.round(x + rx * 0.2), y: Math.round(y), kind: i % 4 }); return; } // one on each cloud
+  if (CLOUD.has(i)) { SNODES.push({ x: Math.round(x + rx * 0.2), y: Math.round(y), kind: i % 4, cloud: true }); return; } // one on each cloud
   const n = SOLO ? 12 : rx > 800 ? 3 : 2;
   for (let k = 0; k < n; k++) {
     const a = SOLO ? k * 6.28 / n + lot(i, 50 + k) * 0.4 : lot(i, 50 + k) * 6.28, f = 0.3 + lot(i, 60 + k) * 0.35;
     SNODES.push({ x: Math.round(x + Math.cos(a) * rx * f), y: Math.round(y + Math.sin(a) * ry * f), kind: SOLO ? k % 4 : (c + k % 2) % 4 });
   }
 });
+
+// ---- gas vents: the island breathes out now and then. Stand on one when it does and it throws you up to the clouds. ----
+export const GEYSERS = [[0.78, 0.35, 1], [-0.12, -0.85, 10], [-0.85, 0.1, 12], [0, 0.85, 14]].map(([fx, fy, to]) => { const [x, y] = at0(fx, fy); return { x, y, to: [ISLES[to][0], ISLES[to][1]] }; });
+export const GEYSER_PERIOD = 720, LAUNCH = 80, FALL = 230;
+/** Each vent is quiet, then rumbles and bubbles for a couple of seconds, then erupts. They are not all in step. */
+export function geyser(i, tick) {
+  const t = (tick + i * 211) % GEYSER_PERIOD;
+  return t >= 600 ? { erupting: true, u: (t - 600) / (GEYSER_PERIOD - 600) } : t >= 480 ? { warn: true, u: (t - 480) / 120 } : { rest: true };
+}
 
 const dist = (a, x, y) => Math.hypot(a.x - x, a.y - y);
 const say = (p, text) => { p.notice = text; p.noticeId++; };
@@ -195,28 +230,36 @@ function grown(ws) {
   while (ws.seen.length < SPECIES.length) ws.seen.push(false);
   ws.found ??= [];
   ws.got ??= {};
+  ws.rode ??= false;
+  ws.floated ??= false;
   ws.kinds ??= [false, false, false, false];
 }
 
 /** What E would do just now, nearest need first. */
 function inReach(state, ws, player) {
+  if (player.launch || player.layer === 'float') return null; // you are in the air
+  const up = player.layer === 'cloud', lift = up ? CLOUD_H : 0;
   for (let k = 0; k < FLIERS.length; k++) {
-    if (ws.seen[FLIERS[k][0]]) continue;
+    const kind = FLIERS[k][0];
+    if (ws.seen[kind] || (kind >= 12 && !up)) continue; // the cloud life is only up on the clouds
     const f = flierAt(k, state.tick);
-    if (dist(player, f.x, f.y) < 190) return { kind: 'watch', k, x: f.x, y: f.y };
+    if (dist(player, f.x, f.y) < 190) return { kind: 'watch', k, x: f.x, y: f.y - (kind >= 12 ? CLOUD_H : 0) };
   }
   if (player.sky) return { kind: 'land', x: player.x, y: player.y };
+  for (let i = 0; i < SNODES.length; i++) {
+    if (!ws.got[i] && !!SNODES[i].cloud === up && dist(player, SNODES[i].x, SNODES[i].y) < 80) return { kind: 'sample', i, x: SNODES[i].x, y: SNODES[i].y - (SNODES[i].cloud ? CLOUD_H : 0) };
+  }
+  for (let i = 0; i < WONDERS.length; i++) {
+    const w = WONDERS[i];
+    if (!ws.found?.includes(i) && !!w.cloud === up && dist(player, w.x, w.y) < 150) return { kind: 'wonder', i, x: w.x, y: w.y - (w.cloud ? CLOUD_H : 0) };
+  }
+  if (up) return { kind: 'jump', x: player.x, y: player.y - lift };
   for (let i = 0; i < BERRIES.length; i++) {
     if (!ws.berry[i] && dist(player, ...BERRIES[i]) < 90) return { kind: 'berry', i, x: BERRIES[i][0], y: BERRIES[i][1] };
   }
-  for (let i = 0; i < SNODES.length; i++) {
-    if (!ws.got[i] && dist(player, SNODES[i].x, SNODES[i].y) < 80) return { kind: 'sample', i, x: SNODES[i].x, y: SNODES[i].y };
-  }
+
   if (!ws.tamed && dist(player, ROOST.x, ROOST.y) < 130) return { kind: 'tame', x: ROOST.x, y: ROOST.y };
-  for (let i = 0; i < WONDERS.length; i++) {
-    const w = WONDERS[i];
-    if (!ws.found?.includes(i) && dist(player, w.x, w.y) < 150) return { kind: 'wonder', i, x: w.x, y: w.y };
-  }
+
   if (ws.tamed && dist(player, ws.bird.x, ws.bird.y) < 150) return { kind: 'mount', x: ws.bird.x, y: ws.bird.y };
   return null;
 }
@@ -227,6 +270,7 @@ export function stormAuto(ws) {
   ws.berry = ws.berry.map(() => true);
   ws.tamed = true;
   ws.kinds = [true, true, true, true];
+  ws.rode = ws.floated = true;
   ws.reached = ws.reached.map(() => true);
   ws.seen = ws.seen.map(() => true);
 }
@@ -240,14 +284,18 @@ export const stormloom = {
 
   solid(ws, x, y, player) {
     if (x < 40 || y < 40 || x > MW - 40 || y > MH - 40) return true;
-    return player?.sky ? false : !walkable(x, y);
+    return player?.sky || player?.launch || player?.layer === 'float' ? false : !walkable(x, y, player?.layer);
   },
-  free: (ws, player) => !!player.sky,
+  free: (ws, player) => !!player.sky || !!player.launch || player.layer === 'float',
   heavy: (ws, player) => (player.sky ? 0.02 : 0), // it carries on gliding when you let go
 
   // a bird is not a pair of legs: you only ask it which way. It banks round in a wide curve, takes a while to get
   // going and longer to stop, surges with each wing beat and gets pushed about by the wind.
   slide(ws, player, x, y) {
+    if (player.layer === 'float') { // drifting down under a puff of gas: slow, steerable, pushed a little by the air
+      const k = player.keys, t = player.fall?.t ?? 0;
+      return [player.x + (k?.x ?? 0) * 2.6 + Math.sin(t * 0.03) * 0.5, player.y + (k?.y ?? 0) * 2.6 + Math.cos(t * 0.02) * 0.3];
+    }
     if (!player.sky) return null;
     const w = player.wing ??= { a: player.face === 'left' ? Math.PI : 0, v: 0, t: 0 }, k = player.keys;
     w.t++;
@@ -269,20 +317,53 @@ export const stormloom = {
     delete player.sky;
     delete player.lift;
     delete player.wing;
+    delete player.layer;
+    delete player.launch;
+    delete player.fall;
     tell(player, 'STORMLOOM: there is no ground here. Islands hang in the clouds, and everything that lives on them learned to fly.',
       'Bridges join the islands of a chain. To cross to another chain you will need wings that are not yours.',
       'A big blue Cloudwing roosts on the far eastern island. It is very fond of skyberries. Pick three and take them to it.',
-      'One island to start with: berries, a pond, old wonders and four kinds of sample to pick up. The rest of the sky nobody has charted yet.');
+      'One island to start with: berries, a pond, old wonders and four kinds of sample to pick up.',
+      'Gas vents breathe out round the rim. Stand on one when it erupts and it will throw you up to the clouds. Jump off up there and you float softly back down.');
   },
   walked() {},
 
   tick(state, ws, out) {
     grown(ws);
-    for (const p of Object.values(state.players)) if (p.sky && p.area !== 'planet') { delete p.sky; delete p.lift; delete p.wing; }
+    for (const p of Object.values(state.players)) if ((p.sky || p.layer || p.launch) && p.area !== 'planet') { delete p.sky; delete p.lift; delete p.wing; delete p.layer; delete p.launch; delete p.fall; }
     for (const p of out) {
       if (p.x > MW - 60 || p.y > MH - 60) { p.x = PAD.x; p.y = PAD.down + 60; delete p.sky; delete p.lift; delete p.wing; } // (a save from the bigger sky)
+      const winged = state.progress?.took === 'wings' && p.worn;
       if (p.sky) p.lift = 34 + Math.round(Math.sin(state.tick * 0.09) * 5);
-      else if (!p.hover?.on && !(state.progress?.took === 'wings' && p.worn) && !walkable(p.x, p.y) && isleAt(p.x, p.y) < 0) { p.x = PAD.x; p.y = PAD.down + 60; } // (a save from the smaller sky)
+      else if (p.launch) { // thrown up by a vent: a high arc to the cloud, no steering
+        const f = p.launch, u = Math.min(1, ++f.t / LAUNCH);
+        p.x = f.x0 + (f.x1 - f.x0) * u; p.y = f.y0 + (f.y1 - f.y0) * u; p.frozen = 2;
+        p.lift = Math.round(CLOUD_H * u + Math.sin(u * Math.PI) * 150);
+        if (u >= 1) { delete p.launch; p.layer = 'cloud'; p.lift = CLOUD_H; ws.rode = true; say(p, 'UP ON THE CLOUDS. E TO JUMP OFF AND FLOAT DOWN.'); }
+        continue;
+      } else if (p.layer === 'float') { // drifting down; it ends on the ground, or it carries you back over it
+        const f = p.fall ??= { t: 0 }, u = Math.min(1, ++f.t / FALL);
+        p.lift = Math.round(CLOUD_H * (1 - u) ** 1.3);
+        if (u >= 1) {
+          if (groundAt(p.x, p.y, 8)) { delete p.layer; delete p.fall; p.lift = 0; ws.floated = true; say(p, 'A SOFT LANDING'); }
+          else { p.lift = 6; const [ix, iy] = ISLES[0], d = Math.hypot(ix - p.x, iy - p.y) || 1; p.x += (ix - p.x) / d * 3; p.y += (iy - p.y) / d * 3; } // not over the ground yet: the air carries you in
+        }
+        continue;
+      } else if (p.layer === 'cloud') {
+        p.lift = CLOUD_H;
+        if (!cloudAt(p.x, p.y, 0) && !p.hover?.on) { p.x = PAD.x; p.y = PAD.down + 60; delete p.layer; p.lift = 0; }
+      } else {
+        if (!p.hover?.on && !winged && !groundAt(p.x, p.y, 0)) { p.x = PAD.x; p.y = PAD.down + 60; } // (a save from the smaller sky)
+        else if (!p.hover?.on && !winged && !state.auto) {
+          for (let g = 0; g < GEYSERS.length; g++) { // standing on a vent when it erupts
+            if (geyser(g, state.tick).erupting && Math.hypot(p.x - GEYSERS[g].x, p.y - GEYSERS[g].y) < 110) {
+              p.launch = { t: 0, x0: p.x, y0: p.y, x1: GEYSERS[g].to[0], y1: GEYSERS[g].to[1] };
+              say(p, 'THE VENT THROWS YOU UP!');
+              break;
+            }
+          }
+        }
+      }
       const i = isleAt(p.x, p.y);
       if (i < 0) continue;
       const c = ISLES[i][4];
@@ -325,6 +406,10 @@ export const stormloom = {
       ws.kinds[kind] = true;
       gain(state, player, SAMPLE_IDS[kind]);
       say(player, `${SAMPLE_NAMES[kind]}  (${count(ws.kinds)} OF 4 KINDS)`);
+    } else if (t.kind === 'jump') {
+      player.layer = 'float';
+      player.fall = { t: 0 };
+      say(player, 'YOU STEP OFF AND FLOAT. STEER TO LAND ON THE ISLAND.');
     } else if (t.kind === 'berry') {
       ws.berry[t.i] = true;
       say(player, `SKYBERRIES (${Math.min(3, picked(ws))} OF 3)`);
@@ -337,8 +422,12 @@ export const stormloom = {
       player.sky = true;
       player.lift = 34;
       say(player, 'UP YOU GO. E OVER AN ISLAND TO GET DOWN.');
+    } else if (cloudAt(player.x, player.y, 18)) { // the Cloudwing sets you down on a cloud
+      delete player.sky; delete player.wing; delete player.drift;
+      player.layer = 'cloud'; player.lift = CLOUD_H;
+      ws.bird.x = player.x - 90; ws.bird.y = player.y;
     } else if (!walkable(player.x, player.y)) {
-      say(player, 'NOTHING BUT CLOUD BELOW. FLY OVER AN ISLAND FIRST.');
+      say(player, 'NOTHING BUT AIR BELOW. FLY OVER THE ISLAND FIRST.');
     } else {
       delete player.sky;
       delete player.lift;
@@ -355,6 +444,8 @@ export const stormloom = {
       [ws.tamed ? 'PICK SKYBERRIES: DONE' : `PICK SKYBERRIES (${Math.min(3, picked(ws))}/3)`, ws.tamed || picked(ws) >= 3],
       [ws.tamed ? 'BEFRIEND THE CLOUDWING: DONE' : 'TAKE THEM TO THE CLOUDWING ON THE EAST SIDE', ws.tamed],
       ...[1, 2, 3].filter(c => c < CHAINS.length).map(c => [`FLY TO ${CHAINS[c]} (${['', 'NORTH', 'WEST', 'SOUTH'][c]})`, !!ws.reached[c]]),
+      [ws.floated ? 'RIDE A GAS VENT UP AND FLOAT BACK DOWN: DONE' : ws.rode ? 'JUMP OFF THE CLOUD AND FLOAT DOWN' : 'RIDE A GAS VENT UP TO THE CLOUDS', !!ws.floated],
+      [`FIND THE LIFE OF THE CLOUDS (${CLOUD_KINDS.filter(k => ws.seen[k]).length}/3)`, CLOUD_KINDS.every(k => ws.seen[k])],
       [`GATHER ONE OF EACH SKY SAMPLE (${count(ws.kinds ?? [])}/4)`, count(ws.kinds ?? []) === 4],
       [`WATCH THE FLYING LIFE NEARBY (${round}/5)`, round === 5],
       ...(CHAINS.length > 1 ? [[`EXTRA: VISIT EVERY ISLE CHAIN (${count(ws.reached)}/${CHAINS.length})`, count(ws.reached) === CHAINS.length, true]] : []),

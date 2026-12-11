@@ -2,7 +2,7 @@
 // rope bridges, cloud trees, the creatures that fly, and the Cloudwing you ride. All square pixels, four to a dot.
 
 import { VIEW_W as W, VIEW_H as H } from '../sim/space.js';
-import { MW, MH, PAD, ISLES, onBridge, BRIDGES, BERRIES, CLOUD, POND, PATHS, SNODES, SAMPLE_NAMES, ROOST, FLIERS, SPECIES, WONDERS, WONDER_KINDS, CHAINS, LOOKS, coast, isleAt, flierAt } from '../sim/stormloom.js';
+import { MW, MH, PAD, ISLES, onBridge, BRIDGES, BERRIES, CLOUD, CLOUD_H, GEYSERS, geyser, KINDS, POND, PATHS, SNODES, SAMPLE_NAMES, ROOST, FLIERS, SPECIES, WONDERS, WONDER_KINDS, CHAINS, LOOKS, coast, isleAt, flierAt } from '../sim/stormloom.js';
 import { hash, fbm } from '../sim/smallplanet.js';
 
 const D = 6;        // one pixel of this world, the same chunk as the rest of the game's ground
@@ -152,11 +152,20 @@ export function paintStorm(g, ws, cx, cy, clock, viewer) {
     s.oval(0, 0, rx * 0.86 / 4, ry * 0.62 / 4, cloud ? 'rgba(60,24,70,0.16)' : 'rgba(50,16,60,0.26)');
     s.oval(0, 0, rx * 0.6 / 4, ry * 0.42 / 4, cloud ? 'rgba(60,24,70,0.10)' : 'rgba(40,10,50,0.22)');
   }
-  for (let i = 0; i < ISLES.length; i++) {
-    const [x, y, rx, ry] = ISLES[i];
+  const up = viewer?.layer === 'cloud' || viewer?.layer === 'float' || !!viewer?.launch; // up with the clouds, or seeing them from the ground
+  for (let pass = 0; pass < 3; pass++) for (let i = 0; i < ISLES.length; i++) {
+    const [x, y, rx, ry] = ISLES[i], cloud = CLOUD.has(i);
+    if (pass === 0 ? cloud : !cloud) continue;
     if (x + rx * 1.2 < cx || x - rx * 1.2 > cx + W || y + ry * 2 < cy || y - ry * 1.2 > cy + H) continue;
-    const p = isle(i), bob = CLOUD.has(i) ? Math.round(Math.sin(clock * 0.03 + i * 1.7) * 2) : 0; // clouds breathe a little
-    ctx.drawImage(p.image, Math.round((x - cx) / D - p.mx) * D, (Math.round((y - cy) / D - p.my) + bob) * D, p.image.width * D, p.image.height * D);
+    if (pass === 1) { // a cloud's shadow on the ground under it
+      const s = pen(ctx, x - cx, y - cy + 14);
+      s.oval(0, 0, rx * 0.95 / 4, ry * 0.8 / 4, 'rgba(40,20,70,0.20)'); s.oval(0, 0, rx * 0.65 / 4, ry * 0.55 / 4, 'rgba(40,20,70,0.14)');
+      continue;
+    }
+    const p = isle(i), bob = cloud ? Math.round(Math.sin(clock * 0.03 + i * 1.7)) : 0, lift = cloud ? Math.round(CLOUD_H / D) : 0; // clouds hang high and breathe a little
+    if (cloud && !up) ctx.globalAlpha = 0.68; // from the ground they are overhead
+    ctx.drawImage(p.image, Math.round((x - cx) / D - p.mx) * D, (Math.round((y - cy) / D - p.my) + bob - lift) * D, p.image.width * D, p.image.height * D);
+    ctx.globalAlpha = 1;
   }
   for (const [a, b] of BRIDGES) { // planks hung between two ropes, only over the open air
     const [ax, ay] = ISLES[a], [bx, by] = ISLES[b], len = Math.hypot(bx - ax, by - ay), ux = (bx - ax) / len, uy = (by - ay) / len;
@@ -209,6 +218,7 @@ function plant(ctx, x, y, p, t) {
 
 // ---- the creatures ----
 function flier(ctx, x, y, k, t, flip) {
+  if (k >= 12) return cloudLife(ctx, x, y, k, t, flip);
   if (k >= 5) return farFlier(ctx, x, y, k, t, flip);
   const s = pen(ctx, x, y), f = flip ? -1 : 1, beat = Math.sin(t * 0.16 + k * 2), up = -22 - Math.round(Math.sin(t * 0.04 + k) * 3);
   const R = (dx, dy, w, h, c) => s.R(f > 0 ? dx : -dx - w + 1, dy + up, w, h, c), O = (dx, dy, rx, ry, c) => s.oval(f * dx, dy + up, rx, ry, c);
@@ -251,6 +261,51 @@ function flier(ctx, x, y, k, t, flip) {
 }
 
 /** The Cloudwing: sky blue, long necked, two plumes trailing from its head, and wings made of cloud. `part` splits it round a rider. */
+/** The life of the clouds: three kinds that live nowhere else and are like nothing on the ground. */
+function cloudLife(ctx, x, y, k, t, flip) {
+  const s = pen(ctx, x, y), f = flip ? -1 : 1;
+  s.oval(0, 8, 10, 3, 'rgba(60,40,90,0.22)');
+  if (k === 12) { // GLIMMERLING: a bubble of gas with a lamp in it and two threads that trail
+    const bob = Math.round(Math.sin(t * 0.07) * 3), glow = 0.6 + Math.sin(t * 0.11) * 0.4;
+    for (const side of [-1, 1]) for (let j = 0; j < 14; j++) s.R(side * 3 - f * (4 + j * 0.9) + Math.sin(t * 0.12 + j * 0.5) * 2, -6 + bob + j * 1.1, 2, 2, j > 9 ? '#fff6c8' : '#8ad0e8');
+    s.oval(0, -14 + bob, 11, 12, 'rgba(150,220,240,0.55)'); s.oval(-1, -15 + bob, 9, 10, 'rgba(200,244,252,0.7)');
+    s.oval(0, -14 + bob, 5, 5, `rgba(255,${Math.round(210 + glow * 40)},${Math.round(90 + glow * 80)},1)`); s.R(-1, -16 + bob, 2, 2, '#ffffff');
+    s.R(f * 4 - 1, -17 + bob, 2, 2, '#1c3040'); s.R(f * 8 - 1, -15 + bob, 2, 2, '#1c3040');
+  } else if (k === 13) { // TUMBLEBLOOM: a ball of fronds that rolls, and opens into a flower where it stops
+    const phase = (t * 0.012) % 1, open = phase > 0.7 ? Math.sin((phase - 0.7) / 0.3 * Math.PI) : 0, roll = phase < 0.7 ? t * 0.2 : 0;
+    s.puff(0, -10, 9 + open * 3, '#7a3a86', '#c668b8', '#ffb8e0');
+    for (let a = 0; a < 10; a++) {
+      const ang = a * Math.PI * 2 / 10 + roll, len = 8 + open * 9 + (a % 2) * 3;
+      for (let j = 4; j < len; j += 2) s.R(Math.cos(ang) * j - 1, -10 + Math.sin(ang) * j * 0.85 - 1, 3, 3, a % 3 ? '#e08ad0' : '#ffd8f0');
+    }
+    if (open > 0.3) s.oval(0, -10, 4, 3, '#fff0a0');
+  } else { // SHEETFOLD: flat as a page; it folds smaller to cross a gap and opens again
+    const fold = (Math.sin(t * 0.045) + 1) / 2, w = 5 + Math.round(fold * 13), h = 8 + Math.round((1 - fold) * 7);
+    s.R(-w, -h - 8, w * 2, h * 2, '#9ae8d0'); s.R(-w + 2, -h - 6, w * 2 - 4, h * 2 - 4, '#d4fff0');
+    for (let j = 1; j < 3; j++) s.R(-w + j * (w * 2 / 3), -h - 8, 1, h * 2, '#5cb8a0');
+    s.R(-w, -h - 8, w * 2, 1, '#ffffff'); s.R(-w, h - 9, w * 2, 1, '#5cb8a0');
+    s.R(f * (w - 4) - 1, -h - 3, 2, 2, '#103c34'); s.R(f * (w - 9) - 1, -h - 3, 2, 2, '#103c34');
+  }
+}
+
+/** A gas vent in the ground: a ring of cracked rock, bubbling before it goes and a tall pale column when it does. */
+function vent(ctx, x, y, st, t, i) {
+  const s = pen(ctx, x, y);
+  s.oval(0, 2, 40, 14, 'rgba(40,20,60,0.3)'); s.oval(0, 0, 36, 12, '#6c5470'); s.oval(0, -1, 28, 9, '#4a3450'); s.oval(0, -1, 20, 6, st.rest ? '#2c1c34' : '#8a60a8');
+  for (let a = 0; a < 7; a++) { const ang = a * 0.9 + i; s.R(Math.cos(ang) * 34 - 2, Math.sin(ang) * 11 - 2, 5, 3, '#8a7890'); }
+  if (st.warn) { // it rumbles and bubbles
+    const shake = Math.round(Math.sin(t * 0.9) * (1 + st.u * 2));
+    for (let n = 0; n < 4; n++) { const up = ((t * 0.6 + n * 11) % 30) * (0.6 + st.u), r = 3 + st.u * 3; s.puff(shake + (n - 1.5) * 7, -4 - up, r, '#a090c0', '#d8c8ec', '#ffffff'); }
+  } else if (st.erupting) { // a tall column of pale gas
+    const rise = Math.min(1, st.u * 5), fade = st.u > 0.7 ? 1 - (st.u - 0.7) / 0.3 : 1, top = 340 * rise;
+    for (let h = 0; h < top; h += 14) {
+      const w = 12 + h * 0.07 + Math.sin(t * 0.4 + h * 0.1) * 2, a = (0.85 - h / 500) * fade;
+      s.oval(Math.sin(t * 0.2 + h * 0.05) * 3, -h - 6, w, 10, `rgba(236,226,255,${Math.max(0.05, a)})`);
+      s.oval(0, -h - 6, w * 0.55, 6, `rgba(255,255,255,${Math.max(0.05, a)})`);
+    }
+    s.oval(0, -2, 44 + st.u * 30, 12 + st.u * 6, `rgba(255,255,255,${0.35 * fade})`); // a ring of gas along the ground
+  }
+}
 function cloudwing(ctx, x, y, t, flip, flying, part = 'all') {
   const s = pen(ctx, x, y), f = flip ? -1 : 1;
   const beat = flying ? Math.sin(t * 0.18) : Math.sin(t * 0.04) * 0.25;
@@ -389,7 +444,8 @@ export function standingStorm(g, ws, cx, cy, clock, viewer) {
   }
   WONDERS.forEach((w, i) => {
     if (!seen(w.x, w.y)) return;
-    out.push({ id: `wonder${i}`, y: w.y, draw: () => { wonder(ctx, w.x - cx, w.y - cy, w.kind, clock); if (!ws.found?.includes(i)) g.label(WONDER_KINDS[w.kind][0], w.x - cx, w.y - cy + 18, 1, '#fff0b0'); } });
+    const hi = w.cloud ? CLOUD_H : 0;
+    out.push({ id: `wonder${i}`, y: w.y, draw: () => { wonder(ctx, w.x - cx, w.y - cy - hi, w.kind, clock); if (!ws.found?.includes(i)) g.label(WONDER_KINDS[w.kind][0], w.x - cx, w.y - cy - hi + 18, 1, '#fff0b0'); } });
   });
   BERRIES.forEach(([x, y], i) => {
     if (!seen(x, y)) return;
@@ -405,17 +461,22 @@ export function standingStorm(g, ws, cx, cy, clock, viewer) {
   SNODES.forEach((n, i) => {
     if (ws.got?.[i] || !seen(n.x, n.y)) return;
     out.push({ id: `sample${i}`, y: n.y, draw: () => {
-      const s = pen(ctx, n.x - cx, n.y - cy), [r, gr, b] = GLOW[n.kind], pulse = 0.5 + Math.sin(clock * 0.06 + i) * 0.5;
+      const hi = n.cloud ? CLOUD_H : 0, s = pen(ctx, n.x - cx, n.y - cy - hi), [r, gr, b] = GLOW[n.kind], pulse = 0.5 + Math.sin(clock * 0.06 + i) * 0.5;
       s.oval(0, 1, 9, 3, 'rgba(30,20,50,0.3)');
       s.R(-3, -9, 6, 9, `rgb(${r * 0.6 | 0},${gr * 0.6 | 0},${b * 0.6 | 0})`);
       s.R(-2, -12, 4, 4, `rgb(${r},${gr},${b})`);
       s.R(-1, -14 - Math.round(pulse * 2), 2, 2, '#ffffff');
-      g.label(SAMPLE_NAMES[n.kind], n.x - cx, n.y - cy + 12, 1, `rgb(${r},${gr},${b})`);
+      g.label(SAMPLE_NAMES[n.kind], n.x - cx, n.y - cy - hi + 12, 1, `rgb(${r},${gr},${b})`);
     } });
+  });
+  GEYSERS.forEach((v, i) => {
+    if (!seen(v.x, v.y - 360)) return;
+    out.push({ id: `vent${i}`, y: v.y, draw: () => vent(ctx, v.x - cx, v.y - cy, geyser(i, clock), clock, i) });
   });
   FLIERS.forEach(([kind], k) => {
     const f = flierAt(k, clock);
-    if (seen(f.x, f.y)) out.push({ id: `flier${k}`, y: f.y + 60, draw: () => { flier(ctx, f.x - cx, f.y - cy, kind, clock, !f.flip); if (!ws.seen[kind]) g.label(SPECIES[kind][0], f.x - cx, f.y - cy + 14, 1, '#fff0b0'); } });
+    const hi = kind >= 12 ? CLOUD_H : 0;
+    if (seen(f.x, f.y)) out.push({ id: `flier${k}`, y: f.y + 60, draw: () => { flier(ctx, f.x - cx, f.y - cy - hi, kind, clock, !f.flip); if (!ws.seen[kind]) g.label(SPECIES[kind][0], f.x - cx, f.y - cy - hi + 14, 1, '#fff0b0'); } });
   });
   if (!ws.tamed) {
     if (seen(ROOST.x, ROOST.y)) out.push({ id: 'roost', y: ROOST.y, draw: () => {
@@ -511,9 +572,14 @@ export function underStorm(g, o, x, y) {
   cloudwing(g.ctx, x, y + 22 - (o.lift ?? 0), clockNow(), o.face === 'left', true, 'back');
 }
 export function overStorm(g, o, x, y) {
+  if (o.layer === 'float') { // the puff of gas that holds you up
+    const s = pen(g.ctx, x, y - (o.lift ?? 0) - 46), sway = Math.round(Math.sin(clockNow() * 0.08) * 2);
+    for (const side of [-1, 1]) for (let j = 0; j < 8; j++) s.R(side * (10 - j) + sway * j / 8, 2 + j * 3, 1, 3, 'rgba(255,255,255,0.55)');
+    s.oval(sway, 0, 22, 11, 'rgba(180,200,240,0.55)'); s.oval(sway - 1, -2, 18, 8, 'rgba(236,244,255,0.75)'); s.oval(sway - 3, -4, 8, 3, 'rgba(255,255,255,0.9)');
+  }
   if (o.sky) cloudwing(g.ctx, x, y + 22 - (o.lift ?? 0), clockNow(), o.face === 'left', true, 'front');
 }
 
 export function bannerStorm(ws) {
-  return `SAMPLES ${(ws.kinds ?? []).filter(Boolean).length} / 4   WONDERS ${ws.found?.length ?? 0} / ${WONDERS.length}   CREATURES ${ws.seen.filter(Boolean).length} / 5`;
+  return `SAMPLES ${(ws.kinds ?? []).filter(Boolean).length} / 4   WONDERS ${ws.found?.length ?? 0} / ${WONDERS.length}   CREATURES ${KINDS.filter(k => ws.seen[k]).length} / ${KINDS.length}`;
 }
