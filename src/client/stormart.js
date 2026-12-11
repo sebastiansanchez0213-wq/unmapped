@@ -273,20 +273,57 @@ function cloudLife(ctx, x, y, k, t, flip) {
     s.R(f * 4 - 1, -17 + bob, 2, 2, '#1c3040'); s.R(f * 8 - 1, -15 + bob, 2, 2, '#1c3040');
   } else if (k === 13) { // TUMBLEBLOOM: a ball of fronds that rolls, and opens into a flower where it stops
     const phase = (t * 0.012) % 1, open = phase > 0.7 ? Math.sin((phase - 0.7) / 0.3 * Math.PI) : 0, roll = phase < 0.7 ? t * 0.2 : 0;
-    s.puff(0, -10, 9 + open * 3, '#7a3a86', '#c668b8', '#ffb8e0');
+    s.puff(0, -10, 9 + open * 3, '#4c78b8', '#8cc4ee', '#e4f6ff');
     for (let a = 0; a < 10; a++) {
       const ang = a * Math.PI * 2 / 10 + roll, len = 8 + open * 9 + (a % 2) * 3;
-      for (let j = 4; j < len; j += 2) s.R(Math.cos(ang) * j - 1, -10 + Math.sin(ang) * j * 0.85 - 1, 3, 3, a % 3 ? '#e08ad0' : '#ffd8f0');
+      for (let j = 4; j < len; j += 2) s.R(Math.cos(ang) * j - 1, -10 + Math.sin(ang) * j * 0.85 - 1, 3, 3, a % 3 ? '#7cb8ec' : '#d8f2ff');
     }
     if (open > 0.3) s.oval(0, -10, 4, 3, '#fff0a0');
-  } else { // SHEETFOLD: flat as a page; it folds smaller to cross a gap and opens again
+  } else if (k === 14) { // SHEETFOLD: flat as a page; it folds smaller to cross a gap and opens again
     const fold = (Math.sin(t * 0.045) + 1) / 2, w = 5 + Math.round(fold * 13), h = 8 + Math.round((1 - fold) * 7);
-    s.R(-w, -h - 8, w * 2, h * 2, '#9ae8d0'); s.R(-w + 2, -h - 6, w * 2 - 4, h * 2 - 4, '#d4fff0');
-    for (let j = 1; j < 3; j++) s.R(-w + j * (w * 2 / 3), -h - 8, 1, h * 2, '#5cb8a0');
-    s.R(-w, -h - 8, w * 2, 1, '#ffffff'); s.R(-w, h - 9, w * 2, 1, '#5cb8a0');
-    s.R(f * (w - 4) - 1, -h - 3, 2, 2, '#103c34'); s.R(f * (w - 9) - 1, -h - 3, 2, 2, '#103c34');
+    s.R(-w, -h - 8, w * 2, h * 2, '#8cc8f0'); s.R(-w + 2, -h - 6, w * 2 - 4, h * 2 - 4, '#d8f0ff');
+    for (let j = 1; j < 3; j++) s.R(-w + j * (w * 2 / 3), -h - 8, 1, h * 2, '#5c98d0');
+    s.R(-w, -h - 8, w * 2, 1, '#ffffff'); s.R(-w, h - 9, w * 2, 1, '#5c98d0');
+    s.R(f * (w - 4) - 1, -h - 3, 2, 2, '#102c44'); s.R(f * (w - 9) - 1, -h - 3, 2, 2, '#102c44');
+  } else if (k === 15) { // NIMBUSWING: the Cloudwing's wild kin, a round bird with cloud-cut wings, a long neck and a trailing tail
+    const flap = Math.sin(t * 0.06), bob = Math.round(Math.sin(t * 0.045) * 2), B = -16 + bob;
+    for (let j = 0; j < 3; j++) s.puff(-f * (9 + j * 5), B + 4 + j + Math.sin(t * 0.08 + j) * 1.5, 4 - j * 0.8, '#8cc0ec', '#d8eefc', '#ffffff'); // the tail
+    for (const [side, size] of [[-1, 1], [1, 0.8]]) for (let j = 0; j < 4; j++) { // each wing: a scalloped arc of cloud
+      const wx = side * (8 + j * 6 * size), wy = B - 2 - j * 1.1 * size - flap * (0.6 + j * 0.9) * size;
+      s.puff(wx * f, wy, (4.6 - j * 0.7) * size, '#9cc8ee', '#dff0fc', '#ffffff');
+    }
+    s.puff(0, B, 7, '#4c88c8', '#7cb4e8', '#d8eefc'); // the body
+    s.R(f * 5, B - 6, 5, 6, '#7cb4e8'); s.R(f * 7, B - 11, 5, 6, '#8cc0ec'); s.R(f * 8, B - 14, 4, 4, '#a8d4f4'); // the neck
+    s.puff(f * 10, B - 16, 3.8, '#7cb4e8', '#d8eefc', '#ffffff'); // the head
+    s.R(f * 13, B - 15, 4, 2, '#ffe28a'); s.R(f * 10, B - 17, 2, 2, '#1c3050'); s.R(f * 8, B - 20, 2, 3, '#ffffff'); // beak, eye, a crest tuft
+  } else if (k === 16) { // DEWDRIFT: three drops that circle each other and leave glitter
+    for (let n = 0; n < 3; n++) {
+      const a = t * 0.05 + n * 2.09, px = Math.cos(a) * 11, py = -16 + Math.sin(a) * 5 - Math.round(Math.sin(t * 0.06) * 2), r = 5 + n % 2;
+      for (let j = 1; j < 6; j++) s.R(Math.cos(a - j * 0.25) * 11 - 1, -16 + Math.sin(a - j * 0.25) * 5, 2, 2, `rgba(220,244,255,${0.7 - j * 0.12})`);
+      s.oval(px, py, r, r * 1.2, 'rgba(110,180,236,0.75)'); s.oval(px - 1, py - 1, r * 0.6, r * 0.7, 'rgba(230,248,255,0.9)'); s.R(px - 2, py - 3, 2, 2, '#ffffff');
+    }
+  } else if (k === 17) { // FRILLCHIME: a bell with ribbons that rings
+    const sway = Math.sin(t * 0.08) * 2, ring = (t % 90) < 12 ? 1 : 0, bob = Math.round(Math.sin(t * 0.06) * 3);
+    for (let j = -3; j <= 3; j++) for (let n = 0; n < 9; n++) s.R(j * 3 + Math.sin(t * 0.1 + n * 0.6 + j) * 2, -10 + bob + n * 1.6, 2, 2, n % 2 ? '#a8d4f4' : '#e8f6ff');
+    s.oval(sway * 0.3, -22 + bob, 13, 11, '#6ca8e0'); s.oval(sway * 0.3, -24 + bob, 11, 8, '#a8d4f4'); s.oval(sway * 0.3 - 3, -27 + bob, 5, 3, '#e8f6ff');
+    s.R(-1, -34 + bob, 2, 4, '#e8f6ff'); s.R(-2, -35 + bob, 4, 2, '#ffe89a');
+    if (ring) for (const [dx, dy] of [[-18, -30], [18, -26], [0, -44]]) { s.R(dx - 1, dy + bob, 3, 3, '#fff6c8'); s.R(dx + 1, dy - 3 + bob, 1, 3, '#fff6c8'); }
+  } else if (k === 18) { // PALEMOTES: sixty tiny ones in a ring round a leader
+    for (let n = 0; n < 36; n++) {
+      const a = t * 0.03 + n * 0.1745, wob = Math.sin(t * 0.07 + n) * 3, rr = 16 + (n % 3) * 3 + wob;
+      s.R(Math.cos(a) * rr * 1.3 - 1, -18 + Math.sin(a) * rr * 0.55, 2, 2, n % 4 ? '#bfe4fa' : '#ffffff');
+    }
+    s.oval(0, -18, 4, 3, '#7cb4e8'); s.R(-1, -19, 2, 2, '#ffffff');
+  } else if (k === 19) { // AZURE KNOT: a ribbon that ties and unties itself
+    const tie = (Math.sin(t * 0.025) + 1) / 2;
+    for (let j = 0; j < 46; j++) {
+      const u = j / 46 * Math.PI * 2, loose = (1 - tie), px = Math.cos(u) * (7 + loose * 14) + Math.sin(u * 2) * tie * 5, py = -16 + Math.sin(u * (1 + tie)) * (5 + loose * 4) * 1.3 + Math.cos(u * 2) * tie * 3;
+      s.R(px - 1, py, 3, 3, j % 7 === 0 ? '#ffffff' : j % 2 ? '#5c98d0' : '#8cc8f0');
+    }
   }
 }
+
+export const drawCloudLife = (ctx, x, y, k, t, flip) => cloudLife(ctx, x, y, k, t, flip); // (for the sprite sheet in tests)
 
 /** A gas vent in the ground: a ring of cracked rock, bubbling before it goes and a tall pale column when it does. */
 function vent(ctx, x, y, st, t, i) {

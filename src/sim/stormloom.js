@@ -158,6 +158,11 @@ export const SPECIES = [
   ['GLIMMERLING', 'A bubble of warm gas with a lamp inside. It drifts after the brightest thing near, which is usually you, and goes shy when you reach out.'],
   ['TUMBLEBLOOM', 'A ball of soft fronds that rolls along the cloud and opens like a flower wherever it stops. Nobody has seen it stay open for long.'],
   ['SHEETFOLD', 'A creature as flat as a page. It folds itself smaller to cross a gap, and opens again on the far side with a faint click.'],
+  ['NIMBUSWING', 'A long, patient glider with wings like cut cloud. It is the wild kin of the Cloudwing, and it watches anything that rides one.'],
+  ['DEWDRIFT', 'Three drops of sky that orbit each other and leave a glitter behind. When one wanders off the other two wait for it.'],
+  ['FRILLCHIME', 'A bell with ribbons for a skirt. It rings softly when something warm is near, and nobody has caught it ringing for itself.'],
+  ['PALEMOTES', 'Not one creature but sixty tiny ones, flying in a ring round a leader that is no bigger than the rest.'],
+  ['AZURE KNOT', 'A ribbon that ties itself in a knot to rest and unties itself to travel. It is never quite the same knot twice.'],
 ];
 
 /** Each one out there: [species, home x, home y, how far it ranges, speed]. The first five live round the landing. */
@@ -166,7 +171,7 @@ export const FLIERS = [
   [3, ...at0(-0.6, -0.2), 360, 0.002], [4, ...at0(0.1, 0.7), 620, 0.0034],
 ];
 // the cloud life: two or three of each on the clouds, never on the ground
-for (const [ci, kind] of [[2, 12], [4, 13], [6, 14], [9, 12], [11, 13], [13, 14], [0, 13], [5, 12]]) {
+for (const [ci, kind] of [[2, 12], [4, 13], [6, 14], [9, 12], [11, 13], [13, 14], [0, 13], [5, 12], [1, 15], [3, 16], [5, 17], [8, 18], [10, 19], [12, 15], [14, 17], [7, 18], [0, 16], [11, 19], [13, 15], [9, 18], [4, 17], [6, 15]]) {
   const [x, y, rx] = ISLES[1 + ci];
   FLIERS.push([kind, x, y, Math.round(rx * 0.45), 0.0025 + lot(ci, kind) * 0.004]);
 }
@@ -182,7 +187,7 @@ CHAINS.forEach((_, c) => {
 
 /** The kinds of flier that live in the sky as it is now. */
 export const KINDS = [...new Set(FLIERS.map(f => f[0]))];
-export const CLOUD_KINDS = [12, 13, 14];
+export const CLOUD_KINDS = [12, 13, 14, 15, 16, 17, 18, 19];
 
 export function flierAt(k, tick) {
   const [, x, y, r, speed] = FLIERS[k], t = tick * speed + k * 2.1;
@@ -445,7 +450,7 @@ export const stormloom = {
       [ws.tamed ? 'BEFRIEND THE CLOUDWING: DONE' : 'TAKE THEM TO THE CLOUDWING ON THE EAST SIDE', ws.tamed],
       ...[1, 2, 3].filter(c => c < CHAINS.length).map(c => [`FLY TO ${CHAINS[c]} (${['', 'NORTH', 'WEST', 'SOUTH'][c]})`, !!ws.reached[c]]),
       [ws.floated ? 'RIDE A GAS VENT UP AND FLOAT BACK DOWN: DONE' : ws.rode ? 'JUMP OFF THE CLOUD AND FLOAT DOWN' : 'RIDE A GAS VENT UP TO THE CLOUDS', !!ws.floated],
-      [`FIND THE LIFE OF THE CLOUDS (${CLOUD_KINDS.filter(k => ws.seen[k]).length}/3)`, CLOUD_KINDS.every(k => ws.seen[k])],
+      [`FIND THE LIFE OF THE CLOUDS (${CLOUD_KINDS.filter(k => ws.seen[k]).length}/${CLOUD_KINDS.length})`, CLOUD_KINDS.every(k => ws.seen[k])],
       [`GATHER ONE OF EACH SKY SAMPLE (${count(ws.kinds ?? [])}/4)`, count(ws.kinds ?? []) === 4],
       [`WATCH THE FLYING LIFE NEARBY (${round}/5)`, round === 5],
       ...(CHAINS.length > 1 ? [[`EXTRA: VISIT EVERY ISLE CHAIN (${count(ws.reached)}/${CHAINS.length})`, count(ws.reached) === CHAINS.length, true]] : []),
