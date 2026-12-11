@@ -33,6 +33,21 @@ const SET_BOX = [VIEW_W / 2 - 230, VIEW_H / 2 - 230, 460, 460];
 const LIST = [SET_BOX[0] + 12, SET_BOX[1] + 54, 410, 374]; // the part that scrolls
 const ROW = 36;
 
+// ESC in the middle of a game: [what it says, colour, what it does]
+const PAUSE_BOX = [VIEW_W / 2 - 170, VIEW_H / 2 - 165, 340, 330];
+const PAUSE = [
+  ['RESUME', 'green', menus => menus.close()],
+  ['SETTINGS', 'blue', menus => menus.show('settings')],
+  ['SAVE AND LOAD', 'blue', menus => menus.show('save')],
+  ['FULL SCREEN', 'teal', () => fullScreen()],
+  ['QUIT TO TITLE', 'red', menus => menus.quit()],
+];
+const pauseButton = i => [PAUSE_BOX[0] + 40, PAUSE_BOX[1] + 68 + i * 46, 260, 34];
+function fullScreen() {
+  if (document.fullscreenElement) document.exitFullscreen();
+  else document.documentElement.requestFullscreen?.().catch(() => {});
+}
+
 const onOff = key => [() => (prefs[key] ? 'ON' : 'OFF'), () => { prefs[key] = !prefs[key]; }];
 const volume = key => [() => `${prefs[key]}%`, d => { prefs[key] = Math.max(0, Math.min(100, prefs[key] + 10 * d)); }];
 
@@ -65,6 +80,7 @@ function rows(game) {
   set('HELPER MODE', () => MODE_SHORT[prefs.botMode], d => { prefs.botMode = turn(prefs.botMode, MODE_SHORT.length, d); });
   if (prefs.botMode === 4) set('SPECTATE SPEED', () => AUTO_NAME[prefs.botSpeed], d => { prefs.botSpeed = turn(prefs.botSpeed - 1, AUTO_NAME.length - 1, d) + 1; });
   head('SOUND AND PICTURE');
+  press('FULL SCREEN', () => fullScreen(), 'teal');
   set('MUSIC', ...onOff('music'));
   set('SCORE', () => (prefs.classic ? 'CLASSIC' : 'NEW'), () => { prefs.classic = !prefs.classic; }); // the new music, or the old recordings
   set('MUSIC VOLUME', ...volume('musicVolume'), true);
@@ -102,6 +118,12 @@ export class Menus {
   }
 
   get up() { return this.panel !== null; }
+
+  quit() { // asks twice, so a slip does not throw you out
+    if (this.confirm !== 'quit') { this.confirm = 'quit'; sfx('blip'); return; }
+    this.close();
+    this.game.quit();
+  }
 
   show(panel) {
     this.panel = panel;
@@ -141,6 +163,10 @@ export class Menus {
     for (const { x, y } of input.clicks) {
       if (this.panel === 'save') this.saveClick(x, y);
       else if (this.panel === 'settings') this.settingsClick(x, y);
+      else if (this.panel === 'pause') {
+        const hit = PAUSE.findIndex((_, i) => inside(x, y, pauseButton(i)));
+        if (hit >= 0) { sfx('select'); PAUSE[hit][2](this); }
+      }
     }
   }
 
@@ -272,9 +298,22 @@ export class Menus {
     fill(ctx, [lx + lw + 12, ly + 28 + Math.round((track - bar) * Math.min(1, this.scrolled / most)), 10, bar], 'rgb(143,162,240)');
   }
 
+  drawPause(ctx) {
+    const [bx, by, w, h] = PAUSE_BOX, { x, y } = this.mouse;
+    fill(ctx, [bx, by, w, h], 'rgba(12,10,24,0.97)');
+    for (const r of [[bx, by, w, 3], [bx, by + h - 3, w, 3], [bx, by, 3, h], [bx + w - 3, by, 3, h]]) fill(ctx, r, 'rgb(120,140,255)');
+    middle(ctx, 'PAUSED', bx + w / 2, by + 24, 4, 'rgb(255,224,130)');
+    PAUSE.forEach(([name, tone], i) => {
+      const rect = pauseButton(i);
+      pixelButton(ctx, rect, tone === 'red' && this.confirm === 'quit' ? 'CLICK AGAIN TO QUIT' : name, { tone, over: inside(x, y, rect) });
+    });
+    middle(ctx, 'ESC RESUMES', bx + w / 2, by + h - 20, 1, 'rgb(150,150,190)');
+  }
+
   draw(ctx) {
     if (!this.panel) return;
     fill(ctx, [0, 0, VIEW_W, VIEW_H], 'rgba(0,0,0,0.5)');
+    if (this.panel === 'pause') return this.drawPause(ctx);
     const save = this.panel === 'save', [bx, by, w, h] = save ? SAVE_BOX : SET_BOX;
     fill(ctx, [bx, by, w, h], save ? 'rgba(10,8,14,0.96)' : 'rgba(12,10,24,0.97)');
     const edge = save ? 'rgb(176,132,88)' : 'rgb(120,140,255)';

@@ -27,6 +27,7 @@ import { HoverPanel } from './client/hoverpanel.js';
 import { UpdatesTab } from './client/updatestab.js';
 import { TonguePanel } from './client/tonguepanel.js';
 import { SongPanel } from './client/songpanel.js';
+import { ART } from './client/worldart.js';
 import { drawRecall } from './client/sparkart.js';
 import { HOST_ID } from './sim/space.js';
 import { ChatBox } from './client/chatbox.js';
@@ -145,6 +146,7 @@ async function start() {
     avatar: () => avatar.open(),
     multiplayer: () => panel.show(true),
     updates: () => title.showUpdates(),
+    quit: () => { session = solo; guide.reset(); toTitle(); },
   });
   const autosave = new Saves.Autosave();
   let myName;
@@ -325,6 +327,9 @@ async function start() {
 
       // The one place player input meets the simulation.
       const state = session.state;
+      const pausing = input.pressed.has('escape') && state && !state.dead && !panel.isOpen && !chat.typing && !cinema.up && tabsFor(state)
+        && !side.up && !songs.open && !tongue.open && !updates.open && !hover.menu && !hover.placing
+        && !screens.planet.ark.up && !ART[state.landed]?.captures?.();
       let commands = [];
       if (wasDead && state && !state.dead) { // a new game, started from the death screen (or a save loaded there)
         guide.reset();
@@ -373,6 +378,7 @@ async function start() {
         if (!panel.isOpen) messages.update(input);
         for (const c of commands) if (c.type === 'setOutfit') visit.setItem('unmapped.outfit', c.outfit);
       }
+      if (pausing) menus.show('pause');
       for (const event of session.tick(commands)) messages.notify(event);
       // while BOLT plays, time runs faster by its speed
       for (let i = 1; session === solo && solo.state?.auto && i < AUTO_SPEED[solo.state.auto.level]; i++) {
@@ -427,6 +433,19 @@ async function start() {
     return to < 0 ? 'space' : ['tune_road', 'tune_breeze', 'tune_long', 'tune_neon', 'tune_drift'][to % 5];
   }
 
+  const arrived = { spot: '', x: 0, y: 0, at: -1e9 };
+  /** A short fade up from black whenever the view jumps: through a hatch, down to a planet, or travelling by map. */
+  function fadeIn(state) {
+    const p = state.players[session.me], spot = `  `, now = performance.now();
+    if (!p) return;
+    if (spot !== arrived.spot || (p.area === 'planet' && Math.hypot(p.x - arrived.x, p.y - arrived.y) > 1500)) arrived.at = now;
+    Object.assign(arrived, { spot, x: p.x, y: p.y });
+    const dark = 1 - (now - arrived.at) / 450;
+    if (dark <= 0) return;
+    ctx.fillStyle = `rgba(0,0,0,${Math.min(1, dark)})`;
+    ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+  }
+
   function frame() {
     requestAnimationFrame(frame); // asked for first: a drawing slip then costs one picture, not the whole game
     advance();
@@ -471,6 +490,7 @@ async function start() {
         cinema.draw(ctx);
         drawRecall(ctx, session.state);
       }
+      fadeIn(session.state);
       soundHint();
       songCard(ctx, tune(), session.state.landed);
       if ((prefs.clock || crab) && !atTitle) { // the play timer, in real time
