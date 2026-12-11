@@ -18,7 +18,6 @@ import { liveRay } from './towns/os3liveray.js';
 import * as Towns from '../sim/towns.js';
 import * as TownMap from '../sim/towns/map.js';
 import { decorate, landColour } from './osseonchart.js';
-import { swingSoul, hudSoul } from './soulreachart.js';
 
 // ---- the ground: 4 px blocks sampled from squares the game painted ----
 
@@ -423,7 +422,6 @@ export function underOsseon(g, player, x, y, ws) {
 }
 
 export function overOsseon(g, player, x, y) {
-  swingSoul(g, player, x, y, last.ws?.clock ?? 0);
   const w = player.work;
   if (!w) return;
   const fx = x + w.x - player.x + 60, fy = y + w.y - player.y + 20;
@@ -544,7 +542,6 @@ export function hudOsseon(g, ws) {
   if (ws.fight) bar(g, ws.fight);
   if (ws.tide) hudTide(g, ws.tide);
   const v = last.viewer;
-  if (!open) hudSoul(g, ws, v);
   if (!open || !v) return;
   g.color(12, 10, 24, 240);
   g.fill(MX - 8, 4, MW + 16, MY + MH + 4);
@@ -570,12 +567,11 @@ export function hudOsseon(g, ws) {
   pin(O.RING, [250, 242, 222], 'RING OF BONES', 0, 11);
   const siege = O.soulPlaces(), sr = ws.sr;
   const mark = ([x, y], c, size) => { const [px, py] = at(x, y); g.color(20, 14, 26); g.fill(px - size - 1, py - size - 1, size * 2 + 3, size * 2 + 3); g.color(...c); g.fill(px - size, py - size, size * 2 + 1, size * 2 + 1); };
-  pin(siege.warden, sr?.won && !sr.paid || !sr?.met ? [255, 216, 64] : [220, 190, 130], sr?.met ? 'WARDEN' : 'WARDEN !', 34, -10);
+  pin(siege.warden, !sr?.met || (!sr.paid && sr.lit.every(Boolean)) ? [255, 216, 64] : [220, 190, 130], sr?.met ? 'WARDEN' : 'WARDEN !', 34, -10);
   if (sr?.met) {
     siege.braziers.forEach((b, i) => mark(b, sr.lit[i] ? [90, 220, 255] : [120, 110, 110], 2));
-    for (const f of sr.foes) if (!f.dead) mark([f.x, f.y], f.kind === 'hollow' ? [190, 120, 255] : [255, 70, 70], f.kind === 'hollow' ? 1 : 3);
-    g.color(20, 14, 26, 225); g.fill(MX + 6, MY + 6, 168, 62);
-    [[[90, 220, 255], 'BRAZIER (GREY: UNLIT)'], [[190, 120, 255], 'HOLLOW'], [[255, 70, 70], 'BRUTE OR WORSE'], [[255, 216, 64], 'WARDEN']].forEach(([c, name], i) => {
+    g.color(20, 14, 26, 225); g.fill(MX + 6, MY + 6, 168, 36);
+    [[[90, 220, 255], 'BRAZIER (GREY: UNLIT)'], [[255, 216, 64], 'WARDEN']].forEach(([c, name], i) => {
       g.color(...c); g.fill(MX + 12, MY + 13 + i * 13, 6, 6);
       g.label(name, MX + 24 + textWidth(name) / 2, MY + 12 + i * 13, 1, '#fff');
     });

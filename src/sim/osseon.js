@@ -517,9 +517,8 @@ function cityTp(ws, player, to) {
   say(player, PLACES.find(p => p[0] === to)?.[1] ?? 'GLOAMHOLD');
 }
 
-/** Where the Soulreach siege is laid out (round the Ashwright, in whatever streets are open). */
+/** Where Soulreach's quest is laid out (round the Ashwright, in whatever streets are open). */
 export const soulPlaces = () => Soul.layout(ASHWRIGHT, (x, y) => inHouse(x, y) || water(x, y));
-const soulWall = ws => (x, y) => solid(ws, x, y, null);
 
 export const osseon = {
   name: 'Osseon',
@@ -568,12 +567,11 @@ export const osseon = {
     if (ws.clock % 100 === 0) for (const [k, until] of Object.entries(ws.taken)) if (until < ws.clock) delete ws.taken[k];
     if (ws.fight) fight(state, ws, out);
     if (ws.tide) Tide.tickTide(state, ws, out);
-    if (!ws.fight && !ws.tide) Soul.tick(state, ws, out, soulPlaces(), soulWall(ws));
   },
 
   target(state, ws, player) {
     if (player.work) return { x: player.work.x + 60, y: player.work.y + 20 };
-    return (!ws.fight && !ws.tide && Soul.reach(state, ws, player, soulPlaces())) || inReach(ws, player);
+    return (!ws.fight && !ws.tide && Soul.reach(ws, player, soulPlaces())) || inReach(ws, player);
   },
 
   command(state, ws, player, c) {
@@ -588,8 +586,8 @@ export const osseon = {
 
   use(state, ws, player) {
     if (player.work) return pull(state, ws, player);
-    const siege = !ws.fight && !ws.tide && Soul.reach(state, ws, player, soulPlaces());
-    if (siege) return Soul.use(state, ws, player, siege, soulPlaces(), n => { ws.halves += n * 2; });
+    const lamp = !ws.fight && !ws.tide && Soul.reach(ws, player, soulPlaces());
+    if (lamp) return Soul.use(ws, player, lamp, n => { ws.halves += n * 2; });
     const t = inReach(ws, player);
     if (!t) return;
     if (t.what === 'node') {
