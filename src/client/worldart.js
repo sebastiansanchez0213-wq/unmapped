@@ -37,10 +37,10 @@ const wild = (name, paint) => (g, ws, cx, cy, clock, viewer) => {
 
 import { standingTowns } from './towns/townart.js';
 import { standingSoul } from './soulreachart.js';
-import { paintStorm, standingStorm, ridingStorm, underStorm, overStorm, bannerStorm } from './stormart.js';
+import { paintStorm, standingStorm, ridingStorm, underStorm, overStorm, bannerStorm, inputStorm, hudStorm, stormMapUp } from './stormart.js';
 
 export const ART = {
-  Stormloom: { paint: paintStorm, standing: standingStorm, riding: ridingStorm, under: underStorm, over: overStorm, banner: bannerStorm },
+  Stormloom: { paint: paintStorm, standing: standingStorm, riding: ridingStorm, under: underStorm, over: overStorm, banner: bannerStorm, input: inputStorm, hud: hudStorm, captures: stormMapUp },
   Derma: {
     paint: paintDerma, shade: shadeDerma, banner: ws => `ODDITIES ${ws.odd.filter(Boolean).length} / 9`,
     standing: (g, ws, cx, cy, clock, viewer, keep) => [...standingBeasts(g, ws, cx, cy, clock, viewer), ...standingBrutes(g, ws, cx, cy, clock, viewer),

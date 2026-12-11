@@ -2,7 +2,7 @@
 // rope bridges, cloud trees, the creatures that fly, and the Cloudwing you ride. All square pixels, four to a dot.
 
 import { VIEW_W as W, VIEW_H as H } from '../sim/space.js';
-import { MW, MH, PAD, ISLES, BRIDGES, BERRIES, SNODES, SAMPLE_NAMES, ROOST, FLIERS, SPECIES, WONDERS, WONDER_KINDS, CHAINS, LOOKS, coast, isleAt, flierAt } from '../sim/stormloom.js';
+import { MW, MH, PAD, ISLES, onBridge, BRIDGES, BERRIES, SNODES, SAMPLE_NAMES, ROOST, FLIERS, SPECIES, WONDERS, WONDER_KINDS, CHAINS, LOOKS, coast, isleAt, flierAt } from '../sim/stormloom.js';
 import { hash, fbm } from '../sim/smallplanet.js';
 
 const D = 6;        // one pixel of this world, the same chunk as the rest of the game's ground
@@ -102,7 +102,9 @@ function isle(i) {
   return out;
 }
 
-export function paintStorm(g, ws, cx, cy, clock) {
+let last = { viewer: null };
+export function paintStorm(g, ws, cx, cy, clock, viewer) {
+  last = { viewer };
   const ctx = g.ctx;
   sky(ctx, cx, cy, clock);
   for (let i = 0; i < ISLES.length; i++) {
@@ -379,6 +381,79 @@ export function standingStorm(g, ws, cx, cy, clock, viewer) {
   return out;
 }
 
+// ---- the map (M): the whole sky on one sheet, in chunky 3-dot pixels ----
+const CELL = 3, MY = 20;
+// only the part of the sky that has islands in it, with some cloud round the edge
+const VX0 = Math.max(0, Math.min(...ISLES.map(i => i[0] - i[2])) - 1500), VX1 = Math.min(MW, Math.max(...ISLES.map(i => i[0] + i[2])) + 1500);
+const VY0 = Math.max(0, Math.min(...ISLES.map(i => i[1] - i[3])) - 1700), VY1 = Math.min(MH, Math.max(...ISLES.map(i => i[1] + i[3])) + 2200);
+const SC = Math.min(744 / (VX1 - VX0), 560 / (VY1 - VY0));
+const MAPW = Math.floor((VX1 - VX0) * SC / CELL) * CELL, MAPH = Math.floor((VY1 - VY0) * SC / CELL) * CELL, MX = Math.round((W - MAPW) / 2);
+let open = false, chart = null;
+const GOLD = [[255, 160, 210], [255, 190, 70], [150, 220, 255], [200, 255, 200]];
+function picture() {
+  if (chart) return chart;
+  const w = Math.round(MAPW / CELL), h = Math.round(MAPH / CELL);
+  chart = canvas(w, h);
+  const m = chart.getContext('2d'), img = m.createImageData(w, h), sx = (VX1 - VX0) / w, sy = (VY1 - VY0) / h;
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+    const x = VX0 + (i + 0.5) * sx, y = VY0 + (j + 0.5) * sy;
+    let c;
+    const here = isleAt(x, y);
+    if (here >= 0) {
+      const look = LOOKS[ISLES[here][4]], inner = isleAt(x, y, 320) >= 0, n = fbm(i, j, 5, 11) - 0.5, grain = hash(i, j, 3);
+      if (inner) { const gcol = GRASS[look]; c = gcol.map(v => v * (1 + n * 0.45) + (grain > 0.93 ? 22 : grain < 0.05 ? -16 : 0)); }
+      else { const b = BARE[look]; c = b.map(v => v * (0.82 + n * 0.3)); }
+      if (isleAt(x, y, 120) < 0) c = c.map(v => v * 0.62); // the very edge of the cliff
+    } else if (isleAt(x, y - 560) >= 0 || isleAt(x + 120, y - 980) >= 0) {
+      c = [74, 54, 76].map(v => v * (0.8 + hash(i, j, 7) * 0.4)); // the torn rock that hangs underneath
+    } else {
+      const k = j / h, cloud = fbm(i * 0.9, j * 0.9, 11, 29), puff = cloud > 0.62 ? (cloud - 0.62) * 260 : 0;
+      c = [34 + k * 34 + puff * 0.8, 22 + k * 16 + puff * 0.6, 62 + k * 22 + puff * 0.9];
+    }
+    const o = (j * w + i) * 4;
+    img.data[o] = c[0]; img.data[o + 1] = c[1]; img.data[o + 2] = c[2]; img.data[o + 3] = 255;
+  }
+  m.putImageData(img, 0, 0);
+  m.strokeStyle = '#a07040'; m.lineWidth = 1.2; // bridges
+  for (const [p, q] of BRIDGES) { m.beginPath(); m.moveTo((ISLES[p][0] - VX0) / sx, (ISLES[p][1] - VY0) / sy); m.lineTo((ISLES[q][0] - VX0) / sx, (ISLES[q][1] - VY0) / sy); m.stroke(); }
+  return chart;
+}
+
+export const stormMapUp = () => open;
+export function inputStorm({ input, busy }) {
+  if (!busy && input.pressed.has('m')) open = !open;
+  else if (input.pressed.has('escape')) open = false;
+}
+
+export function hudStorm(g, ws) {
+  const v = last.viewer;
+  if (!open || !v) return;
+  g.color(12, 8, 24, 244);
+  g.fill(MX - 8, 4, MAPW + 16, MAPH + 50);
+  const ctx = g.ctx, was = ctx.imageSmoothingEnabled;
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(picture(), MX, MY + 14, MAPW, MAPH);
+  ctx.imageSmoothingEnabled = was;
+  const at = (x, y) => [Math.round(MX + (x - VX0) * SC), Math.round(MY + 14 + (y - VY0) * SC)];
+  const dot = (x, y, col, r = 1) => { const [px, py] = at(x, y); g.color(18, 10, 26); g.fill(px - r - 1, py - r - 1, r * 2 + 3, r * 2 + 3); g.color(...col); g.fill(px - r, py - r, r * 2 + 1, r * 2 + 1); };
+  g.label('STORMLOOM   (M CLOSES)', W / 2, MY - 12, 2, '#fff');
+  CHAINS.forEach((name, c) => { // each chain is named over its islands
+    const mine = ISLES.filter(i => i[4] === c), mx = mine.reduce((s, i) => s + i[0], 0) / mine.length, top = Math.min(...mine.map(i => i[1] - i[3]));
+    const [px, py] = at(mx, top - 380);
+    g.label(name, px, py, 1, ws.reached?.[c] ? '#ffe8a0' : '#b8a8d0');
+  });
+  BERRIES.forEach(([x, y], i) => { if (!ws.berry?.[i]) dot(x, y, [76, 140, 240]); });
+  WONDERS.forEach((w, i) => { dot(w.x, w.y, ws.found?.includes(i) ? [150, 120, 60] : [255, 224, 110]); });
+  SNODES.forEach((n, i) => { if (!ws.got?.[i]) dot(n.x, n.y, GOLD[n.kind], 0); });
+  dot(ROOST.x, ROOST.y, [150, 210, 255], 2);
+  dot(PAD.x, PAD.y, [255, 214, 90], 2);
+  const [rx, ry] = at(PAD.x, PAD.y); g.label('ROCKET', rx, ry + 8, 1, '#ffd65a');
+  const [bx, by] = at(ROOST.x, ROOST.y); g.label('CLOUDWING', bx, by + 8, 1, '#bfe4ff');
+  if (Math.floor(Date.now() / 350) % 2) { const [px, py] = at(v.x, v.y); g.color(255, 255, 255); g.fill(px - 3, py - 3, 7, 7); g.color(230, 60, 60); g.fill(px - 2, py - 2, 5, 5); }
+  const key = [[[255, 224, 110], 'WONDER'], [[76, 140, 240], 'SKYBERRIES'], [[255, 190, 70], 'SAMPLES'], [[230, 60, 60], 'YOU']];
+  key.forEach(([col, name], i) => { const x = MX + 12 + i * 130, y = MY + 14 + MAPH + 10; g.color(...col); g.fill(x, y, 6, 6); g.label(name, x + 12 + textWidthOf(name) / 2, y, 1, '#e8e0f4'); });
+}
+const textWidthOf = s => s.length * 6;
 export const ridingStorm = (ws, o) => !!o.sky;
 const clockNow = () => performance.now() / 20;
 export function underStorm(g, o, x, y) {
