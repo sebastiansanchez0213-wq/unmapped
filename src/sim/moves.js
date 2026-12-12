@@ -42,8 +42,6 @@ export const RANGE = 460;
 export function kit(player) {
   const k = (player.kit ??= { slots: ['slash', 'dash'], cool: [0, 0], n: 0 });
   for (const i of [0, 1]) if (!MOVES[k.slots[i]]) k.slots[i] = i ? 'dash' : 'slash'; // (an ability that has since been taken out)
-  k.items ??= []; // what you carry and have not taken into yourself
-  if (k.with) { for (const id of k.with) if (!k.slots.includes(id) && !k.items.includes(id)) k.items.push(id); delete k.with; } // (they once stayed on for free)
   return k;
 }
 
@@ -93,11 +91,11 @@ export function spots(state) {
 /** For now the grapple lies out in the open beside the ship. */
 function byShip(state, list) {
   const s = state.landed === 'Flesheng' && list.find(q => q.id === 'grapple');
-  if (s && !s.taken && s.on !== 'ship') { const c = shipPlace(state).console; Object.assign(s, { x: c.x - 100, y: c.y + 50, open: true, on: 'ship' }); }
+  if (s && s.on !== 'ship') { const c = shipPlace(state).console; Object.assign(s, { x: c.x - 100, y: c.y + 50, open: true, on: 'ship' }); }
   return list;
 }
 /** An uncovered item within reach. */
-export const nearSpot = (state, p) => (p.area === 'planet' && !p.puppet ? spots(state)?.find(s => s.open && !s.taken && Math.hypot(s.x - p.x, s.y - p.y) < 75) : null);
+export const nearSpot = (state, p) => (p.area === 'planet' && !p.puppet ? spots(state)?.find(s => s.open && Math.hypot(s.x - p.x, s.y - p.y) < 75) : null);
 function add(state, o) {
   const f = { t: 0, on: state.landed, n: (state.moveN = (state.moveN ?? 0) + 1), ...o };
   (state.moveFx ??= []).push(f);
@@ -222,16 +220,12 @@ export function movesCommand(state, player, c) {
   if (c.type === 'move') { use(state, player, c); return true; }
   if (c.type === 'moveAim') { if (Number.isFinite(c.ax) && Number.isFinite(c.ay)) kit(player).aim = [c.ax, c.ay]; return true; } // the mouse, while shots are out
   if (c.type === 'moveLock') { kit(player).lock = c.key ?? null; return true; }
-  if (c.type === 'moveTake') { // into the satchel
-    const s = nearSpot(state, player);
-    if (s) { s.taken = true; kit(player).items.push(s.id); player.got = { id: s.id, t: 0 }; }
+  if (c.type === 'moveTake') { // put what lies here in place of one of your two; what comes out is left lying in its place
+    const s = nearSpot(state, player), k = kit(player), slot = c.slot ? 1 : 0, id = s && (s.holds ?? s.id);
+    if (s && !player.engrave && !player.deep && !k.slots.includes(id)) player.engrave = { id, slot, t: 0, at: [state.landed, s.id] };
     return true;
   }
-  if (c.type === 'moveEngrave') { // cut it into your body: it takes a while, and you stand still for it
-    const k = kit(player);
-    if (k.items.includes(c.id) && !player.engrave && !player.puppet && !player.deep && (player.area === 'planet' || player.area === 'deck')) player.engrave = { id: c.id, slot: c.slot ? 1 : 0, t: 0 };
-    return true;
-  }  if (c.type === 'moveAdmin' && MOVES[c.id]) { // the admin's I menu
+  if (c.type === 'moveAdmin' && MOVES[c.id]) { // the admin's I menu
     const k = kit(player), slot = c.slot ? 1 : 0, other = 1 - slot;
     if (k.slots[other] === c.id) k.slots[other] = k.slots[slot];
     k.slots[slot] = c.id; k.cool[slot] = 0;
@@ -411,15 +405,15 @@ function companions(state, p) {
   if (has.includes('pulse') && state.tick % 240 === 0 && targets(state).some(q => q.max && !q.tame && Math.hypot(q.x - p.x, q.y - p.y) < 180)) add(state, { kind: 'pulse', x: p.x, y: p.y, who: p.id, lift: p.lift ?? 0, life: 50 });
 }
 
-export const ENGRAVE = 150, FOUND = 90, LEARNED = 240;
+export const ENGRAVE = 150, LEARNED = 240;
 function showing(p) {
   const g = p.got;
   if (!g) return;
-  if (g.t < (g.learned ? 50 : 40)) p.frozen = Math.max(p.frozen ?? 0, 2);
-  if (++g.t >= (g.learned ? LEARNED : FOUND)) delete p.got;
+  if (g.t < 50) p.frozen = Math.max(p.frozen ?? 0, 2);
+  if (++g.t >= LEARNED) delete p.got;
 }
 /** The item goes into you; what it pushes out of your two slots comes back to the satchel. */
-function engraving(p) {
+function engraving(state, p) {
   const e = p.engrave;
   if (!e) return;
   const k = p.kit;
@@ -427,15 +421,12 @@ function engraving(p) {
   p.frozen = Math.max(p.frozen ?? 0, 2);
   if (++e.t < ENGRAVE) return;
   delete p.engrave;
-  if (k.items.includes(e.id)) p.got = { id: e.id, t: 0, learned: true, slot: e.slot }; // (the showing of it: moveart.js)
-  const at = k.items.indexOf(e.id);
-  if (at < 0) return;
-  k.items.splice(at, 1);
-  const old = k.slots[e.slot];
-  if (old === e.id || k.slots[1 - e.slot] === e.id) return;
+  const s = state.hidden?.[e.at?.[0]]?.find(q => q.id === e.at[1]), old = k.slots[e.slot];
+  if (!s || (s.holds ?? s.id) !== e.id || k.slots.includes(e.id)) return; // (somebody else had it first)
+  s.holds = old;
   k.slots[e.slot] = e.id;
   k.cool[e.slot] = 0;
-  if (!k.items.includes(old)) k.items.push(old);
+  p.got = { id: e.id, t: 0, learned: true, slot: e.slot }; // (the showing of it: moveart.js)
 }
 
 /** The Puppet Master takes it all: nothing worn, nothing still in the air. */
@@ -448,7 +439,7 @@ function strip(state, p) {
 
 /** Once a tick: cooldowns, and everything still in the air. */
 export function movesTick(state) {
-  for (const p of Object.values(state.players)) if (p.kit) { p.kit.cool = p.kit.cool.map(c => Math.max(0, c - 1)); if (p.puppet) strip(state, p); else companions(state, p); engraving(p); showing(p); wear(state, p); }
+  for (const p of Object.values(state.players)) if (p.kit) { p.kit.cool = p.kit.cool.map(c => Math.max(0, c - 1)); if (p.puppet) strip(state, p); else companions(state, p); engraving(state, p); showing(p); wear(state, p); }
   spots(state);
   propsTick(state);
   if (!state.moveFx?.length) return;

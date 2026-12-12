@@ -10,7 +10,7 @@ import { drawText, textWidth } from './pixeltext.js';
 import { sfx } from './audio.js';
 
 const P = 3;
-let admin = false, slot = 0, hover = null, heard = 0, sent = '', bag = false, pick = null, shown = null, cheered = '', saw = 0;
+let admin = false, slot = 0, hover = null, heard = 0, sent = '', shown = null, cheered = '', saw = 0;
 const inside = (x, y, [bx, by, bw, bh]) => x >= bx && x < bx + bw && y >= by && y < by + bh;
 const SLOT = i => [W - 210 + i * 102, H - 66, 94, 56];
 const CELL = i => [66 + (i % 3) * 278, 96 + Math.floor(i / 3) * 68, 270, 64];
@@ -33,21 +33,18 @@ function line(ctx, ax, ay, bx, by, s, col) { const n = Math.max(1, Math.round(Ma
 const rnd = (a, b) => ((Math.imul(a ^ 0x5bd1, 2654435761) + Math.imul(b + 7, 40503)) >>> 8) % 1000 / 1000; // the same every frame
 
 // ---- aiming ----
+/** The two buttons under a found item. */
+const INTO = i => [W / 2 - 260 + i * 265, H - 128, 255, 32];
 /** Keys and clicks. `view` turns a place on screen into a place in the world. Returns the commands; `.used` are the clicks it took. */
-/** The satchel's rows, and the two buttons that engrave the chosen item over a slot. */
-const ROW = i => [110, 120 + i * 42, 300, 36];
-const INTO = i => [460 + i * 210, 430, 190, 40];
-
 export function moveInput(input, state, player, view, seen = []) {
   const out = [], { pressed } = input;
   out.used = new Set();
-  if ((player.area !== 'planet' && player.area !== 'deck') || player.mini?.id) { admin = bag = false; shown = null; return out; }
+  if ((player.area !== 'planet' && player.area !== 'deck') || player.mini?.id) { admin = false; shown = null; return out; }
   const k = kit(player), won = player.got ? player.got.id + !!player.got.learned : '';
   if (won !== cheered) { cheered = won; if (won) sfx('glint', 100); }
-  if (pressed.has('i')) { admin = !admin; bag = false; sfx(admin ? 'open' : 'close', 60); }
-  if (pressed.has('b')) { bag = !bag; admin = false; pick = null; sfx(bag ? 'open' : 'close', 60); }
-  if (admin || bag) {
-    if (pressed.has('escape')) admin = bag = false;
+  if (pressed.has('i')) { admin = !admin; sfx(admin ? 'open' : 'close', 60); }
+  if (admin) {
+    if (pressed.has('escape')) admin = false;
     for (const c of input.clicks) out.used.add(c);
   }
   if (admin) {
@@ -58,13 +55,6 @@ export function moveInput(input, state, player, view, seen = []) {
       const n = MOVE_IDS.findIndex((_, i) => inside(c.x, c.y, CELL(i)));
       if (n >= 0) { out.push({ type: 'moveAdmin', id: MOVE_IDS[n], slot }); sfx('select', 60); }
     }
-    return out;
-  }
-  if (bag) {
-    if (!k.items.includes(pick)) pick = k.items[0] ?? null;
-    for (const c of input.clicks) { const n = k.items.findIndex((_, i) => inside(c.x, c.y, ROW(i))); if (n >= 0) { pick = k.items[n]; sfx('select', 50); } }
-    if (pressed.has('arrowdown') || pressed.has('arrowup')) pick = k.items[(k.items.indexOf(pick) + (pressed.has('arrowdown') ? 1 : k.items.length - 1)) % Math.max(1, k.items.length)] ?? null;
-    for (const i of [0, 1]) if (pick && (pressed.has(String(i + 1)) || input.clicks.some(c => inside(c.x, c.y, INTO(i))))) { out.push({ type: 'moveEngrave', id: pick, slot: i }); bag = false; sfx('glint', 90); break; }
     return out;
   }
   // what could be aimed at: every creature, and every thing drawn
@@ -100,14 +90,19 @@ export function moveInput(input, state, player, view, seen = []) {
     const ax = Math.round(at.x), ay = Math.round(at.y), now = ax + ' ' + ay;
     if (sent !== now) { sent = now; out.push({ type: 'moveAim', ax, ay }); }
   } else sent = '';
-  if (nearSpot(state, player) && pressed.has('1')) { out.push({ type: 'moveTake' }); sfx('glint', 80); }
+  const lying = !player.engrave && nearSpot(state, player); // 1 or 2 (or a click) puts it in place of that move
+  if (lying && !k.slots.includes(lying.holds ?? lying.id)) for (const i of [0, 1]) {
+    const click = input.clicks.find(c => inside(c.x, c.y, INTO(i)));
+    if (click) out.used.add(click);
+    if (click || pressed.has(String(i + 1))) { out.push({ type: 'moveTake', slot: i }); sfx('glint', 90); break; }
+  }
   for (const [i, key] of [[0, 'z'], [1, 'c']]) {
     const click = input.clicks.find(c => inside(c.x, c.y + lift(player), SLOT(i)));
     if (click) out.used.add(click);
     if (pressed.has(key) || click) out.push({ type: 'move', slot: i, things: things(), ...(at && !click ? { ax: Math.round(at.x), ay: Math.round(at.y) } : {}) });
   }
   return out;
-}export const moveMenuUp = () => admin || bag;
+}export const moveMenuUp = () => admin;
 
 // ---- the pictures ----
 const SOUND = { slash: ['tip', 70], dash: ['pop', 55], bolt: ['select', 45], hook: ['tip', 50], fireball: ['pop', 70], boom: ['splash', 100], impact: ['glass', 45], thunder: ['splash', 90], lash: ['tip', 90], pulse: ['pop', 100], spikes: ['tip', 90], halo: ['glint', 90], stop: ['glass', 90], rewind: ['glint', 70], beam: ['select', 90], echo: ['glass', 80], aura: ['glint', 80], wisp: ['open', 40], blister: ['pop', 50], blink: ['glint', 90], pop: ['splash', 90] };
@@ -293,7 +288,6 @@ export function drawMoves(ctx, state, cx, cy, clock, where = state.landed, layer
   for (const s of me?.puppet ? [] : state.hidden?.[where] ?? []) relic(ctx, state, s, s.x - cx, s.y - cy, clock, me);
   for (const p of Object.values(state.players)) if (p.area === 'planet' && where === state.landed) {
     if (p.engrave) engraved(ctx, p, p.x - cx, p.y - cy - (p.lift ?? 0), clock);
-    if (p.got && !p.got.learned) held(ctx, p, p.x - cx, p.y - cy - (p.lift ?? 0), clock);
   }
   if (me && where === state.landed && me.area === 'planet') {
     const all = targets(state);
@@ -533,15 +527,15 @@ function item(ctx, id, x, y, s = 4) {
 const block = (ctx, x, y, w, h, col) => { ctx.fillStyle = col; ctx.fillRect(snap(x), snap(y), snap(w), snap(h)); };
 /** A hidden item. Still hidden, nothing shows but, close by, the odd small glint on whatever it is behind. */
 function relic(ctx, state, s, x, y, clock, me) {
-  if (x < -80 || x > W + 80 || y < -90 || y > H + 80 || !MOVES[s.id] || s.taken) return;
+  if (x < -80 || x > W + 80 || y < -90 || y > H + 80 || !MOVES[s.holds ?? s.id]) return;
   if (!s.open) {
     if (me && Math.hypot(x - W / 2, y - H / 2) < 260 && (clock + s.x) % 170 < 14) star(ctx, x + 10, y - 18, 8 - ((clock + s.x) % 170) / 3, '#fff');
     return;
   }
-  const bob = Math.sin(clock * 0.06 + s.x) * 4, col = MOVES[s.id][3];
+  const id = s.holds ?? s.id, bob = Math.sin(clock * 0.06 + s.x) * 4, col = MOVES[id][3];
   disc(ctx, x, y + 12, 24, 'rgba(20,12,28,0.35)', 0.35);
   disc(ctx, x, y - 12 + bob, 30, rgb(col, 0.22));
-  item(ctx, s.id, x, y - 12 + bob, 4);
+  item(ctx, id, x, y - 12 + bob, 4);
   if (clock % 40 < 20) star(ctx, x + 22, y - 30 + bob, 6, '#fff');
 }/** The item going into you: it rises, turns to light, and writes itself on you. */
 function engraved(ctx, p, x, y, clock) {
@@ -559,34 +553,6 @@ function engraved(ctx, p, x, y, clock) {
 // ---- boxes and words ----
 function box(ctx, r, edge, fill = 'rgba(14,12,34,0.92)') { ctx.fillStyle = edge; ctx.fillRect(r[0] - 3, r[1] - 3, r[2] + 6, r[3] + 6); ctx.fillStyle = fill; ctx.fillRect(...r); }
 const small = (ctx, s, x, y, col = '#fff', k = 1) => drawText(ctx, s, Math.round(x - textWidth(s, k) / 2), y, k, col);
-
-function satchel(ctx, k) {
-  box(ctx, [90, 60, W - 180, 440], '#ffd65a', 'rgba(8,6,20,0.96)');
-  drawText(ctx, 'SATCHEL  (B CLOSES)', 110, 84, 2, '#fff');
-  if (!k.items.length) return drawText(ctx, 'NOTHING IN IT. WHAT GIVES YOU POWERS IS WELL HIDDEN.', 110, 140, 1, '#cdd2f0');
-  k.items.forEach((id, i) => {
-    const r = ROW(i);
-    box(ctx, r, id === pick ? '#ffd65a' : '#4a4670');
-    item(ctx, id, r[0] + 24, r[1] + 18, 3);
-    drawText(ctx, MOVES[id][4] ?? MOVES[id][0], r[0] + 48, r[1] + 10, 2, '#fff');
-  });
-  if (!pick) return;
-  const [name, about, , col, thing] = MOVES[pick];
-  item(ctx, pick, 660, 200, 12);
-  small(ctx, thing ?? name, 660, 280, rgb(col), 2);
-  small(ctx, `ENGRAVE IT: ${name}`, 660, 320, '#fff', 2);
-  small(ctx, about.toUpperCase(), 660, 352);
-  for (const i of [0, 1]) { const r = INTO(i); box(ctx, r, '#ffd65a'); small(ctx, `${i + 1}: OVER ${MOVES[k.slots[i]][0]}`, r[0] + r[2] / 2, r[1] + 16); }
-}
-
-/** You hold what you have found over your head, in a fan of light. */
-function held(ctx, p, x, y, clock) {
-  const g = p.got, up = Math.min(1, g.t / 14), fade = Math.min(1, (90 - g.t) / 14), col = MOVES[g.id][3], iy = y - 40 - up * 46;
-  for (let i = 0; i < 10; i++) { const a = i * 0.628 + clock * 0.03; line(ctx, x + Math.cos(a) * 30, iy + Math.sin(a) * 30, x + Math.cos(a) * (48 + (i % 2) * 14), iy + Math.sin(a) * (48 + (i % 2) * 14), 6, rgb(col, 0.8 * fade)); }
-  disc(ctx, x, iy, 34, rgb(col, 0.3 * fade));
-  item(ctx, g.id, x, iy, 5);
-  small(ctx, MOVES[g.id][4] ?? MOVES[g.id][0], x, iy - 66, '#fff', 2);
-}
 
 /** A new power: the screen darkens about you, light breaks out of you, and its name comes down. */
 function learned(ctx, player) {
@@ -630,16 +596,16 @@ export function hudMoves(ctx, state, player) {
       small(ctx, 'TAKEN', r[0] + r[2] / 2, r[1] + 22, '#ff8aa0', 2);
     }
   }
-  if (k.items.length && !bag) small(ctx, `SATCHEL: ${k.items.length}   (B)`, W - 108, H - 136 - up, '#ffd65a');
-  if (bag) satchel(ctx, k);
   if (player.got?.learned) return learned(ctx, player);
-  const s = nearSpot(state, player);
-  if (s && !admin && !bag && MOVES[s.id]) {
-    const [name, about, , col, item] = MOVES[s.id], r = [W / 2 - 270, H - 170, 540, 86];
+  const s = !player.engrave && nearSpot(state, player), id = s && (s.holds ?? s.id);
+  if (s && !admin && MOVES[id] && !k.slots.includes(id)) {
+    const [name, about, , col, thing] = MOVES[id], r = [W / 2 - 270, H - 208, 540, 124];
     box(ctx, r, rgb(col));
-    small(ctx, `${item ?? 'YOU FOUND'}: ${name}`, W / 2, r[1] + 12, rgb(col), 2);
+    item(ctx, id, r[0] + 30, r[1] + 26, 4);
+    small(ctx, `${thing ?? 'YOU FOUND'}: ${name}`, W / 2, r[1] + 12, rgb(col), 2);
     small(ctx, about.toUpperCase(), W / 2, r[1] + 40);
-    small(ctx, 'PRESS 1 TO PICK IT UP', W / 2, r[1] + 62, '#ffd65a');
+    small(ctx, 'REPLACE ONE OF YOUR MOVES WITH IT:', W / 2, r[1] + 58, '#ffd65a');
+    for (const i of [0, 1]) { const b = INTO(i); box(ctx, b, '#ffd65a'); small(ctx, `${i + 1}: REPLACE ${MOVES[k.slots[i]][0]} (${i ? 'C' : 'Z'})`, b[0] + b[2] / 2, b[1] + 9); }
   }
   if (!admin) return;
   box(ctx, [50, 30, W - 100, 540], '#ffd65a', 'rgba(8,6,20,0.96)');
