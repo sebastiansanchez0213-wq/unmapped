@@ -222,6 +222,7 @@ export const onGlass = (x, y) => inIsle(GLASS, x, y, 0);
 
 export function flierAt(k, tick, ws) {
   const [, x, y, r, speed] = FLIERS[k], t = tick * speed + k * 2.1, c = ws?.cl?.[k]; // c: how it has been moved by whoever is near
+  if (c?.held && tick < c.held.until) return { x: c.held.x, y: c.held.y, flip: Math.sin(t) > 0 }; // stopped dead by an ability
   return { x: x + Math.cos(t) * r + (c?.ox ?? 0), y: y + Math.sin(t * 1.7) * r * 0.45 + (c?.oy ?? 0), flip: Math.sin(t) > 0 };
 }
 

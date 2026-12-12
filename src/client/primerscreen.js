@@ -1,6 +1,7 @@
 // Standing on PRIMER (the drawing of Primer.java). The camera follows this player. The rocket console, tools
 // menu, bag, detector, notepad and Pip's speech box are this player's own; the lessons are shared.
 
+import { moveInput, drawMoves, hudMoves, moveMenuUp } from './moveart.js';
 import { drawGeared } from './worngear.js';
 import { Overlook } from './overlook.js';
 import { bloomStanding, lifeStanding } from './goodart.js';
@@ -175,6 +176,9 @@ export class PrimerScreen {
       if (won !== undefined) { this.mini.done = true; commands.push({ type: 'miniDone', won, auto: !!state.auto }); }
       return commands;
     }
+
+    commands.push(...moveInput(input, state, player)); // abilities: Z and C, 1 and 2 by a hidden one, I for the admin list
+    if (moveMenuUp()) { this.keys(player, 0, 0, false, false, commands); return commands; }
 
     if (this.ark.update(input, state)) { // looking through the Ark: you stand still
       this.keys(player, 0, 0, false, false, commands);
@@ -384,6 +388,7 @@ export class PrimerScreen {
     if (primer && !p.pipGone && !p.king) things.push({ id: 'pip', y: p.tutor.y - 6, draw: () => this.drawPip(g, p, cx, cy, clock) });
     standing = standing.concat(this.strings.arrange(ctx, state, things, cx, cy), lifeStanding(g, state, cx, cy)); // moved ones where they were put
     standing.sort((a, b) => a.y - b.y).forEach(s => s.draw());
+    if (!primer) drawMoves(ctx, state, cx, cy, clock);
     wildArrow(ctx, state, cx, cy);
     if (mine.area === 'planet') palBar(g, mine, cx, cy);
     if (primer && !p.king) apart('sparkbot', () => this.drawBot(g, p, cx, cy, clock));
@@ -468,6 +473,7 @@ export class PrimerScreen {
     if (ang != null && art?.sideways) this.sidewaysUi(ctx, ang, ui); else ui(ctx, g);
     upright(ctx, g);
     if (!this.inventory.panel && !held && this.talk.length === 0) arkHud(g, state, player);
+    if (!this.inventory.panel && !held && this.talk.length === 0 && state.landed !== 'Primer') hudMoves(ctx, state, player);
     if (this.inventory.panel) this.inventory.draw(ctx, state, player);
     this.ark.draw(g, state, state.tick);
     this.overlook.draw(g, state);

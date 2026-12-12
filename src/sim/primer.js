@@ -2,6 +2,7 @@
 // decontamination chamber, wait for the hatch, walk out. The crew share one set of lessons, tools and bag.
 // No drawing, no input; the state is plain data.
 
+import { movesCommand } from './moves.js';
 import { took, winging, canReach, reached } from './worn.js';
 import { grab, drag, drop, arm, holdTick, heldUp, asBefore } from './longstrings.js';
 import * as D from './deck.js';
@@ -251,6 +252,7 @@ function finish(state, lesson) {
 
 /** Commands from a player standing on Primer. */
 export function primerCommand(state, player, c) {
+  if (movesCommand(state, player, c)) return; // the abilities (moves.js) work on every planet
   // E beside a plant or object that has been moved works as it did where it came from
   if (c.type === 'use' && !player.reach && player.area === 'planet' && asBefore(state, player, () => primerCommand(state, player, c))) return;
   const p = state.primer;

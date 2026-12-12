@@ -4,6 +4,7 @@
 // it changes only in step(), and step() takes the players' wishes as a list of command objects. A server
 // can later own the state, run step() itself and receive the commands from clients.
 
+import { movesTick } from './moves.js';
 import { arkCommand, arkTick } from './ark.js';
 import { storyTick } from './story.js';
 import { nextRandom } from './rng.js';
@@ -164,6 +165,7 @@ function tickSchool(state) {
 export function step(state, commands = []) {
   const events = [];
   state.tick++;
+  movesTick(state);
   if (state.phase === 'lobby') { // the flight waits until the host starts
     for (const c of commands) applyCommand(state, c, events);
     return events;
