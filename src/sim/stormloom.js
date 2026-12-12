@@ -67,7 +67,7 @@ for (const [dx, dy, rx, ry] of [
   [2150, 950, 620, 400], [3050, 1450, 600, 380], [3950, 1700, 700, 420], [4900, 1300, 560, 360], [5650, 900, 700, 430], [6500, 600, 560, 340], [7300, 200, 800, 500],
   [3800, 2450, 650, 420], [3450, 3200, 600, 380], [-300, -2250, 700, 420], [-1200, -2650, 640, 400],
   [-3100, 200, 640, 400], [-4000, -100, 600, 380], [-200, 3300, 640, 400], [750, 3700, 600, 380],
-]) { CLOUD.add(ISLES.length); ISLES.push([ISLES[0][0] + dx, ISLES[0][1] + dy, rx, ry, 0]); }
+]) { CLOUD.add(ISLES.length); ISLES.push([ISLES[0][0] + dx, ISLES[0][1] + dy, Math.round(rx * 1.3), Math.round(ry * 1.3), 0]); } // a little bigger so neighbouring clouds overlap well and you can walk across
 
 /** How far island `i` reaches at angle `a`, as a share of its oval: the coast is not a smooth line. */
 export const coast = (i, a) => 1 + 0.05 * Math.sin(a * 5 + i * 1.7) + 0.035 * Math.sin(a * 9 + i * 4.1);
