@@ -70,6 +70,13 @@ for (const [dx, dy, rx, ry] of [
 ]) { CLOUD.add(ISLES.length); ISLES.push([ISLES[0][0] + dx, ISLES[0][1] + dy, Math.round(rx * 1.3), Math.round(ry * 1.3), 0]); } // a little bigger so neighbouring clouds overlap well and you can walk across
 
 /** How far island `i` reaches at angle `a`, as a share of its oval: the coast is not a smooth line. */
+// Two more places on the ground, reached over rope bridges from the landing island: a marsh to the west and a string of glass islets to the east.
+export const MARSH = ISLES.length; ISLES.push([14500, 17300, 1350, 1000, 1]);
+const GLASS = [[23900, 16900, 520, 400], [25300, 17600, 480, 380], [26700, 16700, 560, 420], [28100, 17500, 500, 390], [29400, 16600, 620, 470]].map(([x, y, rx, ry]) => { ISLES.push([x, y, rx, ry, 2]); return ISLES.length - 1; });
+LOOKS.push(3, 4); CHAINS.push('LANTERN MARSH', 'GLASS ARCHIPELAGO');
+BRIDGES.push([0, MARSH], [0, GLASS[0]], ...GLASS.slice(1).map((g, k) => [GLASS[k], g]));
+const GROUND_IDS = [0, MARSH, ...GLASS];
+
 export const coast = (i, a) => 1 + 0.05 * Math.sin(a * 5 + i * 1.7) + 0.035 * Math.sin(a * 9 + i * 4.1);
 
 export function isleAt(x, y, margin = 0) {
@@ -89,7 +96,7 @@ const inIsle = (i, x, y, margin) => {
   return Math.hypot(dx, dy) < coast(i, Math.atan2(dy, dx)) - margin / Math.min(rx, ry);
 };
 /** On the island itself. */
-export const groundAt = (x, y, margin = 0) => inIsle(0, x, y, margin);
+export const groundAt = (x, y, margin = 0) => GROUND_IDS.some(i => inIsle(i, x, y, margin)) || onBridge(x, y);
 /** On one of the clouds hanging over it (you only get up there by a gas vent). */
 export function cloudAt(x, y, margin = 0) {
   for (const i of CLOUD) if (inIsle(i, x, y, margin)) return true;
@@ -357,7 +364,7 @@ export const stormloom = {
     tell(player, 'STORMLOOM: there is no ground here. Islands hang in the clouds, and everything that lives on them learned to fly.',
       'Bridges join the islands of a chain. To cross to another chain you will need wings that are not yours.',
       'A big blue Cloudwing roosts on the far eastern island. It is very fond of skyberries. Pick three and take them to it.',
-      'One island to start with: berries, a pond, and the gas vents.',
+      'One island to start with: berries, a pond, and the gas vents. Rope bridges lead west to a lantern marsh and east to a string of glass islets.',
       'Gas vents breathe out round the rim. Stand on one when it erupts and it will throw you up to the clouds. At the edge of a cloud, press E to jump off and float softly back down.');
   },
   walked() {},
@@ -479,7 +486,7 @@ export const stormloom = {
     return [
       [ws.tamed ? 'PICK SKYBERRIES: DONE' : `PICK SKYBERRIES (${Math.min(3, picked(ws))}/3)`, ws.tamed || picked(ws) >= 3],
       [ws.tamed ? 'BEFRIEND THE CLOUDWING: DONE' : 'TAKE THEM TO THE CLOUDWING ON THE EAST SIDE', ws.tamed],
-      ...[1, 2, 3].filter(c => c < CHAINS.length).map(c => [`FLY TO ${CHAINS[c]} (${['', 'NORTH', 'WEST', 'SOUTH'][c]})`, !!ws.reached[c]]),
+      ...[1, 2].filter(c => c < CHAINS.length).map(c => ['CROSS THE ROPE BRIDGE TO ' + CHAINS[c] + ' (' + ['X', 'WEST', 'EAST'][c] + ')', !!ws.reached[c]]),
       [ws.floated ? 'RIDE A GAS VENT UP AND FLOAT BACK DOWN: DONE' : ws.rode ? 'JUMP OFF THE CLOUD AND FLOAT DOWN' : 'RIDE A GAS VENT UP TO THE CLOUDS', !!ws.floated],
       [`FIND THE LIFE OF THE CLOUDS (${CLOUD_KINDS.filter(k => ws.seen[k]).length}/${CLOUD_KINDS.length})`, CLOUD_KINDS.every(k => ws.seen[k])],
       [`WATCH THE FLYING LIFE NEARBY (${round}/5)`, round === 5],

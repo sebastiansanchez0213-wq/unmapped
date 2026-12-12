@@ -124,6 +124,10 @@ function isle(i) {
       else if (isHigh(x, y - 1) || isHigh(x, y - 2) || isHigh(x, y - 3) || isHigh(x, y - 4)) { col = [88, 82, 100]; k = 0.88 + ((x + y) & 1) * 0.1; } // the cliff face under it
       else if (isHigh(x, y - 5) || isHigh(x, y - 6)) k *= 0.78; // and its shadow on the grass
     }
+    if (chain === 1) { // the marsh: pale water channels between mossy banks
+      const wx = ISLES[i][0] + (x - mx) * D, wy = ISLES[i][1] + (y - my) * D, ch = Math.abs(Math.sin(wx * 0.0042 + (fbm(x, y, 18, 92) - 0.5) * 5) * Math.cos(wy * 0.0036 + fbm(x, y, 12, 93) * 2));
+      if (ch < 0.26) { col = ch < 0.13 ? [92, 168, 208] : [132, 202, 226]; k = r > 0.97 ? 1.16 : 1; } else if (r > 0.9) { col = [150, 196, 160]; k = 1; }
+    } else if (chain === 2) { col = hash(x >> 1, y >> 1, 4) > 0.5 ? [186, 232, 246] : [226, 214, 252]; k = 1 + (r > 0.97 ? 0.1 : 0) - (fbm(x, y, 6, 94) > 0.66 ? 0.07 : 0); } // glass: pale blue and lilac facets
     if (edge) { col = base.map(v => Math.min(255, v * 0.5 + 125)); k = 1; }
     if (rim) { col = base; k = 0.6; }
     set(x, y, col[0] * k, col[1] * k, col[2] * k);
@@ -188,7 +192,7 @@ function plantsOf(i) {
   const [x, y, rx, ry, chain] = ISLES[i];
   list = [];
   const cl = CLOUD.has(i); // the clouds are a jungle: far more trees, pods and grass than the island, kept clear of the creatures' homes and the vent landings
-  for (let n = 0; n < rx * ry / (cl ? 1500 : 11000) && list.length < (cl ? 260 : 110); n++) {
+  for (let n = 0; n < rx * ry / (cl ? 1500 : chain === 2 ? 3600 : 11000) && list.length < (cl ? 260 : 110); n++) {
     const px = x + (hash(n, i, 70) * 2 - 1) * rx, py = y + (hash(i, n, 71) * 2 - 1) * ry;
     if (cl) { if (((px - x) / rx) ** 2 + ((py - y) / ry) ** 2 > 0.62 || FLIERS.some(f => f[0] >= 12 && Math.hypot(px - f[1], py - f[2]) < 230) || GEYSERS.some(v => Math.hypot(px - v.to[0], py - v.to[1]) < 260) || list.some(p => Math.hypot(p.x - px, p.y - py) < 34)) continue; const hh = hash(n, i, 72); list.push({ x: Math.round(px), y: Math.round(py), kind: hh < 0.4 ? Math.floor(hh * 5) % 2 : hh < 0.5 ? 2 : hh < 0.62 ? 4 : hh < 0.82 ? 5 : 6, chain: 0, n, cloud: true, sc: 0.5 + hash(n, i, 73) * 0.85 }); continue; } // messy: lots of them, close together, all different sizes
     if (isleAt(px, py, 90) !== i || (Math.abs(px - PAD.x) < 560 && py > PAD.y - 400 && py < PAD.down + 400)) continue; // not under the ship
@@ -196,7 +200,7 @@ function plantsOf(i) {
     if (i === 0 && Math.hypot((px - POND.x) / POND.rx, (py - POND.y) / POND.ry) < 1.2) continue;
     if (BERRIES.some(([bx, by]) => Math.hypot(px - bx, py - by) < 150) || Math.hypot(px - ROOST.x, py - ROOST.y) < 220) continue;
     if (list.some(p => Math.hypot(p.x - px, p.y - py) < 120)) continue;
-    list.push({ x: Math.round(px), y: Math.round(py), kind: Math.floor(hash(n, i, 72) * 5), chain: LOOKS[chain], n });
+    list.push({ x: Math.round(px), y: Math.round(py), kind: chain === 1 ? (hash(n, i, 72) < 0.6 ? 7 : Math.floor(hash(n, i, 72) * 12.5) % 2 + (hash(n, i, 72) > 0.85 ? 2 : 0)) : chain === 2 ? (hash(n, i, 72) < 0.85 ? 8 : 3) : Math.floor(hash(n, i, 72) * 5), chain: LOOKS[chain], n });
   }
   growth.set(i, list);
   return list;
@@ -216,6 +220,16 @@ function plant(ctx, x, y, p, t) {
     s.puff(0, -21 + up, 7, dark, mid, light); s.R(-3, -15 + up, 7, 2, '#ffe89a');
   } else if (p.kind === 3) { // a rock with something shining in it
     s.puff(0, -4, 7, '#6a5874', '#a090a8', '#d4c8dc'); s.R(2, -8, 2, 4, '#9affee'); s.R(-4, -5, 2, 2, '#9affee');
+  } else if (p.kind === 7) { // a marsh lantern: a reed with a glowing bulb that breathes
+    const glow = 0.6 + Math.sin(t * 0.05 + p.n) * 0.4, hgt = 16 + p.n % 7;
+    for (let j = 0; j < hgt; j++) s.R(Math.sin(j * 0.4 + p.n) * 1.4 + sway * j / hgt, -j - 1, 1, 1, '#5a9a82');
+    s.oval(sway, -hgt - 3, 7, 6, 'rgba(255,230,140,' + (0.16 * glow) + ')');
+    s.puff(sway, -hgt - 2, 3.4, '#e0a838', '#ffe27a', '#fffbe0');
+  } else if (p.kind === 8) { // a glass crystal, a pale spire with a bright edge
+    const hgt = 12 + p.n % 14, lean = (p.n % 5 - 2) * 0.35;
+    for (let j = 0; j < hgt; j++) { const w = Math.max(1, Math.round(5 - j * 4.5 / hgt)); s.R(-Math.floor(w / 2) + lean * j * 0.3, -j - 1, w, 1, j % 6 === 5 ? '#ffffff' : '#5aa4e0'); s.R(-Math.floor(w / 2) + lean * j * 0.3 + w - 1, -j - 1, 1, 1, '#8a6cd8'); s.R(-Math.floor(w / 2) + lean * j * 0.3, -j - 1, 1, 1, '#a8e0ff'); }
+    s.oval(0, 0, 5, 2, 'rgba(70,90,170,0.35)');
+    s.R(lean * hgt * 0.3, -hgt - 1, 1, 1, '#ffffff');
   } else if (p.kind === 5) { // a puffy cloud bush
     for (const [dx, dy, r] of [[-5, -4, 4.4], [4, -4, 4.8], [0, -8, 5.4], [-1, -3, 4]]) s.puff(dx + sway * 0.4, dy, r, dark, mid, light);
   } else if (p.kind === 6) { // little pastel flowers on thin stalks
