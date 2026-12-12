@@ -2,7 +2,7 @@
 // rope bridges, cloud trees, the creatures that fly, and the Cloudwing you ride. All square pixels, four to a dot.
 
 import { VIEW_W as W, VIEW_H as H } from '../sim/space.js';
-import { MARSH, GLASS, marshWet, MW, MH, PAD, ISLES, onBridge, BRIDGES, BERRIES, CLOUD, CLOUD_H, GEYSERS, geyser, KINDS, POND, PATHS, SNODES, SAMPLE_NAMES, ROOST, FLIERS, SPECIES, WONDERS, WONDER_KINDS, CHAINS, LOOKS, coast, isleAt, flierAt } from '../sim/stormloom.js';
+import { MARSH, GLASS, inMarsh, onGlass, GROUND_KINDS, marshWet, MW, MH, PAD, ISLES, onBridge, BRIDGES, BERRIES, CLOUD, CLOUD_H, GEYSERS, geyser, KINDS, POND, PATHS, SNODES, SAMPLE_NAMES, ROOST, FLIERS, SPECIES, WONDERS, WONDER_KINDS, CHAINS, LOOKS, coast, isleAt, flierAt } from '../sim/stormloom.js';
 import { hash, fbm } from '../sim/smallplanet.js';
 import { drawCrewMember } from './outfitart.js';
 import { sfx } from './audio.js';
@@ -139,13 +139,14 @@ function isle(i) {
         if (r > 0.985) { col = [236, 226, 150]; k = 1; } // little yellow flowers
         else if (r < 0.012) { col = [244, 170, 196]; k = 1; }
       }
-    } else if (chain === 2) { // glass: clear baby blue panes, white seams, a slant of light, hairline cracks
-      const wx = ISLES[i][0] + (x - mx) * D, wy = ISLES[i][1] + (y - my) * D, pane = hash(Math.floor((wx + wy * 0.3) / 260), Math.floor(wy / 190), 31);
-      col = pane > 0.66 ? [214, 240, 252] : pane > 0.33 ? [194, 228, 246] : [176, 216, 240]; k = 1;
-      if (Math.floor((wx + wy * 0.3) / 260) !== Math.floor((wx + wy * 0.3 - D * 1.2) / 260) || Math.floor(wy / 190) !== Math.floor((wy - D * 1.2) / 190)) { col = [244, 252, 255]; } // the seams
-      else if (Math.sin((wx - wy) * 0.011) > 0.93) { col = [236, 250, 255]; } // a slant of light across the panes
-      else if (hash(x >> 2, y >> 2, 32) > 0.985) { col = [140, 196, 232]; } // a hairline crack
-      if (r > 0.992) col = [255, 255, 255];
+    } else if (chain === 2) { // glass: a natural land of clear blue glass sand, dunes, veined ridges and frozen pools
+      const h = fbm(x, y, 16, 31), h2 = fbm(x, y, 6, 32), vein = Math.abs(fbm(x, y, 22, 33) - 0.5), pool = fbm(x, y, 30, 34), dune = Math.sin((x + fbm(x, y, 12, 35) * 14) * 0.5 + y * 0.18);
+      col = h > 0.58 ? [206, 236, 250] : h > 0.44 ? [190, 226, 246] : [172, 214, 240]; k = h2 > 0.6 ? 1.04 : h2 < 0.38 ? 0.95 : 1;
+      if (dune > 0.88) { col = [226, 246, 255]; k = 1; } // the crest of a ripple in the sand
+      if (vein < 0.014) { col = [236, 250, 255]; k = 1; } // a pale vein through the ridges, like frost in glass
+      else if (vein < 0.03) { col = [150, 204, 236]; k = 1; }
+      if (pool > 0.72) { col = pool > 0.78 ? [118, 180, 226] : [146, 200, 238]; k = Math.sin((x + y * 0.6 + fbm(x, y, 5, 36) * 8) * 0.8) > 0.9 ? 1.18 : 1; } // a frozen pool, darker and deeper
+      if (r > 0.993) col = [255, 255, 255]; else if (r < 0.006) col = [130, 190, 232];
     }    if (edge) { col = chain === 2 ? [248, 254, 255] : base.map(v => Math.min(255, v * 0.5 + 125)); k = 1; }
     if (rim) { col = chain === 2 ? [124, 182, 224] : base; k = chain === 2 ? 1 : 0.6; }
     set(x, y, col[0] * k, col[1] * k, col[2] * k);
@@ -216,8 +217,8 @@ function plantsOf(i) {
       const px = x + (hash(n, i, 70) * 2 - 1) * rx, py = y + (hash(i, n, 71) * 2 - 1) * ry, h = hash(n, i, 72);
       if (!onIt(px, py, 120) || list.some(p => Math.hypot(p.x - px, p.y - py) < (i === MARSH ? 78 : 130))) continue;
       let kind;
-      if (i === GLASS) kind = h < 0.55 ? 8 : h < 0.85 ? 14 : 15;
-      else { const wet = marshWet(px, py); kind = wet ? (h < 0.5 ? 9 : h < 0.78 ? 10 : 7) : h < 0.2 ? 12 : h < 0.42 ? 10 : h < 0.6 ? 11 : h < 0.78 ? 7 : h < 0.9 ? 5 : 3; }
+      if (i === GLASS) kind = h < 0.2 ? 17 : h < 0.42 ? 16 : h < 0.62 ? 8 : h < 0.82 ? 14 : 15;
+      else { const wet = marshWet(px, py); kind = wet ? (h < 0.45 ? 9 : h < 0.72 ? 10 : 7) : h < 0.16 ? 12 : h < 0.34 ? 18 : h < 0.5 ? 10 : h < 0.64 ? 11 : h < 0.8 ? 7 : h < 0.92 ? 5 : 3; }
       list.push({ x: Math.round(px), y: Math.round(py), kind, chain: LOOKS[chain], n });
     }
     growth.set(i, list);
@@ -262,6 +263,14 @@ function plant(ctx, x, y, p, t) {
     for (let j = 0; j < 20; j++) s.R(lean * j / 20 - 2, -j - 1, j < 5 ? 5 : 3, 1, j % 4 ? '#7a6a52' : '#5a4a3c');
     for (const [dx, dy, r] of [[-9 + lean, -22, 7], [9 + lean, -22, 7], [lean, -27, 9], [lean - 4, -20, 6]]) s.puff(dx + sway * 0.6, dy, r, '#4c8a62', '#7cc08a', '#c4ecb4');
     for (let c = -12; c <= 12; c += 3) { const len = 10 + (p.n + c * 7 + 40) % 9; for (let j = 0; j < len; j++) s.R(c + lean + Math.sin(t * 0.03 + c + j * 0.25) * 1.4 * j / len, -19 + j, 1, 1, j % 3 ? '#6cb07a' : '#a4dc9c'); }
+  } else if (p.kind === 16) { // a frost fern: a fan of long glassy fronds
+    for (let b = -4; b <= 4; b++) { const len = 12 - Math.abs(b) * 1.2, lean = b * 1.4 + sway * 0.4; for (let j = 0; j < len; j++) { const u = j / len; s.R(lean * u * 1.6 + Math.sin(j * 0.5) * 0.6, -j - 1, 1, 1, j % 4 === 3 ? '#ffffff' : u > 0.6 ? '#bfe6fc' : '#78bce8'); if (j % 2 && j > 3) { s.R(lean * u * 1.6 - 2, -j - 1, 2, 1, '#9ad0f0'); s.R(lean * u * 1.6 + 1, -j - 1, 2, 1, '#9ad0f0'); } } }
+  } else if (p.kind === 17) { // a glass tree: a clear trunk, branches and a crown of leaf-shaped shards
+    const th = 22 + p.n % 9;
+    for (let j = 0; j < th; j++) { const w = j < 6 ? 5 : 3; s.R(-w / 2 + Math.sin(j * 0.2 + p.n) * 1.2, -j - 1, w, 1, '#8cc8ee'); s.R(-w / 2 + Math.sin(j * 0.2 + p.n) * 1.2, -j - 1, 1, 1, '#e8f8ff'); }
+    for (const [dx, dy, r] of [[-9, -th + 2, 6], [9, -th + 1, 6], [0, -th - 5, 8], [-4, -th - 1, 5], [5, -th - 2, 5]]) { s.puff(dx + sway * 0.5, dy, r, '#78bce8', '#bfe6fc', '#ffffff'); for (let q = 0; q < 4; q++) s.R(dx + (q - 1.5) * 3 + sway * 0.5, dy - r + (q % 2) * 2, 1, 3, '#ffffff'); }
+  } else if (p.kind === 18) { // a broadleaf: big leaves out from one root, like a jungle plant
+    for (const ang of [-1.25, -0.75, -0.28, 0.28, 0.75, 1.25]) for (let j = 0; j < 17; j++) { const u = j / 17, px = Math.sin(ang) * j * 0.95 + sway * u * 0.7, py = -j * 0.8 * Math.cos(ang) - 3 + u * u * 8; s.R(px - 1, py, 3, 2, u > 0.8 ? '#8adc9a' : '#3f9a68'); s.R(px, py, 1, 1, '#c8f4c8'); }
   } else if (p.kind === 14) { // a little cluster of small glass prisms
     for (const [dx, hgt] of [[-6, 7], [0, 12], [6, 6]]) for (let j = 0; j < hgt; j++) { const w = j > hgt - 3 ? 2 : 4; s.R(dx - w / 2, -j - 1, w, 1, j > hgt - 3 ? '#ffffff' : '#78bce8'); s.R(dx - w / 2, -j - 1, 1, 1, '#b8e4ff'); s.R(dx + w / 2 - 1, -j - 1, 1, 1, '#4c8cc8'); }
   } else if (p.kind === 15) { // a glass flower: a stem and five clear petals that catch the light
@@ -287,6 +296,7 @@ function plant(ctx, x, y, p, t) {
 
 // ---- the creatures ----
 function flier(ctx, x, y, k, t, flip, mood = 0) {
+  if (k >= 20) return groundLife(ctx, x, y, k, t, flip, mood);
   if (k >= 12) return cloudLife(ctx, x, y, k, t, flip, mood);
   if (k >= 5) return farFlier(ctx, x, y, k, t, flip);
   const s = pen(ctx, x, y), f = flip ? -1 : 1, beat = Math.sin(t * 0.16 + k * 2), up = -22 - Math.round(Math.sin(t * 0.04 + k) * 3);
@@ -331,6 +341,60 @@ function flier(ctx, x, y, k, t, flip, mood = 0) {
 
 /** The Cloudwing: sky blue, long necked, two plumes trailing from its head, and wings made of cloud. `part` splits it round a rider. */
 /** The life of the clouds: three kinds that live nowhere else and are like nothing on the ground. */
+/** The life of the marsh and the glass island: all of it on the ground, each with a dark outline and its own way of moving. */
+function groundLife(ctx, x, y, k, t, flip, mood = 0) {
+  const s = pen(ctx, x, y), f = flip ? -1 : 1, R = (dx, dy, w, h, c) => s.R(f > 0 ? dx : -dx - w + 1, dy, w, h, c), O = (dx, dy, rx, ry, c) => s.oval(f * dx, dy, rx, ry, c);
+  const P = (dx, dy, r, a, b, c) => s.puff(f * dx, dy, r, a, b, c);
+  if (k === 20) { // BOGLET: a round green hopper with big gold eyes and a throat that puffs
+    const hop = Math.max(0, Math.sin(t * 0.09 + x * 0.01)) * (mood > 0.4 ? 1 : 6);
+    O(0, 1, 11, 3, 'rgba(20,40,40,0.3)');
+    const y0 = -hop;
+    O(0, -7 + y0, 11, 8.5, '#1f4a48'); O(0, -7 + y0, 9.6, 7.2, '#58c4a0'); O(-1, -9 + y0, 7, 4.5, '#7ae0b4'); O(1, -3 + y0, 7, 3.8, '#c8f4d8');
+    O(5, -6 + y0, 5 + mood * 2.5, 3.6 + mood * 2.5, mood > 0.3 ? '#f4a4b8' : '#9ae4c4'); // the throat
+    for (const ex of [-3, 3]) { O(ex, -15 + y0, 3.4, 3.4, '#1f4a48'); O(ex, -15 + y0, 2.6, 2.6, '#ffe27a'); R(ex, -16 + y0, 1.5, 2, '#14201c'); }
+    R(1, -5 + y0, 7, 1, '#1f4a48');
+    R(-9, -1 + y0, 5, 2, '#58c4a0'); R(5, -1 + y0, 5, 2, '#58c4a0'); // the feet
+  } else if (k === 21) { // LANTERN MOTH: pale wings round a lamp
+    const up = -24 + Math.sin(t * 0.05 + x * 0.02) * 4, beat = Math.sin(t * 0.35);
+    O(0, 4, 8, 2.5, 'rgba(20,30,50,0.22)');
+    O(0, up, 12, 9, 'rgba(255,226,130,' + (0.16 + mood * 0.16) + ')'); // its glow
+    for (const side of [-1, 1]) { O(side * 9, up - 4 - beat * 3, 8, 5.5 + beat * 1.5, '#4a6a98'); O(side * 9, up - 4 - beat * 3, 7, 4.6 + beat * 1.5, '#dce8fa'); O(side * 8, up - 3 - beat * 2, 4, 2.5, '#fff4d8'); }
+    O(0, up, 3.6, 6, '#6a4a20'); O(0, up, 2.8, 5, '#ffd24a'); O(0, up + 1, 1.6, 3, '#fffbe0');
+    R(-2, up - 8, 1, 4, '#4a3a2a'); R(2, up - 8, 1, 4, '#4a3a2a'); R(-3, up - 9, 2, 1, '#ffe27a'); R(2, up - 9, 2, 1, '#ffe27a');
+  } else if (k === 22) { // MIRE STRIDER: a pale dome on long thin legs, one blue lamp
+    const sway = Math.sin(t * 0.04 + x * 0.01) * 2, high = 26;
+    O(0, 1, 16, 4, 'rgba(20,50,70,0.22)');
+    for (let l = -3; l <= 2; l++) { const lx = l * 5 + 2, bend = (l % 2 ? 1 : -1) * 4; for (let j = 0; j < high; j++) { const u = j / high; R(lx * (1 + (1 - u) * 0.9) + bend * Math.sin(u * 3.1) + sway * u * 0.5, -j, 1, 1, j < 3 ? '#8cc8d8' : '#3a6a7c'); } }
+    O(sway * 0.5, -high - 6, 15, 9, '#2c5a6c'); O(sway * 0.5, -high - 6, 13.6, 7.8, '#cfe8ee'); O(sway * 0.5 - 2, -high - 8, 8, 3.6, '#f4fcff');
+    O(sway * 0.5 + 6, -high - 5, 3.4, 3.4, '#1c3a6c'); O(sway * 0.5 + 6, -high - 5, 2.6, 2.6, '#7acaff'); R(sway * 0.5 + 6, -high - 6, 1, 1, '#ffffff');
+  } else if (k === 23) { // PANE CRAWLER: a flat hexagon of glass with a glow in the middle
+    const scuttle = Math.sin(t * 0.2) * 1.2;
+    O(0, 1, 15, 4.5, 'rgba(40,80,140,0.25)');
+    for (const lx of [-9, -3, 4, 10]) for (const side of [-1, 1]) R(lx + scuttle * side, side < 0 ? -3 : 0, 2, 3, '#4c8cc8');
+    O(0, -6, 15, 7.5, '#3c78bc'); O(0, -6, 13.6, 6.4, '#cfeeff'); O(-3, -8, 9, 3, '#f4fcff');
+    for (const [a, b] of [[-8, -6], [0, -9], [8, -6]]) R(a, b, 1, 4, '#9ad0f0'); // the panes of its back
+    O(1, -6, 3.2 + mood * 1.5, 2.2 + mood, 'rgba(255,214,120,' + (0.55 + mood * 0.4) + ')'); O(1, -6, 1.5, 1, '#fff6c8');
+  } else if (k === 24) { // CHIME WISP: three glass bells on threads of light
+    const bob = Math.sin(t * 0.05 + x * 0.02) * 3, ring = Math.sin(t * (0.2 + mood * 0.5)) * (1.4 + mood * 2);
+    O(0, 4, 9, 2.5, 'rgba(40,80,140,0.2)');
+    for (const [dx, dy, sc] of [[-8, -26, 0.85], [8, -28, 0.85], [0, -36, 1.1]]) {
+      const by = dy + bob;
+      R(dx + ring * 0.2, by - 7 * sc, 1, 7 * sc, 'rgba(255,255,255,0.7)');
+      O(dx + ring * 0.5, by, 6 * sc, 5.2 * sc, '#3c78bc'); O(dx + ring * 0.5, by, 5 * sc, 4.3 * sc, '#bfe6fc'); O(dx + ring * 0.5 - 1, by - 1, 3 * sc, 2 * sc, '#ffffff');
+      R(dx + ring - 1, by + 5 * sc, 3, 1, '#4c8cc8'); R(dx + ring, by + 6 * sc, 1, 1, '#ffffff');
+    }
+    if (mood > 0.3) for (let n = 0; n < 3; n++) R(-12 + n * 12 + Math.sin(t * 0.1 + n) * 3, -44 - ((t * 0.3 + n * 9) % 14), 2, 2, 'rgba(255,255,255,' + (0.8 - ((t * 0.3 + n * 9) % 14) / 18) + ')'); // notes
+  } else if (k === 25) { // PRISMKIN: a faceted crystal with two dark eyes, hopping
+    const hop = Math.max(0, Math.sin(t * 0.08 + x * 0.01)) * (mood > 0.4 ? 1 : 5);
+    O(0, 1, 9, 3, 'rgba(40,80,140,0.25)');
+    const y0 = -hop;
+    for (let j = 0; j < 22; j++) { const u = j / 22, w = Math.round(14 * Math.sin(Math.PI * Math.min(1, u * 1.15 + 0.2)) + 2); R(-w / 2, -j - 1 + y0 - 2, w, 1, j > 17 ? '#ffffff' : u < 0.4 ? '#78bce8' : '#a8dcff'); R(-w / 2, -j - 1 + y0 - 2, 2, 1, '#e8f8ff'); R(w / 2 - 2, -j - 1 + y0 - 2, 2, 1, '#4c8cc8'); }
+    R(-1, -22 + y0, 1, 20, '#dff2ff');
+    R(-5, -13 + y0, 3, 3, '#14305c'); R(3, -13 + y0, 3, 3, '#14305c'); R(-5, -13 + y0, 1, 1, '#ffffff'); R(3, -13 + y0, 1, 1, '#ffffff');
+    R(-4, -3 + y0, 3, 3, '#4c8cc8'); R(3, -3 + y0, 3, 3, '#4c8cc8');
+    if (mood > 0.3 && Math.sin(t * 0.3) > 0.4) { R(7, -20 + y0, 1, 5, '#ffffff'); R(5, -18 + y0, 5, 1, '#ffffff'); }
+  }
+}
 function cloudLife(ctx, x, y, k, t, flip, mood = 0) {
   const s = pen(ctx, x, y), f = flip ? -1 : 1;
   s.oval(0, 8, 10, 3, 'rgba(60,40,90,0.22)');
@@ -594,7 +658,7 @@ export function standingStorm(g, ws, cx, cy, clock, viewer) {
   });
   FLIERS.forEach(([kind], k) => {
     const f = flierAt(k, clock, ws), mood = ws.cl?.[k]?.mood ?? 0;
-    const hi = kind >= 12 ? CLOUD_H : 0;
+    const hi = kind >= 12 && kind < 20 ? CLOUD_H : 0;
     if (seen(f.x, f.y)) out.push({ id: `flier${k}`, y: f.y + 60, draw: () => { flier(ctx, f.x - cx, f.y - cy - hi, kind, clock, !f.flip, mood); if (!ws.seen[kind]) g.label(SPECIES[kind][0], f.x - cx, f.y - cy - hi + 14, 1, '#fff0b0'); } });
   });
   if (!ws.tamed) {
@@ -696,15 +760,15 @@ const wade = new Map(); // per person: where they were, whether they stood in wa
 export function overStorm(g, o, x, y) {
   const ctx = g.ctx, id = o.id ?? 0, st = wade.get(id) ?? { wx: o.x, wy: o.y, wet: false, drops: [], beep: 0 }, now = performance.now();
   wade.set(id, st);
-  const onGround = !o.layer && !o.sky && !o.launch, isle = onGround ? isleAt(o.x, o.y) : -1, moved = Math.hypot(o.x - st.wx, o.y - st.wy) > 0.5;
-  const wet = isle === MARSH ? marshWet(o.x, o.y) : 0;
+  const onGround = !o.layer && !o.sky && !o.launch, inM = onGround && inMarsh(o.x, o.y), moved = Math.hypot(o.x - st.wx, o.y - st.wy) > 0.5;
+  const wet = inM ? marshWet(o.x, o.y) : 0, glass = onGround && onGlass(o.x, o.y);
   if (wet && (moved || !st.wet)) { // splash: drops thrown up round the feet
     for (let k = 0; k < (st.wet ? 1 : 9); k++) st.drops.push({ x: o.x + (Math.random() - 0.5) * 22, y: o.y + 24, vx: (Math.random() - 0.5) * 1.6, vy: -1.2 - Math.random() * 2.2, up: 0, life: 22 + Math.random() * 12 });
-    if (now - st.beep > (st.wet ? 330 : 0)) { st.beep = now; sfx('splash', st.wet ? 30 : 45); }
+    if (now - st.beep > (st.wet ? 420 : 0)) { st.beep = now; sfx('splash', st.wet ? 28 : 42); }
   }
-  if (isle === GLASS && moved && now - st.beep > 300) { st.beep = now; sfx('glass', 34); }
+  if (glass && moved && now - st.beep > 300) { st.beep = now; sfx('glass', 34); }
   st.wet = !!wet; st.wx = o.x; st.wy = o.y;
-  if (isle === GLASS) { // your reflection in the glass, upside down under your feet
+  if (glass) { // your reflection in the glass, upside down under your feet
     ctx.save();
     ctx.globalAlpha = 0.3;
     ctx.beginPath(); ctx.rect(x - 40, y + 27, 80, 64); ctx.clip();
@@ -713,16 +777,20 @@ export function overStorm(g, o, x, y) {
     ctx.restore();
     ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fillRect(x - 12, y + 28, 24, 1); // the light on the glass where you stand
   }
-  if (wet) { // the water comes up round your legs and hides them
-    const t = clockNow(), top = y + 10, d = wet === 2 ? 4 : 0;
-    ctx.fillStyle = wet === 2 ? 'rgba(66,140,186,0.9)' : 'rgba(112,188,218,0.88)';
-    for (let k = -15; k <= 15; k++) { const h = Math.round(Math.sin(t * 0.12 + k * 0.5) * 1.2); ctx.fillRect(x + k, top + d + h, 1, 32 - d - h); }
-    ctx.fillStyle = 'rgba(236,250,255,0.85)';
-    for (let k = -15; k <= 15; k++) if ((k + Math.floor(t * 0.15)) % 6 === 0) ctx.fillRect(x + k, top + d + Math.round(Math.sin(t * 0.12 + k * 0.5) * 1.2), 3, 1); // foam on the top edge
-    ctx.strokeStyle = 'rgba(236,250,255,0.55)'; ctx.lineWidth = 1; // ripples spreading from your feet
-    for (let r = 0; r < 2; r++) { const q = ((t * 0.03 + r * 0.5) % 1); ctx.beginPath(); ctx.ellipse(x, y + 26, 8 + q * 22, 3 + q * 7, 0, 0, 7); ctx.globalAlpha = 1 - q; ctx.stroke(); ctx.globalAlpha = 1; }
-  }
-  const camX = o.x - x, camY = o.y - y;
+  if (wet) { // the water comes up round your legs: it is the water itself, taken from the ground picture and rippled, so there is no box
+    const t = clockNow(), line = y + (wet === 2 ? 5 : 12), pic = isle(MARSH), [ix, iy] = ISLES[MARSH], was = ctx.imageSmoothingEnabled;
+    ctx.imageSmoothingEnabled = false;
+    for (let r = 0; line + r < y + 36; r += 2) {
+      const sway = Math.round(Math.sin(t * 0.1 + r * 0.55) * (1 + r / 14)), sx = pic.mx + (o.x - 19 - ix) / D, sy = pic.my + (o.y + (line - y) + r - iy) / D;
+      ctx.drawImage(pic.image, sx, sy, 38 / D, 2 / D, x - 19 + sway, line + r, 38, 2);
+    }
+    ctx.imageSmoothingEnabled = was;
+    ctx.fillStyle = wet === 2 ? 'rgba(52,120,176,0.34)' : 'rgba(96,176,214,0.28)'; // a little of its colour over the legs, fading in with depth
+    for (let k = -15; k <= 15; k++) { const w = Math.round(Math.sin(t * 0.12 + k * 0.5) * 1.2); ctx.fillRect(x + k, line + w, 1, 22 - w); }
+    for (let k = -15; k <= 15; k++) { const w = Math.round(Math.sin(t * 0.12 + k * 0.5) * 1.2); if ((k + Math.floor(t * 0.12)) % 5 === 0) { ctx.fillStyle = 'rgba(240,252,255,0.8)'; ctx.fillRect(x + k, line + w, 2, 1); } } // foam where it meets you
+    ctx.strokeStyle = 'rgba(236,250,255,0.6)'; ctx.lineWidth = 1; // rings spreading from where you stand
+    for (let r = 0; r < 2; r++) { const q = ((t * 0.03 + r * 0.5) % 1); ctx.beginPath(); ctx.ellipse(x, y + 29, 9 + q * 22, 3 + q * 7, 0, 0, 7); ctx.globalAlpha = (1 - q) * 0.9; ctx.stroke(); ctx.globalAlpha = 1; }
+  }  const camX = o.x - x, camY = o.y - y;
   st.drops = st.drops.filter(p => p.life > 0);
   for (const p of st.drops) { // the splashes
     p.life--; p.x += p.vx; p.up += p.vy; p.vy += 0.16;

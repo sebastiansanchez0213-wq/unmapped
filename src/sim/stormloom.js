@@ -177,6 +177,13 @@ export const SPECIES = [
   ['HYMNSTACK', 'Seven discs balanced one on another, each marked with a different rune. When someone stands near, the runes light one by one, in an order that sounds a little like singing.'],
   ['PALEMOTES', 'Not one creature but sixty tiny ones, flying in a ring round a leader that is no bigger than the rest.'],
   ['KNOTSPIRIT', 'A ribbon of pastel light tied in a three-lobed knot, with one eye where the lobes cross. It turns slowly, and has been turning, as far as anyone can tell, forever.'],
+  // the life of the marsh and the glass island (kinds 20 to 25), on the ground
+  ['BOGLET', 'A round green frog-thing that lives in the shallows. It puffs its pink throat when you come near and, if you come nearer, leaves in three big hops.'],
+  ['LANTERN MOTH', 'It carries a small lamp where its middle should be, and lights the reeds one at a time, as if checking that they are still there.'],
+  ['MIRE STRIDER', 'A pale dome on six long legs that walks on the surface of the water without a ripple. It watches with one blue lamp and has never once looked down.'],
+  ['PANE CRAWLER', 'A flat hexagon of living glass that creeps over the island on six small feet. You can see its glowing heart through its back.'],
+  ['CHIME WISP', 'Three small glass bells that float together on threads of light. They ring whenever the wind is wrong, which is often.'],
+  ['PRISMKIN', 'A little faceted creature that is clearly a crystal, and equally clearly would like you to think it is not. It hops, and the light hops with it.'],
 ];
 
 /** Each one out there: [species, home x, home y, how far it ranges, speed]. The first five live round the landing. */
@@ -196,9 +203,22 @@ CHAINS.forEach((_, c) => {
   }
 });
 
+// the life of the marsh and of the glass island: [kind, home x, home y, how far it ranges] (each wanders round its home)
+for (const [kind, x, y, r] of [
+  [20, 13400, 17000, 500], [20, 14800, 17800, 450], [20, 13000, 18200, 400], [20, 15200, 16800, 450], [20, 14000, 16500, 380],
+  [21, 14000, 16600, 700], [21, 15000, 17500, 650], [21, 13300, 17600, 600], [21, 14600, 16400, 500], [21, 13700, 18100, 500],
+  [22, 13800, 17900, 600], [22, 14900, 16900, 600], [22, 14400, 17400, 400],
+  [23, 25000, 17000, 700], [23, 27200, 17800, 700], [23, 26000, 18300, 600], [23, 27500, 16500, 600], [23, 25400, 16200, 500],
+  [24, 25500, 16500, 900], [24, 26800, 17200, 900], [24, 24800, 17800, 600], [24, 27800, 17500, 700],
+  [25, 26300, 17000, 600], [25, 25100, 17600, 500], [25, 27300, 16800, 600], [25, 26400, 18100, 500],
+]) FLIERS.push([kind, x, y, r, 0.0028 + lot(x, kind) * 0.0035]);
+
 /** The kinds of flier that live in the sky as it is now. */
 export const KINDS = [...new Set(FLIERS.map(f => f[0]))];
 export const CLOUD_KINDS = [15, 16, 17, 19];
+export const GROUND_KINDS = [20, 21, 22, 23, 24, 25];
+export const inMarsh = (x, y) => inIsle(MARSH, x, y, 0);
+export const onGlass = (x, y) => inIsle(GLASS, x, y, 0);
 
 export function flierAt(k, tick, ws) {
   const [, x, y, r, speed] = FLIERS[k], t = tick * speed + k * 2.1, c = ws?.cl?.[k]; // c: how it has been moved by whoever is near
@@ -261,9 +281,9 @@ function inReach(state, ws, player) {
   const up = player.layer === 'cloud', lift = up ? CLOUD_H : 0;
   for (let k = 0; k < FLIERS.length; k++) {
     const kind = FLIERS[k][0];
-    if (ws.seen[kind] || (kind >= 12 && !up)) continue; // the cloud life is only up on the clouds
+    if (ws.seen[kind] || (kind >= 12 && kind < 20 && !up) || (kind >= 20 && up)) continue; // the cloud life is only up on the clouds, the marsh and glass life only on the ground
     const f = flierAt(k, state.tick, ws);
-    if (dist(player, f.x, f.y) < 190) return { kind: 'watch', k, x: f.x, y: f.y - (kind >= 12 ? CLOUD_H : 0) };
+    if (dist(player, f.x, f.y) < 190) return { kind: 'watch', k, x: f.x, y: f.y - (kind >= 12 && kind < 20 ? CLOUD_H : 0) };
   }
   if (player.sky) return { kind: 'land', x: player.x, y: player.y };
   for (let i = 0; i < SNODES.length; i++) {
@@ -291,7 +311,7 @@ function react(state, ws, out) {
     if (kind < 12) return;
     const c = ws.cl[k] ??= { ox: 0, oy: 0, mood: 0 }, f = flierAt(k, state.tick, ws);
     let near = null, d = 1e9;
-    for (const p of up) { const e = dist(p, f.x, f.y); if (e < d) { d = e; near = p; } }
+    for (const p of kind >= 20 ? out.filter(q => !q.layer && !q.sky && !q.launch) : up) { const e = dist(p, f.x, f.y); if (e < d) { d = e; near = p; } }
     const ux = near ? (near.x - f.x) / (d || 1) : 0, uy = near ? (near.y - f.y) / (d || 1) : 0;
     let vx = 0, vy = 0, want = 0;
     if (near && d < 520) {
@@ -303,6 +323,12 @@ function react(state, ws, out) {
       else if (kind === 17) want = d < 240 ? 1 : 0; // rings
       else if (kind === 18) { want = d < 360 ? 1 : 0; if (d > 110) { vx = ux * 1.1; vy = uy * 1.1; } } // gathers round you
       else if (kind === 19) want = d < 300 ? 1 : 0; // unties, reaching
+      else if (kind === 20) { want = d < 300 ? 1 : 0; if (d < 190) { vx = -ux * 2.2; vy = -uy * 2.2; } } // puffs its throat, then hops away
+      else if (kind === 21) { want = d < 380 ? 1 : 0; if (d > 160) { vx = ux * 0.9; vy = uy * 0.9; } } // drawn to you
+      else if (kind === 22) { want = d < 260 ? 1 : 0; if (d < 200) { vx = -ux * 0.7; vy = -uy * 0.7; } } // steps off, never hurrying
+      else if (kind === 23) { want = d < 260 ? 1 : 0; if (d > 120) { vx = ux * 0.8; vy = uy * 0.8; } } // creeps up to look
+      else if (kind === 24) want = d < 420 ? 1 : 0; // rings
+      else if (kind === 25) { want = d < 280 ? 1 : 0; if (d < 150) { vx = -ux * 1.6; vy = -uy * 1.6; } } // shy
     } else { vx = -c.ox * 0.01; vy = -c.oy * 0.01; } // nobody near: it drifts back home
     c.ox += vx; c.oy += vy;
     const m = Math.hypot(c.ox, c.oy), cap = range * 0.7;
@@ -334,6 +360,7 @@ export const stormloom = {
     return player?.sky || player?.launch || player?.layer === 'float' ? false : !walkable(x, y, player?.layer);
   },
   free: (ws, player) => !!player.sky || !!player.launch || player.layer === 'float',
+  speed: (ws, player) => (!player.layer && !player.sky && !player.launch && inMarsh(player.x, player.y) ? [1, 0.62, 0.45][marshWet(player.x, player.y)] : 1), // wading through the marsh is slow work
   heavy: (ws, player) => (player.sky ? 0.02 : 0), // it carries on gliding when you let go
 
   // a bird is not a pair of legs: you only ask it which way. It banks round in a wide curve, takes a while to get
@@ -495,6 +522,7 @@ export const stormloom = {
       ...[1, 2].filter(c => c < CHAINS.length).map(c => ['CROSS THE ROPE BRIDGE TO ' + CHAINS[c] + ' (' + ['X', 'WEST', 'EAST'][c] + ')', !!ws.reached[c]]),
       [ws.floated ? 'RIDE A GAS VENT UP AND FLOAT BACK DOWN: DONE' : ws.rode ? 'JUMP OFF THE CLOUD AND FLOAT DOWN' : 'RIDE A GAS VENT UP TO THE CLOUDS', !!ws.floated],
       [`FIND THE LIFE OF THE CLOUDS (${CLOUD_KINDS.filter(k => ws.seen[k]).length}/${CLOUD_KINDS.length})`, CLOUD_KINDS.every(k => ws.seen[k])],
+      [`FIND THE LIFE OF THE MARSH AND THE GLASS (${GROUND_KINDS.filter(k => ws.seen[k]).length}/${GROUND_KINDS.length})`, GROUND_KINDS.every(k => ws.seen[k])],
       [`WATCH THE FLYING LIFE NEARBY (${round}/5)`, round === 5],
       ...(CHAINS.length > 1 ? [[`EXTRA: VISIT EVERY ISLE CHAIN (${count(ws.reached)}/${CHAINS.length})`, count(ws.reached) === CHAINS.length, true]] : []),
       [`EXTRA: WATCH EVERY KIND OF FLIER (${KINDS.filter(k => ws.seen[k]).length}/${KINDS.length})`, KINDS.every(k => ws.seen[k]), true],
