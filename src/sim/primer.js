@@ -393,7 +393,8 @@ function walk(state, player) {
   if (heldUp(state, player)) { player.moving = false; return; } // up on somebody's strings
   if (player.deep) return walkDeep(state, player);
   if (player.frozen > 0) player.frozen--;
-  const free = !!WORLDS[state.landed]?.free?.(state.worlds[state.landed], player); // some fights, and the ray, go any of 8 ways
+  const worn = player.power?.kind; // floating, rushing or burrowing (moves.js)
+  const free = !!worn || !!WORLDS[state.landed]?.free?.(state.worlds[state.landed], player); // some fights, and the ray, go any of 8 ways
   const dx = (ky !== 0 && !free) || player.frozen > 0 ? 0 : kx; // else one direction at a time, as in the game
   const dy = player.frozen > 0 ? 0 : ky;
   player.moving = dx !== 0 || dy !== 0;
@@ -413,14 +414,15 @@ function walk(state, player) {
     player.stamina = 1;
     player.winded = false;
     player.frozen = 0;
-  } else if (player.moving) speed *= world?.speed?.(state.worlds[state.landed], player) ?? 1; // ground that drags at you
+  } else if (player.moving && worn !== 'float') speed *= world?.speed?.(state.worlds[state.landed], player) ?? 1; // ground that drags at you
+  if (worn) speed *= worn === 'rush' ? 1.9 : worn === 'burrow' ? 1.6 : 1.35;
   if (state.primer.bag.includes('null_heart')) speed *= 1.3; // the Heart of Null
   speed *= swift(player); // the Planet Clump, spread
   if (!player.bot && helperIs(state, 'lusk')) speed *= 1.15; // a Lusk sets the pace
-  if (!hover && (winging(state, player) || world?.wings?.(state.worlds[state.landed]))) return fly(state, player, dx, dy);
+  if (!hover && worn !== 'float' && (winging(state, player) || world?.wings?.(state.worlds[state.landed]))) return fly(state, player, dx, dy);
   delete player.fly;
   // heavy water: you are slow to get going, slow to turn and slow to stop
-  const grip = hover ? 0 : world?.heavy?.(state.worlds[state.landed], player) ?? 0;
+  const grip = hover || worn ? 0 : world?.heavy?.(state.worlds[state.landed], player) ?? 0;
   if (!grip) delete player.drift;
   if (!player.moving && !player.drift) return;
   if (player.moving) player.face = dy < 0 ? 'up' : dy > 0 ? 'down' : dx < 0 ? 'left' : 'right';
@@ -434,14 +436,14 @@ function walk(state, player) {
     x = player.x + v.x;
     y = player.y + v.y;
   }
-  [x, y] = world?.slide?.(state.worlds[state.landed], player, x, y) ?? [x, y]; // along a round wall, not stuck on it
+  if (worn !== 'float') [x, y] = world?.slide?.(state.worlds[state.landed], player, x, y) ?? [x, y]; // along a round wall, not stuck on it
   const place = shipPlace(state);
   // in through the open hatch
   if (state.hatch && (player.ride ?? null) === null && Math.abs(x - place.doorX) <= 47 && (place.up ? y > place.ground : y < place.ground) && Math.abs(y - place.ground) < 30) { // (not on the back of a floater)
     stepIn(state, player, x, y);
     return;
   }
-  const blocked = hover ? (a, b) => outside(state.landed, a, b) : world
+  const blocked = hover || worn === 'float' ? (a, b) => outside(state.landed, a, b) : world
     ? (a, b) => world.solid(state.worlds[state.landed], a, b, player) || inHull(state, place, a, b) || Math.hypot(a - place.console.x, (b - place.console.y) * 1.6) < 20
     : (a, b) => solid(p, a, b, place.console);
   const dxs = x - player.x, dys = y - player.y, parts = Math.max(1, Math.ceil(Math.max(Math.abs(dxs), Math.abs(dys)) / 8)); // nothing is stepped through
@@ -545,7 +547,7 @@ export function tickLanded(state) {
       tickSwarm(state, player);
       walk(state, player);
       if (!player.bot) tickPal(state, player);
-      if (player.area !== 'planet' || player.deep || heldUp(state, player)) continue; // that step took you inside, or you hang in the air
+      if (player.area !== 'planet' || player.deep || player.power?.kind === 'float' || heldUp(state, player)) continue; // that step took you inside, or you hang in the air
       const was = { x: player.x, y: player.y };
       world.walked(state, state.worlds[state.landed], player);
       if (!player.hover?.on) keepOffShip(state, player, was);

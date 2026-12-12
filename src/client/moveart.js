@@ -2,7 +2,7 @@
 // player's own figure: the slash, the dash's afterimages, the bolts, the hook and its chain, the fire, the lock-on corners, the two
 // boxes at the bottom (Z and C), the question beside a hidden item, and the admin's list (I).
 
-import { MOVES, MOVE_IDS, HIDDEN, kit, nearSpot } from '../sim/moves.js';
+import { MOVES, MOVE_IDS, HIDDEN, RANGE, kit, nearSpot } from '../sim/moves.js';
 import { targets } from '../sim/movehits.js';
 import { VIEW_W as W, VIEW_H as H } from '../sim/space.js';
 import { drawCrewMember } from './outfitart.js';
@@ -10,10 +10,10 @@ import { drawText, textWidth } from './pixeltext.js';
 import { sfx } from './audio.js';
 
 const P = 3;
-let admin = false, slot = 0, hover = null, heard = 0;
+let admin = false, slot = 0, hover = null, heard = 0, sent = '';
 const inside = (x, y, [bx, by, bw, bh]) => x >= bx && x < bx + bw && y >= by && y < by + bh;
 const SLOT = i => [W - 210 + i * 102, H - 66, 94, 56];
-const CELL = i => [130 + (i % 2) * 360, 120 + Math.floor(i / 2) * 96, 340, 84];
+const CELL = i => [66 + (i % 3) * 278, 100 + Math.floor(i / 3) * 76, 270, 68];
 const SLOTPICK = i => [590 + i * 130, 52, 120, 30];
 const lift = player => (player.area === 'deck' ? 86 : 0); // aboard, the boxes sit above the prompt bar and the deck's plan
 const rgb = (c, a = 1) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
@@ -61,6 +61,10 @@ export function moveInput(input, state, player, view) {
     if (t) { out.push({ type: 'moveLock', key: t.key }); out.used.add(c); sfx('select', 50); }
     else if (kit(player).lock) out.push({ type: 'moveLock', key: null });
   }
+  if (at && state.moveFx?.some(f => f.kind === 'bolt' && f.who === player.id)) { // shots in the air chase the mouse
+    const ax = Math.round(at.x), ay = Math.round(at.y);
+    if (sent !== `,${ay}`) { sent = `,${ay}`; out.push({ type: 'moveAim', ax, ay }); }
+  } else sent = '';
   if (nearSpot(state, player)) for (const i of [0, 1]) if (pressed.has(String(i + 1))) { out.push({ type: 'moveSwap', slot: i }); sfx('glint', 80); }
   for (const [i, key] of [[0, 'z'], [1, 'c']]) {
     const click = input.clicks.find(c => inside(c.x, c.y + lift(player), SLOT(i)));
@@ -72,13 +76,20 @@ export function moveInput(input, state, player, view) {
 export const moveMenuUp = () => admin;
 
 // ---- the pictures ----
-const SOUND = { slash: ['tip', 70], dash: ['pop', 55], bolt: ['select', 45], hook: ['tip', 50], fireball: ['pop', 70], boom: ['splash', 100], impact: ['glass', 45] };
+const SOUND = { slash: ['tip', 70], dash: ['pop', 55], bolt: ['select', 45], hook: ['tip', 50], fireball: ['pop', 70], boom: ['splash', 100], impact: ['glass', 45], thunder: ['splash', 90], maw: ['pop', 90], pulse: ['pop', 100], spikes: ['tip', 90], halo: ['glint', 90], stop: ['glass', 90], rewind: ['glint', 70], beam: ['select', 90], ripple: ['pop', 80], aura: ['glint', 80], wisp: ['open', 40], boomdirt: ['splash', 90] };
 
 /** 7 by 7 pictures, one to an ability. */
 const ICONS = {
   slash: '....###/...###./..###../.###.../###..../.#...../#......', dash: '#..#.../.#..#../..#..#./...#..#/..#..#./.#..#../#..#...',
   homing: '.##..../####.../.##..##/....####/..##.##/.####../..##...', grapple: '#...#../#...#../.###.../..#..../...#.../....#../.....##',
   fire: '...#.../..##.../..###../.#####./##.####/##..###/.#####.',
+  float: '...#.../..###../.#####./...#.../.#...#./###.###/.#...#.', thunder: '...###./..###../.###.../######./..###../.##..../##.....',
+  pulse: '.##.##./#######/#######/#######/.#####./..###../...#...', rush: '#..##../.#.###./..#####/#.#####/..#####/.#.###./#..##..',
+  maw: '#######/#.#.#.#/......./......./......./#.#.#.#/#######', spikes: '...#.../...#.../.#.#.../.#.#.#./.#.#.#./##.####/#######',
+  wisps: '.#...../###..#./.#..###/.....#./..#..../.###.../..#....', stop: '#######/.#...#./..#.#../...#.../..#.#../.#.#.#./#######',
+  rewind: '..#..../.##..../#######/.##..#./..#..#./.....#./..###..', beam: '#...#../.#..#../..###../#######/..###../.#.#.../#...#..',
+  burrow: '......./...#.../...#.../.#.#.#./..###../.#####./#######', ripple: '..###../.#...#./#.###.#/#.#.#.#/#.###.#/.#...#./..###..',
+  halo: '..###../.#...#./..###../...#.../..###../..###../.#####.',
 };
 function icon(ctx, id, x, y, s = 3) {
   ctx.fillStyle = rgb(MOVES[id][3]);
@@ -135,14 +146,14 @@ function dashTrail(ctx, f, cx, cy, outfit) {
 }
 
 function bolt(ctx, f, x, y, cx, cy) {
-  f.trail.forEach(([wx, wy], i) => { const k = (i + 1) / f.trail.length; disc(ctx, wx - cx, wy - cy - f.lift, 2 + k * 5, `rgba(${110 + k * 90 | 0},${60 + k * 90 | 0},255,${k * 0.7})`); });
-  disc(ctx, x, y, 14, 'rgba(150,90,255,0.4)');
-  disc(ctx, x, y, 11, 'rgb(52,24,104)');
-  disc(ctx, x, y, 8, 'rgb(190,130,255)');
-  disc(ctx, x, y, 5, 'rgb(236,214,255)');
+  f.trail.forEach(([wx, wy], i) => { const k = (i + 1) / f.trail.length; disc(ctx, wx - cx, wy - cy - f.lift, 2 + k * 5, `rgba(${40 + k * 90 | 0},${170 + k * 85 | 0},${110 + k * 60 | 0},${k * 0.75})`); });
+  disc(ctx, x, y, 14, 'rgba(90,255,150,0.4)');
+  disc(ctx, x, y, 11, 'rgb(12,68,50)');
+  disc(ctx, x, y, 8, 'rgb(90,235,140)');
+  disc(ctx, x, y, 5, 'rgb(214,255,226)');
   px(ctx, x, y, 3, '#fff');
   const a = f.t * 0.6;
-  for (let i = 0; i < 3; i++) px(ctx, x + Math.cos(a + i * 2.09) * 13, y + Math.sin(a + i * 2.09) * 13, 3, '#e8d8ff');
+  for (let i = 0; i < 3; i++) px(ctx, x + Math.cos(a + i * 2.09) * 13, y + Math.sin(a + i * 2.09) * 13, 3, '#d8ffe4');
 }
 
 function hook(ctx, f, p, cx, cy) {
@@ -206,7 +217,7 @@ function burn(ctx, f, x, y, clock) {
   for (let i = 0; i < 7; i++) { const t = (clock * 1.4 + i * 23) % 60; px(ctx, x + (rnd(f.n, i) - 0.5) * 80 + Math.sin(t * 0.2 + i) * 5, y - t * 1.3, 3, `rgba(255,${200 - t * 2},80,${(1 - t / 60) * k})`); }
 }
 
-const HITS = { slash: ['255,255,255', '150,200,255'], bolt: ['240,224,255', '170,100,255'], hook: ['255,236,190', '220,160,80'], fire: ['255,240,170', '255,120,40'] };
+const HITS = { slash: ['255,255,255', '150,200,255'], bolt: ['224,255,232', '80,230,130'], hook: ['255,236,190', '220,160,80'], fire: ['255,240,170', '255,120,40'] };
 function impact(ctx, f, x, y) {
   const u = f.t / f.life, [a, b] = HITS[f.col] ?? HITS.slash;
   if (f.t < 5) disc(ctx, x, y, 17 - f.t * 2, `rgba(${a},0.95)`);
@@ -225,22 +236,15 @@ export function drawMoves(ctx, state, cx, cy, clock, where = state.landed, layer
   }
   const all = (state.moveFx ?? []).filter(f => f.on === where);
   if (layer === 'ground') {
+    for (const f of all) if (f.kind === 'bump') bumpAt(ctx, f, f.x - cx, f.y - cy - (f.lift ?? 0), me, cx, cy);
     for (const f of all) {
       const x = f.x - cx, y = f.y - cy - (f.lift ?? 0);
-      if (f.kind === 'scorch') { const k = 1 - f.t / f.life; disc(ctx, x, y, 17, `rgba(60,30,90,${0.45 * k})`, 0.5); ring(ctx, x, y, 22, 3, `rgba(190,140,255,${0.7 * k})`, 0.5); }
+      if (f.kind === 'scorch') { const k = 1 - f.t / f.life; disc(ctx, x, y, 17, `rgba(16,60,44,${0.45 * k})`, 0.5); ring(ctx, x, y, 22, 3, `rgba(130,255,170,${0.7 * k})`, 0.5); }
       else if (f.kind === 'burn') burn(ctx, f, x, y, clock);
     }
     return;
   }
-  for (const s of state.moveSpots?.[where] ?? []) { // a hidden one: its picture floating in a beam of light
-    const x = s.x - cx, y = s.y - cy, bob = Math.sin(clock * 0.06 + s.x) * 5, col = MOVES[s.id]?.[3];
-    if (!col || x < -60 || x > W + 60 || y < -90 || y > H + 60) continue;
-    disc(ctx, x, y + 8, 18, 'rgba(20,20,40,0.35)', 0.4);
-    for (let j = 0; j < 60; j += 6) { ctx.fillStyle = rgb(col, 0.35 * (1 - j / 60)); ctx.fillRect(snap(x - 9), snap(y - j), 18, 6); }
-    ring(ctx, x, y + 6, 24 + Math.sin(clock * 0.1) * 3, 3, rgb(col, 0.9), 0.45);
-    for (const [r, c] of [[19, rgb(col)], [16, 'rgb(20,16,42)']]) disc(ctx, x, y - 24 + bob, r, c);
-    icon(ctx, s.id, x, y - 24 + bob);
-  }
+  for (const s of state.moveSpots?.[where] ?? []) relic(ctx, state, s, s.x - cx, s.y - cy, clock, me);
   for (const f of all) {
     const x = f.x - cx, y = f.y - cy - (f.lift ?? 0), p = state.players[f.who];
     if (f.kind === 'slash') slash(ctx, f, x, y);
@@ -250,17 +254,208 @@ export function drawMoves(ctx, state, cx, cy, clock, where = state.landed, layer
     else if (f.kind === 'fireball') fireball(ctx, f, x, y, cx, cy, clock);
     else if (f.kind === 'boom') boom(ctx, f, x, y);
     else if (f.kind === 'impact') impact(ctx, f, x, y);
+    else if (POWER[f.kind]) POWER[f.kind](ctx, f, x, y, clock, cx, cy, p);
     else if (f.kind === 'dust') for (let i = 0; i < 6; i++) { const u = f.t / f.life; disc(ctx, x + (rnd(f.n, i) - 0.5) * (20 + u * 50), y - u * 12 * rnd(f.n, i + 3), 7 * (1 - u) + 2, `rgba(226,216,196,${0.75 * (1 - u)})`); }
   }
   if (me && where === state.landed && me.area === 'planet') {
-    const lock = kit(me).lock;
-    for (const t of targets(state)) {
+    const lock = kit(me).lock, all = targets(state);
+    for (const t of all) { // health
+      if (!t.max || (t.tame && t.hp >= t.max)) continue;
+      const x = t.x - cx, y = t.y - cy - 16 - (t.boss ? Math.min(170, t.r + 20) : t.r >= 40 ? 126 : t.r + 22); // (above the big ones' backs)
+      if (x < -80 || x > W + 80 || y < -40 || y > H + 40) continue;
+      const w = t.boss ? 120 : 36, h = t.boss ? 9 : 6, left = Math.max(0, Math.min(1, t.hp / t.max));
+      ctx.fillStyle = 'rgb(18,10,26)'; ctx.fillRect(snap(x - w / 2) - 3, snap(y) - 3, w + 6, h + 6);
+      ctx.fillStyle = 'rgb(70,24,40)'; ctx.fillRect(snap(x - w / 2), snap(y), w, h);
+      ctx.fillStyle = left > 0.5 ? 'rgb(120,230,110)' : left > 0.25 ? 'rgb(250,200,70)' : 'rgb(240,80,80)'; ctx.fillRect(snap(x - w / 2), snap(y), snap(w * left), h);
+      ctx.fillStyle = 'rgba(255,255,255,0.45)'; ctx.fillRect(snap(x - w / 2), snap(y), snap(w * left), 2);
+    }
+    for (const t of all) {
       if (t.key !== lock && t.key !== hover) continue;
       const x = t.x - cx, y = t.y - cy - 16;
       brackets(ctx, x, y, t.r + 6, t.key === lock ? '#ff5a6e' : '#ffffff', clock);
       if (t.key === lock) for (let j = 0; j < 3; j++) px(ctx, x, y - t.r - 20 + j * 4, 9 - j * 3, '#ff5a6e');
     }
   }
+}
+
+// ---- the planets' powers ----
+/** A jagged stroke from a to b, the same all tick. */
+function jag(ctx, ax, ay, bx, by, seed, wide) {
+  const n = Math.max(3, Math.round(Math.hypot(bx - ax, by - ay) / 26));
+  let [x, y] = [ax, ay];
+  for (let i = 1; i <= n; i++) {
+    const s = i / n, o = i === n ? 0 : 20, nx = ax + (bx - ax) * s + (rnd(seed, i) - 0.5) * o * 2, ny = ay + (by - ay) * s + (rnd(seed, i + 40) - 0.5) * o;
+    line(ctx, x, y, nx, ny, wide + 9, 'rgba(120,90,20,0.55)'); line(ctx, x, y, nx, ny, wide + 3, '#ffe04a'); line(ctx, x, y, nx, ny, Math.max(3, wide - 3), '#fff');
+    [x, y] = [nx, ny];
+  }
+}
+/** Four-point star. */
+const star = (ctx, x, y, r, col) => { ctx.fillStyle = col; ctx.fillRect(snap(x - r), snap(y) - 1, snap(r * 2), P); ctx.fillRect(snap(x) - 1, snap(y - r), P, snap(r * 2)); px(ctx, x, y, 6, '#fff'); };
+
+const POWER = {
+  aura(ctx, f, x, y, clock, cx, cy, p) {
+    if (!p) return;
+    const px0 = p.x - cx, py0 = p.y - cy - (f.lift ?? 0), fade = Math.min(1, (f.life - f.t) / 20);
+    if (f.power === 'float') { // wind turning under you, feathers coming off
+      const h = p.floatY ?? 0;
+      for (let i = 0; i < 3; i++) ring(ctx, px0, py0 + 24 - i * h / 3, 30 - i * 6 + Math.sin(clock * 0.2 + i * 2) * 4, 3, `rgba(${i ? '255,255,255' : '90,160,220'},${0.85 * fade})`, 0.3);
+      for (let i = 0; i < 6; i++) { const u = (clock * 0.9 + i * 17) % 50 / 50, fx = px0 + Math.sin(i * 2.4 + clock * 0.05) * (24 + u * 20), fy = py0 - h + 10 + u * 44; line(ctx, fx - 6, fy - 3, fx + 6, fy + 3, 3, `rgba(70,120,190,${(1 - u) * fade})`); line(ctx, fx - 6, fy - 6, fx + 4, fy, 3, `rgba(255,255,255,${(1 - u) * fade})`); }
+    } else if (f.power === 'rush') { // red streaks torn off behind you
+      const dx = p.keys?.x ?? 0, dy = p.keys?.y ?? 0;
+      for (let i = 0; i < 12; i++) { const u = (clock * 2 + i * 11) % 30 / 30, side = (rnd(i, 3) - 0.5) * 40, bx = px0 - dx * u * 80 - dy * side + (dx || dy ? 0 : side), by = py0 - 20 - dy * u * 80 + dx * side * 0.6 - (dx || dy ? 0 : u * 40); line(ctx, bx, by, bx - dx * 18, by - (dy * 18 || (dx ? 0 : 14)), u < 0.4 ? 6 : 3, `rgba(${u < 0.5 ? '255,70,90' : '150,20,50'},${(1 - u) * fade})`); }
+    } else if (f.power === 'burrow') { // the hump of skin travelling along, crumbs thrown up
+      disc(ctx, px0, py0 + 18, 30, 'rgb(150,98,82)', 0.5); disc(ctx, px0, py0 + 13, 24, 'rgb(206,152,128)', 0.5); disc(ctx, px0 - 4, py0 + 9, 13, 'rgb(236,188,162)', 0.45);
+      if (p.moving) for (let i = 0; i < 8; i++) { const u = (clock * 2 + i * 9) % 20 / 20; px(ctx, px0 + (rnd(i, 5) - 0.5) * 70, py0 + 14 - Math.sin(u * 3.14) * 26, 6 - u * 3, i % 2 ? '#8c5c4c' : '#e4b49c'); }
+    }
+  },
+  thunder(ctx, f, x, y, clock) {
+    if (f.t < 10) { ring(ctx, x, y, 46 - f.t * 3, 6, '#ffe04a'); disc(ctx, x, y, 20, `rgba(60,50,90,${f.t / 16})`, 0.45); for (let i = 0; i < 5; i++) disc(ctx, x - 60 + i * 30 + Math.sin(clock * 0.3 + i) * 4, y - 310 + (i % 2) * 14, 30, 'rgb(84,78,120)', 0.6); return; }
+    const u = (f.t - 10) / (f.life - 10);
+    for (let i = 0; i < 5; i++) disc(ctx, x - 60 + i * 30, y - 310 + (i % 2) * 14 - u * 30, 30 * (1 - u), `rgba(84,78,120,${1 - u})`, 0.6);
+    if (f.t < 13) { ctx.fillStyle = 'rgba(255,255,230,0.35)'; ctx.fillRect(0, 0, W, H); }
+    if (f.t < 24) { jag(ctx, x + 10, y - 300, x, y - 6, f.n + (f.t >> 1), 12); jag(ctx, x + 6, y - 190, x - 60, y - 90, f.n + 9 + (f.t >> 1), 3); jag(ctx, x + 2, y - 130, x + 70, y - 40, f.n + 21 + (f.t >> 1), 3); }
+    disc(ctx, x, y - 6, 34 * (1 - u), `rgba(255,246,170,${0.9 - u})`, 0.6);
+    ring(ctx, x, y, u * 100, 6, `rgba(255,230,80,${1 - u})`);
+    if (f.t < 24) for (let i = 1; i < f.chain.length; i++) jag(ctx, x + f.chain[i - 1][0] - f.x, y + f.chain[i - 1][1] - f.y - 14, x + f.chain[i][0] - f.x, y + f.chain[i][1] - f.y - 14, f.n + i * 7 + (f.t >> 1), 6);
+  },
+  pulse(ctx, f, x, y) {
+    for (const [at, r] of [[2, 110], [16, 170], [30, 240]]) {
+      const u = (f.t - at) / 16;
+      if (u < 0 || u > 1) continue;
+      const rr = r * (1 - (1 - u) ** 3);
+      ring(ctx, x, y + 8, rr, 12 * (1 - u) + 3, `rgba(120,10,40,${0.8 * (1 - u)})`, 0.6); ring(ctx, x, y + 8, rr - 9, 9 * (1 - u) + 3, `rgba(255,92,120,${1 - u})`, 0.6); ring(ctx, x, y + 8, rr - 18, 3, `rgba(255,220,225,${1 - u})`, 0.6);
+    }
+    const beat = [2, 16, 30].some(at => f.t >= at && f.t < at + 6) ? 1.5 : 1; // the heart itself, thumping over your head
+    ICONS.pulse.split('/').forEach((row, j) => { for (let i = 0; i < 7; i++) if (row[i] === '#') { const s = 6 * beat; ctx.fillStyle = j < 2 ? '#ff8aa0' : '#e0284c'; ctx.fillRect(snap(x + (i - 3.5) * s), snap(y - 92 + (j - 3.5) * s), snap(s), snap(s)); } });
+  },
+  maw(ctx, f, x, y) {
+    const open = f.t < 14 ? f.t / 14 : f.t < 20 ? 1 - (f.t - 14) / 6 : 0, gone = f.t > 32 ? (f.t - 32) / 12 : 0, r = 70 * Math.min(1, f.t / 10) * (1 - gone);
+    if (r < 3) return;
+    disc(ctx, x, y + 4, r + 9, 'rgb(150,44,70)', 0.55); disc(ctx, x, y + 4, r, 'rgb(48,6,22)', 0.55);
+    const lift = 58 * open + (f.t >= 20 ? 4 : 14);
+    for (const [side, base] of [[-1, y + 4 - r * 0.5], [1, y + 4 + r * 0.5]]) for (let i = 0; i < 9; i++) { // two rows of teeth
+      const tx = x - r * 0.82 + i * r * 0.205, curve = Math.sin((i / 8) * 3.14) * 16, len = (i % 2 ? 22 : 34) * (1 - gone), ty = f.t >= 20 ? y + 4 + side * 8 : base + side * curve * 0.4 + (side < 0 ? -open * lift * 0.5 : open * lift * 0.12);
+      for (let j = 0; j < len; j += P) { const w = (1 - j / len) * 7 + 1; ctx.fillStyle = j < 6 ? '#c8a070' : j > len - 9 ? '#fff' : '#f0e2c0'; ctx.fillRect(snap(tx - w), snap(ty - side * j), snap(w * 2), P); }
+    }
+    if (f.t >= 20 && f.t < 30) { disc(ctx, x, y - 10, (f.t - 18) * 7, `rgba(255,120,140,${(30 - f.t) / 12})`, 0.6); for (let i = 0; i < 12; i++) { const a = rnd(f.n, i) * 6.28, s = (f.t - 20) * (5 + rnd(f.n, i + 12) * 5); px(ctx, x + Math.cos(a) * s, y - 8 + Math.sin(a) * s * 0.6, 6, i % 3 ? '#d8305c' : '#fff'); } }
+  },
+  spikes(ctx, f, x, y) {
+    for (let k = 1; k <= 7; k++) {
+      const age = f.t - k * 4, d = 30 + k * 58;
+      if (age < 0) continue;
+      const rise = Math.min(1, age / 4) * (age > 30 ? Math.max(0, 1 - (age - 30) / 12) : 1), bx = x + f.dx * d, by = y + f.dy * d + 12;
+      if (rise <= 0) continue;
+      disc(ctx, bx, by, 26, 'rgba(70,52,44,0.75)', 0.4);
+      for (const [ox, h, lean] of [[-13, 44, -10], [12, 36, 9], [0, 68, f.dx * 12]]) for (let j = 0; j < h * rise; j += P) { const s = j / h, w = (1 - s) * 8 + 1; ctx.fillStyle = s > 0.82 ? '#fff' : '#e8dcc0'; ctx.fillRect(snap(bx + ox + lean * s - w), snap(by - j), snap(w * 2), P); ctx.fillStyle = '#9c8464'; ctx.fillRect(snap(bx + ox + lean * s + w - P), snap(by - j), P, P); }
+      if (age < 9) for (let i = 0; i < 7; i++) px(ctx, bx + (rnd(f.n + k, i) - 0.5) * 70, by - age * 5 * rnd(f.n + k, i + 7) - 4, 6, i % 2 ? '#8a6e54' : '#d8c8a8');
+    }
+  },
+  wisp(ctx, f, x, y, clock, cx, cy) {
+    f.trail.forEach(([wx, wy], i) => { const k = (i + 1) / f.trail.length; disc(ctx, wx - cx, wy - cy - (f.lift ?? 0), 2 + k * 7, `rgba(60,220,180,${k * 0.55})`); });
+    disc(ctx, x, y, 17 + Math.sin(clock * 0.2 + f.i) * 3, 'rgba(90,255,210,0.28)');
+    for (let j = 0; j < 18; j += P) { const w = (1 - j / 18) * 8 + 1; ctx.fillStyle = '#4ce8bc'; ctx.fillRect(snap(x + Math.sin(clock * 0.3 + j * 0.3) * j * 0.15 - w), snap(y - j), snap(w * 2), P); }
+    disc(ctx, x, y, 9, '#8cffdc'); disc(ctx, x, y - 1, 5, '#eafff8'); px(ctx, x - 3, y - 2, 3, '#14403a'); px(ctx, x + 4, y - 2, 3, '#14403a');
+  },
+  stop(ctx, f, x, y, clock) {
+    const grow = Math.min(1, f.t / 16), fade = Math.min(1, (f.life - f.t) / 24), r = 520 * grow;
+    ctx.fillStyle = `rgba(60,80,170,${0.2 * fade})`; ctx.fillRect(0, 0, W, H);
+    ring(ctx, x, y, r, 6, `rgba(210,225,255,${0.9 * fade})`); ring(ctx, x, y, r - 14, 3, `rgba(130,160,255,${0.7 * fade})`);
+    ring(ctx, x, y - 90, 34, 6, `rgba(30,30,80,${fade})`, 1); ring(ctx, x, y - 90, 28, 3, `rgba(220,232,255,${fade})`, 1); // the stopped clock
+    for (let i = 0; i < 12; i++) px(ctx, x + Math.sin(i * 0.524) * 21, y - 90 - Math.cos(i * 0.524) * 21, 3, `rgba(255,255,255,${fade})`);
+    const a = f.t < 16 ? f.t * 0.8 : 1.1;
+    line(ctx, x, y - 90, x + Math.sin(a) * 20, y - 90 - Math.cos(a) * 20, 3, `rgba(255,255,255,${fade})`); line(ctx, x, y - 90, x - 10, y - 96, 6, `rgba(255,255,255,${fade})`);
+    for (let i = 0; i < 40; i++) star(ctx, rnd(f.n, i) * W, rnd(f.n, i + 50) * H, 3 + (i % 3) * 3, `rgba(200,218,255,${fade * (0.35 + 0.4 * (((clock >> 5) + i) % 2))})`);
+  },
+  rewind(ctx, f, x, y, clock, cx, cy) {
+    const u = Math.min(1, f.t / 14), fade = 1 - Math.max(0, f.t - 14) / 16;
+    const ax = f.sx - cx, ay = f.sy - cy - (f.lift ?? 0) - 16, bx = f.tx - cx, by = f.ty - cy - (f.lift ?? 0) - 16;
+    for (let i = 0; i <= 22; i++) { const s = i / 22, w = Math.sin(s * 18 - f.t * 0.8) * 16 * Math.sin(s * 3.14); px(ctx, ax + (bx - ax) * s + w, ay + (by - ay) * s - w, s < u ? 6 : 3, `rgba(200,160,255,${fade * (s < u ? 1 : 0.4)})`); }
+    for (const [gx, gy] of [[ax, ay], [bx, by]]) { ring(ctx, gx, gy, 14 + f.t, 3, `rgba(225,205,255,${fade})`, 1); line(ctx, gx, gy, gx + Math.sin(-f.t * 0.6) * 14, gy - Math.cos(-f.t * 0.6) * 14, 3, `rgba(255,255,255,${fade})`); }
+  },
+  beam(ctx, f, x, y, clock) {
+    const charge = Math.min(1, f.t / 7), hy = y - 22;
+    if (f.t < 7) { for (let i = 0; i < 8; i++) { const a = i * 0.785 + f.t * 0.4, r = 46 * (1 - charge) + 8; px(ctx, x + Math.cos(a) * r, hy + Math.sin(a) * r, 6, '#9ef2ff'); } return; }
+    const w = 30 * Math.min(1, (f.life - f.t) / 8);
+    for (const [wide, col] of [[w + 9, 'rgba(10,60,110,0.6)'], [w, 'rgb(40,200,240)'], [w * 0.55, 'rgb(170,246,255)'], [w * 0.25, '#fff']]) line(ctx, x + f.dx * 26, hy + f.dy * 26, x + f.dx * RANGE, hy + f.dy * RANGE, wide, col);
+    for (let i = 0; i < 14; i++) { const d = 30 + ((i * 37 + clock * 19) % (RANGE - 30)), o = (rnd(f.n + (clock >> 1), i) - 0.5) * 54; line(ctx, x + f.dx * d, hy + f.dy * d, x + f.dx * (d + 14) - f.dy * o, hy + f.dy * (d + 14) + f.dx * o, 3, '#d8fcff'); }
+    disc(ctx, x + f.dx * RANGE, hy + f.dy * RANGE, w * 0.8, 'rgba(170,246,255,0.85)'); disc(ctx, x + f.dx * 26, hy + f.dy * 26, w * 0.7, '#fff');
+  },
+  ripple(ctx, f, x, y) {
+    const r = 30 + f.t * 8, k = 1 - f.t / f.life;
+    for (let i = 0; i < 56; i++) { const a = i / 56 * 6.283, bx = x + Math.cos(a) * r, by = y + 14 + Math.sin(a) * r * 0.6, h = 24 * k * (0.7 + rnd(f.n, i) * 0.6); ctx.fillStyle = `rgba(120,70,60,${0.5 * k})`; ctx.fillRect(snap(bx - 9), snap(by), 18, 6); ctx.fillStyle = `rgba(232,180,156,${k + 0.2})`; ctx.fillRect(snap(bx - 9), snap(by - h), 18, snap(h)); ctx.fillStyle = `rgba(255,228,208,${k + 0.2})`; ctx.fillRect(snap(bx - 9), snap(by - h), 18, 3); }
+    ring(ctx, x, y + 14, Math.max(8, r - 30), 3, `rgba(180,120,104,${k * 0.7})`, 0.6);
+  },
+  halo(ctx, f, x, y, clock) {
+    const open = Math.min(1, f.t / 20), strike = f.t >= 20, fade = Math.min(1, (f.life - f.t) / 10), w = strike ? 64 * fade : 6;
+    ring(ctx, x, y, 70 * open, 6, `rgba(255,236,160,${fade})`, 0.5); ring(ctx, x, y, 48 * open, 3, `rgba(255,255,255,${fade})`, 0.5);
+    for (let i = 0; i < 8; i++) { const a = i * 0.785 + clock * 0.05; star(ctx, x + Math.cos(a) * 70 * open, y + Math.sin(a) * 35 * open, 9, `rgba(255,236,160,${fade})`); }
+    for (const [m, col] of [[1, 'rgba(255,214,90,0.4)'], [0.66, 'rgba(255,240,170,0.75)'], [0.3, 'rgba(255,255,255,0.95)']]) { ctx.fillStyle = col; ctx.fillRect(snap(x - w * m), 0, Math.max(P, snap(w * m * 2)), snap(y)); if (strike) disc(ctx, x, y, w * m, col, 0.45); }
+    if (strike) for (let i = 0; i < 16; i++) { const u = (clock * 2.2 + i * 13) % 80 / 80; px(ctx, x + (rnd(f.n, i) - 0.5) * 110, y - u * 190, 6 - u * 3, `rgba(255,246,200,${(1 - u) * fade})`); }
+    const hy = y - 190 + Math.sin(clock * 0.1) * 5;
+    ring(ctx, x, hy, 36 * open, 9, `rgba(160,110,20,${fade})`, 0.35); ring(ctx, x, hy - 3, 36 * open, 6, `rgba(255,230,130,${fade})`, 0.35);
+  },
+  boomdirt(ctx, f, x, y) {
+    const u = f.t / f.life;
+    ring(ctx, x, y + 14, 20 + f.t * 5, 9 * (1 - u) + 3, `rgba(190,128,108,${1 - u})`, 0.55);
+    for (let i = 0; i < 22; i++) { const a = rnd(f.n, i) * 6.283, v = 2 + rnd(f.n, i + 22) * 5; px(ctx, x + Math.cos(a) * f.t * v, y + 10 + Math.sin(a) * f.t * v * 0.5 - f.t * (4 + rnd(f.n, i + 44) * 4) + f.t * f.t * 0.3, 12 - u * 7, i % 3 ? '#c8917a' : '#7c5044'); }
+  },
+};
+
+// ---- the world itself feels it: whatever is drawn where a blow lands sheds bits of its own colour and shudders ----
+const bumps = new Map();
+function bumped(ctx, f, x, y) {
+  let b = bumps.get(f.n);
+  if (!b) {
+    const cols = [];
+    for (let i = 0; i < 5; i++) {
+      const sx = Math.round(x + (rnd(f.n, i) - 0.5) * 40), sy = Math.round(y - 4 - rnd(f.n, i + 5) * 34);
+      if (sx < 0 || sy < 0 || sx >= W || sy >= H) continue;
+      const [r, g, bl] = ctx.getImageData(sx, sy, 1, 1).data;
+      cols.push([r, g, bl]);
+    }
+    bumps.set(f.n, b = { cols });
+    if (bumps.size > 200) bumps.delete(bumps.keys().next().value);
+  }
+  return b;
+}
+function bumpAt(ctx, f, x, y, p, cx, cy) {
+  if (x < -40 || x > W + 40 || y < -20 || y > H + 60) return;
+  const { cols } = bumped(ctx, f, x, y), u = f.t / f.life;
+  if (f.t < 14 && (!p || Math.hypot(p.x - cx - x, p.y - cy - y) > 90)) { // the thing there shakes: its own picture, rocked from side to side
+    const sx = Math.round(x - 30), sy = Math.round(y - 62), push = Math.round(Math.sin(f.t * 1.7) * (1 - f.t / 14) * 2) * P;
+    if (push && sx >= 0 && sy >= 0 && sx + 60 <= W && sy + 62 <= H) for (let row = 0; row < 62; row += 12) { const o = Math.round(push * (1 - row / 62) / P) * P; if (o) ctx.drawImage(ctx.canvas, sx, sy + row, 60, 12, sx + o, sy + row, 60, 12); }
+  }
+  cols.forEach(([r, g, bl], i) => { // bits flying off it
+    for (let j = 0; j < 2; j++) {
+      const a = -1.57 + (rnd(f.n, i * 2 + j) - 0.5) * 3, v = 2 + rnd(f.n, i + j * 9 + 20) * 3.4, bx = x + Math.cos(a) * v * f.t, by = y - 24 + Math.sin(a) * v * f.t + 0.22 * f.t * f.t;
+      px(ctx, bx, by, j ? 6 : 9, `rgba(${r},${g},${bl},${1 - u * u})`);
+      px(ctx, bx - 1, by - 2, 3, `rgba(${Math.min(255, r + 70)},${Math.min(255, g + 70)},${Math.min(255, bl + 70)},${1 - u})`);
+    }
+  });
+}
+
+/** A magic item lying hidden: a stone, the thing turning over it in its own light. Far off, a glint at the screen's edge points the way. */
+function relic(ctx, state, s, x, y, clock, me) {
+  const move = MOVES[s.id];
+  if (!move) return;
+  const col = move[3];
+  if (x < -60 || x > W + 60 || y < -90 || y > H + 60) {
+    if (!me || Math.hypot(x - W / 2, y - H / 2) > 1900 || kit(me).slots.includes(s.id)) return;
+    const a = Math.atan2(y - H / 2, x - W / 2), ex = W / 2 + Math.cos(a) * 250, ey = H / 2 + Math.sin(a) * 210;
+    if (Math.sin(clock * 0.08) > -0.3) star(ctx, ex, ey, 12, rgb(col));
+    px(ctx, ex + Math.cos(a) * 18, ey + Math.sin(a) * 18, 6, rgb(col, 0.8));
+    return;
+  }
+  const bob = Math.sin(clock * 0.06 + s.x) * 5;
+  disc(ctx, x, y + 14, 30, 'rgba(20,20,40,0.35)', 0.35);
+  disc(ctx, x, y + 9, 22, 'rgb(88,86,110)', 0.45); disc(ctx, x, y + 5, 18, 'rgb(150,148,176)', 0.45);
+  for (let j = 0; j < 78; j += 6) { ctx.fillStyle = rgb(col, 0.32 * (1 - j / 78)); ctx.fillRect(snap(x - 12 + j / 12), snap(y - j), snap(24 - j / 6), 6); }
+  const iy = y - 34 + bob;
+  disc(ctx, x, iy, 27, rgb(col, 0.25));
+  for (let i = 0; i < 8; i++) { const a = i * 0.785 + clock * 0.025; line(ctx, x + Math.cos(a) * 24, iy + Math.sin(a) * 24, x + Math.cos(a) * (i % 2 ? 30 : 37), iy + Math.sin(a) * (i % 2 ? 30 : 37), 3, rgb(col, 0.9)); }
+  disc(ctx, x, iy, 19, rgb(col)); disc(ctx, x, iy, 15, 'rgb(22,16,44)');
+  icon(ctx, s.id, x, iy);
+  for (let i = 0; i < 4; i++) { const u = (clock * 0.7 + i * 25) % 60 / 60; star(ctx, x + Math.sin(i * 2.4 + clock * 0.03) * 26, y - u * 64, 6 * (1 - u), rgb(col, 1 - u)); }
 }
 
 // ---- boxes and words ----
@@ -280,23 +475,23 @@ export function hudMoves(ctx, state, player) {
   }
   const s = nearSpot(state, player);
   if (s && !admin && MOVES[s.id]) {
-    const [name, about, , col] = MOVES[s.id], r = [W / 2 - 270, H - 170, 540, 86];
+    const [name, about, , col, item] = MOVES[s.id], r = [W / 2 - 270, H - 170, 540, 86];
     box(ctx, r, rgb(col));
-    small(ctx, `YOU FOUND: ${name}`, W / 2, r[1] + 12, rgb(col), 2);
+    small(ctx, `${item ?? 'YOU FOUND'}: ${name}`, W / 2, r[1] + 12, rgb(col), 2);
     small(ctx, about.toUpperCase(), W / 2, r[1] + 40);
     small(ctx, k.slots.includes(s.id) ? 'YOU ALREADY HAVE IT' : `PRESS 1 TO TRADE ${MOVES[k.slots[0]][0]}     PRESS 2 TO TRADE ${MOVES[k.slots[1]][0]}`, W / 2, r[1] + 62, '#ffd65a');
   }
   if (!admin) return;
-  box(ctx, [100, 30, W - 200, 400], '#ffd65a', 'rgba(8,6,20,0.96)');
-  drawText(ctx, 'ADMIN: ABILITIES  (I CLOSES)', 130, 58, 2, '#fff');
+  box(ctx, [50, 30, W - 100, 540], '#ffd65a', 'rgba(8,6,20,0.96)');
+  drawText(ctx, 'ADMIN: ABILITIES  (I CLOSES)', 70, 58, 2, '#fff');
   for (const i of [0, 1]) { const r = SLOTPICK(i); box(ctx, r, slot === i ? '#ffd65a' : '#4a4670'); small(ctx, `${i + 1}: ${i ? 'C' : 'Z'} SLOT`, r[0] + r[2] / 2, r[1] + 10); }
   const where = id => Object.keys(HIDDEN).find(p => HIDDEN[p].includes(id)) ?? 'START';
   MOVE_IDS.forEach((id, i) => {
     const r = CELL(i), [name, about, , col] = MOVES[id], on = k.slots.indexOf(id);
     box(ctx, r, on >= 0 ? '#ffd65a' : rgb(col, 0.7));
-    icon(ctx, id, r[0] + 30, r[1] + 42, 6);
-    drawText(ctx, name, r[0] + 62, r[1] + 14, 2, '#fff');
-    drawText(ctx, about.toUpperCase().slice(0, 44), r[0] + 62, r[1] + 42, 1, 'rgb(205,210,240)');
-    drawText(ctx, `${where(id).toUpperCase()}${on >= 0 ? `  -  IN SLOT ${on + 1}` : ''}`, r[0] + 62, r[1] + 62, 1, 'rgb(150,160,210)');
+    icon(ctx, id, r[0] + 26, r[1] + 34, 5);
+    drawText(ctx, name, r[0] + 52, r[1] + 8, 2, '#fff');
+    drawText(ctx, about.toUpperCase().slice(0, 36), r[0] + 52, r[1] + 34, 1, 'rgb(205,210,240)');
+    drawText(ctx, `${where(id).toUpperCase()}${on >= 0 ? `  -  IN SLOT ${on + 1}` : ''}`, r[0] + 52, r[1] + 52, 1, 'rgb(150,160,210)');
   });
 }
