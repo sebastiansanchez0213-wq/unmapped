@@ -145,6 +145,22 @@ function bones(g, color, ...at) {
 
 /** The flat map of each planet's ground. `r` calls are kept in the Java order so the details match. */
 const GROUND = {
+  Stormloom(r) { // a banded gas giant with turning storms, and a speck of green island with white clouds around it, floating high above
+    const BANDS = [[252, 230, 190], [240, 184, 128], [214, 124, 86], [156, 74, 82], [112, 62, 106], [230, 154, 112], [248, 208, 156]];
+    const STORMS = [[26, 34, 11, 6], [70, 60, 14, 8], [12, 78, 8, 5]];
+    return fill((x, y) => {
+      let u = y + (fbm(x, y, 14) - 0.5) * 18 + Math.sin(x * 0.11 + y * 0.2) * 2, tint = 0;
+      for (const [sx, sy, sw, sh] of STORMS) { const dx = (x - sx) / sw, dy = (y - sy) / sh, d = Math.hypot(dx, dy); if (d < 1.6) { const a = Math.atan2(dy, dx); u += Math.sin(a * 2 - d * 5) * (1.6 - d) * 5; if (d < 1) tint = Math.sin(a * 2 + d * 9) * 0.5 + 0.5 - d * 0.25; } }
+      const isl = Math.hypot((x - 57) / 5.2, (y - 44) / 3.4), cl = Math.hypot((x - 57) / 8.5, (y - 45) / 5.6);
+      if (isl < 1) return y < 44 ? c(120, 200, 112) : c(78, 150, 92); // the island
+      if (isl < 1.25) return c(120, 100, 90);
+      if (cl < 1 && fbm(x * 2, y * 2, 21) > 0.4) return c(246, 244, 255); // clouds hanging round it
+      const b = Math.round(fbm(0, u * 1.4, 16) * 9) / 9 * (BANDS.length - 1), i = Math.min(BANDS.length - 2, Math.floor(b)), f = b - i;
+      let col = BANDS[i].map((v, n) => v + (BANDS[i + 1][n] - v) * f);
+      if (tint) col = col.map((v, n) => v * (0.7 + tint * 0.5) + (n === 0 ? tint * 18 : 0));
+      return c(Math.round(Math.min(255, col[0])), Math.round(Math.min(255, col[1])), Math.round(Math.min(255, col[2])));
+    });
+  },
   Osseon(r) {
     const g = fill((x, y) => {
       const h = fbm(x, y, 41) + 0.12 - Math.hypot(x - 44, y - 48) / 260;

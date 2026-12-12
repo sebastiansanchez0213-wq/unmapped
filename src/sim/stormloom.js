@@ -105,6 +105,7 @@ export function onBridge(x, y) {
   });
 }
 
+export const atCloudEdge = (x, y) => [0, 1, 2, 3, 4, 5, 6, 7].some(k => !cloudAt(x + Math.cos(k * 0.785) * 90, y + Math.sin(k * 0.785) * 90, 18)); // is there open sky within a short step?
 export const walkable = (x, y, layer) => (layer === 'cloud' ? cloudAt(x, y, 18) : groundAt(x, y, 18));
 
 /** A spot drawn on the small sheet, moved with its island `i`. */
@@ -259,7 +260,7 @@ function inReach(state, ws, player) {
     const w = WONDERS[i];
     if (!ws.found?.includes(i) && !!w.cloud === up && dist(player, w.x, w.y) < 150) return { kind: 'wonder', i, x: w.x, y: w.y - (w.cloud ? CLOUD_H : 0) };
   }
-  if (up) return { kind: 'jump', x: player.x, y: player.y - lift };
+  if (up && atCloudEdge(player.x, player.y)) return { kind: 'jump', x: player.x, y: player.y - lift }; // you can only step off at the edge of a cloud
   for (let i = 0; i < BERRIES.length; i++) {
     if (!ws.berry[i] && dist(player, ...BERRIES[i]) < 90) return { kind: 'berry', i, x: BERRIES[i][0], y: BERRIES[i][1] };
   }
@@ -357,7 +358,7 @@ export const stormloom = {
       'Bridges join the islands of a chain. To cross to another chain you will need wings that are not yours.',
       'A big blue Cloudwing roosts on the far eastern island. It is very fond of skyberries. Pick three and take them to it.',
       'One island to start with: berries, a pond, and the gas vents.',
-      'Gas vents breathe out round the rim. Stand on one when it erupts and it will throw you up to the clouds. Jump off up there and you float softly back down.');
+      'Gas vents breathe out round the rim. Stand on one when it erupts and it will throw you up to the clouds. At the edge of a cloud, press E to jump off and float softly back down.');
   },
   walked() {},
 
@@ -372,13 +373,13 @@ export const stormloom = {
         const f = p.launch, u = Math.min(1, ++f.t / LAUNCH);
         p.x = f.x0 + (f.x1 - f.x0) * u; p.y = f.y0 + (f.y1 - f.y0) * u; p.frozen = 2;
         p.lift = Math.round(CLOUD_H * u + Math.sin(u * Math.PI) * 150);
-        if (u >= 1) { delete p.launch; p.layer = 'cloud'; p.lift = CLOUD_H; ws.rode = true; say(p, 'UP ON THE CLOUDS. E TO JUMP OFF AND FLOAT DOWN.'); }
+        if (u >= 1) { delete p.launch; p.layer = 'cloud'; p.lift = CLOUD_H; ws.rode = true; say(p, 'UP ON THE CLOUDS. WALK TO THE EDGE OF THE CLOUD AND PRESS E TO JUMP OFF.'); }
         continue;
       } else if (p.layer === 'float') { // drifting down; it ends on the ground, or it carries you back over it
         const f = p.fall ??= { t: 0 }, u = Math.min(1, ++f.t / FALL);
         p.lift = Math.round(CLOUD_H * (1 - u) ** 1.3);
         if (u >= 1) {
-          if (groundAt(p.x, p.y, 8)) { delete p.layer; delete p.fall; p.lift = 0; ws.floated = true; say(p, 'A SOFT LANDING'); }
+          if (walkable(p.x, p.y, undefined)) { delete p.layer; delete p.fall; p.lift = 0; ws.floated = true; say(p, 'A SOFT LANDING'); }
           else { p.lift = 6; const [ix, iy] = ISLES[0], d = Math.hypot(ix - p.x, iy - p.y) || 1; p.x += (ix - p.x) / d * 3; p.y += (iy - p.y) / d * 3; } // not over the ground yet: the air carries you in
         }
         continue;
@@ -387,6 +388,7 @@ export const stormloom = {
         if (!cloudAt(p.x, p.y, 0) && !p.hover?.on) { p.x = PAD.x; p.y = PAD.down + 60; delete p.layer; p.lift = 0; }
       } else {
         if (!p.hover?.on && !winged && !groundAt(p.x, p.y, 0)) { p.x = PAD.x; p.y = PAD.down + 60; } // (a save from the smaller sky)
+        else if (!p.hover?.on && !winged && !walkable(p.x, p.y, undefined)) { const [ix, iy] = ISLES[0], d = Math.hypot(ix - p.x, iy - p.y) || 1; p.x += (ix - p.x) / d * 6; p.y += (iy - p.y) / d * 6; } // never stuck: if you are somehow inside the edge, you are eased back onto the island
         else if (!p.hover?.on && !winged && !state.auto) {
           for (let g = 0; g < GEYSERS.length; g++) { // standing on a vent when it erupts
             if (geyser(g, state.tick).erupting && Math.hypot(p.x - GEYSERS[g].x, p.y - GEYSERS[g].y) < 110) {
