@@ -612,5 +612,5 @@ export function overStorm(g, o, x, y) {
 }
 
 export function bannerStorm(ws) {
-  return `SAMPLES ${(ws.kinds ?? []).filter(Boolean).length} / 4   WONDERS ${ws.found?.length ?? 0} / ${WONDERS.length}   CREATURES ${KINDS.filter(k => ws.seen[k]).length} / ${KINDS.length}`;
+  return `CREATURES ${KINDS.filter(k => ws.seen[k]).length} / ${KINDS.length}`;
 }

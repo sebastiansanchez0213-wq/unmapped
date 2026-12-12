@@ -239,6 +239,9 @@ function grown(ws) {
 }
 
 /** What E would do just now, nearest need first. */
+// the collectable wonders and sky samples were taken out on request, so Stormloom starts bare
+WONDERS.length = 0; SNODES.length = 0;
+
 function inReach(state, ws, player) {
   if (player.launch || player.layer === 'float') return null; // you are in the air
   const up = player.layer === 'cloud', lift = up ? CLOUD_H : 0;
@@ -353,7 +356,7 @@ export const stormloom = {
     tell(player, 'STORMLOOM: there is no ground here. Islands hang in the clouds, and everything that lives on them learned to fly.',
       'Bridges join the islands of a chain. To cross to another chain you will need wings that are not yours.',
       'A big blue Cloudwing roosts on the far eastern island. It is very fond of skyberries. Pick three and take them to it.',
-      'One island to start with: berries, a pond, old wonders and four kinds of sample to pick up.',
+      'One island to start with: berries, a pond, and the gas vents.',
       'Gas vents breathe out round the rim. Stand on one when it erupts and it will throw you up to the clouds. Jump off up there and you float softly back down.');
   },
   walked() {},
@@ -477,10 +480,8 @@ export const stormloom = {
       ...[1, 2, 3].filter(c => c < CHAINS.length).map(c => [`FLY TO ${CHAINS[c]} (${['', 'NORTH', 'WEST', 'SOUTH'][c]})`, !!ws.reached[c]]),
       [ws.floated ? 'RIDE A GAS VENT UP AND FLOAT BACK DOWN: DONE' : ws.rode ? 'JUMP OFF THE CLOUD AND FLOAT DOWN' : 'RIDE A GAS VENT UP TO THE CLOUDS', !!ws.floated],
       [`FIND THE LIFE OF THE CLOUDS (${CLOUD_KINDS.filter(k => ws.seen[k]).length}/${CLOUD_KINDS.length})`, CLOUD_KINDS.every(k => ws.seen[k])],
-      [`GATHER ONE OF EACH SKY SAMPLE (${count(ws.kinds ?? [])}/4)`, count(ws.kinds ?? []) === 4],
       [`WATCH THE FLYING LIFE NEARBY (${round}/5)`, round === 5],
       ...(CHAINS.length > 1 ? [[`EXTRA: VISIT EVERY ISLE CHAIN (${count(ws.reached)}/${CHAINS.length})`, count(ws.reached) === CHAINS.length, true]] : []),
-      [`EXTRA: FIND THE SKY WONDERS (${ws.found?.length ?? 0}/${WONDERS.length})`, (ws.found?.length ?? 0) === WONDERS.length, true],
       [`EXTRA: WATCH EVERY KIND OF FLIER (${KINDS.filter(k => ws.seen[k]).length}/${KINDS.length})`, KINDS.every(k => ws.seen[k]), true],
     ];
   },
