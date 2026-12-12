@@ -20,7 +20,7 @@ export const MOVES = {
   grapple: ['SINEW GRAPPLE', 'Hook a creature and drag it to you.', 150, [235, 150, 130], 'THE LIVING CORD'],
   lash: ['SINEW LASH', 'Whip a cord all the way round you.', 260, [200, 70, 110], 'THE SNAPPED TENDON'],
   spikes: ['BONE ROW', 'Ribs burst up in a line.', 200, [236, 224, 196], 'THE OLD KNUCKLE'],
-  wisps: ['SOUL LIGHTS', 'Ghost flames that never leave you.', 0, [120, 255, 214], 'THE SOUL LANTERN'],
+  wisps: ['SOUL LIGHTS', 'Ghost flames at your side. Press to send them.', 12, [120, 255, 214], 'THE SOUL LANTERN'],
   stop: ['STILL TIME', 'Everything near you stops.', 780, [170, 200, 255], 'THE STOPPED WATCH'],
   rewind: ['REWIND', 'Go back to where you just were.', 540, [200, 160, 255], 'THE BENT HAND'],
   homing: ['SEEKERS', 'Three drones curve in on a target.', 140, [120, 255, 160], 'THE SEEKER CHIP'],
@@ -32,7 +32,7 @@ export const MOVES = {
 };
 export const MOVE_IDS = Object.keys(MOVES);
 /** These take no slot: once found they are with you always. */
-export const PASSIVE = new Set(['wisps', 'pulse']);
+export const PASSIVE = new Set(['pulse']);
 /** Where the hidden ones lie: two to a planet. */
 export const HIDDEN = {
   Primer: ['blink'], Stormloom: ['float', 'thunder'], Corona: ['pulse', 'blister'], Flesheng: ['grapple', 'lash'], Osseon: ['spikes', 'wisps'],
@@ -199,6 +199,8 @@ function use(state, p, c) {
         if (d <= 100 + t.r && (d < 50 || ((t.x - p.x) * a.dx + (t.y - p.y) * a.dy) / d > 0.2)) strike(state, p, t, p.x, p.y, 46, 'slash');
       }
     }
+  } else if (id === 'wisps') { // all three at what you aim at; press again and again
+    for (const f of state.moveFx ?? []) if (f.pet && f.who === p.id) f.go = { key: a.t?.key, x: a.x, y: a.y - (a.t ? 14 : 0), t: 60 };
   } else if (id === 'homing') { // they go after the mouse (or the creature locked on to) and do not stop until they are there
     const mouse = Number.isFinite(c.ax) && Number.isFinite(c.ay), lock = a.t && a.t.key === k.lock ? k.lock : null;
     k.aim = mouse ? [c.ax, c.ay] : [a.x, a.y - (a.t ? 14 : 0)];
@@ -367,6 +369,16 @@ function step(state, f) {
       blast(state, p, x, y, 40, 46, 'bone');
       bump(state, f, x, y);
     }
+  } else if (f.kind === 'wisp' && f.go) { // sent: straight there, strike, and home again
+    const q = f.go.key ? targets(state).find(o => o.key === f.go.key) : null, gx = q ? q.x : f.go.x, gy = q ? q.y - 14 : f.go.y;
+    const d = Math.hypot(gx - f.x, gy - f.y) || 1, v = Math.min(d, 24);
+    f.trail.push([f.x, f.y]);
+    if (f.trail.length > 8) f.trail.shift();
+    f.x += (gx - f.x) / d * v; f.y += (gy - f.y) / d * v;
+    if (d < 30 || --f.go.t <= 0) {
+      if (q) strike(state, p, q, p.x, p.y, 30, 'soul'); else blast(state, p, f.x, f.y + 14, 34, 30, 'soul');
+      delete f.go;
+    }
   } else if (f.kind === 'wisp') {
     const near = p.area === 'planet' ? targets(state).filter(q => Math.hypot(q.x - p.x, q.y - p.y) < 320 && (!f.pet || q.max && !q.tame)) : []; // (yours that stay only go for what would hurt you)
     f.cool = Math.max(0, (f.cool ?? 30 + f.i * 14) - 1);
@@ -398,7 +410,7 @@ function step(state, f) {
 
 /** What stays with you: the soul lights circle, the heart beats when something is close. */
 function companions(state, p) {
-  const has = p.kit.slots.filter(id => PASSIVE.has(id)); // (they work for as long as they hold a slot)
+  const has = p.kit.slots.filter(id => id === 'wisps' || PASSIVE.has(id)); // (they are there for as long as they hold a slot)
   if (!has.includes('wisps') && state.moveFx?.some(f => f.pet && f.who === p.id)) state.moveFx = state.moveFx.filter(f => !(f.pet && f.who === p.id));
   if (!has.length || p.area !== 'planet' || p.deep) return;
   if (has.includes('wisps') && !state.moveFx?.some(f => f.pet && f.who === p.id && f.on === state.landed)) for (let i = 0; i < 3; i++) add(state, { kind: 'wisp', pet: true, i, x: p.x, y: p.y - 30, who: p.id, lift: p.lift ?? 0, life: 1e9, trail: [] });
