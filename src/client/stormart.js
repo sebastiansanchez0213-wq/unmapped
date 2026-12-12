@@ -188,9 +188,9 @@ function plantsOf(i) {
   const [x, y, rx, ry, chain] = ISLES[i];
   list = [];
   const cl = CLOUD.has(i); // the clouds are a jungle: far more trees, pods and grass than the island, kept clear of the creatures' homes and the vent landings
-  for (let n = 0; n < rx * ry / (cl ? 3000 : 11000) && list.length < (cl ? 140 : 110); n++) {
+  for (let n = 0; n < rx * ry / (cl ? 1500 : 11000) && list.length < (cl ? 260 : 110); n++) {
     const px = x + (hash(n, i, 70) * 2 - 1) * rx, py = y + (hash(i, n, 71) * 2 - 1) * ry;
-    if (cl) { if (((px - x) / rx) ** 2 + ((py - y) / ry) ** 2 > 0.62 || FLIERS.some(f => f[0] >= 12 && Math.hypot(px - f[1], py - f[2]) < 230) || GEYSERS.some(v => Math.hypot(px - v.to[0], py - v.to[1]) < 260) || list.some(p => Math.hypot(p.x - px, p.y - py) < 70)) continue; const hh = hash(n, i, 72); list.push({ x: Math.round(px), y: Math.round(py), kind: hh < 0.62 ? Math.floor(hh * 3.2) % 2 : hh < 0.76 ? 2 : 4, chain: 0, n }); continue; }
+    if (cl) { if (((px - x) / rx) ** 2 + ((py - y) / ry) ** 2 > 0.62 || FLIERS.some(f => f[0] >= 12 && Math.hypot(px - f[1], py - f[2]) < 230) || GEYSERS.some(v => Math.hypot(px - v.to[0], py - v.to[1]) < 260) || list.some(p => Math.hypot(p.x - px, p.y - py) < 34)) continue; const hh = hash(n, i, 72); list.push({ x: Math.round(px), y: Math.round(py), kind: hh < 0.4 ? Math.floor(hh * 5) % 2 : hh < 0.5 ? 2 : hh < 0.62 ? 4 : hh < 0.82 ? 5 : 6, chain: 0, n, cloud: true, sc: 0.5 + hash(n, i, 73) * 0.85 }); continue; } // messy: lots of them, close together, all different sizes
     if (isleAt(px, py, 90) !== i || (Math.abs(px - PAD.x) < 560 && py > PAD.y - 400 && py < PAD.down + 400)) continue; // not under the ship
     if (WONDERS.some(w => Math.hypot(px - w.x, py - w.y) < 230)) continue;
     if (i === 0 && Math.hypot((px - POND.x) / POND.rx, (py - POND.y) / POND.ry) < 1.2) continue;
@@ -201,19 +201,25 @@ function plantsOf(i) {
   growth.set(i, list);
   return list;
 }
+const CLOUDLEAF = [['#8cb0dc', '#c8def6', '#ffffff'], ['#a4b4e4', '#dce2fa', '#ffffff'], ['#b0d4ec', '#e0f0fa', '#ffffff'], ['#e8b4cc', '#fbdfea', '#ffffff'], ['#b8ccf0', '#e8eefc', '#f8fbff']]; // cloud plants: baby blue, white and soft pastel
 const LEAF = [[['#8a4a86', '#d878b0', '#ffc0dc'], ['#3c8a80', '#68c8ac', '#bcf4d8']], [['#b4623c', '#ee9c54', '#ffd890'], ['#a04458', '#e0707c', '#ffb8ac']], [['#4c4c8c', '#7c80c8', '#c0c8f8'], ['#2c6c80', '#4ca4ac', '#98e0d8']], [['#6c8a3c', '#a8c458', '#e4f09c'], ['#3c8a80', '#68c8ac', '#bcf4d8']], [['#7c9cc4', '#c4dcf0', '#ffffff'], ['#6c7cb4', '#a8b8e8', '#e0e8ff']], [['#7c2430', '#d04c40', '#ffa060'], ['#4c2840', '#8c4458', '#d87c70']], [['#a86c20', '#f0b834', '#fff09c'], ['#9c5028', '#e08040', '#ffc880']], [['#2c1c4c', '#54388c', '#a484e0'], ['#1c4c60', '#308c94', '#78e0cc']]];
 function plant(ctx, x, y, p, t) {
-  const s = pen(ctx, x, y), [dark, mid, light] = LEAF[p.chain][p.n % 2], sway = Math.sin(t * 0.025 + p.n) * 1.2;
+  const s0 = pen(ctx, x, y), K = p.sc ?? 1, s = p.sc ? { R: (a, b, w, h, c) => s0.R(a * K, b * K, w * K, h * K, c), oval: (a, b, rx, ry, c) => s0.oval(a * K, b * K, rx * K, ry * K, c), puff: (a, b, r, d, m, l) => s0.puff(a * K, b * K, r * K, d, m, l) } : s0;
+  const [dark, mid, light] = p.cloud ? CLOUDLEAF[p.n % 5] : LEAF[p.chain][p.n % 2], sway = Math.sin(t * 0.025 + p.n) * 1.2;
   s.oval(1, 0, 9, 3, 'rgba(30,20,50,0.28)');
   if (p.kind < 2) { // a cloud tree: a pale twisted stem and a head like weather
     for (let j = 0; j < 22; j++) s.R(-2 + Math.sin(j * 0.22 + p.n) * 2.2 + sway * j / 22, -j - 1, j < 4 ? 5 : 3, 1, j % 5 ? '#e8d4c0' : '#b89c90');
     for (const [dx, dy, r] of [[-8, -22, 8], [9, -23, 7], [0, -32, 11], [-4, -24, 8], [6, -29, 7]]) s.puff(dx + sway, dy, r, dark, mid, light);
   } else if (p.kind === 2) { // a balloon pod, tied down by its own root
     const up = Math.sin(t * 0.04 + p.n) * 2;
-    for (let j = 0; j < 14 - up; j++) s.R(Math.sin(j * 0.6) * 1.2, -j - 1, 1, 1, '#6a8a50');
+    for (let j = 0; j < 14 - up; j++) s.R(Math.sin(j * 0.6) * 1.2, -j - 1, 1, 1, p.cloud ? '#b8d8e8' : '#6a8a50');
     s.puff(0, -21 + up, 7, dark, mid, light); s.R(-3, -15 + up, 7, 2, '#ffe89a');
   } else if (p.kind === 3) { // a rock with something shining in it
     s.puff(0, -4, 7, '#6a5874', '#a090a8', '#d4c8dc'); s.R(2, -8, 2, 4, '#9affee'); s.R(-4, -5, 2, 2, '#9affee');
+  } else if (p.kind === 5) { // a puffy cloud bush
+    for (const [dx, dy, r] of [[-5, -4, 4.4], [4, -4, 4.8], [0, -8, 5.4], [-1, -3, 4]]) s.puff(dx + sway * 0.4, dy, r, dark, mid, light);
+  } else if (p.kind === 6) { // little pastel flowers on thin stalks
+    for (let b = -2; b <= 2; b++) { const hgt = 7 + (p.n + b * 5) % 7; for (let j = 0; j < hgt; j++) s.R(b * 3 + sway * j / hgt, -j - 1, 1, 1, '#b8d8e8'); s.puff(b * 3 + sway, -hgt - 2, 2.6, b % 2 ? '#e8a4c4' : dark, b % 2 ? '#fbd0e2' : mid, '#ffffff'); }
   } else for (let b = -3; b <= 3; b++) { const hgt = 8 + (p.n + b * 3) % 6; for (let j = 0; j < hgt; j++) s.R(b * 2 + sway * j / hgt * 1.5, -j - 1, 1, 1, j > hgt - 3 ? light : mid); } // feather grass
 }
 
