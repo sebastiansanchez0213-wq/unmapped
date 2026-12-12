@@ -3,6 +3,7 @@
 
 import { gain } from './bag.js';
 import { ITEMS } from './items.js';
+import { fbm } from './smallplanet.js';
 
 export const MW = 32000, MH = 26500; // the first four chains and their outlying isles; the far sky can be added back later (FAR_CHAINS)
 export const PAD = { x: 20400, y: 16700, down: 17700 };
@@ -70,12 +71,17 @@ for (const [dx, dy, rx, ry] of [
 ]) { CLOUD.add(ISLES.length); ISLES.push([ISLES[0][0] + dx, ISLES[0][1] + dy, Math.round(rx * 1.3), Math.round(ry * 1.3), 0]); } // a little bigger so neighbouring clouds overlap well and you can walk across
 
 /** How far island `i` reaches at angle `a`, as a share of its oval: the coast is not a smooth line. */
-// Two more places on the ground, reached over rope bridges from the landing island: a marsh to the west and a string of glass islets to the east.
-export const MARSH = ISLES.length; ISLES.push([14500, 17300, 1350, 1000, 1]);
-const GLASS = [[23900, 16900, 520, 400], [25300, 17600, 480, 380], [26700, 16700, 560, 420], [28100, 17500, 500, 390], [29400, 16600, 620, 470]].map(([x, y, rx, ry]) => { ISLES.push([x, y, rx, ry, 2]); return ISLES.length - 1; });
-LOOKS.push(3, 4); CHAINS.push('LANTERN MARSH', 'GLASS ARCHIPELAGO');
-BRIDGES.push([0, MARSH], [0, GLASS[0]], ...GLASS.slice(1).map((g, k) => [GLASS[k], g]));
-const GROUND_IDS = [0, MARSH, ...GLASS];
+// Two more places on the ground, reached over rope bridges from the landing island: a marsh to the west and one big island of glass to the east.
+export const MARSH = ISLES.length; ISLES.push([14200, 17300, 2000, 1500, 1]);
+export const GLASS = ISLES.length; ISLES.push([26300, 17200, 2700, 1950, 2]); // one big island of glass
+LOOKS.push(3, 4); CHAINS.push('LANTERN MARSH', 'THE GLASS ISLE');
+BRIDGES.push([0, MARSH], [0, GLASS]);
+const GROUND_IDS = [0, MARSH, GLASS];
+/** The marsh is wet where the channels and ponds run: 0 dry bank, 1 shallow water, 2 deep. Worked out from where you stand, so the picture and your feet agree. */
+export function marshWet(x, y) {
+  const ch = Math.abs(Math.sin(x * 0.0042 + (fbm(x / 6, y / 6, 18, 92) - 0.5) * 5) * Math.cos(y * 0.0036 + fbm(x / 6, y / 6, 12, 93) * 2)), pond = fbm(x / 6, y / 6, 30, 95);
+  return ch < 0.07 || pond > 0.8 ? 2 : ch < 0.16 || pond > 0.72 ? 1 : 0;
+}
 
 export const coast = (i, a) => 1 + 0.05 * Math.sin(a * 5 + i * 1.7) + 0.035 * Math.sin(a * 9 + i * 4.1);
 
@@ -364,7 +370,7 @@ export const stormloom = {
     tell(player, 'STORMLOOM: there is no ground here. Islands hang in the clouds, and everything that lives on them learned to fly.',
       'Bridges join the islands of a chain. To cross to another chain you will need wings that are not yours.',
       'A big blue Cloudwing roosts on the far eastern island. It is very fond of skyberries. Pick three and take them to it.',
-      'One island to start with: berries, a pond, and the gas vents. Rope bridges lead west to a lantern marsh and east to a string of glass islets.',
+      'One island to start with: berries, a pond, and the gas vents. Rope bridges lead west to a lantern marsh and east to a big island of glass.',
       'Gas vents breathe out round the rim. Stand on one when it erupts and it will throw you up to the clouds. At the edge of a cloud, press E to jump off and float softly back down.');
   },
   walked() {},

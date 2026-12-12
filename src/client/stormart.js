@@ -2,8 +2,10 @@
 // rope bridges, cloud trees, the creatures that fly, and the Cloudwing you ride. All square pixels, four to a dot.
 
 import { VIEW_W as W, VIEW_H as H } from '../sim/space.js';
-import { MW, MH, PAD, ISLES, onBridge, BRIDGES, BERRIES, CLOUD, CLOUD_H, GEYSERS, geyser, KINDS, POND, PATHS, SNODES, SAMPLE_NAMES, ROOST, FLIERS, SPECIES, WONDERS, WONDER_KINDS, CHAINS, LOOKS, coast, isleAt, flierAt } from '../sim/stormloom.js';
+import { MARSH, GLASS, marshWet, MW, MH, PAD, ISLES, onBridge, BRIDGES, BERRIES, CLOUD, CLOUD_H, GEYSERS, geyser, KINDS, POND, PATHS, SNODES, SAMPLE_NAMES, ROOST, FLIERS, SPECIES, WONDERS, WONDER_KINDS, CHAINS, LOOKS, coast, isleAt, flierAt } from '../sim/stormloom.js';
 import { hash, fbm } from '../sim/smallplanet.js';
+import { drawCrewMember } from './outfitart.js';
+import { sfx } from './audio.js';
 
 const D = 6;        // one pixel of this world, the same chunk as the rest of the game's ground
 const U = 4 / 6;    // the sketches below are measured in 4s
@@ -95,7 +97,7 @@ function isle(i) {
     const across = Math.min(1, Math.abs(x - mx) * D / rx), deep = Math.round((1 - across ** 2) * under * (0.45 + fbm(x, i * 31, 7, 61) * 1.1));
     for (let j = 1; j <= deep; j++) { // the torn rock underneath
       const band = Math.floor((j + fbm(x, j, 8, 62) * 6) / 4) % 3, dim = 1 - Math.floor(j / (deep + 4) * 3) * 0.17, crack = hash(x >> 1, (low + j) >> 2, 63) > 0.9 ? 0.74 : 1;
-      const col = [[136, 88, 100], [112, 70, 92], [88, 56, 84]][band];
+      const col = (chain === 2 ? [[170, 218, 244], [138, 192, 232], [112, 168, 216]] : [[136, 88, 100], [112, 70, 92], [88, 56, 84]])[band];
       set(x, low + j, col[0] * dim * crack, col[1] * dim * crack, col[2] * dim * crack);
     }
   }
@@ -124,12 +126,28 @@ function isle(i) {
       else if (isHigh(x, y - 1) || isHigh(x, y - 2) || isHigh(x, y - 3) || isHigh(x, y - 4)) { col = [88, 82, 100]; k = 0.88 + ((x + y) & 1) * 0.1; } // the cliff face under it
       else if (isHigh(x, y - 5) || isHigh(x, y - 6)) k *= 0.78; // and its shadow on the grass
     }
-    if (chain === 1) { // the marsh: pale water channels between mossy banks
-      const wx = ISLES[i][0] + (x - mx) * D, wy = ISLES[i][1] + (y - my) * D, ch = Math.abs(Math.sin(wx * 0.0042 + (fbm(x, y, 18, 92) - 0.5) * 5) * Math.cos(wy * 0.0036 + fbm(x, y, 12, 93) * 2));
-      if (ch < 0.26) { col = ch < 0.13 ? [92, 168, 208] : [132, 202, 226]; k = r > 0.97 ? 1.16 : 1; } else if (r > 0.9) { col = [150, 196, 160]; k = 1; }
-    } else if (chain === 2) { col = hash(x >> 1, y >> 1, 4) > 0.5 ? [186, 232, 246] : [226, 214, 252]; k = 1 + (r > 0.97 ? 0.1 : 0) - (fbm(x, y, 6, 94) > 0.66 ? 0.07 : 0); } // glass: pale blue and lilac facets
-    if (edge) { col = base.map(v => Math.min(255, v * 0.5 + 125)); k = 1; }
-    if (rim) { col = base; k = 0.6; }
+    if (chain === 1) { // the marsh: mud and mossy banks, shallow and deep water with ripples
+      const wx = ISLES[i][0] + (x - mx) * D, wy = ISLES[i][1] + (y - my) * D, wet = marshWet(wx, wy), m = fbm(x, y, 7, 96), m2 = fbm(x, y, 3, 97);
+      if (wet === 2) { col = m2 > 0.6 ? [58, 128, 176] : [72, 148, 194]; k = Math.sin((x + fbm(x, y, 5, 98) * 8) * 0.8 + y * 0.35) > 0.9 ? 1.25 : 1; }
+      else if (wet === 1) { col = [126, 202, 224]; k = r > 0.96 ? 1.18 : Math.sin((x + y * 0.5 + fbm(x, y, 5, 99) * 7) * 0.9) > 0.88 ? 1.12 : 1; }
+      else {
+        const near = marshWet(wx + 60, wy) + marshWet(wx - 60, wy) + marshWet(wx, wy + 60) + marshWet(wx, wy - 60);
+        if (near > 0 && m2 > 0.6) { col = [128, 108, 78]; k = r > 0.9 ? 0.86 : 1; } // wet mud at the water's edge
+        else if (m > 0.62) { col = [70, 128, 90]; k = 1; } // dark moss
+        else if (m < 0.36) { col = [150, 196, 128]; k = 1; } // pale moss
+        else { col = [104, 164, 108]; k = 1; }
+        if (r > 0.985) { col = [236, 226, 150]; k = 1; } // little yellow flowers
+        else if (r < 0.012) { col = [244, 170, 196]; k = 1; }
+      }
+    } else if (chain === 2) { // glass: clear baby blue panes, white seams, a slant of light, hairline cracks
+      const wx = ISLES[i][0] + (x - mx) * D, wy = ISLES[i][1] + (y - my) * D, pane = hash(Math.floor((wx + wy * 0.3) / 260), Math.floor(wy / 190), 31);
+      col = pane > 0.66 ? [214, 240, 252] : pane > 0.33 ? [194, 228, 246] : [176, 216, 240]; k = 1;
+      if (Math.floor((wx + wy * 0.3) / 260) !== Math.floor((wx + wy * 0.3 - D * 1.2) / 260) || Math.floor(wy / 190) !== Math.floor((wy - D * 1.2) / 190)) { col = [244, 252, 255]; } // the seams
+      else if (Math.sin((wx - wy) * 0.011) > 0.93) { col = [236, 250, 255]; } // a slant of light across the panes
+      else if (hash(x >> 2, y >> 2, 32) > 0.985) { col = [140, 196, 232]; } // a hairline crack
+      if (r > 0.992) col = [255, 255, 255];
+    }    if (edge) { col = chain === 2 ? [248, 254, 255] : base.map(v => Math.min(255, v * 0.5 + 125)); k = 1; }
+    if (rim) { col = chain === 2 ? [124, 182, 224] : base; k = chain === 2 ? 1 : 0.6; }
     set(x, y, col[0] * k, col[1] * k, col[2] * k);
   }
   c.putImageData(data, 0, 0);
@@ -192,7 +210,19 @@ function plantsOf(i) {
   const [x, y, rx, ry, chain] = ISLES[i];
   list = [];
   const cl = CLOUD.has(i); // the clouds are a jungle: far more trees, pods and grass than the island, kept clear of the creatures' homes and the vent landings
-  for (let n = 0; n < rx * ry / (cl ? 1500 : chain === 2 ? 3600 : 11000) && list.length < (cl ? 260 : 110); n++) {
+  if ((i === MARSH || i === GLASS) && !cl) { // the marsh and the glass island: densely planted, each kind in its own place
+    const onIt = (px, py, m) => { const dx = (px - x) / rx, dy = (py - y) / ry; return Math.hypot(dx, dy) < coast(i, Math.atan2(dy, dx)) - m / Math.min(rx, ry); };
+    for (let n = 0; n < rx * ry / (i === MARSH ? 2300 : 5200) && list.length < 300; n++) {
+      const px = x + (hash(n, i, 70) * 2 - 1) * rx, py = y + (hash(i, n, 71) * 2 - 1) * ry, h = hash(n, i, 72);
+      if (!onIt(px, py, 120) || list.some(p => Math.hypot(p.x - px, p.y - py) < (i === MARSH ? 78 : 130))) continue;
+      let kind;
+      if (i === GLASS) kind = h < 0.55 ? 8 : h < 0.85 ? 14 : 15;
+      else { const wet = marshWet(px, py); kind = wet ? (h < 0.5 ? 9 : h < 0.78 ? 10 : 7) : h < 0.2 ? 12 : h < 0.42 ? 10 : h < 0.6 ? 11 : h < 0.78 ? 7 : h < 0.9 ? 5 : 3; }
+      list.push({ x: Math.round(px), y: Math.round(py), kind, chain: LOOKS[chain], n });
+    }
+    growth.set(i, list);
+    return list;
+  }  for (let n = 0; n < rx * ry / (cl ? 1500 : chain === 2 ? 3600 : 11000) && list.length < (cl ? 260 : 110); n++) {
     const px = x + (hash(n, i, 70) * 2 - 1) * rx, py = y + (hash(i, n, 71) * 2 - 1) * ry;
     if (cl) { if (((px - x) / rx) ** 2 + ((py - y) / ry) ** 2 > 0.62 || FLIERS.some(f => f[0] >= 12 && Math.hypot(px - f[1], py - f[2]) < 230) || GEYSERS.some(v => Math.hypot(px - v.to[0], py - v.to[1]) < 260) || list.some(p => Math.hypot(p.x - px, p.y - py) < 34)) continue; const hh = hash(n, i, 72); list.push({ x: Math.round(px), y: Math.round(py), kind: hh < 0.4 ? Math.floor(hh * 5) % 2 : hh < 0.5 ? 2 : hh < 0.62 ? 4 : hh < 0.82 ? 5 : 6, chain: 0, n, cloud: true, sc: 0.5 + hash(n, i, 73) * 0.85 }); continue; } // messy: lots of them, close together, all different sizes
     if (isleAt(px, py, 90) !== i || (Math.abs(px - PAD.x) < 560 && py > PAD.y - 400 && py < PAD.down + 400)) continue; // not under the ship
@@ -220,6 +250,24 @@ function plant(ctx, x, y, p, t) {
     s.puff(0, -21 + up, 7, dark, mid, light); s.R(-3, -15 + up, 7, 2, '#ffe89a');
   } else if (p.kind === 3) { // a rock with something shining in it
     s.puff(0, -4, 7, '#6a5874', '#a090a8', '#d4c8dc'); s.R(2, -8, 2, 4, '#9affee'); s.R(-4, -5, 2, 2, '#9affee');
+  } else if (p.kind === 9) { // lily pads on the water, one with a flower
+    for (const [dx, dy, r] of [[-7, 1, 6], [5, -1, 5], [1, 5, 4.5]]) { s.oval(dx, dy, r, r * 0.45, '#3f8a5c'); s.oval(dx, dy - 0.6, r - 1, r * 0.4, '#6cc27a'); s.R(dx + 1, dy - 0.5, r - 2, 1, '#3f8a5c'); }
+    if (p.n % 2) { s.R(-1, -3, 3, 2, '#ff9cc4'); s.R(0, -5, 1, 2, '#ffd0e4'); s.R(0, -3, 1, 1, '#ffe58a'); }
+  } else if (p.kind === 10) { // cattails and reeds
+    for (let b = -2; b <= 2; b++) { const hgt = 14 + (p.n + b * 5) % 9; for (let j = 0; j < hgt; j++) s.R(b * 2.5 + Math.sin(j * 0.25 + b) * 0.9 + sway * j / hgt * 1.6, -j - 1, 1, 1, j % 5 ? '#6aa26a' : '#8cc08a'); if (b % 2 === 0) s.R(b * 2.5 + sway * 1.6 - 0.5, -hgt - 4, 2, 5, '#7a4a30'); }
+  } else if (p.kind === 11) { // mushrooms
+    for (const [dx, hgt, cap] of [[-6, 6, 5], [3, 9, 6.5], [9, 5, 4]]) { s.R(dx, -hgt, 2, hgt, '#f2e8d6'); s.oval(dx + 1, -hgt - 1, cap, cap * 0.55, '#c85a7e'); s.oval(dx + 1, -hgt - 2, cap - 1.5, cap * 0.4, '#e888a6'); s.R(dx - 1, -hgt - 2, 1, 1, '#fff2f6'); s.R(dx + 3, -hgt - 1, 1, 1, '#fff2f6'); }
+  } else if (p.kind === 12) { // a willow: a leaning trunk and long curtains of leaves
+    const lean = (p.n % 3 - 1) * 2;
+    for (let j = 0; j < 20; j++) s.R(lean * j / 20 - 2, -j - 1, j < 5 ? 5 : 3, 1, j % 4 ? '#7a6a52' : '#5a4a3c');
+    for (const [dx, dy, r] of [[-9 + lean, -22, 7], [9 + lean, -22, 7], [lean, -27, 9], [lean - 4, -20, 6]]) s.puff(dx + sway * 0.6, dy, r, '#4c8a62', '#7cc08a', '#c4ecb4');
+    for (let c = -12; c <= 12; c += 3) { const len = 10 + (p.n + c * 7 + 40) % 9; for (let j = 0; j < len; j++) s.R(c + lean + Math.sin(t * 0.03 + c + j * 0.25) * 1.4 * j / len, -19 + j, 1, 1, j % 3 ? '#6cb07a' : '#a4dc9c'); }
+  } else if (p.kind === 14) { // a little cluster of small glass prisms
+    for (const [dx, hgt] of [[-6, 7], [0, 12], [6, 6]]) for (let j = 0; j < hgt; j++) { const w = j > hgt - 3 ? 2 : 4; s.R(dx - w / 2, -j - 1, w, 1, j > hgt - 3 ? '#ffffff' : '#78bce8'); s.R(dx - w / 2, -j - 1, 1, 1, '#b8e4ff'); s.R(dx + w / 2 - 1, -j - 1, 1, 1, '#4c8cc8'); }
+  } else if (p.kind === 15) { // a glass flower: a stem and five clear petals that catch the light
+    for (let j = 0; j < 11; j++) s.R(Math.sin(j * 0.5) * 1.2, -j - 1, 1, 1, '#8cc4e8');
+    for (const [dx, dy] of [[-4, -13], [4, -13], [0, -17], [-3, -10], [3, -10]]) { s.oval(dx, dy, 3, 3, '#5aa0d8'); s.oval(dx, dy, 2, 2, '#bfe6fc'); }
+    s.R(-1, -13, 2, 2, '#ffffff');
   } else if (p.kind === 7) { // a marsh lantern: a reed with a glowing bulb that breathes
     const glow = 0.6 + Math.sin(t * 0.05 + p.n) * 0.4, hgt = 16 + p.n % 7;
     for (let j = 0; j < hgt; j++) s.R(Math.sin(j * 0.4 + p.n) * 1.4 + sway * j / hgt, -j - 1, 1, 1, '#5a9a82');
@@ -227,7 +275,7 @@ function plant(ctx, x, y, p, t) {
     s.puff(sway, -hgt - 2, 3.4, '#e0a838', '#ffe27a', '#fffbe0');
   } else if (p.kind === 8) { // a glass crystal, a pale spire with a bright edge
     const hgt = 12 + p.n % 14, lean = (p.n % 5 - 2) * 0.35;
-    for (let j = 0; j < hgt; j++) { const w = Math.max(1, Math.round(5 - j * 4.5 / hgt)); s.R(-Math.floor(w / 2) + lean * j * 0.3, -j - 1, w, 1, j % 6 === 5 ? '#ffffff' : '#5aa4e0'); s.R(-Math.floor(w / 2) + lean * j * 0.3 + w - 1, -j - 1, 1, 1, '#8a6cd8'); s.R(-Math.floor(w / 2) + lean * j * 0.3, -j - 1, 1, 1, '#a8e0ff'); }
+    for (let j = 0; j < hgt; j++) { const w = Math.max(1, Math.round(5 - j * 4.5 / hgt)); s.R(-Math.floor(w / 2) + lean * j * 0.3, -j - 1, w, 1, j % 6 === 5 ? '#ffffff' : '#78bce8'); s.R(-Math.floor(w / 2) + lean * j * 0.3 + w - 1, -j - 1, 1, 1, '#4c8cc8'); s.R(-Math.floor(w / 2) + lean * j * 0.3, -j - 1, 1, 1, '#a8e0ff'); }
     s.oval(0, 0, 5, 2, 'rgba(70,90,170,0.35)');
     s.R(lean * hgt * 0.3, -hgt - 1, 1, 1, '#ffffff');
   } else if (p.kind === 5) { // a puffy cloud bush
@@ -581,8 +629,8 @@ function picture() {
     if (here >= 0) {
       const look = LOOKS[ISLES[here][4]], inner = isleAt(x, y, 320) >= 0, n = fbm(i, j, 5, 11) - 0.5, grain = hash(i, j, 3);
       if (CLOUD.has(here)) c = (isleAt(x, y, 100) < 0 ? [196, 198, 234] : [238, 238, 252]).map(v => v * (1 + n * 0.12));
-      else if (inner && ISLES[here][4] === 2) c = (i + j) % 2 ? [186, 232, 246] : [226, 214, 252]; // glass islets
-      else if (inner && ISLES[here][4] === 1) c = Math.abs(Math.sin(x * 0.0042 + (n * 5)) * Math.cos(y * 0.0036)) < 0.26 ? [110, 184, 220] : [112, 176, 130]; // the marsh: water and banks
+      else if (inner && ISLES[here][4] === 2) c = (i + j) % 7 ? [190, 228, 246] : [226, 246, 255]; // clear glass
+      else if (inner && ISLES[here][4] === 1) c = marshWet(x, y) ? [110, 184, 220] : [104, 164, 108]; // the marsh: water and banks
       else if (inner) { const gcol = GRASS[look]; c = gcol.map(v => v * (1 + n * 0.45) + (grain > 0.93 ? 22 : grain < 0.05 ? -16 : 0)); }
       else { const b = BARE[look]; c = b.map(v => v * (0.82 + n * 0.3)); }
       if (!CLOUD.has(here) && isleAt(x, y, 120) < 0) c = c.map(v => v * 0.62); // the very edge of the cliff
@@ -644,8 +692,44 @@ export function underStorm(g, o, x, y) {
   g.ctx.fillRect(Math.round(x - 40), Math.round(y + 52), 80, 12);
   cloudwing(g.ctx, x, y + 22 - (o.lift ?? 0), clockNow(), o.face === 'left', true, 'back');
 }
+const wade = new Map(); // per person: where they were, whether they stood in water, the splashes in the air, when they last made a sound
 export function overStorm(g, o, x, y) {
-  if (o.layer === 'float') { // the puff of gas that holds you up
+  const ctx = g.ctx, id = o.id ?? 0, st = wade.get(id) ?? { wx: o.x, wy: o.y, wet: false, drops: [], beep: 0 }, now = performance.now();
+  wade.set(id, st);
+  const onGround = !o.layer && !o.sky && !o.launch, isle = onGround ? isleAt(o.x, o.y) : -1, moved = Math.hypot(o.x - st.wx, o.y - st.wy) > 0.5;
+  const wet = isle === MARSH ? marshWet(o.x, o.y) : 0;
+  if (wet && (moved || !st.wet)) { // splash: drops thrown up round the feet
+    for (let k = 0; k < (st.wet ? 1 : 9); k++) st.drops.push({ x: o.x + (Math.random() - 0.5) * 22, y: o.y + 24, vx: (Math.random() - 0.5) * 1.6, vy: -1.2 - Math.random() * 2.2, up: 0, life: 22 + Math.random() * 12 });
+    if (now - st.beep > (st.wet ? 330 : 0)) { st.beep = now; sfx('splash', st.wet ? 30 : 45); }
+  }
+  if (isle === GLASS && moved && now - st.beep > 300) { st.beep = now; sfx('glass', 34); }
+  st.wet = !!wet; st.wx = o.x; st.wy = o.y;
+  if (isle === GLASS) { // your reflection in the glass, upside down under your feet
+    ctx.save();
+    ctx.globalAlpha = 0.3;
+    ctx.beginPath(); ctx.rect(x - 40, y + 27, 80, 64); ctx.clip();
+    ctx.translate(0, 2 * (y + 27)); ctx.scale(1, -1);
+    drawCrewMember(ctx, o.outfit, x, y, 60, o.face ?? 'down', false, o.moving ? Math.trunc(clockNow() / 15) % 2 : 0);
+    ctx.restore();
+    ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fillRect(x - 12, y + 28, 24, 1); // the light on the glass where you stand
+  }
+  if (wet) { // the water comes up round your legs and hides them
+    const t = clockNow(), top = y + 10, d = wet === 2 ? 4 : 0;
+    ctx.fillStyle = wet === 2 ? 'rgba(66,140,186,0.9)' : 'rgba(112,188,218,0.88)';
+    for (let k = -15; k <= 15; k++) { const h = Math.round(Math.sin(t * 0.12 + k * 0.5) * 1.2); ctx.fillRect(x + k, top + d + h, 1, 32 - d - h); }
+    ctx.fillStyle = 'rgba(236,250,255,0.85)';
+    for (let k = -15; k <= 15; k++) if ((k + Math.floor(t * 0.15)) % 6 === 0) ctx.fillRect(x + k, top + d + Math.round(Math.sin(t * 0.12 + k * 0.5) * 1.2), 3, 1); // foam on the top edge
+    ctx.strokeStyle = 'rgba(236,250,255,0.55)'; ctx.lineWidth = 1; // ripples spreading from your feet
+    for (let r = 0; r < 2; r++) { const q = ((t * 0.03 + r * 0.5) % 1); ctx.beginPath(); ctx.ellipse(x, y + 26, 8 + q * 22, 3 + q * 7, 0, 0, 7); ctx.globalAlpha = 1 - q; ctx.stroke(); ctx.globalAlpha = 1; }
+  }
+  const camX = o.x - x, camY = o.y - y;
+  st.drops = st.drops.filter(p => p.life > 0);
+  for (const p of st.drops) { // the splashes
+    p.life--; p.x += p.vx; p.up += p.vy; p.vy += 0.16;
+    const px = Math.round(p.x - camX), py = Math.round(p.y - camY + p.up);
+    ctx.fillStyle = 'rgba(214,240,252,0.9)'; ctx.fillRect(px, py, 2, 2);
+    ctx.fillStyle = 'rgba(255,255,255,0.9)'; ctx.fillRect(px, py, 1, 1);
+  }  if (o.layer === 'float') { // the puff of gas that holds you up
     const s = pen(g.ctx, x, y - (o.lift ?? 0) - 46), sway = Math.round(Math.sin(clockNow() * 0.08) * 2);
     for (const side of [-1, 1]) for (let j = 0; j < 8; j++) s.R(side * (10 - j) + sway * j / 8, 2 + j * 3, 1, 3, 'rgba(255,255,255,0.55)');
     s.oval(sway, 0, 22, 11, 'rgba(180,200,240,0.55)'); s.oval(sway - 1, -2, 18, 8, 'rgba(236,244,255,0.75)'); s.oval(sway - 3, -4, 8, 3, 'rgba(255,255,255,0.9)');

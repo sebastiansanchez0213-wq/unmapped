@@ -400,7 +400,8 @@ export class PrimerScreen {
       return drawMiniTells(g, player.mini.id, state.tick);
     }
     const held = ART[state.landed]?.camera?.(state.worlds[state.landed], player); // a stage that holds the view still
-    const cx = Math.round((held?.x ?? player.x) - W / 2), cy = Math.round((held?.y ?? player.y) - H / 2);
+    const high = !held && state.landed === 'Stormloom' ? player.lift ?? 0 : 0; // up on a cloud you are drawn that far above the spot you stand on: the view rises with you, so you stay in the middle
+    const cx = Math.round((held?.x ?? player.x) - W / 2), cy = Math.round((held?.y ?? player.y) - high - H / 2);
     this.camera = { x: cx, y: cy };
 
     // hovermode's zoom: everything on the ground is drawn bigger or smaller about the middle of the screen
