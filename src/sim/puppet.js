@@ -4,7 +4,7 @@
 // hold you. First you break them, by dropping sandbags on them. Then he steps out of the curtains to kill you himself,
 // and drop by drop throws you back to the world
 // where you met an old boss, to beat it again: the Pause, the Shokking, the Soulmaw, the Bug,
-// Captain Inkbeard and the Black King, with a duel against him between each few. After the last the curtains
+// Captain Inkbeard, with a duel against him between each few. After the last the curtains
 // tear: cut his four strings, then strike him. No drawing, no input; the state is plain data.
 import { nextRandom } from './rng.js';
 import * as Pause from './pause.js';
@@ -14,7 +14,7 @@ import { RING } from './osseonmap.js';
 export const ARENA = { x: 19200, y: 15000 }; // the middle of the screen while you fight
 export const FLOOR = { x0: -440, x1: 440, y0: -90, y1: 270 }; // where you can stand, from the middle
 const WIDE = { x0: -450, x1: 450, y0: -250, y1: 260 }; // the memories have the whole screen
-export const MEMORIES = ['pause', 'shokking', 'maw', 'bug', 'inkbeard', 'king'];
+export const MEMORIES = ['pause', 'shokking', 'maw', 'bug', 'inkbeard'];
 export const CURTAIN = { x: 16200, y: 14960 }; // the middle of the great stage, where you wake him
 export const HEARTS = 4, STRING_TICKS = 70, INTRO = 170, CINE = 660; // CINE: how long he talks, and takes your powers, first
 // The weakness: three sandbags hang over the stage. Pull the rope at a peg (E) and its bag comes down that line. It
@@ -32,7 +32,6 @@ export const PHASES = [
   { kind: 'duel', set: 2, name: 'THE PUPPET MASTER', hp: 2, line: 'No little doll walks off my stage.', hint: LEAD },
   { kind: 'bug', name: 'BACK ON CIRCUITRA: THE BUG', hp: 3, line: 'Remember what was eating the machine?', hint: '' },
   { kind: 'inkbeard', name: 'BACK ON THE ACID SEA: CAPTAIN INKBEARD', hp: 3, line: 'Remember the captain who would not drown?', hint: '' },
-  { kind: 'king', name: 'BACK ON GAMBIT: THE BLACK KING', hp: 3, line: 'Your last game on the black board. Finish it again.', hint: '' },
   { kind: 'finale', name: 'THE PUPPET MASTER', hp: 3, line: 'No more memories. Now YOU dance.', hint: 'CUT THE FOUR STRINGS (HOLD E)' },
 ];export const MASK = { x: 0, y: -150 }; // where his face comes out of the curtains, from the middle
 export const MOUTH = 48; // its mouth, from there
@@ -68,7 +67,7 @@ export function startPhase(ws, phase) {
   const intro = act === 'duel' ? 120 : INTRO;
   const roped = act === 'troupe' || act === 'duel';
   Object.assign(b, { bags: roped ? PEGS.map(() => ({ s: 'up', t: 0, y: 0 })) : null, me: act === 'duel' ? { x: 0, y: MASK.y, s: 'enter', t: 0, tx: 0, ty: 0 } : null, phase, hp: PHASES[phase].hp, t: -intro, haz: [], open: 0, spot: [0, -20], burst: null, cut: STRINGS.map(() => false), held: STRINGS.map(() => 0) });
-  // the memories run the real fights: the Pause with a third of its clock already wound, the Soulmaw, the chess game
+  // the memories run the real fights: the Pause with a third of its clock already wound, the Soulmaw
   b.real = act === 'pause' ? Object.assign(Pause.spawn(ARENA.x, ARENA.y), { state: Pause.IDLE }) : null;
   b.wind = Pause.WIND_TOTAL / 3;
   b.maw = act === 'maw' ? { state: 'chase', t: 0, hits: 0, cycle: MIN_CYCLE - 900, mx: RING[0], my: RING[1] - 200, attack: null, last: null, step: 0, sx: 0, sy: 0 } : null;
@@ -318,9 +317,6 @@ function remember(state, ws, cast, out) {
     }
     b.hp = SHARDS - f.hits;
     for (let i = 0; i < cast.length; i++) if (there[i].zapped && struckBy(cast[i])) return;
-  } else { // the Black King: the fight was a game of chess, and so is this
-    if (b.next > 0) { b.next--; return; }
-    for (const c of cast) if (!c.mini?.id) c.mini = { n: (c.mini?.n ?? 0) + 1, id: 'chess', army: { memory: true } };
   }
 }
 
@@ -745,6 +741,7 @@ export function puppetTick(state, ws, out) {
   }
   b.t++;
   if (b.lineT > 0) b.lineT--;
+  b.phase = Math.min(b.phase, FINALE); // (a saved fight from when there was one act more)
   if (b.hurt > 0) b.hurt--;
   if (b.t < 0) return; // the title card
   const aim = cast[Math.floor(b.t / 90) % cast.length], p = { x: aim.x - ARENA.x, y: aim.y - ARENA.y };

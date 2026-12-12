@@ -15,11 +15,11 @@ import { groundTempus } from './tempusart.js';
 import { groundOsseon, drawFight } from './osseonart.js';
 import { paintGambit } from './gambitart.js';
 import { paintTime, skyTime, threeBar } from './pauseart.js';
-import { piece } from './chessart.js';
 import { paintKing } from './shokkingart.js';
 import { BugDesktop } from './bugdesktop.js';
 import { captain } from './tidemotherart.js';
 import { icon } from './moveart.js';
+import { drawCrewMember } from './outfitart.js';
 
 const MX = W / 2, MY = H / 2; // the camera holds still on the stage: places are measured from its middle
 
@@ -525,13 +525,6 @@ function backThere(g, b, act, clock) {
     backdrop(g, act, to => groundOsseon(to, camX, camY));
     faded(g);
     if (b.maw) drawFight(g, b.maw, camX, camY, clock);
-  } else { // the board where you played him
-    backdrop(g, act, to => { paintGambit(to, worldOf('Gambit'), camX, camY, clock, viewer); return ++boards >= 8; });
-    faded(g);
-    const king = piece(6, false, 150);
-    diamond(g, MX, MY - 100, 110, 130, [225, 40, 60, 46]); // a red glow, so that black shows on black stone
-    diamond(g, MX, MY - 38, 74, 18, [0, 0, 0, 120]);
-    g.ctx.drawImage(king, Math.round(MX - king.width / 2), Math.round(MY - 30 - king.height));
   }
 }
 
@@ -878,8 +871,6 @@ function drawBags(g, b, clock) {
 
 /** Drawn over the players: what is striking now, flying things, and the boss bar, hearts and words. */
 /** You, seen from in front, for the cutscene. */
-const YOU = ['...OOOO...', '..OWWWWO..', '.OWKKKKWO.', '.OWKBKKWO.', '.OWKKKKWO.', '..OWWWWO..', '..OGGGGO..', '.OWWGGWWO.', 'OWOWWWWOWO', 'OWOWRRWOWO', '.OOWWWWOO.', '..OWOOWO..', '..OWOOWO..', '.OGGOOGGO.'];
-const SUIT = { O: 'rgb(20,16,34)', W: 'rgb(236,238,248)', G: 'rgb(150,156,184)', K: 'rgb(30,34,60)', B: 'rgb(150,220,255)', R: 'rgb(220,60,80)' };
 const unit = v => Math.max(0, Math.min(1, v)), ez = v => { const u = unit(v); return u * u * (3 - 2 * u); }, sq = v => Math.round(v / 4) * 4;
 /** A string of little squares. */
 function cord(g, ax, ay, bx, by, sag, ink) {
@@ -903,7 +894,7 @@ function cutscene(g, b, player, clock) {
   }
   // you, lifted a little while the strings pull
   const pull = t > 230 && t < 430 ? Math.sin(t * 0.21) * 4 + 10 : 0, px0 = MX - 40, py0 = sq(440 - pull);
-  YOU.forEach((row, j) => { for (let i = 0; i < row.length; i++) if (row[i] !== '.') { g.color(...SUIT[row[i]].match(/\d+/g).map(Number)); g.fill(px0 + i * 8, py0 + j * 8, 8, 8); } });
+  drawCrewMember(g.ctx, player.outfit, MX, py0 + 48, 100, 'down'); // you, as you always look
   // the powers, and the strings that take them
   const slots = player.kit?.slots ?? ['slash', 'dash'];
   slots.forEach((id, i) => {
