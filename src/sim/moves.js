@@ -124,7 +124,7 @@ const add = (state, o) => { (state.moveFx ??= []).push({ t: 0, on: state.landed,
 
 function use(state, p, slot) {
   const k = kit(p), id = k.slots[slot];
-  if (k.cool[slot] > 0 || p.area !== 'planet' || p.mini?.id || p.talk) return;
+  if (k.cool[slot] > 0 || p.area !== 'planet' || p.deep || p.mini?.id) return; // (p.talk stays set after a talk is over, so it says nothing here)
   k.cool[slot] = MOVES[id][2];
   k.n++;
   const [dx, dy] = aim(p), at = { x: p.x, y: p.y, dx, dy, who: p.id }, ahead = d => [p.x + dx * d, p.y + dy * d];

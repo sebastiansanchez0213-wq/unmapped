@@ -388,7 +388,7 @@ export class PrimerScreen {
     if (primer && !p.pipGone && !p.king) things.push({ id: 'pip', y: p.tutor.y - 6, draw: () => this.drawPip(g, p, cx, cy, clock) });
     standing = standing.concat(this.strings.arrange(ctx, state, things, cx, cy), lifeStanding(g, state, cx, cy)); // moved ones where they were put
     standing.sort((a, b) => a.y - b.y).forEach(s => s.draw());
-    if (!primer) drawMoves(ctx, state, cx, cy, clock);
+    drawMoves(ctx, state, cx, cy, clock);
     wildArrow(ctx, state, cx, cy);
     if (mine.area === 'planet') palBar(g, mine, cx, cy);
     if (primer && !p.king) apart('sparkbot', () => this.drawBot(g, p, cx, cy, clock));
@@ -473,7 +473,7 @@ export class PrimerScreen {
     if (ang != null && art?.sideways) this.sidewaysUi(ctx, ang, ui); else ui(ctx, g);
     upright(ctx, g);
     if (!this.inventory.panel && !held && this.talk.length === 0) arkHud(g, state, player);
-    if (!this.inventory.panel && !held && this.talk.length === 0 && state.landed !== 'Primer') hudMoves(ctx, state, player);
+    if (!this.inventory.panel && !held && this.talk.length === 0) hudMoves(ctx, state, player);
     if (this.inventory.panel) this.inventory.draw(ctx, state, player);
     this.ark.draw(g, state, state.tick);
     this.overlook.draw(g, state);
