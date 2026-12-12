@@ -2,7 +2,7 @@
 // player's own figure: the slash, the dash's afterimages, the bolts, the hook and its chain, the fire, the lock-on corners, the two
 // boxes at the bottom (Z and C), the question beside a hidden item, and the admin's list (I).
 
-import { MOVES, MOVE_IDS, HIDDEN, RANGE, kit, nearSpot } from '../sim/moves.js';
+import { MOVES, MOVE_IDS, HIDDEN, RANGE, PASSIVE, kit, nearSpot } from '../sim/moves.js';
 import { targets } from '../sim/movehits.js';
 import { VIEW_W as W, VIEW_H as H } from '../sim/space.js';
 import { drawCrewMember } from './outfitart.js';
@@ -13,7 +13,7 @@ const P = 3;
 let admin = false, slot = 0, hover = null, heard = 0, sent = '';
 const inside = (x, y, [bx, by, bw, bh]) => x >= bx && x < bx + bw && y >= by && y < by + bh;
 const SLOT = i => [W - 210 + i * 102, H - 66, 94, 56];
-const CELL = i => [66 + (i % 3) * 278, 100 + Math.floor(i / 3) * 76, 270, 68];
+const CELL = i => [66 + (i % 3) * 278, 96 + Math.floor(i / 3) * 68, 270, 64];
 const SLOTPICK = i => [590 + i * 130, 52, 120, 30];
 const lift = player => (player.area === 'deck' ? 86 : 0); // aboard, the boxes sit above the prompt bar and the deck's plan
 const rgb = (c, a = 1) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
@@ -76,7 +76,7 @@ export function moveInput(input, state, player, view) {
 export const moveMenuUp = () => admin;
 
 // ---- the pictures ----
-const SOUND = { slash: ['tip', 70], dash: ['pop', 55], bolt: ['select', 45], hook: ['tip', 50], fireball: ['pop', 70], boom: ['splash', 100], impact: ['glass', 45], thunder: ['splash', 90], maw: ['pop', 90], pulse: ['pop', 100], spikes: ['tip', 90], halo: ['glint', 90], stop: ['glass', 90], rewind: ['glint', 70], beam: ['select', 90], ripple: ['pop', 80], aura: ['glint', 80], wisp: ['open', 40], boomdirt: ['splash', 90] };
+const SOUND = { slash: ['tip', 70], dash: ['pop', 55], bolt: ['select', 45], hook: ['tip', 50], fireball: ['pop', 70], boom: ['splash', 100], impact: ['glass', 45], thunder: ['splash', 90], lash: ['tip', 90], pulse: ['pop', 100], spikes: ['tip', 90], halo: ['glint', 90], stop: ['glass', 90], rewind: ['glint', 70], beam: ['select', 90], echo: ['glass', 80], aura: ['glint', 80], wisp: ['open', 40], blister: ['pop', 50], blink: ['glint', 90], pop: ['splash', 90] };
 
 /** 7 by 7 pictures, one to an ability. */
 const ICONS = {
@@ -84,14 +84,14 @@ const ICONS = {
   homing: '.##..../####.../.##..##/....####/..##.##/.####../..##...', grapple: '#...#../#...#../.###.../..#..../...#.../....#../.....##',
   fire: '...#.../..##.../..###../.#####./##.####/##..###/.#####.',
   float: '...#.../..###../.#####./...#.../.#...#./###.###/.#...#.', thunder: '...###./..###../.###.../######./..###../.##..../##.....',
-  pulse: '.##.##./#######/#######/#######/.#####./..###../...#...', rush: '#..##../.#.###./..#####/#.#####/..#####/.#.###./#..##..',
-  maw: '#######/#.#.#.#/......./......./......./#.#.#.#/#######', spikes: '...#.../...#.../.#.#.../.#.#.#./.#.#.#./##.####/#######',
+  pulse: '.##.##./#######/#######/#######/.#####./..###../...#...', blister: '...#.../..###../.#####./##.####/#######/.#####./#.#.#.#', blink: '#....../.#...#./....###/...##.#/....###/.#...#./#......',
+  lash: '..####./.#....#/#....../#..##../#...#../.#...../..####.', spikes: '...#.../...#.../.#.#.../.#.#.#./.#.#.#./##.####/#######',
   wisps: '.#...../###..#./.#..###/.....#./..#..../.###.../..#....', stop: '#######/.#...#./..#.#../...#.../..#.#../.#.#.#./#######',
   rewind: '..#..../.##..../#######/.##..#./..#..#./.....#./..###..', beam: '#...#../.#..#../..###../#######/..###../.#.#.../#...#..',
-  burrow: '......./...#.../...#.../.#.#.#./..###../.#####./#######', ripple: '..###../.#...#./#.###.#/#.#.#.#/#.###.#/.#...#./..###..',
+  veil: '..###../.#...#./#..#..#/#.###.#/#..#..#/.#...#./..###..', echo: '....#../..#..#./#..#..#/#..#..#/#..#..#/..#..#./....#..',
   halo: '..###../.#...#./..###../...#.../..###../..###../.#####.',
 };
-function icon(ctx, id, x, y, s = 3) {
+export function icon(ctx, id, x, y, s = 3) {
   ctx.fillStyle = rgb(MOVES[id][3]);
   ICONS[id].split('/').forEach((row, j) => { for (let i = 0; i < 7; i++) if (row[i] === '#') ctx.fillRect(Math.round(x - 3.5 * s) + i * s, Math.round(y - 3.5 * s) + j * s, s, s); });
 }
@@ -244,7 +244,7 @@ export function drawMoves(ctx, state, cx, cy, clock, where = state.landed, layer
     }
     return;
   }
-  for (const s of state.moveSpots?.[where] ?? []) relic(ctx, state, s, s.x - cx, s.y - cy, clock, me);
+  for (const s of me?.puppet ? [] : state.moveSpots?.[where] ?? []) relic(ctx, state, s, s.x - cx, s.y - cy, clock, me);
   for (const f of all) {
     const x = f.x - cx, y = f.y - cy - (f.lift ?? 0), p = state.players[f.who];
     if (f.kind === 'slash') slash(ctx, f, x, y);
@@ -300,12 +300,12 @@ const POWER = {
       const h = p.floatY ?? 0;
       for (let i = 0; i < 3; i++) ring(ctx, px0, py0 + 24 - i * h / 3, 30 - i * 6 + Math.sin(clock * 0.2 + i * 2) * 4, 3, `rgba(${i ? '255,255,255' : '90,160,220'},${0.85 * fade})`, 0.3);
       for (let i = 0; i < 6; i++) { const u = (clock * 0.9 + i * 17) % 50 / 50, fx = px0 + Math.sin(i * 2.4 + clock * 0.05) * (24 + u * 20), fy = py0 - h + 10 + u * 44; line(ctx, fx - 6, fy - 3, fx + 6, fy + 3, 3, `rgba(70,120,190,${(1 - u) * fade})`); line(ctx, fx - 6, fy - 6, fx + 4, fy, 3, `rgba(255,255,255,${(1 - u) * fade})`); }
-    } else if (f.power === 'rush') { // red streaks torn off behind you
-      const dx = p.keys?.x ?? 0, dy = p.keys?.y ?? 0;
-      for (let i = 0; i < 12; i++) { const u = (clock * 2 + i * 11) % 30 / 30, side = (rnd(i, 3) - 0.5) * 40, bx = px0 - dx * u * 80 - dy * side + (dx || dy ? 0 : side), by = py0 - 20 - dy * u * 80 + dx * side * 0.6 - (dx || dy ? 0 : u * 40); line(ctx, bx, by, bx - dx * 18, by - (dy * 18 || (dx ? 0 : 14)), u < 0.4 ? 6 : 3, `rgba(${u < 0.5 ? '255,70,90' : '150,20,50'},${(1 - u) * fade})`); }
-    } else if (f.power === 'burrow') { // the hump of skin travelling along, crumbs thrown up
-      disc(ctx, px0, py0 + 18, 30, 'rgb(150,98,82)', 0.5); disc(ctx, px0, py0 + 13, 24, 'rgb(206,152,128)', 0.5); disc(ctx, px0 - 4, py0 + 9, 13, 'rgb(236,188,162)', 0.45);
-      if (p.moving) for (let i = 0; i < 8; i++) { const u = (clock * 2 + i * 9) % 20 / 20; px(ctx, px0 + (rnd(i, 5) - 0.5) * 70, py0 + 14 - Math.sin(u * 3.14) * 26, 6 - u * 3, i % 2 ? '#8c5c4c' : '#e4b49c'); }
+    } else if (f.power === 'veil') { // a pale shell about you, turning
+      const cy0 = py0 - 14;
+      disc(ctx, px0, cy0, 36, `rgba(214,196,255,${0.2 * fade})`, 1.15);
+      ring(ctx, px0, cy0, 38, 3, `rgba(240,232,255,${0.9 * fade})`, 1.15);
+      for (let i = 0; i < 14; i++) { const a = i * 0.449 + clock * 0.05, s = Math.sin(a * 2 + clock * 0.02); px(ctx, px0 + Math.cos(a) * 36 * Math.abs(s), cy0 + Math.sin(a) * 42, 6, `rgba(255,255,255,${(0.4 + 0.5 * Math.abs(Math.sin(clock * 0.1 + i))) * fade})`); }
+      line(ctx, px0 - 26, cy0 - 14, px0 - 12, cy0 - 32, 6, `rgba(255,255,255,${0.7 * fade})`);
     }
   },
   thunder(ctx, f, x, y, clock) {
@@ -328,18 +328,22 @@ const POWER = {
     const beat = [2, 16, 30].some(at => f.t >= at && f.t < at + 6) ? 1.5 : 1; // the heart itself, thumping over your head
     ICONS.pulse.split('/').forEach((row, j) => { for (let i = 0; i < 7; i++) if (row[i] === '#') { const s = 6 * beat; ctx.fillStyle = j < 2 ? '#ff8aa0' : '#e0284c'; ctx.fillRect(snap(x + (i - 3.5) * s), snap(y - 92 + (j - 3.5) * s), snap(s), snap(s)); } });
   },
-  maw(ctx, f, x, y) {
-    const open = f.t < 14 ? f.t / 14 : f.t < 20 ? 1 - (f.t - 14) / 6 : 0, gone = f.t > 32 ? (f.t - 32) / 12 : 0, r = 70 * Math.min(1, f.t / 10) * (1 - gone);
-    if (r < 3) return;
-    disc(ctx, x, y + 4, r + 9, 'rgb(150,44,70)', 0.55); disc(ctx, x, y + 4, r, 'rgb(48,6,22)', 0.55);
-    const lift = 58 * open + (f.t >= 20 ? 4 : 14);
-    for (const [side, base] of [[-1, y + 4 - r * 0.5], [1, y + 4 + r * 0.5]]) for (let i = 0; i < 9; i++) { // two rows of teeth
-      const tx = x - r * 0.82 + i * r * 0.205, curve = Math.sin((i / 8) * 3.14) * 16, len = (i % 2 ? 22 : 34) * (1 - gone), ty = f.t >= 20 ? y + 4 + side * 8 : base + side * curve * 0.4 + (side < 0 ? -open * lift * 0.5 : open * lift * 0.12);
-      for (let j = 0; j < len; j += P) { const w = (1 - j / len) * 7 + 1; ctx.fillStyle = j < 6 ? '#c8a070' : j > len - 9 ? '#fff' : '#f0e2c0'; ctx.fillRect(snap(tx - w), snap(ty - side * j), snap(w * 2), P); }
+  lash(ctx, f, x, y) { // a knotted cord whipped all the way round you
+    const u = Math.min(1, f.t / 18), fade = Math.min(1, (f.life - f.t) / 8), head = f.angle + u * 6.6;
+    for (let k = 0; k < 16; k++) { // the sweep it leaves
+      const a = head - k * 0.16;
+      if (a < f.angle) break;
+      px(ctx, x + Math.cos(a) * 128, y - 14 + Math.sin(a) * 82, 9, `rgba(255,150,170,${(1 - k / 16) * fade})`);
     }
-    if (f.t >= 20 && f.t < 30) { disc(ctx, x, y - 10, (f.t - 18) * 7, `rgba(255,120,140,${(30 - f.t) / 12})`, 0.6); for (let i = 0; i < 12; i++) { const a = rnd(f.n, i) * 6.28, s = (f.t - 20) * (5 + rnd(f.n, i + 12) * 5); px(ctx, x + Math.cos(a) * s, y - 8 + Math.sin(a) * s * 0.6, 6, i % 3 ? '#d8305c' : '#fff'); } }
-  },
-  spikes(ctx, f, x, y) {
+    let [ox, oy] = [x, y - 16];
+    for (let i = 1; i <= 16; i++) { // the cord, trailing behind its tip
+      const s = i / 16, a = head - (1 - s) * 1.6, r = 130 * s, nx = x + Math.cos(a) * r, ny = y - 16 + Math.sin(a) * r * 0.64;
+      line(ctx, ox, oy, nx, ny, 12 - s * 7 + 3, `rgba(60,8,26,${fade})`); line(ctx, ox, oy, nx, ny, 12 - s * 7, `rgba(200,70,110,${fade})`);
+      if (i % 3 === 0) disc(ctx, nx, ny, 8 - s * 3, `rgba(232,130,150,${fade})`);
+      [ox, oy] = [nx, ny];
+    }
+    disc(ctx, ox, oy, 8, `rgba(255,236,224,${fade})`);
+  },  spikes(ctx, f, x, y) {
     for (let k = 1; k <= 7; k++) {
       const age = f.t - k * 4, d = 30 + k * 58;
       if (age < 0) continue;
@@ -380,12 +384,17 @@ const POWER = {
     for (let i = 0; i < 14; i++) { const d = 30 + ((i * 37 + clock * 19) % (RANGE - 30)), o = (rnd(f.n + (clock >> 1), i) - 0.5) * 54; line(ctx, x + f.dx * d, hy + f.dy * d, x + f.dx * (d + 14) - f.dy * o, hy + f.dy * (d + 14) + f.dx * o, 3, '#d8fcff'); }
     disc(ctx, x + f.dx * RANGE, hy + f.dy * RANGE, w * 0.8, 'rgba(170,246,255,0.85)'); disc(ctx, x + f.dx * 26, hy + f.dy * 26, w * 0.7, '#fff');
   },
-  ripple(ctx, f, x, y) {
-    const r = 30 + f.t * 8, k = 1 - f.t / f.life;
-    for (let i = 0; i < 56; i++) { const a = i / 56 * 6.283, bx = x + Math.cos(a) * r, by = y + 14 + Math.sin(a) * r * 0.6, h = 24 * k * (0.7 + rnd(f.n, i) * 0.6); ctx.fillStyle = `rgba(120,70,60,${0.5 * k})`; ctx.fillRect(snap(bx - 9), snap(by), 18, 6); ctx.fillStyle = `rgba(232,180,156,${k + 0.2})`; ctx.fillRect(snap(bx - 9), snap(by - h), 18, snap(h)); ctx.fillStyle = `rgba(255,228,208,${k + 0.2})`; ctx.fillRect(snap(bx - 9), snap(by - h), 18, 3); }
-    ring(ctx, x, y + 14, Math.max(8, r - 30), 3, `rgba(180,120,104,${k * 0.7})`, 0.6);
-  },
-  halo(ctx, f, x, y, clock) {
+  echo(ctx, f, x, y) { // your shout, going out in rings
+    const k = 1 - f.t / f.life;
+    for (let i = 0; i < 4; i++) {
+      const r = 30 + f.t * 8 - i * 34;
+      if (r < 12) continue;
+      const a = k * (1 - i * 0.2);
+      ring(ctx, x, y - 6, r, 9 - i * 2, `rgba(40,80,150,${a * 0.6})`, 0.62);
+      ring(ctx, x, y - 9, r, 6 - i, `rgba(210,240,255,${a})`, 0.62);
+    }
+    for (let i = 0; i < 18; i++) { const a = i * 0.349, r = 40 + f.t * 8; line(ctx, x + Math.cos(a) * r, y - 8 + Math.sin(a) * r * 0.62, x + Math.cos(a) * (r + 14), y - 8 + Math.sin(a) * (r + 14) * 0.62, 3, `rgba(255,255,255,${k * 0.8})`); }
+  },  halo(ctx, f, x, y, clock) {
     const open = Math.min(1, f.t / 20), strike = f.t >= 20, fade = Math.min(1, (f.life - f.t) / 10), w = strike ? 64 * fade : 6;
     ring(ctx, x, y, 70 * open, 6, `rgba(255,236,160,${fade})`, 0.5); ring(ctx, x, y, 48 * open, 3, `rgba(255,255,255,${fade})`, 0.5);
     for (let i = 0; i < 8; i++) { const a = i * 0.785 + clock * 0.05; star(ctx, x + Math.cos(a) * 70 * open, y + Math.sin(a) * 35 * open, 9, `rgba(255,236,160,${fade})`); }
@@ -394,10 +403,28 @@ const POWER = {
     const hy = y - 190 + Math.sin(clock * 0.1) * 5;
     ring(ctx, x, hy, 36 * open, 9, `rgba(160,110,20,${fade})`, 0.35); ring(ctx, x, hy - 3, 36 * open, 6, `rgba(255,230,130,${fade})`, 0.35);
   },
-  boomdirt(ctx, f, x, y) {
+  blister(ctx, f, x, y, clock) { // a swollen pod, beating faster once it is ready
+    const beat = Math.sin(clock * (f.t > 20 ? 0.3 : 0.1)), r = Math.min(1, f.t / 12) * (17 + beat * 2);
+    disc(ctx, x, y + 9, r + 7, 'rgba(60,6,20,0.45)', 0.4);
+    for (let i = 0; i < 6; i++) { const a = i * 1.047 + 0.5; line(ctx, x, y + 6, x + Math.cos(a) * (r + 14), y + 6 + Math.sin(a) * (r + 6) * 0.5, 3, '#7c1430'); }
+    disc(ctx, x, y, r, '#5c0c26', 0.85); disc(ctx, x, y - 2, r - 4, '#d0284c', 0.85); disc(ctx, x - 5, y - 7, r * 0.3, '#ff9aae');
+    if (f.t > 20 && beat > 0.6) ring(ctx, x, y + 6, r + 16, 3, 'rgba(255,90,120,0.7)', 0.45);
+  },
+  pop(ctx, f, x, y) {
     const u = f.t / f.life;
-    ring(ctx, x, y + 14, 20 + f.t * 5, 9 * (1 - u) + 3, `rgba(190,128,108,${1 - u})`, 0.55);
-    for (let i = 0; i < 22; i++) { const a = rnd(f.n, i) * 6.283, v = 2 + rnd(f.n, i + 22) * 5; px(ctx, x + Math.cos(a) * f.t * v, y + 10 + Math.sin(a) * f.t * v * 0.5 - f.t * (4 + rnd(f.n, i + 44) * 4) + f.t * f.t * 0.3, 12 - u * 7, i % 3 ? '#c8917a' : '#7c5044'); }
+    disc(ctx, x, y - 6, 20 + u * 60, `rgba(200,30,70,${0.6 * (1 - u)})`, 0.7);
+    ring(ctx, x, y, 20 + u * 90, 9 * (1 - u) + 3, `rgba(255,130,150,${1 - u})`, 0.6);
+    for (let i = 0; i < 18; i++) { const a = rnd(f.n, i) * 6.283, v = 3 + rnd(f.n, i + 18) * 5; px(ctx, x + Math.cos(a) * f.t * v, y + Math.sin(a) * f.t * v * 0.6 - f.t * 3 + f.t * f.t * 0.22, 12 - u * 8, i % 3 ? '#d0284c' : '#ffb0c0'); }
+  },
+  blink(ctx, f, x, y, clock, cx, cy) { // you come apart where you were and draw together where you are
+    const u = f.t / f.life, lift = f.lift ?? 0, ax = f.sx - cx, ay = f.sy - cy - lift - 16, bx = f.tx - cx, by = f.ty - cy - lift - 16;
+    for (let i = 0; i < 24; i++) {
+      const a = rnd(f.n, i) * 6.283, d = rnd(f.n, i + 24) * 26 + 8, out = d + u * 34, back = d * (1 - u) * 2.4;
+      px(ctx, ax + Math.cos(a) * out, ay + Math.sin(a) * out * 1.3, 9 - u * 6, `rgba(190,150,255,${1 - u})`);
+      px(ctx, bx + Math.cos(a) * back, by + Math.sin(a) * back * 1.3, 6, `rgba(235,220,255,${1 - u * 0.6})`);
+    }
+    for (let i = 0; i <= 10; i++) { const s = i / 10; if (s > u * 2 - 1 && s < u * 2) px(ctx, ax + (bx - ax) * s, ay + (by - ay) * s, 9, 'rgba(210,180,255,0.8)'); }
+    if (f.t < 8) for (const [gx, gy] of [[ax, ay], [bx, by]]) { ctx.fillStyle = `rgba(230,215,255,${1 - f.t / 8})`; ctx.fillRect(snap(gx - 9 + f.t), snap(gy - 45), Math.max(3, 18 - f.t * 2), 78); }
   },
 };
 
@@ -439,8 +466,9 @@ function relic(ctx, state, s, x, y, clock, me) {
   const move = MOVES[s.id];
   if (!move) return;
   const col = move[3];
+  if (me && PASSIVE.has(s.id) && kit(me).with.includes(s.id)) return;
   if (x < -60 || x > W + 60 || y < -90 || y > H + 60) {
-    if (!me || Math.hypot(x - W / 2, y - H / 2) > 1900 || kit(me).slots.includes(s.id)) return;
+    if (!me || Math.hypot(x - W / 2, y - H / 2) > 1900 || kit(me).slots.includes(s.id) || kit(me).with.includes(s.id)) return;
     const a = Math.atan2(y - H / 2, x - W / 2), ex = W / 2 + Math.cos(a) * 250, ey = H / 2 + Math.sin(a) * 210;
     if (Math.sin(clock * 0.08) > -0.3) star(ctx, ex, ey, 12, rgb(col));
     px(ctx, ex + Math.cos(a) * 18, ey + Math.sin(a) * 18, 6, rgb(col, 0.8));
@@ -463,7 +491,7 @@ function box(ctx, r, edge, fill = 'rgba(14,12,34,0.92)') { ctx.fillStyle = edge;
 const small = (ctx, s, x, y, col = '#fff', k = 1) => drawText(ctx, s, Math.round(x - textWidth(s, k) / 2), y, k, col);
 
 export function hudMoves(ctx, state, player) {
-  if ((player.area !== 'planet' && player.area !== 'deck') || player.mini?.id) return;
+  if ((player.area !== 'planet' && player.area !== 'deck') || player.mini?.id || state.worlds?.Empyrean?.puppet?.cine !== undefined && player.puppet) return;
   const k = kit(player), up = lift(player);
   for (const i of [0, 1]) {
     const r = SLOT(i).map((v, j) => (j === 1 ? v - up : v)), id = k.slots[i], [name, , cool, col] = MOVES[id];
@@ -472,14 +500,24 @@ export function hudMoves(ctx, state, player) {
     small(ctx, name, r[0] + r[2] / 2, r[1] + 42);
     drawText(ctx, i ? 'C' : 'Z', r[0] + 5, r[1] + 5, 2, '#ffd65a');
     if (k.cool[i]) { ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(r[0], r[1], r[2], Math.round(r[3] * k.cool[i] / cool)); }
+    if (player.puppet) { // his, now
+      ctx.fillStyle = 'rgba(20,0,10,0.75)'; ctx.fillRect(r[0], r[1], r[2], r[3]);
+      line(ctx, r[0] + 8, r[1] + 8, r[0] + r[2] - 8, r[1] + r[3] - 8, 6, '#c02848'); line(ctx, r[0] + r[2] - 8, r[1] + 8, r[0] + 8, r[1] + r[3] - 8, 6, '#c02848');
+      small(ctx, 'TAKEN', r[0] + r[2] / 2, r[1] + 22, '#ff8aa0', 2);
+    }
   }
+  (k.with ?? []).forEach((id, i) => { // the ones that stay, above your two slots
+    const r = [W - 58 - i * 50, H - 116 - up, 44, 42];
+    box(ctx, r, rgb(MOVES[id][3]));
+    icon(ctx, id, r[0] + 22, r[1] + 21, 4);
+  });
   const s = nearSpot(state, player);
   if (s && !admin && MOVES[s.id]) {
     const [name, about, , col, item] = MOVES[s.id], r = [W / 2 - 270, H - 170, 540, 86];
     box(ctx, r, rgb(col));
     small(ctx, `${item ?? 'YOU FOUND'}: ${name}`, W / 2, r[1] + 12, rgb(col), 2);
     small(ctx, about.toUpperCase(), W / 2, r[1] + 40);
-    small(ctx, k.slots.includes(s.id) ? 'YOU ALREADY HAVE IT' : `PRESS 1 TO TRADE ${MOVES[k.slots[0]][0]}     PRESS 2 TO TRADE ${MOVES[k.slots[1]][0]}`, W / 2, r[1] + 62, '#ffd65a');
+    small(ctx, PASSIVE.has(s.id) ? 'PRESS 1 TO TAKE IT. IT TAKES NO SLOT AND NEVER LEAVES YOU.' : k.slots.includes(s.id) ? 'YOU ALREADY HAVE IT' : `PRESS 1 TO TRADE ${MOVES[k.slots[0]][0]}     PRESS 2 TO TRADE ${MOVES[k.slots[1]][0]}`, W / 2, r[1] + 62, '#ffd65a');
   }
   if (!admin) return;
   box(ctx, [50, 30, W - 100, 540], '#ffd65a', 'rgba(8,6,20,0.96)');
@@ -492,6 +530,6 @@ export function hudMoves(ctx, state, player) {
     icon(ctx, id, r[0] + 26, r[1] + 34, 5);
     drawText(ctx, name, r[0] + 52, r[1] + 8, 2, '#fff');
     drawText(ctx, about.toUpperCase().slice(0, 36), r[0] + 52, r[1] + 34, 1, 'rgb(205,210,240)');
-    drawText(ctx, `${where(id).toUpperCase()}${on >= 0 ? `  -  IN SLOT ${on + 1}` : ''}`, r[0] + 52, r[1] + 52, 1, 'rgb(150,160,210)');
+    drawText(ctx, `${where(id).toUpperCase()}${on >= 0 ? `  -  IN SLOT ${on + 1}` : PASSIVE.has(id) ? (kit(player).with.includes(id) ? '  -  WITH YOU' : '  -  STAYS ON') : ''}`, r[0] + 52, r[1] + 52, 1, 'rgb(150,160,210)');
   });
 }

@@ -6,7 +6,6 @@ import { WORLDS } from './worlds.js';
 import { FLIERS, flierAt } from './stormloom.js';
 import { WILDS, wildsOf, beastAt, BREAK } from './wilds.js';
 import { CFG, TYPES } from './deep.js';
-import * as Puppet from './puppet.js';
 import * as Tide from './tidemother.js';
 import { SHARDS } from './osseon.js';
 import { CUTS } from './sparkking.js';
@@ -78,7 +77,7 @@ export function enemies(state) {
   (ws.bugs ?? []).forEach((b, k) => { if (!b.dead) add(b.x, b.y, 24, 'g' + k, bar(b, 1, 16), (p, out, dmg) => { if (!wound(state, b, dmg, 16)) return; b.dead = 3000; ws.debugged++; say(p, 'DEBUGGED'); }, { pull: (x, y) => { b.x = x; b.y = y; } }); });
 
   // ---- the big ones: lives of 30 to 70 points each ----
-  const boss = (x, y, r, key, o, lives, per, take) => add(x, y, r, key, { ...bar(o, lives, per), boss: true }, (p, out, dmg) => { if (wound(state, o, dmg, per, 40)) take(p, out); });
+  const boss = (x, y, r, key, o, lives, each, take) => { const per = each * 3; add(x, y, r, key, { ...bar(o, lives, per), boss: true }, (p, out, dmg) => { if (wound(state, o, dmg, per, 40)) take(p, out); }); }; // (bosses are meant to be very hard)
   const w = ws.wr;
   if (w && !['hidden', 'sinking'].includes(w.state)) boss(w.x, w.y, 60, 'wr', w, 3 - w.wounds, 40, p => {
     if (++w.wounds < 3) { say(p, `WOUNDED IT ${w.wounds}/3`); return set(w, 'hunting'); }
@@ -125,11 +124,6 @@ export function enemies(state) {
     set(maw, maw.hits >= SHARDS ? 'death' : 'sink');
     say(p, `A SHARD OF ITS CORE (${maw.hits}/${SHARDS})`);
   });
-  const pm = ws.puppet;
-  if (pm?.state === 'fight' && !pm.real && !pm.maw && (pm.me || pm.foe || pm.spot)) {
-    const spot = Puppet.at(pm.me ? [pm.me.x, pm.me.y] : pm.foe ? [pm.foe.x, pm.foe.y] : pm.spot);
-    boss(spot.x, spot.y, 90, 'pm', pm, pm.hp, 40, (p, out) => Puppet.strike(state, ws, out));
-  }
   const b = ws.freeze?.boss; // the Pause: its health is how far its clock still has to go back
   if (b && b.state !== INTRO && b.state !== DYING && b.eyeX !== undefined) add(b.eyeX, b.eyeY, 110, 'pa', { hp: WIND_TOTAL - (ws.clockBack ?? 0), max: WIND_TOTAL, boss: true }, (p, out, dmg) => {
     ws.clockBack = Math.min(WIND_TOTAL, (ws.clockBack ?? 0) + dmg);

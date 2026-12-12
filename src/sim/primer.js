@@ -10,7 +10,7 @@ import { has as helperIs } from './helpers.js';
 import { hoverCommand, outside, SPEEDS, petTick } from './hover.js';
 import { goodTick } from './good.js';
 import { useSwarm, tickSwarm, swift } from './swarmtool.js';
-import { kingUp, tickKing, cut, ARENA } from './sparkking.js';
+import { cut, ARENA } from './sparkking.js';
 import { usePal, tickPal, walkDeep, clickPal } from './pals.js';
 import { WORLDS, BUILT } from './worlds.js';
 import { BAG_LIMIT, TOOL_LIMIT, CARGO_LIMIT, addToBag, itemName } from './bag.js';
@@ -176,7 +176,6 @@ export function rowsLeft(state, viewer) {
 /** Why the ship cannot leave yet, or null. */
 export function liftProblem(state) {
   if (Object.values(state.players).some(p => p.area === 'planet' && !p.bot)) return 'WAIT: CREW ARE STILL OUTSIDE.';
-  if (state.landed === 'Primer' && kingUp(state)) return 'THE SPARK KING WILL NOT LET YOU LEAVE.';
   if (mayLeave(state)) return null;
   if (state.landed === 'Primer') return "FINISH PIP'S LESSONS BEFORE LIFTING OFF.";
   const left = rowsLeft(state);
@@ -393,7 +392,7 @@ function walk(state, player) {
   if (heldUp(state, player)) { player.moving = false; return; } // up on somebody's strings
   if (player.deep) return walkDeep(state, player);
   if (player.frozen > 0) player.frozen--;
-  const worn = player.power?.kind; // floating, rushing or burrowing (moves.js)
+  const worn = player.power?.kind; // floating or in a second skin (moves.js)
   const free = !!worn || !!WORLDS[state.landed]?.free?.(state.worlds[state.landed], player); // some fights, and the ray, go any of 8 ways
   const dx = (ky !== 0 && !free) || player.frozen > 0 ? 0 : kx; // else one direction at a time, as in the game
   const dy = player.frozen > 0 ? 0 : ky;
@@ -415,7 +414,7 @@ function walk(state, player) {
     player.winded = false;
     player.frozen = 0;
   } else if (player.moving && worn !== 'float') speed *= world?.speed?.(state.worlds[state.landed], player) ?? 1; // ground that drags at you
-  if (worn) speed *= worn === 'rush' ? 1.9 : worn === 'burrow' ? 1.6 : 1.35;
+  if (worn) speed *= worn === 'float' ? 1.2 : 1;
   if (state.primer.bag.includes('null_heart')) speed *= 1.3; // the Heart of Null
   speed *= swift(player); // the Planet Clump, spread
   if (!player.bot && helperIs(state, 'lusk')) speed *= 1.15; // a Lusk sets the pace
@@ -556,12 +555,7 @@ export function tickLanded(state) {
     holdTick(state);
     return;
   }
-  if (p.king) { // school is not in: only the Spark King
-    for (const player of out) walk(state, player);
-    holdTick(state);
-    tickKing(state, out);
-    return;
-  }
+  p.king = null; // (Primer's final boss has been taken out; old saves may still hold him)
   // Pip slips you another cube if you have lost yours before analysing it
   if (p.step === ANALYSE && !p.bag.includes(CUBE_ITEM) && !p.known.includes(CUBE_ITEM) && state.tick % 200 === 0) addToBag(p, CUBE_ITEM);
 

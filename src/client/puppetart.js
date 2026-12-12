@@ -19,6 +19,7 @@ import { piece } from './chessart.js';
 import { paintKing } from './shokkingart.js';
 import { BugDesktop } from './bugdesktop.js';
 import { captain } from './tidemotherart.js';
+import { icon } from './moveart.js';
 
 const MX = W / 2, MY = H / 2; // the camera holds still on the stage: places are measured from its middle
 
@@ -876,8 +877,71 @@ function drawBags(g, b, clock) {
 }
 
 /** Drawn over the players: what is striking now, flying things, and the boss bar, hearts and words. */
+/** You, seen from in front, for the cutscene. */
+const YOU = ['...OOOO...', '..OWWWWO..', '.OWKKKKWO.', '.OWKBKKWO.', '.OWKKKKWO.', '..OWWWWO..', '..OGGGGO..', '.OWWGGWWO.', 'OWOWWWWOWO', 'OWOWRRWOWO', '.OOWWWWOO.', '..OWOOWO..', '..OWOOWO..', '.OGGOOGGO.'];
+const SUIT = { O: 'rgb(20,16,34)', W: 'rgb(236,238,248)', G: 'rgb(150,156,184)', K: 'rgb(30,34,60)', B: 'rgb(150,220,255)', R: 'rgb(220,60,80)' };
+const unit = v => Math.max(0, Math.min(1, v)), ez = v => { const u = unit(v); return u * u * (3 - 2 * u); }, sq = v => Math.round(v / 4) * 4;
+/** A string of little squares. */
+function cord(g, ax, ay, bx, by, sag, ink) {
+  const n = Math.max(2, Math.ceil(Math.hypot(bx - ax, by - ay) / 6));
+  for (let i = 0; i <= n; i++) { const s = i / n; g.color(...ink); g.fill(sq(ax + (bx - ax) * s + Math.sin(s * Math.PI) * sag), sq(ay + (by - ay) * s), 4, 4); }
+}
+/** The opening: the lights go, he comes down, his strings take your powers off you one by one and he crushes them. */
+function cutscene(g, b, player, clock) {
+  const t = b.cine, shake = t > 430 && t < 470 ? Math.round(Math.sin(t * 2.3) * (470 - t) / 40 * 3) * 4 : 0;
+  g.color(8, 2, 12); g.fill(0, 0, W, H);
+  // the floor and one spotlight
+  for (let y = 452; y < H; y += 24) { g.color(52 - (y - 452) / 7, 14, 26); g.fill(0, y, W, 22); }
+  const lit = ez(t / 70);
+  for (let y = 0; y < 560; y += 8) { const half = 40 + y * 0.2; g.color(255, 236, 190, Math.round(20 * lit)); g.fill(sq(MX - half), y, sq(half * 2), 8); }
+  g.color(255, 236, 190, Math.round(50 * lit)); g.fill(MX - 140, 540, 280, 20); g.fill(MX - 108, 532, 216, 36);
+  // him
+  const down = ez((t - 60) / 110), mx = MX + shake, my = sq(-240 + down * 450 + Math.sin(t * 0.04) * 6);
+  if (t > 60) {
+    for (let i = 5; i > 0; i--) { g.color(120, 40, 170, Math.round(16 * down)); g.fill(sq(mx - 60 - i * 44), sq(my - 50 - i * 26), 120 + i * 88, 100 + i * 52); }
+    paintMaster(g, mx, my, 2.6);
+  }
+  // you, lifted a little while the strings pull
+  const pull = t > 230 && t < 430 ? Math.sin(t * 0.21) * 4 + 10 : 0, px0 = MX - 40, py0 = sq(440 - pull);
+  YOU.forEach((row, j) => { for (let i = 0; i < row.length; i++) if (row[i] !== '.') { g.color(...SUIT[row[i]].match(/\d+/g).map(Number)); g.fill(px0 + i * 8, py0 + j * 8, 8, 8); } });
+  // the powers, and the strings that take them
+  const slots = player.kit?.slots ?? ['slash', 'dash'];
+  slots.forEach((id, i) => {
+    const side = i ? 1 : -1, hx = mx + side * 250, hy = my + 40;
+    const up = ez((t - 290 - i * 50) / 70), ix = sq(MX + side * 130 + (hx - MX - side * 130) * up + shake), iy = sq(480 + (hy - 480) * up + Math.sin(t * 0.08 + i * 3) * 6 * (1 - up));
+    const reach = ez((t - 200 - i * 50) / 70);
+    if (reach > 0 && t < 440) {
+      cord(g, hx, hy, hx + (ix - hx) * reach, hy + (iy - hy) * reach, side * 30 * (1 - up), [232, 196, 90, 255]);
+      if (up <= 0 && reach >= 1) cord(g, ix, iy, MX, py0 + 56, 0, [255, 90, 120, 200]); // still holding on to you
+    }
+    if (t > 180 && t < 440) {
+      g.color(232, 196, 90, Math.round(90 + 60 * Math.sin(t * 0.2))); g.fill(ix - 32, iy - 32, 64, 64);
+      g.color(22, 14, 40); g.fill(ix - 26, iy - 26, 52, 52);
+      icon(g.ctx, id, ix, iy, 6);
+    } else if (t >= 440 && t < 520) { // crushed: bits everywhere
+      const u = t - 440;
+      for (let k = 0; k < 26; k++) { const a = k * 2.399 + i, v = 2 + ((k * 37 + i * 11) % 29) / 5; g.color(k % 2 ? 255 : 232, k % 2 ? 255 : 196, k % 2 ? 255 : 90, Math.max(0, 255 - u * 3)); g.fill(sq(hx + Math.cos(a) * v * u), sq(hy + Math.sin(a) * v * u + 0.12 * u * u), 8, 8); }
+    }
+  });
+  if (t > 440) for (let i = 0; i < 6; i++) cord(g, mx - 150 + i * 60, my + 110, MX - 34 + i * 14, py0 + 24 + (i % 3) * 30, (i - 2.5) * 14, [232, 196, 90, Math.round(190 * ez((t - 440) / 50))]); // and now you hang from him
+  if (t >= 440 && t < 452) { g.color(255, 255, 255, 255 - (t - 440) * 20); g.fill(0, 0, W, H); }
+  // the bars and the words
+  const bar = sq(ez(t / 30) * 64);
+  g.color(0, 0, 0); g.fill(0, 0, W, bar); g.fill(0, H - bar, W, bar);
+  const say = (from, to, text, scale = 2, ink = rgb(255, 226, 232)) => { if (t >= from && t < to) mid(g, text.slice(0, Math.floor((t - from) * 1.2)), H - 46, scale, ink); };
+  say(20, 110, 'DID YOU THINK THOSE CHOICES WERE YOURS?');
+  say(110, 200, 'I HELD THE STRING FOR EVERY ONE OF THEM.');
+  say(200, 300, 'AND THOSE LITTLE TRICKS YOU FOUND...');
+  say(300, 440, 'I NEVER SAID YOU COULD KEEP THEM.');
+  say(440, 540, 'YOUR POWERS ARE GONE.', 3, rgb(255, 90, 110));
+  say(540, P.CINE, 'COME. LET US REMEMBER TOGETHER.');
+  if (t > 60 && t < 600) g.shadowed('HOLD E TO SKIP', W - textWidth('HOLD E TO SKIP') - 12, 16, 1, rgb(160, 140, 180));
+  if (t > P.CINE - 30) { g.color(0, 0, 0, Math.round(255 * (t - P.CINE + 30) / 30)); g.fill(0, 0, W, H); }
+}
+
 export function overStage(g, ws, player, clock) {
   const b = ws.puppet, info = P.PHASES[b.phase], tint = TINT[info.kind];
+  if (b.cine !== undefined) return cutscene(g, b, player, clock);
   if (b.dying !== undefined) return lastWords(g, b); // no bars, no hearts: only the end of him
   const memory = info.kind !== 'troupe' && info.kind !== 'duel' && info.kind !== 'finale', q = pixelled(g, 0, 0, 3);
   for (const h of b.haz) {

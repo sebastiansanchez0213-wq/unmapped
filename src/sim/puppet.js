@@ -16,7 +16,7 @@ export const FLOOR = { x0: -440, x1: 440, y0: -90, y1: 270 }; // where you can s
 const WIDE = { x0: -450, x1: 450, y0: -250, y1: 260 }; // the memories have the whole screen
 export const MEMORIES = ['pause', 'shokking', 'maw', 'bug', 'inkbeard', 'king'];
 export const CURTAIN = { x: 16200, y: 14960 }; // the middle of the great stage, where you wake him
-export const HEARTS = 4, STRING_TICKS = 70, INTRO = 170;
+export const HEARTS = 4, STRING_TICKS = 70, INTRO = 170, CINE = 660; // CINE: how long he talks, and takes your powers, first
 // The weakness: three sandbags hang over the stage. Pull the rope at a peg (E) and its bag comes down that line. It
 // takes a moment to fall, so pull before whoever you want is under it. A bag is hauled up again after a while.
 export const PEGS = [-280, 0, 280], PEG_Y = 200, HANG_Y = -250, FALL = 24, BAG_HIT = 55, RELOAD = 220;
@@ -208,9 +208,9 @@ export function begin(ws, out) {
   ws.encore = !!ws.won;
   ws.puppet = { state: 'fight' };
   startPhase(ws, 0);
+  Object.assign(ws.puppet, { cine: 0, skip: 0 });
   for (const p of out) {
     Object.assign(p, at(SPAWN), { puppet: { hp: HEARTS, inv: 90 }, frozen: 30 });
-    tell(p, 'PUPPET MASTER: Did you think those choices were yours? I held the string for every one of them.', 'I am the god of this universe. Meet MIRTH and WOE. They love to hold things.', 'Come. Let us remember together.');
   }
 }
 
@@ -388,6 +388,7 @@ function dies(ws, cast, out) {
 /** Hovermode's N: straight to the end of the fight. His strings are cut and he lies there: one blow finishes him. */
 export function toTheEnd(ws, out) {
   startPhase(ws, FINALE);
+  delete ws.puppet.cine;
   Object.assign(ws.puppet, { t: 0, hp: 1, cut: STRINGS.map(() => true), spot: [0, 40], helpless: true });
   line(ws, 'HE HAS FALLEN. STRIKE HIM (E)', 240);
   for (const p of out) tell(p, 'HOVERMODE: the end of the fight. Walk up to him and press E.');
@@ -736,6 +737,12 @@ export function puppetTick(state, ws, out) {
   const cast = out.filter(p => p.puppet);
   if (b.dying !== undefined) return cast.length ? dies(ws, cast, out) : over(ws, out);
   if (!cast.length) { delete ws.puppet; return; } // everyone left: it waits behind the curtain
+  if (b.cine !== undefined) { // the cutscene: nobody moves until it is over (hold E to skip)
+    for (const c of cast) c.frozen = Math.max(c.frozen ?? 0, 2);
+    b.skip = cast.some(c => c.keys?.e) ? b.skip + 1 : 0;
+    if (++b.cine >= CINE || b.skip >= 40) delete b.cine;
+    return;
+  }
   b.t++;
   if (b.lineT > 0) b.lineT--;
   if (b.hurt > 0) b.hurt--;

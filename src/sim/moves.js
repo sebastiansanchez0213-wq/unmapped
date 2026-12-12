@@ -7,35 +7,40 @@ import { targets } from './movehits.js';
 
 // id: [name, what it does, ticks before it can be used again, colour, the magic item it comes from]
 export const MOVES = {
-  slash: ['SLASH', 'A quick cut toward where you aim.', 22, [235, 244, 255]],
-  dash: ['DASH', 'Burst forward the way you are moving.', 45, [150, 215, 255]],
-  float: ['SKY WALK', 'Float up and fly over anything.', 420, [180, 235, 255], 'THE SKY FEATHER'],
-  thunder: ['THUNDER', 'Lightning falls, then leaps on.', 130, [255, 236, 90], 'THE STORM BOTTLE'],
-  pulse: ['HEARTBEAT', 'Three great thumps shove all back.', 150, [255, 92, 120], 'THE STILL HEART'],
-  rush: ['BLOOD RUSH', 'Run like the blood runs.', 360, [220, 40, 70], 'THE RED PEARL'],
-  grapple: ['SINEW GRAPPLE', 'Hook a creature and drag it to you.', 80, [235, 150, 130], 'THE LIVING CORD'],
-  maw: ['MAW', 'The ground opens and bites.', 140, [200, 70, 110], 'THE FIRST TOOTH'],
-  spikes: ['BONE ROW', 'Ribs burst up in a line.', 110, [236, 224, 196], 'THE OLD KNUCKLE'],
-  wisps: ['SOUL LIGHTS', 'Three ghost flames hunt for you.', 260, [120, 255, 214], 'THE SOUL LANTERN'],
-  stop: ['STILL TIME', 'Everything near you stops.', 420, [170, 200, 255], 'THE STOPPED WATCH'],
-  rewind: ['REWIND', 'Go back to where you just were.', 300, [200, 160, 255], 'THE BENT HAND'],
-  homing: ['SEEKERS', 'Three drones curve in on a target.', 75, [120, 255, 160], 'THE SEEKER CHIP'],
-  beam: ['ARC BEAM', 'A hard line of current.', 120, [90, 230, 255], 'THE SPARK COIL'],
-  burrow: ['BURROW', 'Dive under the skin. Burst out.', 300, [224, 170, 140], 'THE SOFT STONE'],
-  ripple: ['RIPPLE', 'Slap the ground into a wave.', 130, [255, 200, 170], 'THE DRUM SKIN'],
-  fire: ['HELLFIRE', 'Lob fire. The ground burns on.', 120, [255, 130, 40], 'THE EMBER COAL'],
-  halo: ['PILLAR OF LIGHT', 'Heaven strikes where you aim.', 180, [255, 244, 190], 'THE WHITE RING'],
+  slash: ['SLASH', 'A quick cut toward where you aim.', 30, [235, 244, 255]],
+  dash: ['DASH', 'Burst forward the way you are moving.', 70, [150, 215, 255]],
+  float: ['SKY WALK', 'Float up and fly over anything.', 720, [180, 235, 255], 'THE SKY FEATHER'],
+  thunder: ['THUNDER', 'Lightning falls, then leaps on.', 240, [255, 236, 90], 'THE STORM BOTTLE'],
+  pulse: ['HEARTBEAT', 'Always beating. It thumps foes back.', 0, [255, 92, 120], 'THE STILL HEART'],
+  blister: ['BLOOD BLISTER', 'Leave one. It bursts when touched.', 180, [220, 40, 70], 'THE SWOLLEN SEED'],
+  blink: ['BLINK', 'Vanish and appear where you aim.', 150, [190, 150, 255], 'THE SPLIT EYE'],
+  grapple: ['SINEW GRAPPLE', 'Hook a creature and drag it to you.', 150, [235, 150, 130], 'THE LIVING CORD'],
+  lash: ['SINEW LASH', 'Whip a cord all the way round you.', 260, [200, 70, 110], 'THE SNAPPED TENDON'],
+  spikes: ['BONE ROW', 'Ribs burst up in a line.', 200, [236, 224, 196], 'THE OLD KNUCKLE'],
+  wisps: ['SOUL LIGHTS', 'Ghost flames that never leave you.', 0, [120, 255, 214], 'THE SOUL LANTERN'],
+  stop: ['STILL TIME', 'Everything near you stops.', 780, [170, 200, 255], 'THE STOPPED WATCH'],
+  rewind: ['REWIND', 'Go back to where you just were.', 540, [200, 160, 255], 'THE BENT HAND'],
+  homing: ['SEEKERS', 'Three drones curve in on a target.', 140, [120, 255, 160], 'THE SEEKER CHIP'],
+  beam: ['ARC BEAM', 'A hard line of current.', 220, [90, 230, 255], 'THE SPARK COIL'],
+  veil: ['SECOND SKIN', 'Nothing can touch you for a moment.', 540, [224, 206, 255], 'THE SHED SKIN'],
+  echo: ['ECHO', 'Shout. It rings out wider and wider.', 240, [200, 235, 255], 'THE HOLLOW BELL'],
+  fire: ['HELLFIRE', 'Lob fire. The ground burns on.', 220, [255, 130, 40], 'THE EMBER COAL'],
+  halo: ['PILLAR OF LIGHT', 'Heaven strikes where you aim.', 330, [255, 244, 190], 'THE WHITE RING'],
 };
 export const MOVE_IDS = Object.keys(MOVES);
+/** These take no slot: once found they are with you always. */
+export const PASSIVE = new Set(['wisps', 'pulse']);
 /** Where the hidden ones lie: two to a planet. */
 export const HIDDEN = {
-  Stormloom: ['float', 'thunder'], Corona: ['pulse', 'rush'], Flesheng: ['grapple', 'maw'], Osseon: ['spikes', 'wisps'],
-  Tempus: ['stop', 'rewind'], Circuitra: ['homing', 'beam'], Derma: ['burrow', 'ripple'], Empyrean: ['fire', 'halo'],
+  Primer: ['blink'], Stormloom: ['float', 'thunder'], Corona: ['pulse', 'blister'], Flesheng: ['grapple', 'lash'], Osseon: ['spikes', 'wisps'],
+  Tempus: ['stop', 'rewind'], Circuitra: ['homing', 'beam'], Derma: ['veil', 'echo'], Empyrean: ['fire', 'halo'],
 };
 export const RANGE = 460;
 export function kit(player) {
   const k = (player.kit ??= { slots: ['slash', 'dash'], cool: [0, 0], n: 0 });
   for (const i of [0, 1]) if (!MOVES[k.slots[i]]) k.slots[i] = i ? 'dash' : 'slash'; // (an ability that has since been taken out)
+  k.with ??= [];
+  for (const i of [0, 1]) if (PASSIVE.has(k.slots[i])) { k.with.push(k.slots[i]); k.slots[i] = i ? 'dash' : 'slash'; }
   return k;
 }
 
@@ -56,7 +61,9 @@ export function spots(state) {
   const all = (state.moveSpots ??= {});
   if (all[name]?.every(s => MOVES[s.id]) && all[name].length === list.length) return all[name];
   const p = Object.values(state.players).find(q => q.area === 'planet');
-  if (!p || !world(state)) return null;
+  if (!p) return null;
+  if (name === 'Primer') return (all[name] = [{ id: 'blink', x: 2300, y: 850 }]); // (on the grass of the school yard)
+  if (!world(state)) return null;
   all[name] = list.map((id, k) => {
     for (let n = 0; n < 60; n++) {
       const a = k * 2.9 + n * 0.83 + name.length, r = 900 + k * 500 + (n % 7) * 110 - Math.floor(n / 20) * 300, x = Math.round(p.x + Math.cos(a) * r), y = Math.round(p.y + Math.sin(a) * r);
@@ -66,23 +73,23 @@ export function spots(state) {
   });
   return all[name];
 }
-export const nearSpot = (state, p) => (p.area === 'planet' ? spots(state)?.find(s => Math.hypot(s.x - p.x, s.y - p.y) < 70) : null);
+export const nearSpot = (state, p) => (p.area === 'planet' && !p.puppet ? spots(state)?.find(s => Math.hypot(s.x - p.x, s.y - p.y) < 70 && !(PASSIVE.has(s.id) && kit(p).with.includes(s.id))) : null);
 
 function add(state, o) {
   const f = { t: 0, on: state.landed, n: (state.moveN = (state.moveN ?? 0) + 1), ...o };
   (state.moveFx ??= []).push(f);
-  if (state.moveFx.length > 160) state.moveFx.splice(Math.max(0, state.moveFx.findIndex(q => q.kind !== 'bolt')), 1); // (a bolt still flying is kept)
+  if (state.moveFx.length > 160) state.moveFx.splice(Math.max(0, state.moveFx.findIndex(q => q.life < 1e8)), 1); // (bolts still flying and your companions are kept)
   return f;
 }
 
 /** What each kind of blow takes off a health bar. */
-const DAMAGE = { slash: 10, bolt: 7, hook: 6, fire: 14, spark: 18, blood: 10, bone: 12, soul: 8, light: 12 };
+const DAMAGE = { slash: 3, bolt: 2, hook: 2, fire: 4, spark: 5, blood: 3, bone: 4, soul: 2, light: 4 };
 const crew = state => Object.values(state.players).filter(q => q.area === 'planet' && !q.deep);
 /** A blow on one creature: it is shoved away from (x, y), hurt, and a burst marks the spot. */
 function strike(state, p, t, x, y, push, col) {
   const d = Math.hypot(t.x - x, t.y - y) || 1;
-  t.push?.((t.x - x) / d * push, (t.y - y) / d * push);
-  t.hit?.(p, crew(state), DAMAGE[col] ?? 10);
+  t.push?.((t.x - x) / d * push * 0.4, (t.y - y) / d * push * 0.4);
+  t.hit?.(p, crew(state), DAMAGE[col] ?? 3);
   add(state, { kind: 'impact', x: t.x, y: t.y - 14, life: 16, col, lift: p.lift ?? 0, on: state.landed });
 }
 /** Everything within r of (x, y). */
@@ -114,6 +121,7 @@ function aim(state, p, c) {
 function use(state, p, c) {
   const slot = c.slot ? 1 : 0, k = kit(p), id = k.slots[slot];
   if (k.cool[slot] > 0 || (p.area !== 'planet' && p.area !== 'deck') || p.deep || p.mini?.id) return;
+  if (p.puppet) { p.notice = 'THE PUPPET MASTER HAS YOUR POWERS'; p.noticeId = (p.noticeId ?? 0) + 1; return; }
   k.cool[slot] = MOVES[id][2];
   k.n++;
   const a = aim(state, p, c), deck = p.area === 'deck';
@@ -129,26 +137,34 @@ function use(state, p, c) {
   face();
   const at = (kind, more) => add(state, { ...base, kind, ...more });
   const tx = a.x, ty = a.y, off = { who: p.id };
-  if (id === 'float' || id === 'rush' || id === 'burrow') { // powers you wear for a while
+  if (id === 'float' || id === 'veil') { // powers you wear for a while
     if (deck) return;
-    const life = id === 'float' ? 360 : id === 'rush' ? 300 : 150;
-    if (p.power?.kind === 'burrow' && p.power.hid) delete p.untouched; // (one worn power at a time)
+    const life = id === 'float' ? 220 : 100;
+    if (p.power?.kind === 'veil' && p.power.hid) delete p.untouched; // (one worn power at a time)
     delete p.floatY;
     p.power = { kind: id, t: 0, life, safe: [p.x, p.y], hid: !p.untouched };
-    if (id === 'burrow') p.untouched = true;
+    if (id === 'veil') p.untouched = true;
     at('aura', { power: id, life });
     at('bump', { x: p.x, y: p.y, life: 20 });
-  } else if (id === 'thunder') at('thunder', { x: tx, y: ty, key: a.t?.key, life: 34, chain: [] });
-  else if (id === 'pulse') at('pulse', { life: 50 });
-  else if (id === 'maw') at('maw', { x: tx, y: ty, key: a.t?.key, life: 44 });
+  } else if (id === 'blink') { // as far toward the aim as there is ground to stand on
+    if (deck) return;
+    const sx = p.x, sy = p.y, to = Number.isFinite(c.ax) ? [c.ax, c.ay] : [sx + a.dx * 260, sy + a.dy * 260];
+    const d = Math.hypot(to[0] - sx, to[1] - sy) || 1;
+    for (let far = Math.min(d, 340); far > 0; far -= 16) {
+      const x = sx + (to[0] - sx) / d * far, y = sy + (to[1] - sy) / d * far;
+      if (free(state, x, y, p)) { p.x = Math.round(x); p.y = Math.round(y); break; }
+    }
+    at('blink', { sx, sy, tx: p.x, ty: p.y, life: 22 });
+  } else if (id === 'blister') at('blister', { life: 600 });
+  else if (id === 'thunder') at('thunder', { x: tx, y: ty, key: a.t?.key, life: 34, chain: [] });
+  else if (id === 'lash') at('lash', { angle: Math.atan2(a.dy, a.dx), life: 26 });
   else if (id === 'spikes') at('spikes', { dx: a.dx, dy: a.dy, life: 70 });
-  else if (id === 'wisps') for (let i = 0; i < 3; i++) at('wisp', { i, y: p.y - 30, life: 300 + i * 6, trail: [] });
-  else if (id === 'stop') at('stop', { life: 200, held: deck ? [] : targets(state).filter(t => Math.hypot(t.x - p.x, t.y - p.y) < 520 && t.pull).map(t => [t.key, t.x, t.y]) });
+  else if (id === 'stop') at('stop', { life: 110, held: deck ? [] : targets(state).filter(t => Math.hypot(t.x - p.x, t.y - p.y) < 520 && t.pull).map(t => [t.key, t.x, t.y]) });
   else if (id === 'rewind') {
     const [x, y] = p.past?.[0] ?? [p.x, p.y];
     at('rewind', { sx: p.x, sy: p.y, tx: x, ty: y, face: p.face, life: 30 });
   } else if (id === 'beam') at('beam', { dx: a.dx, dy: a.dy, life: 30 });
-  else if (id === 'ripple') at('ripple', { life: 40, done: [] });
+  else if (id === 'echo') at('echo', { life: 40, done: [] });
   else if (id === 'halo') at('halo', { x: tx, y: ty, key: a.t?.key, life: 60 });
   else if (id === 'slash') {
     add(state, { ...base, kind: 'slash', angle: Math.atan2(a.dy, a.dx), flip: k.n % 2 ? 1 : -1, life: 16 });
@@ -181,11 +197,17 @@ export function movesCommand(state, player, c) {
   if (c.type === 'moveLock') { kit(player).lock = c.key ?? null; return true; }
   if (c.type === 'moveSwap') { // take the one lying here in place of one of yours, which is left in its stead
     const s = nearSpot(state, player), k = kit(player), slot = c.slot ? 1 : 0;
-    if (s && !k.slots.includes(s.id)) { const old = k.slots[slot]; k.slots[slot] = s.id; k.cool[slot] = 0; s.id = old; }
+    if (s && PASSIVE.has(s.id)) k.with.push(s.id); // (it takes no slot, and it stays)
+    else if (s && !k.slots.includes(s.id)) { const old = k.slots[slot]; k.slots[slot] = s.id; k.cool[slot] = 0; s.id = old; }
     return true;
   }
   if (c.type === 'moveAdmin' && MOVES[c.id]) { // the admin's I menu
     const k = kit(player), slot = c.slot ? 1 : 0, other = 1 - slot;
+    if (PASSIVE.has(c.id)) { // on or off
+      k.with = k.with.includes(c.id) ? k.with.filter(q => q !== c.id) : [...k.with, c.id];
+      state.moveFx = (state.moveFx ?? []).filter(f => !(f.pet && f.who === player.id));
+      return true;
+    }
     if (k.slots[other] === c.id) k.slots[other] = k.slots[slot];
     k.slots[slot] = c.id; k.cool[slot] = 0;
     return true;
@@ -208,10 +230,7 @@ function wear(state, p) {
   if (w.kind === 'float') p.floatY = Math.round(Math.min(1, w.t / 20, (w.life - w.t) / 20) * 46 + Math.sin(w.t * 0.11) * 5);
   if (w.t < w.life && p.area === 'planet') return;
   if (p.area === 'planet' && solid) [p.x, p.y] = w.safe; // never left inside a wall, or over nothing
-  if (w.kind === 'burrow') {
-    if (w.hid) delete p.untouched;
-    if (p.area === 'planet') { add(state, { kind: 'boomdirt', x: p.x, y: p.y, life: 30, who: p.id }); blast(state, p, p.x, p.y, 90, 90, 'bone'); bump(state, { on: state.landed, who: p.id }, p.x + 40, p.y); }
-  }
+  if (w.kind === 'veil' && w.hid) delete p.untouched;
   delete p.power;
   delete p.floatY;
 }
@@ -244,7 +263,14 @@ function step(state, f) {
       add(state, { kind: 'scorch', x: f.x, y: f.y + 14, life: 90, lift: f.lift, on: f.on, col: 'bolt' });
       bump(state, f, f.x, f.y + 14);
       f.life = f.t;
-    }  } else if (f.kind === 'hook') {
+    }  } else if (f.kind === 'blister') { // it waits; something comes near; it goes
+    if (f.t > 20 && f.t < f.life && targets(state).some(q => q.max && Math.hypot(q.x - f.x, q.y - f.y) < q.r + 55)) {
+      blast(state, p, f.x, f.y, 100, 30, 'blood');
+      add(state, { kind: 'pop', x: f.x, y: f.y, life: 18, lift: f.lift, on: f.on });
+      bump(state, f, f.x, f.y);
+      f.life = f.t;
+    }
+  } else if (f.kind === 'hook') {
     const hx = p.x, hy = p.y - 20, t = found();
     if (f.s === 'out') {
       if (t) { f.tx = t.x; f.ty = t.y - 14; }
@@ -313,11 +339,9 @@ function step(state, f) {
       blast(state, p, p.x, p.y, r, 70, 'blood');
       for (let i = 0; i < 6; i++) bump(state, f, p.x + Math.cos(i * 1.05 + f.t) * r, p.y + Math.sin(i * 1.05 + f.t) * r * 0.6);
     }
-  } else if (f.kind === 'maw') {
-    const t = found();
-    if (t && f.t < 16) { f.x = t.x; f.y = t.y; }
-    if (f.t < 20 && t?.hold) t.hold(30);
-    if (f.t === 20) { blast(state, p, f.x, f.y, 70, 0, 'blood'); bump(state, f, f.x - 40, f.y); bump(state, f, f.x + 40, f.y); }
+  } else if (f.kind === 'lash') {
+    f.x = p.x; f.y = p.y;
+    if (f.t === 10) { blast(state, p, p.x, p.y, 130, 60, 'blood'); for (let i = 0; i < 6; i++) bump(state, f, p.x + Math.cos(i * 1.05) * 120, p.y + Math.sin(i * 1.05) * 76); }
   } else if (f.kind === 'spikes') {
     if (f.t % 4 === 0 && f.t <= 28) {
       const d = 30 + f.t / 4 * 58, x = f.x + f.dx * d, y = f.y + f.dy * d;
@@ -325,7 +349,7 @@ function step(state, f) {
       bump(state, f, x, y);
     }
   } else if (f.kind === 'wisp') {
-    const near = p.area === 'planet' ? targets(state).filter(q => Math.hypot(q.x - p.x, q.y - p.y) < 320) : [];
+    const near = p.area === 'planet' ? targets(state).filter(q => Math.hypot(q.x - p.x, q.y - p.y) < 320 && (!f.pet || q.max && !q.tame)) : []; // (yours that stay only go for what would hurt you)
     f.cool = Math.max(0, (f.cool ?? 30 + f.i * 14) - 1);
     const prey = f.cool === 0 ? near[f.i % Math.max(1, near.length)] : null;
     const an = f.t * 0.07 + f.i * 2.09, gx = prey ? prey.x : p.x + Math.cos(an) * 74, gy = prey ? prey.y - 14 : p.y - 30 + Math.sin(an) * 40;
@@ -333,7 +357,7 @@ function step(state, f) {
     f.trail.push([f.x, f.y]);
     if (f.trail.length > 8) f.trail.shift();
     f.x += (gx - f.x) / d * v; f.y += (gy - f.y) / d * v;
-    if (prey && d < 24) { strike(state, p, prey, p.x, p.y, 30, 'soul'); f.cool = 55; }
+    if (prey && d < 24) { strike(state, p, prey, p.x, p.y, 30, 'soul'); f.cool = f.pet ? 150 : 55; }
   } else if (f.kind === 'stop') {
     const list = f.held.length ? targets(state) : [];
     for (const [key, x, y] of f.held) { const t = list.find(q => q.key === key); if (t) { t.pull(x, y); t.hold?.(4); } }
@@ -342,7 +366,7 @@ function step(state, f) {
   } else if (f.kind === 'beam') {
     f.x = p.x; f.y = p.y;
     if (f.t === 8 || f.t === 18) for (let d = 60; d <= RANGE; d += 80) { blast(state, p, f.x + f.dx * d, f.y + f.dy * d, 42, 24, 'spark'); if (f.t === 8) bump(state, f, f.x + f.dx * d, f.y + f.dy * d); }
-  } else if (f.kind === 'ripple') {
+  } else if (f.kind === 'echo') {
     const r = 30 + f.t * 8;
     if (p.area === 'planet') for (const t of targets(state)) if (!f.done.includes(t.key) && Math.abs(Math.hypot(t.x - f.x, t.y - f.y) - r) < 34) { f.done.push(t.key); strike(state, p, t, f.x, f.y, 64, 'bone'); }
     if (f.t % 7 === 0) for (let i = 0; i < 7; i++) bump(state, f, f.x + Math.cos(i * 0.9 + f.t) * r, f.y + Math.sin(i * 0.9 + f.t) * r * 0.6);
@@ -353,9 +377,25 @@ function step(state, f) {
   }
 }
 
+/** What stays with you: the soul lights circle, the heart beats when something is close. */
+function companions(state, p) {
+  const has = p.kit.with;
+  if (!has?.length || p.area !== 'planet' || p.deep) return;
+  if (has.includes('wisps') && !state.moveFx?.some(f => f.pet && f.who === p.id && f.on === state.landed)) for (let i = 0; i < 3; i++) add(state, { kind: 'wisp', pet: true, i, x: p.x, y: p.y - 30, who: p.id, lift: p.lift ?? 0, life: 1e9, trail: [] });
+  if (has.includes('pulse') && state.tick % 240 === 0 && targets(state).some(q => q.max && !q.tame && Math.hypot(q.x - p.x, q.y - p.y) < 180)) add(state, { kind: 'pulse', x: p.x, y: p.y, who: p.id, lift: p.lift ?? 0, life: 50 });
+}
+
+/** The Puppet Master takes it all: nothing worn, nothing still in the air. */
+function strip(state, p) {
+  if (p.power?.kind === 'veil' && p.power.hid) delete p.untouched;
+  delete p.power;
+  delete p.floatY;
+  if (state.moveFx?.some(f => f.who === p.id)) state.moveFx = state.moveFx.filter(f => f.who !== p.id);
+}
+
 /** Once a tick: cooldowns, and everything still in the air. */
 export function movesTick(state) {
-  for (const p of Object.values(state.players)) if (p.kit) { p.kit.cool = p.kit.cool.map(c => Math.max(0, c - 1)); wear(state, p); }
+  for (const p of Object.values(state.players)) if (p.kit) { p.kit.cool = p.kit.cool.map(c => Math.max(0, c - 1)); if (p.puppet) strip(state, p); else companions(state, p); wear(state, p); }
   spots(state);
   if (!state.moveFx?.length) return;
   for (const f of [...state.moveFx]) step(state, f);
