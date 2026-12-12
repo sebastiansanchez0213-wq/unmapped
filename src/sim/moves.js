@@ -6,6 +6,7 @@ import { WORLDS } from './worlds.js';
 import { targets } from './movehits.js';
 import { register, propsTick } from './props.js';
 import { groundAt } from './stormloom.js';
+import { shipPlace } from './primer.js';
 
 // id: [name, what it does, ticks before it can be used again, colour, the magic item it comes from]
 export const MOVES = {
@@ -41,9 +42,8 @@ export const RANGE = 460;
 export function kit(player) {
   const k = (player.kit ??= { slots: ['slash', 'dash'], cool: [0, 0], n: 0 });
   for (const i of [0, 1]) if (!MOVES[k.slots[i]]) k.slots[i] = i ? 'dash' : 'slash'; // (an ability that has since been taken out)
-  k.with ??= [];
   k.items ??= []; // what you carry and have not taken into yourself
-  for (const i of [0, 1]) if (PASSIVE.has(k.slots[i])) { k.with.push(k.slots[i]); k.slots[i] = i ? 'dash' : 'slash'; }
+  if (k.with) { for (const id of k.with) if (!k.slots.includes(id) && !k.items.includes(id)) k.items.push(id); delete k.with; } // (they once stayed on for free)
   return k;
 }
 
@@ -74,7 +74,7 @@ export function spots(state) {
   const name = state.landed, list = HIDDEN[name];
   if (!list) return null;
   const all = (state.hidden ??= {});
-  if (all[name]?.length === list.length && all[name].every((s, k) => s.id === list[k])) return all[name];
+  if (all[name]?.length === list.length && all[name].every((s, k) => s.id === list[k])) return byShip(state, all[name]);
   const p = Object.values(state.players).find(q => q.area === 'planet');
   if (!p || (name !== 'Primer' && !world(state))) return null;
   all[name] = list.map((id, k) => {
@@ -88,7 +88,13 @@ export function spots(state) {
     for (let r = 2400; r > 200; r -= 60) for (let a = 0; a < 6.28; a += 0.21) { const x = Math.round(p.x + Math.cos(a + k * 2.9) * r), y = Math.round(p.y + Math.sin(a + k * 2.9) * r); if (free(state, x, y, p) && (name !== 'Stormloom' || groundAt(x, y, 70))) return made(x, y); }
     return made(Math.round(p.x + 80 + k * 70), Math.round(p.y + 90));
   });
-  return all[name];
+  return byShip(state, all[name]);
+}
+/** For now the grapple lies out in the open beside the ship. */
+function byShip(state, list) {
+  const s = state.landed === 'Flesheng' && list.find(q => q.id === 'grapple');
+  if (s && !s.taken && s.on !== 'ship') { const c = shipPlace(state).console; Object.assign(s, { x: c.x - 100, y: c.y + 50, open: true, on: 'ship' }); }
+  return list;
 }
 /** An uncovered item within reach. */
 export const nearSpot = (state, p) => (p.area === 'planet' && !p.puppet ? spots(state)?.find(s => s.open && !s.taken && Math.hypot(s.x - p.x, s.y - p.y) < 75) : null);
@@ -139,6 +145,7 @@ function use(state, p, c) {
   const slot = c.slot ? 1 : 0, k = kit(p), id = k.slots[slot];
   if (k.cool[slot] > 0 || (p.area !== 'planet' && p.area !== 'deck') || p.deep || p.mini?.id) return;
   if (p.engrave) return;
+  if (PASSIVE.has(id)) return; // (it works by itself)
   if (p.puppet) { p.notice = 'THE PUPPET MASTER HAS YOUR POWERS'; p.noticeId = (p.noticeId ?? 0) + 1; return; }
   k.cool[slot] = MOVES[id][2];
   k.n++;
@@ -226,11 +233,6 @@ export function movesCommand(state, player, c) {
     return true;
   }  if (c.type === 'moveAdmin' && MOVES[c.id]) { // the admin's I menu
     const k = kit(player), slot = c.slot ? 1 : 0, other = 1 - slot;
-    if (PASSIVE.has(c.id)) { // on or off
-      k.with = k.with.includes(c.id) ? k.with.filter(q => q !== c.id) : [...k.with, c.id];
-      state.moveFx = (state.moveFx ?? []).filter(f => !(f.pet && f.who === player.id));
-      return true;
-    }
     if (k.slots[other] === c.id) k.slots[other] = k.slots[slot];
     k.slots[slot] = c.id; k.cool[slot] = 0;
     return true;
@@ -402,8 +404,9 @@ function step(state, f) {
 
 /** What stays with you: the soul lights circle, the heart beats when something is close. */
 function companions(state, p) {
-  const has = p.kit.with;
-  if (!has?.length || p.area !== 'planet' || p.deep) return;
+  const has = p.kit.slots.filter(id => PASSIVE.has(id)); // (they work for as long as they hold a slot)
+  if (!has.includes('wisps') && state.moveFx?.some(f => f.pet && f.who === p.id)) state.moveFx = state.moveFx.filter(f => !(f.pet && f.who === p.id));
+  if (!has.length || p.area !== 'planet' || p.deep) return;
   if (has.includes('wisps') && !state.moveFx?.some(f => f.pet && f.who === p.id && f.on === state.landed)) for (let i = 0; i < 3; i++) add(state, { kind: 'wisp', pet: true, i, x: p.x, y: p.y - 30, who: p.id, lift: p.lift ?? 0, life: 1e9, trail: [] });
   if (has.includes('pulse') && state.tick % 240 === 0 && targets(state).some(q => q.max && !q.tame && Math.hypot(q.x - p.x, q.y - p.y) < 180)) add(state, { kind: 'pulse', x: p.x, y: p.y, who: p.id, lift: p.lift ?? 0, life: 50 });
 }
@@ -428,7 +431,6 @@ function engraving(p) {
   const at = k.items.indexOf(e.id);
   if (at < 0) return;
   k.items.splice(at, 1);
-  if (PASSIVE.has(e.id)) { if (!k.with.includes(e.id)) k.with.push(e.id); return; }
   const old = k.slots[e.slot];
   if (old === e.id || k.slots[1 - e.slot] === e.id) return;
   k.slots[e.slot] = e.id;

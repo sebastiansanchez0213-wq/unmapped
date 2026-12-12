@@ -576,7 +576,6 @@ function satchel(ctx, k) {
   small(ctx, thing ?? name, 660, 280, rgb(col), 2);
   small(ctx, `ENGRAVE IT: ${name}`, 660, 320, '#fff', 2);
   small(ctx, about.toUpperCase(), 660, 352);
-  if (PASSIVE.has(pick)) { box(ctx, INTO(0), '#ffd65a'); small(ctx, '1: ABSORB (NO SLOT)', INTO(0)[0] + 95, INTO(0)[1] + 16); return; }
   for (const i of [0, 1]) { const r = INTO(i); box(ctx, r, '#ffd65a'); small(ctx, `${i + 1}: OVER ${MOVES[k.slots[i]][0]}`, r[0] + r[2] / 2, r[1] + 16); }
 }
 
@@ -611,7 +610,7 @@ function learned(ctx, player) {
   if (t > 28 && fade > 0.5) small(ctx, 'NEW POWER', cx, snap(Math.min(96, (t - 28) * 8)), '#ffd65a', 3);
   if (t > 46 && fade > 0.5) small(ctx, name, cx, cy + 140, '#fff', 4);
   if (t > 64 && fade > 0.5) small(ctx, about.toUpperCase(), cx, cy + 190, rgb(col), 2);
-  if (t > 90 && fade > 0.5) small(ctx, PASSIVE.has(g.id) ? 'IT IS WITH YOU NOW, ALWAYS' : `PRESS ${g.slot ? 'C' : 'Z'} TO USE IT`, cx, cy + 224, '#ffd65a', 2);
+  if (t > 90 && fade > 0.5) small(ctx, PASSIVE.has(g.id) ? 'IT WORKS BY ITSELF WHILE IT IS IN A SLOT' : `PRESS ${g.slot ? 'C' : 'Z'} TO USE IT`, cx, cy + 224, '#ffd65a', 2);
   if (t < 8) { ctx.fillStyle = `rgba(255,255,255,${1 - t / 8})`; ctx.fillRect(0, 0, W, H); }
 }
 
@@ -631,12 +630,7 @@ export function hudMoves(ctx, state, player) {
       small(ctx, 'TAKEN', r[0] + r[2] / 2, r[1] + 22, '#ff8aa0', 2);
     }
   }
-  (k.with ?? []).forEach((id, i) => { // the ones that stay, above your two slots
-    const r = [W - 58 - i * 50, H - 116 - up, 44, 42];
-    box(ctx, r, rgb(MOVES[id][3]));
-    icon(ctx, id, r[0] + 22, r[1] + 21, 4);
-  });
-  if (k.items.length && !bag) small(ctx, `SATCHEL: ${k.items.length}   (B)`, W - 108, H - 136 - up - (k.with.length ? 44 : 0), '#ffd65a');
+  if (k.items.length && !bag) small(ctx, `SATCHEL: ${k.items.length}   (B)`, W - 108, H - 136 - up, '#ffd65a');
   if (bag) satchel(ctx, k);
   if (player.got?.learned) return learned(ctx, player);
   const s = nearSpot(state, player);
@@ -658,6 +652,6 @@ export function hudMoves(ctx, state, player) {
     icon(ctx, id, r[0] + 26, r[1] + 34, 5);
     drawText(ctx, name, r[0] + 52, r[1] + 8, 2, '#fff');
     drawText(ctx, about.toUpperCase().slice(0, 36), r[0] + 52, r[1] + 34, 1, 'rgb(205,210,240)');
-    drawText(ctx, `${where(id).toUpperCase()}${on >= 0 ? `  -  IN SLOT ${on + 1}` : PASSIVE.has(id) ? (kit(player).with.includes(id) ? '  -  WITH YOU' : '  -  STAYS ON') : ''}`, r[0] + 52, r[1] + 52, 1, 'rgb(150,160,210)');
+    drawText(ctx, `${where(id).toUpperCase()}${on >= 0 ? `  -  IN SLOT ${on + 1}` : PASSIVE.has(id) ? '  -  WORKS BY ITSELF' : ''}`, r[0] + 52, r[1] + 52, 1, 'rgb(150,160,210)');
   });
 }
