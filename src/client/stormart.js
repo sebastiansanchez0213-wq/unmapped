@@ -187,9 +187,10 @@ function plantsOf(i) {
   if (list) return list;
   const [x, y, rx, ry, chain] = ISLES[i];
   list = [];
-  if (CLOUD.has(i)) { growth.set(i, list); return list; }
-  for (let n = 0; n < rx * ry / 11000 && list.length < 110; n++) {
+  const cl = CLOUD.has(i); // the clouds are a jungle: far more trees, pods and grass than the island, kept clear of the creatures' homes and the vent landings
+  for (let n = 0; n < rx * ry / (cl ? 3000 : 11000) && list.length < (cl ? 140 : 110); n++) {
     const px = x + (hash(n, i, 70) * 2 - 1) * rx, py = y + (hash(i, n, 71) * 2 - 1) * ry;
+    if (cl) { if (((px - x) / rx) ** 2 + ((py - y) / ry) ** 2 > 0.62 || FLIERS.some(f => f[0] >= 12 && Math.hypot(px - f[1], py - f[2]) < 230) || GEYSERS.some(v => Math.hypot(px - v.to[0], py - v.to[1]) < 260) || list.some(p => Math.hypot(p.x - px, p.y - py) < 70)) continue; const hh = hash(n, i, 72); list.push({ x: Math.round(px), y: Math.round(py), kind: hh < 0.62 ? Math.floor(hh * 3.2) % 2 : hh < 0.76 ? 2 : 4, chain: 0, n }); continue; }
     if (isleAt(px, py, 90) !== i || (Math.abs(px - PAD.x) < 560 && py > PAD.y - 400 && py < PAD.down + 400)) continue; // not under the ship
     if (WONDERS.some(w => Math.hypot(px - w.x, py - w.y) < 230)) continue;
     if (i === 0 && Math.hypot((px - POND.x) / POND.rx, (py - POND.y) / POND.ry) < 1.2) continue;
@@ -356,7 +357,8 @@ function vent(ctx, x, y, st, t, i) {
   }
 }
 function cloudwing(ctx, x, y, t, flip, flying, part = 'all') {
-  const s = pen(ctx, x, y), f = flip ? -1 : 1;
+  const s0 = pen(ctx, x, y), f = flip ? -1 : 1, SC = 0.72; // the Cloudwing is drawn a bit smaller than it was
+  const s = { R: (a, b, w, h, c) => s0.R(a * SC, b * SC, w * SC, h * SC, c), oval: (a, b, rx, ry, c) => s0.oval(a * SC, b * SC, rx * SC, ry * SC, c), puff: (a, b, r, d, m, l) => s0.puff(a * SC, b * SC, r * SC, d, m, l) };
   const beat = flying ? Math.sin(t * 0.18) : Math.sin(t * 0.04) * 0.25;
   const R = (dx, dy, w, h, c) => s.R(f > 0 ? dx : -dx - w + 1, dy, w, h, c), O = (dx, dy, rx, ry, c) => s.oval(f * dx, dy, rx, ry, c), P = (dx, dy, r) => s.puff(f * dx, dy, r, '#b8c4e8', '#eef2ff', '#ffffff');
   const lift = flying ? 0 : -9;
@@ -489,7 +491,7 @@ export function standingStorm(g, ws, cx, cy, clock, viewer) {
   for (let i = 0; i < ISLES.length; i++) {
     const [x, y, rx, ry] = ISLES[i];
     if (x + rx < cx - 200 || x - rx > cx + W + 200 || y + ry < cy - 100 || y - ry > cy + H + 260) continue;
-    for (const p of plantsOf(i)) if (seen(p.x, p.y)) out.push({ id: `plant${p.x},${p.y}`, y: p.y, draw: () => plant(ctx, p.x - cx, p.y - cy, p, clock) });
+    for (const p of plantsOf(i)) if (seen(p.x, p.y)) out.push({ id: `plant${p.x},${p.y}`, y: p.y, draw: () => plant(ctx, p.x - cx, p.y - cy - (CLOUD.has(i) ? CLOUD_H : 0), p, clock) });
   }
   WONDERS.forEach((w, i) => {
     if (!seen(w.x, w.y)) return;
