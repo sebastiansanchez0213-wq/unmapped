@@ -115,7 +115,7 @@ export class DeckScreen {
     if (pressed.has('f')) this.followNext(state);
     if (state.landed && pressed.has('j')) this.planet.notes = !this.planet.notes;
 
-    commands.push(...moveInput(input, state, player)); // Z and C work aboard too
+    commands.push(...moveInput(input, state, player, m => ({ x: m.x + this.cameraX, y: m.y + this.cameraY }))); // Z and C work aboard too
 
     let x = 0, y = 0;
     if (held.has('a') || held.has('arrowleft')) x -= 1;
@@ -325,7 +325,7 @@ export class DeckScreen {
     if (player.sitting === 0) this.point(g, state, player, deck, cx, cy);
     this.drawBars(g, state, player, cx, cy);
 
-    if (player.area === 'deck') drawMoves(ctx, state, cx, cy, clock, 'deck');
+    if (player.area === 'deck') { drawMoves(ctx, state, cx, cy, clock, 'deck', 'ground'); drawMoves(ctx, state, cx, cy, clock, 'deck', 'air'); }
 
     Hud.prompt(g, this.promptText(state, player), player.notice);
     if (state.landed) { // the same notepad and lesson as outside

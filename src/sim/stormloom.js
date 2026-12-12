@@ -331,9 +331,11 @@ function react(state, ws, out) {
       else if (kind === 24) want = d < 420 ? 1 : 0; // rings
       else if (kind === 25) { want = d < 280 ? 1 : 0; if (d < 150) { vx = -ux * 1.6; vy = -uy * 1.6; } } // shy
     } else { vx = -c.ox * 0.01; vy = -c.oy * 0.01; } // nobody near: it drifts back home
+    if (state.tick < (c.stay ?? 0)) { vx = 0; vy = 0; } // one you have just dragged over stays put a moment, then wanders home
     c.ox += vx; c.oy += vy;
     const m = Math.hypot(c.ox, c.oy), cap = range * 0.7;
-    if (m > cap) { c.ox *= cap / m; c.oy *= cap / m; }
+    if (m > cap && c.stay === undefined) { c.ox *= cap / m; c.oy *= cap / m; }
+    else if (m <= cap) delete c.stay;
     c.mood += (want - c.mood) * 0.06;
   });
 }

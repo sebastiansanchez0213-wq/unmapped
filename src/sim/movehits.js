@@ -2,6 +2,9 @@
 // the big ones take several, then lose a life just as they would to your own hand. Every fight keeps its own rules otherwise.
 
 import { gain } from './bag.js';
+import { WORLDS } from './worlds.js';
+import { FLIERS, flierAt } from './stormloom.js';
+import { WILDS, wildsOf, beastAt } from './wilds.js';
 import { CFG, TYPES } from './deep.js';
 import * as Puppet from './puppet.js';
 import * as Tide from './tidemother.js';
@@ -33,7 +36,7 @@ export function enemies(state) {
   (ws.beasts ?? []).forEach((b, k) => {
     if (b.dead || (b.kind === 'listener' && b.mode !== 'peek')) return;
     add(b.x, b.y, 30, 'b' + k, p => { if (!wears(state, b, p, 1)) return; b.hp--; b.hurt = 24; if (b.kind === 'spine') b.body?.pop(); if (b.hp <= 0) { Object.assign(b, { dead: true, awake: false, mode: 'dead' }); say(p, 'IT IS DEAD'); } },
-      { push: (dx, dy) => { b.x += dx * 0.4; b.y += dy * 0.4; }, hold: n => { b.timer = Math.max(b.timer ?? 0, n); } });
+      { pull: (x, y) => { b.x = x; b.y = y; }, push: (dx, dy) => { b.x += dx * 0.4; b.y += dy * 0.4; }, hold: n => { b.timer = Math.max(b.timer ?? 0, n); } });
   });
   (ws.brutes ?? []).forEach((b, k) => {
     if (b.mode === 'dead') return;
@@ -45,7 +48,7 @@ export function enemies(state) {
       (ws.slain ??= {})[b.key] = true;
       if (ws.folk) ws.folk.coins += 6;
       say(p, 'IT IS DOWN');
-    }, { hold: n => { b.cool = Math.max(b.cool ?? 0, n); } });
+    }, { pull: (x, y) => { b.x = x; b.y = y; }, hold: n => { b.cool = Math.max(b.cool ?? 0, n); } });
   });
 
   // the lurkers and guardians of the long stories
@@ -61,14 +64,14 @@ export function enemies(state) {
       if (def.type === 'lurker') D.kills++;
       for (const q of out) say(q, def.type === 'lurker' ? `${def.name} DOWN (${D.kills})` : `${def.name} IS BEATEN`);
       (D.beaten ??= {})[f.def] = 1;
-    }, { hold: () => { if (f.st !== 'idle') set2(f, 'recover'); } });
+    }, { pull: (x, y) => { f.x = x; f.y = y; }, hold: () => { if (f.st !== 'idle') set2(f, 'recover'); } });
   }
 
   // Flesheng's mites, Doodlum's scribbles, Circuitra's bugs
-  for (const q of ws.pests ?? []) add(q.x, q.y, 14, 'q' + q.n, p => { if (!wears(state, q, p, 1, 10)) return; q.flash = 9; if (--q.hp <= 0) ws.pests = ws.pests.filter(o => o !== q); }, { push: (dx, dy) => { q.x += dx * 0.3; q.y += dy * 0.3; } });
-  (ws.hounds ?? []).forEach((h, k) => add(h.x, h.y - 10, 24, 'h' + k, p => { ws.hounds = ws.hounds.filter(o => o !== h); say(p, 'RUBBED OUT!'); }, { push: (dx, dy) => { h.x += dx * 0.4; h.y += dy * 0.4; } }));
-  (ws.bats ?? []).forEach((b, k) => add(b.x, b.y - 30, 24, 'w' + k, p => { ws.bats = ws.bats.filter(o => o !== b); say(p, 'RUBBED OUT!'); }));
-  (ws.bugs ?? []).forEach((b, k) => { if (!b.dead) add(b.x, b.y, 24, 'g' + k, p => { b.dead = 3000; ws.debugged++; say(p, 'DEBUGGED'); }); });
+  for (const q of ws.pests ?? []) add(q.x, q.y, 14, 'q' + q.n, p => { if (!wears(state, q, p, 1, 10)) return; q.flash = 9; if (--q.hp <= 0) ws.pests = ws.pests.filter(o => o !== q); }, { pull: (x, y) => { q.x = x; q.y = y; }, push: (dx, dy) => { q.x += dx * 0.3; q.y += dy * 0.3; } });
+  (ws.hounds ?? []).forEach((h, k) => add(h.x, h.y - 10, 24, 'h' + k, p => { ws.hounds = ws.hounds.filter(o => o !== h); say(p, 'RUBBED OUT!'); }, { pull: (x, y) => { h.x = x; h.y = y; }, push: (dx, dy) => { h.x += dx * 0.4; h.y += dy * 0.4; } }));
+  (ws.bats ?? []).forEach((b, k) => add(b.x, b.y - 30, 24, 'w' + k, p => { ws.bats = ws.bats.filter(o => o !== b); say(p, 'RUBBED OUT!'); }, { pull: (x, y) => { b.x = x; b.y = y + 30; } }));
+  (ws.bugs ?? []).forEach((b, k) => { if (!b.dead) add(b.x, b.y, 24, 'g' + k, p => { b.dead = 3000; ws.debugged++; say(p, 'DEBUGGED'); }, { pull: (x, y) => { b.x = x; b.y = y; } }); });
 
   // ---- the big ones ----
   const w = ws.wr;
@@ -138,3 +141,26 @@ export function enemies(state) {
   return list;
 }
 const set2 = (f, st) => { f.st = st; f.t = 0; };
+/** Everything that can be aimed at or hooked: the enemies, and the harmless animals too (a blow only startles those). */
+export function targets(state) {
+  const list = enemies(state), ws = state.worlds?.[state.landed];
+  if (!ws) return list;
+  const add = (x, y, r, key, pull, push, hit = () => {}) => list.push({ x, y, r, key, pull, push, hit });
+  if (state.landed === 'Stormloom') FLIERS.forEach((_, k) => {
+    const f = flierAt(k, state.tick, ws), mood = () => ((ws.cl ??= {})[k] ??= { ox: 0, oy: 0, mood: 0 });
+    const move = (x, y) => { const c = mood(); c.ox += x - f.x; c.oy += y - f.y; c.held = { until: state.tick + 2, x, y }; c.stay = state.tick + 300; };
+    add(f.x, f.y, 34, 'f' + k, move, (dx, dy) => { const c = mood(); c.ox += dx; c.oy += dy; }, () => { mood().mood = 1; });
+  });
+  for (const c of ws.herd ?? []) add(c.x, c.y, 30, 'c' + c.n, (x, y) => { c.x = x; c.y = y; }, (dx, dy) => { c.x += dx; c.y += dy; });
+  (ws.snakes ?? []).forEach((s, k) => add(s.x, s.y, 24, 'n' + k, (x, y) => { s.x = x; s.y = y; s.body?.unshift([x, y]); if (s.body) s.body.length = Math.min(14, s.body.length); }));
+  const cfg = WILDS[state.landed], near = Object.values(state.players).filter(p => p.area === 'planet');
+  if (cfg && ws.wild && near.length) {
+    const flip = y => (cfg.flips ? cfg.flips(ws, y) : y);
+    for (const c of wildsOf(state.landed, WORLDS[state.landed]).beasts) {
+      const at = beastAt(cfg, ws, c, state.tick), y = flip(at.y);
+      if (!near.some(p => Math.hypot(p.x - at.x, p.y - y) < 900)) continue;
+      add(at.x, y, 22, 'l' + c.i, (x, yy) => { ws.wild.pets[c.i] = { x, y: flip(yy), vx: 0, until: state.tick + 500 }; });
+    }
+  }
+  return list;
+}
