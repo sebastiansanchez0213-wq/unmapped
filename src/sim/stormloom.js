@@ -168,9 +168,9 @@ export const SPECIES = [
 /** Each one out there: [species, home x, home y, how far it ranges, speed]. The first five live round the landing. */
 export const FLIERS = []; // for now the whole planet has only one animal: the Nimbuswing, pushed below
 // the cloud life: two or three of each on the clouds, never on the ground
-for (const [ci, kind] of [[3, 15], [9, 16], [13, 16]]) {
+for (const [ci, kind] of [[3, 15], [9, 16]]) {
   const [x, y, rx] = ISLES[1 + ci];
-  FLIERS.push(kind === 15 ? [kind, x, y, 0, 0] : [kind, x, y, Math.round(rx * 0.5), 0.003 + lot(ci, kind) * 0.003]); // the Lanternroot is rooted, the Haloworms drift
+  FLIERS.push(kind === 15 ? [kind, x, y, 0, 0] : [kind, x, y, Math.round(rx * 0.55), 0.0022 + lot(ci, kind) * 0.002]); // the Lanternroot is rooted, the Haloworms drift
 }
 CHAINS.forEach((_, c) => {
   if (c < 4) return;

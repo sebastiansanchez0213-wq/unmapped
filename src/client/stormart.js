@@ -291,16 +291,22 @@ function cloudLife(ctx, x, y, k, t, flip, mood = 0) {
     for (const [dx, dy, fl] of [[-7, -8, -1], [6, -13, 1], [-6, -18, -1]]) { s.oval(dx + sway * 0.3, dy, 5, 2, '#d0e8fa'); s.R(dx + sway * 0.3 + fl * 3, dy - 2, 2, 2, '#ffffff'); }
     s.oval(2 + sway, -34, 9 + mood * 3, 9 + mood * 3, `rgba(180,225,255,${glow})`); s.oval(2 + sway, -34, 7, 7, '#7cb4e8'); s.oval(2 + sway, -35, 5, 5, mood > 0.5 ? '#ffffff' : '#d8f0ff'); s.R(0 + sway, -37, 3, 3, '#ffffff');
     const look = mood > 0.5 ? 1 : 0; s.R(-1 + sway + look, -34, 2, 2, '#18284c'); s.R(5 + sway + look, -34, 2, 2, '#18284c');
-  } else if (k === 16) { // HALOWORM: a simple chain of seven pastel rings with dark outlines, one eye at the front and a gold halo
-    const bob = Math.sin(t * 0.05) * 2, wig = t * 0.07;
-    for (let j = 0; j < 7; j++) {
-      const px = f * (-18 + j * 6), py = -14 + bob + Math.sin(wig - j * 0.9) * 4, r = 5 - Math.abs(j - 3) * 0.3, blue = j % 2 === 0;
-      s.oval(px, py, r + 1, r * 0.85 + 1, blue ? '#4a5a9c' : '#6a50a0'); // the dark outline
-      s.puff(px, py, r, blue ? '#a8d0f0' : '#d4c8f4', blue ? '#d8ecfc' : '#ece4fc', '#ffffff');
+  } else if (k === 16) { // HALOWORM: now huge, nearly a dragon: a long chain of pastel rings with dark outlines, a horned head with one big eye, small paddle fins and a gold halo
+    const N = 12, S = 1.6, bob = Math.sin(t * 0.04) * 3, wig = t * 0.05;
+    const seg = j => ({ x: f * (-(N - 1) * 3.4 * S + j * 6.8 * S), y: -26 * S / 2 + bob + Math.sin(wig - j * 0.7) * 6 * S / 2, r: (3.6 + Math.sin((j + 0.5) / N * Math.PI) * 2.8) * S * 0.62 });
+    for (let j = 0; j < N; j++) {
+      const p = seg(j), blue = j % 2 === 0;
+      if (j > 1 && j < N - 1 && j % 2) { s.R(p.x - 2, p.y + p.r * 0.7, 2, 5, '#4a5a9c'); s.R(p.x + 1, p.y + p.r * 0.7, 2, 5, '#4a5a9c'); } // paddle fins under every other ring
+      s.oval(p.x, p.y, p.r + 1, p.r * 0.85 + 1, blue ? '#4a5a9c' : '#6a50a0'); // the dark outline
+      s.puff(p.x, p.y, p.r, blue ? '#a8d0f0' : '#d4c8f4', blue ? '#d8ecfc' : '#ece4fc', '#ffffff');
+      if (j < N - 1 && j % 3 === 1) s.R(p.x - 1, p.y - p.r - 2, 2, 3, '#4a5a9c'); // a ridge of small spikes down the back
     }
-    const hx = f * 18, hy = -14 + bob + Math.sin(wig - 5.4) * 4;
-    s.oval(hx + f * 2, hy - 1, 3, 3, '#4a5a9c'); s.oval(hx + f * 2, hy - 1, 2.2, 2.2, '#ffffff'); s.R(hx + f * 2 - 0.5, hy - 1.2, 1.5, 1.5, '#18284c'); // one big eye
-    s.oval(hx, hy - 12, 7, 2, '#a88a30'); s.oval(hx, hy - 12, 6, 1.4, '#fff2c8'); // the halo, with a dark rim
+    const h = seg(N - 1), hx = h.x + f * 3 * S * 0.6, hy = h.y;
+    s.oval(hx + f * 4, hy + 2, 6 * S * 0.62 + 1, 3 * S * 0.62 + 1, '#4a5a9c'); s.oval(hx + f * 4, hy + 2, 6 * S * 0.62, 3 * S * 0.62, '#a8d0f0'); // the snout
+    s.oval(hx + f * 2, hy - 2, 3.6, 3.6, '#4a5a9c'); s.oval(hx + f * 2, hy - 2, 2.8, 2.8, '#ffffff'); s.R(hx + f * 2 - 0.5, hy - 2.2, 1.8, 1.8, '#18284c'); // one big eye
+    for (const [dx, tilt] of [[-2, -1], [3, 1]]) for (let n = 0; n < 6; n++) { s.R(hx + f * (dx + tilt * n * 1.1) - 1, hy - 8 - n * 3, 3, 3.4, '#4a5a9c'); s.R(hx + f * (dx + tilt * n * 1.1), hy - 8 - n * 3, 1.5, 3, n > 3 ? '#fff2c8' : '#d4c8f4'); } // two long antlers, gold at the tips
+    s.oval(hx, hy - 30 + Math.sin(t * 0.07) * 1.5, 13, 3.2, '#a88a30'); s.oval(hx, hy - 30 + Math.sin(t * 0.07) * 1.5, 11.6, 2.4, '#fff2c8'); // the halo, with a dark rim
+    for (let j = 0; j < 5; j++) s.R(seg(0).x - f * (4 + j * 3), seg(0).y + Math.sin(wig + j) * 3 - j, 2.4, 2, `rgba(255,248,214,${0.85 - j * 0.16})`); // sparkle trail
   } else if (k === 17) { // FRILLCHIME: a bell with ribbons that rings
     const sway = Math.sin(t * 0.08) * 2, ring = mood > 0.5 ? ((t % 36) < 10 ? 1 : 0) : ((t % 90) < 12 ? 1 : 0), bob = Math.round(Math.sin(t * 0.06) * 3);
     for (let j = -3; j <= 3; j++) for (let n = 0; n < 9; n++) s.R(j * 3 + Math.sin(t * 0.1 + n * 0.6 + j) * 2, -10 + bob + n * 1.6, 2, 2, n % 2 ? '#a8d4f4' : '#e8f6ff');
