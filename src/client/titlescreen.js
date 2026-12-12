@@ -186,7 +186,7 @@ export class TitleScreen {
 
   start() {
     if (this.fade) return;
-    if (!this.actions.chosen()) return this.actions.avatar(() => this.start()); // first time: who are you?
+    if (!this.go && !this.actions.chosen()) return this.actions.avatar(() => this.start()); // first time: who are you?
     this.fade = 1;
     sfx('launch', 70);
   }
