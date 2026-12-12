@@ -9,6 +9,7 @@ import { sfx } from './audio.js';
 let admin = false, slot = 0;
 const inside = (x, y, [bx, by, bw, bh]) => x >= bx && x < bx + bw && y >= by && y < by + bh;
 const SLOT = i => [W - 210 + i * 102, H - 66, 94, 56];
+const lift = player => (player.area === 'deck' ? 86 : 0); // aboard, the boxes sit above the prompt bar and the deck's plan
 const CELL = i => [58 + (i % 4) * 213, 96 + Math.floor(i / 4) * 58, 204, 50];
 const SLOTPICK = i => [590 + i * 130, 52, 120, 30];
 const rgb = (c, a = 1) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
@@ -16,7 +17,8 @@ const rgb = (c, a = 1) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
 /** Keys and clicks. Returns the commands, and takes the keys it used. */
 export function moveInput(input, state, player) {
   const out = [], { pressed } = input;
-  if (player.area !== 'planet' || player.mini?.id) { admin = false; return out; }
+  if ((player.area !== 'planet' && player.area !== 'deck') || player.mini?.id) { admin = false; return out; }
+  const up = lift(player);
   if (pressed.has('i')) { admin = !admin; sfx(admin ? 'open' : 'close', 60); }
   if (admin) {
     if (pressed.has('escape')) admin = false;
@@ -31,7 +33,7 @@ export function moveInput(input, state, player) {
   }
   if (nearSpot(state, player)) for (const i of [0, 1]) if (pressed.has(String(i + 1))) { out.push({ type: 'moveSwap', slot: i }); sfx('glint', 80); }
   for (const [i, key] of [[0, 'z'], [1, 'c']]) {
-    const clicked = input.clicks.some(c => inside(c.x, c.y, SLOT(i)));
+    const clicked = input.clicks.some(c => inside(c.x, c.y + up, SLOT(i)));
     if (pressed.has(key) || clicked) { out.push({ type: 'move', slot: i }); if (!kit(player).cool[i]) sfx(kit(player).slots[i] === 'dash' ? 'pop' : 'tip', 45); }
   }
   return out;
@@ -67,8 +69,8 @@ function icon(ctx, id, x, y) {
   ICONS[id].split('/').forEach((row, j) => { for (let i = 0; i < 7; i++) if (row[i] === '#') ctx.fillRect(Math.round(x) - 10 + i * 3, Math.round(y) - 10 + j * 3, 3, 3); });
 }
 /** Items lying about, and everything in the air. */
-export function drawMoves(ctx, state, cx, cy, clock) {
-  for (const s of state.moveSpots?.[state.landed] ?? []) {
+export function drawMoves(ctx, state, cx, cy, clock, where = state.landed) {
+  for (const s of state.moveSpots?.[where] ?? []) {
     const x = s.x - cx, y = s.y - cy, bob = Math.sin(clock * 0.06 + s.x) * 4;
     if (x < -40 || x > W + 40 || y < -60 || y > H + 40) continue;
     ctx.fillStyle = 'rgba(20,20,40,0.3)'; ctx.fillRect(x - 10, y + 6, 20, 5);
@@ -77,7 +79,7 @@ export function drawMoves(ctx, state, cx, cy, clock) {
     icon(ctx, s.id, x, y - 10 + bob);
   }
   for (const f of state.moveFx ?? []) {
-    if (f.on !== state.landed) continue;
+    if (f.on !== where) continue;
     const x = f.x - cx, y = f.y - cy, u = f.t / f.life, kind = f.kind;
     if (kind === 'slash') { const a0 = Math.atan2(f.dy, f.dx); for (let i = -8; i <= 8; i++) { const a = a0 + i * 0.14; for (let r = 46; r <= 70; r += 8) if (Math.abs(i) < 9 - u * 6) px(ctx, x + Math.cos(a) * r, y + Math.sin(a) * r, r > 60 ? 6 : 4, r > 60 ? '#fff' : 'rgba(180,210,255,0.8)'); } }
     else if (kind === 'streak') for (let i = 0; i < 10; i++) px(ctx, x + f.dx * i * 19, y + f.dy * i * 19 + (i % 3 - 1) * 6, 8 - u * 6, `rgba(190,225,255,${(1 - u) * (i / 10 + 0.2)})`);
@@ -119,10 +121,10 @@ const small = (ctx, s, x, y, col = '#fff', k = 1) => drawText(ctx, s, Math.round
 
 /** The two ability boxes, the question by a hidden item, and the admin's list. */
 export function hudMoves(ctx, state, player) {
-  if (player.area !== 'planet' || player.mini?.id) return;
-  const k = kit(player);
+  if ((player.area !== 'planet' && player.area !== 'deck') || player.mini?.id) return;
+  const k = kit(player), up = lift(player);
   for (const i of [0, 1]) {
-    const r = SLOT(i), id = k.slots[i], [name, , cool, col] = MOVES[id];
+    const r = SLOT(i).map((v, j) => (j === 1 ? v - up : v)), id = k.slots[i], [name, , cool, col] = MOVES[id];
     box(ctx, r, rgb(col));
     icon(ctx, id, r[0] + r[2] / 2, r[1] + 20);
     small(ctx, name.length > 14 ? name.slice(0, 14) : name, r[0] + r[2] / 2, r[1] + 42);

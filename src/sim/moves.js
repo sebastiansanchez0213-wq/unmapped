@@ -3,6 +3,7 @@
 
 import { WORLDS } from './worlds.js';
 import { FLIERS, flierAt } from './stormloom.js';
+import { enemies } from './movehits.js';
 
 // id: [name, what it does, ticks before it can be used again, colour]
 export const MOVES = {
@@ -86,6 +87,7 @@ export const nearSpot = (state, p) => (p.area === 'planet' ? spots(state)?.find(
 
 /** Hit whatever lives there: knock it away from (x, y), hurt what can be hurt, and hold it for `hold` ticks. */
 function strikeAt(state, p, x, y, r, push, hold = 0) {
+  if (p?.area === 'deck') return 0;
   const ws = state.worlds?.[state.landed];
   let hit = 0;
   if (!ws) return 0;
@@ -98,12 +100,13 @@ function strikeAt(state, p, x, y, r, push, hold = 0) {
       if (hold) c.held = { until: state.tick + hold, x: f.x, y: f.y };
     });
   }
-  for (const b of ws.beasts ?? []) { // Derma's creatures
-    if (b.dead || Math.hypot(b.x - x, b.y - y) > r + 30) continue;
-    const d = Math.hypot(b.x - x, b.y - y) || 1;
-    b.x += (b.x - x) / d * push * 0.5; b.y += (b.y - y) / d * push * 0.5;
-    if (!(b.hurt > 0)) { b.hp--; b.hurt = 24; if (b.hp <= 0) Object.assign(b, { dead: true, awake: false, mode: 'dead' }); }
-    if (hold) b.timer = Math.max(b.timer ?? 0, hold);
+  const out = Object.values(state.players).filter(q => q.area === 'planet' && !q.deep);
+  for (const e of enemies(state)) {
+    const d = Math.hypot(e.x - x, e.y - y);
+    if (d > r + e.r) continue;
+    if (hold) e.hold?.(hold);
+    if (e.push && d > 0) e.push((e.x - x) / d * push, (e.y - y) / d * push);
+    e.hit(p, out);
     hit++;
   }
   return hit;
@@ -116,7 +119,7 @@ function nearest(state, x, y, r, skip = []) {
   if (!ws) return null;
   const look = (px, py, key) => { const e = Math.hypot(px - x, py - y); if (e < d && !skip.includes(key)) { d = e; best = [px, py, key]; } };
   if (state.landed === 'Stormloom') FLIERS.forEach((_, k) => { const f = flierAt(k, state.tick, ws); look(f.x, f.y, 'f' + k); });
-  (ws.beasts ?? []).forEach((b, k) => { if (!b.dead) look(b.x, b.y, 'b' + k); });
+  for (const e of enemies(state)) look(e.x, e.y, e.key);
   return best;
 }
 
@@ -124,12 +127,17 @@ const add = (state, o) => { (state.moveFx ??= []).push({ t: 0, on: state.landed,
 
 function use(state, p, slot) {
   const k = kit(p), id = k.slots[slot];
-  if (k.cool[slot] > 0 || p.area !== 'planet' || p.deep || p.mini?.id) return; // (p.talk stays set after a talk is over, so it says nothing here)
+  if (k.cool[slot] > 0 || (p.area !== 'planet' && p.area !== 'deck') || p.deep || p.mini?.id) return; // (p.talk stays set after a talk is over, so it says nothing here)
   k.cool[slot] = MOVES[id][2];
   k.n++;
   const [dx, dy] = aim(p), at = { x: p.x, y: p.y, dx, dy, who: p.id }, ahead = d => [p.x + dx * d, p.y + dy * d];
   const fx = (kind, more = {}) => add(state, { kind, ...at, ...more });
   const hit = (x, y, r, push, hold) => strikeAt(state, p, x, y, r, push, hold);
+  if (p.area === 'deck') { // aboard: the same picture, and the ones that move you give you a kick off (nothing here to hurt)
+    add(state, { kind: id === 'slash' ? 'slash' : id === 'spin' ? 'spin' : 'streak', ...at, on: 'deck', life: id === 'slash' ? 12 : 18 });
+    if (['dash', 'blink', 'grapple', 'rainbow', 'air'].includes(id)) { p.vx = dx * 9; p.vy = dy * 9; }
+    return;
+  }
   if (id === 'slash') { fx('slash', { life: 12 }); hit(...ahead(50), 80, 60); }
   else if (id === 'dash') { fx('streak', { life: 16 }); slide(state, p, dx, dy, 190); }
   else if (id === 'spin') { fx('spin', { life: 18 }); hit(p.x, p.y, 130, 90); }
@@ -183,7 +191,6 @@ export function movesCommand(state, player, c) {
 
 /** Once a tick: cooldowns, and everything still in the air. */
 export function movesTick(state) {
-  if (!state.landed) return;
   const crew = Object.values(state.players);
   for (const p of crew) if (p.kit) p.kit.cool = p.kit.cool.map(c => Math.max(0, c - 1));
   spots(state);
@@ -214,5 +221,5 @@ export function movesTick(state) {
     else if (f.kind === 'rainbow') { if (f.t % 10 === 1) for (let i = 0; i <= 5; i++) strikeAt(state, p, f.x + (f.tx - f.x) * i / 5, f.y + (f.ty - f.y) * i / 5, 45, 50); }
     else if (f.kind === 'orbit' && p) { f.x = p.x; f.y = p.y; if (f.t % 8 === 0) for (let i = 0; i < 3; i++) { const a = f.t * 0.12 + i * 2.09; strikeAt(state, p, p.x + Math.cos(a) * 80, p.y + Math.sin(a) * 55, 40, 40); } }
   }
-  state.moveFx = state.moveFx.filter(f => f.t < f.life && f.on === state.landed);
+  state.moveFx = state.moveFx.filter(f => f.t < f.life && (f.on === state.landed || f.on === 'deck'));
 }

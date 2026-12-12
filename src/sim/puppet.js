@@ -47,7 +47,7 @@ const FINALE = PHASES.length - 1;
 
 const say = (player, text) => { player.notice = text; player.noticeId++; };
 const tell = (player, ...lines) => { player.talk = { n: (player.talk?.n ?? 0) + 1, lines }; };
-const at = ([x, y]) => ({ x: ARENA.x + x, y: ARENA.y + y });
+export const at = ([x, y]) => ({ x: ARENA.x + x, y: ARENA.y + y });
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
 export const fighting = ws => ws.puppet?.state === 'fight';
@@ -324,7 +324,7 @@ function remember(state, ws, cast, out) {
   }
 }
 
-function strike(state, ws, out) {
+export function strike(state, ws, out) {
   const b = ws.puppet;
   b.hp--;
   b.hurt = 30;

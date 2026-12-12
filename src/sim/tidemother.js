@@ -59,7 +59,7 @@ export function tow(ws, player) {
 export const inked = (f, p) => !!f && (f.pools ?? []).some(([x, y, age]) => age >= INK_FLY && Math.hypot(p.x - x, p.y - y) < INK_R);
 
 /** One of his lives goes. */
-function strike(ws, player) {
+export function strike(ws, player) {
   const f = ws.tide;
   f.hits++;
   player.zapped = (player.zapped ?? 0) + 1;

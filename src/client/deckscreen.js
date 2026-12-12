@@ -1,7 +1,8 @@
-﻿// Aboard the ship (the drawing and keys of ShipInterior.java). The camera follows this player; the rest of the
+// Aboard the ship (the drawing and keys of ShipInterior.java). The camera follows this player; the rest of the
 // crew are drawn where they are. Panels (status board, mini-games, wardrobe) and loose particles are this
 // player's own and never go into the shared state.
 
+import { moveInput, drawMoves, hudMoves } from './moveart.js';
 import { VIEW_W, VIEW_H, tripLeft } from '../sim/space.js';
 import * as D from '../sim/deck.js';
 import * as S from '../sim/shipsim.js';
@@ -113,6 +114,8 @@ export class DeckScreen {
     }
     if (pressed.has('f')) this.followNext(state);
     if (state.landed && pressed.has('j')) this.planet.notes = !this.planet.notes;
+
+    commands.push(...moveInput(input, state, player)); // Z and C work aboard too
 
     let x = 0, y = 0;
     if (held.has('a') || held.has('arrowleft')) x -= 1;
@@ -322,6 +325,8 @@ export class DeckScreen {
     if (player.sitting === 0) this.point(g, state, player, deck, cx, cy);
     this.drawBars(g, state, player, cx, cy);
 
+    if (player.area === 'deck') drawMoves(ctx, state, cx, cy, clock, 'deck');
+
     Hud.prompt(g, this.promptText(state, player), player.notice);
     if (state.landed) { // the same notepad and lesson as outside
       this.planet.drawBanner(g, state);
@@ -332,6 +337,8 @@ export class DeckScreen {
       if (prefs.sidebar) Hud.sidePanel(g, state, clock, this.hallName(deck, player), this.roomName(deck, player), alerts, this.tracked(state), code);
       Hud.sideTab(g, prefs.sidebar, alerts);
     }
+
+    if (player.area === 'deck' && !this.game && this.tab < 0) hudMoves(ctx, state, player);
 
     if (this.game) this.game.draw(g, state, player.notice);
     if (player.sitting > 0) {
