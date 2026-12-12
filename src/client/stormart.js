@@ -293,7 +293,7 @@ function cloudLife(ctx, x, y, k, t, flip, mood = 0) {
     const look = mood > 0.5 ? 1 : 0; s.R(-1 + sway + look, -34, 2, 2, '#18284c'); s.R(5 + sway + look, -34, 2, 2, '#18284c');
   } else if (k === 16) { // HALOWORM: now huge, nearly a dragon: a long chain of pastel rings with dark outlines, a horned head with one big eye, small paddle fins and a gold halo
     const N = 12, S = 1.6, bob = Math.sin(t * 0.04) * 3, wig = t * 0.05;
-    const seg = j => ({ x: f * (-(N - 1) * 3.4 * S + j * 6.8 * S), y: -26 * S / 2 + bob + Math.sin(wig - j * 0.7) * 6 * S / 2, r: (3.6 + Math.sin((j + 0.5) / N * Math.PI) * 2.8) * S * 0.62 });
+    const seg = j => { const r = (3.6 + Math.sin((j + 0.5) / N * Math.PI) * 2.8) * S * 0.62; return { x: f * (-(N - 1) * 3.4 * S + j * 6.8 * S) + Math.sin(wig - j * 0.7) * 3, y: -r * 0.55 + Math.abs(Math.sin(wig - j * 0.7)) * 1.2, r }; }; // it lies on the ground and slithers, no floating
     for (let j = 0; j < N; j++) {
       const p = seg(j), blue = j % 2 === 0;
       if (j > 1 && j < N - 1 && j % 2) { s.R(p.x - 2, p.y + p.r * 0.7, 2, 5, '#4a5a9c'); s.R(p.x + 1, p.y + p.r * 0.7, 2, 5, '#4a5a9c'); } // paddle fins under every other ring
@@ -325,13 +325,13 @@ function cloudLife(ctx, x, y, k, t, flip, mood = 0) {
     s.oval(0, -18, 4, 3, '#7cb4e8'); s.R(-1, -19, 2, 2, '#ffffff');
   } else if (k === 19) { // KNOTSPIRIT: a trefoil knot of pastel ribbon with one eye in the middle, a star at each loop tip, slowly turning
     const turn = t * 0.012, K = 54, pts = [];
-    for (let j = 0; j < K; j++) { const u = j / K * Math.PI * 2, x = Math.sin(u) + 2 * Math.sin(2 * u), y = Math.cos(u) - 2 * Math.cos(2 * u), c = Math.cos(turn), sn = Math.sin(turn); pts.push([(x * c - y * sn * 0.3) * 4.6, -26 + (y * c + x * sn * 0.3) * 3.6, j]); }
+    for (let j = 0; j < K; j++) { const u = j / K * Math.PI * 2, x = Math.sin(u) + 2 * Math.sin(2 * u), y = Math.cos(u) - 2 * Math.cos(2 * u), c = Math.cos(turn), sn = Math.sin(turn); pts.push([(x * c - y * sn * 0.3) * 4.6, -11 + (y * c + x * sn * 0.3) * 3.3, j]); }
     for (const [x, y] of pts) s.oval(x, y, 2.5, 2.5, '#5a68a8'); // every outline first, so the ribbon reads as one band
     for (const [x, y, j] of pts) s.oval(x, y, 1.7, 1.7, (j >> 1) % 3 === 0 ? '#fcdce8' : (j >> 1) % 3 === 1 ? '#c8e0fa' : '#e4daf8');
     for (const [x, y, j] of pts) if (j % 6 === 0) s.R(x - 0.6, y - 0.8, 1.2, 1.2, '#ffffff');
-    s.oval(0, -26, 4.8, 4.6, '#5a68a8'); s.oval(0, -26, 3.8, 3.6, '#f4f8ff'); s.oval(mood * 0.8, -25.6, 2.2, 2.6, '#3a3a78'); s.oval(-0.4 + mood * 0.8, -26.8, 0.7, 0.9, '#ffffff');
-    for (let k2 = 0; k2 < 3; k2++) { const ang = k2 * 2.094 - 1.57 + turn, sx = Math.cos(ang) * 22, sy = -26 + Math.sin(ang) * 17; s.oval(sx, sy, 1.2, 3, '#b8943c'); s.oval(sx, sy, 3, 1.2, '#b8943c'); s.oval(sx, sy, 0.9, 0.9, '#fff4cc'); }
-    s.oval(0, -48, 6, 1.7, '#b8943c'); s.oval(0, -48, 4.8, 1.1, '#fff4cc'); // a small halo
+    s.oval(0, -11, 4.8, 4.6, '#5a68a8'); s.oval(0, -11, 3.8, 3.6, '#f4f8ff'); s.oval(mood * 0.8, -10.6, 2.2, 2.6, '#3a3a78'); s.oval(-0.4 + mood * 0.8, -11.8, 0.7, 0.9, '#ffffff');
+    for (let k2 = 0; k2 < 3; k2++) { const ang = k2 * 2.094 - 1.57 + turn, sx = Math.cos(ang) * 22, sy = -11 + Math.sin(ang) * 14; s.oval(sx, sy, 1.2, 3, '#b8943c'); s.oval(sx, sy, 3, 1.2, '#b8943c'); s.oval(sx, sy, 0.9, 0.9, '#fff4cc'); }
+    s.oval(0, -29, 6, 1.7, '#b8943c'); s.oval(0, -29, 4.8, 1.1, '#fff4cc'); // a small halo
   }
 }
 
