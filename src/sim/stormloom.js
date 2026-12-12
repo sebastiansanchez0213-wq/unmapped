@@ -166,10 +166,7 @@ export const SPECIES = [
 ];
 
 /** Each one out there: [species, home x, home y, how far it ranges, speed]. The first five live round the landing. */
-export const FLIERS = [
-  [0, ...at0(-0.3, 0.2), 320, 0.004], [1, ...at0(0.3, -0.3), 330, 0.011], [2, ...at0(0, -0.7), 480, 0.0026],
-  [3, ...at0(-0.6, -0.2), 360, 0.002], [4, ...at0(0.1, 0.7), 620, 0.0034],
-];
+export const FLIERS = []; // for now the whole planet has only one animal: the Nimbuswing, pushed below
 // the cloud life: two or three of each on the clouds, never on the ground
 for (const [ci, kind] of [[3, 15]]) {
   const [x, y, rx] = ISLES[1 + ci];
