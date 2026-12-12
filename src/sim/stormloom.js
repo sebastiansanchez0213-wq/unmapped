@@ -160,17 +160,17 @@ export const SPECIES = [
   ['SHEETFOLD', 'A creature as flat as a page. It folds itself smaller to cross a gap, and opens again on the far side with a faint click.'],
   ['LANTERNROOT', 'A pale stalk rooted in the cloud, with a blue bulb for a head. It sways, and glows brighter when something warm walks up to it.'],
   ['HALOWORM', 'A chain of soft rings that floats rather than crawls. The gold halo over its head is not part of it: it is a separate thing that follows, and nobody knows what it is.'],
-  ['FRILLCHIME', 'A bell with ribbons for a skirt. It rings softly when something warm is near, and nobody has caught it ringing for itself.'],
+  ['HYMNSTACK', 'Seven discs balanced one on another, each marked with a different rune. When someone stands near, the runes light one by one, in an order that sounds a little like singing.'],
   ['PALEMOTES', 'Not one creature but sixty tiny ones, flying in a ring round a leader that is no bigger than the rest.'],
-  ['AZURE KNOT', 'A ribbon that ties itself in a knot to rest and unties itself to travel. It is never quite the same knot twice.'],
+  ['KNOTSPIRIT', 'A ribbon of pastel light tied in a three-lobed knot, with one eye where the lobes cross. It turns slowly, and has been turning, as far as anyone can tell, forever.'],
 ];
 
 /** Each one out there: [species, home x, home y, how far it ranges, speed]. The first five live round the landing. */
 export const FLIERS = []; // for now the whole planet has only one animal: the Nimbuswing, pushed below
 // the cloud life: two or three of each on the clouds, never on the ground
-for (const [ci, kind] of [[3, 15], [9, 16]]) {
+for (const [ci, kind] of [[3, 15], [9, 16], [6, 17], [12, 19]]) {
   const [x, y, rx] = ISLES[1 + ci];
-  FLIERS.push(kind === 15 ? [kind, x, y, 0, 0] : [kind, x, y, Math.round(rx * 0.55), 0.0022 + lot(ci, kind) * 0.002]); // the Lanternroot is rooted, the Haloworms drift
+  FLIERS.push(kind === 15 || kind === 17 ? [kind, x, y, 0, 0] : [kind, x, y, Math.round(rx * 0.55), 0.0022 + lot(ci, kind) * 0.002]); // the Lanternroot is rooted, the Haloworms drift
 }
 CHAINS.forEach((_, c) => {
   if (c < 4) return;
@@ -184,7 +184,7 @@ CHAINS.forEach((_, c) => {
 
 /** The kinds of flier that live in the sky as it is now. */
 export const KINDS = [...new Set(FLIERS.map(f => f[0]))];
-export const CLOUD_KINDS = [15, 16];
+export const CLOUD_KINDS = [15, 16, 17, 19];
 
 export function flierAt(k, tick, ws) {
   const [, x, y, r, speed] = FLIERS[k], t = tick * speed + k * 2.1, c = ws?.cl?.[k]; // c: how it has been moved by whoever is near

@@ -307,24 +307,31 @@ function cloudLife(ctx, x, y, k, t, flip, mood = 0) {
     for (const [dx, tilt] of [[-2, -1], [3, 1]]) for (let n = 0; n < 6; n++) { s.R(hx + f * (dx + tilt * n * 1.1) - 1, hy - 8 - n * 3, 3, 3.4, '#4a5a9c'); s.R(hx + f * (dx + tilt * n * 1.1), hy - 8 - n * 3, 1.5, 3, n > 3 ? '#fff2c8' : '#d4c8f4'); } // two long antlers, gold at the tips
     s.oval(hx, hy - 30 + Math.sin(t * 0.07) * 1.5, 13, 3.2, '#a88a30'); s.oval(hx, hy - 30 + Math.sin(t * 0.07) * 1.5, 11.6, 2.4, '#fff2c8'); // the halo, with a dark rim
     for (let j = 0; j < 5; j++) s.R(seg(0).x - f * (4 + j * 3), seg(0).y + Math.sin(wig + j) * 3 - j, 2.4, 2, `rgba(255,248,214,${0.85 - j * 0.16})`); // sparkle trail
-  } else if (k === 17) { // FRILLCHIME: a bell with ribbons that rings
-    const sway = Math.sin(t * 0.08) * 2, ring = mood > 0.5 ? ((t % 36) < 10 ? 1 : 0) : ((t % 90) < 12 ? 1 : 0), bob = Math.round(Math.sin(t * 0.06) * 3);
-    for (let j = -3; j <= 3; j++) for (let n = 0; n < 9; n++) s.R(j * 3 + Math.sin(t * 0.1 + n * 0.6 + j) * 2, -10 + bob + n * 1.6, 2, 2, n % 2 ? '#a8d4f4' : '#e8f6ff');
-    s.oval(sway * 0.3, -22 + bob, 13, 11, '#6ca8e0'); s.oval(sway * 0.3, -24 + bob, 11, 8, '#a8d4f4'); s.oval(sway * 0.3 - 3, -27 + bob, 5, 3, '#e8f6ff');
-    s.R(-1, -34 + bob, 2, 4, '#e8f6ff'); s.R(-2, -35 + bob, 4, 2, '#ffe89a');
-    if (ring) for (const [dx, dy] of [[-18, -30], [18, -26], [0, -44]]) { s.R(dx - 1, dy + bob, 3, 3, '#fff6c8'); s.R(dx + 1, dy - 3 + bob, 1, 3, '#fff6c8'); }
-  } else if (k === 18) { // PALEMOTES: sixty tiny ones in a ring round a leader
+  } else if (k === 17) { // HYMNSTACK: seven glowing discs stacked in falling sizes, each with a rune; the top disc is a face with one upright eye
+    const cols = ['#c8e0fa', '#dcd0f6', '#fcdce8', '#fff4cc', '#d0ecdc', '#c8e0fa', '#dcd0f6'], hum = Math.sin(t * 0.05);
+    for (let j = 0; j < 7; j++) {
+      const y = -3 - j * 5.6 + Math.sin(t * 0.04 + j * 0.8) * (0.4 + mood * 1.2), rx = 11 - j * 0.9 + (mood > 0.5 ? Math.sin(t * 0.2 + j) * 0.6 : 0);
+      s.oval(0, y, rx + 1, 3.6, '#4a5a9c'); s.oval(0, y, rx, 3, cols[j]); s.oval(-rx * 0.35, y - 1, rx * 0.5, 0.9, '#ffffff');
+      for (let r = -2; r <= 2; r += 2) if ((r + j) % 3) s.R(r * 2.6, y - 0.3, 1, 1.8, mood > 0.5 && (t >> 3) % 7 === j ? '#d89a2c' : '#8090c8');
+      if (j < 6) s.R(-1.6, y - 5.8, 3.2, 2.6, '#a8b8e8');
+    }
+    s.oval(0, -44, 7.4, 6.6, '#4a5a9c'); s.oval(0, -44, 6.4, 5.6, '#f4f8ff'); s.oval(0, -44.6, 2.8, 4.4, '#ffffff'); s.oval(0, -44.2, 1.6, 3, '#3a3a78'); s.oval(-0.4, -46, 0.7, 1, '#ffffff');
+    for (const sd of [-1, 1]) for (let n = 0; n < 4; n++) s.R(sd * (9 + n * 2.6), -41 + Math.sin(t * 0.06 + n) * 1.5, 2, 1.4, '#fff2c8');
+    s.oval(0, -53, 6.4, 1.8, '#b8943c'); s.oval(0, -53, 5.2, 1.2, '#fff4cc'); // the halo  } else if (k === 18) { // PALEMOTES: sixty tiny ones in a ring round a leader
     for (let n = 0; n < 36; n++) {
       const a = t * 0.03 + n * 0.1745, wob = Math.sin(t * 0.07 + n) * 3, rr = 16 + (n % 3) * 3 + wob;
       s.R(Math.cos(a) * rr * 1.3 - 1, -18 + Math.sin(a) * rr * 0.55, 2, 2, n % 4 ? '#bfe4fa' : '#ffffff');
     }
     s.oval(0, -18, 4, 3, '#7cb4e8'); s.R(-1, -19, 2, 2, '#ffffff');
-  } else if (k === 19) { // AZURE KNOT: a ribbon that ties and unties itself
-    const tie = (Math.sin(t * 0.025) + 1) / 2 * (1 - mood * 0.85);
-    for (let j = 0; j < 46; j++) {
-      const u = j / 46 * Math.PI * 2, loose = (1 - tie), px = Math.cos(u) * (7 + loose * 14) + Math.sin(u * 2) * tie * 5, py = -16 + Math.sin(u * (1 + tie)) * (5 + loose * 4) * 1.3 + Math.cos(u * 2) * tie * 3;
-      s.R(px - 1, py, 3, 3, j % 7 === 0 ? '#ffffff' : j % 2 ? '#5c98d0' : '#8cc8f0');
-    }
+  } else if (k === 19) { // KNOTSPIRIT: a trefoil knot of pastel ribbon with one eye in the middle, a star at each loop tip, slowly turning
+    const turn = t * 0.012, K = 54, pts = [];
+    for (let j = 0; j < K; j++) { const u = j / K * Math.PI * 2, x = Math.sin(u) + 2 * Math.sin(2 * u), y = Math.cos(u) - 2 * Math.cos(2 * u), c = Math.cos(turn), sn = Math.sin(turn); pts.push([(x * c - y * sn * 0.3) * 4.6, -26 + (y * c + x * sn * 0.3) * 3.6, j]); }
+    for (const [x, y] of pts) s.oval(x, y, 2.5, 2.5, '#5a68a8'); // every outline first, so the ribbon reads as one band
+    for (const [x, y, j] of pts) s.oval(x, y, 1.7, 1.7, (j >> 1) % 3 === 0 ? '#fcdce8' : (j >> 1) % 3 === 1 ? '#c8e0fa' : '#e4daf8');
+    for (const [x, y, j] of pts) if (j % 6 === 0) s.R(x - 0.6, y - 0.8, 1.2, 1.2, '#ffffff');
+    s.oval(0, -26, 4.8, 4.6, '#5a68a8'); s.oval(0, -26, 3.8, 3.6, '#f4f8ff'); s.oval(mood * 0.8, -25.6, 2.2, 2.6, '#3a3a78'); s.oval(-0.4 + mood * 0.8, -26.8, 0.7, 0.9, '#ffffff');
+    for (let k2 = 0; k2 < 3; k2++) { const ang = k2 * 2.094 - 1.57 + turn, sx = Math.cos(ang) * 22, sy = -26 + Math.sin(ang) * 17; s.oval(sx, sy, 1.2, 3, '#b8943c'); s.oval(sx, sy, 3, 1.2, '#b8943c'); s.oval(sx, sy, 0.9, 0.9, '#fff4cc'); }
+    s.oval(0, -48, 6, 1.7, '#b8943c'); s.oval(0, -48, 4.8, 1.1, '#fff4cc'); // a small halo
   }
 }
 
