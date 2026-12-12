@@ -285,18 +285,12 @@ function cloudLife(ctx, x, y, k, t, flip, mood = 0) {
     for (let j = 1; j < 3; j++) s.R(-w + j * (w * 2 / 3), -h - 8, 1, h * 2, '#5c98d0');
     s.R(-w, -h - 8, w * 2, 1, '#ffffff'); s.R(-w, h - 9, w * 2, 1, '#5c98d0');
     s.R(f * (w - 4) - 1, -h - 3, 2, 2, '#102c44'); s.R(f * (w - 9) - 1, -h - 3, 2, 2, '#102c44');
-  } else if (k === 15) { // NIMBUSWING: the Cloudwing's wild kin, a round bird with cloud-cut wings, a long neck and a trailing tail
-    const flap = Math.sin(t * 0.06), bob = Math.round(Math.sin(t * 0.045) * 2), B = -16 + bob;
-    for (let j = 0; j < 3; j++) s.puff(-f * (9 + j * 5), B + 4 + j + Math.sin(t * 0.08 + j) * 1.5, 4 - j * 0.8, '#8cc0ec', '#d8eefc', '#ffffff'); // the tail
-    for (const [side, size] of [[-1, 1], [1, 0.8]]) for (let j = 0; j < 4; j++) { // each wing: a scalloped arc of cloud
-      const wx = side * (8 + j * 6 * size), wy = B - 2 - j * 1.1 * size - flap * (0.6 + j * 0.9) * size;
-      s.puff(wx * f, wy, (4.6 - j * 0.7) * size, '#9cc8ee', '#dff0fc', '#ffffff');
-    }
-    s.puff(0, B, 7, '#4c88c8', '#7cb4e8', '#d8eefc'); // the body
-    s.R(f * 5, B - 6, 5, 6, '#7cb4e8'); s.R(f * 7, B - 11, 5, 6, '#8cc0ec'); s.R(f * 8, B - 14, 4, 4, '#a8d4f4'); // the neck
-    s.puff(f * 10, B - 16, 3.8, '#7cb4e8', '#d8eefc', '#ffffff'); // the head
-    s.R(f * 13, B - 15, 4, 2, '#ffe28a'); s.R(f * 10, B - 17, 2, 2, '#1c3050'); s.R(f * 8, B - 20, 2, 3, '#ffffff'); // beak, eye, a crest tuft
-  } else if (k === 16) { // DEWDRIFT: three drops that circle each other and leave glitter
+  } else if (k === 15) { // LANTERNROOT: rooted in the cloud, a pale stalk with fog leaves and a glowing blue bulb that sways and turns bright when you come near
+    const sway = Math.sin(t * 0.03) * 2, glow = 0.35 + mood * 0.5 + Math.sin(t * 0.06) * 0.1;
+    for (let j = 0; j < 9; j++) s.R(-1 + Math.sin(j * 0.5) * 2 + sway * j / 9, -j * 3, 3, 4, j % 2 ? '#bcdcf6' : '#e4f2fd');
+    for (const [dx, dy, fl] of [[-7, -8, -1], [6, -13, 1], [-6, -18, -1]]) { s.oval(dx + sway * 0.3, dy, 5, 2, '#d0e8fa'); s.R(dx + sway * 0.3 + fl * 3, dy - 2, 2, 2, '#ffffff'); }
+    s.oval(2 + sway, -34, 9 + mood * 3, 9 + mood * 3, `rgba(180,225,255,${glow})`); s.oval(2 + sway, -34, 7, 7, '#7cb4e8'); s.oval(2 + sway, -35, 5, 5, mood > 0.5 ? '#ffffff' : '#d8f0ff'); s.R(0 + sway, -37, 3, 3, '#ffffff');
+    const look = mood > 0.5 ? 1 : 0; s.R(-1 + sway + look, -34, 2, 2, '#18284c'); s.R(5 + sway + look, -34, 2, 2, '#18284c');  } else if (k === 16) { // DEWDRIFT: three drops that circle each other and leave glitter
     for (let n = 0; n < 3; n++) {
       const a = t * 0.05 + n * 2.09, px = Math.cos(a) * 11, py = -16 + Math.sin(a) * 5 - Math.round(Math.sin(t * 0.06) * 2), r = 5 + n % 2;
       for (let j = 1; j < 6; j++) s.R(Math.cos(a - j * 0.25) * 11 - 1, -16 + Math.sin(a - j * 0.25) * 5, 2, 2, `rgba(220,244,255,${0.7 - j * 0.12})`);

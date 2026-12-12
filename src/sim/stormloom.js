@@ -158,7 +158,7 @@ export const SPECIES = [
   ['GLIMMERLING', 'A bubble of warm gas with a lamp inside. It drifts after the brightest thing near, which is usually you, and goes shy when you reach out.'],
   ['TUMBLEBLOOM', 'A ball of soft fronds that rolls along the cloud and opens like a flower wherever it stops. Nobody has seen it stay open for long.'],
   ['SHEETFOLD', 'A creature as flat as a page. It folds itself smaller to cross a gap, and opens again on the far side with a faint click.'],
-  ['NIMBUSWING', 'A long, patient glider with wings like cut cloud. It is the wild kin of the Cloudwing, and it watches anything that rides one.'],
+  ['LANTERNROOT', 'A pale stalk rooted in the cloud, with a blue bulb for a head. It sways, and glows brighter when something warm walks up to it.'],
   ['DEWDRIFT', 'Three drops of sky that orbit each other and leave a glitter behind. When one wanders off the other two wait for it.'],
   ['FRILLCHIME', 'A bell with ribbons for a skirt. It rings softly when something warm is near, and nobody has caught it ringing for itself.'],
   ['PALEMOTES', 'Not one creature but sixty tiny ones, flying in a ring round a leader that is no bigger than the rest.'],
@@ -170,7 +170,7 @@ export const FLIERS = []; // for now the whole planet has only one animal: the N
 // the cloud life: two or three of each on the clouds, never on the ground
 for (const [ci, kind] of [[3, 15]]) {
   const [x, y, rx] = ISLES[1 + ci];
-  FLIERS.push([kind, x, y, Math.round(rx * 0.45), 0.0025 + lot(ci, kind) * 0.004]);
+  FLIERS.push([kind, x, y, 0, 0]); // rooted: it never moves
 }
 CHAINS.forEach((_, c) => {
   if (c < 4) return;
@@ -281,7 +281,7 @@ function react(state, ws, out) {
       if (kind === 12) { want = d < 380 ? 1 : 0; if (d > 150) { vx = ux * 1.3; vy = uy * 1.3; } else { vx = -ux * 2.6; vy = -uy * 2.6; } } // follows the light, then goes shy
       else if (kind === 13) { want = d < 300 ? 1 : 0; if (d < 220) { vx = -ux * 0.9; vy = -uy * 0.9; } } // opens, and rolls off
       else if (kind === 14) { want = d < 260 ? 1 : 0; if (d < 240) { vx = -ux * 1.1; vy = -uy * 1.1; } } // folds up and slips away
-      else if (kind === 15) { want = d < 520 ? 1 : 0; const rr = d - 250; vx = -uy * 1.7 + ux * rr * 0.01; vy = ux * 1.7 + uy * rr * 0.01; } // circles you, watching
+      else if (kind === 15) want = d < 300 ? 1 : 0; // rooted: it only glows and turns to look
       else if (kind === 16) { want = d < 260 ? 1 : 0; if (d > 130) { vx = ux * 0.9; vy = uy * 0.9; } } // likes company
       else if (kind === 17) want = d < 240 ? 1 : 0; // rings
       else if (kind === 18) { want = d < 360 ? 1 : 0; if (d > 110) { vx = ux * 1.1; vy = uy * 1.1; } } // gathers round you
