@@ -11,6 +11,3 @@ export const UPDATES = [
   { big: true, title: 'VERSION 1.0: FIRST FLIGHT', text: 'THE SHIP, THE FIRST PLANETS AND PIP, IN YOUR BROWSER.' },
 ];
 export const VERSION = '2.4.6';
-
-/** Earlier releases, kept playable under v/ (each with its own saves): [label, folder]. */
-export const OLD = [['1.0', 'v/1.0/'], ['1.5', 'v/1.5/'], ['2.0', 'v/2.0/'], ['2.2', 'v/2.2/'], ['2.4', 'v/2.4/']];
