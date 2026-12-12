@@ -21,6 +21,7 @@ import { loadOutfitArt } from './client/outfitart.js';
 import { BOT_ID } from './sim/bot.js';
 import { HelperPanel } from './client/helperpanel.js';
 import { skipTutorial } from './sim/primer.js';
+import { adminGo } from './sim/hover.js';
 import { setMode, COWORKER, SPECTATOR, AUTO_SPEED } from './sim/autoplay.js';
 import { LobbyPanel } from './client/lobbypanel.js';
 import { HoverPanel } from './client/hoverpanel.js';
@@ -180,7 +181,7 @@ async function start() {
   let playSince = Date.now(); // when this game began, by the real clock (never sped up, slowed down or paused by anything in the game)
   let saved = 0; // how long AUTOSAVED stays up
   const title = new TitleScreen(sky, {
-    play: turbo => { // this page's own game: a new one, unless you have loaded a save
+    play: (turbo, go) => { // this page's own game: a new one, unless you have loaded a save
       session = solo;
       guide.reset();
       atTitle = false;
@@ -190,6 +191,10 @@ async function start() {
       if (turbo) { // typing CRAB on the title screen: the bot plays the whole game, at TURBO
         skipTutorial(solo.state);
         setMode(solo.state, SPECTATOR, 4);
+      }
+      if (go) { // the secret admin menu on the title screen (F)
+        if (go.planet !== 'Primer') skipTutorial(solo.state);
+        adminGo(solo.state, solo.state.players[solo.me], go);
       }
     },
     tutorial: () => { // a ship of its own, so your flight is left alone and nothing of the school is kept

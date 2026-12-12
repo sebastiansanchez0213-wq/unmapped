@@ -11,6 +11,7 @@ import { sfx } from './audio.js';
 import { UPDATES, VERSION } from './updates.js';
 import { pixelButton } from './buttons.js';
 import { visit } from './visit.js';
+import { AdminMenu } from './titleadmin.js';
 
 const NAME = 'UNMAPPED';
 const BUTTON = ['PLAY', 'SETTINGS', 'TUTORIAL', 'UPDATES']; // everything else is in the settings
@@ -56,6 +57,7 @@ export class TitleScreen {
     this.stars = Array.from({ length: 120 }, () => [Math.floor(Math.random() * W), Math.floor(Math.random() * H), 0.15 + Math.random()]);
     this.hop = new Array(NAME.length).fill(0);
     this.board = false;
+    this.admin = new AdminMenu();
     this.bigOnly = visit.getItem('unmapped.bigOnly') === '1';
     this.first = 0;
     this.reset();
@@ -74,6 +76,8 @@ export class TitleScreen {
     this.x = this.y = -1;
     this.fade = 0; // counting up to 30 once PLAY is pressed
     this.board = false;
+    this.go = null; // a place chosen in the secret admin menu (F)
+    this.admin?.reset();
   }
 
   orbit(i) {
@@ -112,7 +116,12 @@ export class TitleScreen {
     for (const p of this.bits) { p[0] += p[2]; p[1] += p[3]; p[4]--; }
     this.bits = this.bits.filter(p => p[4] > 0);
     if (this.fade) {
-      if (++this.fade >= 30) this.actions.play(this.turbo);
+      if (++this.fade >= 30) this.actions.play(this.turbo, this.go);
+      return;
+    }
+    if (this.admin.on) { // the secret menu: it has the whole screen
+      const go = this.admin.update(input);
+      if (go) { this.go = go; this.admin.on = false; this.start(); }
       return;
     }
     if (this.board) {
@@ -133,6 +142,7 @@ export class TitleScreen {
     }
     for (const k of input.pressed) { // type CRAB and TurboBot plays the whole game
       if (k.length !== 1) continue;
+      if (k === 'f') { this.admin.toggle(); return; }
       this.typed = (this.typed + k).slice(-4);
       if (this.typed === 'crab') { this.typed = ''; this.turbo = true; this.start(); }
     }
@@ -231,6 +241,7 @@ export class TitleScreen {
     const foot = 'POINT AT THE PLANETS.  CLICK THE SKY.';
     drawText(ctx, foot, W / 2 - Math.trunc(textWidth(foot, 1) / 2), H - 12, 1, 'rgb(160,175,220)');
     if (this.board) this.drawBoard(ctx);
+    this.admin.draw(ctx, { x: this.x, y: this.y });
     if (this.fade) {
       ctx.fillStyle = `rgba(0,0,0,${Math.min(1, this.fade / 30)})`;
       ctx.fillRect(0, 0, W, H);

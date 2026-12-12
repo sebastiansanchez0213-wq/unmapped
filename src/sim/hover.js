@@ -73,6 +73,12 @@ export function visit(state, name, words) {
   }
 }
 
+/** The title screen's secret admin menu: a new game that begins on this planet, or at the start or end of one of its fights. */
+export function adminGo(state, player, go) {
+  visit(state, go.planet);
+  if (go.boss) boss(state, player, go.boss, go.at);
+}
+
 /** To the start of a boss fight, or its end (bossjump.js): land there, then set it up. N is the Puppet Master's end. */
 function boss(state, player, id, at) {
   const fight = FIGHTS.find(f => f.id === id);
