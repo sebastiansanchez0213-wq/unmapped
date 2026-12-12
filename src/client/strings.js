@@ -138,7 +138,6 @@ export class Strings {
     if (this.planet !== state.landed) { this.planet = state.landed; this.kept.clear(); }
     this.seen = [];
     const moved = state.moved?.[state.landed] ?? {};
-    if (!this.out && !Object.keys(moved).length) { this.view = null; hold(null); return; }
     this.view = { ctx, inverse: ctx.getTransform?.().inverse(), camX, camY, moved };
     let busy = false; // (a thing drawn inside another is part of it)
     hold((id, draw, low) => {
@@ -162,6 +161,17 @@ export class Strings {
     else this.seen.push({ ...s, key: id });
   }
 
+  /** A thing drawn with no name of its own is known by where its foot is. */
+  loose(ctx, draw, camX, camY) {
+    if (!this.view) return draw();
+    const s = record(ctx, draw, true, [1, 0, 0, 1, 0, 0], camX, camY);
+    if (!sizeable(s)) return draw();
+    const key = `~${Math.round(s.fx / 8)},${Math.round(s.fy / 8)}`, r = this.view.moved[key];
+    if (r) { this.kept.set(key, s); return; }
+    draw();
+    this.seen.push({ ...s, key });
+  }
+
   /**
    * After the ground: the standing things ([{ y, draw, id }], without the crew) and everything that has been moved,
    * to be sorted with the crew.
@@ -170,7 +180,7 @@ export class Strings {
     if (!this.view) return list;
     const { moved } = this.view, out = [];
     for (const item of list) {
-      if (item.id === undefined) { out.push(item); continue; }
+      if (item.id === undefined) { out.push({ y: item.y, draw: () => this.loose(ctx, item.draw, camX, camY) }); continue; }
       const id = String(item.id);
       if (Object.prototype.hasOwnProperty.call(moved, id)) this.one(id, item.draw); // noted; drawn below, where it was put
       else out.push({ y: item.y, draw: () => this.one(id, item.draw) });

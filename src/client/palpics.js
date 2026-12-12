@@ -8,7 +8,7 @@ const mite = new Map();
 /** One of the meat mite's four steps (assets/flesh), once it has loaded. */
 function miteStep(clock) {
   const n = 1 + Math.floor(clock / 6) % 4;
-  if (!mite.has(n)) { const image = new Image(); image.src = `assets/flesh/meatmite${n}.png`; mite.set(n, image); }
+  if (!mite.has(n)) { const image = new Image(); image.src = `assets/flesh/mite${n}.png`; mite.set(n, image); }
   const image = mite.get(n);
   return image.complete && image.naturalWidth ? image : null;
 }
@@ -25,7 +25,7 @@ const PIC = {
   reveal: { get: () => frame('pals/lamplooker', 1), near: 2, tail: 1 },
   pull: { get: () => frame('pals/hookneck', 1), near: 2, tail: 1, left: true },
   climb: { own: true, near: 1.8, tail: 1 },
-  gnaw: { get: miteStep, crop: [376, 280, 500, 652], most: [108, 54] },
+  gnaw: { get: miteStep, most: [80, 54] },
   unlock: { get: (clock, left) => frame(`wilds1/b0_${Math.floor(clock / 6) % 2}_${left ? 1 : 0}`, 1), most: [96, 44], turned: true },
 };
 

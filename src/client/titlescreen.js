@@ -8,7 +8,7 @@ import { PLANETS, label } from '../sim/starchart.js';
 import { globe, mainColor, blurb, css } from './planetart.js';
 import { drawText, drawShadowed, textWidth } from './pixeltext.js';
 import { sfx } from './audio.js';
-import { UPDATES, VERSION } from './updates.js';
+import { UPDATES, VERSION, OLD } from './updates.js';
 import { pixelButton } from './buttons.js';
 import { visit } from './visit.js';
 import { AdminMenu } from './titleadmin.js';
@@ -33,7 +33,8 @@ const FILTER = [BOARD[0] + 20, BOARD[1] + 46, 250, 30];
 const CLOSE = [BOARD[0] + BOARD[2] - 110, BOARD[1] + 12, 94, 28];
 const UP = [BOARD[0] + BOARD[2] - 96, BOARD[1] + 46, 36, 30];
 const DOWN = [BOARD[0] + BOARD[2] - 52, BOARD[1] + 46, 36, 30];
-const LIST_TOP = BOARD[1] + 90, LIST_END = BOARD[1] + BOARD[3] - 26;
+const LIST_TOP = BOARD[1] + 90, LIST_END = BOARD[1] + BOARD[3] - 62;
+const OLD_BUTTON = i => [BOARD[0] + 190 + i * 90, BOARD[1] + BOARD[3] - 52, 80, 28]; // play an earlier release
 
 function wrap(text, wide) {
   const lines = [''];
@@ -129,7 +130,9 @@ export class TitleScreen {
       if (input.pressed.has('arrowdown') || input.pressed.has('s')) this.scroll(1);
       if (input.pressed.has('arrowup') || input.pressed.has('w')) this.scroll(-1);
       for (const { x, y } of input.clicks) {
-        if (inside(x, y, CLOSE) || !inside(x, y, BOARD)) { this.board = false; sfx('close'); }
+        const old = OLD.findIndex((_, i) => inside(x, y, OLD_BUTTON(i)));
+        if (old >= 0) location.href = OLD[old][1];
+        else if (inside(x, y, CLOSE) || !inside(x, y, BOARD)) { this.board = false; sfx('close'); }
         else if (inside(x, y, FILTER)) {
           this.bigOnly = !this.bigOnly;
           this.first = 0;
@@ -312,6 +315,8 @@ export class TitleScreen {
       lines.forEach((line, j) => drawText(ctx, line, x + 30, top + 25 + j * 11, 1, 'rgb(200,210,240)'));
       top += tall;
     }
+    drawText(ctx, 'PLAY AN OLD ONE:', x + 20, y + h - 43, 1, 'rgb(255,224,140)');
+    OLD.forEach(([label], i) => this.drawButton(ctx, OLD_BUTTON(i), label, false));
     const count = `VERSION ${VERSION}.  ${list.length} UPDATE${list.length === 1 ? '' : 'S'}.`;
     drawText(ctx, count, x + w - 20 - textWidth(count, 1), y + h - 17, 1, 'rgb(160,175,220)');
   }

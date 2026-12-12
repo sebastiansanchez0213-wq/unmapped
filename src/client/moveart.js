@@ -10,7 +10,7 @@ import { drawText, textWidth } from './pixeltext.js';
 import { sfx } from './audio.js';
 
 const P = 3;
-let admin = false, slot = 0, hover = null, heard = 0, sent = '';
+let admin = false, slot = 0, hover = null, heard = 0, sent = '', bag = false, pick = null, shown = null, cheered = '', saw = 0;
 const inside = (x, y, [bx, by, bw, bh]) => x >= bx && x < bx + bw && y >= by && y < by + bh;
 const SLOT = i => [W - 210 + i * 102, H - 66, 94, 56];
 const CELL = i => [66 + (i % 3) * 278, 96 + Math.floor(i / 3) * 68, 270, 64];
@@ -34,46 +34,80 @@ const rnd = (a, b) => ((Math.imul(a ^ 0x5bd1, 2654435761) + Math.imul(b + 7, 405
 
 // ---- aiming ----
 /** Keys and clicks. `view` turns a place on screen into a place in the world. Returns the commands; `.used` are the clicks it took. */
-export function moveInput(input, state, player, view) {
+/** The satchel's rows, and the two buttons that engrave the chosen item over a slot. */
+const ROW = i => [110, 120 + i * 42, 300, 36];
+const INTO = i => [460 + i * 210, 430, 190, 40];
+
+export function moveInput(input, state, player, view, seen = []) {
   const out = [], { pressed } = input;
   out.used = new Set();
-  if ((player.area !== 'planet' && player.area !== 'deck') || player.mini?.id) { admin = false; return out; }
-  if (pressed.has('i')) { admin = !admin; sfx(admin ? 'open' : 'close', 60); }
+  if ((player.area !== 'planet' && player.area !== 'deck') || player.mini?.id) { admin = bag = false; shown = null; return out; }
+  const k = kit(player), won = player.got ? player.got.id + !!player.got.learned : '';
+  if (won !== cheered) { cheered = won; if (won) sfx('glint', 100); }
+  if (pressed.has('i')) { admin = !admin; bag = false; sfx(admin ? 'open' : 'close', 60); }
+  if (pressed.has('b')) { bag = !bag; admin = false; pick = null; sfx(bag ? 'open' : 'close', 60); }
+  if (admin || bag) {
+    if (pressed.has('escape')) admin = bag = false;
+    for (const c of input.clicks) out.used.add(c);
+  }
   if (admin) {
-    if (pressed.has('escape')) admin = false;
     if (pressed.has('1')) slot = 0;
     if (pressed.has('2')) slot = 1;
     for (const c of input.clicks) {
-      out.used.add(c);
       for (const i of [0, 1]) if (inside(c.x, c.y, SLOTPICK(i))) slot = i;
-      const k = MOVE_IDS.findIndex((_, i) => inside(c.x, c.y, CELL(i)));
-      if (k >= 0) { out.push({ type: 'moveAdmin', id: MOVE_IDS[k], slot }); sfx('select', 60); }
+      const n = MOVE_IDS.findIndex((_, i) => inside(c.x, c.y, CELL(i)));
+      if (n >= 0) { out.push({ type: 'moveAdmin', id: MOVE_IDS[n], slot }); sfx('select', 60); }
     }
     return out;
   }
+  if (bag) {
+    if (!k.items.includes(pick)) pick = k.items[0] ?? null;
+    for (const c of input.clicks) { const n = k.items.findIndex((_, i) => inside(c.x, c.y, ROW(i))); if (n >= 0) { pick = k.items[n]; sfx('select', 50); } }
+    if (pressed.has('arrowdown') || pressed.has('arrowup')) pick = k.items[(k.items.indexOf(pick) + (pressed.has('arrowdown') ? 1 : k.items.length - 1)) % Math.max(1, k.items.length)] ?? null;
+    for (const i of [0, 1]) if (pick && (pressed.has(String(i + 1)) || input.clicks.some(c => inside(c.x, c.y, INTO(i))))) { out.push({ type: 'moveEngrave', id: pick, slot: i }); bag = false; sfx('glint', 90); break; }
+    return out;
+  }
+  // what could be aimed at: every creature, and every thing drawn
   const at = input.mouse && Number.isFinite(input.mouse.x) ? view?.(input.mouse) : null;
-  const all = player.area === 'planet' ? targets(state) : [];
-  const under = w => all.map(t => [Math.hypot(t.x - w.x, t.y - 16 - w.y) - t.r, t]).filter(([d]) => d < 20).sort((a, b) => a[0] - b[0])[0]?.[1];
+  const near = player.area === 'planet' ? seen.filter(s => s.key !== 'rocket' && Math.hypot(s.fx - player.x, s.fy - player.y) < 620) : [];
+  const thing = s => [String(s.key), Math.round(s.fx), Math.round(s.fy), Math.round(s.x1 - s.x0), Math.round(s.y1 - s.y0)];
+  const things = () => near.slice(0, 150).map(thing);
+  const all = player.area === 'planet' ? targets(state).filter(t => !t.secret).map(t => ({ ...t, cy: t.y - 16 })) : [];
+  // something is hidden near: say what is about, so it has a thing to be behind
+  if (player.area === 'planet' && state.tick - saw >= 30 && state.hidden?.[state.landed]?.some(s => !s.open && !s.on && Math.hypot(s.x - player.x, s.y - player.y) < 900)) { saw = state.tick; out.push({ type: 'moveSee', things: things() }); }
+  for (const s of near) {
+    const key = 'p:' + s.key, h = Math.min(120, s.y1 - s.y0), known = all.find(t => t.key === key);
+    if (known) Object.assign(known, { cy: s.fy - h / 2, thing: s });
+    else if (!all.some(t => Math.hypot(t.x - s.fx, t.y - s.fy) < 46)) all.push({ key, x: s.fx, y: s.fy, cy: s.fy - h / 2, r: Math.min(60, Math.max(12, Math.min(s.x1 - s.x0, h) / 2)), thing: s });
+  }
+  const under = w => all.map(t => [Math.hypot(t.x - w.x, t.cy - w.y) - t.r, t]).filter(([d]) => d < 16).sort((a, b) => a[0] - b[0])[0]?.[1];
+  const lockOn = t => out.push({ type: 'moveLock', key: t.key, ...(t.thing ? { things: [thing(t.thing)] } : {}) });
   hover = at ? under(at)?.key ?? null : null;
-  for (const c of input.clicks) { // a click on a creature locks on to it; a click on empty ground lets go
+  for (const c of input.clicks) { // a click on a creature or a thing picks it; a click on empty ground lets go
     if ([0, 1].some(i => inside(c.x, c.y + lift(player), SLOT(i)))) continue;
     const w = view?.(c), t = w && under(w);
-    if (t) { out.push({ type: 'moveLock', key: t.key }); out.used.add(c); sfx('select', 50); }
-    else if (kit(player).lock) out.push({ type: 'moveLock', key: null });
+    if (t) { lockOn(t); out.used.add(c); sfx('select', 50); }
+    else if (k.lock) out.push({ type: 'moveLock', key: null });
   }
+  if (pressed.has('x')) { // step through what is in reach, nearest first
+    const reach = all.map(t => [Math.hypot(t.x - player.x, t.y - player.y), t]).filter(([d]) => d < RANGE).sort((a, b) => a[0] - b[0]).map(q => q[1]);
+    const next = reach[(reach.findIndex(t => t.key === k.lock) + 1) % Math.max(1, reach.length)];
+    if (next) { lockOn(next); sfx('select', 50); }
+  }
+  const grabbing = k.slots.includes('grapple');
+  shown = all.find(t => t.key === k.lock) ?? (grabbing ? all.find(t => t.key === hover) : null) ?? null;
   if (at && state.moveFx?.some(f => f.kind === 'bolt' && f.who === player.id)) { // shots in the air chase the mouse
-    const ax = Math.round(at.x), ay = Math.round(at.y);
-    if (sent !== `,${ay}`) { sent = `,${ay}`; out.push({ type: 'moveAim', ax, ay }); }
+    const ax = Math.round(at.x), ay = Math.round(at.y), now = ax + ' ' + ay;
+    if (sent !== now) { sent = now; out.push({ type: 'moveAim', ax, ay }); }
   } else sent = '';
-  if (nearSpot(state, player)) for (const i of [0, 1]) if (pressed.has(String(i + 1))) { out.push({ type: 'moveSwap', slot: i }); sfx('glint', 80); }
+  if (nearSpot(state, player) && pressed.has('1')) { out.push({ type: 'moveTake' }); sfx('glint', 80); }
   for (const [i, key] of [[0, 'z'], [1, 'c']]) {
     const click = input.clicks.find(c => inside(c.x, c.y + lift(player), SLOT(i)));
     if (click) out.used.add(click);
-    if (pressed.has(key) || click) out.push({ type: 'move', slot: i, ...(at && !click ? { ax: Math.round(at.x), ay: Math.round(at.y) } : {}) });
+    if (pressed.has(key) || click) out.push({ type: 'move', slot: i, things: things(), ...(at && !click ? { ax: Math.round(at.x), ay: Math.round(at.y) } : {}) });
   }
   return out;
-}
-export const moveMenuUp = () => admin;
+}export const moveMenuUp = () => admin || bag;
 
 // ---- the pictures ----
 const SOUND = { slash: ['tip', 70], dash: ['pop', 55], bolt: ['select', 45], hook: ['tip', 50], fireball: ['pop', 70], boom: ['splash', 100], impact: ['glass', 45], thunder: ['splash', 90], lash: ['tip', 90], pulse: ['pop', 100], spikes: ['tip', 90], halo: ['glint', 90], stop: ['glass', 90], rewind: ['glint', 70], beam: ['select', 90], echo: ['glass', 80], aura: ['glint', 80], wisp: ['open', 40], blister: ['pop', 50], blink: ['glint', 90], pop: ['splash', 90] };
@@ -244,7 +278,6 @@ export function drawMoves(ctx, state, cx, cy, clock, where = state.landed, layer
     }
     return;
   }
-  for (const s of me?.puppet ? [] : state.moveSpots?.[where] ?? []) relic(ctx, state, s, s.x - cx, s.y - cy, clock, me);
   for (const f of all) {
     const x = f.x - cx, y = f.y - cy - (f.lift ?? 0), p = state.players[f.who];
     if (f.kind === 'slash') slash(ctx, f, x, y);
@@ -257,8 +290,13 @@ export function drawMoves(ctx, state, cx, cy, clock, where = state.landed, layer
     else if (POWER[f.kind]) POWER[f.kind](ctx, f, x, y, clock, cx, cy, p);
     else if (f.kind === 'dust') for (let i = 0; i < 6; i++) { const u = f.t / f.life; disc(ctx, x + (rnd(f.n, i) - 0.5) * (20 + u * 50), y - u * 12 * rnd(f.n, i + 3), 7 * (1 - u) + 2, `rgba(226,216,196,${0.75 * (1 - u)})`); }
   }
+  for (const s of me?.puppet ? [] : state.hidden?.[where] ?? []) relic(ctx, state, s, s.x - cx, s.y - cy, clock, me);
+  for (const p of Object.values(state.players)) if (p.area === 'planet' && where === state.landed) {
+    if (p.engrave) engraved(ctx, p, p.x - cx, p.y - cy - (p.lift ?? 0), clock);
+    if (p.got && !p.got.learned) held(ctx, p, p.x - cx, p.y - cy - (p.lift ?? 0), clock);
+  }
   if (me && where === state.landed && me.area === 'planet') {
-    const lock = kit(me).lock, all = targets(state);
+    const all = targets(state);
     for (const t of all) { // health
       if (!t.max || (t.tame && t.hp >= t.max)) continue;
       const x = t.x - cx, y = t.y - cy - 16 - (t.boss ? Math.min(170, t.r + 20) : t.r >= 40 ? 126 : t.r + 22); // (above the big ones' backs)
@@ -269,13 +307,14 @@ export function drawMoves(ctx, state, cx, cy, clock, where = state.landed, layer
       ctx.fillStyle = left > 0.5 ? 'rgb(120,230,110)' : left > 0.25 ? 'rgb(250,200,70)' : 'rgb(240,80,80)'; ctx.fillRect(snap(x - w / 2), snap(y), snap(w * left), h);
       ctx.fillStyle = 'rgba(255,255,255,0.45)'; ctx.fillRect(snap(x - w / 2), snap(y), snap(w * left), 2);
     }
-    for (const t of all) {
-      if (t.key !== lock && t.key !== hover) continue;
-      const x = t.x - cx, y = t.y - cy - 16;
-      brackets(ctx, x, y, t.r + 6, t.key === lock ? '#ff5a6e' : '#ffffff', clock);
-      if (t.key === lock) for (let j = 0; j < 3; j++) px(ctx, x, y - t.r - 20 + j * 4, 9 - j * 3, '#ff5a6e');
-    }
-  }
+    if (shown) { // what you have picked
+      const t = all.find(q => q.key === shown.key) ?? shown, x = t.x - cx, y = (t.prop || shown.thing ? shown.cy + (t.y - shown.y) : t.y - 16) - cy, h = t.r + 12 + Math.sin(clock * 0.15) * 3;
+      for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+        for (const [w, col] of [[9, 'rgb(20,14,34)'], [3, kit(me).lock === t.key ? '#ffd65a' : '#fff']]) { line(ctx, x + sx * h, y + sy * h, x + sx * (h - 12), y + sy * h, w, col); line(ctx, x + sx * h, y + sy * h, x + sx * h, y + sy * (h - 12), w, col); }
+      }
+      const name = shown.key.startsWith('p:') ? shown.key.slice(2).replace(/[\d,.\-: ]+$/, '').replace(/^~.*/, '') || 'THING' : shown.key.startsWith('z') ? 'HIDING PLACE' : 'CREATURE';
+      small(ctx, `${name.toUpperCase()}${kit(me).lock === t.key ? '' : '  (CLICK)'}   X: NEXT`, x, y - h - 34, kit(me).lock === t.key ? '#ffd65a' : '#fff');
+    }  }
 }
 
 // ---- the planets' powers ----
@@ -461,34 +500,120 @@ function bumpAt(ctx, f, x, y, p, cx, cy) {
   });
 }
 
-/** A magic item lying hidden: a stone, the thing turning over it in its own light. Far off, a glint at the screen's edge points the way. */
+// ---- the hidden items: each is a real thing, lying under something ----
+// O outline, A its colour, B light, C dark, W white, . nothing
+const ITEM_ART = {
+  slash: ['.......OW.', '......OWBO', '.....OWBO.', '....OWBO..', '.O.OWBO...', '.OOWBO....', '..OBO.....', '.OCCOO....', 'OCCO......', '.OO.......'],
+  dash: ['..OOOO....', '.OBAAAO...', '.OAAAAO...', '.OAAAAOW..', '.OAAAAO.WW', '.OAAAAOOO.', '.OACAAAAAO', '.OCCCCCCCO', '..OOOOOOO.', '.W.WW.....'],
+  blink: ['.OOOOOOOO.', 'OCAAAAAAAO', 'OCABBBBBAO', 'OCAAAWAAAO', 'OCAAWWWAAO', 'OCAAAWAAAO', 'OCABBBBBAO', 'OCAAAAAAAO', 'OOWWWWWWWO', '.OOOOOOOO.'],
+  float: ['.......OO.', '.....OOBWO', '....OABWAO', '...OABWAO.', '..OABWAAO.', '.OABWAAO..', '.OAWAAO...', '.OWAOO....', 'OWOO......', 'OO........'],
+  thunder: ['...OOOO...', '...OCCO...', '...OBBO...', '..OBBBBO..', '.OBBAWBBO.', 'OBBAWABBBO', 'OBBAAWABBO', 'OBBBAWBBBO', '.OBBWBBBO.', '..OOOOOO..'],
+  pulse: ['..OO..OO..', '.OBAOOAAO.', 'OBWAAAAAAO', 'OBAAAAAACO', 'OAAAWAAACO', '.OAAAAACO.', '..OAAACO..', '...OACO...', '....OO....', '..........'],
+  blister: ['....OO....', '...OCCO...', '..OOAAOO..', '.OBBAAAAO.', 'OBWAAAAAAO', 'OBAAACAAAO', 'OAAAAAACCO', 'OAAACAACCO', '.OAAACCCO.', '..OOOOOO..'],
+  grapple: ['..OOOOOO..', '.OAAAAAAO.', 'OAACCCCAAO', 'OACOOOOCAO', 'OACOBBOCAO', 'OACOOOCCAO', 'OAACCCAAAO', '.OAAAAAOCO', '..OOOOO.OCO', '.........O.'],
+  lash: ['OO........', 'OWO.......', '.OWAO.....', '..OAAO....', '...OCAO...', '....OAAO..', '.....OCAO.', '......OAWO', '.......OWO', '........OO'],
+  spikes: ['.OO....OO.', 'OWWO..OWWO', 'OWAAOOAAWO', '.OAAAAAAO.', '..OAAAACO.', '..OAAAACO.', '.OAAACAAO.', 'OWAAOOCAWO', 'OWWO..OWWO', '.OO....OO.'],
+  wisps: ['.....O....', '....OAO...', '...OABO...', '..OAABAO..', '.OAABBAAO.', '.OAWWBWWAO', '.OAOWBOWAO', '.OAABBBAAO', '..OAAAAAO.', '...OOOOO..'],
+  stop: ['....OO....', '...O..O...', '..OOOOOO..', '.OAWWWWAO.', 'OAWWOWWWAO', 'OAWWOWWWAO', 'OAWWOOOWAO', 'OAWWWWWWAO', '.OAWWWWAO.', '..OOOOOO..'],
+  rewind: ['........OO', '.......OWO', '......OAO.', '.....OAO..', '....OAO...', '...OAO....', '.OOAO.....', 'OBAAO.....', 'OAWAO.....', '.OOO......'],
+  homing: ['..O.O.O...', '.OOOOOOOO.', 'OOCCCCCCOO', '.OCAAAACO.', 'OOCABBACOO', '.OCABWACO.', 'OOCAAAACOO', '.OCCCCCCO.', 'OOOOOOOOOO', '..O.O.O...'],
+  beam: ['..OOOOOO..', '..OCCCCO..', '...OBBO...', '..OAAAAO..', '...OAAO...', '..OAAAAO..', '...OAAO...', '..OAAAAO..', '...OBBO...', '..OCCCCO..'],
+  veil: ['..OO......', '.OBWOOO...', '.OAAABWOO.', 'OAAAAAAABO', 'OAACAAAAAO', '.OAAAACAAO', '.OCAAAAAO.', '..OCAAOCO.', '...OOCO.O.', '.....O....'],
+  echo: ['....OO....', '...OCCO...', '..OBAAAO..', '.OBWAAAAO.', '.OBAAAAAO.', '.OBAAAAAO.', 'OBAAAAAAAO', 'OCCCCCCCCO', '.OOOWWOOO.', '....OO....'],
+  fire: ['.....O....', '....OBO...', '...OBWO...', '..OOBBOO..', '.OCAAAACO.', 'OCAOCAOCCO', 'OCCAACCOCO', 'OCOCCOCAAO', '.OCCCCCCO.', '..OOOOOO..'],
+  halo: ['..........', '..OOOOOO..', '.OBWWWBBO.', 'OBOOOOOOAO', 'OAO....OAO', 'OAO....OAO', 'OAAOOOOAAO', '.OAAAAAAO.', '..OOOOOO..', '..........'],
+};
+function item(ctx, id, x, y, s = 4) {
+  const rows = ITEM_ART[id], [r, g, b] = MOVES[id][3];
+  if (!rows) return;
+  const ink = { O: 'rgb(20,14,34)', A: `rgb(${r},${g},${b})`, B: `rgb(${Math.min(255, r + 90)},${Math.min(255, g + 90)},${Math.min(255, b + 90)})`, C: `rgb(${r * 0.55 | 0},${g * 0.55 | 0},${b * 0.55 | 0})`, W: '#fff' };
+  const x0 = Math.round(x - 5 * s), y0 = Math.round(y - 5 * s);
+  rows.forEach((row, j) => { for (let i = 0; i < row.length; i++) if (ink[row[i]]) { ctx.fillStyle = ink[row[i]]; ctx.fillRect(x0 + i * s, y0 + j * s, s, s); } });
+}
+const block = (ctx, x, y, w, h, col) => { ctx.fillStyle = col; ctx.fillRect(snap(x), snap(y), snap(w), snap(h)); };
+/** A hidden item. Still hidden, nothing shows but, close by, the odd small glint on whatever it is behind. */
 function relic(ctx, state, s, x, y, clock, me) {
-  const move = MOVES[s.id];
-  if (!move) return;
-  const col = move[3];
-  if (me && PASSIVE.has(s.id) && kit(me).with.includes(s.id)) return;
-  if (x < -60 || x > W + 60 || y < -90 || y > H + 60) {
-    if (!me || Math.hypot(x - W / 2, y - H / 2) > 1900 || kit(me).slots.includes(s.id) || kit(me).with.includes(s.id)) return;
-    const a = Math.atan2(y - H / 2, x - W / 2), ex = W / 2 + Math.cos(a) * 250, ey = H / 2 + Math.sin(a) * 210;
-    if (Math.sin(clock * 0.08) > -0.3) star(ctx, ex, ey, 12, rgb(col));
-    px(ctx, ex + Math.cos(a) * 18, ey + Math.sin(a) * 18, 6, rgb(col, 0.8));
+  if (x < -80 || x > W + 80 || y < -90 || y > H + 80 || !MOVES[s.id] || s.taken) return;
+  if (!s.open) {
+    if (me && Math.hypot(x - W / 2, y - H / 2) < 260 && (clock + s.x) % 170 < 14) star(ctx, x + 10, y - 18, 8 - ((clock + s.x) % 170) / 3, '#fff');
     return;
   }
-  const bob = Math.sin(clock * 0.06 + s.x) * 5;
-  disc(ctx, x, y + 14, 30, 'rgba(20,20,40,0.35)', 0.35);
-  disc(ctx, x, y + 9, 22, 'rgb(88,86,110)', 0.45); disc(ctx, x, y + 5, 18, 'rgb(150,148,176)', 0.45);
-  for (let j = 0; j < 78; j += 6) { ctx.fillStyle = rgb(col, 0.32 * (1 - j / 78)); ctx.fillRect(snap(x - 12 + j / 12), snap(y - j), snap(24 - j / 6), 6); }
-  const iy = y - 34 + bob;
-  disc(ctx, x, iy, 27, rgb(col, 0.25));
-  for (let i = 0; i < 8; i++) { const a = i * 0.785 + clock * 0.025; line(ctx, x + Math.cos(a) * 24, iy + Math.sin(a) * 24, x + Math.cos(a) * (i % 2 ? 30 : 37), iy + Math.sin(a) * (i % 2 ? 30 : 37), 3, rgb(col, 0.9)); }
-  disc(ctx, x, iy, 19, rgb(col)); disc(ctx, x, iy, 15, 'rgb(22,16,44)');
-  icon(ctx, s.id, x, iy);
-  for (let i = 0; i < 4; i++) { const u = (clock * 0.7 + i * 25) % 60 / 60; star(ctx, x + Math.sin(i * 2.4 + clock * 0.03) * 26, y - u * 64, 6 * (1 - u), rgb(col, 1 - u)); }
+  const bob = Math.sin(clock * 0.06 + s.x) * 4, col = MOVES[s.id][3];
+  disc(ctx, x, y + 12, 24, 'rgba(20,12,28,0.35)', 0.35);
+  disc(ctx, x, y - 12 + bob, 30, rgb(col, 0.22));
+  item(ctx, s.id, x, y - 12 + bob, 4);
+  if (clock % 40 < 20) star(ctx, x + 22, y - 30 + bob, 6, '#fff');
+}/** The item going into you: it rises, turns to light, and writes itself on you. */
+function engraved(ctx, p, x, y, clock) {
+  const e = p.engrave, u = e.t / 150, col = MOVES[e.id][3], cy = y - 16;
+  disc(ctx, x, cy + 40, 46, rgb(col, 0.18 + 0.1 * Math.sin(clock * 0.3)), 0.35);
+  if (u < 0.55) item(ctx, e.id, x, cy - 56 + (u / 0.55) ** 2 * 56, Math.max(2, 4 - Math.floor(u * 3)));
+  else disc(ctx, x, cy, 30 * (1 - u) + 6, rgb(col, 0.8));
+  for (let i = 0; i < 10; i++) { // marks circling in, then sinking into the skin
+    const a = i * 0.628 + clock * 0.08, r = 56 * (1 - Math.max(0, u - 0.35) / 0.65) + 8, mx = x + Math.cos(a) * r, my = cy + Math.sin(a) * r * 0.8;
+    block(ctx, mx - 3, my - 3, 6, 6, rgb(col)); if (i % 2) block(ctx, mx + 3, my - 6, 3, 9, '#fff'); else block(ctx, mx - 6, my + 3, 9, 3, '#fff');
+  }
+  for (let i = 0; i < 5; i++) if (u > 0.3 + i * 0.12) line(ctx, x - 12 + i * 6, cy - 8 + (i % 2) * 14, x - 6 + i * 6, cy + 4 + (i % 3) * 8, 3, '#fff');
+  if (u > 0.92) disc(ctx, x, cy, (u - 0.92) * 900, rgb(col, (1 - u) * 8));
 }
-
 // ---- boxes and words ----
 function box(ctx, r, edge, fill = 'rgba(14,12,34,0.92)') { ctx.fillStyle = edge; ctx.fillRect(r[0] - 3, r[1] - 3, r[2] + 6, r[3] + 6); ctx.fillStyle = fill; ctx.fillRect(...r); }
 const small = (ctx, s, x, y, col = '#fff', k = 1) => drawText(ctx, s, Math.round(x - textWidth(s, k) / 2), y, k, col);
+
+function satchel(ctx, k) {
+  box(ctx, [90, 60, W - 180, 440], '#ffd65a', 'rgba(8,6,20,0.96)');
+  drawText(ctx, 'SATCHEL  (B CLOSES)', 110, 84, 2, '#fff');
+  if (!k.items.length) return drawText(ctx, 'NOTHING IN IT. WHAT GIVES YOU POWERS IS WELL HIDDEN.', 110, 140, 1, '#cdd2f0');
+  k.items.forEach((id, i) => {
+    const r = ROW(i);
+    box(ctx, r, id === pick ? '#ffd65a' : '#4a4670');
+    item(ctx, id, r[0] + 24, r[1] + 18, 3);
+    drawText(ctx, MOVES[id][4] ?? MOVES[id][0], r[0] + 48, r[1] + 10, 2, '#fff');
+  });
+  if (!pick) return;
+  const [name, about, , col, thing] = MOVES[pick];
+  item(ctx, pick, 660, 200, 12);
+  small(ctx, thing ?? name, 660, 280, rgb(col), 2);
+  small(ctx, `ENGRAVE IT: ${name}`, 660, 320, '#fff', 2);
+  small(ctx, about.toUpperCase(), 660, 352);
+  if (PASSIVE.has(pick)) { box(ctx, INTO(0), '#ffd65a'); small(ctx, '1: ABSORB (NO SLOT)', INTO(0)[0] + 95, INTO(0)[1] + 16); return; }
+  for (const i of [0, 1]) { const r = INTO(i); box(ctx, r, '#ffd65a'); small(ctx, `${i + 1}: OVER ${MOVES[k.slots[i]][0]}`, r[0] + r[2] / 2, r[1] + 16); }
+}
+
+/** You hold what you have found over your head, in a fan of light. */
+function held(ctx, p, x, y, clock) {
+  const g = p.got, up = Math.min(1, g.t / 14), fade = Math.min(1, (90 - g.t) / 14), col = MOVES[g.id][3], iy = y - 40 - up * 46;
+  for (let i = 0; i < 10; i++) { const a = i * 0.628 + clock * 0.03; line(ctx, x + Math.cos(a) * 30, iy + Math.sin(a) * 30, x + Math.cos(a) * (48 + (i % 2) * 14), iy + Math.sin(a) * (48 + (i % 2) * 14), 6, rgb(col, 0.8 * fade)); }
+  disc(ctx, x, iy, 34, rgb(col, 0.3 * fade));
+  item(ctx, g.id, x, iy, 5);
+  small(ctx, MOVES[g.id][4] ?? MOVES[g.id][0], x, iy - 66, '#fff', 2);
+}
+
+/** A new power: the screen darkens about you, light breaks out of you, and its name comes down. */
+function learned(ctx, player) {
+  const g = player.got, t = g.t, [name, about, , col] = MOVES[g.id], cx = W / 2, cy = H / 2 - 16;
+  const fade = Math.min(1, (240 - t) / 30), dark = Math.min(1, t / 20) * 0.78 * fade;
+  ctx.fillStyle = `rgba(6,3,16,${dark})`; ctx.fillRect(0, 0, W, H);
+  const burst = Math.min(1, t / 36);
+  for (let i = 0; i < 18; i++) { // rays turning
+    const a = i * 0.349 + t * 0.012, far = 80 + burst * (i % 2 ? 420 : 300);
+    line(ctx, cx + Math.cos(a) * 92, cy + Math.sin(a) * 92, cx + Math.cos(a) * far, cy + Math.sin(a) * far, i % 2 ? 9 : 3, rgb(col, (i % 2 ? 0.28 : 0.6) * fade));
+  }
+  for (const [at, wide] of [[0, 12], [10, 6], [22, 3]]) { const u = (t - at) / 40; if (u > 0 && u < 1) ring(ctx, cx, cy, u * 420, wide, rgb(col, 1 - u), 1); }
+  for (let i = 0; i < 46; i++) { // sparks pouring upward
+    const u = ((t * (1.4 + (i % 5) * 0.3) + i * 23) % 90) / 90, x = cx + Math.sin(i * 2.4) * (60 + (i * 37) % 300);
+    ctx.fillStyle = rgb(col, (1 - u) * fade); ctx.fillRect(snap(x), snap(H - u * H), P * (1 + (i % 2)), P * (2 + (i % 3)));
+  }
+  const pop = t < 30 ? Math.max(1, Math.round(16 - (t / 30) * 6)) : 10, bob = Math.sin(t * 0.07) * 6;
+  disc(ctx, cx, cy + bob, 86, `rgba(14,8,30,${0.92 * fade})`); ring(ctx, cx, cy + bob, 86, 9, rgb(col, fade), 1); ring(ctx, cx, cy + bob, 72, 3, `rgba(255,255,255,${0.7 * fade})`, 1);
+  if (fade > 0.5) item(ctx, g.id, cx, cy + bob, pop);
+  for (let i = 0; i < 8; i++) { const a = i * 0.785 - t * 0.03; star(ctx, cx + Math.cos(a) * 112, cy + Math.sin(a) * 112, 12, rgb(col, fade)); }
+  if (t > 28 && fade > 0.5) small(ctx, 'NEW POWER', cx, snap(Math.min(96, (t - 28) * 8)), '#ffd65a', 3);
+  if (t > 46 && fade > 0.5) small(ctx, name, cx, cy + 140, '#fff', 4);
+  if (t > 64 && fade > 0.5) small(ctx, about.toUpperCase(), cx, cy + 190, rgb(col), 2);
+  if (t > 90 && fade > 0.5) small(ctx, PASSIVE.has(g.id) ? 'IT IS WITH YOU NOW, ALWAYS' : `PRESS ${g.slot ? 'C' : 'Z'} TO USE IT`, cx, cy + 224, '#ffd65a', 2);
+  if (t < 8) { ctx.fillStyle = `rgba(255,255,255,${1 - t / 8})`; ctx.fillRect(0, 0, W, H); }
+}
 
 export function hudMoves(ctx, state, player) {
   if ((player.area !== 'planet' && player.area !== 'deck') || player.mini?.id || state.worlds?.Empyrean?.puppet?.cine !== undefined && player.puppet) return;
@@ -511,13 +636,16 @@ export function hudMoves(ctx, state, player) {
     box(ctx, r, rgb(MOVES[id][3]));
     icon(ctx, id, r[0] + 22, r[1] + 21, 4);
   });
+  if (k.items.length && !bag) small(ctx, `SATCHEL: ${k.items.length}   (B)`, W - 108, H - 136 - up - (k.with.length ? 44 : 0), '#ffd65a');
+  if (bag) satchel(ctx, k);
+  if (player.got?.learned) return learned(ctx, player);
   const s = nearSpot(state, player);
-  if (s && !admin && MOVES[s.id]) {
+  if (s && !admin && !bag && MOVES[s.id]) {
     const [name, about, , col, item] = MOVES[s.id], r = [W / 2 - 270, H - 170, 540, 86];
     box(ctx, r, rgb(col));
     small(ctx, `${item ?? 'YOU FOUND'}: ${name}`, W / 2, r[1] + 12, rgb(col), 2);
     small(ctx, about.toUpperCase(), W / 2, r[1] + 40);
-    small(ctx, PASSIVE.has(s.id) ? 'PRESS 1 TO TAKE IT. IT TAKES NO SLOT AND NEVER LEAVES YOU.' : k.slots.includes(s.id) ? 'YOU ALREADY HAVE IT' : `PRESS 1 TO TRADE ${MOVES[k.slots[0]][0]}     PRESS 2 TO TRADE ${MOVES[k.slots[1]][0]}`, W / 2, r[1] + 62, '#ffd65a');
+    small(ctx, 'PRESS 1 TO PICK IT UP', W / 2, r[1] + 62, '#ffd65a');
   }
   if (!admin) return;
   box(ctx, [50, 30, W - 100, 540], '#ffd65a', 'rgba(8,6,20,0.96)');

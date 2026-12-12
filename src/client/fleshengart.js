@@ -255,7 +255,7 @@ const miteArt = {};
 /** A mite's four steps, turned to face its heading; tame and companion mites are paler. */
 function miteImage(m) {
   const step = m.mode === 'graze' ? Math.floor(last.clock / 24) % 2 : Math.floor(m.step / 3) % 4;
-  const image = asset(`meatmite${step + 1}`);
+  const image = asset(`mite${step + 1}`);
   if (!image) return null;
   const tint = m.trust >= M.FRIEND ? [255, 200, 100] : m.trust >= M.TAME ? [255, 240, 210] : null;
   if (!tint) return image;
@@ -293,7 +293,8 @@ function drawSmallLife(g, ws, camX, camY, clock) {
     }
     const image = miteImage(m);
     if (!image) { box([176, 22, 38], x - 12, y - 8, 24, 16); return; }
-    const k = 36 / Math.max(image.width, image.height), w = image.width * k, h = image.height * k;
+    const w = image.width, h = image.height; // (drawn at its own size: its pixels are the world's)
+    ctx.imageSmoothingEnabled = false;
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate((m.h + 90) * Math.PI / 180); // (the pictures face up)

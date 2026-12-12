@@ -9,6 +9,7 @@ import { CFG, TYPES } from './deep.js';
 import * as Tide from './tidemother.js';
 import { SHARDS } from './osseon.js';
 import { CUTS } from './sparkking.js';
+import { addProps } from './props.js';
 import { PAIN } from './shokking.js';
 import { WIND_TOTAL, INTRO, DYING } from './pause.js';
 
@@ -134,7 +135,16 @@ export function enemies(state) {
 }
 
 /** Everything that can be aimed at, hurt or hooked: the enemies, the harmless animals, things lying about and things that break. */
-export function targets(state) {
+export const targets = state => addProps(state, covers(state, alive(state)));
+/** An item with nothing to hide behind lies in the ground: strike the place where it glints. */
+function covers(state, list) {
+  (state.hidden?.[state.landed] ?? []).forEach((s, i) => {
+    if (s.open || s.on) return;
+    list.push({ x: s.x, y: s.y, r: 30, key: 'z' + i, tame: true, secret: true, hit: () => { s.open = true; } });
+  });
+  return list;
+}
+function alive(state) {
   const list = enemies(state), ws = state.worlds?.[state.landed];
   if (!ws) return list;
   const add = (x, y, r, key, more) => list.push({ x, y, r, key, hit: () => {}, ...more });

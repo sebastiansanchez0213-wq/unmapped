@@ -78,8 +78,8 @@ const BUILD = {
     helper('CLOTLING', 'corona'),
   ],
   Flesheng: () => [
-    picture('MEATMITE', false, clock => file(`flesh/meatmite${1 + Math.floor(clock / 6) % 4}`), 56),
-    picture('MEATMITE', false, clock => file(`flesh/meatmite${1 + Math.floor(clock / 9 + 2) % 4}`), 44),
+    picture('MEATMITE', false, clock => file(`flesh/mite${1 + Math.floor(clock / 6) % 4}`), 56),
+    picture('MEATMITE', false, clock => file(`flesh/mite${1 + Math.floor(clock / 9 + 2) % 4}`), 44),
     picture('WRANGLER', false, clock => frame('flesh/wrangler', 4, two(clock, 10)), 90),
   ],
   Vigil: () => [0, 1, 2, 3].flatMap(b => [
