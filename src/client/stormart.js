@@ -581,6 +581,8 @@ function picture() {
     if (here >= 0) {
       const look = LOOKS[ISLES[here][4]], inner = isleAt(x, y, 320) >= 0, n = fbm(i, j, 5, 11) - 0.5, grain = hash(i, j, 3);
       if (CLOUD.has(here)) c = (isleAt(x, y, 100) < 0 ? [196, 198, 234] : [238, 238, 252]).map(v => v * (1 + n * 0.12));
+      else if (inner && ISLES[here][4] === 2) c = (i + j) % 2 ? [186, 232, 246] : [226, 214, 252]; // glass islets
+      else if (inner && ISLES[here][4] === 1) c = Math.abs(Math.sin(x * 0.0042 + (n * 5)) * Math.cos(y * 0.0036)) < 0.26 ? [110, 184, 220] : [112, 176, 130]; // the marsh: water and banks
       else if (inner) { const gcol = GRASS[look]; c = gcol.map(v => v * (1 + n * 0.45) + (grain > 0.93 ? 22 : grain < 0.05 ? -16 : 0)); }
       else { const b = BARE[look]; c = b.map(v => v * (0.82 + n * 0.3)); }
       if (!CLOUD.has(here) && isleAt(x, y, 120) < 0) c = c.map(v => v * 0.62); // the very edge of the cliff
