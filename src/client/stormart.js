@@ -291,21 +291,16 @@ function cloudLife(ctx, x, y, k, t, flip, mood = 0) {
     for (const [dx, dy, fl] of [[-7, -8, -1], [6, -13, 1], [-6, -18, -1]]) { s.oval(dx + sway * 0.3, dy, 5, 2, '#d0e8fa'); s.R(dx + sway * 0.3 + fl * 3, dy - 2, 2, 2, '#ffffff'); }
     s.oval(2 + sway, -34, 9 + mood * 3, 9 + mood * 3, `rgba(180,225,255,${glow})`); s.oval(2 + sway, -34, 7, 7, '#7cb4e8'); s.oval(2 + sway, -35, 5, 5, mood > 0.5 ? '#ffffff' : '#d8f0ff'); s.R(0 + sway, -37, 3, 3, '#ffffff');
     const look = mood > 0.5 ? 1 : 0; s.R(-1 + sway + look, -34, 2, 2, '#18284c'); s.R(5 + sway + look, -34, 2, 2, '#18284c');
-  } else if (k === 16) { // HALOWORM: a floating chain of pastel rings, eyes and antennae at the front, a gold halo that bobs above its head
-    const SEG = 9, wig = t * 0.07, bob = Math.sin(t * 0.05) * 2, pal = [['#8cb4e8', '#c8defa', '#f4faff'], ['#b8a8e8', '#dcd0f8', '#f8f4ff']];
-    for (let j = 0; j < 4; j++) s.R(-f * (28 + j * 2.4), -14 + bob + Math.sin(wig - j) * 3 + j, 2, 2, `rgba(255,248,214,${0.8 - j * 0.2})`); // sparkle trail behind the tail
-    for (let j = 0; j < SEG; j++) {
-      const px = f * (-24 + j * 6), py = -15 + bob + Math.sin(wig - j * 0.75) * 4, r = 3.2 + Math.sin((j + 0.5) / SEG * Math.PI) * 2.8 + (j === SEG - 1 ? 1.2 : 0), c = pal[j % 2];
-      if (j > 0 && j < SEG - 1) { s.R(px - 1.5, py + r * 0.8, 1, 2.4, '#8cb4e8'); s.R(px + 1, py + r * 0.8, 1, 2.4, '#8cb4e8'); } // two tiny paddle fins under each ring
-      s.puff(px, py, r, c[0], c[1], c[2]);
-      s.R(px - 1, py - 1, 2, 2, j % 2 ? '#ffffff' : '#fff2c8'); // a bright dot on every ring
-      s.R(px - r * 0.6, py + 0.5, 1, 1, c[0]);
+  } else if (k === 16) { // HALOWORM: a simple chain of seven pastel rings with dark outlines, one eye at the front and a gold halo
+    const bob = Math.sin(t * 0.05) * 2, wig = t * 0.07;
+    for (let j = 0; j < 7; j++) {
+      const px = f * (-18 + j * 6), py = -14 + bob + Math.sin(wig - j * 0.9) * 4, r = 5 - Math.abs(j - 3) * 0.3, blue = j % 2 === 0;
+      s.oval(px, py, r + 1, r * 0.85 + 1, blue ? '#4a5a9c' : '#6a50a0'); // the dark outline
+      s.puff(px, py, r, blue ? '#a8d0f0' : '#d4c8f4', blue ? '#d8ecfc' : '#ece4fc', '#ffffff');
     }
-    const hx = f * 24, hy = -15 + bob + Math.sin(wig - 6) * 4;
-    s.oval(hx + f * 1, hy + 2, 3.2, 1.8, '#f6b4c4'); s.R(hx + f * 1 - 1, hy + 2.6, 3, 1, '#d88098'); // blush and a small smile
-    for (const ex of [-2.6, 2.4]) { s.oval(hx + f * ex + 1, hy - 1, 2.4, 2.6, '#ffffff'); s.oval(hx + f * ex + 1, hy - 0.2, 1.0, 1.3, '#4c58a8'); s.R(hx + f * ex + 0.5, hy - 1.5, 1, 1, '#ffffff'); }
-    for (const [ax, tilt] of [[-2, -1], [2.5, 1]]) { for (let n = 0; n < 4; n++) s.R(hx + f * (ax + tilt * n * 0.9), hy - 6 - n * 2.2, 1, 2.2, '#8cb4e8'); s.oval(hx + f * (ax + tilt * 3.6), hy - 15, 1.6, 1.6, '#fff2c8'); } // two antennae with glowing tips
-    s.oval(hx, hy - 20 + Math.sin(t * 0.09) * 1.3, 8, 2.2, 'rgba(255,240,170,0.5)'); s.oval(hx, hy - 20 + Math.sin(t * 0.09) * 1.3, 6.5, 1.5, '#fff2c8'); s.oval(hx, hy - 20.2 + Math.sin(t * 0.09) * 1.3, 4.5, 0.8, '#ffffff'); // the halo
+    const hx = f * 18, hy = -14 + bob + Math.sin(wig - 5.4) * 4;
+    s.oval(hx + f * 2, hy - 1, 3, 3, '#4a5a9c'); s.oval(hx + f * 2, hy - 1, 2.2, 2.2, '#ffffff'); s.R(hx + f * 2 - 0.5, hy - 1.2, 1.5, 1.5, '#18284c'); // one big eye
+    s.oval(hx, hy - 12, 7, 2, '#a88a30'); s.oval(hx, hy - 12, 6, 1.4, '#fff2c8'); // the halo, with a dark rim
   } else if (k === 17) { // FRILLCHIME: a bell with ribbons that rings
     const sway = Math.sin(t * 0.08) * 2, ring = mood > 0.5 ? ((t % 36) < 10 ? 1 : 0) : ((t % 90) < 12 ? 1 : 0), bob = Math.round(Math.sin(t * 0.06) * 3);
     for (let j = -3; j <= 3; j++) for (let n = 0; n < 9; n++) s.R(j * 3 + Math.sin(t * 0.1 + n * 0.6 + j) * 2, -10 + bob + n * 1.6, 2, 2, n % 2 ? '#a8d4f4' : '#e8f6ff');
