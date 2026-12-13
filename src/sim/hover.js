@@ -160,18 +160,28 @@ function spawnTamed(state, player, c, n) {
   say(player, `SPAWNED ${n}, TAMED. THEY FOLLOW YOU (NO POWER OF THEIR OWN)`);
 }
 
-/** Once a tick: your tamed animals keep up with you, each in its own place round you. */
+/** A number from 0 to 1 that is the same on every screen. */
+const dice = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
+
+/** Once a tick: your tamed animals keep up with you, each going its own way while you stand about.
+ *  [x, y, from, which, born, owner, goal x, goal y, when it next makes up its mind] */
 export function petTick(state) {
   state.pets?.forEach((pet, k) => {
     const owner = state.players[pet[5]];
     if (!owner || owner.area !== 'planet' || owner.deep) return;
-    const a = k * 2.4, r = 90 + 18 * Math.sqrt(k) * 3;
-    const tx = owner.x + Math.cos(a) * r, ty = owner.y + Math.sin(a) * r * 0.6, d = Math.hypot(tx - pet[0], ty - pet[1]);
-    if (d > 600) { pet[0] = Math.round(tx); pet[1] = Math.round(ty); return; } // (you have gone somewhere else)
-    if (d < 24) return;
-    const step = Math.min(d, 2 + d / 40);
-    pet[0] = Math.round((pet[0] + (tx - pet[0]) / d * step) * 10) / 10;
-    pet[1] = Math.round((pet[1] + (ty - pet[1]) / d * step) * 10) / 10;
+    const off = Math.hypot(owner.x - pet[0], owner.y - pet[1]), room = 90 + 36 * Math.sqrt(k);
+    if (off > 700) { pet[0] = Math.round(owner.x + (dice(k, 1) - 0.5) * room); pet[1] = Math.round(owner.y + (dice(k, 2) - 0.5) * room); pet.length = 6; return; } // (you have gone somewhere else)
+    const strayed = pet[6] === undefined || Math.hypot(owner.x - pet[6], owner.y - pet[7]) > room + 40;
+    if (strayed || state.tick >= pet[8]) {
+      const a = dice(k, state.tick) * Math.PI * 2, r = 45 + dice(state.tick, k + 7) * room;
+      pet[6] = Math.round(owner.x + Math.cos(a) * r); pet[7] = Math.round(owner.y + Math.sin(a) * r * 0.6);
+      pet[8] = state.tick + 60 + Math.floor(dice(k + 3, state.tick) * 220);
+    }
+    const d = Math.hypot(pet[6] - pet[0], pet[7] - pet[1]);
+    if (d < 4) return;
+    const step = Math.min(d, off > room + 40 ? 2 + off / 60 : 0.8 + dice(k, 9));
+    pet[0] = Math.round((pet[0] + (pet[6] - pet[0]) / d * step) * 10) / 10;
+    pet[1] = Math.round((pet[1] + (pet[7] - pet[1]) / d * step) * 10) / 10;
   });
 }
 

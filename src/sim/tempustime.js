@@ -226,8 +226,9 @@ export function freezeTick(state, ws, out, solid) {
   const lead = f.frags.length && out[0];
   f.frags.forEach((g, i) => { // the Fragsense float about; a tamed one stays by whoever tamed it
     const who = out.find(p => p.id === g.tamed) ?? lead;
-    const a = g.tamed ? state.tick * 0.008 + i * Math.PI : g.wander + state.tick * 0.002;
-    const tx = who.x + Math.cos(a) * (g.tamed ? 42 : 120), ty = who.y + (g.tamed ? -26 + Math.sin(a * 1.3) * 10 : Math.sin(a) * 120);
+    const a = g.tamed ? state.tick * 0.008 + i * Math.PI + Math.sin(state.tick * 0.013 + i * 2) * 1.8 : g.wander + state.tick * 0.002;
+    const near = 48 + Math.sin(state.tick * 0.021 + i * 3) * 30; // (a tame one drifts in and out, never on a fixed ring)
+    const tx = who.x + Math.cos(a) * (g.tamed ? near : 120), ty = who.y + (g.tamed ? -26 + Math.sin(a * 1.3) * 10 : Math.sin(a) * 120);
     g.x = tenth(g.x + (tx - g.x) * 0.015);
     g.y = tenth(g.y + (ty - g.y) * 0.015);
   });

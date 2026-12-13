@@ -6,6 +6,8 @@ import { ROOMS, GOODS, DREAMS, PAGES, RW, RH, PARTS, UNITS, roomAt, roomOf, stan
 import { rgb } from './g.js';
 import { textWidth } from './pixeltext.js';
 import { iconCanvas, mimiCanvas } from './auctionicons.js';
+import { roam } from './roam.js';
+import { headTop } from './outfitart.js';
 import { sfx } from './audio.js';
 
 const P = 3;
@@ -156,27 +158,86 @@ export function bookHud(g, state) {
 }
 
 // ---- what you have bought, on you ----
-/** Drawn under (`over` false) or over you, feet at about (x, y + 26). */
+/** Your pet, wherever it has wandered to. */
+function walker(ctx, player, x, y, clock, on) {
+  const kind = player.gear.pet, p = roam(`${player.id} ${kind}`, player.x, player.y, clock);
+  if ((p.y >= player.y) !== on) return;
+  const px = Math.round(x + p.x - player.x), foot = Math.round(y + p.y - player.y) + 27;
+  const hop = Math.abs(Math.sin(clock * 0.12)) * (p.moving ? 15 : 2);
+  if (kind === 'au_jelly') { const fy = foot - 75 + Math.sin(clock * 0.05) * 9; box(ctx, px - 24, fy - 6, 48, 48, '#70d8f022'); box(ctx, px - 12, foot - 3, 24, 6, '#00000033'); ctx.drawImage(iconCanvas('au_jelly', 2), px - 18, fy); return; }
+  const img = kind === 'au_mimi' ? mimiCanvas(2) : iconCanvas(kind, 2);
+  box(ctx, px - 15, foot - 3, 30, 6, '#00000055');
+  ctx.save(); ctx.translate(px, foot - hop);
+  if (!p.left) ctx.scale(-1, 1);
+  ctx.drawImage(img, -Math.round(img.width / 2), -img.height + (kind === 'au_mimi' ? 0 : 3));
+  ctx.restore();
+}
+/**
+ * What you wear and ride, under the figure (on = false) and over it (on = true). Everything is measured off the figure:
+ * at size one its centre is (x, y), the helmet runs 12 either side from `top` down to y - 3 and the boots end at y + 23.
+ * A bigger or smaller you stretches the lot from the same spot the figure grows from.
+ */
 export function drawGear(ctx, player, x, y, clock, on, cx, cy) {
-  const gear = player.gear ?? {}, b = player.buffs ?? {}, side = player.face === 'left' ? -1 : 1, foot = y + 27;
-  if (!on) {
-    if (b.au_soles && player.trail) player.trail.at.forEach(([tx, ty], i) => { if (i % 3 === 0) box(ctx, tx - cx + (i % 2 ? 6 : -9), ty - cy + 24, 6, 6, i % 2 ? '#ffe070' : '#90d8ff'); });
-    if (gear.ride === 'au_board') { box(ctx, x - 27, foot + 6, 54, 6, '#70d8f0' + '55'); edged(ctx, x - 27, foot - 3, 54, 9, '#5478e0'); box(ctx, x - 21, foot - 3, 42, 3, '#c8f0ff'); }
-    if (gear.ride === 'au_beetle') { for (const l of [-30, -12, 9, 27]) box(ctx, x + l, foot + 6 + ((clock >> 3) + l) % 2 * 3, 6, 12, '#0a0820'); edged(ctx, x - 36, foot - 15, 72, 27, '#2c8c68'); box(ctx, x - 30, foot - 15, 60, 6, '#80e0b0'); box(ctx, x - 1, foot - 12, 3, 24, '#0a0820'); edged(ctx, x + side * 36 - 9, foot - 9, 18, 18, '#1c5a48'); box(ctx, x + side * 42 - 3, foot - 6, 6, 6, '#ffd650'); }
-    if (gear.ride === 'au_stilts') for (const l of [-12, 9]) { box(ctx, x + l - 3, foot - 33, 9, 36, '#0a0820'); box(ctx, x + l, foot - 33, 3, 33, '#c89060'); }
-    if (gear.hat === 'au_cape') for (let j = 0; j < 8; j++) { const w = 24 + j * 3, sw = player.moving ? -side * j * 4 : Math.sin(clock * 0.05 + j) * 2; box(ctx, x - w / 2 + sw, y - 12 + j * 5, w, 6, j % 2 ? '#2c3c9c' : '#3650b8'); if (j % 3 === 1) box(ctx, x + sw + (j % 2 ? 6 : -9), y - 9 + j * 5, 3, 3, '#ffffff'); }
-    return;
+  const gear = player.gear ?? {}, b = player.buffs ?? {};
+  if (gear.pet) walker(ctx, player, x, y, clock, on);
+  if (!on && b.au_soles && player.trail) player.trail.at.forEach(([tx, ty], i) => { if (i % 3 === 0) box(ctx, tx - cx + (i % 2 ? 6 : -9), ty - cy + 24, 6, 6, i % 2 ? '#ffe070' : '#90d8ff'); });
+  const size = player.hover?.on ? 1 : b.au_giant ? 1.7 : b.au_small ? 0.55 : 1;
+  ctx.save();
+  ctx.translate(x, y + 30); ctx.scale(size, size); ctx.translate(-x, -y - 30);
+  worn(ctx, player, gear, b, x, y, clock, on);
+  ctx.restore();
+}
+function worn(ctx, player, gear, b, x, y, clock, on) {
+  const face = player.face ?? 'down', side = face === 'left' ? -1 : 1, across = face === 'left' || face === 'right', back = face === 'up';
+  const lift = gear.ride === 'au_stilts' ? 30 : gear.ride === 'au_beetle' ? 14 : 0, up = y - lift;
+  const top = up + headTop(player.outfit, face);
+  if (gear.hat === 'au_cape' && on === back) { // behind you, except when you have your back to us
+    const sweep = player.moving ? 1 : 0;
+    for (let j = 0; j < 8; j++) {
+      const wide = 24 + j * 2 + (back ? 0 : 6), drift = across ? -side * (6 + j * (sweep ? 3 : 1)) : Math.sin(clock * (sweep ? 0.3 : 0.05) + j) * (1 + sweep);
+      box(ctx, x - wide / 2 + drift, up - 3 + j * 3, wide, 3, j % 3 === 2 ? '#2c3c9c' : '#3650b8');
+      box(ctx, x - wide / 2 + drift, up - 3 + j * 3, 3, 3, '#1c2468'); box(ctx, x + wide / 2 + drift - 3, up - 3 + j * 3, 3, 3, '#1c2468');
+      if (j % 3 === 1) box(ctx, x + drift + (j % 2 ? 6 : -9), up + j * 3, 3, 3, '#ffffff');
+    }
+    box(ctx, x - 12, up - 6, 24, 3, '#ffd650');
   }
-  const head = y - 24 - (gear.ride === 'au_stilts' ? 30 : 0);
-  if (gear.hat === 'au_crown') ctx.drawImage(iconCanvas('au_crown', 2), x - 18, head - 24);
-  if (gear.hat === 'au_mask') ctx.drawImage(iconCanvas('au_mask', 2), x - 18, head - 9);
-  if (gear.pet === 'au_puff') { const hop = Math.abs(Math.sin(clock * 0.12)) * (player.moving ? 18 : 6); box(ctx, x - side * 45 - 12, foot - 3, 24, 6, '#00000055'); ctx.drawImage(iconCanvas('au_puff', 2), x - side * 45 - 18, foot - 33 - hop); }
-  if (gear.pet === 'au_jelly') { const fx = x - side * 40 + Math.sin(clock * 0.03) * 9, fy = y - 48 + Math.sin(clock * 0.05) * 9; box(ctx, fx - 24, fy - 6, 48, 48, '#70d8f022'); ctx.drawImage(iconCanvas('au_jelly', 2), fx - 18, fy); }
-  if (gear.pet === 'au_mimi') { const hop = Math.abs(Math.sin(clock * 0.12)) * (player.moving ? 15 : 3), img = mimiCanvas(2); box(ctx, x - side * 51 - 18, foot - 3, 36, 6, '#00000055'); ctx.drawImage(img, x - side * 51 - 25, foot - img.height - hop); }
+  if (gear.ride === 'au_board' && !on) { box(ctx, x - 24, y + 30, 48, 3, '#70d8f055'); box(ctx, x - 27, y + 19, 54, 12, '#0a0820'); box(ctx, x - 24, y + 22, 48, 6, '#5478e0'); box(ctx, x - 21, y + 22, 42, 3, '#c8f0ff'); }
+  if (gear.ride === 'au_stilts' && !on) for (const l of [-9, 6]) { // your boots stand on the two pegs
+    box(ctx, x + l - 3, y - 6, 9, 33, '#0a0820'); box(ctx, x + l, y - 6, 3, 30, '#c89060'); box(ctx, x + l - 3, y - 9, 9, 3, '#e0b080'); box(ctx, x + l - 3, y + 24, 9, 3, '#6a4428');
+  }
+  if (gear.ride === 'au_beetle') {
+    const hx = across ? side * 27 : 0, hy = across ? 9 : back ? -3 : 24;
+    if (!on) {
+      for (const l of [-24, -12, 9, 21]) box(ctx, x + l, y + 24 + (player.moving ? ((clock >> 3) + l & 1) * 3 : 0), 6, 9, '#0a0820');
+      if (back) { edged(ctx, x - 9, y + hy, 18, 12, '#1c5a48'); }
+      edged(ctx, x - 27, y + 6, 54, 21, '#2c8c68'); box(ctx, x - 21, y + 6, 42, 3, '#80e0b0'); box(ctx, x - 1, y + 9, 3, 18, '#1c5a48');
+    } else { // the saddle over your boots, and the head when it is towards us
+      edged(ctx, x - 12, y + 9, 24, 6, '#a8445a'); box(ctx, x - 12, y + 9, 24, 3, '#d86c80'); box(ctx, x - 3, y + 15, 6, 6, '#ffd650');
+      if (!back) { edged(ctx, x + hx - 9, y + hy - 6, 18, 12, '#1c5a48'); for (const e of [-6, 3]) box(ctx, x + hx + e, y + hy - 3, 3, 3, '#ffd650'); box(ctx, x + hx - 9, y + hy - 12, 3, 6, '#0a0820'); box(ctx, x + hx + 6, y + hy - 12, 3, 6, '#0a0820'); }
+    }
+  }
+  if (!on) return;
+  if (gear.hat === 'au_crown') {
+    const l = x - 9 + (across ? side * 2 : 0);
+    box(ctx, l - 3, top - 9, 24, 12, '#0a0820'); box(ctx, l - 3, top - 15, 6, 6, '#0a0820'); box(ctx, l + 6, top - 15, 6, 6, '#0a0820'); box(ctx, l + 15, top - 15, 6, 6, '#0a0820');
+    box(ctx, l, top - 6, 18, 6, '#ffd650'); for (const p of [0, 7.5, 15]) box(ctx, l + p, top - 12, 3, 6, '#ffd650');
+    box(ctx, l, top - 6, 18, 2, '#fff0a0'); if (!back) box(ctx, l + 8, top - 3, 3, 3, '#e04870');
+  }
+  if (gear.hat === 'au_mask') {
+    for (const s of [-1, 1]) { box(ctx, x + s * 6 - 1, top - 6, 3, 6, '#0a0820'); box(ctx, x + s * 9 - 1, top - 9, 3, 6, '#c89060'); box(ctx, x + s * 12 - 1, top - 12, 3, 3, '#e0b080'); }
+    if (back) box(ctx, x - 12, top + 9, 24, 3, '#8c5c40'); // only the strap, from behind
+    else {
+      const m = x + (across ? side * 9 : 0), half = across ? 6 : 12;
+      box(ctx, m - half - 2, top + 3, half * 2 + 4, 15, '#0a0820'); box(ctx, m - half, top + 4, half * 2, 12, '#c89060'); box(ctx, m - half, top + 4, half * 2, 3, '#e0b080'); box(ctx, m - 2, top + 12, 4, 7, '#c89060');
+      for (const s of across ? [side] : [-1, 1]) { const e = across ? 0 : s * 6; box(ctx, m + e - 3, top + 7, 6, 6, '#241c48'); box(ctx, m + e - 2, top + 8, 2, 2, '#ffffff'); }
+    }
+  }
+  if (gear.toy === 'au_bubbles' && !back) { const m = x + side * 9; box(ctx, m - (side < 0 ? 6 : 0), up - 6, 9, 3, '#6a4428'); box(ctx, m + side * 6 - 1, up - 9, 6, 6, '#c89060'); }
+  if (gear.toy === 'au_music') { const m = x + side * 13; edged(ctx, m - 6, up + 3, 12, 9, '#a8445a'); box(ctx, m - 6, up + 3, 12, 3, '#ffd650'); box(ctx, m + side * 6, up + 6, 3, 3, '#ffd650'); }
   if (gear.toy) for (let n = 0; n < 4; n++) {
-    const q = ((clock + n * 30) % 120) / 120, px = x + side * 12 + side * q * 30 + Math.sin(q * 7 + n) * 9, py = y - 18 - q * 66;
+    const q = ((clock + n * 30) % 120) / 120, from = gear.toy === 'au_music' ? up : up - 9, px = x + side * 15 + side * q * 30 + Math.sin(q * 7 + n) * 6, py = from - q * 60;
     if (gear.toy === 'au_bubbles') { box(ctx, px, py, 9, 9, '#a8e8ff88'); box(ctx, px, py, 3, 3, '#ffffff'); }
     else { box(ctx, px + 6, py, 3, 12, '#ffd650'); box(ctx, px, py + 9, 9, 6, '#ffd650'); box(ctx, px + 9, py, 6, 3, '#ffd650'); }
   }
-  if (b.au_moons) for (let n = 0; n < 3; n++) { const a = clock * 0.05 + n * 2.1; box(ctx, x + Math.cos(a) * 42 - 6, y + Math.sin(a) * 18 - 6, 12, 12, ['#f4f0fa', '#90d8ff', '#e8a0f0'][n]); box(ctx, x + Math.cos(a) * 42 - 3, y + Math.sin(a) * 18, 6, 6, '#00000033'); }
+  if (b.au_moons) for (let n = 0; n < 3; n++) { const a = clock * 0.05 + n * 2.1; box(ctx, x + Math.cos(a) * 30 - 6, up + Math.sin(a) * 12 - 6, 12, 12, ['#f4f0fa', '#90d8ff', '#e8a0f0'][n]); box(ctx, x + Math.cos(a) * 30 - 3, up + Math.sin(a) * 12, 6, 6, '#00000033'); }
 }

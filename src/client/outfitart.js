@@ -46,6 +46,9 @@ function sprite(outfit, face, frame) {
   return c;
 }
 
+/** How far above the centre of a 60-pixel crew member the top of the helmet is, so worn things sit on it. */
+export const headTop = (outfit, face) => Math.round(sprite(OUTFITS[outfit] ? outfit : 0, face, 0).top * 60 / GRID) - 30;
+
 /** An outfit centred on (x, y), `size` pixels square, facing 'down' (toward you), 'up', 'left' or 'right'. */
 /** `float`, when you are weightless: { mode: 'drift', 'glide' or 'hold', t: a clock in ticks }. */
 export function drawCrewMember(ctx, outfit, x, y, size, face = 'down', seated = false, frame = 0, float = null) {

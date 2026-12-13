@@ -373,7 +373,7 @@ export class PrimerScreen {
           else {
             const walking = o.moving && !(o.area === 'planet' && ART[state.landed]?.riding?.(state.worlds[state.landed], o)) ? Math.trunc(clock / 15) % 2 : 0;
             const up = this.strings.legs(g, state, o, me, x, y, cx, cy); // carried on its tentacles
-            drawGeared(ctx, g, state, o, x, y + 30 - 30 * size - (o.lift ?? 0) - (o.floatY ?? 0) - up - (GOODS[o.gear?.ride]?.lift ?? 0), 60 * size, clock, up || o.floatY ? 0 : walking,
+            drawGeared(ctx, g, state, o, x, y + 30 - 30 * size - (o.lift ?? 0) - (o.floatY ?? 0) - up - (GOODS[o.gear?.ride]?.lift ?? 0) * size, 60 * size, clock, up || o.floatY ? 0 : walking,
               (px, py, face, frame) => drawCrewMember(ctx, o.outfit, px, py, 60 * size, face, false, frame));
           }
           drawGear(ctx, o, x, y, clock, true, cx, cy);

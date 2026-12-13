@@ -25,7 +25,7 @@ export const GOODS = {
 
   au_board: g('ride', 'GLIDE BOARD', 260, 'Ride it: half as fast again. Use it to get on or off.', { speed: 1.5 }),
   au_stilts: g('ride', 'LONG STILTS', 180, 'Stride above the crowd, a quarter faster.', { speed: 1.25, lift: 30 }),
-  au_beetle: g('ride', 'BEETLE SADDLE', 620, 'A great patient beetle. Nearly twice your pace.', { speed: 1.85 }),
+  au_beetle: g('ride', 'BEETLE SADDLE', 620, 'A great patient beetle. Nearly twice your pace.', { speed: 1.85, lift: 14 }),
   au_crown: g('wear', 'PAPER CROWN', 45, 'Everyone can see you are somebody.'),
   au_cape: g('wear', 'NIGHT CAPE', 120, 'It streams behind you, with stars in it.'),
   au_mask: g('wear', 'MOTH MASK', 80, 'Feathered feelers and two very large eyes.'),

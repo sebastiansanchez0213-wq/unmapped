@@ -2,6 +2,7 @@
 // below. Square pixels only.
 
 import { VIEW_W as W, VIEW_H as H } from '../sim/space.js';
+import { roam } from './roam.js';
 import * as P from '../sim/pals.js';
 import { rgb } from './g.js';
 import { drawCreature } from './palpics.js';
@@ -31,12 +32,13 @@ export function followers(g, state, player, cx, cy, inside = false) {
     const n = Math.min(t.length - 1, (i + 1) * gap), at = t[n], short = t.length <= (i + 1) * gap;
     // before you have moved far: in a line outside, in a close bunch aboard
     const x = at.x - (!short ? 0 : inside ? 46 + i % 4 * 40 : (i + 1) * 54), up = short && inside ? Math.floor(i / 4) * 34 : 0;
-    const goingLeft = t[Math.max(0, n - 3)].x < at.x, bob = inside ? Math.round(Math.sin(state.tick * 0.05 + i) * 5) : 0;
-    const sx = Math.round(x - cx), sy = Math.round(at.y - up - cy) + 26 + bob, clock = state.tick + i * 4;
+    const p = roam(` ${i}`, x, at.y - up, state.tick, { keep: 0, spread: inside ? 50 : 100 });
+    const goingLeft = p.moving ? p.left : t[Math.max(0, n - 3)].x < at.x, bob = inside ? Math.round(Math.sin(state.tick * 0.05 + i) * 5) : 0;
+    const sx = Math.round(p.x - cx), sy = Math.round(p.y - cy) + 26 + bob, clock = state.tick + i * 4;
     const draw = !one.kind ? () => allOf(one.from)[one.which]?.draw(g, sx, sy, clock, goingLeft)
-      : inside ? () => drawCreature(g, one.kind, sx, sy, clock, { goingLeft, trailing: true, moving: player.moving })
-        : () => alien(g, one.kind, sx, sy, clock, goingLeft, true, false, player.moving);
-    return { id: `pal-${one.kind ?? i}`, y: at.y - up, draw };
+      : inside ? () => drawCreature(g, one.kind, sx, sy, clock, { goingLeft, trailing: true, moving: p.moving })
+        : () => alien(g, one.kind, sx, sy, clock, goingLeft, true, false, p.moving);
+    return { id: `pal-${one.kind ?? i}`, y: p.y, draw };
   });
 }
 
