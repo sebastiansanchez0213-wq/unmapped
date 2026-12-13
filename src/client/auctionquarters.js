@@ -41,6 +41,7 @@ export const COATS = [
   [WARM, ROSE, JADE], // on navy
   [SKY, JADE, PEARL], // on red
   [SKY, JADE, PLUM], // on rust
+  Array(3).fill(['#2c1c04', '#8c5c08', '#c89018', '#f8c830', '#ffe878', '#fffce0', '#ffffff']), // the golden trader's
 ];
 
 /** The colour of one dot of ground at (X, Y). */

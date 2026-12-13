@@ -7,6 +7,9 @@ import { standingHaul } from './haulart.js';
 import { paintAuction, standingAuction, shadeAuction } from './auctionart.js';
 import { bookInput, bookHud, bookOpen } from './auctionextra.js';
 import { hallInput, hallHud, hallOpen } from './exchangeart.js';
+import { albumInput, albumHud, albumOpen, albumTakes } from './findart.js';
+import { roomOf } from '../sim/auction.js';
+import { inHall } from '../sim/exchange.js';
 import { paintProving, standingProving, shadeProving } from './provingart.js';
 import { indoorsOf } from './indoorsart.js';
 import { standingCurios } from './curioart.js';
@@ -47,7 +50,7 @@ import { paintStorm, standingStorm, ridingStorm, underStorm, overStorm, bannerSt
 
 export const ART = {
   Proving: { paint: paintProving, standing: standingProving, shade: shadeProving },
-  Auction: { paint: paintAuction, standing: standingAuction, shade: shadeAuction, input: a => { bookInput(a); hallInput(a); }, page: (g, state) => { bookHud(g, state); hallHud(g, state); }, captures: () => bookOpen() || hallOpen() },
+  Auction: { takes: albumTakes, paint: paintAuction, standing: standingAuction, shade: shadeAuction, input: a => { bookInput(a); hallInput(a); albumInput(a); }, page: (g, state) => { bookHud(g, state); hallHud(g, state); albumHud(g, state); }, captures: () => bookOpen() || hallOpen() || albumOpen() },
   Stormloom: { paint: paintStorm, standing: standingStorm, riding: ridingStorm, under: underStorm, over: overStorm, banner: bannerStorm, input: inputStorm, hud: hudStorm, captures: stormMapUp },
   Derma: {
     paint: paintDerma, shade: shadeDerma, banner: ws => `ODDITIES ${ws.odd.filter(Boolean).length} / 9`,
@@ -82,7 +85,7 @@ for (const name of Object.keys(ART)) if (name !== 'Gambit' && name !== 'Doodlum'
 // every planet also shows the survey stations of the Long Haul (sim/haul.js)
 for (const name of Object.keys(ART)) {
   const own = ART[name].standing;
-  ART[name].standing = (g, ws, cx, cy, clock, viewer, keep) => [...(own?.(g, ws, cx, cy, clock, viewer, keep) ?? []), ...standingHaul(name, g, ws, cx, cy, clock, viewer)];
+  ART[name].standing = (g, ws, cx, cy, clock, viewer, keep, state) => [...(own?.(g, ws, cx, cy, clock, viewer, keep, state) ?? []), ...standingHaul(name, g, ws, cx, cy, clock, viewer)];
 }
 
 // the houses you can walk into (sim/indoors.js): last, so that nothing else is drawn in there

@@ -11,6 +11,7 @@ import { flatIcon } from './auctionicons.js';
 import { inShop, paintRoom, standingRoom, shadeRoom } from './auctionextra.js';
 import { paintHall, standingHall, shadeHall, exchangeOutside } from './exchangeart.js';
 import { inHall } from '../sim/exchange.js';
+import { standingFinds, shadeFinds } from './findart.js';
 import { ROOMS, roomOf } from '../sim/auction.js';
 
 const P = 3;
@@ -276,12 +277,13 @@ function steam(ctx, x, y, clock, k) {
     ctx.fillRect(Math.round((x + Math.sin(q * 6 + n + k) * 7) / P) * P, Math.round((y - q * 46) / P) * P, P * 2, P * 2);
   }
 }
-export function standingAuction(g, ws, cx, cy) {
+export function standingAuction(g, ws, cx, cy, _clock, _viewer, _keep, state) {
   if (inHall(cx + W / 2)) return standingHall(g, cx, cy, ws.clock, whole);
   if (inShop(cx)) return standingRoom(g, cx, cy, ws.clock, whole);
   const out = [], clock = ws.clock, ctx = g.ctx;
   const seen = (x, y) => x > cx - 130 && x < cx + W + 130 && y > cy - 60 && y < cy + H + 210;
   out.push(...exchangeOutside(g, cx, cy));
+  if (state) out.push(...standingFinds(g, state, ws, cx, cy, clock, whole));
   for (const l of LANDMARKS) if (Math.abs(l.x - cx - W / 2) < W && l.y > cy - 100 && l.y < cy + H + 520) out.push({ id: `au mark ${l.q}`, y: l.y, draw: () => { const img = landmark(l.q, Math.floor(clock / 10) % 3); ctx.imageSmoothingEnabled = false; ctx.drawImage(img, Math.round(l.x - cx - img.width * P / 2), Math.round(l.y - cy - img.height * P + 4 * P), img.width * P, img.height * P); } });
   for (const s of SHOPS) {
     if (!s.stall || !seen(s.x, s.y)) continue;
@@ -300,8 +302,8 @@ export function standingAuction(g, ws, cx, cy) {
 }
 
 /** Lanterns strung over the street, the traders calling, your purse, and the way to the door your parcel is for. */
-export function shadeAuction(g, ws, x, y, clock, player) {
-  const marks = `${player.marks ?? START_MARKS} MARKS`, mw = textWidth(marks, 2);
+export function shadeAuction(g, ws, x, y, clock, player, state) {
+  const marks = `${player.marks ?? START_MARKS} MARKS${player.glints ? `   ${player.glints} GLINTS` : ''}`, mw = textWidth(marks, 2);
   const purse = () => {
     g.color(8, 12, 34); g.fill(Math.round(W / 2 - mw / 2) - 15, 11, mw + 30, 32);
     g.color(36, 48, 104); g.fill(Math.round(W / 2 - mw / 2) - 12, 14, mw + 24, 26);
@@ -343,6 +345,7 @@ export function shadeAuction(g, ws, x, y, clock, player) {
   const here = quarterAt(player.x, player.y), nw = textWidth(QUARTERS[here], 3) + 24;
   g.color(8, 12, 34); g.fill(Math.round((W - nw) / 2), 48, nw, 34);
   g.text(QUARTERS[here], Math.round((W - nw) / 2) + 12, 56, 3, rgb(...LOOKS[here].name));
+  if (state) shadeFinds(g, state, ws, player, clock);
   for (const s of SHOPS) if ((s.kind === 'jobs' || s.kind === 'buyer') && Math.abs(s.at.x - player.x) < 460 && Math.abs(s.at.y - player.y) < 320) g.label(s.kind === 'jobs' ? 'PARCELS: EARN MARKS' : 'WE BUY ANYTHING', s.at.x - cx, s.at.y - cy - 96, 1, rgb(130, 255, 190));
   const job = ws.jobs[player.id];
   if (!job) return;

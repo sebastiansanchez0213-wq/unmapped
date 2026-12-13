@@ -183,7 +183,7 @@ export class PrimerScreen {
     const screenUp = !!(this.talk.length || ART[state.landed]?.captures?.() || this.inventory.panel || player.choice || player.worn || this.ark.up);
     const onMine = player.area === 'planet' && input.clicks.some(click => {
       const c = { x: (click.x - W / 2) / zm + W / 2 + this.camera.x, y: (click.y - H / 2) / zm + H / 2 + this.camera.y }, at = P.shipPlace(state).console;
-      return inRect(c, { x: player.x - 30, y: player.y - 30, w: 60, h: 60 }) || inRect(c, { x: at.x - 32, y: at.y - 92, w: 64, h: 98 });
+      return ART[state.landed]?.takes?.(click) || inRect(c, { x: player.x - 30, y: player.y - 30, w: 60, h: 60 }) || inRect(c, { x: at.x - 32, y: at.y - 92, w: 64, h: 98 });
     });
     const moved = moveInput(input, state, player, m => ({ x: (m.x - W / 2) / zm + W / 2 + this.camera.x, y: (m.y - H / 2) / zm + H / 2 + this.camera.y + (player.lift ?? 0) }), this.strings.seen,
       player.area === 'planet' && !ART[state.landed]?.busy?.() && !screenUp && !onMine && state.landed !== 'Doodlum');
@@ -385,7 +385,7 @@ export class PrimerScreen {
         },
       };
     });
-    const things = primer ? [] : [...ART[state.landed].standing?.(g, state.worlds[state.landed], cx, cy, clock, this.viewer, shipKeep(state)) ?? [],
+    const things = primer ? [] : [...ART[state.landed].standing?.(g, state.worlds[state.landed], cx, cy, clock, this.viewer, shipKeep(state), state) ?? [],
       ...arkStanding(g, state, this.viewer, cx, cy, clock), ...wildStanding(ctx, state, cx, cy, clock)];
     things.push(...bloomStanding(g, state, cx, cy)); // what came up where you flew
     // the rocket and Pip are things like any other to the strings
@@ -444,8 +444,8 @@ export class PrimerScreen {
         drawTells(g, state, cx, cy); // small signs of who holds the bosses' strings
         this.strings.draw(g, state, me, cx, cy);
         if (ang != null) ctx.restore();
-        if (ang != null && art?.sideways) { this.turnBegin(ctx, ang); art?.shade?.(g, ws, player.x - cx, player.y - cy, state.tick, player); ctx.restore(); } // (the words lie on their side too)
-        else art?.shade?.(g, ws, player.x - cx, player.y - cy, state.tick, player);
+        if (ang != null && art?.sideways) { this.turnBegin(ctx, ang); art?.shade?.(g, ws, player.x - cx, player.y - cy, state.tick, player, state); ctx.restore(); } // (the words lie on their side too)
+        else art?.shade?.(g, ws, player.x - cx, player.y - cy, state.tick, player, state);
       }
     }
 

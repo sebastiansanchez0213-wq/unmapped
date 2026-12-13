@@ -6,6 +6,7 @@ import { nextRandom } from './rng.js';
 import { ask } from './choice.js';
 import { gain } from './bag.js';
 import { inHall, hallSolid, hallReach, exchange, ENTRANCE } from './exchange.js';
+import { findReach, findUse } from './finds.js';
 import { kit, MOVES } from './moves.js';
 import { ITEMS } from './items.js';
 import { GOODS, DREAMS, ROOMS, PAGES } from './auctionstock.js';
@@ -64,7 +65,7 @@ export const LANDMARKS = SQUARES.map(s => (s.q === 6 ? { x: s.x + 150, y: s.y + 
 /** The doors of the Great Exchange, in the middle of the foot of its front. */
 export const EXCHANGE = { x: SQUARES[6].x + 720, y: SQUARES[6].y + 340 };
 const inSquare = (x, y, pad = 0) => SQUARES.some(s => x > s.x - pad && x < s.x + s.w + pad && y > s.y - pad && y < s.y + s.h + pad);
-const STREET = Object.keys(GOODS).filter(id => GOODS[id].kind === 'street');
+export const STREET = Object.keys(GOODS).filter(id => GOODS[id].kind === 'street');
 
 /** Points every 10 along the street: [x, y, the way ahead x, y]. */
 export const LINE = (() => {
@@ -416,8 +417,10 @@ export const auction = {
     if (c.type === 'exchange') { exchange(state, player, c, fetches, called); return true; }
     return c.type === 'choose' && choose(state, player, c.k);
   },
-  target: (state, ws, player) => inReach(ws, player),
+  target: (state, ws, player) => (roomOf(player.x) < 0 && findReach(state, ws, player)) || inReach(ws, player),
   use(state, ws, player) {
+    const found = roomOf(player.x) < 0 && findReach(state, ws, player);
+    if (found) return findUse(state, ws, player, found);
     const t = inReach(ws, player);
     if (!t) return;
     if (t.drop) {
@@ -440,5 +443,6 @@ export const auction = {
       say(player, ROOMS[t.shop.room][0]);
     } else talk(state, ws, player, t.shop);
   },
-  objectives: () => [['EARN MARKS: CARRY PARCELS, OR SELL TO A BUYER', false, true], ['BUY WHAT YOU LIKE: PRESS E AT A SHOP', false, true], ['THE GREAT EXCHANGE: NORTH-EAST OF THE SHIP', false, true]],
+  objectives: () => [['EARN MARKS: CARRY PARCELS, OR SELL TO A BUYER', false, true], ['BUY WHAT YOU LIKE: PRESS E AT A SHOP', false, true], ['THE GREAT EXCHANGE: NORTH-EAST OF THE SHIP', false, true],
+    ['72 TREASURES LIE HIDDEN (C: ALBUM), AND CRATES, AND SOMETHING GOLD', false, true]],
 };
