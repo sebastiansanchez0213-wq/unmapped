@@ -51,6 +51,10 @@ export const CARDS = {
     back: [112, 104, 84], ink: [252, 244, 220], about: 'THE BONE WORLD AND ITS CITIES',
     art(box) { ground(box, [58, 70, 76]); ground(box, [190, 176, 146], 10); speck(box, [226, 216, 188], 14, 6, 10); const bone = [238, 230, 206]; for (let i = 0; i < 4; i++) { box(2 + i * 3, 4 + (i % 2), 1, 7 - (i % 2), bone); box(3 + i * 3, 3 + (i % 2), 1, 2, bone); } box(1, 11, 13, 1, bone); box(12, 12, 3, 3, bone); box(12, 13, 1, 1, [30, 24, 20]); box(14, 13, 1, 1, [30, 24, 20]); },
   },
+  Auction: {
+    back: [62, 40, 96], ink: [255, 226, 140], about: 'ONE CROWDED STREET OF SHOPS',
+    art(box) { ground(box, [50, 38, 74]); box(1, 6, 4, 8, [86, 58, 112]); box(11, 5, 4, 9, [46, 92, 104]); for (let i = 0; i < 6; i++) box(5 + i, 7, 1, 2, i % 2 ? [255, 90, 180] : [244, 240, 250]); box(5, 11, 6, 3, [110, 76, 96]); box(7, 2, 2, 3, [120, 230, 190]); box(6, 4, 1, 1, [120, 230, 190]); box(9, 1, 1, 2, [255, 214, 80]); },
+  },
   Tempus: {
     back: [70, 52, 110], ink: [220, 196, 255], about: 'TIME BROKEN. YSMERE AND THE PAUSE',
     art(box) { ground(box, [44, 30, 70]); ground(box, [150, 120, 130], 13); const gold = [230, 190, 90], sand = [252, 226, 150]; box(4, 1, 8, 1, gold); box(4, 13, 8, 1, gold); for (let i = 0; i < 5; i++) { box(5 + i * 0.6 | 0, 2 + i, 8 - 2 * (i * 0.6 | 0) - 2, 1, i < 3 ? [150, 190, 230] : sand); box(5 + (4 - i) * 0.6 | 0, 8 + i, 8 - 2 * ((4 - i) * 0.6 | 0) - 2, 1, i > 1 ? sand : [150, 190, 230]); } box(7, 7, 2, 1, sand); box(1, 4, 2, 2, [190, 160, 255]); box(13, 9, 2, 2, [190, 160, 255]); },

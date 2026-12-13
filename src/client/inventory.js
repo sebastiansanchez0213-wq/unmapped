@@ -6,6 +6,7 @@
 import { VIEW_W, VIEW_H } from '../sim/space.js';
 import * as P from '../sim/primer.js';
 import { sfx } from './audio.js';
+import { goodPicture } from './auctionart.js';
 import { itemName, itemText } from '../sim/bag.js';
 import { ITEMS } from '../sim/items.js';
 import { toolIcon } from './pauseart.js';
@@ -34,7 +35,7 @@ export function picture(name, folder = 'items') {
   const key = `${folder}/${name}`;
   if (!images[key]) {
     images[key] = new Image();
-    images[key].src = `assets/${key}.png`;
+    images[key].src = goodPicture(name) ?? `assets/${key}.png`;
   }
   return images[key];
 }
@@ -150,7 +151,10 @@ export class Inventory {
       if (inBox(x, y, SLOT_X[n] - 18, SLOT_Y - 18, 36, 36)) { this.selected = n; this.message = p.bag[n] ? '' : 'Empty slot.'; }
     }
     const type = p.bag[this.selected];
-    if (type && inBox(x, y, 10, 352, 80, 26)) {
+    if (type && inBox(x, y, 10, 352, 80, 26) && goodPicture(type)) {
+      commands.push({ type: 'useItem', i: this.selected });
+      this.message = `Used ${nameOf(type)}`;
+    } else if (type && inBox(x, y, 10, 352, 80, 26)) {
       if (!p.tools.includes('liquiddetector')) this.message = 'The analysis tool is in the rocket.';
       else if (p.known.includes(type)) this.message = 'Already analysed.';
       else if (p.analysing) this.message = `Already analysing ${nameOf(p.analysingItem)}.`;
@@ -371,9 +375,9 @@ export class Inventory {
     this.box(ctx, 7, 233, 256, 110, rgb(27, 5, 17));
     const type = p.bag[this.selected];
     this.text(ctx, type ? nameOf(type) : 'No item selected', 12, 252, '#fff', 'bold 12px monospace');
-    this.wrap(ctx, !type ? 'Collect resources to store them here.' : p.known.includes(type) ? itemText(type) : 'Not analysed.', 12, 270, 36, rgb(235, 207, 216), 13, mono, 5);
+    this.wrap(ctx, !type ? 'Collect resources to store them here.' : p.known.includes(type) || goodPicture(type) ? itemText(type) : 'Not analysed.', 12, 270, 36, rgb(235, 207, 216), 13, mono, 5);
     const button = (label, x, w) => { this.box(ctx, x, 352, w, 26, rgb(130, 25, 57)); this.text(ctx, label, x + 7, 369, '#fff', mono); };
-    button(p.analysing ? '...' : 'ANALYZE', 10, 80);
+    button(type && goodPicture(type) ? 'USE' : p.analysing ? '...' : 'ANALYZE', 10, 80);
     if (p.analysing) {
       this.box(ctx, 10, 346, 80, 4, rgb(60, 20, 40));
       this.box(ctx, 10, 346, Math.round(80 * (1 - p.analysing / p.analyseOf)), 4, rgb(255, 158, 183));

@@ -6,6 +6,7 @@ import { WORLDS } from '../sim/worlds.js';
 import { hash, fbm } from '../sim/smallplanet.js';
 
 const TONE = { // [ground, the dark of walls and water]
+  Auction: [[150, 118, 170], [40, 26, 58]],
   Derma: [[220, 166, 140], [120, 60, 60]], Lethe: [[150, 30, 60], [40, 4, 16]], Circuitra: [[40, 110, 80], [10, 22, 20]],
   Empyrean: [[250, 240, 214], [150, 60, 30]], Swarm: [[40, 44, 60], [8, 9, 14]], Vigil: [[150, 140, 120], [30, 28, 26]],
   Null: [[70, 70, 90], [14, 12, 20]], Hollowhall: [[100, 60, 150], [28, 14, 44]], Doodlum: [[236, 232, 214], [90, 130, 200]],

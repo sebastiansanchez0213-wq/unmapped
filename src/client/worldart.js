@@ -4,6 +4,7 @@
 
 import { standingWild } from './wildlife.js';
 import { standingHaul } from './haulart.js';
+import { paintAuction, standingAuction, shadeAuction } from './auctionart.js';
 import { standingCurios } from './curioart.js';
 import { standingBrutes } from './dermabruteart.js';
 import { paintDerma, shadeDerma } from './dermaart.js';
@@ -41,6 +42,7 @@ import { withMap } from './genericmap.js';
 import { paintStorm, standingStorm, ridingStorm, underStorm, overStorm, bannerStorm, inputStorm, hudStorm, stormMapUp } from './stormart.js';
 
 export const ART = {
+  Auction: { paint: paintAuction, standing: standingAuction, shade: shadeAuction },
   Stormloom: { paint: paintStorm, standing: standingStorm, riding: ridingStorm, under: underStorm, over: overStorm, banner: bannerStorm, input: inputStorm, hud: hudStorm, captures: stormMapUp },
   Derma: {
     paint: paintDerma, shade: shadeDerma, banner: ws => `ODDITIES ${ws.odd.filter(Boolean).length} / 9`,

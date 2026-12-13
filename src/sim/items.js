@@ -2,6 +2,17 @@
 // (Items that nothing in the game can give you are left out: see UNOBTAINABLE in the tool.)
 
 export const ITEMS = {
+  au_noodle: ['STEAM NOODLES', 'A whole minute of running without getting out of breath.'],
+  au_syrup: ['HOP SYRUP', 'You walk a third faster for a minute.'],
+  au_drops: ['GLINT DROPS', 'Hidden powers on a planet shine for a while, with an arrow to them.'],
+  au_seed: ['HOMING SEED', 'Crack it and you are back beside your ship.'],
+  au_fuel: ['FUEL PIP', 'Thirty fuel into the ship.'],
+  au_air: ['AIR BLOOM', 'Thirty oxygen into the ship.'],
+  au_putty: ['HULL PUTTY', 'Mends twenty-five of the hull.'],
+  au_salt: ['SHIELD SALT', 'Thirty back on the shield.'],
+  au_pickle: ['SPARK PICKLE', 'Thirty power for the ship.'],
+  au_balm: ['CREW BALM', 'Thirty health back to the crew.'],
+  au_bolts: ['TIN OF BOLTS', 'Three ship parts, for upgrades.'],
   'white_tissue': ['White Tissue', 'Pale regenerative fibres collected from white trees. They bind tightly around a shaft and can hold a spearhead in place.'],
   'tree_blood': ['Tree Blood', 'Dark, dense fluid drained from a ShokTree. Its compounds may help break down binding secretion.'],
   'ocean_blood': ['Ocean Blood', 'Bright red ocean fluid with a reactive chemical signature. Further research may reveal a fuel application.'],
