@@ -46,7 +46,7 @@ const SAY = [
   ["PIP: You walk like a natural! Lusk have five legs, so I'm a bit jealous. First things first: your ROCKET.", "CLICK on your rocket with the mouse. Its console opens: that's where you keep things and analyse things."],
   ["PIP: That's the console! Click CARGO & ANALYSIS. Then the CARGO tab: your rocket came packed with tools.", 'Select the ROCKET DETECTOR and press TAKE OUT. Then do the same for the ANALYSIS TOOL. (You can carry 3 tools: the bag is one.)'],
   ["PIP: Kitted out! See the notepad in the top left? It tells you what each planet wants from you.", 'Press J to hide it, then J again to bring it back. I lose mine all the time.'],
-  ['PIP: Now hold SHIFT or SPACE to SPRINT. Race me to the flag!', 'Sprinting tires you out, but your breath comes back when you stop.'],
+  ['PIP: Now hold SHIFT to SPRINT. Race me to the flag!', 'Sprinting tires you out, but your breath comes back when you stop.'],
   ["PIP: Whoosh! We're far from the rocket now. Planets are BIG: it's easy to get lost.", 'Press F (or click yourself) to see your tools, and click the ROCKET DETECTOR. It points the way home and says how far.'],
   ['PIP: Never lost again! Planets are full of things to collect. See that glowing cube? I polished it myself.', 'Walk up to it, and when the little arrow points at it, press E to pick it up.'],
   ["PIP: Got it! It's in your BAG now. Press F, then click the BAG to look inside.", 'Everything you pick up goes in there.'],
@@ -136,7 +136,7 @@ export class PrimerScreen {
     }
 
     const feet = this.walked;
-    const sprinting = input.held.has(' ') && !player.winded && player.stamina > 0;
+    const sprinting = input.held.has('shift') && !player.winded && player.stamina > 0;
     if (!player.moving) Object.assign(feet, { frame: 0, timer: 0 });
     else if (player.face !== feet.face) Object.assign(feet, { face: player.face, frame: 0, timer: 0 });
     else if (++feet.timer >= (sprinting ? 10 : 15)) { feet.timer = 0; feet.frame = 1 - feet.frame; sfx('step', 28); }
@@ -179,7 +179,8 @@ export class PrimerScreen {
 
     // abilities: Z and C aimed with the mouse, a click on a creature locks on, 1 and 2 by a hidden one, I for the admin list
     const zm = this.zoom ?? 1;
-    const moved = moveInput(input, state, player, m => ({ x: (m.x - W / 2) / zm + W / 2 + this.camera.x, y: (m.y - H / 2) / zm + H / 2 + this.camera.y + (player.lift ?? 0) }), this.strings.seen);
+    const moved = moveInput(input, state, player, m => ({ x: (m.x - W / 2) / zm + W / 2 + this.camera.x, y: (m.y - H / 2) / zm + H / 2 + this.camera.y + (player.lift ?? 0) }), this.strings.seen,
+      player.area === 'planet' && !this.inventory.panel && !player.choice && !player.worn && !this.ark.up && state.landed !== 'Doodlum');
     commands.push(...moved);
     for (let i = clicks.length - 1; i >= 0; i--) if (moved.used.has(clicks[i])) clicks.splice(i, 1); // (that click was the lock's)
     if (moveMenuUp()) { this.keys(player, 0, 0, false, false, commands); return commands; }
@@ -278,7 +279,7 @@ export class PrimerScreen {
     else if (held.has('s') || held.has('arrowdown')) y = 1;
     if (inv.holds) { x = 0; y = 0; }
     if (this.turnAng != null && player.area === 'planet') [x, y] = [-y || 0, x]; // the camera is turned a quarter: up on the screen is east in the world
-    this.keys(player, x, y, held.has('e') && !wasOpen, held.has('shift') || held.has(' '), commands);
+    this.keys(player, x, y, held.has('e') && !wasOpen, held.has('shift'), commands);
 
     if (pressed.has('f')) inv.toggle(commands);
     if (pressed.has('g') && player.area === 'planet' && state.landed !== 'Empyrean' && !inv.panel && p.bag.includes('microbot_clump')) { commands.push({ type: 'swarm' }); sfx('select', 60); } // the Planet Clump

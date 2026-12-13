@@ -14,6 +14,7 @@ function chooseSong() {
   picker.click();
 }
 import { prefs, savePrefs } from './prefs.js';
+import { ACTIONS, keyName, listen, listening } from './binds.js';
 import { AUTO_NAME } from '../sim/autoplay.js';
 
 const MODE_SHORT = ['OFF', 'ASSIST', 'COWORK', 'HEAVY', 'SPECTATE'];
@@ -79,6 +80,8 @@ function rows(game) {
   }
   set('HELPER MODE', () => MODE_SHORT[prefs.botMode], d => { prefs.botMode = turn(prefs.botMode, MODE_SHORT.length, d); });
   if (prefs.botMode === 4) set('SPECTATE SPEED', () => AUTO_NAME[prefs.botSpeed], d => { prefs.botSpeed = turn(prefs.botSpeed - 1, AUTO_NAME.length - 1, d) + 1; });
+  head('CONTROLS');
+  for (const [id, name] of ACTIONS) set(name, () => (listening() === id ? 'PRESS...' : keyName(id)), () => listen(id));
   head('SOUND AND PICTURE');
   press('FULL SCREEN', () => fullScreen(), 'teal');
   set('MUSIC', ...onOff('music'));

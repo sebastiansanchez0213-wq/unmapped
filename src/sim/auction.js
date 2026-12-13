@@ -105,10 +105,10 @@ export function solid(ws, x, y) {
 }
 
 /** The crowd: each walks the street for ever, one way or the other. */
-export const WALKERS = Math.floor(LINE.length * 10 / 82);
+export const WALKERS = Math.floor(LINE.length * 10 / 100);
 export function walkerAt(i, t) {
   const v = (0.25 + hash(i, 11) * 0.55) * (hash(i, 12) < 0.5 ? -1 : 1), len = LINE.length * 10;
-  const s = (((i * 82 + hash(i, 13) * 60 + v * t) % len) + len) % len, [x, y, ux, uy] = LINE[Math.floor(s / 10)];
+  const s = (((i * 100 + hash(i, 13) * 70 + v * t) % len) + len) % len, [x, y, ux, uy] = LINE[Math.floor(s / 10)];
   const off = (hash(i, 14) - 0.5) * 2 * (HW - 90) + Math.sin(t * 0.012 + i) * 14, on = s % 10;
   return { x: x + ux * on - uy * off, y: y + uy * on + ux * off };
 }

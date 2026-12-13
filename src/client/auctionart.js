@@ -10,11 +10,10 @@ import { apart } from './apart.js';
 const P = 3;
 const canvasOf = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h });
 const pick = (list, a, b) => list[Math.floor(hash(a, b) * list.length)];
-const NEON = ['#ff5ab4', '#5af0dc', '#ffd650', '#9682ff', '#ff8250', '#82ff8c', '#ff4a4a'];
-const WALL = ['#dcc49c', '#c08a6a', '#9aa88a', '#8aa4a0', '#d0a86a', '#ccb4a4', '#b89a80', '#e4d4b4'];
-const AWNING = ['#b85a48', '#4a7a78', '#c89038', '#6a8454', '#a86a50', '#587088'];
-const CREAM = '#f0e2c4', DARK = '#3a2418', WOOD = '#8a5a3c', TRIM = '#b0825a';
-const CRIES = ['FRESH! STILL HUMMING!', 'TWO FOR ONE DAY!', 'YOU LOOK HUNGRY!', 'NEVER USED, MOSTLY!', 'CHEAP! TOO CHEAP!', 'HOT NOODLES!', 'BOLTS! BEST BOLTS!',
+const NEON = ['#e060c0', '#50c8e0', '#f0c860', '#8878f0', '#e07880', '#60d0a0', '#b060e0'];
+const WALL = ['#3a3478', '#2e4478', '#4c3274', '#283c66', '#56386c', '#32507a', '#43407e', '#3c2c60'];
+const AWNING = ['#a83c8c', '#2c8c9c', '#6c50c8', '#c05870', '#3870c0', '#8c3ca8'];
+const CREAM = '#cfc4f0', DARK = '#120c2c', WOOD = '#4a3470', TRIM = '#7a5ca8', GOLD = '#e8c060', GLASS = '#80e0e8';const CRIES = ['FRESH! STILL HUMMING!', 'TWO FOR ONE DAY!', 'YOU LOOK HUNGRY!', 'NEVER USED, MOSTLY!', 'CHEAP! TOO CHEAP!', 'HOT NOODLES!', 'BOLTS! BEST BOLTS!',
   'COME, COME, COME!', 'I HAVE YOUR SIZE!', 'LAST ONE! (TEN LEFT)', 'AIR BY THE ARMFUL!', 'FIVE OF US SAY YES!'];
 
 // ---- the things for sale: letter pictures, 8 across ----
@@ -52,21 +51,21 @@ const smooth = (x, y, s, seed) => {
   return (v(i, j) * (1 - fx) + v(i + 1, j) * fx) * (1 - fy) + (v(i, j + 1) * (1 - fx) + v(i + 1, j + 1) * fx) * fy;
 };
 
-/** Sand in the street, soft ripples in it; old clay roofs, darker, round about. */
+/** Night sand in the street, in soft violet ripples; slate roofs round about. Kept plain, so things on it show. */
 function groundPixels(ctx, x0, y0) {
   const img = ctx.createImageData(N, N);
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
     const X = x0 + i * P, Y = y0 + j * P, r = hash(X, Y);
     let c;
     if (open(X, Y)) {
-      const tone = smooth(X, Y, 190, 7), drift = smooth(X, Y, 70, 31), ripple = Math.sin(Y / 8 + Math.sin(X / 55) * 2 + drift * 9);
-      let k = 0.93 + tone * 0.13 + (ripple > 0.86 && tone > 0.4 ? 0.055 : ripple < -0.92 && tone > 0.4 ? -0.05 : 0) + (r > 0.965 ? 0.09 : r < 0.03 ? -0.1 : 0);
-      if (!open(X, Y - 15)) k *= 0.72; // the shadow under the wall
-      c = (drift > 0.6 ? [226, 196, 142] : drift < 0.35 ? [206, 170, 118] : [217, 183, 130]).map(v => v * k);
+      const tone = smooth(X, Y, 210, 7), drift = smooth(X, Y, 90, 31), ripple = Math.sin(Y / 9 + Math.sin(X / 60) * 2 + drift * 8);
+      let k = 0.92 + tone * 0.16 + (ripple > 0.9 && tone > 0.45 ? 0.07 : ripple < -0.94 && tone > 0.45 ? -0.05 : 0) + (r > 0.975 ? 0.12 : r < 0.02 ? -0.1 : 0);
+      if (!open(X, Y - 15)) k *= 0.68; // the shadow under the wall
+      c = [66, 58, 108].map(v => v * k);
     } else {
       const bx = Math.floor((X + smooth(0, Y, 200, 3) * 120) / 190), by = Math.floor(Y / 156);
-      const base = [[122, 82, 68], [104, 84, 70], [132, 98, 72], [94, 86, 82]][Math.floor(hash(bx, by) * 4)];
-      const k = Y % 156 < 6 || X % 190 < 6 ? 0.6 : Y % 18 < 3 ? 0.88 : 1;
+      const base = [[32, 24, 66], [24, 34, 68], [42, 26, 64], [26, 28, 56]][Math.floor(hash(bx, by) * 4)];
+      const k = Y % 156 < 6 || X % 190 < 6 ? 0.6 : Y % 18 < 3 ? 0.85 : 1;
       c = base.map(v => v * k);
     }
     img.data.set([c[0], c[1], c[2], 255], (j * N + i) * 4);
@@ -74,17 +73,17 @@ function groundPixels(ctx, x0, y0) {
   ctx.putImageData(img, 0, 0);
 }
 
-/** A few things lying in the sand: pebbles, a pot, a mat, a dropped coin. */
+/** A few things lying about: pebbles, a mat, a glowing crystal, a dropped coin. */
 function litter(R, ax, ay) {
   const x0 = ax * SIZE, y0 = ay * SIZE;
-  for (let n = 0; n < 34; n++) {
+  for (let n = 0; n < 22; n++) {
     const h = k => hash(ax * 131 + n, ay * 57 + k), x = Math.floor(h(1) * N), y = Math.floor(h(2) * N);
     if (!open(x0 + x * P, y0 + y * P) || !open(x0 + x * P, y0 + (y - 10) * P)) continue;
     const kind = Math.floor(h(3) * 10), s = 2 + Math.floor(h(4) * 4);
-    if (kind < 5) { R(x, y + 1, s + 1, s - 1, '#00000030'); R(x, y, s, s - 1, '#a88c68'); R(x, y, s - 1, 1, '#d0b890'); } // a pebble
-    else if (kind === 5) { R(x, y, 2, 2, '#e8b838'); R(x, y, 1, 1, '#fff0b0'); } // a coin
-    else if (kind === 6 && h(5) < 0.3) { R(x, y, 10 + s * 2, 7 + s, pick(AWNING, n, x)); R(x + 2, y + 2, 6 + s * 2, 3 + s, '#00000018'); R(x + 1, y + 1, 8 + s * 2, 1, CREAM); } // a mat
-    else if (kind === 7 && h(5) < 0.4) { R(x, y + s + 3, s + 4, 2, '#00000038'); R(x, y, s + 2, s + 3, '#b06a48'); R(x, y, s + 2, 1, '#d89068'); R(x + 1, y - 1, s, 1, DARK); } // a pot
+    if (kind < 6) { R(x, y + 1, s + 1, s - 1, '#00000040'); R(x, y, s, s - 1, '#575092'); R(x, y, s - 1, 1, '#8078c0'); } // a pebble
+    else if (kind === 6) { R(x, y, 2, 2, GOLD); R(x, y, 1, 1, '#fff0c0'); } // a coin
+    else if (kind === 7 && h(5) < 0.3) { R(x, y, 10 + s * 2, 7 + s, '#4a3a80'); R(x + 1, y + 1, 8 + s * 2, 1, '#7a68b8'); R(x + 3, y + 3, 4 + s * 2, 1 + s, '#3a2c68'); } // a mat
+    else if (kind === 8) { R(x - 2, y + 3, 8, 2, '#50c8e044'); R(x, y, 2, 4, GLASS); R(x + 2, y + 2, 2, 2, '#50a8d0'); R(x, y, 1, 1, '#ffffff'); } // a crystal
   }
 }
 /** Sign writing: little broken strokes, a script nobody here needs to read. */
@@ -108,7 +107,7 @@ function front(R, s, x, y) {
   const i = s.i, w = s.w, X = x - Math.floor(w / 2), wall = pick(WALL, i, 1), col = pick(AWNING, i, 2);
   if (s.side < 0) {
     const tall = s.h, top = y - tall, roof = Math.floor(hash(i, 4) * 4);
-    if (roof === 1) for (let k = 0; k < 4; k++) { R(X + k * 4 + 3, top - 4 - k * 3, w - 6 - k * 8, 4, DARK); R(X + k * 4 + 4, top - 3 - k * 3, w - 8 - k * 8, 3, '#8a5a48'); } // peaked
+    if (roof === 1) for (let k = 0; k < 4; k++) { R(X + k * 4 + 3, top - 4 - k * 3, w - 6 - k * 8, 4, DARK); R(X + k * 4 + 4, top - 3 - k * 3, w - 8 - k * 8, 3, '#3c2a68'); } // peaked
     if (roof === 2) for (const [dw, up] of [[w - 10, 4], [w - 18, 8], [w - 30, 11]]) if (dw > 4) { R(x - dw / 2 - 1, top - up - 1, dw + 2, 5, DARK); R(x - dw / 2, top - up, dw, 4, col); } // domed
     R(X, top - 1, w, tall + 1, DARK); R(X + 1, top, w - 2, tall, wall); R(X + 1, top, w - 2, 2, '#ffffff40'); R(X + w - 5, top + 2, 4, tall - 2, '#00000028');
     if (roof === 3) for (let k = 1; k < w - 5; k += 8) { R(X + k, top - 4, 5, 4, DARK); R(X + k + 1, top - 3, 3, 3, wall); } // battlements
@@ -116,13 +115,13 @@ function front(R, s, x, y) {
     const step = 16 + Math.floor(hash(i, 5) * 8), wide = 7 + Math.floor(hash(i, 6) * 5), tallw = 9 + Math.floor(hash(i, 7) * 5), across = Math.max(1, Math.floor((w - 6) / (wide + 5)));
     for (let fy = top + 10; fy < y - 40 - tallw; fy += step) for (let k = 0; k < across; k++) {
       const fx = X + Math.round((w - across * wide) / (across + 1) * (k + 1) + wide * k);
-      R(fx - 1, fy - 1, wide + 2, tallw + 2, DARK); R(fx, fy, wide, tallw, hash(fx + i, fy) < 0.4 ? '#f8d888' : '#4a3848'); R(fx + (wide >> 1), fy, 1, tallw, DARK);
+      R(fx - 1, fy - 1, wide + 2, tallw + 2, DARK); R(fx, fy, wide, tallw, hash(fx + i, fy) < 0.4 ? '#f0c870' : '#241c50'); R(fx + (wide >> 1), fy, 1, tallw, DARK);
       R(fx - 2, fy + tallw + 1, wide + 4, 2, CREAM);
       if (i % 2) R(fx + 1, fy - 3, wide - 2, 2, DARK); // an arch
     }
     R(X + 3, y - 38, w - 6, 9, DARK); sign(R, i, x, y - 36, CREAM);
-    R(X + 3, y - 20, w - 6, 20, '#4a2c22'); R(X + 5, y - 18, 10, 18, '#2a1810'); R(X + 12, y - 9, 1, 2, '#e8b838');
-    R(X + 18, y - 17, w - 23, 12, '#f8d88866'); R(X + 17, y - 6, w - 21, 6, WOOD); R(X + 17, y - 6, w - 21, 1, TRIM);
+    R(X + 3, y - 20, w - 6, 20, '#221848'); R(X + 5, y - 18, 10, 18, '#0c0820'); R(X + 12, y - 9, 1, 2, '#e8b838');
+    R(X + 18, y - 17, w - 23, 12, '#f0c87066'); R(X + 17, y - 6, w - 21, 6, WOOD); R(X + 17, y - 6, w - 21, 1, TRIM);
     goods(R, s, X + w - 18, y - 14);
     awning(R, X, y - 27, w, 6, col);
   } else {
@@ -131,7 +130,7 @@ function front(R, s, x, y) {
     for (let k = 16; k < deep - 2; k += 5) R(X + 1, y + k, w - 2, 1, '#00000030');
     awning(R, X + 1, y + 1, w - 2, 8, col);
     R(X + 4, y + 17, w - 8, 10, DARK); sign(R, i, x, y + 19, CREAM);
-    if (i % 3 === 0 && deep > 40) { R(X + 6, y + deep - 12, 9, 9, '#8a7a70'); R(X + 7, y + deep - 11, 7, 2, '#c8b8a8'); }
+    if (i % 3 === 0 && deep > 40) { R(X + 6, y + deep - 12, 9, 9, '#4a4480'); R(X + 7, y + deep - 11, 7, 2, '#8880c0'); }
   }
 }/** What lies on the counter. */
 function goods(R, s, x, y) {
@@ -160,7 +159,7 @@ function square(ax, ay) {
 export function paintAuction(g, ws, cx, cy) {
   const ctx = g.ctx, was = ctx.imageSmoothingEnabled;
   ctx.imageSmoothingEnabled = false;
-  g.color(94, 66, 56); g.fill(0, 0, W, H);
+  g.color(24, 18, 52); g.fill(0, 0, W, H);
   for (let ay = Math.floor(cy / SIZE); ay <= Math.floor((cy + H) / SIZE); ay++) for (let ax = Math.floor(cx / SIZE); ax <= Math.floor((cx + W) / SIZE); ax++) {
     if (ax < 0 || ay < 0 || ax * SIZE >= MW || ay * SIZE >= MH) continue;
     ctx.drawImage(square(ax, ay), ax * SIZE - cx, ay * SIZE - cy, SIZE, SIZE);
@@ -169,54 +168,59 @@ export function paintAuction(g, ws, cx, cy) {
 }
 
 // ---- THE OUROTH: five small beings that fit together into one ----
-const SIZES = [0.44, 0.5, 0.57, 0.64], KINDS = SIZES.length * 3;
-const PARTS = [
-  [[2, 2], [6, 0], [8, 8], [14, 13], [20, 14], [26, 13], [32, 8], [34, 0], [38, 2], [37, 12], [30, 19], [22, 21], [18, 21], [10, 19], [3, 12]],
-  [[18, 21], [22, 21], [24, 28], [24, 36], [21, 42], [19, 42], [16, 36], [16, 28]],
-  [[10, 19], [18, 21], [16, 28], [16, 36], [19, 42], [12, 40], [6, 34], [0, 37], [4, 30], [6, 24]],
-  [[30, 19], [22, 21], [24, 28], [24, 36], [21, 42], [28, 40], [34, 34], [40, 37], [36, 30], [34, 24]],
-  [[12, 40], [19, 42], [21, 42], [28, 40], [25, 45], [28, 53], [24, 50], [23, 46], [22, 56], [20, 49], [18, 55], [17, 46], [14, 52], [12, 51], [15, 45]]];
-const inside = (p, x, y) => { let h = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const [a, b] = p[i], [d, e] = p[j]; if ((b > y) !== (e > y) && x < (d - a) * (y - b) / (e - b) + a) h = !h; } return h; };
+// Its left half, mirrored: 1 the crowned head, 2 a sail to each side (two beings), 4 the heart of it, 5 the trailing tail.
+const HALF = [
+  '...1...........', '..11...........', '..11...........', '.111...........', '.111...........', '.1111..........', '..1111.........', '..11111....1111',
+  '...11111.111111', '....11111111111', '.....1111111111', '......111111111', '......111111111', '.......11111111', '........1111111', '..........11111',
+  '.....22.....444', '...2222....4444', '..22222...44444', '.222222...44444', '.222222..444444', '222222...444444', '22222.....44444', '2222.......4444',
+  '222.........444', '22...........44', '2..............', '..........55555', '.........555555', '.........55.555', '........55..55.', '........5...5..',
+  '.........5...5.', '.........5.....'];
+const MASK = HALF.map(r => r + [...r.slice(0, 14)].reverse().join('').replace(/2/g, '3'));
+const SIZES = [0.8, 0.9, 1, 1.12], KINDS = SIZES.length * 3;
+// outline, deep, shade, body, light, shine, and the glow of its markings
+const COATS = [
+  ['#1a0e3c', '#6a52b8', '#9478e0', '#bca4f8', '#dcccff', '#ffffff', '#60f0e0'],
+  ['#08243c', '#2c7ca8', '#48aed0', '#7cd8ec', '#baf4f8', '#ffffff', '#f080e0'],
+  ['#3c0c34', '#a84890', '#d868b4', '#f698d4', '#ffcaec', '#ffffff', '#70e8ff']];
 let bodies = null;
-/** Twelve individuals: four sizes in three colours, each a whole body and its five pieces, with their own markings. */
 function build() {
-  const cut = SC => {
-    const GW = Math.ceil(42 * SC), GH = Math.ceil(58 * SC), taken = new Set();
-    return { GW, GH, cells: PARTS.map(p => {
-      const c = [];
-      for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) if (!taken.has(x + ',' + y) && inside(p, (x + 0.5) / SC, (y + 0.5) / SC)) { taken.add(x + ',' + y); c.push([x, y]); }
-      return c;
-    }) };
-  };
-  const cuts = SIZES.map(cut);  bodies = Array.from({ length: KINDS }, (_, v) => {
-    const SC = SIZES[v % 4], { GW, GH, cells } = cuts[v % 4];
-    const [edgeC, litC, lowC, dimC, baseC, ribC] = [['#1c0c48', '#b49cff', '#4a2cb0', '#5a38c8', '#7048e8', '#9478ff'], ['#08184c', '#90c4ff', '#1c44a8', '#2454c4', '#306ce4', '#5c98ff'], ['#3c0840', '#ff9ce8', '#8c1c90', '#a428a8', '#c838c8', '#ec6ce0']][v % 3];
-    const parts = cells.map((c, n) => {
-      const x0 = Math.min(...c.map(q => q[0])), y0 = Math.min(...c.map(q => q[1])), x1 = Math.max(...c.map(q => q[0])), y1 = Math.max(...c.map(q => q[1]));
-      const set = new Set(c.map(q => q.join())), has = (x, y) => set.has(x + ',' + y);
+  bodies = Array.from({ length: KINDS }, (_, v) => {
+    const z = SIZES[v % 4], coat = COATS[v % 3], GW = Math.round(29 * z), GH = Math.round(34 * z);
+    const at = (x, y) => (x < 0 || y < 0 || x >= GW || y >= GH ? '.' : MASK[Math.floor((y + 0.5) / z)]?.[Math.floor((x + 0.5) / z)] ?? '.');
+    const whole = canvasOf((GW + 2) * P, (GH + 2) * P), wctx = whole.getContext('2d');
+    const parts = ['1', '2', '3', '4', '5'].map(id => {
+      const cells = [];
+      for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) if (at(x, y) === id) cells.push([x, y]);
+      const set = new Set(cells.map(q => q.join())), has = (x, y) => set.has(x + ',' + y);
+      // how deep inside each dot is: that makes it round, and the slope of it catches the light from up and left
+      const deep = new Map();
+      for (const [x, y] of cells) { let d = 1; while (d < 5 && [[d, 0], [-d, 0], [0, d], [0, -d]].every(([a, b]) => has(x + a, y + b))) d++; deep.set(x + ',' + y, d); }
+      const D = (x, y) => deep.get(x + ',' + y) ?? 0;
+      const x0 = Math.min(...cells.map(q => q[0])), y0 = Math.min(...cells.map(q => q[1])), x1 = Math.max(...cells.map(q => q[0])), y1 = Math.max(...cells.map(q => q[1]));
       const img = canvasOf((x1 - x0 + 3) * P, (y1 - y0 + 3) * P), ctx = img.getContext('2d');
       const R = (x, y, col) => { ctx.fillStyle = col; ctx.fillRect((x - x0 + 1) * P, (y - y0 + 1) * P, P, P); };
-      for (const [x, y] of c) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (!has(x + dx, y + dy)) R(x + dx, y + dy, edgeC);
-      for (const [x, y] of c) {
-        const lit = !has(x, y - 1) || !has(x - 1, y - 1), low = !has(x, y + 1) || !has(x + 1, y + 1) || !has(x + 2, y + 1), h = hash(x * 31 + v, y * 17 + n);
-        let col = lit ? litC : low ? lowC : (x - x0) > (x1 - x0) * 0.6 && (x + y) % 2 ? dimC : baseC;
-        const rib = (y + Math.round(Math.abs(x - GW / 2) * (0.4 + (v % 3) * 0.3))) % (4 + (v % 2)) === 0; // ridges bent round the middle
-        if (!lit && !low && rib) col = ribC;
-        if (!lit && !low && !rib && h < 0.07) col = '#c8bcff'; // freckles
-        if (!lit && !low && h > 0.93) col = '#362878'; // pores
-        R(x, y, col);
+      for (const [x, y] of cells) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (!has(x + a, y + b)) R(x + a, y + b, coat[0]);
+      for (const [x, y] of cells) {
+        const slope = (D(x + 1, y) + D(x + 2, y) - D(x - 1, y) - D(x - 2, y)) + 1.4 * (D(x, y + 1) + D(x, y + 2) - D(x, y - 1) - D(x, y - 2));
+        let tone = slope > 3 ? 5 : slope > 0.5 ? 4 : slope > -2 ? 3 : slope > -4.5 ? 2 : 1;
+        if (tone === 5 && D(x, y) > 1) tone = 4;
+        R(x, y, coat[tone]);
       }
+      // its markings: a seam of light down the heart, spots on the sails, rings at the horns
+      const mid = Math.round(14 * z);
+      for (const [x, y] of cells) {
+        if ((id === '4' && x === mid && y % 2 === 0) || ((id === '2' || id === '3') && D(x, y) >= 2 && (x + y * 2) % 7 === 0) || (id === '1' && y < 7 * z && y % 3 === 1 && D(x, y) === 1 && has(x + 1, y))) R(x, y, coat[6]);
+      }
+      wctx.drawImage(img, x0 * P, y0 * P);
       return { img, x: (x0 - 1) * P, y: (y0 - 1) * P };
     });
-    const whole = canvasOf((GW + 2) * P, (GH + 2) * P), ctx = whole.getContext('2d');
-    for (const p of parts) ctx.drawImage(p.img, p.x + P, p.y + P);
-    return { parts, whole, GW, GH, eye: { x: Math.round(20 * SC) * P, y: Math.round(16 * SC) * P } };
+    return { parts, whole, GW, GH, glow: coat[6], eye: { x: Math.round(14 * z) * P, y: Math.round(11.5 * z) * P } };
   });
 }
 /** The one eye: a dark hollow with a single ember loose in it. It shuts to a seam. */
 function eye(ctx, x, y, clock, k) {
   const R = (gx, gy, w, h, col) => { ctx.fillStyle = col; ctx.fillRect(x + gx * P, y + gy * P, w * P, h * P); };
-  if ((clock + k * 67) % 260 < 9) { R(-3, 0, 7, 1, '#241a52'); R(-1, 0, 3, 1, '#c8862a'); return; }
+  if ((clock + k * 67) % 260 < 9) { R(-3, 0, 7, 1, '#140c26'); R(-1, 0, 3, 1, '#c8862a'); return; }
   [[-1, 3], [-2, 5], [-3, 7], [-2, 5], [-1, 3]].forEach(([dx, w], j) => R(dx, j - 2, w, 1, '#140c26'));
   const ex = Math.round(Math.sin(clock * 0.025 + k) * 1.6), ey = Math.round(Math.sin(clock * 0.041 + k * 2) * 0.8);
   R(ex - Math.sign(Math.cos(clock * 0.025 + k)), ey, 1, 1, '#a8501c'); // where it has just been
@@ -226,7 +230,7 @@ function eye(ctx, x, y, clock, k) {
 function whole(ctx, x, y, k, clock) {
   const b = bodies[k % KINDS], lift = P * (3 + Math.round(Math.sin(clock * 0.05 + k)));
   const X = Math.round((x - b.GW * P / 2) / P) * P, Y = Math.round((y - b.GH * P - lift) / P) * P;
-  ctx.fillStyle = 'rgba(60,30,10,0.35)'; ctx.fillRect(X + 3 * P, Math.round(y) - P, (b.GW - 6) * P, 3 * P);
+  ctx.fillStyle = b.glow + '1e'; ctx.fillRect(X + 4 * P, Math.round(y) - 2 * P, (b.GW - 8) * P, 5 * P); ctx.fillRect(X + 7 * P, Math.round(y) - 3 * P, (b.GW - 14) * P, 7 * P);
   ctx.drawImage(b.whole, X - P, Y - P);
   eye(ctx, X + b.eye.x, Y + b.eye.y, clock, k);
 }
@@ -243,25 +247,61 @@ function scattered(ctx, x, y, k, clock) {
 
 // ---- the stands, and everyone ----
 const stands = new Map();
-/** A stand, its own width and height: on the far side a roofed counter, on the near side a low table (so nobody is hidden). */
+/** Jars, a crate or a sack: the clutter round a stand. */
+function clutter(R, seed, x, y) {
+  const kind = Math.floor(hash(seed, 31) * 3), col = pick(NEON, seed, 32);
+  if (kind === 0) { R(x - 1, y - 9, 9, 10, DARK); R(x, y - 8, 7, 8, WOOD); R(x, y - 8, 7, 1, TRIM); R(x, y - 4, 7, 1, DARK); R(x + 3, y - 8, 1, 8, '#2e2050'); R(x + 1, y - 11, 2, 2, col); R(x + 4, y - 11, 2, 2, col); }
+  else if (kind === 1) { R(x, y - 11, 7, 12, DARK); R(x + 1, y - 10, 5, 10, '#3c78a8'); R(x + 1, y - 10, 1, 9, '#80c8e8'); R(x + 1, y - 13, 5, 3, DARK); R(x + 2, y - 12, 3, 2, GOLD); R(x + 2, y - 6, 3, 3, col); }
+  else { R(x, y - 7, 9, 8, DARK); R(x + 1, y - 6, 7, 6, '#7868a8'); R(x + 2, y - 9, 5, 3, DARK); R(x + 3, y - 8, 3, 2, '#7868a8'); R(x + 2, y - 5, 1, 4, '#a898d8'); R(x + 3, y - 10, 1, 2, GOLD); }
+}
+/** A stand, its own width and height: on the far side a roofed stall, on the near side a low table (so nobody is hidden). */
 function stand(s) {
   if (stands.has(s.i)) return stands.get(s.i);
-  const far = s.side < 0, w = s.w, h = far ? s.h : 22 + (s.h - 46) / 2 | 0, c = canvasOf((w + 6) * P, (h + 6) * P);
-  const R = painter(c.getContext('2d'), P), col = pick(AWNING, s.i, 9), x = 3, table = far ? h - 16 : 4, low = far ? 16 : h - 6;
+  const far = s.side < 0, w = s.w, h = far ? s.h : 22 + (s.h - 46) / 2 | 0, c = canvasOf((w + 26) * P, (h + 8) * P);
+  const R = painter(c.getContext('2d'), P), col = pick(AWNING, s.i, 9), col2 = pick(AWNING, s.i, 10), x = 13, table = far ? h - 17 : 5, low = far ? 17 : h - 6;
   if (far) {
-    for (const px of [x + 1, x + w - 3]) { R(px - 1, 8, 4, h - 8, DARK); R(px, 8, 2, h - 8, WOOD); }
+    for (const sy of [22, 32]) { // shelves of jars
+      if (sy > table - 6) break;
+      for (const [from, to] of [[x + 3, x + 12], [x + w - 12, x + w - 3]]) {
+        R(from, sy, to - from, 1, TRIM);
+        for (let k = from + 1; k + 2 < to; k += 4) { const tall = 3 + Math.floor(hash(k, sy + s.i) * 3); R(k, sy - tall, 3, tall, pick(NEON, k + s.i, sy)); R(k, sy - tall, 1, tall, '#ffffff66'); R(k + 1, sy - tall - 1, 1, 1, CREAM); }
+      }
+    }
+    for (const px of [x + 1, x + w - 3]) { R(px - 1, 8, 4, h - 8, DARK); R(px, 8, 2, h - 8, WOOD); R(px, 8, 1, h - 8, TRIM); }
     const roof = Math.floor(hash(s.i, 12) * 3);
     if (roof === 0) awning(R, x, 3, w, 9, col);
     else if (roof === 1) for (let k = 0; k < 3; k++) awning(R, x + 8 - k * 4, 2 + k * 3, w - 16 + k * 8, 3, col); // a peaked tent
-    else { R(x - 1, 2, w + 2, 13, DARK); R(x, 3, w, 11, col); R(x, 3, w, 2, '#ffffff40'); sign(R, s.i, x + (w >> 1), 7, CREAM); }
-    if (s.i % 2) for (let k = 8; k < w - 6; k += 11) { R(x + k, 14, 1, 4, DARK); R(x + k - 2, 18, 5, 6, DARK); R(x + k - 1, 19, 3, 4, k % 22 ? '#d86040' : '#e8b040'); } // things hung up
+    else { R(x - 1, 2, w + 2, 13, DARK); R(x, 3, w, 11, col); R(x + 1, 4, w - 2, 1, GOLD); R(x + 1, 12, w - 2, 1, GOLD); sign(R, s.i, x + (w >> 1), 6, CREAM); }
+    for (let k = 1; k < w - 2; k += 4) { R(x + k, 15, 2, 1, GOLD); R(x + k, 16, 1, 1, GOLD); } // the fringe
+    for (const lx of [x - 4, x + w - 2]) { R(lx + 2, 12, 1, 4, DARK); R(lx - 1, 15, 8, 10, '#f0a04022'); R(lx, 16, 6, 8, DARK); R(lx + 1, 17, 4, 6, lx % 2 ? '#f07888' : '#f0b860'); R(lx + 2, 18, 2, 3, '#fff2c0'); R(lx + 2, 24, 2, 3, GOLD); } // lanterns
+    if (s.i % 2) for (let k = 14; k < w - 12; k += 10) { R(x + k, 16, 1, 4, DARK); R(x + k - 2, 20, 5, 6, DARK); R(x + k - 1, 21, 3, 4, pick(NEON, k, s.i)); R(x + k - 1, 21, 1, 2, '#ffffff88'); } // things hung up
   }
-  R(x - 1, table - 1, w + 2, low + 2, DARK); R(x, table, w, low, WOOD); R(x, table, w, 3, TRIM);
-  for (let k = 7; k < w - 2; k += 8) R(x + k, table + 4, 1, low - 5, '#5a3828');
-  R(x + 2, table + 6, w - 4, Math.max(2, low - 10), pick(AWNING, s.i, 10)); R(x + 2, table + 6, w - 4, 1, CREAM);
-  for (let k = 3, n = 0; k + 9 < w; k += 11 + Math.floor(hash(s.i, n + 20) * 4), n++) { R(x + k - 1, table - 1, 10, 3, '#5a3828'); goods(R, s, x + k, table - 7); }
+  R(x - 2, table - 1, w + 4, low + 2, DARK); R(x - 1, table, w + 2, 3, TRIM); R(x - 1, table, w + 2, 1, '#b090e0'); R(x, table + 3, w, low - 3, WOOD);
+  for (let k = 6; k < w - 2; k += 7) R(x + k, table + 3, 1, low - 3, '#34245c');
+  const cloth = low - 7;
+  if (cloth > 2) { // a cloth over the front, hemmed and patterned
+    const cw = Math.floor(w * 0.6), cx = x + ((w - cw) >> 1);
+    R(cx - 1, table + 2, cw + 2, cloth + 2, DARK); R(cx, table + 3, cw, cloth, col2); R(cx, table + 3, cw, 1, GOLD); R(cx, table + 2 + cloth, cw, 1, GOLD);
+    for (let k = 3; k < cw - 3; k += 7) { const my = table + 3 + (cloth >> 1); R(cx + k, my - 1, 1, 3, CREAM); R(cx + k - 1, my, 3, 1, CREAM); }
+    for (let k = 1; k < cw; k += 4) R(cx + k, table + 3 + cloth, 2, 2, col2);
+  }
+  for (let k = 2, n = 0; k + 10 < w; k += 12 + Math.floor(hash(s.i, n + 20) * 3), n++) { // trays of goods, each with its price tag
+    R(x + k, table - 3, 11, 4, DARK); R(x + k + 1, table - 2, 9, 2, '#6a4c98'); goods(R, s, x + k + 1, table - 9);
+    R(x + k + 3, table, 5, 3, CREAM); R(x + k + 4, table + 1, 3, 1, DARK);
+  }
+  clutter(R, s.i, 2, h + 2);
+  clutter(R, s.i + 5000, x + w + 3, h + 2);
   stands.set(s.i, c);
   return c;
+}
+const HOT = new Set(['au_noodle', 'au_pickle', 'au_balm']);
+/** Steam off the pots. */
+function steam(ctx, x, y, clock, k) {
+  for (let n = 0; n < 3; n++) {
+    const q = ((clock + n * 40 + k * 17) % 120) / 120;
+    ctx.fillStyle = `rgba(200,190,240,${0.4 * (1 - q)})`;
+    ctx.fillRect(Math.round((x + Math.sin(q * 6 + n + k) * 7) / P) * P, Math.round((y - q * 46) / P) * P, P * 2, P * 2);
+  }
 }
 export function standingAuction(g, ws, cx, cy) {
   if (!bodies) build();
@@ -270,9 +310,9 @@ export function standingAuction(g, ws, cx, cy) {
   for (const s of SHOPS) {
     if (!s.stall || !seen(s.x, s.y)) continue;
     out.push({ id: `au shop ${s.i}`, y: s.y, draw: () => apart(`au shop ${s.i}`, () => {
-      const x = Math.round(s.x - cx), y = Math.round(s.y - cy), img = stand(s), left = x - img.width / 2;
-      if (s.side < 0) { whole(ctx, x, y - 16, s.i, clock); ctx.drawImage(img, left, y + 3 * P - img.height); }
-      else { ctx.drawImage(img, left, y - 7 * P); whole(ctx, x + (s.i % 2 ? 1 : -1) * s.w, y + 44, s.i, clock); }
+      const x = Math.round(s.x - cx), y = Math.round(s.y - cy), img = stand(s), left = x - img.width / 2, hot = s.kind === 'shop' && HOT.has(s.good);
+      if (s.side < 0) { whole(ctx, x, y - 16, s.i, clock); ctx.drawImage(img, left, y + 5 * P - img.height); if (hot) steam(ctx, x - s.w, y - 72, clock, s.i); }
+      else { ctx.drawImage(img, left, y - 8 * P); if (hot) steam(ctx, x - s.w, y - 24, clock, s.i); whole(ctx, x + (s.i % 2 ? 1 : -1) * s.w, y + 44, s.i, clock); }
     }) });
   }  for (let i = 0; i < WALKERS; i++) {
     const w = walkerAt(i, clock);
