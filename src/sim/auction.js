@@ -1,143 +1,56 @@
-// THE AUCTION MOON (web only): a market city floating above the clouds, in five districts joined by bridges (the
-// shopping district in the middle, the park west, the battle district and airport east, the housing district south,
-// where you arrive, and the underworks with the city's power core), packed with shops and with the
-// Ouroth, each of whom is five small beings that fit together into one. No boss, no danger: you earn MARKS and buy small
+// THE AUCTION MOON (web only): one man-made city floating above the clouds, cut through by crooked alleys, home to a
+// people made of cloud. A sewer runs under it, and under that the engine layer. No boss, no danger: you earn MARKS and buy small
 // useful things, which go in your bag and are used from it. No drawing, no input.
 
 import { nextRandom } from './rng.js';
 import { ask } from './choice.js';
 import { gain } from './bag.js';
 import { inHall, hallSolid, hallReach, exchange, ENTRANCE } from './exchange.js';
-import { findReach, findUse } from './finds.js';
 import { mallReach, mallUse, mallTick } from './malls.js';
 import { kit, MOVES } from './moves.js';
 import { ITEMS } from './items.js';
 import { GOODS, DREAMS, ROOMS, PAGES } from './auctionstock.js';
 export { GOODS, DREAMS, ROOMS, PAGES };
+import { MW, MH, PAD, PLAZA, hash, quarterAt, QUARTERS, SQUARES, LANDMARKS, FORECOURT, EXCHANGE, open, nearestOpen, FRONTS, RUNS, underOf,
+  SEWER, ENGINE, sewerOpen, engineOpen, HATCHES, SEWER_LADDER, SEWER_HATCH, ENGINE_LADDER, ENGINE_DESK } from './city.js';
+export { MW, MH, PAD, PLAZA, hash, quarterAt, QUARTERS, SQUARES, LANDMARKS, EXCHANGE, open, FRONTS, RUNS, underOf };
 
-export const MW = 14400, MH = 12400;
-export const HW = 175; // half the width of a street
-export const PAD = { x: 5500, y: 11600 };
-export const PLAZA = { x: 5000, y: 11150, w: 1200, h: 800 }; // the airship landing in the housing district
 export const START_MARKS = 0; // you arrive with nothing: carry parcels, or sell what you have
 
-export const hash = (a, b) => { const h = Math.imul(a * 374761393 + b * 668265263, 1274126177); return ((h ^ (h >>> 15)) >>> 0) / 4294967296; };
-
-/** The five districts, each a deck in the sky. */
-export const QUARTERS = ['THE SHOPPING DISTRICT', 'SKY PARK', 'THE BATTLE DISTRICT', 'THE HOUSING DISTRICT', 'THE UNDERWORKS'];
-export const DISTRICTS = [{ x: 4800, y: 3900, w: 4800, h: 4200 }, { x: 600, y: 4200, w: 3300, h: 3600 }, { x: 10500, y: 4200, w: 3300, h: 3600 },
-  { x: 4800, y: 9000, w: 4800, h: 3000 }, { x: 5400, y: 600, w: 3600, h: 2400 }];
-export const BRIDGES = [{ x: 3700, y: 5905, w: 1300, h: 350 }, { x: 9400, y: 5905, w: 1300, h: 350 }, { x: 7000, y: 7720, w: 400, h: 1500 }, { x: 8500, y: 2760, w: 400, h: 1700 }];
-const CUT = 220; // the decks' corners are cut off
-export function deckAt(x, y) {
-  return DISTRICTS.some(d => {
-    const a = x - d.x, b = y - d.y;
-    return a >= 0 && b >= 0 && a < d.w && b < d.h && Math.min(a, d.w - a) + Math.min(b, d.h - b) >= CUT;
-  });
-}
-export const bridgeAt = (x, y) => BRIDGES.some(b => x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h);
-const away = (d, x, y) => Math.hypot(Math.max(d.x - x, 0, x - d.x - d.w), Math.max(d.y - y, 0, y - d.y - d.h));
-export const quarterAt = (x, y) => DISTRICTS.reduce((best, d, q) => (away(d, x, y) < away(DISTRICTS[best], x, y) ? q : best), 0);
-export const quarterMix = (x, y) => [[quarterAt(x, y), 1]]; // the sky keeps them apart
-
-/** The streets: level runs across each deck, the lowest first. [[x0, y], [x1, y]] */
-const STREETS = [[7600, 6840, 6080, 5320, 4560], [7600, 6840, 6080, 5320, 4560], [7600, 6840, 6080, 5320, 4560], [11600, 10840, 10080, 9320], [2640, 1880, 1120]];
-export const ROWS = STREETS.flatMap((ys, q) => ys.map(y => Object.assign([[DISTRICTS[q].x + 220, y], [DISTRICTS[q].x + DISTRICTS[q].w - 220, y]], { q })));
-export const rowY = r => ROWS[r][0][1];
-/** Avenues joining the streets of a deck: { x, y0, y1 }. */
-export const LANES = DISTRICTS.flatMap((d, q) => STREETS[q].slice(0, -1).flatMap((y, r) => [0.14, 0.5, 0.86].map((f, c) => (
-  { x: Math.round(d.x + d.w * f + (hash(q * 9 + r, c + 50) - 0.5) * 500), y0: STREETS[q][r + 1], y1: y }))));
-const AVENUE = 110;
-
-/** A square in the middle of each deck, with something tall standing in it: { x, y, w, h, q }. */
-export const SQUARES = [{ x: 6300, y: 5450, w: 1800, h: 1200 }, { x: 1350, y: 5450, w: 1800, h: 1200 }, { x: 11250, y: 5450, w: 1800, h: 1200 },
-  { x: 6300, y: 10200, w: 1800, h: 800 }, { x: 6400, y: 1250, w: 1600, h: 1200 }].map((s, q) => ({ ...s, q }));
-/** The foot of each square's landmark, and which drawing stands there. */
-export const LANDMARKS = SQUARES.map(s => ({ x: s.x + s.w / 2, y: Math.round(s.y + s.h / 2 + 40), q: s.q, art: [6, 3, 9, 10, 11][s.q] }));
-/** The forecourt of the Great Exchange, and its doors in the middle of the foot of its front. */
-const FORECOURT = { x: 6400, y: 4100, w: 1600, h: 640 };
-export const EXCHANGE = { x: 7200, y: 4500 };
-const inSquare = (x, y, pad = 0) => [...SQUARES, FORECOURT, PLAZA].some(s => x > s.x - pad && x < s.x + s.w + pad && y > s.y - pad && y < s.y + s.h + pad);
 export const STREET = Object.keys(GOODS).filter(id => GOODS[id].kind === 'street');
 
-/** Points every 10 along the streets: [x, y, the way ahead x, y]. */
-export const LINE = ROWS.flatMap(([[ax, y], [bx]]) => Array.from({ length: Math.floor((bx - ax) / 10) }, (_, i) => [ax + i * 10, y, 1, 0]));
-
-const CELL = 8, GW = MW / CELL, GH = MH / CELL;
-const OPEN = (() => {
-  const g = new Uint8Array(GW * GH);
-  const mark = (x, y) => { if (x >= 0 && y >= 0 && x < MW && y < MH) g[Math.floor(y / CELL) * GW + Math.floor(x / CELL)] = 1; };
-  const fill = (q, need) => { for (let y = q.y; y < q.y + q.h; y += CELL) for (let x = q.x; x < q.x + q.w; x += CELL) if (!need || need(x, y)) mark(x, y); };
-  for (const [[ax, y], [bx]] of ROWS) fill({ x: ax - 60, y: y - HW, w: bx - ax + 120, h: HW * 2 }, deckAt);
-  for (const a of LANES) fill({ x: a.x - AVENUE, y: a.y0, w: AVENUE * 2, h: a.y1 - a.y0 }, deckAt);
-  [...SQUARES, FORECOURT, PLAZA, ...BRIDGES].forEach(s => fill(s));
-  return g;
-})();
-export const open = (x, y) => x >= 0 && y >= 0 && x < MW && y < MH && OPEN[Math.floor(y / CELL) * GW + Math.floor(x / CELL)] === 1;
-/** How far up (dir -1) or down (1) from (x, y) the street goes. */
-const edge = (x, y, dir) => { let k = 0; while (k < 400 && open(x, y + dir * (k + CELL))) k += CELL; return y + dir * k; };
-
 /**
- * Every shop: stands out on the street (`stall`) and fronts built into the buildings either side. `side` -1 is the far
- * side of the street, 1 the near side. (x, y) is where the counter stands; `at` is where you stand to buy.
+ * Every shop. Stands are out in the squares (`stall`), where (x, y) is the counter and `at` is where you stand to buy;
+ * the others are doors in the walls of the alleys that you walk into.
  */
-let near;
+export const DOOR_SHOPS = [];
 export const SHOPS = (() => {
   const out = [];
-  ROWS.forEach((row, r) => {
-    const yAt = () => rowY(r), from = row[0][0], to = row[1][0], q = row.q;
-    const inPlaza = (x, y) => inSquare(x, y, 40) || !deckAt(x, y);
-    for (const side of [-1, 1]) { // nothing the same size: each takes its own width (in 3-dot pixels)
-      const lanes = LANES.filter(a => (side < 0 ? a.y1 === row[0][1] : a.y0 === row[0][1]) && a.x > from - 200 && a.x < to + 200).map(a => a.x);
-      const crossing = (x, half) => lanes.some(l => Math.abs(x - l) < half + 140);
-      for (let x = from + 60, n = 0; side < 0 && x <= to - 240; n++) { // the fronts, side by side, along the far side only: the near side looks out on the sky
-        const w = 34 + Math.floor(hash(n * 2 + r * 71, side + 40) * 46), h = 50 + Math.floor(hash(n + r * 13, side + 90) * 48), mid = x + w * 1.5;
-        x += w * 3;
-        const rim = [-w, 0, w].map(d => edge(mid + d, yAt(mid + d), side)), y = side < 0 ? Math.max(...rim) : Math.min(...rim);
-        if (Math.abs(y - yAt(mid)) > HW + 70 || inPlaza(mid, y) || crossing(mid, w * 1.5)) continue; // the mouth of a turning
-        if (q === 1 && hash(n, r * 3 + 1) < 0.65) continue; // the park is mostly green
-        out.push({ x: mid, y, side, stall: false, w, h });
-      }
-      for (let x = from + 100 + (side > 0 ? 90 : 0), n = 0; x <= to - 200; n++) { // the stands, with room between for the walls to show
-        const w = 30 + Math.floor(hash(n + r * 37, side + 7) * 34), mid = x + w * 1.5, gap = hash(n + r * 5, side + 3);
-        x += w * 3 + 10 + Math.floor(gap * gap * 150) + [30, 520, 420, 300, 600][q]; // thick with stalls in the shopping district, few elsewhere
-        const y = Math.round(yAt(mid) + side * (HW - (side < 0 ? 66 : 38)));
-        if (!inPlaza(mid, y) && !crossing(mid, 0)) out.push({ x: mid, y, side, stall: true, w, h: 46 + Math.floor(hash(n + r * 11, side + 60) * 18) });
-      }
-    }
-  });
-  SQUARES.forEach((q, n) => { // a ring of stands round each great square's landmark
+  SQUARES.forEach((q, n) => { // a ring of stands round each square's landmark
     for (let k = 0; k < 6; k++) {
-      const x = q.x + 190 + (k % 3) * (q.w - 460) / 2 + Math.floor(hash(n, k) * 80), y = q.y + (k < 3 ? 130 : q.h - 80);
-      out.push({ x, y, side: k < 3 ? -1 : 1, stall: true, w: 34 + Math.floor(hash(k, n + 8) * 24), h: 46 + Math.floor(hash(n, k + 8) * 18) });
+      const x = q.x + 230 + (k % 3) * (q.w - 520) / 2 + Math.floor(hash(n, k) * 80), y = q.y + (k < 3 ? 190 : q.h - 90);
+      out.push({ x, y, side: -1, stall: true, w: 34 + Math.floor(hash(k, n + 8) * 24), h: 46 + Math.floor(hash(n, k + 8) * 18) });
     }
   });
-  // the stands by where they are, so that nothing has to look through all of them
-  const bins = new Map(), key = (i, j) => i * 4096 + j;
-  for (const s of out) if (s.stall) { const k = key(Math.floor(s.x / 300), Math.floor(s.y / 300)); (bins.get(k) ?? bins.set(k, []).get(k)).push(s); }
-  near = (x, y) => { const i = Math.floor(x / 300), j = Math.floor(y / 300), found = []; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const s of bins.get(key(i + a, j + b)) ?? []) found.push(s); return found; };
+  for (const [k, x] of [PLAZA.x + 190, PLAZA.x + PLAZA.w - 190].entries()) out.push({ x, y: PLAZA.y + 200, side: -1, stall: true, w: 40, h: 52 + k * 6 });
+  const doors = ROOMS.length * 6, step = Math.max(1, Math.floor(FRONTS.length / doors));
+  for (let n = 0; n < doors && n * step < FRONTS.length; n++) {
+    const f = FRONTS[n * step], s = { x: f.x, y: f.y, side: -1, stall: false, kind: 'door', room: n % ROOMS.length, w: 40, h: 90, at: { x: f.x, y: f.y + 26 } };
+    out.push(s); DOOR_SHOPS.push(s);
+  }
   out.forEach((s, i) => {
     s.i = i;
     s.good = STREET[Math.floor(hash(i, 3) * STREET.length)];
-    s.kind = i % 67 === 5 ? 'jobs' : i % 23 === 7 ? 'buyer' : 'shop';
-    const spot = d => ({ x: s.x, y: s.y - s.side * d }), free = p => open(p.x, p.y) && !near(p.x, p.y).some(q => counter(q, p.x, p.y));
-    s.at = (s.stall ? [34, 40, 50, 62] : [16, 6, 28, 40, 54, 68, 0]).map(spot).find(free) ?? spot(s.stall ? 30 : 16);
+    if (!s.stall) return;
+    s.kind = i % 13 === 5 ? 'jobs' : i % 11 === 7 ? 'buyer' : 'shop';
+    s.at = { x: s.x, y: s.y + 34 };
   });
+  // the two nearest the ship are always a parcel board and a buyer, so nobody is stuck with nothing
+  out.filter(s => s.stall).sort((a, b) => Math.hypot(a.x - PAD.x, a.y - PAD.y) - Math.hypot(b.x - PAD.x, b.y - PAD.y)).slice(0, 2)
+    .forEach((s, i) => { s.kind = i ? 'buyer' : 'jobs'; });
   return out;
 })();
 function counter(s, x, y) { return Math.abs(x - s.x) < s.w * 1.5 - 4 && Math.abs(y - (s.y - 10)) < 18; }
-/** The shops you can walk into: two of each along the far side of the street, their doors kept clear of stands. */
-export const DOOR_SHOPS = (() => {
-  const fronts = SHOPS.filter(s => !s.stall && s.side < 0 && quarterAt(s.x, s.y) !== 4), out = [];
-  for (let n = 0; n < ROOMS.length * 12; n++) {
-    const s = fronts[Math.floor((n + 0.25) * fronts.length / (ROOMS.length * 12))];
-    Object.assign(s, { kind: 'door', room: n % ROOMS.length, w: 72, h: 120, at: { x: s.x, y: s.y + 20 } });
-    out.push(s);
-  }
-  for (let i = SHOPS.length - 1; i >= 0; i--) { const q = SHOPS[i]; if (q.stall && q.side < 0 && out.some(d => Math.abs(q.x - d.x) < q.w * 1.5 + 80 && Math.abs(q.y - d.y) < 150)) SHOPS.splice(i, 1); }
-  return out;
-})();
-
 /** Inside a shop: a room of its own, away past the edge of the map. */
 export const RW = 1920, RH = 1300, INSIDE = MW + 200;
 /** What stands in the way inside: [left, top, wide, tall]. Two half walls make three halls; the rest are shelf units. */
@@ -145,18 +58,14 @@ export const PARTS = [[640, 186, 24, 340], [640, 780, 24, 250], [1256, 186, 24, 
 export const UNITS = [[150, 390, 300, 54], [150, 850, 300, 54], [1470, 390, 300, 54], [1470, 850, 300, 54], [740, 660, 160, 54],
   [1020, 660, 160, 54], [740, 900, 160, 54], [1020, 900, 160, 54], [150, 1080, 300, 54], [1470, 1080, 300, 54]];
 export const roomAt = k => ({ x: INSIDE + 300 + k * 2400, y: 1000 });
-export const roomOf = x => (x > INSIDE ? Math.max(0, Math.min(ROOMS.length - 1, Math.round((x - INSIDE - 300 - RW / 2) / 2400))) : -1);
+export const roomOf = x => (x > INSIDE && x < INSIDE + ROOMS.length * 2400 + 600 ? Math.max(0, Math.min(ROOMS.length - 1, Math.round((x - INSIDE - 300 - RW / 2) / 2400))) : -1);
 /** Where the three things stand, and the way out. */
 export const stands3 = k => { const o = roomAt(k); return [[340, 650], [960, 440], [1580, 650]].map(([x, y]) => ({ x: o.x + x, y: o.y + y })); };
 export const exitOf = k => { const o = roomAt(k); return { x: o.x + RW / 2, y: o.y + RH - 26 }; };
 
-// the two nearest the ship are always a parcel board and a buyer, so nobody is stuck with nothing
-SHOPS.filter(s => s.kind !== 'door').sort((a, b) => Math.hypot(a.x - PAD.x, a.y - PAD.y) - Math.hypot(b.x - PAD.x, b.y - PAD.y)).slice(0, 2)
-  .forEach((s, i) => { s.kind = i ? 'buyer' : 'jobs'; });
-
-
-const SHOPS_SET = new Set(SHOPS); // (the stands cleared from in front of doors are not there)
 export function solid(ws, x, y, player) {
+  const under = underOf(x, y);
+  if (under) return under === 1 ? !sewerOpen(x, y) : !engineOpen(x, y);
   if (inHall(x)) return hallSolid(x, y);
   if (Math.abs(x - EXCHANGE.x) < 520 && y > EXCHANGE.y - 200 && y < EXCHANGE.y) return true;
   const k = roomOf(x);
@@ -168,22 +77,40 @@ export function solid(ws, x, y, player) {
   }
   if (!open(x, y)) return true;
   if (LANDMARKS.some(l => Math.abs(x - l.x) < 130 && y > l.y - 70 && y < l.y + 8)) return true;
-  return !player?.buffs?.au_ghost && near(x, y).some(s => SHOPS_SET.has(s) && counter(s, x, y)); // (Ghost Silk goes through them)
+  return !player?.buffs?.au_ghost && SHOPS.some(s => s.stall && counter(s, x, y)); // (Ghost Silk goes through them)
 }
 
-/** The crowd: each walks the street for ever, one way or the other. */
-export const WALKERS = Math.floor(LINE.length * 10 / 100);
+/** The crowd, thin now: each goes up and down one alley for ever. */
+export const WALKERS = 80;
 export function walkerAt(i, t) {
-  const v = (0.25 + hash(i, 11) * 0.55) * (hash(i, 12) < 0.5 ? -1 : 1), len = LINE.length * 10;
-  const s = (((i * 100 + hash(i, 13) * 70 + v * t) % len) + len) % len, [x, y, ux, uy] = LINE[Math.floor(s / 10)];
-  const off = (hash(i, 14) - 0.5) * 2 * (HW - 90) + Math.sin(t * 0.012 + i) * 14, on = s % 10;
-  return { x: x + ux * on - uy * off, y: y + uy * on + ux * off };
+  const run = RUNS[Math.floor(hash(i, 10) * RUNS.length)], n = run.length - 1, v = 0.02 + hash(i, 11) * 0.045;
+  const s = ((hash(i, 13) * 2 * n + v * t) % (2 * n)), [x, y, ux, uy] = run[Math.floor(s > n ? 2 * n - s : s)];
+  const off = (hash(i, 14) - 0.5) * run.half;
+  return { x: x - uy * off, y: y + ux * off + Math.sin(t * 0.012 + i) * 10 };
 }
-
 const money = p => (p.marks ??= START_MARKS);
 const say = (p, text) => { p.notice = text; p.noticeId = (p.noticeId ?? 0) + 1; };
 
+function underReach(player) {
+  const near = (p, r) => Math.hypot(player.x - p.x, player.y - p.y) < r, under = underOf(player.x, player.y);
+  if (under === 1) return near(SEWER_LADDER, 90) ? { ...SEWER_LADDER, climb: 'up' } : near(SEWER_HATCH, 110) ? { ...SEWER_HATCH, climb: 'engine' } : null;
+  if (under === 2) return near(ENGINE_LADDER, 90) ? { ...ENGINE_LADDER, climb: 'sewer' } : near(ENGINE_DESK, 110) ? { ...ENGINE_DESK, core: true } : null;
+  const h = HATCHES.find(h => near(h, 70));
+  return h ? { x: h.x, y: h.y, climb: 'down' } : null;
+}
+function climb(state, player, t) {
+  delete player.trail;
+  const go = p => Object.assign(player, { x: p.x, y: p.y });
+  if (t.core) return say(player, 'CITY POWER: 100%. FOUR ENGINES AND ONE CORE HOLD EVERYTHING ABOVE YOU IN THE SKY.');
+  if (t.climb === 'down') { player.hatch = { x: player.x, y: player.y }; go({ x: SEWER_LADDER.x, y: SEWER_LADDER.y + 40 }); return say(player, 'THE SEWER. IT GOES FURTHER THAN IT SHOULD.'); }
+  if (t.climb === 'up') { go(player.hatch ?? HATCHES[0]); return say(player, 'BACK UP INTO THE AIR.'); }
+  if (t.climb === 'sewer') { go({ x: SEWER_HATCH.x, y: SEWER_HATCH.y + 60 }); return say(player, 'UP INTO THE SEWER.'); }
+  go({ x: ENGINE_LADDER.x, y: ENGINE_LADDER.y - 60 });
+  if (!player.sawEngine) { player.sawEngine = true; player.glints = (player.glints ?? 0) + 60; return say(player, 'THE ENGINE LAYER. THE WHOLE CITY RESTS ON THIS. (+60 GLINTS FOR FINDING IT)'); }
+  say(player, 'THE ENGINE LAYER.');
+}
 function inReach(ws, player) {
+  if (underOf(player.x, player.y) || (!inHall(player.x) && roomOf(player.x) < 0 && HATCHES.some(h => Math.hypot(player.x - h.x, player.y - h.y) < 70))) return underReach(player);
   if (inHall(player.x)) return hallReach(player);
   if (Math.hypot(player.x - EXCHANGE.x, (player.y - EXCHANGE.y - 20) * 1.5) < 110) return { x: EXCHANGE.x, y: EXCHANGE.y + 20, hall: true };
   const k = roomOf(player.x), near = (p, r) => Math.hypot(player.x - p.x, player.y - p.y) < r;
@@ -263,7 +190,7 @@ function talk(state, ws, player, s) {
   const purse = `(you have ${money(player)} marks)`;
   if (s.kind === 'jobs') {
     if (ws.jobs[player.id]) return say(player, 'YOU ARE CARRYING ONE ALREADY. FOLLOW THE ARROW.');
-    const doors = SHOPS.filter(q => !q.stall && Math.abs(Math.hypot(q.x - s.x, q.y - s.y) - 2400) < 1500);
+    const near = DOOR_SHOPS.filter(q => Math.abs(Math.hypot(q.x - s.x, q.y - s.y) - 2400) < 1500), doors = near.length ? near : DOOR_SHOPS;
     const to = doors[Math.floor(nextRandom(state) * doors.length)].at;
     ws.jobs[player.id] = { x: to.x, y: to.y, pay: 25 + Math.round(Math.hypot(to.x - s.x, to.y - s.y) / 50) };
     return say(player, `A PARCEL, TICKING SOFTLY. FOLLOW THE ARROW: ${ws.jobs[player.id].pay} MARKS AT THE DOOR.`);
@@ -368,7 +295,7 @@ function craft(state, player, c) {
 }
 /** The crowd is thick: you are jostled by whoever walks into you. */
 function jostle(ws, player) {
-  if (player.buffs?.au_ghost || inHall(player.x) || roomOf(player.x) >= 0) return;
+  if (player.buffs?.au_ghost || underOf(player.x, player.y) || inHall(player.x) || roomOf(player.x) >= 0) return;
   for (let i = 0; i < WALKERS; i++) {
     const w = walkerAt(i, ws.clock), dx = player.x - w.x, dy = player.y - w.y;
     if (Math.abs(dx) > 30 || Math.abs(dy) > 22) continue;
@@ -387,15 +314,18 @@ export const auction = {
   solid,
   arrive(state, ws, player) {
     money(player);
-    say(player, 'THE AUCTION MOON. YOU HAVE NO MARKS. CARRY A PARCEL, OR SELL SOMETHING.');
+    say(player, 'THE CLOUD CITY. YOU HAVE NO MARKS. CARRY A PARCEL, OR SELL SOMETHING.');
   },
   walked() {},
   tick(state, ws, out) {
     ws.clock++;
-    for (const player of out ?? []) { // (from before the city was rebuilt: nobody is left standing on thin air)
-      const k = roomOf(player.x), o = k >= 0 && roomAt(k);
-      const lost = inHall(player.x) ? false : o ? player.x < o.x || player.x > o.x + RW || player.y < o.y || player.y > o.y + RH : !open(player.x, player.y);
-      if (lost && !player.hover?.on && !player.hop && player.power?.kind !== 'float') Object.assign(player, { x: PAD.x, y: PAD.y });
+    for (const player of out ?? []) { // whoever is over a roof (their flying ran out, or the city has been rebuilt) is set down in the nearest street
+      if (player.hover?.on || player.hop || player.power?.kind === 'float' || inHall(player.x)) continue;
+      const k = roomOf(player.x), under = underOf(player.x, player.y), o = k >= 0 && roomAt(k);
+      if (o) { if (player.x < o.x || player.x > o.x + RW || player.y < o.y || player.y > o.y + RH) Object.assign(player, { x: PAD.x, y: PAD.y }); }
+      else if (under === 1) { if (!sewerOpen(player.x, player.y)) Object.assign(player, { x: SEWER_LADDER.x, y: SEWER_LADDER.y + 40 }); }
+      else if (under === 2) { if (!engineOpen(player.x, player.y)) Object.assign(player, { x: ENGINE_LADDER.x, y: ENGINE_LADDER.y - 60 }); }
+      else if (!open(player.x, player.y)) Object.assign(player, nearestOpen(player.x, player.y));
     }
     mallTick(out ?? []);
     for (const player of out ?? []) if (!player.hover?.on && !player.hop) jostle(ws, player);
@@ -405,15 +335,14 @@ export const auction = {
     if (c.type === 'exchange') { exchange(state, player, c, fetches, called); return true; }
     return c.type === 'choose' && choose(state, player, c.k);
   },
-  target: (state, ws, player) => (roomOf(player.x) < 0 && (findReach(state, ws, player) || mallReach(player))) || inReach(ws, player),
+  target: (state, ws, player) => (roomOf(player.x) < 0 && !underOf(player.x, player.y) && mallReach(player)) || inReach(ws, player),
   use(state, ws, player) {
     if (player.hop) return;
-    const found = roomOf(player.x) < 0 && findReach(state, ws, player);
-    if (found) return findUse(state, ws, player, found);
-    const fun = roomOf(player.x) < 0 && mallReach(player);
+    const fun = roomOf(player.x) < 0 && !underOf(player.x, player.y) && mallReach(player);
     if (fun) return mallUse(state, ws, player, fun);
     const t = inReach(ws, player);
     if (!t) return;
+    if (t.climb || t.core) return climb(state, player, t);
     if (t.drop) {
       const pay = ws.jobs[player.id].pay;
       delete ws.jobs[player.id];
@@ -435,6 +364,6 @@ export const auction = {
     } else talk(state, ws, player, t.shop);
   },
   objectives: () => [['EARN MARKS: CARRY PARCELS, OR SELL TO A BUYER', false, true], ['BUY WHAT YOU LIKE: PRESS E AT A SHOP', false, true], ['THE GREAT EXCHANGE: NORTH-EAST OF THE SHIP', false, true],
-    ['72 TREASURES LIE HIDDEN (C: ALBUM), AND CRATES, AND SOMETHING GOLD', false, true],
-    ['TRY EVERYTHING FOR STAMPS. BALLOONS IN THE SQUARES CARRY YOU BETWEEN DISTRICTS', false, true]],
+    ['HATCHES IN THE ALLEYS LEAD DOWN. SOMETHING HOLDS THIS CITY UP', false, true],
+    ['BALLOONS IN THE SQUARES CARRY YOU BETWEEN DISTRICTS', false, true]],
 };

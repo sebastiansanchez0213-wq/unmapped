@@ -6,7 +6,7 @@
 import { gain, BAG_LIMIT } from './bag.js';
 
 export const HALL = { x: 40000, y: 1000, w: 9600, h: 6400 };
-export const inHall = x => x > HALL.x - 600;
+export const inHall = x => x > HALL.x - 600 && x < HALL.x + HALL.w + 600;
 export const RATE = 10; // marks to a glint
 export const BANK_ROOM = 200;
 
