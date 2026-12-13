@@ -13,25 +13,33 @@ export const MOVES = {
   slash: ['SLASH', 'A quick cut toward where you aim.', 12, [235, 244, 255]],
   dash: ['DASH', 'Burst forward the way you are moving.', 25, [150, 215, 255]],
   float: ['SKY WALK', 'Fly over anything, water and all. Press again to land.', 15, [180, 235, 255], 'THE SKY FEATHER'],
-  thunder: ['THUNDER', 'Lightning falls, then leaps on.', 40, [255, 236, 90], 'THE STORM BOTTLE'],
-  pulse: ['BOOMERANG', 'Throw a rib that cuts going out and coming back.', 30, [255, 92, 120], 'THE BENT RIB'], // (once the Heartbeat: the id is kept for old saves)
+  thunder: ['THUNDER', 'Lightning falls, then leaps on.', 45, [255, 236, 90], 'THE STORM BOTTLE'],
+  pulse: ['BOOMERANG', 'Throw a rib that cuts going out and coming back.', 45, [255, 92, 120], 'THE BENT RIB'], // (once the Heartbeat: the id is kept for old saves)
   blister: ['BLOOD BLISTER', 'Leave one. It bursts when touched.', 30, [220, 40, 70], 'THE SWOLLEN SEED'],
-  blink: ['BLINK', 'Vanish and appear where you aim.', 25, [190, 150, 255], 'THE SPLIT EYE'],
+  blink: ['BLINK', 'Vanish and appear where you aim.', 40, [190, 150, 255], 'THE SPLIT EYE'],
   grapple: ['SINEW GRAPPLE', 'Hook a creature and drag it to you.', 20, [235, 150, 130], 'THE LIVING CORD'],
-  lash: ['SINEW LASH', 'Whip a cord all the way round you.', 40, [200, 70, 110], 'THE SNAPPED TENDON'],
+  lash: ['SINEW LASH', 'Whip a cord all the way round you.', 30, [200, 70, 110], 'THE SNAPPED TENDON'],
   spikes: ['BONE ROW', 'Ribs burst up in a line.', 35, [236, 224, 196], 'THE OLD KNUCKLE'],
-  wisps: ['SOUL LIGHTS', 'Three ghost flames. Each press sends the next one.', 8, [120, 255, 214], 'THE SOUL LANTERN'],
-  stop: ['STILL TIME', 'Everything near you stops.', 150, [170, 200, 255], 'THE STOPPED WATCH'],
-  rewind: ['REWIND', 'Go back to where you just were.', 60, [200, 160, 255], 'THE BENT HAND'],
-  homing: ['SEEKERS', 'Three drones curve in on a target.', 25, [120, 255, 160], 'THE SEEKER CHIP'],
-  beam: ['ARC BEAM', 'A hard line of current.', 35, [90, 230, 255], 'THE SPARK COIL'],
-  veil: ['SECOND SKIN', 'Nothing can touch you for a moment.', 150, [224, 206, 255], 'THE SHED SKIN'],
+  wisps: ['SOUL LIGHTS', 'Three ghost flames that fight for you. Press: on or off.', 15, [120, 255, 214], 'THE SOUL LANTERN'],
+  stop: ['STILL TIME', 'Everything near you stops. Press: on or off.', 30, [170, 200, 255], 'THE STOPPED WATCH'],
+  rewind: ['REWIND', 'Go back to where you just were.', 90, [200, 160, 255], 'THE BENT HAND'],
+  homing: ['SEEKERS', 'Three drones curve in on a target.', 50, [120, 255, 160], 'THE SEEKER CHIP'],
+  beam: ['ARC BEAM', 'A hard line of current.', 55, [90, 230, 255], 'THE SPARK COIL'],
+  veil: ['SECOND SKIN', 'Nothing can touch you. Press: on or off.', 30, [224, 206, 255], 'THE SHED SKIN'],
   echo: ['ECHO', 'Shout. It rings out wider and wider.', 40, [200, 235, 255], 'THE HOLLOW BELL'],
-  fire: ['HELLFIRE', 'Lob fire. The ground burns on.', 45, [255, 130, 40], 'THE EMBER COAL'],
-  halo: ['PILLAR OF LIGHT', 'Heaven strikes where you aim.', 60, [255, 244, 190], 'THE WHITE RING'],
+  fire: ['HELLFIRE', 'Lob fire. The ground burns on.', 90, [255, 130, 40], 'THE EMBER COAL'],
+  halo: ['PILLAR OF LIGHT', 'Heaven strikes where you aim.', 75, [255, 244, 190], 'THE WHITE RING'],
   custom: ['YOUR OWN POWER', 'Whatever you wrote in the book.', 30, [232, 192, 96], 'THE UNWRITTEN BOOK'],
 };
 export const MOVE_IDS = Object.keys(MOVES);
+/** Pressed once they are on, pressed again they are off. Two of them run down a meter while on, which fills again. */
+export const TOGGLES = new Set(['float', 'veil', 'stop', 'wisps']);
+export const JUICE = 240, JUICE_MIN = 60; // (four seconds of it; this much before it will start again)
+export const juice = (player, id) => (player.kit?.juice?.[id] ?? JUICE);
+export const toggledOn = (state, p, id) => (id === 'float' || id === 'veil' ? p.power?.kind === id : id === 'wisps' ? p.kit?.ghosts !== false
+  : id === 'stop' ? !!state.moveFx?.some(f => f.kind === 'stop' && f.who === p.id && f.life > 1e8) : false);
+const unaura = (state, p) => { if (state.moveFx?.some(f => f.kind === 'aura' && f.who === p.id)) state.moveFx = state.moveFx.filter(f => !(f.kind === 'aura' && f.who === p.id)); };
+const tell = (p, text) => { p.notice = text; p.noticeId = (p.noticeId ?? 0) + 1; };
 /** These take no slot: once found they are with you always. */
 export const PASSIVE = new Set();
 /** Where the hidden ones lie: two to a planet. */
@@ -164,8 +172,12 @@ function written(state, p, k, a, deck) {
 function use(state, p, c) {
   const slot = c.slot ? 1 : 0, k = kit(p), id = k.slots[slot];
   if (id === 'float' && p.power?.kind === 'float' && p.area === 'planet') return land(state, p); // the same key brings you down
+  if (id === 'veil' && p.power?.kind === 'veil') { p.power.life = p.power.t + 1; return; }
+  if (id === 'stop') { const on = state.moveFx?.find(f => f.kind === 'stop' && f.who === p.id && f.life > 1e8); if (on) { on.life = on.t + 24; return; } }
   if (k.cool[slot] > 0 || (p.area !== 'planet' && p.area !== 'deck') || p.deep || p.mini?.id) return;  if (p.engrave) return;
   if (PASSIVE.has(id)) return; // (it works by itself)
+  if ((id === 'veil' || id === 'stop') && juice(p, id) < JUICE_MIN) return tell(p, `${MOVES[id][0]} IS STILL FILLING UP`);
+  if (id === 'veil' && p.power?.kind === 'float' && p.area === 'planet' && !footing(state, p)) return tell(p, 'LAND FIRST');
   if (p.puppet) { p.notice = 'THE PUPPET MASTER HAS YOUR POWERS'; p.noticeId = (p.noticeId ?? 0) + 1; return; }
   k.cool[slot] = MOVES[id][2];
   k.n++;
@@ -185,10 +197,11 @@ function use(state, p, c) {
   if (id === 'custom') return written(state, p, k, a, deck);
   if (id === 'float' || id === 'veil') { // powers you wear for a while
     if (deck) return;
-    const life = id === 'float' ? 1e9 : 100; // flying lasts until you say otherwise
+    const life = 1e9; // until you say otherwise (or the skin's meter runs out)
+    unaura(state, p);
     if (p.power?.kind === 'veil' && p.power.hid) delete p.untouched; // (one worn power at a time)
     delete p.floatY;
-    p.power = { kind: id, t: 0, life, safe: [p.x, p.y], hid: !p.untouched, own: id === 'float' };
+    p.power = { kind: id, t: 0, life, safe: [p.x, p.y], hid: !p.untouched, own: true };
     if (id === 'veil') p.untouched = true;
     at('aura', { power: id, life });
     at('bump', { x: p.x, y: p.y, life: 20 });
@@ -206,7 +219,7 @@ function use(state, p, c) {
   else if (id === 'thunder') at('thunder', { x: tx, y: ty, key: a.t?.key, life: 34, chain: [] });
   else if (id === 'lash') at('lash', { angle: Math.atan2(a.dy, a.dx), life: 26 });
   else if (id === 'spikes') at('spikes', { dx: a.dx, dy: a.dy, life: 70 });
-  else if (id === 'stop') at('stop', { life: 110, held: deck ? [] : targets(state).filter(t => Math.hypot(t.x - p.x, t.y - p.y) < 520 && t.pull).map(t => [t.key, t.x, t.y]) });
+  else if (id === 'stop') { if (!deck) at('stop', { life: 1e9, held: [] }); }
   else if (id === 'rewind') {
     const [x, y] = p.past?.[0] ?? [p.x, p.y];
     at('rewind', { sx: p.x, sy: p.y, tx: x, ty: y, face: p.face, life: 30 });
@@ -223,9 +236,8 @@ function use(state, p, c) {
         if (d <= 100 + t.r && (d < 50 || ((t.x - p.x) * a.dx + (t.y - p.y) * a.dy) / d > 0.2)) strike(state, p, t, p.x, p.y, 46, 'slash');
       }
     }
-  } else if (id === 'wisps') { // one of the three at what you aim at; the next press sends the next one
-    const turn = (k.wisp = ((k.wisp ?? -1) + 1) % 3);
-    for (const f of state.moveFx ?? []) if (f.pet && f.who === p.id && f.i === turn) f.go = { key: a.t?.key, x: a.x, y: a.y - (a.t ? 14 : 0), t: 60 };
+  } else if (id === 'wisps') { // out, or away
+    k.ghosts = k.ghosts === false;
   } else if (id === 'homing') { // they go after the mouse (or the creature locked on to) and do not stop until they are there
     const mouse = Number.isFinite(c.ax) && Number.isFinite(c.ay), lock = a.t && a.t.key === k.lock ? k.lock : null;
     k.aim = mouse ? [c.ax, c.ay] : [a.x, a.y - (a.t ? 14 : 0)];
@@ -281,6 +293,11 @@ function wear(state, p) {
   if (state.tick % 3 === 0 && p.area === 'planet') { p.past.push([p.x, p.y]); if (p.past.length > 60) p.past.shift(); } // the last 3 seconds
   if (!w) return;
   w.t++;
+  if (w.kind === 'veil' && w.own) { // (the skin runs down while it is on)
+    const k = kit(p), left = juice(p, 'veil') - 1;
+    (k.juice ??= {}).veil = Math.max(0, left);
+    if (left <= 0) w.life = Math.min(w.life, w.t);
+  }
   const solid = p.area === 'planet' && !footing(state, p);
   if (w.own && !kit(p).slots.includes(w.kind)) w.life = Math.min(w.life, w.t + 20); // (you swapped that move away: down you come)
   if (p.area === 'planet' && !solid) w.safe = [p.x, p.y];
@@ -290,6 +307,7 @@ function wear(state, p) {
   if (w.kind === 'veil' && w.hid) delete p.untouched;
   delete p.power;
   delete p.floatY;
+  unaura(state, p);
 }
 
 /** One tick of one thing in the air. */
@@ -370,7 +388,7 @@ function step(state, f) {
       bump(state, f, f.tx - 30, f.ty); bump(state, f, f.tx + 30, f.ty - 20);
     }
   } else if (f.kind === 'burn') {
-    if (f.t % 36 === 0 && f.t < 150) blast(state, p, f.x, f.y, 62, 0, 'fire');
+    if (f.t % 36 === 0 && f.t < 100) blast(state, p, f.x, f.y, 62, 0, 'fire');
   } else if (f.kind === 'thunder') {
     const t = found();
     if (t && f.t < 10) { f.x = t.x; f.y = t.y; }
@@ -425,8 +443,14 @@ function step(state, f) {
     f.x += (gx - f.x) / d * v; f.y += (gy - f.y) / d * v;
     if (prey && d < 24) { strike(state, p, prey, p.x, p.y, 30, 'soul'); f.cool = f.pet ? 150 : 55; }
   } else if (f.kind === 'stop') {
-    const list = f.held.length ? targets(state) : [];
-    for (const [key, x, y] of f.held) { const t = list.find(q => q.key === key); if (t) { t.pull(x, y); t.hold?.(4); } }
+    if (f.life < 1e8) return; // (letting go)
+    const k = kit(p), left = juice(p, 'stop') - 1;
+    (k.juice ??= {}).stop = Math.max(0, left);
+    if (left <= 0 || p.area !== 'planet' || f.on !== state.landed || !k.slots.includes('stop')) { f.life = f.t + 24; return; }
+    f.x = p.x; f.y = p.y; f.lift = p.lift ?? 0;
+    const list = targets(state), near = list.filter(t => t.pull && Math.hypot(t.x - p.x, t.y - p.y) < 520);
+    f.held = near.map(t => f.held.find(h => h[0] === t.key) ?? [t.key, t.x, t.y]);
+    for (const [key, x, y] of f.held) { const t = near.find(q => q.key === key); t.pull(x, y); t.hold?.(4); }
   } else if (f.kind === 'rewind') {
     if (f.t <= 14 && p.area === 'planet') { const u = f.t / 14; p.x = f.sx + (f.tx - f.sx) * u; p.y = f.sy + (f.ty - f.sy) * u; p.frozen = Math.max(p.frozen ?? 0, 2); }
   } else if (f.kind === 'beam') {
@@ -445,7 +469,7 @@ function step(state, f) {
 
 /** What stays with you: the soul lights circle. */
 function companions(state, p) {
-  const has = p.kit.slots.filter(id => id === 'wisps' || PASSIVE.has(id)); // (they are there for as long as they hold a slot)
+  const has = p.kit.slots.filter(id => (id === 'wisps' && p.kit.ghosts !== false) || PASSIVE.has(id)); // (they are there for as long as they hold a slot)
   if (!has.includes('wisps') && state.moveFx?.some(f => f.pet && f.who === p.id)) state.moveFx = state.moveFx.filter(f => !(f.pet && f.who === p.id));
   if (!has.length || p.area !== 'planet' || p.deep) return;
   if (has.includes('wisps') && !state.moveFx?.some(f => f.pet && f.who === p.id && f.on === state.landed)) for (let i = 0; i < 3; i++) add(state, { kind: 'wisp', pet: true, i, x: p.x, y: p.y - 30, who: p.id, lift: p.lift ?? 0, life: 1e9, trail: [] });
@@ -485,7 +509,8 @@ function strip(state, p) {
 
 /** Once a tick: cooldowns, and everything still in the air. */
 export function movesTick(state) {
-  for (const p of Object.values(state.players)) if (p.kit) { p.kit.cool = p.kit.cool.map(c => Math.max(0, c - 1)); if (p.puppet) strip(state, p); else companions(state, p); engraving(state, p); showing(p); wear(state, p); }
+  for (const p of Object.values(state.players)) if (p.kit) { p.kit.cool = p.kit.cool.map(c => Math.max(0, c - 1)); if (p.puppet) strip(state, p); else companions(state, p); engraving(state, p); showing(p); wear(state, p);
+    for (const id of ['veil', 'stop']) if (p.kit.juice?.[id] < JUICE && !toggledOn(state, p, id)) p.kit.juice[id] = Math.min(JUICE, p.kit.juice[id] + 0.34); }
   spots(state);
   propsTick(state);
   if (!state.moveFx?.length) return;

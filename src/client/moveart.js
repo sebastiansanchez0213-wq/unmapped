@@ -3,7 +3,7 @@
 // boxes at the bottom (Z and C), the question beside a hidden item, and the admin's list (I).
 
 import { bound, keyName } from './binds.js';
-import { MOVES, MOVE_IDS, HIDDEN, RANGE, PASSIVE, kit, nearSpot } from '../sim/moves.js';
+import { TOGGLES, toggledOn, juice, JUICE, JUICE_MIN, MOVES, MOVE_IDS, HIDDEN, RANGE, PASSIVE, kit, nearSpot } from '../sim/moves.js';
 import { targets } from '../sim/movehits.js';
 import { VIEW_W as W, VIEW_H as H } from '../sim/space.js';
 import { drawCrewMember } from './outfitart.js';
@@ -606,6 +606,12 @@ export function hudMoves(ctx, state, player) {
     small(ctx, name, r[0] + r[2] / 2, r[1] + 42);
     drawText(ctx, keyName(ACT[i]), r[0] + 5, r[1] + 5, keyName(ACT[i]).length > 1 ? 1 : 2, '#ffd65a');
     if (k.cool[i]) { ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(r[0], r[1], r[2], Math.round(r[3] * k.cool[i] / cool)); }
+    if (TOGGLES.has(id)) {
+      const on = toggledOn(state, player, id);
+      box(ctx, [r[0] + r[2] - 33, r[1] + 6, 28, 13], on ? '#ffffff' : '#4a4670', on ? '#1c9c50' : '#242038');
+      small(ctx, on ? 'ON' : 'OFF', r[0] + r[2] - 19, r[1] + 9, on ? '#ffffff' : '#a8a4c8');
+      if (id === 'veil' || id === 'stop') { ctx.fillStyle = '#100c20'; ctx.fillRect(r[0], r[1] + r[3] - 6, r[2], 6); ctx.fillStyle = juice(player, id) < JUICE_MIN ? '#f06050' : rgb(col); ctx.fillRect(r[0], r[1] + r[3] - 6, Math.round(r[2] * juice(player, id) / JUICE), 6); }
+    }
     if (player.puppet) { // his, now
       ctx.fillStyle = 'rgba(20,0,10,0.75)'; ctx.fillRect(r[0], r[1], r[2], r[3]);
       line(ctx, r[0] + 8, r[1] + 8, r[0] + r[2] - 8, r[1] + r[3] - 8, 6, '#c02848'); line(ctx, r[0] + r[2] - 8, r[1] + 8, r[0] + 8, r[1] + r[3] - 8, 6, '#c02848');
