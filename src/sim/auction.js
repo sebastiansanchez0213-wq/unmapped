@@ -5,7 +5,8 @@
 import { nextRandom } from './rng.js';
 import { ask } from './choice.js';
 import { gain } from './bag.js';
-import { kit } from './moves.js';
+import { kit, MOVES } from './moves.js';
+import { ITEMS } from './items.js';
 import { GOODS, DREAMS, ROOMS, PAGES } from './auctionstock.js';
 export { GOODS, DREAMS, ROOMS, PAGES };
 
@@ -13,7 +14,7 @@ export const MW = 5600, MH = 4800;
 export const HW = 175; // half the width of the street
 export const PAD = { x: 520, y: 4380 };
 export const PLAZA = { x: 120, y: 4000, w: 1000, h: 640 }; // room to set the ship down, at the street's mouth
-export const START_MARKS = 80;
+export const START_MARKS = 0; // you arrive with nothing: carry parcels, or sell what you have
 
 export const hash = (a, b) => { const h = Math.imul(a * 374761393 + b * 668265263, 1274126177); return ((h ^ (h >>> 15)) >>> 0) / 4294967296; };
 
@@ -79,7 +80,7 @@ export const SHOPS = (() => {
   out.forEach((s, i) => {
     s.i = i;
     s.good = STREET[Math.floor(hash(i, 3) * STREET.length)];
-    s.kind = i % 67 === 5 ? 'jobs' : i % 101 === 7 ? 'buyer' : 'shop';
+    s.kind = i % 67 === 5 ? 'jobs' : i % 23 === 7 ? 'buyer' : 'shop';
     const spot = d => ({ x: s.x, y: s.y - s.side * d }), free = p => open(p.x, p.y) && !out.some(q => q.stall && counter(q, p.x, p.y));
     s.at = (s.stall ? [34, 40, 50, 62] : [16, 6, 28, 40, 54, 68, 0]).map(spot).find(free) ?? spot(s.stall ? 30 : 16);
   });
@@ -109,6 +110,10 @@ export const roomOf = x => (x > INSIDE ? Math.max(0, Math.min(ROOMS.length - 1, 
 /** Where the three things stand, and the way out. */
 export const stands3 = k => { const o = roomAt(k); return [[340, 650], [960, 440], [1580, 650]].map(([x, y]) => ({ x: o.x + x, y: o.y + y })); };
 export const exitOf = k => { const o = roomAt(k); return { x: o.x + RW / 2, y: o.y + RH - 26 }; };
+
+// the two nearest the ship are always a parcel board and a buyer, so nobody is stuck with nothing
+SHOPS.filter(s => s.kind !== 'door').sort((a, b) => Math.hypot(a.x - PAD.x, a.y - PAD.y) - Math.hypot(b.x - PAD.x, b.y - PAD.y)).slice(0, 2)
+  .forEach((s, i) => { s.kind = i ? 'buyer' : 'jobs'; });
 
 const STANDS = SHOPS.filter(s => s.stall);
 
@@ -157,8 +162,56 @@ function look(state, player, id) {
   if (id === 'au_book' && player.book) { player.bindery = state.tick; return; } // yours: open it
   ask(player, `au_buy_${id}`, `${good.name}: ${good.about} ${good.price} marks (you have ${money(player)} marks)`, 'BUY IT', 'NOT NOW');
 }
-const sellable = state => state.primer?.bag.find(id => id.startsWith('sample_') && id !== 'sample_tide_orb'); // (that one is a key)
-
+/** What the Buyer will take off you, then what you can have back (for twice as much). Anything at all. */
+const TREASURE = new Set(['black_crown', 'epoch_key', 'root_key', 'null_heart', 'chronoheart', 'pause_core', 'lost_crown', 'chess_map', 'sample_tide_orb', 'sample_tide_pass']);
+const BASIC = new Set(['slash', 'dash']);
+const worth = id => (GOODS[id] ? Math.floor(GOODS[id].price / 2) : TREASURE.has(id) ? 300 : id.startsWith('sample_') ? 35 : 25);
+const called = id => ITEMS[id]?.[0].toUpperCase() ?? id.replaceAll('_', ' ').toUpperCase();
+function offers(state, player) {
+  const out = [...new Set(state.primer?.bag)].map(id => ({ kind: 'item', id, name: called(id), price: worth(id) }));
+  for (const id of kit(player).slots) if (!BASIC.has(id) && MOVES[id]) out.push({ kind: 'power', id, name: `YOUR POWER, ${MOVES[id][0]}`, price: id === 'custom' ? 2000 : 500 });
+  if (player.book) out.push({ kind: 'book', id: 'au_book', name: 'THE UNWRITTEN BOOK', price: 2500 });
+  if (state.aboard?.parts > 0) out.push({ kind: 'part', id: 'part', name: 'ONE SHIP PART', price: 12 });
+  (player.pawned ?? []).forEach((w, at) => out.push({ ...w, back: true, at, price: w.price * 2 }));
+  return out;
+}
+function offer(state, player, n) {
+  const list = offers(state, player), o = list[n];
+  if (!o) return say(player, n ? 'THE BUYER BOWS. NOTHING ELSE.' : 'THE BUYER TURNS OUT YOUR POCKETS: NOTHING TO SELL.');
+  const text = o.back ? `BUY BACK ${o.name} for ${o.price} marks? (you have ${money(player)} marks)`
+    : `The Buyer offers ${o.price} marks for ${o.name}.${o.kind === 'power' ? ' You will not have it any more.' : ''} (you have ${money(player)} marks)`;
+  ask(player, `au_sell_${n}`, text, o.back ? 'BUY BACK' : 'SELL IT', n + 1 < list.length ? 'NEXT' : 'DONE');
+}
+function deal(state, player, n) {
+  const o = offers(state, player)[n], k = kit(player), bag = state.primer?.bag;
+  if (!o) return;
+  if (o.back) {
+    if (money(player) < o.price) return say(player, `NOT ENOUGH: ${o.price} MARKS.`);
+    if (o.kind === 'power') {
+      const slot = [1, 0].find(i => BASIC.has(k.slots[i]));
+      if (slot === undefined) return say(player, 'BOTH YOUR HANDS ARE FULL. SELL ONE FIRST.');
+      k.slots[slot] = o.id; k.cool[slot] = 0;
+    } else if (o.kind === 'book') player.book = true;
+    else if (o.kind === 'part') state.aboard.parts++;
+    else gain(state, player, o.id);
+    player.marks -= o.price;
+    player.pawned.splice(o.at, 1);
+    return say(player, `${o.name} IS YOURS AGAIN.`);
+  }
+  if (o.kind === 'item') {
+    const i = bag.indexOf(o.id);
+    if (i < 0) return;
+    bag.splice(i, 1);
+  } else if (o.kind === 'power') {
+    const i = k.slots.indexOf(o.id), other = k.slots[1 - i];
+    k.slots[i] = i ? (other === 'dash' ? 'slash' : 'dash') : (other === 'slash' ? 'dash' : 'slash');
+  } else if (o.kind === 'book') player.book = false;
+  else state.aboard.parts--;
+  player.marks = money(player) + o.price;
+  (player.pawned ??= []).push({ kind: o.kind, id: o.id, name: o.name, price: o.price });
+  if (player.pawned.length > 24) player.pawned.shift();
+  say(player, `SOLD. ${o.price} MARKS. (${player.marks})`);
+}
 function talk(state, ws, player, s) {
   const purse = `(you have ${money(player)} marks)`;
   if (s.kind === 'jobs') {
@@ -168,11 +221,7 @@ function talk(state, ws, player, s) {
     ws.jobs[player.id] = { x: to.x, y: to.y, pay: 25 + Math.round(Math.hypot(to.x - s.x, to.y - s.y) / 50) };
     return say(player, `A PARCEL, TICKING SOFTLY. FOLLOW THE ARROW: ${ws.jobs[player.id].pay} MARKS AT THE DOOR.`);
   }
-  if (s.kind === 'buyer') {
-    const id = sellable(state);
-    if (!id) return say(player, `THE BUYER PEERS IN YOUR BAG: NO SAMPLES. ${purse}`);
-    return ask(player, `au_sell_${id}`, `The Buyer offers 35 marks for a sample from your bag. ${purse}`, 'SELL IT', 'KEEP IT');
-  }
+  if (s.kind === 'buyer') return offer(state, player, 0);
   const good = GOODS[s.good];
   ask(player, `au_buy_${s.good}`, `${good.name}: ${good.about} ${good.price} marks ${purse}`, 'BUY IT', 'NOT NOW');
 }
@@ -181,22 +230,19 @@ function choose(state, player, k) {
   const id = player.choice?.id;
   if (!id?.startsWith('au_')) return false;
   delete player.choice;
-  if (k !== 0) return true;
   if (id.startsWith('au_sell_')) {
-    const i = state.primer?.bag.indexOf(id.slice(8)) ?? -1;
-    if (i < 0) return true;
-    state.primer.bag.splice(i, 1);
-    player.marks = money(player) + 35;
-    say(player, `SOLD. 35 MARKS. (${player.marks})`);
+    const n = +id.slice(8);
+    if (k === 0) deal(state, player, n); else offer(state, player, n + 1);
     return true;
   }
+  if (k !== 0) return true;
   const item = id.slice(7), good = GOODS[item];
   if (good.kind === 'book') {
     if (money(player) < good.price) say(player, `NOT ENOUGH: ${good.price} MARKS. IT HAS WAITED LONGER THAN YOU.`);
     else { player.marks -= good.price; player.book = true; player.bindery = state.tick; say(player, 'THE UNWRITTEN BOOK IS YOURS. WRITE.'); }
     return true;
   }
-  if (money(player) < good.price) say(player, `NOT ENOUGH: ${good.price} MARKS. FIND A PARCEL BOARD.`);
+  if (money(player) < good.price) say(player, `NOT ENOUGH: ${good.price} MARKS. CARRY A PARCEL, OR SELL SOMETHING.`);
   else {
     player.marks -= good.price;
     say(player, `${good.name} IS YOURS. USE IT FROM YOUR BAG.`);
@@ -294,7 +340,7 @@ export const auction = {
   solid,
   arrive(state, ws, player) {
     money(player);
-    say(player, 'THE AUCTION MOON. EVERYONE HERE HAS SOMETHING TO SELL YOU.');
+    say(player, 'THE AUCTION MOON. YOU HAVE NO MARKS. CARRY A PARCEL, OR SELL SOMETHING.');
   },
   walked() {},
   tick(state, ws, out) {
@@ -323,5 +369,5 @@ export const auction = {
       say(player, ROOMS[t.shop.room][0]);
     } else talk(state, ws, player, t.shop);
   },
-  objectives: () => [['EARN MARKS: FIND A PARCEL BOARD (E)', false, true], ['BUY WHAT YOU LIKE: PRESS E AT A SHOP', false, true]],
+  objectives: () => [['EARN MARKS: CARRY PARCELS, OR SELL TO A BUYER', false, true], ['BUY WHAT YOU LIKE: PRESS E AT A SHOP', false, true]],
 };

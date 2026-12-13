@@ -354,6 +354,7 @@ export function shadeAuction(g, ws, x, y, clock, player) {
   }
   for (const s of SHOPS) if (s.kind === 'door' && Math.abs(s.x - player.x) < 420 && Math.abs(s.y - player.y) < 330) g.label(ROOMS[s.room][0], s.x - cx, s.y - cy - 250, 2, rgb(255, 226, 140));
   purse();
+  for (const s of SHOPS) if ((s.kind === 'jobs' || s.kind === 'buyer') && Math.abs(s.at.x - player.x) < 460 && Math.abs(s.at.y - player.y) < 320) g.label(s.kind === 'jobs' ? 'PARCELS: EARN MARKS' : 'WE BUY ANYTHING', s.at.x - cx, s.at.y - cy - 96, 1, rgb(130, 255, 190));
   const job = ws.jobs[player.id];
   if (!job) return;
   const dx = job.x - player.x, dy = job.y - player.y, d = Math.hypot(dx, dy);
