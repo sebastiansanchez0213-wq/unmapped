@@ -2,7 +2,7 @@
 // like on you (on any planet). Drawing and this player's own clicks only.
 
 import { VIEW_W as W, VIEW_H as H } from '../sim/space.js';
-import { ROOMS, GOODS, DREAMS, PAGES, RW, RH, roomAt, roomOf, stands3, exitOf, hash } from '../sim/auction.js';
+import { ROOMS, GOODS, DREAMS, PAGES, RW, RH, PARTS, UNITS, roomAt, roomOf, stands3, exitOf, hash } from '../sim/auction.js';
 import { rgb } from './g.js';
 import { textWidth } from './pixeltext.js';
 import { iconCanvas } from './auctionicons.js';
@@ -15,7 +15,28 @@ const middle = (g, text, x, y, s, col) => g.text(text, Math.round(x - textWidth(
 
 // ---- the rooms ----
 const painted = new Map();
-/** Walls, floor, rug, shelves of jars, lamps and the counter: drawn once. */
+/** A plank of jars, `wide` across. */
+function shelf(ctx, side, sy, wide, k) {
+  box(ctx, side, sy, wide, 6, '#5a6cc0'); box(ctx, side, sy + 6, wide, 6, '#0a0820');
+  for (let x = side + 6, n = 0; x < side + wide - 18; x += 24 + Math.floor(hash(n + sy, k + side) * 9), n++) {
+    const tall = 18 + Math.floor(hash(x, sy + k) * 4) * 6, col = ['#50c8e0', '#8878f0', '#60d0a0', '#e07880', '#f0c860', '#b060e0'][Math.floor(hash(sy, x) * 6)];
+    edged(ctx, x, sy - tall, 18, tall, col); box(ctx, x + 3, sy - tall + 3, 3, tall - 9, '#ffffff88'); box(ctx, x + 3, sy - tall - 6, 12, 6, '#3c4a94'); box(ctx, x + 3, sy - 12, 12, 6, '#f4f0fa');
+  }
+}
+const pieces = new Map();
+/** A shelf unit or a half wall, as a picture that stands on the floor (so you can walk behind it). */
+function piece(k, i, wide, deep, wall) {
+  const key = `${k} ${i} ${wall}`;
+  if (pieces.has(key)) return pieces.get(key);
+  const tall = wall ? deep + 90 : 108, c = Object.assign(document.createElement('canvas'), { width: wide + 6, height: tall + 6 }), ctx = c.getContext('2d');
+  edged(ctx, 3, 3, wide, tall, wall ? '#24306a' : '#2c3870');
+  box(ctx, 3, 3, wide, 9, '#6a7cd0');
+  if (wall) for (let y = 30; y < tall - 12; y += 24) box(ctx, 3, y, wide, 3, '#0a0820');
+  else for (const sy of [48, 96]) shelf(ctx, 9, sy, wide - 12, k + i);
+  pieces.set(key, c);
+  return c;
+}
+/** Walls, floor, rugs, shelves of jars, lamps and the counter: drawn once. */
 function room(k) {
   if (painted.has(k)) return painted.get(k);
   const c = Object.assign(document.createElement('canvas'), { width: RW, height: RH }), ctx = c.getContext('2d'), accent = ROOMS[k][1];
@@ -28,20 +49,15 @@ function room(k) {
     box(ctx, 9, y, RW - 18, 21, r % 2 ? '#26305e' : '#2a366a'); box(ctx, 9, y + 21, RW - 18, 3, '#161c40');
     for (let x = 9 + (r % 2) * 60 + 40; x < RW - 20; x += 120) box(ctx, x, y, 3, 21, '#161c40');
   }
-  edged(ctx, 90, 246, RW - 180, 168, '#1c2250'); box(ctx, 99, 255, RW - 198, 150, '#2a3270'); box(ctx, 105, 261, RW - 210, 3, accent); box(ctx, 105, 396, RW - 210, 3, accent);
-  for (let x = 120; x < RW - 120; x += 30) { box(ctx, x, 270, 6, 6, accent + '88'); box(ctx, x, 384, 6, 6, accent + '88'); }
-  for (const side of [30, RW - 210]) for (const sy of [66, 114, 162]) { // shelves
-    box(ctx, side, sy, 180, 6, '#5a6cc0'); box(ctx, side, sy + 6, 180, 6, '#0a0820');
-    for (let x = side + 6, n = 0; x < side + 162; x += 24 + Math.floor(hash(n + sy, k + side) * 9), n++) {
-      const tall = 18 + Math.floor(hash(x, sy + k) * 4) * 6, col = ['#50c8e0', '#8878f0', '#60d0a0', '#e07880', '#f0c860', '#b060e0'][Math.floor(hash(sy, x) * 6)];
-      edged(ctx, x, sy - tall, 18, tall, col); box(ctx, x + 3, sy - tall + 3, 3, tall - 9, '#ffffff88'); box(ctx, x + 3, sy - tall - 6, 12, 6, '#3c4a94'); box(ctx, x + 3, sy - 12, 12, 6, '#f4f0fa');
-    }
+  for (const [rx, ry, rw, rh] of [[180, 540, 330, 240], [1410, 540, 330, 240], [780, 340, 360, 220], [720, 1020, 480, 200]]) { // rugs
+    edged(ctx, rx, ry, rw, rh, '#1c2250'); box(ctx, rx + 9, ry + 9, rw - 18, rh - 18, '#2a3270'); box(ctx, rx + 15, ry + 15, rw - 30, 3, accent); box(ctx, rx + 15, ry + rh - 18, rw - 30, 3, accent);
+    for (let x = rx + 30; x < rx + rw - 30; x += 30) { box(ctx, x, ry + 24, 6, 6, accent + '88'); box(ctx, x, ry + rh - 30, 6, 6, accent + '88'); }
   }
-  for (const x of [240, RW - 252]) { box(ctx, x + 6, 9, 3, 33, '#0a0820'); box(ctx, x - 12, 36, 39, 45, '#f0b86018'); edged(ctx, x, 42, 15, 27, '#f0b860'); box(ctx, x + 3, 48, 9, 12, '#fff2c0'); box(ctx, x + 6, 69, 3, 9, '#e8c060'); }
+  for (const side of [30, 330, RW - 510, RW - 210]) for (const sy of [66, 114, 162]) shelf(ctx, side, sy, 180, k); // the long back wall
+  for (const x of [240, 570, RW - 600, RW - 270]) { box(ctx, x + 6, 9, 3, 33, '#0a0820'); box(ctx, x - 12, 36, 39, 45, '#f0b86018'); edged(ctx, x, 42, 15, 27, '#f0b860'); box(ctx, x + 3, 48, 9, 12, '#fff2c0'); box(ctx, x + 6, 69, 3, 9, '#e8c060'); }
   edged(ctx, RW / 2 - 105, 141, 210, 48, '#38427c'); box(ctx, RW / 2 - 105, 141, 210, 9, '#6a7cd0');
   for (let x = RW / 2 - 90; x < RW / 2 + 90; x += 30) box(ctx, x, 156, 3, 30, '#1c2250');
-  edged(ctx, RW / 2 - 45, 156, 90, 24, accent); box(ctx, RW / 2 - 36, 165, 72, 3, '#0a0820');
-  painted.set(k, c);
+  edged(ctx, RW / 2 - 45, 156, 90, 24, accent); box(ctx, RW / 2 - 36, 165, 72, 3, '#0a0820');  painted.set(k, c);
   return c;
 }
 
@@ -70,6 +86,10 @@ export function standingRoom(g, cx, cy, clock, keeper) {
       g.label(name, x, y + 14 + (i % 2) * 14, 1, '#ffffff');
       g.label(dream ? 'UNDER GLASS' : `${GOODS[id].price} MARKS`, x, y + 26 + (i % 2) * 14, 1, rgb(255, 214, 90));
     } });
+  });
+  [...PARTS.map(b => [...b, true]), ...UNITS.map(b => [...b, false])].forEach(([bx, by, bw, bh, wall], i) => {
+    const img = piece(k, i, bw, bh, wall);
+    out.push({ id: `au unit ${i}`, y: o.y + by + bh, draw: () => ctx.drawImage(img, o.x + bx - 3 - cx, o.y + by + bh - img.height + 3 - cy) });
   });
   const e = exitOf(k);
   out.push({ id: 'au exit', y: o.y + 196, draw: () => { edged(ctx, e.x - cx - 42, e.y - cy - 9, 84, 24, '#2a1e54'); box(ctx, e.x - cx - 33, e.y - cy - 3, 66, 3, '#6a7cd0'); middle(g, 'WAY OUT', e.x - cx, e.y - cy + 3, 1, rgb(220, 230, 255)); } });

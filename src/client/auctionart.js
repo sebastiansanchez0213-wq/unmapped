@@ -159,15 +159,15 @@ export function paintAuction(g, ws, cx, cy) {
   ctx.imageSmoothingEnabled = was;
 }
 
-// ---- THE OUROTH: five small beings that fit together into one ----
-// Its left half, mirrored: 1 the crowned head, 2 a sail to each side (two beings), 4 the heart of it, 5 the trailing tail.
+// ---- THE OUROTH: three small beings that fit together into one. They have no eyes. ----
+// The left half, mirrored: 1 the hooded head, 2 the finned middle, 3 the forked tail.
 const HALF = [
-  '...1...........', '..11...........', '..11...........', '.111...........', '.111...........', '.1111..........', '..1111.........', '..11111....1111',
-  '...11111.111111', '....11111111111', '.....1111111111', '......111111111', '......111111111', '.......11111111', '........1111111', '..........11111',
-  '.....22.....444', '...2222....4444', '..22222...44444', '.222222...44444', '.222222..444444', '222222...444444', '22222.....44444', '2222.......4444',
-  '222.........444', '22...........44', '2..............', '..........55555', '.........555555', '.........55.555', '........55..55.', '........5...5..',
-  '.........5...5.', '.........5.....'];
-const MASK = HALF.map(r => r + [...r.slice(0, 14)].reverse().join('').replace(/2/g, '3'));
+  '..........11111', '.......11111111', '.....1111111111', '...111111111111', '..1111111111111', '.11111111111111', '.11111111111111', '111111111111111',
+  '11111...1111111', '1111......11111', '.11.........111', '.1............1', '...............', '..........22222', '........2222222', '...2...22222222',
+  '..222..22222222', '.22222222222222', '..2222222222222', '.......22222222', '........2222222', '..........22222', '............222', '...............',
+  '..........33333', '.........333333', '..........33333', '...........3333', '............333', '.............33', '.............33', '............33.',
+  '...........33..', '...........3...'];
+const MASK = HALF.map(r => r + [...r.slice(0, 14)].reverse().join(''));
 const SIZES = [0.8, 0.9, 1, 1.12], KINDS = SIZES.length * 3;
 // outline, deep, shade, body, light, shine, and the glow of its markings
 const COATS = [
@@ -181,7 +181,7 @@ function build() {
     const at = (x, y) => (x < 0 || y < 0 || x >= GW || y >= GH ? '.' : MASK[Math.floor((y + 0.5) / z)]?.[Math.floor((x + 0.5) / z)] ?? '.');
     const whole = canvasOf((GW + 2) * P, (GH + 2) * P), wctx = whole.getContext('2d');
     const back = canvasOf((GW + 2) * P, (GH + 2) * P), bkctx = back.getContext('2d');
-    const parts = ['1', '2', '3', '4', '5'].map(id => {
+    const parts = ['1', '2', '3'].map(id => {
       const cells = [];
       for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) if (at(x, y) === id) cells.push([x, y]);
       const set = new Set(cells.map(q => q.join())), has = (x, y) => set.has(x + ',' + y);
@@ -199,10 +199,10 @@ function build() {
         if (tone === 5 && D(x, y) > 1) tone = 4;
         R(x, y, coat[tone]);
       }
-      // its markings: a seam of light down the heart, spots on the sails, rings at the horns
+      // its markings: a row of lamps round the hood, a seam of light down the middle, rings on the tail
       const mid = Math.round(14 * z);
       for (const [x, y] of cells) {
-        if ((id === '4' && x === mid && y % 2 === 0) || ((id === '2' || id === '3') && D(x, y) >= 2 && (x + y * 2) % 7 === 0) || (id === '1' && y < 7 * z && y % 3 === 1 && D(x, y) === 1 && has(x + 1, y))) R(x, y, coat[6]);
+        if ((id === '1' && D(x, y) === 3 && y < 7 * z && x % 4 === 0) || (id === '2' && x === mid && y % 2 === 0) || (id === '3' && y % 3 === 0 && D(x, y) >= 2)) R(x, y, coat[6]);
       }
       wctx.drawImage(img, x0 * P, y0 * P);
       const behind = canvasOf(img.width, img.height), rctx = behind.getContext('2d');
@@ -217,17 +217,8 @@ function build() {
       bkctx.drawImage(behind, x0 * P, y0 * P);
       return { img, x: (x0 - 1) * P, y: (y0 - 1) * P };
     });
-    return { parts, whole, back, GW, GH, glow: coat[6], eye: { x: Math.round(14 * z) * P, y: Math.round(11.5 * z) * P } };
+    return { parts, whole, back, GW, GH, glow: coat[6] };
   });
-}
-/** The one eye: a dark hollow with a single ember loose in it. It shuts to a seam. */
-function eye(ctx, x, y, clock, k) {
-  const R = (gx, gy, w, h, col) => { ctx.fillStyle = col; ctx.fillRect(x + gx * P, y + gy * P, w * P, h * P); };
-  if ((clock + k * 67) % 260 < 9) { R(-3, 0, 7, 1, '#140c26'); R(-1, 0, 3, 1, '#c8862a'); return; }
-  [[-1, 3], [-2, 5], [-3, 7], [-2, 5], [-1, 3]].forEach(([dx, w], j) => R(dx, j - 2, w, 1, '#140c26'));
-  const ex = Math.round(Math.sin(clock * 0.025 + k) * 1.6), ey = Math.round(Math.sin(clock * 0.041 + k * 2) * 0.8);
-  R(ex - Math.sign(Math.cos(clock * 0.025 + k)), ey, 1, 1, '#a8501c'); // where it has just been
-  R(ex, ey - 1, 1, 3, '#ffa428'); R(ex - 1, ey, 3, 1, '#ffa428'); R(ex, ey, 1, 1, '#fff6c0');
 }
 /** A whole one, its foot at (x, y). */
 function whole(ctx, x, y, k, clock, away = false) {
@@ -235,16 +226,14 @@ function whole(ctx, x, y, k, clock, away = false) {
   const X = Math.round((x - b.GW * P / 2) / P) * P, Y = Math.round((y - b.GH * P - lift) / P) * P;
   ctx.fillStyle = b.glow + '1e'; ctx.fillRect(X + 4 * P, Math.round(y) - 2 * P, (b.GW - 8) * P, 5 * P); ctx.fillRect(X + 7 * P, Math.round(y) - 3 * P, (b.GW - 14) * P, 7 * P);
   ctx.drawImage(away ? b.back : b.whole, X - P, Y - P);
-  if (!away) eye(ctx, X + b.eye.x, Y + b.eye.y, clock, k); // (from behind there is no eye to see)
 }
-/** The five of one, gone their own ways. */
+/** The three of one, gone their own ways. */
 function scattered(ctx, x, y, k, clock) {
-  const b = bodies[k % KINDS], spots = [[0, -40], [8, -2], [-30, -12], [30, -6], [-6, -16]];
+  const b = bodies[k % KINDS], spots = [[0, -46], [-22, -12], [20, -2]];
   b.parts.forEach((p, i) => {
     const X = Math.round((x + spots[i][0] * 1.2 + Math.sin(clock * 0.03 + i * 2 + k) * 8 - p.img.width / 2) / P) * P;
     const Y = Math.round((y + spots[i][1] - p.img.height - Math.abs(Math.sin(clock * 0.1 + i + k)) * 9) / P) * P;
     ctx.drawImage(p.img, X, Y);
-    if (i === 0) eye(ctx, X + b.eye.x - p.x, Y + b.eye.y - p.y, clock, k);
   });
 }
 

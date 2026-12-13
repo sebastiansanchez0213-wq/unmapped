@@ -99,11 +99,15 @@ export const DOOR_SHOPS = (() => {
 })();
 
 /** Inside a shop: a room of its own, away past the edge of the map. */
-export const RW = 720, RH = 460, INSIDE = MW + 200;
-export const roomAt = k => ({ x: INSIDE + 300 + k * 1100, y: 1000 });
-export const roomOf = x => (x > INSIDE ? Math.max(0, Math.min(ROOMS.length - 1, Math.round((x - INSIDE - 300 - RW / 2) / 1100))) : -1);
+export const RW = 1920, RH = 1300, INSIDE = MW + 200;
+/** What stands in the way inside: [left, top, wide, tall]. Two half walls make three halls; the rest are shelf units. */
+export const PARTS = [[640, 186, 24, 340], [640, 780, 24, 250], [1256, 186, 24, 340], [1256, 780, 24, 250]];
+export const UNITS = [[150, 390, 300, 54], [150, 850, 300, 54], [1470, 390, 300, 54], [1470, 850, 300, 54], [740, 660, 160, 54],
+  [1020, 660, 160, 54], [740, 900, 160, 54], [1020, 900, 160, 54], [150, 1080, 300, 54], [1470, 1080, 300, 54]];
+export const roomAt = k => ({ x: INSIDE + 300 + k * 2400, y: 1000 });
+export const roomOf = x => (x > INSIDE ? Math.max(0, Math.min(ROOMS.length - 1, Math.round((x - INSIDE - 300 - RW / 2) / 2400))) : -1);
 /** Where the three things stand, and the way out. */
-export const stands3 = k => { const o = roomAt(k); return [0, 1, 2].map(i => ({ x: o.x + 140 + i * 220, y: o.y + 290 })); };
+export const stands3 = k => { const o = roomAt(k); return [[340, 650], [960, 440], [1580, 650]].map(([x, y]) => ({ x: o.x + x, y: o.y + y })); };
 export const exitOf = k => { const o = roomAt(k); return { x: o.x + RW / 2, y: o.y + RH - 26 }; };
 
 const STANDS = SHOPS.filter(s => s.stall);
@@ -113,6 +117,7 @@ export function solid(ws, x, y, player) {
   if (k >= 0) {
     const o = roomAt(k);
     if (x < o.x + 24 || x > o.x + RW - 24 || y < o.y + 196 || y > o.y + RH - 12) return true;
+    if ([...PARTS, ...UNITS].some(([bx, by, bw, bh]) => x > o.x + bx - 12 && x < o.x + bx + bw + 12 && y > o.y + by && y < o.y + by + bh + 6)) return true;
     return stands3(k).some(p => Math.abs(x - p.x) < 38 && Math.abs(y - (p.y - 8)) < 16);
   }
   if (!open(x, y)) return true;
