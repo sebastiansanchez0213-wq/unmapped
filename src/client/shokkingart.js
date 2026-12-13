@@ -22,6 +22,25 @@ function ring(g, x, y, rx, ry, size, skip) {
   }
 }
 
+/** The shok curled up, nose to tail: a great toothed wheel of rings, turning as fast as it goes. */
+function wheel(g, k, x, y, clock) {
+  const R = K.WHEEL_R, spin = clock * (k.vx < 0 ? -0.34 : 0.34), P = 6;
+  g.color(30, 0, 6, 110); block(g, x - R, y + 24, R * 2, 24); block(g, x - R * 0.7, y + 16, R * 1.4, 40);
+  for (let t = 4; t >= 1; t--) { g.color(214, 18, 28, 120 - t * 24); for (let i = -3; i <= 3; i++) block(g, x - k.vx * t * 5 - R * 0.6, y - 40 - k.vy * t * 5 + i * 22, R * 1.2, 10); }
+  for (let j = -R; j <= R; j += P) for (let i = -R; i <= R; i += P) {
+    const d = Math.hypot(i, j);
+    if (d > R) continue;
+    const a = Math.atan2(j, i) - spin + d / 34, band = ((Math.floor(a / (Math.PI / 6)) % 2) + 2) % 2;
+    g.color(...(d > R - P * 2 ? [58, 4, 12] : d < R * 0.18 ? [30, 4, 8] : d < R * 0.34 ? (band ? [250, 232, 208] : [110, 10, 22]) : band ? [204, 30, 42] : [156, 14, 30]));
+    g.fill(Math.round((x + i) / P) * P, Math.round((y - 30 + j) / P) * P, P, P);
+  }
+  g.color(255, 150, 140, 200); for (let i = 0; i < 6; i++) block(g, x + Math.cos(-2.4 + i * 0.16) * R * 0.76 - 4, y - 30 + Math.sin(-2.4 + i * 0.16) * R * 0.76 - 4, 8, 8); // its shine
+  for (let n = 0; n < 12; n++) { // the spines all round
+    const a = spin + n * Math.PI / 6;
+    for (let s = 0; s < 4; s++) { g.color(...(s < 3 ? [236, 220, 190] : [255, 255, 255])); const r = R + s * 7, w = 12 - s * 3; block(g, x + Math.cos(a) * r - w / 2, y - 30 + Math.sin(a) * r - w / 2, w, w); }
+  }
+}
+
 /** The ground marks and the stake: under everyone. */
 export function paintKingGround(g, ws, camX, camY, clock, players = []) {
   if (ws.stake) {
@@ -40,14 +59,15 @@ export function paintKingGround(g, ws, camX, camY, clock, players = []) {
   if (!k) return;
   const sx = k.x - camX, sy = k.y - camY, blink = Math.floor(clock / 5) % 2;
   const pad = (x, y, rx, ry, col) => { g.color(...col); for (let i = -5; i <= 5; i++) { const w = rx * Math.sqrt(1 - (i / 5.6) ** 2); block(g, x - w, y + i * ry / 5.5 - ry / 11, w * 2, ry / 5.5 + 4); } };
-  if (k.state === 'beat') { // a ring closing on each of you: on the beat, be still
-    const left = k.at - k.t, total = k.at - (k.from ?? 0), now = k.t >= k.at - K.BEAT_EARLY && k.t <= k.at + K.BEAT_LATE;
-    pad(sx, sy, 260 + (now ? 60 : 0), 150 + (now ? 40 : 0), [150, 0, 20, now ? 120 : 60]);
-    for (const p of players) {
-      const x = p.x - camX, y = p.y - camY, r = 34 + 150 * clamp(left / Math.max(1, total));
-      g.color(...(now ? [255, 40, 60, 255] : [255, 220, 120, 220])); ring(g, x, y, r, r * 0.62, now ? 16 : 8);
-      g.color(255, 255, 255, 150); ring(g, x, y, 34, 21, 4);
-      if (now) g.label('STILL!', x, y - 90, 3, rgb(255, 90, 110));
+  if (k.state === 'roll' && k.t - (k.from ?? 0) <= K.AIM) { // where the wheel is about to go: white once it is fixed
+    const age = k.t - (k.from ?? 0), fixed = age > K.LOCK, c = Math.cos(k.a ?? 0), s = Math.sin(k.a ?? 0);
+    for (let d = 110; d < 900; d += 36) {
+      const on = fixed || Math.floor((d - clock * 4) / 72) % 2;
+      for (const side of [-1, 1]) {
+        g.color(...(fixed ? [255, 255, 255, 230] : [255, 190, 80, on ? 220 : 90]));
+        block(g, sx + c * d - s * side * K.WHEEL_R * 0.8 - 8, sy + s * d + c * side * K.WHEEL_R * 0.8 - 8, 16, 16);
+      }
+      if (d % 108 === 2) { g.color(255, 80, 80, 210); for (let i = 0; i < 4; i++) for (const side of [-1, 1]) block(g, sx + c * (d - i * 12) - s * side * i * 14 - 6, sy + s * (d - i * 12) + c * side * i * 14 - 6, 12, 12); }
     }
   }
   for (const [yx, yy, age] of k.young ?? []) { // the brood
@@ -103,9 +123,8 @@ function body(k, clock) {
   if (k.state === 'rise') {
     tremble(10 * (1 - k.t / K.RISE) + 2);
     squash(-0.1 * Math.sin(clamp((k.t / K.RISE - 0.6) / 0.4) * Math.PI)); // a roar as it clears the blood
-  } else if (k.state === 'beat') {
-    const p = clamp(1 - Math.abs(k.t - k.at) / 16);
-    squash(-0.24 * p); breathe(0.05, 0.03);
+  } else if (k.state === 'roll') { // drawing itself in, to spring
+    squash(0.34 * clamp((k.t - (k.from ?? 0)) / K.AIM)); tremble(6);
   } else if (k.state === 'brood') {
     if (k.t < 90) { squash(Math.sin(k.t * 0.45) * 0.16); tremble(6); } else breathe(0.08, 0.04);
   } else if (k.state === 'tongue') {
@@ -137,7 +156,7 @@ function body(k, clock) {
 /** How its own body moves under that: the arch of its back, its jaws, and the wriggle running down it. */
 function limbs(k, clock) {
   if (k.state === 'rise') return { gape: 0.3 + 0.7 * clamp((k.t / K.RISE - 0.6) * 4), phase: clock / 34, wave: 1 };
-  if (k.state === 'beat') return { gape: 0.2 + 0.8 * clamp(1 - Math.abs(k.t - k.at) / 14), phase: clock / 70, wave: 0.3 };
+  if (k.state === 'roll') return { gape: 0.7, phase: clock / 40, wave: 0.4 };
   if (k.state === 'brood') return { gape: k.t < 90 ? 0.6 + Math.sin(k.t * 0.45) * 0.4 : 0.35, phase: clock / 50, wave: 0.6 };
   if (k.state === 'tongue') return { gape: 1, phase: clock / 60, wave: 0.3 };
   if (k.state === 'islands') return { gape: 0.8, phase: clock / 30, wave: 0.9 };
@@ -167,6 +186,7 @@ export function paintKing(g, ws, camX, camY, clock, viewer) {
   const x = k.x - camX, y = k.y - camY, ctx = g.ctx;
   const under = k.state === 'burrow'; // only the ground moves
   if (under) return;
+  if (k.state === 'roll' && k.t - (k.from ?? 0) > K.AIM) return wheel(g, k, x, y, clock);
   const up = k.state === 'rise' ? clamp(k.t / K.RISE) : 1;
   const sunk = k.state === 'death' ? clamp((k.t / K.DEATH - 0.5) * 2) : 0; // it slides back under at the very end
   const move = limbs(k, clock), image = shokFrame({ gape: move.gape });

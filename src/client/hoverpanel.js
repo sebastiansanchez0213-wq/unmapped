@@ -15,8 +15,12 @@ import { textWidth } from './pixeltext.js';
 import { picture } from './inventory.js';
 import { inRect } from './widgets.js';
 import { allOf } from './natives.js';
+import { PETS, activePet } from '../sim/petpower.js';
+import { PALS } from '../sim/pals.js';
+import { petFace } from './petart.js';
 import { sfx } from './audio.js';
 
+const PET_NAMES = new Set(Object.values(PALS).map(p => p.name));
 const BOXES = [-1, 0, 1].map(k => ({ x: W / 2 - 66 + k * 138, y: 28, w: 132, h: 22 })); // zoom, size, speed
 const CLOSE = { x: W - 40, y: 12, w: 28, h: 26 };
 const TP = { x: W - 200, y: 28, w: 156, h: 22 }; // AUTO TP: straight to heaven's gates
@@ -44,9 +48,10 @@ const easiestFirst = () => [...PLANETS].sort((a, b) => level(a) - level(b));
 const YOU = { x: W / 2 - 30, y: H / 2 - 30, w: 60, h: 60 }; // outside, the view is centred on you
 
 // the two tabs of the menu you get by clicking yourself, and the animals' grid
-const TAB_A = { x: 38, y: 18, w: 104, h: 24 }, TAB_I = { x: 148, y: 18, w: 104, h: 24 };
+const TAB_A = { x: 38, y: 18, w: 104, h: 24 }, TAB_I = { x: 148, y: 18, w: 90, h: 24 }, TAB_P = { x: 244, y: 18, w: 90, h: 24 };
+const petCell = i => ({ x: 38 + (i % 4) * 224, y: 60 + Math.floor(i / 4) * 162, w: 216, h: 154 });
 const NONE = { x: 700, y: 18, w: 196, h: 24 }; // remove all animals
-const TAME = { x: 470, y: 18, w: 214, h: 24 }; // spawn them wild, or already tamed
+const TAME = { x: 540, y: 18, w: 150, h: 24 }; // spawn them wild, or already tamed
 const HERD = { x: 26, y: 52, w: 908, h: H - 96 }, ACROSS = 7, WIDE = 128, TALL = 92;
 let every = null;
 /** Every animal of every world, each once. */
@@ -58,7 +63,7 @@ function herd() {
   }
   return every;
 }
-const SEARCH = { x: 262, y: 18, w: 198, h: 24 };
+const SEARCH = { x: 344, y: 18, w: 188, h: 24 };
 const pen = (k, scroll) => ({ x: HERD.x + 6 + (k % ACROSS) * WIDE, y: HERD.y + 4 + Math.floor(k / ACROSS) * TALL - scroll, w: WIDE - 6, h: TALL - 6 });
 const lowest = (n = herd().length) => Math.max(0, Math.ceil(n / ACROSS) * TALL + 8 - HERD.h);
 
@@ -83,7 +88,7 @@ export class HoverPanel {
   /** True while a search box is taking the letters. */
   typing() { return this.menu === 'animals' || this.menu === 'items'; }
   matches(name) { return name.toUpperCase().includes(this.query.toUpperCase().trim()); }
-  animals() { return herd().filter(a => this.matches(a.name)); }
+  animals() { return herd().filter(a => !PET_NAMES.has(a.name) && this.matches(a.name)); } // (pets have their own tab)
   items() { return GIVE.filter(item => this.matches(giveName(item))); }
 
   slide(to) { this.scroll = Math.round(Math.max(0, Math.min(furthest(PLANETS.length), to))); }
@@ -129,6 +134,7 @@ export class HoverPanel {
         const step = (pressed.has('arrowdown') ? TALL : 0) - (pressed.has('arrowup') ? TALL : 0), found = this.animals();
         this.down = Math.max(0, Math.min(lowest(found.length), this.down + step));
         if (hit(TAB_I)) this.menu = 'items';
+        else if (hit(TAB_P)) this.menu = 'pets';
         else if (hit(TAME)) { this.tamed = !this.tamed; sfx('select', 60); }
         else if (hit(NONE)) { commands.push({ type: 'hoverSpawnClear' }); this.menu = null; sfx('pop', 60); }
         else {
@@ -136,8 +142,13 @@ export class HoverPanel {
           const k = found.findIndex((a, i) => seen.some(c => inRect(c, pen(i, this.down))));
           if (k >= 0) { this.placing = { ...found[k], n: 1 }; this.menu = null; sfx('select', 60); }
         }
+      } else if (this.menu === 'pets') {
+        if (hit(TAB_A)) this.menu = 'animals';
+        else if (hit(TAB_I)) this.menu = 'items';
+        else Object.keys(PETS).forEach((id, i) => { if (hit(petCell(i))) { commands.push({ type: 'hoverPet', id }); this.menu = null; sfx('glint', 80); } });
       } else if (this.menu === 'items') {
         if (hit(TAB_A)) this.menu = 'animals';
+        if (hit(TAB_P)) this.menu = 'pets';
         this.items().forEach((item, i) => { if (hit(cell(i))) { commands.push({ type: 'hoverGive', item }); sfx('select', 60); } });
       } else {
         const order = easiestFirst(), n = order.length, was = this.row;
@@ -238,7 +249,7 @@ export class HoverPanel {
       const names = [`ZOOM ${ZOOMS[player.hover.zoom ?? 5]}X`, `SIZE ${SIZES[player.hover.size]}X`, `SPEED ${SPEEDS[player.hover.speed]}X`];
       BOXES.forEach((box, i) => button(box, names[i], i === this.pick ? [96, 72, 30] : [30, 24, 28], i === this.pick ? gold : grey, 2));
       button(TP, 'AUTO TP: HEAVEN', inRect(this.mouse, TP) ? [150, 116, 36] : [96, 72, 30], gold);
-      const hint = 'HOVERMODE   1/2/3 PICK  +/- CHANGE  0 RESET   CLICK YOURSELF: ANIMALS + ITEMS   P: PLANETS + BOSSES   N: ENDING  O: OFF';
+      const hint = 'HOVERMODE   1/2/3 PICK  +/- CHANGE  0 RESET   CLICK YOURSELF: ANIMALS + ITEMS + PETS   P: PLANETS + BOSSES   N: ENDING  O: OFF';
       const w = textWidth(hint) + 12;
       g.color(10, 8, 14, 200); g.fill(W / 2 - w / 2, 54, w, 14);
       g.text(hint, W / 2 - w / 2 + 6, 58, 1, gold);
@@ -258,6 +269,24 @@ export class HoverPanel {
     if (this.menu !== 'planets') {
       button(TAB_A, 'ANIMALS', this.menu === 'animals' ? [120, 96, 50] : [60, 52, 64], gold, 2);
       button(TAB_I, 'ITEMS', this.menu === 'items' ? [120, 96, 50] : [60, 52, 64], gold, 2);
+      button(TAB_P, 'PETS', this.menu === 'pets' ? [120, 96, 50] : [60, 52, 64], gold, 2);
+    }
+    if (this.menu === 'pets') {
+      const mine = activePet(state, player);
+      Object.entries(PETS).forEach(([id, info], i) => {
+        const r = petCell(i), on = inRect(this.mouse, r), mid = r.x + r.w / 2;
+        g.color(...(id === mine || on ? info.ink : [70, 62, 84])); g.fill(r.x - 2, r.y - 2, r.w + 4, r.h + 4);
+        g.color(...(on ? [60, 48, 70] : [32, 28, 42])); g.fill(r.x, r.y, r.w, r.h);
+        petFace(g, id, mid, r.y + 70, state.tick);
+        const line = (text, y, ink, scale = 1) => g.text(text, Math.round(mid - textWidth(text, scale) / 2), r.y + y, scale, ink);
+        line(info.name, 82, rgb(...info.ink), 2);
+        line(`R: ${info.out.name}`, 108, '#fff');
+        line(`IN A FIGHT: ${info.fight.name}`, 124, rgb(255, 138, 160));
+        if (id === mine) line('WITH YOU', 140, rgb(255, 232, 140));
+      });
+      const hint = 'CLICK A PET TO HAVE IT AT YOUR SIDE.  P SWAPS BETWEEN THE ONES YOU OWN';
+      g.text(hint, W / 2 - textWidth(hint) / 2, H - 28, 1, grey);
+      return;
     }
     if (this.menu === 'animals') {
       this.searchBox(g);
@@ -286,7 +315,7 @@ export class HoverPanel {
     }
     if (this.menu === 'items') {
       this.searchBox(g);
-      g.text('CLICK A THING TO HAVE IT', 476, 26, 1, gold);
+      g.text('CLICK A THING TO HAVE IT', 548, 26, 1, gold);
       let over = null;
       this.items().forEach((item, i) => {
         const r = cell(i), on = inRect(this.mouse, r);

@@ -449,6 +449,7 @@ export const circuitra = {
     tell(player, 'Circuitra: black sand to the horizon, and green sparks flickering under it, like a machine still dreaming.', 'Something close by is blinking. A terminal?');
   },
 
+  wet: (ws, x, y) => isSea(ws, x, y), // (flying, you may cross it but not land on it)
   walked(state, ws, player) {
     for (const key of ['hitCool', 'mothCool', 'tpCool']) if (player[key] > 0) player[key]--;
     player.zapped ??= 0;

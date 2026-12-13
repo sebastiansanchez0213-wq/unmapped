@@ -46,23 +46,24 @@ export const COATS = [
 /** The colour of one dot of ground at (X, Y). */
 export function groundColour(q, X, Y, street, under) {
   const L = LOOKS[q], r = hash(X, Y);
+  // (every line and joint here is a whole block wide, BLOCK = 12 in auctionart.js, so that none is lost between blocks)
   if (!street) { // roofs, in courses
-    const bx = Math.floor((X + smooth(0, Y, 200, 3) * 120) / 190), by = Math.floor(Y / 156), base = L.roofs[Math.floor(hash(bx, by) * 3)];
-    const k = Y % 156 < 6 || X % 190 < 6 ? 0.55 : Y % 18 < 3 ? 0.8 : r > 0.985 ? 1.5 : 1;
+    const bx = Math.floor((X + smooth(0, Y, 200, 3) * 120) / 192), by = Math.floor(Y / 156), base = L.roofs[Math.floor(hash(bx, by) * 3)];
+    const k = Y % 156 < 12 || X % 192 < 12 ? 0.55 : Y % 36 < 12 ? 0.8 : r > 0.985 ? 1.5 : 1;
     return base.map(v => v * k);
   }
   let k = 0.9 + smooth(X, Y, 210, 7) * 0.2, c = L.street;
   if (smooth(X, Y, 150, 19) > 0.62) c = L.other; // patches of the second colour
-  if (L.paving === 'ripple') { const s = Math.sin(Y / 9 + Math.sin(X / 60) * 2 + smooth(X, Y, 90, 31) * 8); k += s > 0.9 ? 0.09 : s < -0.94 ? -0.06 : 0; }
-  else if (L.paving === 'cobble') { const row = Math.floor(Y / 24), x = X + (row % 2) * 15 + Math.floor(hash(row, 5) * 12); if (Y % 24 < 3 || x % 30 < 3) k *= 0.66; else { if (Y % 24 < 6) k *= 1.18; if (hash(Math.floor(x / 30), row) > 0.72) c = L.other; } }
-  else if (L.paving === 'plate') { const px = X % 96, py = Y % 96; if (px < 3 || py < 3) k *= 0.6; else if ((px - 12) % 72 < 6 && (py - 12) % 72 < 6) k *= 1.4; else if (smooth(X, Y, 60, 41) > 0.66) { c = [150, 62, 34]; } else if ((X + Y) % 24 < 3 && hash(Math.floor(X / 96), Math.floor(Y / 96)) < 0.3) k *= 1.2; }
-  else if (L.paving === 'tile') { const t = (Math.floor(X / 60) + Math.floor(Y / 60)) % 2; c = t ? L.other : L.street; if (X % 60 < 3 || Y % 60 < 3) k *= 0.6; else if (Math.abs(X % 60 - 30) + Math.abs(Y % 60 - 30) < 12) { c = t ? [180, 60, 60] : [250, 232, 160]; } }
-  else if (L.paving === 'diamond') { const a = Math.floor((X + Y) / 66), b = Math.floor((X - Y) / 66 + 4096); c = (a + b) % 2 ? L.street : [118, 62, 172]; if ((X + Y) % 66 < 4 || (X - Y + 66000) % 66 < 4) { c = L.other; k = 1; } }
-  else if (L.paving === 'ice') { const crack = Math.abs(smooth(X, Y, 84, 53) - 0.5); if (crack < 0.015) { c = [255, 255, 255]; k = 1; } else if ((X - Y + 60000) % 210 < 12 && r < 0.7) c = L.other; if (r > 0.99) { c = [255, 255, 255]; k = 1.1; } }
-  else if (L.paving === 'moss') { const m = smooth(X, Y, 33, 67); k += m > 0.66 ? 0.16 : m < 0.3 ? -0.14 : 0; if (r > 0.95) { c = L.other; k = 1.25; } }
+  if (L.paving === 'ripple') { const s = Math.sin(Y / 18 + Math.sin(X / 90) * 2 + smooth(X, Y, 120, 31) * 8); k += s > 0.75 ? 0.11 : s < -0.85 ? -0.08 : 0; }
+  else if (L.paving === 'cobble') { const row = Math.floor(Y / 48), x = X + (row % 2) * 24 + Math.floor(hash(row, 5) * 2) * 12; if (Y % 48 < 12 || x % 60 < 12) k *= 0.66; else { if (Y % 48 < 24) k *= 1.18; if (hash(Math.floor(x / 60), row) > 0.72) c = L.other; } }
+  else if (L.paving === 'plate') { const px = X % 96, py = Y % 96; if (px < 12 || py < 12) k *= 0.66; else if ((px === 24 || px === 72) && (py === 24 || py === 72)) k *= 1.4; else if (smooth(X, Y, 90, 41) > 0.66) c = [150, 62, 34]; else if ((X + Y) / 12 % 2 && hash(Math.floor(X / 96), Math.floor(Y / 96)) < 0.3) k *= 1.2; }
+  else if (L.paving === 'tile') { const t = (Math.floor(X / 72) + Math.floor(Y / 72)) % 2; c = t ? L.other : L.street; if (X % 72 < 12 || Y % 72 < 12) k *= 0.6; else if (Math.abs(X % 72 - 36) + Math.abs(Y % 72 - 36) <= 12) c = t ? [180, 60, 60] : [250, 232, 160]; }
+  else if (L.paving === 'diamond') { const a = Math.floor((X + Y) / 96), b = Math.floor((X - Y) / 96 + 4096); c = (a + b) % 2 ? L.street : [118, 62, 172]; if ((X + Y) % 96 === 0 || (X - Y + 96000) % 96 === 0) { c = L.other; k = 1; } }
+  else if (L.paving === 'ice') { const crack = Math.abs(smooth(X, Y, 108, 53) - 0.5); if (crack < 0.035) { c = [255, 255, 255]; k = 1; } else if ((X - Y + 60000) % 216 < 24 && r < 0.7) c = L.other; if (r > 0.985) { c = [255, 255, 255]; k = 1.1; } }
+  else if (L.paving === 'moss') { const m = smooth(X, Y, 48, 67); k += m > 0.66 ? 0.16 : m < 0.3 ? -0.14 : 0; if (r > 0.95) { c = L.other; k = 1.25; } }
   else if (L.paving === 'glass') { // glass floor over moving water, framed in planks
-    if (X % 240 < 36 || Y % 192 < 24) { c = [150, 108, 66]; k = Y % 12 < 3 || X % 240 < 3 ? 0.65 : 1; }
-    else { const w = Math.sin(X / 24 + Math.sin(Y / 40) * 2) + Math.sin(Y / 15); if (w > 1.55) { c = [190, 250, 240]; k = 1; } else if (w < -1.3) k *= 0.72; }
+    if (X % 240 < 36 || Y % 192 < 24) { c = [150, 108, 66]; k = Y % 48 === 0 || X % 240 === 0 ? 0.65 : 1; }
+    else { const w = Math.sin(X / 36 + Math.sin(Y / 60) * 2) + Math.sin(Y / 24); if (w > 1.45) { c = [190, 250, 240]; k = 1; } else if (w < -1.2) k *= 0.72; }
   }
   if (r < 0.02) k -= 0.1;
   if (under) k *= 0.66; // the shadow under a wall

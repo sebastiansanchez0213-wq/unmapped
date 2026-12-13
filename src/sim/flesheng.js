@@ -349,6 +349,7 @@ export const flesheng = {
     return !p ? 1 : L.SHAPES[p.shape][2] ? 0.4 : 0.6;
   },
 
+  wet: (ws, x, y) => L.isSea(x, y), // (flying, you may cross it but not land on it)
   walked(state, ws, player) {
     if (player.eaten) { // being swallowed
       player.frozen = 2;

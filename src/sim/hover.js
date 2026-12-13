@@ -4,6 +4,7 @@
 // to the Everything ending (there too). O switches it.
 // Only the first player (you, or a lobby's host) may use it. No drawing, no input.
 
+import { GOODS } from './auctionstock.js';
 import { WORLDS } from './worlds.js';
 import { MAP_W, MAP_H, solid as primerSolid, shipPlace, land, putOutside, isTool, TOOL_LIMIT } from './primer.js';
 import { gain, itemName } from './bag.js';
@@ -26,7 +27,7 @@ const NORMAL_ZOOM = 5, NORMAL_SIZE = 3, NORMAL_SPEED = 2;
 const TOOLS = ['bag', 'rocketfinder', 'liquiddetector', 'stillcharm', 'plateletswarm'];
 /** What can be given: the tools, the time tools, every item, and last, an empty bag. */
 export const GIVE = [...TOOLS, ...TIME_TOOL.map((name, k) => `time${k}`),
-  ...Object.keys(ITEMS).filter(id => !TOOLS.includes(id)), 'MARKS', 'EMPTY'];
+  ...Object.keys(ITEMS).filter(id => !TOOLS.includes(id) && GOODS[id]?.kind !== 'pet'), 'MARKS', 'EMPTY']; // (pets have their own tab)
 export const giveName = id => (id === 'EMPTY' ? 'EMPTY BAG' : id.startsWith('time') && id.length === 5 ? TIME_TOOL[Number(id[4])]
   : isTool(id) ? id.toUpperCase() : itemName(id).toUpperCase());
 
@@ -160,6 +161,17 @@ function spawnTamed(state, player, c, n) {
   say(player, `SPAWNED ${n}, TAMED. THEY FOLLOW YOU (NO POWER OF THEIR OWN)`);
 }
 
+/** From the menu's PETS tab: it is yours, and out at your side. */
+function givePet(state, player, id) {
+  if (KINDS.includes(id)) award(state, id);
+  else if (GOODS[id]?.kind === 'pet') {
+    const bag = (state.primer.bag ??= []);
+    if (!bag.includes(id)) bag.push(id);
+  } else return;
+  Object.assign(player, { pet: id, petCool: { out: 0, fight: 0 }, petBites: undefined, petAt: undefined });
+  say(player, `${PALS[id]?.name ?? GOODS[id].name} IS WITH YOU (R: ITS POWER)`);
+}
+
 /** A number from 0 to 1 that is the same on every screen. */
 const dice = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
 
@@ -221,6 +233,7 @@ export function hoverCommand(state, player, c) {
   else if (c.type === 'hoverSpeed') hover.speed = step(hover.speed, c.d, SPEEDS);
   else if (c.type === 'hoverReset') Object.assign(hover, { zoom: NORMAL_ZOOM, size: NORMAL_SIZE, speed: NORMAL_SPEED });
   else if (c.type === 'hoverGive') give(state, player, c.item);
+  else if (c.type === 'hoverPet') givePet(state, player, c.id);
   else if (c.type === 'hoverVisit') visit(state, c.planet);
   else if (c.type === 'hoverSpawn') spawn(state, player, c);
   else if (c.type === 'hoverSpawnClear') { delete state.spawned?.[state.landed]; delete state.good?.life?.[state.landed]; delete state.pets; say(player, 'ALL ANIMALS REMOVED'); }

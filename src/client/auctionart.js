@@ -29,12 +29,14 @@ const smooth = (x, y, s, seed) => {
   return (v(i, j) * (1 - fx) + v(i + 1, j) * fx) * (1 - fy) + (v(i, j + 1) * (1 - fx) + v(i + 1, j + 1) * fx) * fy;
 };
 
-/** The ground, each quarter its own: street underfoot, roofs round about. */
+/** The ground, each quarter its own: street underfoot, roofs round about. In big square blocks, four dots a side. */
+const BLOCK = 12;
 function groundPixels(ctx, x0, y0) {
-  const img = ctx.createImageData(N, N);
+  const img = ctx.createImageData(N, N), row = new Map();
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
-    const X = x0 + i * P, Y = y0 + j * P;
-    const c = groundColour(quarterAt(X, Y), X, Y, open(X, Y), !open(X, Y - 15));
+    const X = Math.floor((x0 + i * P) / BLOCK) * BLOCK, Y = Math.floor((y0 + j * P) / BLOCK) * BLOCK, key = X * 100000 + Y;
+    let c = row.get(key);
+    if (!c) row.set(key, c = groundColour(quarterAt(X, Y), X, Y, open(X + 6, Y + 6), !open(X + 6, Y - 18)).map(v => Math.round(v / 12) * 12));
     img.data.set([c[0], c[1], c[2], 255], (j * N + i) * 4);
   }
   ctx.putImageData(img, 0, 0);

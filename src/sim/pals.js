@@ -123,11 +123,13 @@ export function introduce(state, player, kind) {
   const name = PALS[kind].name, places = Object.values(DEPTHS).filter(d => d.needs.includes(kind) && PLANETS.includes(d.planet)).map(d => `${d.name} ON ${d.planet.toUpperCase()}`);
   tell(player, `THE ${name} IS YOURS!`,
     `${name}: I CAN ${DOES[kind]}.`,
+    'PRESS R FOR MY POWER. IN A BOSS FIGHT I FIGHT BESIDE YOU, AND R DOES SOMETHING ELSE. P SWAPS PETS.',
     ...places.length ? [`TAKE ME TO THE RINGED HOLES MARKED ${PALS[kind].can}: ${places.join(', ')}.`] : [],
     `YOUR CREATURES: ${stateOf(state).got.length} OF ${KINDS.length}.`);
 }
 function caught(state, player, kind) {
   award(state, kind);
+  player.pet = kind; // the newest one comes out
   introduce(state, player, kind);
 }
 

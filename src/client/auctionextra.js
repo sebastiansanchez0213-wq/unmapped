@@ -5,8 +5,7 @@ import { VIEW_W as W, VIEW_H as H } from '../sim/space.js';
 import { ROOMS, GOODS, DREAMS, PAGES, RW, RH, PARTS, UNITS, roomAt, roomOf, stands3, exitOf, hash } from '../sim/auction.js';
 import { rgb } from './g.js';
 import { textWidth } from './pixeltext.js';
-import { iconCanvas, mimiCanvas } from './auctionicons.js';
-import { roam } from './roam.js';
+import { iconCanvas } from './auctionicons.js';
 import { headTop } from './outfitart.js';
 import { sfx } from './audio.js';
 
@@ -158,20 +157,6 @@ export function bookHud(g, state) {
 }
 
 // ---- what you have bought, on you ----
-/** Your pet, wherever it has wandered to. */
-function walker(ctx, player, x, y, clock, on) {
-  const kind = player.gear.pet, p = roam(`${player.id} ${kind}`, player.x, player.y, clock);
-  if ((p.y >= player.y) !== on) return;
-  const px = Math.round(x + p.x - player.x), foot = Math.round(y + p.y - player.y) + 27;
-  const hop = Math.abs(Math.sin(clock * 0.12)) * (p.moving ? 15 : 2);
-  if (kind === 'au_jelly') { const fy = foot - 75 + Math.sin(clock * 0.05) * 9; box(ctx, px - 24, fy - 6, 48, 48, '#70d8f022'); box(ctx, px - 12, foot - 3, 24, 6, '#00000033'); ctx.drawImage(iconCanvas('au_jelly', 2), px - 18, fy); return; }
-  const img = kind === 'au_mimi' ? mimiCanvas(2) : iconCanvas(kind, 2);
-  box(ctx, px - 15, foot - 3, 30, 6, '#00000055');
-  ctx.save(); ctx.translate(px, foot - hop);
-  if (!p.left) ctx.scale(-1, 1);
-  ctx.drawImage(img, -Math.round(img.width / 2), -img.height + (kind === 'au_mimi' ? 0 : 3));
-  ctx.restore();
-}
 /**
  * What you wear and ride, under the figure (on = false) and over it (on = true). Everything is measured off the figure:
  * at size one its centre is (x, y), the helmet runs 12 either side from `top` down to y - 3 and the boots end at y + 23.
@@ -179,7 +164,6 @@ function walker(ctx, player, x, y, clock, on) {
  */
 export function drawGear(ctx, player, x, y, clock, on, cx, cy) {
   const gear = player.gear ?? {}, b = player.buffs ?? {};
-  if (gear.pet) walker(ctx, player, x, y, clock, on);
   if (!on && b.au_soles && player.trail) player.trail.at.forEach(([tx, ty], i) => { if (i % 3 === 0) box(ctx, tx - cx + (i % 2 ? 6 : -9), ty - cy + 24, 6, 6, i % 2 ? '#ffe070' : '#90d8ff'); });
   const size = player.hover?.on ? 1 : b.au_giant ? 1.7 : b.au_small ? 0.55 : 1;
   ctx.save();

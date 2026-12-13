@@ -2,11 +2,10 @@
 // below. Square pixels only.
 
 import { VIEW_W as W, VIEW_H as H } from '../sim/space.js';
-import { roam } from './roam.js';
+import { petsOnScreen } from './petart.js';
 import * as P from '../sim/pals.js';
 import { rgb } from './g.js';
 import { drawCreature } from './palpics.js';
-import { allOf } from './natives.js';
 import { textWidth } from './pixeltext.js';
 
 const COLOUR = { dig: [236, 226, 196], swim: [90, 180, 240], glow: [240, 150, 210], stride: [210, 150, 100], float: [190, 130, 240], smash: [160, 200, 100], reveal: [255, 200, 90], pull: [232, 198, 106], climb: [180, 230, 255], gnaw: [255, 120, 110], unlock: [110, 240, 170] };
@@ -16,31 +15,8 @@ const alien = (g, kind, x, y, clock, goingLeft = false, trailing = false, wary =
   drawCreature(g, kind, x, y, clock, { goingLeft, trailing, wary, moving });
 };
 
-const trails = new Map(); // who is being followed, and where -> where they have just been
-/** Your creatures, a few steps behind you. `inside`: aboard the ship, floating after you, your tamed animals too (on
- *  the ground those walk by themselves, hover.js). Places are the ship's own aboard, the planet's outside. */
-export function followers(g, state, player, cx, cy, inside = false) {
-  const key = `${player.id} ${inside}`;
-  // (a Lusk walking with you as crew is not drawn twice)
-  const own = (state.pals?.got ?? []).filter(kind => P.PALS[kind]).map(kind => ({ kind }));
-  if (inside) own.push(...(state.pets ?? []).map(([, , from, which]) => ({ from, which })));
-  let t = trails.get(key);
-  if (!t || Math.hypot(t[0].x - player.x, t[0].y - player.y) > 300) trails.set(key, t = [{ x: player.x, y: player.y }]);
-  if (Math.hypot(t[0].x - player.x, t[0].y - player.y) > 8) { t.unshift({ x: player.x, y: player.y }); if (t.length > 130) t.pop(); }
-  const gap = inside ? 6 : 10;
-  return own.map((one, i) => {
-    const n = Math.min(t.length - 1, (i + 1) * gap), at = t[n], short = t.length <= (i + 1) * gap;
-    // before you have moved far: in a line outside, in a close bunch aboard
-    const x = at.x - (!short ? 0 : inside ? 46 + i % 4 * 40 : (i + 1) * 54), up = short && inside ? Math.floor(i / 4) * 34 : 0;
-    const p = roam(` ${i}`, x, at.y - up, state.tick, { keep: 0, spread: inside ? 50 : 100 });
-    const goingLeft = p.moving ? p.left : t[Math.max(0, n - 3)].x < at.x, bob = inside ? Math.round(Math.sin(state.tick * 0.05 + i) * 5) : 0;
-    const sx = Math.round(p.x - cx), sy = Math.round(p.y - cy) + 26 + bob, clock = state.tick + i * 4;
-    const draw = !one.kind ? () => allOf(one.from)[one.which]?.draw(g, sx, sy, clock, goingLeft)
-      : inside ? () => drawCreature(g, one.kind, sx, sy, clock, { goingLeft, trailing: true, moving: p.moving })
-        : () => alien(g, one.kind, sx, sy, clock, goingLeft, true, false, p.moving);
-    return { id: `pal-${one.kind ?? i}`, y: p.y, draw };
-  });
-}
+/** Your pet, and everyone else's (petart.js draws them). */
+export const followers = (g, state, player, cx, cy, inside = false) => petsOnScreen(g, state, player, cx, cy, inside);
 
 const label = (g, text, x, y, ink) => g.shadowed(text, Math.round(x - textWidth(text, 2) / 2), Math.round(y), 2, rgb(...ink));
 function bar(g, player, cx, cy) {

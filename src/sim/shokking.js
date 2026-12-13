@@ -1,6 +1,6 @@
 // THE SHOKKING (web only): a shok over twice the size (so that the whole of it fits on the screen), Flesheng's captain. Drive your hand down on the bait stake on
 // the shore (E, once you have tasted shok meat) and it comes up. It fights like nothing else does:
-//   HEARTBEAT   the shore beats with its heart. On each beat, be standing still: it hunts what moves.
+//   THE WHEEL   it curls up, takes aim, and barrels across the shore, bouncing off the edges. Get out of its path.
 //   THE BROOD   it coughs up young shoks that chase you and then burst.
 //   TONGUE      it lashes its tongue down a line and reels you in. Run straight away until it snaps.
 //   BLOOD TIDE  the shore floods. Be standing on one of the knots of meat when it does.
@@ -12,14 +12,16 @@ import { gain } from './bag.js';
 
 export const RISE = 150, BURST_R = 170, CUT = 90, STRANDED = 380, DEATH = 170, REACH = 230, HITS = 4;
 export const THUD = 28, PAIN = 36; // how long a landing and a cut show on it
-export const BEAT_EARLY = 9, BEAT_LATE = 7; // the moment round a beat when you must not be moving
+// the wheel: how long it takes aim, when the aim is fixed, how far it may roll each way, and how big it is
+export const AIM = 46, LOCK = 30, FIELD_W = 520, FIELD_H = 300, WHEEL_R = 92;
+export const rollTime = hits => 78 + Math.min(3, hits) * 12;
 export const YOUNG_HATCH = 36, YOUNG_SWELL = 270, YOUNG_END = 306, YOUNG_POP = 80;
 export const LICK_WARN = 34, LICK_LEN = 620, LICK_HALF = 30, LICK_EAT = 150, LICK_SNAP = 150;
 export const ISLE_WARN = 96, ISLE_LIVE = 50;
 export const isleR = hits => 76 - Math.min(3, hits) * 7;
 export const SWELL = 30;
 export const tunnelTime = hits => 160 - Math.min(3, hits) * 18;
-const SPECIALS = ['beat', 'brood', 'tongue', 'islands'];
+const SPECIALS = ['roll', 'brood', 'tongue', 'islands'];
 const say = (player, text) => { player.notice = text; player.noticeId++; };
 const tell = (player, ...lines) => { player.talk = { n: (player.talk?.n ?? 0) + 1, lines }; };
 const near = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -55,7 +57,7 @@ export function summon(ws, player, out) {
   for (const p of out) say(p, 'YOU RAP THE BAIT STAKE. THE WHOLE SEA HEAVES...');
 }
 
-const go = (k, state) => { k.state = state; k.t = 0; };
+const go = (k, state) => { k.state = state; k.t = 0; k.from = 0; delete k.field; };
 
 /** The next thing it does: two of its tricks, then down into the ground after you. */
 function next(k) {
@@ -95,19 +97,27 @@ export function tickKing(state, ws, out, kill, shove) {
 
   if (k.state === 'rise') {
     if (k.t >= RISE) round(k);
-  } else if (k.state === 'beat') { // HEARTBEAT
-    const beats = 4 + hits;
+  } else if (k.state === 'roll') { // THE WHEEL: it takes aim (the aim stops following you just before), then barrels
+    const rolls = 2 + (hits >= 2 ? 1 : 0);
     if (k.t === 1) {
       k.n = 0;
-      k.at = 80;
-      for (const q of here) say(q, 'ITS HEART BEATS. BE STANDING STILL ON EVERY BEAT');
+      for (const q of here) say(q, 'IT CURLS INTO A WHEEL! STEP OUT OF ITS PATH WHEN THE LINE TURNS WHITE');
     }
-    if (k.t >= k.at - BEAT_EARLY && k.t <= k.at + BEAT_LATE && fatal(p => !!(p.keys?.x || p.keys?.y), 'IT FELT YOU MOVE')) return;
-    if (k.t === k.at) k.thud = THUD >> 1;
-    if (k.t === k.at + BEAT_LATE) {
-      if (++k.n >= beats) return next(k);
-      k.at = k.t + 30 + Math.floor(nextRandom(state) * (46 - hits * 6)); // never quite in time
-      k.from = k.t;
+    k.field ??= [Math.round(k.x), Math.round(k.y)]; // the middle of the ground it rolls about
+    const age = k.t - (k.from ?? 0), box = ws.box ?? [k.field[0] - FIELD_W, k.field[0] + FIELD_W, k.field[1] - FIELD_H, k.field[1] + FIELD_H];
+    if (age <= LOCK && target) k.a = Math.round(Math.atan2(target.y - k.y, target.x - k.x) * 1000) / 1000;
+    if (age === AIM) { const v = 9 + hits * 0.8; k.vx = Math.cos(k.a) * v; k.vy = Math.sin(k.a) * v; k.thud = THUD >> 1; }
+    if (age > AIM) {
+      k.x += k.vx;
+      k.y += k.vy;
+      if (k.x < box[0] || k.x > box[1]) { k.vx = -k.vx; k.x = Math.max(box[0], Math.min(box[1], k.x)); k.thud = THUD >> 1; }
+      if (k.y < box[2] || k.y > box[3]) { k.vy = -k.vy; k.y = Math.max(box[2], Math.min(box[3], k.y)); k.thud = THUD >> 1; }
+      if (fatal(p => Math.hypot(p.x - k.x, (p.y - k.y) * 1.2) < WHEEL_R, 'IT ROLLED OVER YOU')) return;
+      if (age >= AIM + rollTime(hits)) {
+        [k.x, k.y] = dry(ws, k.x, k.y);
+        k.from = k.t;
+        if (++k.n >= rolls) { delete k.field; k.from = 0; return next(k); }
+      }
     }
   } else if (k.state === 'brood') { // THE BROOD
     if (k.t === 1) {

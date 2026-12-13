@@ -10,26 +10,26 @@ import { shipPlace } from './primer.js';
 
 // id: [name, what it does, ticks before it can be used again, colour, the magic item it comes from]
 export const MOVES = {
-  slash: ['SLASH', 'A quick cut toward where you aim.', 30, [235, 244, 255]],
-  dash: ['DASH', 'Burst forward the way you are moving.', 70, [150, 215, 255]],
-  float: ['SKY WALK', 'Float up and fly over anything.', 720, [180, 235, 255], 'THE SKY FEATHER'],
-  thunder: ['THUNDER', 'Lightning falls, then leaps on.', 240, [255, 236, 90], 'THE STORM BOTTLE'],
+  slash: ['SLASH', 'A quick cut toward where you aim.', 12, [235, 244, 255]],
+  dash: ['DASH', 'Burst forward the way you are moving.', 25, [150, 215, 255]],
+  float: ['SKY WALK', 'Fly over anything, water and all. Press again to land.', 15, [180, 235, 255], 'THE SKY FEATHER'],
+  thunder: ['THUNDER', 'Lightning falls, then leaps on.', 40, [255, 236, 90], 'THE STORM BOTTLE'],
   pulse: ['HEARTBEAT', 'Always beating. It thumps foes back.', 0, [255, 92, 120], 'THE STILL HEART'],
-  blister: ['BLOOD BLISTER', 'Leave one. It bursts when touched.', 180, [220, 40, 70], 'THE SWOLLEN SEED'],
-  blink: ['BLINK', 'Vanish and appear where you aim.', 150, [190, 150, 255], 'THE SPLIT EYE'],
-  grapple: ['SINEW GRAPPLE', 'Hook a creature and drag it to you.', 150, [235, 150, 130], 'THE LIVING CORD'],
-  lash: ['SINEW LASH', 'Whip a cord all the way round you.', 260, [200, 70, 110], 'THE SNAPPED TENDON'],
-  spikes: ['BONE ROW', 'Ribs burst up in a line.', 200, [236, 224, 196], 'THE OLD KNUCKLE'],
-  wisps: ['SOUL LIGHTS', 'Three ghost flames. Each press sends the next one.', 12, [120, 255, 214], 'THE SOUL LANTERN'],
-  stop: ['STILL TIME', 'Everything near you stops.', 780, [170, 200, 255], 'THE STOPPED WATCH'],
-  rewind: ['REWIND', 'Go back to where you just were.', 540, [200, 160, 255], 'THE BENT HAND'],
-  homing: ['SEEKERS', 'Three drones curve in on a target.', 140, [120, 255, 160], 'THE SEEKER CHIP'],
-  beam: ['ARC BEAM', 'A hard line of current.', 220, [90, 230, 255], 'THE SPARK COIL'],
-  veil: ['SECOND SKIN', 'Nothing can touch you for a moment.', 540, [224, 206, 255], 'THE SHED SKIN'],
-  echo: ['ECHO', 'Shout. It rings out wider and wider.', 240, [200, 235, 255], 'THE HOLLOW BELL'],
-  fire: ['HELLFIRE', 'Lob fire. The ground burns on.', 220, [255, 130, 40], 'THE EMBER COAL'],
-  halo: ['PILLAR OF LIGHT', 'Heaven strikes where you aim.', 330, [255, 244, 190], 'THE WHITE RING'],
-  custom: ['YOUR OWN POWER', 'Whatever you wrote in the book.', 200, [232, 192, 96], 'THE UNWRITTEN BOOK'],
+  blister: ['BLOOD BLISTER', 'Leave one. It bursts when touched.', 30, [220, 40, 70], 'THE SWOLLEN SEED'],
+  blink: ['BLINK', 'Vanish and appear where you aim.', 25, [190, 150, 255], 'THE SPLIT EYE'],
+  grapple: ['SINEW GRAPPLE', 'Hook a creature and drag it to you.', 20, [235, 150, 130], 'THE LIVING CORD'],
+  lash: ['SINEW LASH', 'Whip a cord all the way round you.', 40, [200, 70, 110], 'THE SNAPPED TENDON'],
+  spikes: ['BONE ROW', 'Ribs burst up in a line.', 35, [236, 224, 196], 'THE OLD KNUCKLE'],
+  wisps: ['SOUL LIGHTS', 'Three ghost flames. Each press sends the next one.', 8, [120, 255, 214], 'THE SOUL LANTERN'],
+  stop: ['STILL TIME', 'Everything near you stops.', 150, [170, 200, 255], 'THE STOPPED WATCH'],
+  rewind: ['REWIND', 'Go back to where you just were.', 60, [200, 160, 255], 'THE BENT HAND'],
+  homing: ['SEEKERS', 'Three drones curve in on a target.', 25, [120, 255, 160], 'THE SEEKER CHIP'],
+  beam: ['ARC BEAM', 'A hard line of current.', 35, [90, 230, 255], 'THE SPARK COIL'],
+  veil: ['SECOND SKIN', 'Nothing can touch you for a moment.', 150, [224, 206, 255], 'THE SHED SKIN'],
+  echo: ['ECHO', 'Shout. It rings out wider and wider.', 40, [200, 235, 255], 'THE HOLLOW BELL'],
+  fire: ['HELLFIRE', 'Lob fire. The ground burns on.', 45, [255, 130, 40], 'THE EMBER COAL'],
+  halo: ['PILLAR OF LIGHT', 'Heaven strikes where you aim.', 60, [255, 244, 190], 'THE WHITE RING'],
+  custom: ['YOUR OWN POWER', 'Whatever you wrote in the book.', 30, [232, 192, 96], 'THE UNWRITTEN BOOK'],
 };
 export const MOVE_IDS = Object.keys(MOVES);
 /** These take no slot: once found they are with you always. */
@@ -144,7 +144,7 @@ function aim(state, p, c) {
 function written(state, p, k, a, deck) {
   const c = k.custom ?? { shape: 'nova', effect: 'wound', size: 'small', colour: 'light' }, n = { small: 0, wide: 1, vast: 2 }[c.size] ?? 0;
   const r = [90, 160, 260][n], slot = k.slots.indexOf('custom');
-  if (slot >= 0) k.cool[slot] = [120, 200, 320][n];
+  if (slot >= 0) k.cool[slot] = [30, 45, 60][n];
   const spark = (x, y, col) => add(state, { kind: 'impact', x, y, life: 22, col, lift: deck ? 0 : p.lift ?? 0, on: deck ? 'deck' : state.landed });
   const hitAt = (x, y, rad) => {
     for (let i = 0; i < 8 + n * 6; i++) spark(x + Math.cos(i / (8 + n * 6) * Math.PI * 2) * rad, y - 14 + Math.sin(i / (8 + n * 6) * Math.PI * 2) * rad * 0.7, c.colour);
@@ -163,8 +163,8 @@ function written(state, p, k, a, deck) {
 
 function use(state, p, c) {
   const slot = c.slot ? 1 : 0, k = kit(p), id = k.slots[slot];
-  if (k.cool[slot] > 0 || (p.area !== 'planet' && p.area !== 'deck') || p.deep || p.mini?.id) return;
-  if (p.engrave) return;
+  if (id === 'float' && p.power?.kind === 'float' && p.area === 'planet') return land(state, p); // the same key brings you down
+  if (k.cool[slot] > 0 || (p.area !== 'planet' && p.area !== 'deck') || p.deep || p.mini?.id) return;  if (p.engrave) return;
   if (PASSIVE.has(id)) return; // (it works by itself)
   if (p.puppet) { p.notice = 'THE PUPPET MASTER HAS YOUR POWERS'; p.noticeId = (p.noticeId ?? 0) + 1; return; }
   k.cool[slot] = MOVES[id][2];
@@ -185,10 +185,10 @@ function use(state, p, c) {
   if (id === 'custom') return written(state, p, k, a, deck);
   if (id === 'float' || id === 'veil') { // powers you wear for a while
     if (deck) return;
-    const life = id === 'float' ? 220 : 100;
+    const life = id === 'float' ? 1e9 : 100; // flying lasts until you say otherwise
     if (p.power?.kind === 'veil' && p.power.hid) delete p.untouched; // (one worn power at a time)
     delete p.floatY;
-    p.power = { kind: id, t: 0, life, safe: [p.x, p.y], hid: !p.untouched };
+    p.power = { kind: id, t: 0, life, safe: [p.x, p.y], hid: !p.untouched, own: id === 'float' };
     if (id === 'veil') p.untouched = true;
     at('aura', { power: id, life });
     at('bump', { x: p.x, y: p.y, life: 20 });
@@ -263,6 +263,16 @@ export function movesCommand(state, player, c) {
 /** A knock on the world itself: whatever is drawn there shakes and sheds bits of itself (moveart.js). */
 const bump = (state, f, x, y) => add(state, { kind: 'bump', x, y, life: 20, lift: f.lift, on: f.on, who: f.who });
 
+/** Ground you could stand on under you: no wall, and no sea that would have you. */
+const footing = (state, p) => free(state, p.x, p.y, p) && !world(state)?.wet?.(state.worlds[state.landed], p.x, p.y);
+/** Sky Walk's key again: down you come, if there is anything under you; again on the way down, and up you stay. */
+function land(state, p) {
+  const w = p.power;
+  if (w.life - w.t <= 20) w.life = 1e9;
+  else if (footing(state, p)) w.life = w.t + 20;
+  else { p.notice = 'NO GROUND BELOW: FLY ON, THEN LAND'; p.noticeId = (p.noticeId ?? 0) + 1; }
+}
+
 /** The powers you wear: floating, the rush, burrowing. */
 function wear(state, p) {
   const w = p.power;
@@ -270,7 +280,8 @@ function wear(state, p) {
   if (state.tick % 3 === 0 && p.area === 'planet') { p.past.push([p.x, p.y]); if (p.past.length > 60) p.past.shift(); } // the last 3 seconds
   if (!w) return;
   w.t++;
-  const solid = p.area === 'planet' && !free(state, p.x, p.y, p);
+  const solid = p.area === 'planet' && !footing(state, p);
+  if (w.own && !kit(p).slots.includes(w.kind)) w.life = Math.min(w.life, w.t + 20); // (you swapped that move away: down you come)
   if (p.area === 'planet' && !solid) w.safe = [p.x, p.y];
   if (w.kind === 'float') p.floatY = Math.round(Math.min(1, w.t / 20, (w.life - w.t) / 20) * 46 + Math.sin(w.t * 0.11) * 5);
   if (w.t < w.life && p.area === 'planet') return;

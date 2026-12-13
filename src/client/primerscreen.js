@@ -33,6 +33,7 @@ import { drawDialogue, inRect, dialogueOver } from './widgets.js';
 import { Inventory, picture } from './inventory.js';
 import { ChoiceBox } from './choicebox.js';
 import { BugDesktop } from './bugdesktop.js';
+import { activePet } from '../sim/petpower.js';
 import { sfx } from './audio.js';
 import { underClump } from './swarmart.js';
 import { JavaRandom } from '../sim/rng.js';
@@ -172,6 +173,7 @@ export class PrimerScreen {
     if (!player.mini?.id) this.mini = null;
     else { // a mini game (the vault's computer, the Black King's board) takes the whole screen
       if (this.mini?.n !== player.mini.n) this.mini = { n: player.mini.n, game: player.mini.id === 'chess' ? new ChessDuel(player.mini.army) : new BugDesktop(), done: false };
+      if (player.mini.id === 'bug') this.mini.game.pet = activePet(state, player);
       this.keys(player, 0, 0, false, false, commands);
       // in auto play the bot works the screen itself, with the same clicks and keys
       const won = this.mini.done ? undefined : this.mini.game.update(state.auto ? this.mini.game.botInput() : input);

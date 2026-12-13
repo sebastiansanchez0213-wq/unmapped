@@ -46,7 +46,7 @@ export function enemies(state) {
   // Derma: the four that hunt you, and the big brutes
   (ws.beasts ?? []).forEach((b, k) => {
     if (b.dead || !b.kind) return;
-    add(b.x, b.y, 30, 'b' + k, bar(b, b.hp, 10), (p, out, dmg) => { if (!wound(state, b, dmg, 10)) { b.hurt = 12; return; } b.hp--; b.hurt = 24; if (b.kind === 'spine') b.body?.pop(); if (b.hp <= 0) { Object.assign(b, { dead: true, awake: false, mode: 'dead' }); say(p, 'IT IS DEAD'); } },
+    add(b.x, b.y, 30, 'b' + k, { ...bar(b, b.hp, 10), fight: !!b.awake }, (p, out, dmg) => { if (!wound(state, b, dmg, 10)) { b.hurt = 12; return; } b.hp--; b.hurt = 24; if (b.kind === 'spine') b.body?.pop(); if (b.hp <= 0) { Object.assign(b, { dead: true, awake: false, mode: 'dead' }); say(p, 'IT IS DEAD'); } },
       { pull: (x, y) => { b.x = x; b.y = y; }, push: (dx, dy) => { b.x += dx * 0.4; b.y += dy * 0.4; }, hold: n => { b.timer = Math.max(b.timer ?? 0, n); } });
   });
   (ws.brutes ?? []).forEach((b, k) => {

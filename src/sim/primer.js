@@ -13,6 +13,7 @@ import { goodTick } from './good.js';
 import { useSwarm, tickSwarm, swift } from './swarmtool.js';
 import { cut, ARENA } from './sparkking.js';
 import { usePal, tickPal, walkDeep, clickPal } from './pals.js';
+import { petCommand, tickPet } from './petpower.js';
 import { WORLDS, BUILT } from './worlds.js';
 import { BAG_LIMIT, TOOL_LIMIT, CARGO_LIMIT, addToBag, itemName } from './bag.js';
 import { TOOL_ITEMS, TOOL_NAME as TIME_TOOL_NAME, TOOL_HOW as TIME_TOOL_HOW } from './tempustime.js';
@@ -253,6 +254,7 @@ function finish(state, lesson) {
 /** Commands from a player standing on Primer. */
 export function primerCommand(state, player, c) {
   if (movesCommand(state, player, c)) return; // the abilities (moves.js) work on every planet
+  if (petCommand(state, player, c)) return; // and so does your pet (petpower.js)
   if (c.type === 'useItem') return useGood(state, player, c.i); // something bought on the Auction Moon, out of the bag
   // E beside a plant or object that has been moved works as it did where it came from
   if (c.type === 'use' && !player.reach && player.area === 'planet' && asBefore(state, player, () => primerCommand(state, player, c))) return;
@@ -549,6 +551,7 @@ export function tickLanded(state) {
       tickSwarm(state, player);
       walk(state, player);
       if (!player.bot) tickPal(state, player);
+      tickPet(state, player);
       if (player.area !== 'planet' || player.deep || player.power?.kind === 'float' || heldUp(state, player)) continue; // that step took you inside, or you hang in the air
       const was = { x: player.x, y: player.y };
       world.walked(state, state.worlds[state.landed], player);
