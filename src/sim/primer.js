@@ -440,7 +440,9 @@ function walk(state, player) {
     stepIn(state, player, x, y);
     return;
   }
-  const blocked = hover || worn === 'float' ? (a, b) => outside(state.landed, a, b) : world
+  // flying goes anywhere (indoors, past the map's edge, the room's own walls still hold)
+  const aloft = worn === 'float' && !(world && player.x > world.mapW);
+  const blocked = hover || aloft ? (a, b) => outside(state.landed, a, b) : world
     ? (a, b) => world.solid(state.worlds[state.landed], a, b, player) || inHull(state, place, a, b) || Math.hypot(a - place.console.x, (b - place.console.y) * 1.6) < 20
     : (a, b) => solid(p, a, b, place.console);
   const dxs = x - player.x, dys = y - player.y, parts = Math.max(1, Math.ceil(Math.max(Math.abs(dxs), Math.abs(dys)) / 8)); // nothing is stepped through
@@ -548,7 +550,9 @@ export function tickLanded(state) {
       world.walked(state, state.worlds[state.landed], player);
       if (!player.hover?.on) keepOffShip(state, player, was);
     }
+    const flyers = out.filter(p => p.power?.kind === 'float').map(p => [p, p.x, p.y]);
     pulling(state, out, () => world.tick?.(state, state.worlds[state.landed], out.filter(p => p.area === 'planet' && !p.deep)));
+    for (const [p, x, y] of flyers) if (Math.hypot(p.x - x, p.y - y) < 60) { p.x = x; p.y = y; } // nothing on the ground shoves a flyer
     holdTick(state);
     return;
   }
