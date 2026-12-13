@@ -5,7 +5,7 @@ import { VIEW_W as W, VIEW_H as H } from '../sim/space.js';
 import { ROOMS, GOODS, DREAMS, PAGES, RW, RH, PARTS, UNITS, roomAt, roomOf, stands3, exitOf, hash } from '../sim/auction.js';
 import { rgb } from './g.js';
 import { textWidth } from './pixeltext.js';
-import { iconCanvas } from './auctionicons.js';
+import { iconCanvas, mimiCanvas } from './auctionicons.js';
 import { sfx } from './audio.js';
 
 const P = 3;
@@ -172,6 +172,7 @@ export function drawGear(ctx, player, x, y, clock, on, cx, cy) {
   if (gear.hat === 'au_mask') ctx.drawImage(iconCanvas('au_mask', 2), x - 18, head - 9);
   if (gear.pet === 'au_puff') { const hop = Math.abs(Math.sin(clock * 0.12)) * (player.moving ? 18 : 6); box(ctx, x - side * 45 - 12, foot - 3, 24, 6, '#00000055'); ctx.drawImage(iconCanvas('au_puff', 2), x - side * 45 - 18, foot - 33 - hop); }
   if (gear.pet === 'au_jelly') { const fx = x - side * 40 + Math.sin(clock * 0.03) * 9, fy = y - 48 + Math.sin(clock * 0.05) * 9; box(ctx, fx - 24, fy - 6, 48, 48, '#70d8f022'); ctx.drawImage(iconCanvas('au_jelly', 2), fx - 18, fy); }
+  if (gear.pet === 'au_mimi') { const hop = Math.abs(Math.sin(clock * 0.12)) * (player.moving ? 15 : 3), img = mimiCanvas(2); box(ctx, x - side * 51 - 18, foot - 3, 36, 6, '#00000055'); ctx.drawImage(img, x - side * 51 - 25, foot - img.height - hop); }
   if (gear.toy) for (let n = 0; n < 4; n++) {
     const q = ((clock + n * 30) % 120) / 120, px = x + side * 12 + side * q * 30 + Math.sin(q * 7 + n) * 9, py = y - 18 - q * 66;
     if (gear.toy === 'au_bubbles') { box(ctx, px, py, 9, 9, '#a8e8ff88'); box(ctx, px, py, 3, 3, '#ffffff'); }

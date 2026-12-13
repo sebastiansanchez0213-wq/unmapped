@@ -31,6 +31,7 @@ export const GOODS = {
   au_mask: g('wear', 'MOTH MASK', 80, 'Feathered feelers and two very large eyes.'),
   au_puff: g('pet', 'MOSS PUFF', 160, 'A small green somebody that bounces after you.'),
   au_jelly: g('pet', 'LAMP JELLY', 220, 'It drifts beside you and glows.'),
+  au_mimi: g('pet', 'MIMIKYU', 0, 'A shy somebody in a costume. Only the admin menu has this one.'),
   au_bubbles: g('toy', 'BUBBLE PIPE', 35, 'Bubbles, wherever you go.'),
   au_music: g('toy', 'WALKING MUSIC BOX', 70, 'Notes climb out of it as you go.'),
   au_book: g('book', 'THE UNWRITTEN BOOK', 5000, 'Write your own power into it: its shape, what it does, how big, and its colour. It drinks samples for ink.'),

@@ -6,6 +6,7 @@ import { standingWild } from './wildlife.js';
 import { standingHaul } from './haulart.js';
 import { paintAuction, standingAuction, shadeAuction } from './auctionart.js';
 import { bookInput, bookHud, bookOpen } from './auctionextra.js';
+import { paintProving, standingProving, shadeProving } from './provingart.js';
 import { standingCurios } from './curioart.js';
 import { standingBrutes } from './dermabruteart.js';
 import { paintDerma, shadeDerma } from './dermaart.js';
@@ -43,6 +44,7 @@ import { withMap } from './genericmap.js';
 import { paintStorm, standingStorm, ridingStorm, underStorm, overStorm, bannerStorm, inputStorm, hudStorm, stormMapUp } from './stormart.js';
 
 export const ART = {
+  Proving: { paint: paintProving, standing: standingProving, shade: shadeProving },
   Auction: { paint: paintAuction, standing: standingAuction, shade: shadeAuction, input: bookInput, page: bookHud, captures: bookOpen },
   Stormloom: { paint: paintStorm, standing: standingStorm, riding: ridingStorm, under: underStorm, over: overStorm, banner: bannerStorm, input: inputStorm, hud: hudStorm, captures: stormMapUp },
   Derma: {

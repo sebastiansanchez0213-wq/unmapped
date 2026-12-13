@@ -37,6 +37,25 @@ const ART = {
   au_dream_door: '.cccccc./cwwccccc/cwwwwccc/cccccccc/.c.c.c../c.c.c.c./......../........',
   au_dream_name: '.yyyyyy./y......y/y.yyyy.y/y.y..y.y/y.yy.y.y/y....y.y/.yyyy..y/........',
 };
+// The admin's pet, from a picture of bead art that was handed over, one letter to a bead.
+const BEADS = ['#3d3e3a', '#5e6567', '#efe9c6', '#dbb69c', '#a7afb5', '#fefadc', '#8b614d', '#90877a', '#ae7b5c', '#ccc2b5', '#d77456', '#999ca2', '#fdbc8b', '#67493e'];
+const MIMI = [
+  '.........aa..............', '........aab..............', '.......aba...............', '.......abba..............', '.......acba..............', '.......acda..............',
+  '......accda..............', '......accea..............', '......accccaa...aaaaaa...', '.....acccccccaaacccbbba..', '....acccccccccdcccccbba..', '...acebccfccccccccdeaaba.',
+  '...agaeccceadcccdddadhaa.', '..aiibccceabbccdddaj.cjj.', '..akacccfbabaccdbaj...c..', '..jaacccccbaccfdda..laab.', '..jacbbecmmkccddda.aagia.', '...eaccbbamkfdddaeaaniia.',
+  '...chacfdkkdddddaaannnga.', '....accdddddddaahannnnga.', '....accccdinbaej.aannaaj.', '...acbccfcddah..eaaaajj..', '...acbcbccddda..annae....', '...acccbcccddae.anaa.....',
+  '.eadccccccddddaaaaej.....', 'aaccdccccddddddaal.......', 'eabbccebdcebcebbaj.......', '.aaacabbbcabbcaaa........', '..aaaaabaaaabaa..........', '.....aaaab..aa...........'];
+/** The pet itself, `s` screen dots to a bead. */
+export function mimiCanvas(s = 2) {
+  const key = `mimi${s}`;
+  if (!made.has(key)) {
+    const c = Object.assign(document.createElement('canvas'), { width: 25 * s, height: MIMI.length * s }), ctx = c.getContext('2d');
+    MIMI.forEach((row, y) => [...row].forEach((ch, x) => { if (ch !== '.') { ctx.fillStyle = BEADS[ch.charCodeAt(0) - 97]; ctx.fillRect(x * s, y * s, s, s); } }));
+    made.set(key, c);
+  }
+  return made.get(key);
+}
+
 const grid = id => ART[id].split('/').map(r => [...r].map(c => INKS[c] ?? null));
 const shade = (hex, k) => `rgb(${[1, 3, 5].map(i => Math.round(Math.max(0, Math.min(255, parseInt(hex.slice(i, i + 2), 16) * k + (k > 1 ? 26 : 0))))).join()})`;
 
@@ -72,6 +91,7 @@ export const flatIcon = (R, id, x, y) => grid(id).forEach((row, j) => row.forEac
 const urls = {};
 /** For the bag, and for where it lies (null for anything not from the market). */
 export function goodPicture(id) {
+  if (id === 'au_mimi') return (urls[id] ??= mimiCanvas(1).toDataURL());
   if (!ART[id]) return null;
   return (urls[id] ??= iconCanvas(id, 2).toDataURL());
 }

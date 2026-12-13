@@ -43,6 +43,7 @@ export class AdminMenu {
         continue;
       }
       if (inside(x, y, BACK)) { this.toggle(); return null; }
+      if (inside(x, y, cell(PLANETS.length))) return { planet: 'Proving' }; // the punching bag yard
       const i = PLANETS.findIndex((_, k) => inside(x, y, cell(k)));
       if (i < 0) continue;
       if (this.pending?.i === i) { this.stage = i; this.pending = null; sfx('open', 60); } else this.pending = { i, t: this.t };
@@ -60,6 +61,7 @@ export class AdminMenu {
     drawText(ctx, hint, BOX[0] + 20, BOX[1] + 50, 1, 'rgb(180,190,230)');
     pixelButton(ctx, BACK, this.stage === null ? 'CLOSE' : 'BACK', { tone: 'blue', over: inside(mouse.x, mouse.y, BACK) });
     const list = this.stage === null ? PLANETS.map(p => ({ text: p.toUpperCase(), planet: p })) : this.stagesOf(PLANETS[this.stage]).map(s => ({ text: s.text, planet: PLANETS[this.stage] }));
+    if (this.stage === null) pixelButton(ctx, cell(PLANETS.length), 'PUNCHING BAGS (TEST)', { tone: 'blue', over: inside(mouse.x, mouse.y, cell(PLANETS.length)) });
     list.forEach(({ text, planet }, i) => {
       const r = cell(i), over = inside(mouse.x, mouse.y, r);
       ctx.fillStyle = css(mainColor(planet)); ctx.fillRect(r[0] - 3, r[1] - 3, r[2] + 6, r[3] + 6);

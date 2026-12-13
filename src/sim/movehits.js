@@ -2,6 +2,7 @@
 // health bar and a blow. The ones with lives of their own keep them: enough damage takes a life just as your own hand would.
 
 import { gain } from './bag.js';
+import { SIZE, punch } from './proving.js';
 import { WORLDS } from './worlds.js';
 import { FLIERS, flierAt } from './stormloom.js';
 import { WILDS, wildsOf, beastAt, BREAK } from './wilds.js';
@@ -34,6 +35,13 @@ const bar = (o, lives, per) => { o.most = Math.max(o.most ?? 0, lives); return {
 export function enemies(state) {
   const ws = state.worlds?.[state.landed] ?? {}, list = []; // (Primer keeps its boss in state.primer, not here)
   const add = (x, y, r, key, health, hit, more) => list.push({ x, y, r, key, ...health, hit, ...more });
+
+  // the test yard's punching bags
+  if (state.landed === 'Proving') (ws.bags ?? []).forEach((b, k) => {
+    if (b.down) return;
+    add(b.x, b.y, SIZE[b.kind], 'g' + k, { hp: b.hp, max: b.max }, (p, out, dmg) => punch(ws, b, dmg),
+      { push: (dx, dy) => { b.vx += dx * 0.25; b.vy += dy * 0.25; }, pull: (x, y) => { b.x = x; b.y = y; }, hold: n => { b.held = Math.max(b.held, n); } });
+  });
 
   // Derma: the four that hunt you, and the big brutes
   (ws.beasts ?? []).forEach((b, k) => {

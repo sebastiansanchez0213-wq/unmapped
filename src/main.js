@@ -364,10 +364,11 @@ async function start() {
         }
         // while a box is open, the screen under it gets no keys or clicks
         const blocked = quiet || reading;
-        chat.busy = !!(state.players[session.me]?.mini?.id || state.players[session.me]?.nearClock); // T is not the chat key there
+        chat.busy = hover.typing() || !!(state.players[session.me]?.mini?.id || state.players[session.me]?.nearClock); // T is not the chat key there
         // hovermode (O) is yours when you are playing alone or hosting; its keys come before everything
-        const book = tongue.update(blocked ? noInput : updates.update(input), state, session.me); // the book of tongues (L) takes the keys while open
-        const raw = songs.update(book.input, hoverIsOn()); // admin mode's SOUNDTRACKS tab (K)
+        const typing = hover.typing(); // hovermode's search box takes the letters
+        const book = typing ? { input, commands: [] } : tongue.update(blocked ? noInput : updates.update(input), state, session.me); // the book of tongues (L) takes the keys while open
+        const raw = typing ? book.input : songs.update(book.input, hoverIsOn()); // admin mode's SOUNDTRACKS tab (K)
         const hovering = session.me === HOST_ID ? hover.update(raw, state, session.me) : { input: raw, commands: [] };
         const own = hovering.input;
         const free = blocked ? noInput : guide.filter(side.filter(own, tabsFor(state), state)); // (the tabs get their clicks first)

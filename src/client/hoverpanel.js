@@ -58,8 +58,9 @@ function herd() {
   }
   return every;
 }
+const SEARCH = { x: 262, y: 18, w: 198, h: 24 };
 const pen = (k, scroll) => ({ x: HERD.x + 6 + (k % ACROSS) * WIDE, y: HERD.y + 4 + Math.floor(k / ACROSS) * TALL - scroll, w: WIDE - 6, h: TALL - 6 });
-const lowest = () => Math.max(0, Math.ceil(herd().length / ACROSS) * TALL + 8 - HERD.h);
+const lowest = (n = herd().length) => Math.max(0, Math.ceil(n / ACROSS) * TALL + 8 - HERD.h);
 
 export class HoverPanel {
   constructor() {
@@ -67,6 +68,7 @@ export class HoverPanel {
     this.placing = null; // an animal picked, waiting for a click on the ground: { from, i, name, n }
     this.tamed = false; // spawn it already tamed
     this.down = 0; // how far down the animals
+    this.query = ''; // what has been typed in the search box
     this.pick = 0; // 0: zoom, 1: size, 2: speed
     this.row = 0; // the chosen planet bar (easiest first)
     this.scroll = 0; // how far down the list, in pixels
@@ -74,9 +76,15 @@ export class HoverPanel {
     globalThis.window?.addEventListener('wheel', e => {
       const d = e.deltaY * (e.deltaMode === 1 ? 30 : 1);
       if (this.menu === 'planets') this.slide(this.scroll + d);
-      if (this.menu === 'animals') this.down = Math.round(Math.max(0, Math.min(lowest(), this.down + d)));
+      if (this.menu === 'animals') this.down = Math.round(Math.max(0, Math.min(lowest(this.animals().length), this.down + d)));
     }, { passive: true });
   }
+
+  /** True while a search box is taking the letters. */
+  typing() { return this.menu === 'animals' || this.menu === 'items'; }
+  matches(name) { return name.toUpperCase().includes(this.query.toUpperCase().trim()); }
+  animals() { return herd().filter(a => this.matches(a.name)); }
+  items() { return GIVE.filter(item => this.matches(giveName(item))); }
 
   slide(to) { this.scroll = Math.round(Math.max(0, Math.min(furthest(PLANETS.length), to))); }
 
@@ -92,7 +100,16 @@ export class HoverPanel {
     const none = { input, commands };
     if (!player || state.phase === 'lobby' || state.school) return none;
     this.mouse = input.mouse;
-    if (input.pressed.has('o')) {
+    const searching = this.typing();
+    if (searching) { // the letters go into the search box
+      for (const k of input.pressed) {
+        if (/^[a-z0-9 ]$/.test(k) && this.query.length < 18) this.query += k;
+        else if (k === 'backspace') this.query = this.query.slice(0, -1);
+        else continue;
+        this.down = 0;
+      }
+    } else this.query = '';
+    if (!searching && input.pressed.has('o')) {
       commands.push({ type: 'hover' });
       this.menu = null;
       sfx('glint', 90);
@@ -101,27 +118,27 @@ export class HoverPanel {
     const { pressed, clicks } = input;
     const hit = r => clicks.some(c => inRect(c, r));
 
-    if (pressed.has('p')) {
+    if (!searching && pressed.has('p')) {
       this.menu = this.menu === 'planets' ? null : 'planets';
       this.placing = null;
       if (this.menu) this.show();
     }
     if (this.menu) {
-      if (pressed.has('x') || pressed.has('escape') || hit(CLOSE)) this.menu = null;
+      if ((!searching && pressed.has('x')) || pressed.has('escape') || hit(CLOSE)) this.menu = null;
       else if (this.menu === 'animals') {
-        const step = (pressed.has('arrowdown') || pressed.has('s') ? TALL : 0) - (pressed.has('arrowup') || pressed.has('w') ? TALL : 0);
-        this.down = Math.max(0, Math.min(lowest(), this.down + step));
+        const step = (pressed.has('arrowdown') ? TALL : 0) - (pressed.has('arrowup') ? TALL : 0), found = this.animals();
+        this.down = Math.max(0, Math.min(lowest(found.length), this.down + step));
         if (hit(TAB_I)) this.menu = 'items';
-        else if (hit(TAME) || pressed.has('f')) { this.tamed = !this.tamed; sfx('select', 60); }
+        else if (hit(TAME)) { this.tamed = !this.tamed; sfx('select', 60); }
         else if (hit(NONE)) { commands.push({ type: 'hoverSpawnClear' }); this.menu = null; sfx('pop', 60); }
         else {
           const seen = clicks.filter(c => inRect(c, HERD));
-          const k = herd().findIndex((a, i) => seen.some(c => inRect(c, pen(i, this.down))));
-          if (k >= 0) { this.placing = { ...herd()[k], n: 1 }; this.menu = null; sfx('select', 60); }
+          const k = found.findIndex((a, i) => seen.some(c => inRect(c, pen(i, this.down))));
+          if (k >= 0) { this.placing = { ...found[k], n: 1 }; this.menu = null; sfx('select', 60); }
         }
       } else if (this.menu === 'items') {
         if (hit(TAB_A)) this.menu = 'animals';
-        GIVE.forEach((item, i) => { if (hit(cell(i))) { commands.push({ type: 'hoverGive', item }); sfx('select', 60); } });
+        this.items().forEach((item, i) => { if (hit(cell(i))) { commands.push({ type: 'hoverGive', item }); sfx('select', 60); } });
       } else {
         const order = easiestFirst(), n = order.length, was = this.row;
         if (pressed.has('arrowup') || pressed.has('w') || pressed.has('arrowleft') || pressed.has('a')) this.row = (was + n - 1) % n;
@@ -198,6 +215,14 @@ export class HoverPanel {
     };
   }
 
+  searchBox(g) {
+    const s = SEARCH;
+    g.color(255, 214, 90); g.fill(s.x - 2, s.y - 2, s.w + 4, s.h + 4);
+    g.color(24, 20, 36); g.fill(s.x, s.y, s.w, s.h);
+    const on = Math.floor(Date.now() / 450) % 2 ? '_' : '';
+    g.text(this.query ? this.query.toUpperCase() + on : `TYPE TO SEARCH${on}`, s.x + 8, s.y + 5, 2, this.query ? '#fff' : rgb(140, 130, 160));
+  }
+
   draw(ctx, state, me) {
     const player = state.players[me];
     if (!player?.hover?.on || state.phase === 'lobby') return;
@@ -235,14 +260,14 @@ export class HoverPanel {
       button(TAB_I, 'ITEMS', this.menu === 'items' ? [120, 96, 50] : [60, 52, 64], gold, 2);
     }
     if (this.menu === 'animals') {
-      g.text('CLICK ONE, THEN THE GROUND', 270, 26, 1, gold);
-      button(TAME, this.tamed ? 'F: SPAWN TAMED' : 'F: SPAWN WILD', this.tamed ? [50, 120, 70] : [60, 52, 64], '#fff', 2);
+      this.searchBox(g);
+      button(TAME, this.tamed ? 'SPAWN TAMED' : 'SPAWN WILD', this.tamed ? [50, 120, 70] : [60, 52, 64], '#fff', 2);
       button(NONE, 'REMOVE ALL ANIMALS', [120, 50, 44]);
       ctx.save();
       ctx.beginPath();
       ctx.rect(HERD.x, HERD.y, HERD.w, HERD.h);
       ctx.clip();
-      herd().forEach((a, k) => {
+      this.animals().forEach((a, k) => {
         const r = pen(k, this.down);
         if (r.y + r.h < HERD.y || r.y > HERD.y + HERD.h) return;
         const on = inRect(this.mouse, r) && inRect(this.mouse, HERD);
@@ -255,14 +280,15 @@ export class HoverPanel {
         g.text(a.name, r.x + Math.round((r.w - textWidth(a.name)) / 2), r.y + r.h - 11, 1, on ? gold : '#fff');
       });
       ctx.restore();
-      const more = 'WHEEL OR UP / DOWN FOR MORE';
+      const more = 'CLICK ONE, THEN THE GROUND.  WHEEL OR UP / DOWN FOR MORE';
       g.text(more, W / 2 - textWidth(more) / 2, H - 28, 1, grey);
       return;
     }
     if (this.menu === 'items') {
-      g.text('CLICK A THING TO GIVE IT TO YOURSELF', 270, 26, 1, gold);
+      this.searchBox(g);
+      g.text('CLICK A THING TO HAVE IT', 476, 26, 1, gold);
       let over = null;
-      GIVE.forEach((item, i) => {
+      this.items().forEach((item, i) => {
         const r = cell(i), on = inRect(this.mouse, r);
         if (on) over = item;
         g.color(...(on ? [84, 66, 34] : [36, 32, 42])); g.fill(r.x, r.y, r.w, r.h);

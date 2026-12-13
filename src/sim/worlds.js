@@ -14,10 +14,12 @@ import { withTame } from './tame.js';
 import { withHaul } from './haul.js';
 import { stormloom } from './stormloom.js';
 import { auction } from './auction.js';
+import { proving } from './proving.js';
 
 // Every planet below gets its survey stations (haul.js) from the line after the list: nothing to do for a new planet.
 const PLAIN = { Auction: auction, Stormloom: stormloom, Derma: withCurios('Derma', withFolk('Derma', derma)), Circuitra: withWilds('Circuitra', circuitra), Corona: withTame('Corona', corona), Flesheng: flesheng, Empyrean: empyrean, Tempus: withTame('Tempus', tempus), Osseon: withTame('Osseon', osseon) };
 export const WORLDS = Object.fromEntries(Object.entries(PLAIN).map(([name, spec]) => [name, withHaul(name, spec)]));
+WORLDS.Proving = proving; // the punching bag yard: admin only, on no chart
 
 /** The names the level system counts: a level opens when the built planets below it are finished. */
 export const BUILT = new Set(['Primer', ...Object.keys(WORLDS)]);

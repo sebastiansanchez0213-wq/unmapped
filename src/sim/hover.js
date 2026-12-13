@@ -6,7 +6,7 @@
 
 import { WORLDS } from './worlds.js';
 import { MAP_W, MAP_H, solid as primerSolid, shipPlace, land, putOutside, isTool, TOOL_LIMIT } from './primer.js';
-import { addToBag, itemName } from './bag.js';
+import { gain, itemName } from './bag.js';
 import { TOOL_NAME as TIME_TOOL } from './tempustime.js';
 import { ITEMS } from './items.js';
 import { PLANETS, planetPos } from './starchart.js';
@@ -26,7 +26,7 @@ const NORMAL_ZOOM = 5, NORMAL_SIZE = 3, NORMAL_SPEED = 2;
 const TOOLS = ['bag', 'rocketfinder', 'liquiddetector', 'stillcharm', 'plateletswarm'];
 /** What can be given: the tools, the time tools, every item, and last, an empty bag. */
 export const GIVE = [...TOOLS, ...TIME_TOOL.map((name, k) => `time${k}`),
-  ...Object.keys(ITEMS).filter(id => !TOOLS.includes(id)), 'EMPTY'];
+  ...Object.keys(ITEMS).filter(id => !TOOLS.includes(id)), 'MARKS', 'EMPTY'];
 export const giveName = id => (id === 'EMPTY' ? 'EMPTY BAG' : id.startsWith('time') && id.length === 5 ? TIME_TOOL[Number(id[4])]
   : isTool(id) ? id.toUpperCase() : itemName(id).toUpperCase());
 
@@ -47,14 +47,16 @@ function give(state, player, id) {
     p.tools.push(id);
     return say(player, giveName(id));
   }
-  if (!p.tools.includes('bag')) return say(player, 'YOUR BAG IS IN THE ROCKET');
-  if (!addToBag(p, id)) return say(player, 'YOUR BAG IS FULL');
+  if (id === 'MARKS') { player.marks = (player.marks ?? 0) + 1000; return say(player, `${player.marks} MARKS`); }
+  if (id === 'au_book') { player.book = true; player.bindery = state.tick; return say(player, 'THE UNWRITTEN BOOK IS YOURS'); }
+  if (!p.tools.includes('bag')) p.tools.push('bag');
+  gain(state, player, id); // into the bag, or at your feet when it is full
   say(player, `${giveName(id)} (BAG ${p.bag.length}/5)`);
 }
 
 /** Straight there: the ship is set down on the planet and the crew stand outside its open hatch. */
 export function visit(state, name, words) {
-  if (!PLANETS.includes(name)) return;
+  if (!PLANETS.includes(name) && name !== 'Proving') return; // (the test yard is on no chart)
   const at = planetPos(name);
   Object.assign(state.ship, { x: at.x - 170, y: at.y });
   state.asking = null;
