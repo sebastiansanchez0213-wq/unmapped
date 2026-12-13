@@ -365,7 +365,7 @@ function over(ws, out) {
   ws.puppet.state = 'beaten';
   leave(ws, out.filter(p => p.puppet));
   for (const p of out) {
-    say(p, 'THE STRINGS ARE CUT');
+    say(p, 'THE STRINGS ARE CUT: YOUR POWERS ARE BACK');
     tell(p, 'The god of the universe is gone, and every world goes on turning.');
   }
 }
@@ -506,6 +506,9 @@ function jest(state, b, p, list, rest = 0) {
 }
 /** Is this spot (from the middle) struck by a hazard that is live now? */
 export function struck(h, x, y, pad = 10) {
+  if (h.k === 'flip' || h.k === 'pull') return false; // (they move you; they do not hurt)
+  if (h.k === 'box') return Math.abs(x - h.x) < h.bw / 2 + pad && Math.abs(y - h.y) < h.bh / 2 + pad;
+  if (h.k === 'ring') { const a = Math.atan2(y - h.y, x - h.x) - h.gap; return Math.abs(Math.hypot(x - h.x, y - h.y) - h.rad) < h.w / 2 + pad && Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) > h.arc / 2; }
   if (h.k === 'shard') return Math.hypot(x - h.x, y - h.y) < h.r + pad;
   if (h.k === 'spike') return Math.abs(x - h.x) + Math.abs(y - h.y) < h.r * 1.2 + pad; // a diamond
   const dx = h.x2 - h.x1, dy = h.y2 - h.y1;
@@ -564,6 +567,7 @@ function prowl(state, b, p) {
 
 const keep = (x, y) => [clamp(x, -360, 360), clamp(y, -60, 190)];
 const spike = (b, x, y, r, warn, live = 12, pop = 0) => b.haz.push({ k: 'spike', x, y, r, warn, warned: warn, live, pop });
+const box = (b, x, y, warn) => b.haz.push({ k: 'box', x, y, bw: 180, bh: 100, warn, warned: warn, live: 22 });
 /** n shards in a ring from (x, y), leaving out `gap` of them side by side. */
 function burst(state, b, x, y, n, speed, gap = 0) {
   const from = Math.floor(nextRandom(state) * n);
@@ -585,23 +589,35 @@ export const HUNTS = {
         f.leap = { fx: f.x, fy: f.y, tx: x, ty: y, in: warn, ring: true };
         return warn + 70;
       },
-      (state, b, p, k) => { // gobbets of blood, coming down one after another
-        const warn = k.warn(46);
-        for (let i = 0; i < 6; i++) {
-          spike(b, clamp(p.x + (i ? (nextRandom(state) - 0.5) * 340 : 0), FLOOR.x0, FLOOR.x1), clamp(p.y + (i ? (nextRandom(state) - 0.5) * 220 : 0), FLOOR.y0, FLOOR.y1), 38, warn + i * 12);
-        }
-        return warn + 90;
+      (state, b, p, k, f) => { // SHOCK: three rings of current run out from it, each with one way through, turning
+        const warn = k.warn(44), turn = nextRandom(state) * 6.28;
+        for (let i = 0; i < 3; i++) b.haz.push({ k: 'ring', x: f.x, y: f.y, rad: 40, grow: k.speed(3), w: 20, gap: turn + i * 1.5, arc: 1.2, warn: warn + i * 40, warned: warn + i * 40, live: 190 });
+        return warn + 200;
+      },
+      (state, b, p, k, f) => { // UNDERTOW: it sucks you in, gobbets falling as you fight it, and then it bites
+        const warn = k.warn(34);
+        b.haz.push({ k: 'pull', x: f.x, y: f.y, speed: 2.4, warn, warned: warn, live: 140 });
+        spike(b, f.x, f.y, 88, warn + 140, 18);
+        for (let i = 0; i < 5; i++) spike(b, FLOOR.x0 + 60 + nextRandom(state) * 760, FLOOR.y0 + 40 + nextRandom(state) * 270, 36, warn + 20 + i * 24);
+        return warn + 185;
       },
     ],
   },
   bug: {
     each: 3, open: 180, cry: 'IT HAS CRASHED! STRIKE IT (E)', to: (p, t) => keep(Math.sin(t * 0.045) * 320, Math.sin(t * 0.071) * 100),
     attacks: [
-      (state, b, p, k) => { // bad sectors all over the screen, and one under you
-        const warn = k.warn(52);
-        spike(b, p.x, p.y, 44, warn);
-        for (let i = 0; i < 9; i++) spike(b, FLOOR.x0 + 40 + nextRandom(state) * 800, FLOOR.y0 + 30 + nextRandom(state) * 300, 34, warn + (i % 3) * 16);
-        return warn + 70;
+      (state, b, p, k) => { // POP-UPS: error windows slam down, the first on top of you
+        const warn = k.warn(46);
+        for (let i = 0; i < 6; i++) {
+          const x = i ? FLOOR.x0 + 90 + nextRandom(state) * 700 : p.x, y = i ? FLOOR.y0 + 50 + nextRandom(state) * 250 : p.y;
+          box(b, x, y, warn + i * 16);
+        }
+        return warn + 130;
+      },
+      (state, b, p, k) => { // INPUT ERROR: your controls run backwards, and windows keep opening where you are
+        b.haz.push({ k: 'flip', x: 0, y: 0, prev: {}, warn: 40, warned: 40, live: 230 });
+        for (const late of [100, 165, 230]) box(b, p.x, p.y, late);
+        return 290;
       },
       (state, b, p, k, f) => { // backups of itself, bouncing about
         for (let i = 0; i < 4; i++) {
@@ -610,7 +626,6 @@ export const HUNTS = {
         }
         return 190;
       },
-      (state, b, p, k) => TRICKS.sweep(state, b, p, k), // a scan line crossing, with a gap
     ],
   },
   inkbeard: {
@@ -786,6 +801,13 @@ export function puppetTick(state, ws, out) {
       continue;
     }
     h.live--;
+    if (h.k === 'ring') h.rad += h.grow;
+    if (h.k === 'pull') for (const c of cast) stride(c, ARENA.x + h.x, ARENA.y + h.y, h.speed);
+    if (h.k === 'flip') for (const c of cast) { // whichever way you just went, go the other
+      const was = h.prev[c.id];
+      if (was) { c.x = clamp(2 * was[0] - c.x, ARENA.x + WIDE.x0, ARENA.x + WIDE.x1); c.y = clamp(2 * was[1] - c.y, ARENA.y + WIDE.y0, ARENA.y + WIDE.y1); }
+      h.prev[c.id] = [c.x, c.y];
+    }
     if (h.k === 'beam' && h.vx) { h.x1 += h.vx; h.x2 += h.vx; }
     if (h.k === 'shard') {
       if (h.ax !== undefined) { h.vx += h.ax; h.vy += h.ay; }

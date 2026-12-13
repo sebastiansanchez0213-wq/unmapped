@@ -20,7 +20,7 @@ export const MOVES = {
   grapple: ['SINEW GRAPPLE', 'Hook a creature and drag it to you.', 150, [235, 150, 130], 'THE LIVING CORD'],
   lash: ['SINEW LASH', 'Whip a cord all the way round you.', 260, [200, 70, 110], 'THE SNAPPED TENDON'],
   spikes: ['BONE ROW', 'Ribs burst up in a line.', 200, [236, 224, 196], 'THE OLD KNUCKLE'],
-  wisps: ['SOUL LIGHTS', 'Ghost flames at your side. Press to send them.', 12, [120, 255, 214], 'THE SOUL LANTERN'],
+  wisps: ['SOUL LIGHTS', 'Three ghost flames. Each press sends the next one.', 12, [120, 255, 214], 'THE SOUL LANTERN'],
   stop: ['STILL TIME', 'Everything near you stops.', 780, [170, 200, 255], 'THE STOPPED WATCH'],
   rewind: ['REWIND', 'Go back to where you just were.', 540, [200, 160, 255], 'THE BENT HAND'],
   homing: ['SEEKERS', 'Three drones curve in on a target.', 140, [120, 255, 160], 'THE SEEKER CHIP'],
@@ -199,8 +199,9 @@ function use(state, p, c) {
         if (d <= 100 + t.r && (d < 50 || ((t.x - p.x) * a.dx + (t.y - p.y) * a.dy) / d > 0.2)) strike(state, p, t, p.x, p.y, 46, 'slash');
       }
     }
-  } else if (id === 'wisps') { // all three at what you aim at; press again and again
-    for (const f of state.moveFx ?? []) if (f.pet && f.who === p.id) f.go = { key: a.t?.key, x: a.x, y: a.y - (a.t ? 14 : 0), t: 60 };
+  } else if (id === 'wisps') { // one of the three at what you aim at; the next press sends the next one
+    const turn = (k.wisp = ((k.wisp ?? -1) + 1) % 3);
+    for (const f of state.moveFx ?? []) if (f.pet && f.who === p.id && f.i === turn) f.go = { key: a.t?.key, x: a.x, y: a.y - (a.t ? 14 : 0), t: 60 };
   } else if (id === 'homing') { // they go after the mouse (or the creature locked on to) and do not stop until they are there
     const mouse = Number.isFinite(c.ax) && Number.isFinite(c.ay), lock = a.t && a.t.key === k.lock ? k.lock : null;
     k.aim = mouse ? [c.ax, c.ay] : [a.x, a.y - (a.t ? 14 : 0)];

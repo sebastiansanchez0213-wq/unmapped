@@ -838,6 +838,12 @@ export function paintStage(g, ws, clock) {
         sliver(fine, x, MY + y, h.vx, 0, 14, 9, INK);
         sliver(fine, x, MY + y, h.vx, 0, 10, 5, [...tint, 230]);
       }
+    } else if (h.k === 'box') { // where a window is about to open: a dashed frame closing in
+      const grow = 1 + (1 - done) * 0.5, w = h.bw * grow, ht = h.bh * grow;
+      frameBox(fine, MX + h.x - w / 2, MY + h.y - ht / 2, w, ht, 4, [...tint, 90 + flash]);
+      fine.color(...tint, 20 + Math.round(50 * done)); fine.fill(MX + h.x - h.bw / 2, MY + h.y - h.bh / 2, h.bw, h.bh);
+    } else if (h.k === 'ring' && h.warned - h.warn > h.warned - 40) { // the current gathering at its mouth
+      for (let i = 0; i < 16; i++) { const a = i * 0.39 + clock * 0.1; spark(fine, MX + h.x + Math.cos(a) * 44, MY + h.y + Math.sin(a) * 44, 6, [140, 230, 255, 160], a); }
     } else if (h.k === 'shard' && Math.floor(clock / 6) % 2 === 0) { // a faint square on the floor where it will land, blinking
       const x = MX + h.x, y = MY + h.y, r = h.r * 0.8;
       fine.color(...tint, 70);
@@ -938,7 +944,31 @@ export function overStage(g, ws, player, clock) {
   for (const h of b.haz) {
     if (h.warn > 0) continue;
     const x = MX + h.x, y = MY + h.y;
-    if (h.k === 'spike' && h.pop) { // the box springs
+    if (h.k === 'ring') { // jagged current, broken at the way through
+      const n = Math.max(24, Math.round(h.rad / 6));
+      for (let i = 0; i < n; i++) {
+        const a = i / n * Math.PI * 2, off = Math.atan2(Math.sin(a - h.gap), Math.cos(a - h.gap));
+        if (Math.abs(off) <= h.arc / 2) continue;
+        const r = h.rad + ((i + Math.floor(clock / 3)) % 2 ? 7 : -7), rx = MX + h.x + Math.cos(a) * r, ry = MY + h.y + Math.sin(a) * r;
+        diamond(q, rx, ry, 13, 13, INK); diamond(q, rx, ry, 10, 10, [120, 220, 255, 240]); diamond(q, rx, ry, 4, 4, [255, 255, 255, 255]);
+      }
+    } else if (h.k === 'pull') { // blood streaming into it
+      for (let i = 0; i < 28; i++) {
+        const a = i * 2.399, far = 430 - (clock * 9 + i * 53) % 400, c = Math.cos(a), s = Math.sin(a);
+        sliver(q, MX + h.x + c * far, MY + h.y + s * far * 0.6, -c, -s * 0.6, 34, 8, [200, 20, 46, 200]);
+      }
+    } else if (h.k === 'box') { // an error window, open
+      const x = MX + h.x - h.bw / 2, y = MY + h.y - h.bh / 2;
+      q.color(...INK); q.fill(x - 4, y - 4, h.bw + 8, h.bh + 8);
+      q.color(214, 218, 228); q.fill(x, y, h.bw, h.bh);
+      q.color(30, 70, 190); q.fill(x, y, h.bw, 22);
+      q.color(230, 60, 60); q.fill(x + h.bw - 20, y + 3, 16, 16);
+      g.label('X', x + h.bw - 12, y + 3, 2, rgb(255, 255, 255));
+      g.label('ERROR', x + h.bw / 2, y + 36, 3, rgb(200, 30, 40));
+      g.label('YOU.EXE HAS STOPPED', x + h.bw / 2, y + 72, 1, rgb(30, 30, 50));
+    } else if (h.k === 'flip') {
+      if (Math.floor(clock / 10) % 2) g.label('INPUT ERROR: CONTROLS REVERSED', MX, 96, 2, rgb(90, 255, 130));
+    } else if (h.k === 'spike' && h.pop) { // the box springs
       diamond(q, x, y, h.r * 1.2, h.r * 1.2, [...tint, 90]);
       jackBox(q, x, y, 1, true);
     } else if (h.k === 'spike') { // it erupts: points up out of the floor
