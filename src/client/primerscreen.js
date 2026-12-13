@@ -179,8 +179,14 @@ export class PrimerScreen {
 
     // abilities: Z and C aimed with the mouse, a click on a creature locks on, 1 and 2 by a hidden one, I for the admin list
     const zm = this.zoom ?? 1;
+    // a click only attacks out in the open: not with a panel, map or speech up, and not on yourself or the rocket
+    const screenUp = !!(this.talk.length || ART[state.landed]?.captures?.() || this.inventory.panel || player.choice || player.worn || this.ark.up);
+    const onMine = player.area === 'planet' && input.clicks.some(click => {
+      const c = { x: (click.x - W / 2) / zm + W / 2 + this.camera.x, y: (click.y - H / 2) / zm + H / 2 + this.camera.y }, at = P.shipPlace(state).console;
+      return inRect(c, { x: player.x - 30, y: player.y - 30, w: 60, h: 60 }) || inRect(c, { x: at.x - 32, y: at.y - 92, w: 64, h: 98 });
+    });
     const moved = moveInput(input, state, player, m => ({ x: (m.x - W / 2) / zm + W / 2 + this.camera.x, y: (m.y - H / 2) / zm + H / 2 + this.camera.y + (player.lift ?? 0) }), this.strings.seen,
-      player.area === 'planet' && !ART[state.landed]?.busy?.() && !this.inventory.panel && !player.choice && !player.worn && !this.ark.up && state.landed !== 'Doodlum');
+      player.area === 'planet' && !ART[state.landed]?.busy?.() && !screenUp && !onMine && state.landed !== 'Doodlum');
     commands.push(...moved);
     for (let i = clicks.length - 1; i >= 0; i--) if (moved.used.has(clicks[i])) clicks.splice(i, 1); // (that click was the lock's)
     if (moveMenuUp()) { this.keys(player, 0, 0, false, false, commands); return commands; }
