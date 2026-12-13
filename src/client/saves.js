@@ -71,7 +71,10 @@ function ready(state) {
   for (const player of Object.values(state.players)) {
     player.keys = { x: 0, y: 0, e: false, shift: false };
     delete player.holding;
+    for (const k of ['marks', 'buffs', 'gear', 'hop', 'book', 'bindery', 'parcel']) delete player[k]; // (the Auction Moon was taken out, and what it sold with it)
   }
+  for (const list of ['bag', 'cargo', 'tools']) if (state.primer?.[list]) state.primer[list] = state.primer[list].filter(id => !String(id).startsWith('au_'));
+  if (state.primer?.drops) state.primer.drops = state.primer.drops.filter(d => !String(d.type).startsWith('au_'));
   if (state.landed && !WORLDS[state.landed] && (state.landed !== 'Primer' || !state.school)) { // (Primer is only in the tutorial now) // saved on a planet that was taken out: lifted off
     state.landed = null; state.airlock = null; state.hatch = false;
     for (const player of Object.values(state.players)) if (player.area === 'planet' || player.area === 'ashore') player.area = 'deck';

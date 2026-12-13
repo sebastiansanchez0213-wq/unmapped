@@ -26,7 +26,6 @@ const STYLE = {
   Derma: [c(220, 166, 140), c(180, 110, 96), 'IT LOOKS AT YOU'],
   Lethe: [c(122, 16, 40), c(70, 6, 24), 'YOU WILL FORGET'],
   Empyrean: [c(250, 240, 214), c(120, 24, 14), 'WHAT YOU DID'],
-  Auction: [c(150, 90, 200), c(40, 26, 64), 'EVERYTHING HAS A PRICE'],
   Swarm: [c(24, 26, 36), c(6, 7, 11), 'IT NEVER KEEPS STILL'],
 };
 STYLE.Stormloom = [c(236, 140, 110), c(110, 58, 110), 'ISLANDS IN THE SKY'];

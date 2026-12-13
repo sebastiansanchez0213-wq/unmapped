@@ -31,7 +31,7 @@ export function stations(name, spec, ws, rank) {
   let list = cache.get(id);
   if (list) return list;
   const seed = seedOf(name), W = spec.mapW, H = spec.mapH, pad = spec.pad ?? NOBODY;
-  const clear = (x, y) => [[0, 0], [70, 0], [-70, 0], [0, 70], [0, -70]].every(([dx, dy]) => !spec.solid(ws, x + dx, y + dy, NOBODY));
+  const clear = (x, y) => [[0, 0], [70, 0], [-70, 0], [0, 70], [0, -70]].every(([dx, dy]) => !spec.solid(ws, x + dx, y + dy, NOBODY)) && y > (spec.skyline ?? 0); // (not up in a city you must ride to)
   for (const apart of [1800, 1100, 600, 300]) { // a small planet gets its stations closer together, so that a rank always has enough
     list = [];
     for (let k = 0; k < NEED + SPARE; k++) {

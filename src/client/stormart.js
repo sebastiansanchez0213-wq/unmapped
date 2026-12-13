@@ -7,6 +7,8 @@ import { hash, fbm } from '../sim/smallplanet.js';
 import { drawCrewMember } from './outfitart.js';
 import { sfx } from './audio.js';
 import { mytochorpsis } from './mytoart.js';
+import * as Aero from '../sim/aero.js';
+import { heaven, paintCity, cable, standingCity, capsule, cityChart } from './aeroart.js';
 
 const D = 6;        // one pixel of this world, the same chunk as the rest of the game's ground
 const U = 4 / 6;    // the sketches below are measured in 4s
@@ -168,7 +170,10 @@ let last = { viewer: null };
 export function paintStorm(g, ws, cx, cy, clock, viewer) {
   last = { viewer };
   const ctx = g.ctx;
-  sky(ctx, cx, cy, clock);
+  const bright = Math.max(0, Math.min(1, (11500 - (cy + H / 2)) / 4500)); // the nearer the city, the bluer and brighter the sky
+  if (bright < 1) sky(ctx, cx, cy, clock);
+  if (bright > 0) heaven(ctx, cx, cy, clock, bright);
+  paintCity(ctx, cx, cy, clock);
   for (let i = 0; i < ISLES.length; i++) { // each one's shadow on the cloud deck far below: it slides against the island as you move
     const [x, y, rx, ry] = ISLES[i], ex = x - cx - W / 2, ey = y - cy - H / 2, sx = W / 2 + ex * 0.6, sy = H / 2 + ey * 0.6 + ry * 0.45, cloud = CLOUD.has(i);
     if (Math.abs(sx - W / 2) > W / 2 + rx * 0.9 || Math.abs(sy - H / 2) > H / 2 + ry * 0.9) continue;
@@ -202,6 +207,7 @@ export function paintStorm(g, ws, cx, cy, clock, viewer) {
       for (const side of [-13, 13]) { p.R(-uy * side - 1, ux * side - 2, 2, 4, '#4a2a3c'); if (n % 4 === 0) { p.R(-uy * side - 1, ux * side - 7, 2, 5, '#4a2a3c'); p.R(-uy * side - 1, ux * side - 9, 2, 2, '#ffe89a'); } }
     }
   }
+  cable(ctx, cx, cy);
 }
 
 // ---- what grows ----
@@ -624,7 +630,7 @@ export function standingStorm(g, ws, cx, cy, clock, viewer) {
   for (let i = 0; i < ISLES.length; i++) {
     const [x, y, rx, ry] = ISLES[i];
     if (x + rx < cx - 200 || x - rx > cx + W + 200 || y + ry < cy - 100 || y - ry > cy + H + 260) continue;
-    for (const p of plantsOf(i)) if (seen(p.x, p.y)) out.push({ id: `plant${p.x},${p.y}`, y: p.y, draw: () => plant(ctx, p.x - cx, p.y - cy - (CLOUD.has(i) ? CLOUD_H : 0), p, clock) });
+    for (const p of plantsOf(i)) if (seen(p.x, p.y) && Math.hypot(p.x - Aero.DOCK.x, p.y - Aero.DOCK.y) > 240) out.push({ id: `plant${p.x},${p.y}`, y: p.y, draw: () => plant(ctx, p.x - cx, p.y - cy - (CLOUD.has(i) ? CLOUD_H : 0), p, clock) });
   }
   WONDERS.forEach((w, i) => {
     if (!seen(w.x, w.y)) return;
@@ -671,6 +677,7 @@ export function standingStorm(g, ws, cx, cy, clock, viewer) {
     } });
   } else if (!viewer?.sky && seen(ws.bird.x, ws.bird.y)) out.push({ id: 'mybird', y: ws.bird.y, draw: () => cloudwing(ctx, ws.bird.x - cx, ws.bird.y - cy - (ws.bird.up ?? 0), clock, ws.bird.flip, !!ws.bird.up) });
   out.push(...mytochorpsis(g, cx, cy, W, H, clock, viewer));
+  out.push(...standingCity(g, ws, cx, cy, clock));
   return out;
 }
 
@@ -724,6 +731,7 @@ export function inputStorm({ input, busy }) {
 export function hudStorm(g, ws) {
   const v = last.viewer;
   if (!open || !v) return;
+  if (v.y < Aero.SKYLINE) return cityMap(g, v);
   g.color(12, 8, 24, 244);
   g.fill(MX - 8, 4, MAPW + 16, MAPH + 50);
   const ctx = g.ctx, was = ctx.imageSmoothingEnabled;
@@ -743,6 +751,8 @@ export function hudStorm(g, ws) {
   SNODES.forEach((n, i) => { if (!ws.got?.[i]) dot(n.x, n.y, GOLD[n.kind], 0); });
   dot(ROOST.x, ROOST.y, [150, 210, 255], 2);
   dot(PAD.x, PAD.y, [255, 214, 90], 2);
+  dot(Aero.DOCK.x, Aero.DOCK.y, [128, 255, 208], 2);
+  g.label('SKY CITY CAR', at(Aero.DOCK.x, Aero.DOCK.y)[0], at(Aero.DOCK.x, Aero.DOCK.y)[1] - 14, 1, '#80ffd0');
   const [rx, ry] = at(PAD.x, PAD.y); g.label('ROCKET', rx, ry + 8, 1, '#ffd65a');
   const [bx, by] = at(ROOST.x, ROOST.y); g.label('CLOUDWING', bx, by + 8, 1, '#bfe4ff');
   if (Math.floor(Date.now() / 350) % 2) { const [px, py] = at(v.x, v.y); g.color(255, 255, 255); g.fill(px - 3, py - 3, 7, 7); g.color(230, 60, 60); g.fill(px - 2, py - 2, 5, 5); }
@@ -750,7 +760,21 @@ export function hudStorm(g, ws) {
   key.forEach(([col, name], i) => { const x = MX + 12 + i * 130, y = MY + 14 + MAPH + 10; g.color(...col); g.fill(x, y, 6, 6); g.label(name, x + 12 + textWidthOf(name) / 2, y, 1, '#e8e0f4'); });
 }
 const textWidthOf = s => s.length * 6;
-export const ridingStorm = (ws, o) => !!o.sky;
+/** Up in the city, M shows the city. */
+function cityMap(g, v) {
+  const { picture, at } = cityChart(), k = Math.floor(Math.min(760 / picture.width, 500 / picture.height) * 2) / 2, w = picture.width * k, h = picture.height * k, x = (W - w) / 2, y = 60;
+  g.color(8, 48, 110, 244);
+  g.fill(x - 14, y - 44, w + 28, h + 58);
+  g.label('THE SKY CITY   (M CLOSES)', W / 2, y - 28, 2, '#ffffff');
+  const ctx = g.ctx, was = ctx.imageSmoothingEnabled;
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(picture, x, y, w, h);
+  ctx.imageSmoothingEnabled = was;
+  const spot = (wx, wy, col) => { const [i, j] = at(wx, wy); g.color(10, 30, 70); g.fill(x + i * k - 5, y + j * k - 5, 10, 10); g.color(...col); g.fill(x + i * k - 3, y + j * k - 3, 6, 6); };
+  spot(Aero.PORT.x, Aero.PORT.y, [255, 214, 90]);
+  if (Math.floor(Date.now() / 350) % 2) spot(v.x, v.y, [230, 60, 60]);
+}
+export const ridingStorm = (ws, o) => !!o.sky || !!o.ride;
 const clockNow = () => performance.now() / 20;
 export function underStorm(g, o, x, y) {
   if (!o.sky) return;
@@ -805,6 +829,7 @@ export function overStorm(g, o, x, y) {
     s.oval(sway, 0, 22, 11, 'rgba(180,200,240,0.55)'); s.oval(sway - 1, -2, 18, 8, 'rgba(236,244,255,0.75)'); s.oval(sway - 3, -4, 8, 3, 'rgba(255,255,255,0.9)');
   }
   if (o.sky) cloudwing(g.ctx, x, y + 22 - (o.lift ?? 0), clockNow(), o.face === 'left', true, 'front');
+  capsule(g.ctx, o, x, y);
 }
 
 export function bannerStorm(ws) {

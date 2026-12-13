@@ -15,8 +15,6 @@ import { VIEW_W as W, VIEW_H as H } from '../sim/space.js';
 import * as P from '../sim/primer.js';
 import { WORLDS } from '../sim/worlds.js';
 import { ART } from './worldart.js';
-import { drawGear } from './auctionextra.js';
-import { GOODS } from '../sim/auctionstock.js';
 import { apart } from './apart.js';
 import { ChessDuel } from './chessgame.js';
 import { shadow } from './planetdraw.js';
@@ -365,17 +363,15 @@ export class PrimerScreen {
         draw: () => {
           const x = Math.round(at.x - cx), y = Math.round(at.y - cy);
           if (o.area === 'planet') { underClump(g, o, x, y, clock); ART[state.landed]?.under?.(g, o, x, y, state.worlds[state.landed]); }
-          const size = o.hover?.on ? SIZES[o.hover.size] : o.buffs?.au_giant ? 1.7 : o.buffs?.au_small ? 0.55 : 1; // (Big and Small Breath) // hovermode: you stand on the same spot, bigger or smaller
+          const size = o.hover?.on ? SIZES[o.hover.size] : 1; // hovermode: you stand on the same spot, bigger or smaller
           shadow(g, x, y + 26, 34 * size);
-          drawGear(ctx, o, x, y, clock, false, cx, cy);
           if (o.bot) drawHelper(ctx, o.kind, x, y, o.face, o.moving, clock);
           else {
             const walking = o.moving && !(o.area === 'planet' && ART[state.landed]?.riding?.(state.worlds[state.landed], o)) ? Math.trunc(clock / 15) % 2 : 0;
             const up = this.strings.legs(g, state, o, me, x, y, cx, cy); // carried on its tentacles
-            drawGeared(ctx, g, state, o, x, y + 30 - 30 * size - (o.lift ?? 0) - (o.floatY ?? 0) - up - (GOODS[o.gear?.ride]?.lift ?? 0) * size, 60 * size, clock, up || o.floatY ? 0 : walking,
+            drawGeared(ctx, g, state, o, x, y + 30 - 30 * size - (o.lift ?? 0) - (o.floatY ?? 0) - up, 60 * size, clock, up || o.floatY ? 0 : walking,
               (px, py, face, frame) => drawCrewMember(ctx, o.outfit, px, py, 60 * size, face, false, frame));
           }
-          drawGear(ctx, o, x, y, clock, true, cx, cy);
           if (o.area === 'planet') ART[state.landed]?.over?.(g, o, x, y, state.worlds[state.landed]);
           if (outside && o.stamina < 1) { // the breath bar, under your feet
             g.color(20, 16, 12, 200); g.fill(x - 18, y + 28, 36, 4);

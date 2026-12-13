@@ -893,7 +893,7 @@ function cord(g, ax, ay, bx, by, sag, ink) {
   const n = Math.max(2, Math.ceil(Math.hypot(bx - ax, by - ay) / 6));
   for (let i = 0; i <= n; i++) { const s = i / n; g.color(...ink); g.fill(sq(ax + (bx - ax) * s + Math.sin(s * Math.PI) * sag), sq(ay + (by - ay) * s), 4, 4); }
 }
-const STRUNG = [['PRIMER', [110, 200, 90], [60, 130, 60]], ['STORMLOOM', [90, 110, 200], [220, 230, 255]], ['AUCTION', [150, 80, 210], [255, 200, 70]],
+const STRUNG = [['PRIMER', [110, 200, 90], [60, 130, 60]], ['STORMLOOM', [90, 110, 200], [220, 230, 255]], 
   ['FLESHENG', [210, 80, 100], [140, 30, 60]], ['CORONA', [255, 150, 50], [255, 230, 130]], ['DERMA', [224, 170, 140], [170, 110, 100]],
   ['CIRCUITRA', [30, 130, 110], [90, 255, 170]], ['OSSEON', [224, 216, 196], [140, 126, 110]], ['TEMPUS', [180, 140, 240], [110, 80, 170]]];
 /** The long first act: every world he has on a string, then a little you, walking where he walks it. */

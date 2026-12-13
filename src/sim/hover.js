@@ -4,7 +4,6 @@
 // to the Everything ending (there too). O switches it.
 // Only the first player (you, or a lobby's host) may use it. No drawing, no input.
 
-import { GOODS } from './auctionstock.js';
 import { WORLDS } from './worlds.js';
 import { MAP_W, MAP_H, solid as primerSolid, shipPlace, land, putOutside, isTool, TOOL_LIMIT } from './primer.js';
 import { gain, itemName } from './bag.js';
@@ -26,7 +25,7 @@ const NORMAL_ZOOM = 5, NORMAL_SIZE = 3, NORMAL_SPEED = 2;
 const TOOLS = ['bag', 'rocketfinder', 'liquiddetector', 'stillcharm', 'plateletswarm'];
 /** What can be given: the tools, the time tools, every item, and last, an empty bag. */
 export const GIVE = [...TOOLS, ...TIME_TOOL.map((name, k) => `time${k}`),
-  ...Object.keys(ITEMS).filter(id => !TOOLS.includes(id)), 'MARKS', 'EMPTY'];
+  ...Object.keys(ITEMS).filter(id => !TOOLS.includes(id)), 'EMPTY'];
 export const giveName = id => (id === 'EMPTY' ? 'EMPTY BAG' : id.startsWith('time') && id.length === 5 ? TIME_TOOL[Number(id[4])]
   : isTool(id) ? id.toUpperCase() : itemName(id).toUpperCase());
 
@@ -47,8 +46,6 @@ function give(state, player, id) {
     p.tools.push(id);
     return say(player, giveName(id));
   }
-  if (id === 'MARKS') { player.marks = (player.marks ?? 0) + 1000; return say(player, `${player.marks} MARKS`); }
-  if (id === 'au_book') { player.book = true; player.bindery = state.tick; return say(player, 'THE UNWRITTEN BOOK IS YOURS'); }
   if (!p.tools.includes('bag')) p.tools.push('bag');
   gain(state, player, id); // into the bag, or at your feet when it is full
   say(player, `${giveName(id)} (BAG ${p.bag.length}/5)`);

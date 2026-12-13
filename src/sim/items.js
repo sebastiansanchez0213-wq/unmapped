@@ -1,10 +1,7 @@
 // Written by web/tools/ExportArt.java: every item's name and description, as the game gives them. Do not edit.
 // (Items that nothing in the game can give you are left out: see UNOBTAINABLE in the tool.)
 
-import { GOODS } from './auctionstock.js';
-
 export const ITEMS = {
-  ...Object.fromEntries(Object.entries(GOODS).map(([id, g]) => [id, [g.name, g.about]])),
   'white_tissue': ['White Tissue', 'Pale regenerative fibres collected from white trees. They bind tightly around a shaft and can hold a spearhead in place.'],
   'tree_blood': ['Tree Blood', 'Dark, dense fluid drained from a ShokTree. Its compounds may help break down binding secretion.'],
   'ocean_blood': ['Ocean Blood', 'Bright red ocean fluid with a reactive chemical signature. Further research may reveal a fuel application.'],

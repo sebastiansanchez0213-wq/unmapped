@@ -29,7 +29,6 @@ export const MOVES = {
   echo: ['ECHO', 'Shout. It rings out wider and wider.', 40, [200, 235, 255], 'THE HOLLOW BELL'],
   fire: ['HELLFIRE', 'Lob fire. The ground burns on.', 90, [255, 130, 40], 'THE EMBER COAL'],
   halo: ['PILLAR OF LIGHT', 'Heaven strikes where you aim.', 75, [255, 244, 190], 'THE WHITE RING'],
-  custom: ['YOUR OWN POWER', 'Whatever you wrote in the book.', 30, [232, 192, 96], 'THE UNWRITTEN BOOK'],
 };
 export const MOVE_IDS = Object.keys(MOVES);
 /** Pressed once they are on, pressed again they are off. Two of them run down a meter while on, which fills again. */
@@ -148,27 +147,6 @@ function aim(state, p, c) {
   return { t, x, y, dx, dy };
 }
 
-/** The power written in the Unwritten Book: a shape (ring, line or leap), what it does, how big, and its colour. */
-function written(state, p, k, a, deck) {
-  const c = k.custom ?? { shape: 'nova', effect: 'wound', size: 'small', colour: 'light' }, n = { small: 0, wide: 1, vast: 2 }[c.size] ?? 0;
-  const r = [90, 160, 260][n], slot = k.slots.indexOf('custom');
-  if (slot >= 0) k.cool[slot] = [30, 45, 60][n];
-  const spark = (x, y, col) => add(state, { kind: 'impact', x, y, life: 22, col, lift: deck ? 0 : p.lift ?? 0, on: deck ? 'deck' : state.landed });
-  const hitAt = (x, y, rad) => {
-    for (let i = 0; i < 8 + n * 6; i++) spark(x + Math.cos(i / (8 + n * 6) * Math.PI * 2) * rad, y - 14 + Math.sin(i / (8 + n * 6) * Math.PI * 2) * rad * 0.7, c.colour);
-    if (deck) return;
-    for (const t of targets(state)) {
-      if (Math.hypot(t.x - x, t.y - y) > rad + t.r) continue;
-      if (c.effect === 'bind') { t.hold?.(240 + n * 180); spark(t.x, t.y - 14, c.colour); continue; }
-      strike(state, p, t, x, y, c.effect === 'shove' ? 190 : 30, c.colour);
-      if (c.effect === 'wound') strike(state, p, t, x, y, 0, c.colour);
-    }
-  };
-  if (c.shape === 'leap') { slide(state, p, a.dx, a.dy, 150 + n * 90); hitAt(p.x, p.y, r); }
-  else if (c.shape === 'lance') for (let i = 1; i <= 3 + n * 2; i++) hitAt(p.x + a.dx * 80 * i, p.y + a.dy * 80 * i, 40 + n * 14);
-  else hitAt(p.x, p.y, r);
-}
-
 function use(state, p, c) {
   const slot = c.slot ? 1 : 0, k = kit(p), id = k.slots[slot];
   if (id === 'float' && p.power?.kind === 'float' && p.area === 'planet') return land(state, p); // the same key brings you down
@@ -194,7 +172,6 @@ function use(state, p, c) {
   face();
   const at = (kind, more) => add(state, { ...base, kind, ...more });
   const tx = a.x, ty = a.y, off = { who: p.id };
-  if (id === 'custom') return written(state, p, k, a, deck);
   if (id === 'float' || id === 'veil') { // powers you wear for a while
     if (deck) return;
     const life = 1e9; // until you say otherwise (or the skin's meter runs out)

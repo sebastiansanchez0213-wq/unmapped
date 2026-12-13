@@ -124,7 +124,6 @@ const ICONS = {
   wisps: '.#...../###..#./.#..###/.....#./..#..../.###.../..#....', stop: '#######/.#...#./..#.#../...#.../..#.#../.#.#.#./#######',
   rewind: '..#..../.##..../#######/.##..#./..#..#./.....#./..###..', beam: '#...#../.#..#../..###../#######/..###../.#.#.../#...#..',
   veil: '..###../.#...#./#..#..#/#.###.#/#..#..#/.#...#./..###..', echo: '....#../..#..#./#..#..#/#..#..#/#..#..#/..#..#./....#..',
-  custom: '..###../.#...#./#.###.#/#.#.#.#/#.###.#/.#...#./..###..',
   halo: '..###../.#...#./..###../...#.../..###../..###../.#####.',
 };
 export function icon(ctx, id, x, y, s = 3) {
@@ -538,14 +537,9 @@ function item(ctx, id, x, y, s = 4) {
 const block = (ctx, x, y, w, h, col) => { ctx.fillStyle = col; ctx.fillRect(snap(x), snap(y), snap(w), snap(h)); };
 /** A hidden item. Still hidden, nothing shows but, close by, the odd small glint on whatever it is behind. */
 function relic(ctx, state, s, x, y, clock, me) {
-  const lens = me?.buffs?.au_drops; // Glint Drops, from the Auction Moon
-  if (!MOVES[s.holds ?? s.id] || (!(lens && !s.open) && (x < -80 || x > W + 80 || y < -90 || y > H + 80))) return;
+  if (!MOVES[s.holds ?? s.id] || x < -80 || x > W + 80 || y < -90 || y > H + 80) return;
   if (!s.open) {
-    if (lens) { // it shines, and an arrow points to it from anywhere
-      star(ctx, x, y - 18, 10 + (clock % 30) / 3, '#ffd65a');
-      const dx = x - W / 2, dy = y - H / 2, d = Math.hypot(dx, dy);
-      if (d > 300) for (let i = 0; i < 3; i++) block(ctx, W / 2 + dx / d * (90 + i * 16) - 5 + i, H / 2 + dy / d * (90 + i * 16) - 5 + i, 10 - i * 2, 10 - i * 2, '#ffd65a');
-    } else if (me && Math.hypot(x - W / 2, y - H / 2) < 260 && (clock + s.x) % 170 < 14) star(ctx, x + 10, y - 18, 8 - ((clock + s.x) % 170) / 3, '#fff');
+    if (me && Math.hypot(x - W / 2, y - H / 2) < 260 && (clock + s.x) % 170 < 14) star(ctx, x + 10, y - 18, 8 - ((clock + s.x) % 170) / 3, '#fff');
     return;
   }
   const id = s.holds ?? s.id, bob = Math.sin(clock * 0.06 + s.x) * 4, col = MOVES[id][3];
@@ -633,7 +627,7 @@ export function hudMoves(ctx, state, player) {
   box(ctx, [50, 30, W - 100, 540], '#ffd65a', 'rgba(8,6,20,0.96)');
   drawText(ctx, 'ADMIN: ABILITIES  (I CLOSES)', 70, 58, 2, '#fff');
   for (const i of [0, 1]) { const r = SLOTPICK(i); box(ctx, r, slot === i ? '#ffd65a' : '#4a4670'); small(ctx, `${i + 1}: ${keyName(ACT[i])} SLOT`, r[0] + r[2] / 2, r[1] + 10); }
-  const where = id => Object.keys(HIDDEN).find(p => HIDDEN[p].includes(id)) ?? (id === 'custom' ? 'AUCTION' : 'START');
+  const where = id => Object.keys(HIDDEN).find(p => HIDDEN[p].includes(id)) ?? 'START';
   MOVE_IDS.forEach((id, i) => {
     const r = CELL(i), [name, about, , col] = MOVES[id], on = k.slots.indexOf(id);
     box(ctx, r, on >= 0 ? '#ffd65a' : rgb(col, 0.7));

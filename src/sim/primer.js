@@ -2,7 +2,6 @@
 // decontamination chamber, wait for the hatch, walk out. The crew share one set of lessons, tools and bag.
 // No drawing, no input; the state is plain data.
 
-import { useGood, tickGoods, paceOf } from './auction.js';
 import { movesCommand } from './moves.js';
 import { took, winging, canReach, reached } from './worn.js';
 import { grab, drag, drop, arm, holdTick, heldUp, asBefore } from './longstrings.js';
@@ -252,7 +251,6 @@ function finish(state, lesson) {
 /** Commands from a player standing on Primer. */
 export function primerCommand(state, player, c) {
   if (movesCommand(state, player, c)) return; // the abilities (moves.js) work on every planet
-  if (c.type === 'useItem') return useGood(state, player, c.i); // something bought on the Auction Moon, out of the bag
   // E beside a plant or object that has been moved works as it did where it came from
   if (c.type === 'use' && !player.reach && player.area === 'planet' && asBefore(state, player, () => primerCommand(state, player, c))) return;
   const p = state.primer;
@@ -395,7 +393,7 @@ function walk(state, player) {
   const dx = (ky !== 0 && !free) || player.frozen > 0 ? 0 : kx; // else one direction at a time, as in the game
   const dy = player.frozen > 0 ? 0 : ky;
   player.moving = dx !== 0 || dy !== 0;
-  let speed = SPEED * paceOf(player); // rides and syrup, from the Auction Moon
+  let speed = SPEED;
   if (player.moving && shift && !player.winded && player.stamina > 0) {
     speed *= SPRINT_SPEED * (player.puppet ? (player.puppet.slip > 0 ? 1.6 : 1.25) : 1); // faster against the last boss, and fastest just after tearing free
     player.stamina -= 1 / 360;
@@ -539,7 +537,6 @@ export function tickLanded(state) {
     if (stopped || p.known.includes(item)) for (const player of Object.values(state.players)) say(player, stopped ?? `Analysis done: ${name}.`);
   }
   goodTick(state, out);
-  for (const player of Object.values(state.players)) tickGoods(state, player);
   const world = WORLDS[state.landed];
   if (world) {
     for (const player of out) {
