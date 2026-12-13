@@ -74,7 +74,7 @@ export function groundColour(q, X, Y, street, under, rim) {
   return c.map(v => Math.min(255, v * k));
 }
 // what drifts in the air of each quarter: colours, how fast it falls (below 0 it rises), how it sways, and its size
-const DRIFT = [['#fff0a0', 0.5, 20, 4], ['#ffc0d8', 0.7, 40, 6], ['#ffffff', 0.2, 60, 4], ['#f8b0c8', 0.6, 30, 5], ['#70f0f0', -0.6, 16, 4]];
+const DRIFT = [['#fff0a0', 0.5, 20, 3], ['#ffc0d8', 0.7, 40, 6], ['#ffffff', 0.2, 60, 3], ['#f8b0c8', 0.6, 30, 6], ['#70f0f0', -0.6, 16, 3]];
 /** Snow, petals, spores, bubbles, embers: sixty bits over the screen, moving with the ground under them. */
 export function drift(g, q, cx, cy, W, H, clock) {
   const [col, fall, sway, size] = DRIFT[q], wrap = (v, m) => ((v % m) + m) % m;
@@ -82,7 +82,7 @@ export function drift(g, q, cx, cy, W, H, clock) {
   for (let k = 0; k < 60; k++) {
     const x = wrap(hash(k, 71) * (W + 80) - cx + Math.sin(clock * 0.02 + k) * sway, W + 80) - 40;
     const y = wrap(hash(k, 72) * (H + 80) - cy + clock * fall * (0.6 + hash(k, 73)), H + 80) - 40;
-    const s = k % 5 ? size : size + 3;
+    const s = k % 5 ? size : size + 3; // (whole dots of three)
     g.globalAlpha = 0.45 + 0.5 * Math.abs(Math.sin(clock * 0.03 + k * 2));
     g.fillRect(Math.round(x / 3) * 3, Math.round(y / 3) * 3, s, s);
   }

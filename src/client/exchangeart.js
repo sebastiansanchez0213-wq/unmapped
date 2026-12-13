@@ -142,7 +142,7 @@ export function standingHall(g, cx, cy, clock, whole) {
   }
   if (seen(CENTRE.x, CENTRE.y, 300, 620)) out.push({ id: 'ex scale', y: CENTRE.y, draw: () => {
     const img = landmark(2, Math.floor(clock / 12) % 3);
-    ctx.drawImage(img, Math.round(CENTRE.x - cx - img.width * 2.25), Math.round(CENTRE.y - cy - img.height * 4.5 + 18), img.width * 4.5, img.height * 4.5);
+    ctx.drawImage(img, Math.round(CENTRE.x - cx - img.width * P / 2), Math.round(CENTRE.y - cy - img.height * P + 12), img.width * P, img.height * P); // (the same dot as all else)
   } });
   // the crowd: one to a patch of floor, ambling about it
   const G = 560;

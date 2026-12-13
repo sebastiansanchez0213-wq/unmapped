@@ -47,9 +47,21 @@ const SHAPES = {
 };
 const ROW_TONES = [[240, 160, 255], [210, 245, 255], [255, 222, 110], [150, 255, 150], [110, 255, 210], [120, 250, 240], [150, 190, 255], [255, 170, 100], [255, 186, 96]];
 const TONES = [['#80e0e8', '#e0fcff', '#38809c'], ['#b890f8', '#ecdcff', '#6840a8'], ['#ffd650', '#fff6c0', '#b07c10']]; // by rarity
-function shape(ctx, name, x, y, s, tone) {
+/** The shape at twice the detail, corners smoothed (Scale2x): 18 by 18, drawn with the same dots as everything else. */
+function fine(rows) {
+  const at = (x, y) => rows[y]?.[x] ?? '.', out = Array.from({ length: rows.length * 2 }, () => Array(rows.length * 2).fill('.'));
+  for (let y = 0; y < rows.length; y++) for (let x = 0; x < rows.length; x++) {
+    const p = at(x, y), a = at(x, y - 1), b = at(x + 1, y), c = at(x - 1, y), d = at(x, y + 1);
+    out[y * 2][x * 2] = c === a && c !== d && a !== b ? a : p;
+    out[y * 2][x * 2 + 1] = a === b && a !== c && b !== d ? b : p;
+    out[y * 2 + 1][x * 2] = d === c && d !== b && c !== a ? c : p;
+    out[y * 2 + 1][x * 2 + 1] = b === d && b !== a && d !== c ? d : p;
+  }
+  return out.map(r => r.join(''));
+}
+function shape(ctx, name, x, y, s, tone, big = false) {
   const [A, L, D] = tone, ink = { A, L, D };
-  const rows = SHAPES[name].split('/');
+  const rows = big ? fine(SHAPES[name].split('/')) : SHAPES[name].split('/');
   rows.forEach((row, j) => [...row].forEach((ch, i) => { // a dark rim first
     if (ch === '.') return;
     ctx.fillStyle = '#0a0820';
@@ -76,7 +88,7 @@ export function standingFinds(g, state, ws, cx, cy, clock, whole) {
       const r = rarityOf(c.k), x = Math.round((c.x - cx) / P) * P, y = Math.round((c.y - cy) / P) * P, bob = Math.round(Math.sin(clock * 0.07 + c.id) * 2) * P;
       box(ctx, x - 15, y - 3, 30, 6, '#00000050');
       box(ctx, x - 21, y - 6, 42, 9, TONES[r][0] + '33');
-      shape(ctx, c.shape, x - 18, y - 48 + bob, 4, TONES[r]);
+      shape(ctx, c.shape, x - 27, y - 60 + bob, 3, TONES[r], true);
       glitter(ctx, x, y - 6, clock, c.id, r === 2 ? '#fff0a0' : '#ffffff', r ? 72 : 48);
       if (r === 2) for (let j = 0; j < 12; j++) box(ctx, x - 3, y - 48 - j * 12, 6, 9, `rgba(255,220,90,${0.45 - j * 0.035})`);
     } });
@@ -144,7 +156,7 @@ export function shadeFinds(g, state, ws, player, clock) {
     const q = Math.floor(album.card / 8), k = album.card % 8, r = rarityOf(k), [name, form] = SETS[q][k];
     const wide = Math.max(360, textWidth(name, 2) + 60), x = W / 2 - wide / 2, y = H - 250;
     edged(ctx, x, y, wide, 150, ['#1c4858', '#3c2470', '#7c5810'][r]); box(ctx, x + 6, y + 6, wide - 12, 3, TONES[r][0]); box(ctx, x + 6, y + 141, wide - 12, 3, TONES[r][0]);
-    shape(ctx, form, W / 2 - 27, y + 18, 6, TONES[r]);
+    shape(ctx, form, W / 2 - 27, y + 18, 3, TONES[r], true);
     glitter(ctx, W / 2, y + 70, clock, 1234, '#ffffff', 150);
     middle(g, name, W / 2, y + 84, 2, rgb(255, 255, 255));
     middle(g, `${RARITY[r]}  +${PRIZE[r]} GLINTS`, W / 2, y + 108, 2, rgb(255, 226, 140));
