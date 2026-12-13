@@ -6,7 +6,7 @@ import { PETS, activePet, bossNear } from '../sim/petpower.js';
 import { PALS } from '../sim/pals.js';
 import { roam } from './roam.js';
 import { drawCreature } from './palpics.js';
-import { iconCanvas } from './auctionicons.js';
+import { iconCanvas, mimiCanvas } from './auctionicons.js';
 import { allOf } from './natives.js';
 import { G, rgb } from './g.js';
 import { drawText, textWidth } from './pixeltext.js';
@@ -16,7 +16,7 @@ const P = 3; // the one pixel
 const snap = v => Math.round(v / P) * P;
 const dot = (g, x, y, w = P, h = w) => g.fill(snap(x), snap(y), w, h);
 
-// ---- MIMIKYU: nothing of it but the two dark hands ----
+// ---- MIMIKYU: itself, with its two dark hands reaching out from under the costume ----
 
 // a right hand, its long fingers hooked down, the thumb out to one side; `o` the lit rim, `d` the dark, `m` the
 // violet in it, `c` the claws
@@ -54,19 +54,30 @@ function arm(g, x, y, tx, ty, clock, seed) {
     }
   }
 }
-/** Both hands out of the shadow at (x, y: the ground under them), or reaching for `reach` = [x, y, how far 0..1]. */
+/** Both hands out from under it, standing at (x, y), or reaching for `reach` = [x, y, how far 0..1]. */
 function darkHands(g, x, y, clock, reach, slam) {
   g.color(20, 4, 36, 150); g.fill(snap(x) - 36, snap(y) - 6, 72, 12); g.fill(snap(x) - 24, snap(y) - 9, 48, 18);
   for (const side of [-1, 1]) {
-    let hx = x + side * (48 + Math.sin(clock * 0.05 + side) * 6), hy = y - 54 + Math.sin(clock * 0.07 + side * 2) * 9;
+    let hx = x + side * (62 + Math.sin(clock * 0.05 + side) * 6), hy = y - 15 + Math.sin(clock * 0.07 + side * 2) * 7;
     if (reach && (slam || side === (reach[0] < x ? -1 : 1))) {
       const [tx, ty, f] = reach;
       hx += (tx + (slam ? side * 30 : 0) - hx) * f;
       hy += (ty - (slam ? 80 * Math.sin(Math.min(1, f) * Math.PI) : 0) - hy) * f;
     }
-    arm(g, x + side * 12, y - 3, hx, hy, clock, side * 2);
+    arm(g, x + side * 15, y - 9, hx, hy, clock, side * 2);
     hand(g, hx, hy + 9, side < 0, reach && slam ? P * 2 : P);
   }
+}
+
+/** Mimikyu itself, hopping along. */
+function costume(g, x, y, clock, goingLeft, moving) {
+  const img = mimiCanvas(3), hop = Math.abs(Math.sin(clock * 0.12)) * (moving ? 15 : 3), c = g.ctx;
+  c.save();
+  c.translate(x, y - hop);
+  if (!goingLeft) c.scale(-1, 1);
+  c.imageSmoothingEnabled = false;
+  c.drawImage(img, -Math.round(img.width / 2), -img.height + 3);
+  c.restore();
 }
 
 // ---- any pet ----
@@ -140,16 +151,17 @@ export function petsOnScreen(g, state, me, cx, cy, inside = false) {
     if (id) {
       const info = PETS[id], fight = !inside && player.petAt, mimi = id === 'au_mimi';
       const p = fight ? { x: player.petAt.x, y: player.petAt.y, left: player.petAt.left, moving: true }
-        : mimi ? { x: player.x, y: player.y, left: false, moving: false } : roam(`${player.id} ${id} ${inside}`, player.x, player.y, clock, inside ? { spread: 50 } : {});
-      const x = Math.round(p.x - cx), y = Math.round(p.y - cy) + 27;
+        : roam(`${player.id} ${id} ${inside}`, player.x, player.y, clock, inside ? { spread: 50 } : {});
+      const x = Math.round(p.x - cx), y = Math.round(p.y - cy) + 27; // (its feet)
       const f = player.petFx && clock - player.petFx.at < player.petFx.life && !inside ? player.petFx : null;
       const q = f ? (clock - f.at) / f.life : 0;
-      list.push({ id: `pet-${player.id}`, y: p.y + (fight ? 300 : mimi ? 1 : 0), draw: () => {
+      list.push({ id: `pet-${player.id}`, y: p.y + (fight ? 300 : 0), draw: () => {
         if (!mimi) body(g, id, x, y, clock + player.id * 7, p.left, p.moving);
         else {
           const grab = f && (f.kind === 'grab' || f.kind === 'slam');
           const haul = player.petPull;
           darkHands(g, x, y, clock, haul ? [haul.x - cx, haul.y - cy, 1] : grab ? [f.tx - cx, f.ty - cy, Math.sin(Math.min(1, q * 1.2) * Math.PI)] : null, f?.kind === 'slam');
+          costume(g, x, y, clock, p.left, p.moving); // drawn over the roots of its arms
         }
         if (player.petShield > 0) for (let k = 0; k < 24; k++) { // the ward about you
           const a = k / 24 * Math.PI * 2 + clock * 0.05;
@@ -168,7 +180,7 @@ export function petsOnScreen(g, state, me, cx, cy, inside = false) {
 
 /** Just the pet, small, standing on (x, y): for the card, and the Bug's desktop. */
 export function petFace(g, id, x, y, clock) {
-  if (id === 'au_mimi') return hand(g, x, y - 24, false);
+  if (id === 'au_mimi') { const img = mimiCanvas(2); g.ctx.imageSmoothingEnabled = false; return g.ctx.drawImage(img, x - Math.round(img.width / 2), y - img.height); }
   if (PALS[id]) return drawCreature(g, id, x, y, clock, { trailing: true, moving: false });
   const img = iconCanvas(id, 3);
   g.ctx.imageSmoothingEnabled = false;
