@@ -1,0 +1,110 @@
+// THE MYTOCHORPSIS: Stormloom's people. They walk upright, have no arms, wear two antennae, and half of each of them
+// is wing: four of them, two a side, all in pastels. They only stroll about (nothing here changes the game), so each
+// one's walk is worked out from the clock and is the same on every screen. All square pixels, three dots to one.
+
+import { groundAt, POND } from '../sim/stormloom.js';
+import { hash } from '../sim/smallplanet.js';
+import { sfx } from './audio.js';
+
+const S = 3, GW = 33, GH = 33, MID = 16, CELL = 300;
+// [wing, wing light, markings, skin, outline]
+const DYES = [
+  ['#ffc4dd', '#ffe6f1', '#c9a6f0', '#f6e6f6', '#7a4a80'], ['#bfe0ff', '#e6f4ff', '#ffb8d0', '#eef0ff', '#46587e'],
+  ['#c8f5d0', '#ecfff0', '#9fd4f5', '#eefbf2', '#3e6e62'], ['#fff0b0', '#fffbe0', '#ffbf98', '#fff6e2', '#86623c'],
+  ['#dcc8ff', '#f2e9ff', '#a8ead8', '#f4eefc', '#54447e'], ['#ffd2bc', '#ffece2', '#fff0a8', '#fdefe8', '#82504c'],
+  ['#b8f0ee', '#e4fffd', '#e0c0fa', '#eefcfc', '#386a76'],
+];
+
+const made = new Map();
+/** One picture of one of them: `dye`, `open` (0 to 2, how far the wings are spread), `step` (0 to 3), seen from behind or not. */
+function picture(dye, open, step, back, shape) {
+  const key = `${dye}${open}${step}${back}${shape}`;
+  if (made.has(key)) return made.get(key);
+  const [wing, light, mark, skin, edge] = DYES[dye];
+  const grid = Array.from({ length: GH }, () => Array(GW).fill(null));
+  const put = (x, y, c) => { if (x >= 0 && x < GW && y >= 0 && y < GH) grid[y][x] = c; };
+  const oval = (cx, cy, rx, ry, c, tilt = 0) => {
+    for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) {
+      const dx = x - cx, dy = y - cy, u = dx * Math.cos(tilt) + dy * Math.sin(tilt), v = dy * Math.cos(tilt) - dx * Math.sin(tilt);
+      if ((u / rx) ** 2 + (v / ry) ** 2 <= 1) grid[y][x] = c;
+    }
+  };
+  const k = [0.6, 0.82, 1][open];
+  for (const s of [-1, 1]) { // the four wings, behind everything else
+    const top = { x: MID + s * (2 + 7 * k), y: 12, rx: 7.6 * k + 0.4, ry: shape === 1 ? 6 : 7.4, tilt: s * (shape === 2 ? -0.75 : -0.45) };
+    const low = { x: MID + s * (2 + 4.8 * k), y: 22, rx: 5 * k + 0.4, ry: shape === 2 ? 6.4 : 5, tilt: s * 0.6 };
+    for (const w of [low, top]) {
+      oval(w.x, w.y, w.rx + 0.9, w.ry + 0.9, edge, w.tilt); // each wing rimmed, so the two on a side read apart
+      oval(w.x, w.y, w.rx, w.ry, wing, w.tilt);
+      oval(w.x - s * w.rx * 0.18, w.y - w.ry * 0.12, w.rx * 0.6, w.ry * 0.55, light, w.tilt);
+      oval(w.x + s * w.rx * 0.34, w.y - w.ry * 0.3, Math.max(1, w.rx * 0.26), w.ry * 0.24, mark, w.tilt);
+      oval(w.x + s * w.rx * 0.34, w.y - w.ry * 0.3, 0.6, 0.6, '#ffffff');
+      for (let n = 0; n < 3; n++) put(Math.round(w.x + s * w.rx * (0.55 - n * 0.3)), Math.round(w.y + w.ry * (0.45 + n * 0.1)), mark);
+    }
+  }
+  // legs: one lifts, then the other
+  for (const s of [-1, 1]) {
+    const up = (step === 1 && s < 0) || (step === 3 && s > 0) ? 2 : 0, x = MID + s * 2 - (s < 0 ? 1 : 0);
+    for (let y = 22; y <= 30 - up; y++) { put(x - 1, y, edge); put(x, y, skin); put(x + 1, y, skin); put(x + 2, y, edge); }
+    for (let i = -1; i <= 2; i++) put(x + i + (s < 0 ? -1 : 0), 31 - up, edge);
+  }
+  // the body: slim, in a little wrap of the marking colour
+  oval(MID, 18, 3.7, 6, edge); oval(MID, 18, 2.8, 5.2, skin);
+  oval(MID, 19.5, 2.8, 2.6, mark); put(MID, 17, wing); put(MID, 19, light); put(MID, 21, wing);
+  // the head
+  oval(MID, 10, 4.8, 4.4, edge); oval(MID, 10, 3.9, 3.5, skin);
+  if (back) oval(MID, 9, 3.2, 2.4, mark);
+  else {
+    for (const s of [-1, 1]) { put(MID + s * 2, 9, edge); put(MID + s * 2, 10, edge); put(MID + s * 2, 8, '#ffffff'); put(MID + s * 3, 11, wing); }
+    put(MID, 12, edge);
+  }
+  // two antennae, curling out, with a bead at each tip
+  for (const s of [-1, 1]) {
+    [[1, 6], [2, 5], [2, 4], [3, 3], [4, 2], [5, 2]].forEach(([x, y]) => put(MID + s * x, y, edge));
+    oval(MID + s * 6.4, 2.2, 1.7, 1.7, edge); put(Math.round(MID + s * 6.4), 2, mark);
+  }
+  const c = Object.assign(document.createElement('canvas'), { width: GW * S, height: GH * S }), ctx = c.getContext('2d');
+  grid.forEach((row, y) => row.forEach((col, x) => { if (col) { ctx.fillStyle = col; ctx.fillRect(x * S, y * S, S, S); } }));
+  made.set(key, c);
+  return c;
+}
+
+const dry = (x, y) => groundAt(x, y, 70) && ((x - POND.x) / (POND.rx + 60)) ** 2 + ((y - POND.y) / (POND.ry + 60)) ** 2 > 1;
+/** Where the one that lives in square (i, j) is at `clock`, or null if nobody lives there. */
+function whereIs(i, j, clock) {
+  const hx = (i + 0.2 + hash(i, j, 71) * 0.6) * CELL, hy = (j + 0.2 + hash(i, j, 72) * 0.6) * CELL;
+  if (!dry(hx, hy)) return null;
+  const goal = n => {
+    const x = hx + (hash(i, j, n * 2 + 100) - 0.5) * 230, y = hy + (hash(i, j, n * 2 + 101) - 0.5) * 170;
+    return dry(x, y) ? [x, y] : [hx, hy];
+  };
+  const t = clock + Math.floor(hash(i, j, 73) * 4000), n = Math.floor(t / 340), u = Math.min(1, (t % 340) / 220);
+  const [ax, ay] = goal(n % 997), [bx, by] = goal((n + 1) % 997), e = u * u * (3 - 2 * u);
+  return { x: ax + (bx - ax) * e, y: ay + (by - ay) * e, moving: u < 1 && Math.hypot(bx - ax, by - ay) > 4, dx: bx - ax, dy: by - ay };
+}
+
+let chirped = 0;
+/** Everyone in sight, each as a thing standing on the ground (y-sorted with the rest). */
+export function mytochorpsis(g, cx, cy, W, H, clock, viewer) {
+  const ctx = g.ctx, out = [];
+  for (let j = Math.floor((cy - 200) / CELL); j <= (cy + H + 260) / CELL; j++) for (let i = Math.floor((cx - 200) / CELL); i <= (cx + W + 200) / CELL; i++) {
+    const p = whereIs(i, j, clock);
+    if (!p) continue;
+    const seed = Math.floor(hash(i, j, 74) * 100000);
+    out.push({ id: `myto${i},${j}`, y: p.y, draw: () => {
+      const near = viewer && Math.hypot(viewer.x - p.x, viewer.y - p.y) < 130;
+      const beat = Math.sin(clock * (near ? 0.32 : p.moving ? 0.16 : 0.05) + seed);
+      const open = beat > 0.35 ? 2 : beat > -0.45 ? 1 : 0, step = p.moving ? Math.floor(clock / 9 + seed) % 4 : 0;
+      const back = p.moving && p.dy < 0 && Math.abs(p.dy) > Math.abs(p.dx);
+      const img = picture(seed % DYES.length, open, step, back, (seed >> 3) % 3);
+      const x = Math.round((p.x - cx) / S) * S, y = Math.round((p.y - cy) / S) * S, hop = p.moving && step % 2 ? S : 0;
+      ctx.fillStyle = 'rgba(40,26,60,0.25)'; ctx.fillRect(x - 15, y - 3, 30, 6); ctx.fillRect(x - 9, y - 6, 18, 12);
+      ctx.drawImage(img, x - MID * S - 1, y - GH * S + 3 - hop);
+      if (near && Math.hypot(viewer.x - p.x, viewer.y - p.y) < 80) {
+        if (performance.now() - chirped > 9000) { chirped = performance.now(); sfx('glint', 45); }
+        g.label(['OH! HELLO, SMALL ONE.', 'YOU HAVE NO WINGS AT ALL?', 'THE WIND IS KIND TODAY.', 'MIND THE VENTS.', 'WE ARE THE MYTOCHORPSIS.'][seed % 5], x, y - GH * S - 14, 1, DYES[seed % DYES.length][1]);
+      }
+    } });
+  }
+  return out;
+}

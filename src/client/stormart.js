@@ -6,6 +6,7 @@ import { MARSH, GLASS, inMarsh, onGlass, GROUND_KINDS, marshWet, MW, MH, PAD, IS
 import { hash, fbm } from '../sim/smallplanet.js';
 import { drawCrewMember } from './outfitart.js';
 import { sfx } from './audio.js';
+import { mytochorpsis } from './mytoart.js';
 
 const D = 6;        // one pixel of this world, the same chunk as the rest of the game's ground
 const U = 4 / 6;    // the sketches below are measured in 4s
@@ -669,6 +670,7 @@ export function standingStorm(g, ws, cx, cy, clock, viewer) {
       g.label('CLOUDWING', ROOST.x - cx, ROOST.y - cy + 40, 1, '#d0e8ff');
     } });
   } else if (!viewer?.sky && seen(ws.bird.x, ws.bird.y)) out.push({ id: 'mybird', y: ws.bird.y, draw: () => cloudwing(ctx, ws.bird.x - cx, ws.bird.y - cy - (ws.bird.up ?? 0), clock, ws.bird.flip, !!ws.bird.up) });
+  out.push(...mytochorpsis(g, cx, cy, W, H, clock, viewer));
   return out;
 }
 
