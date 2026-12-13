@@ -143,6 +143,11 @@ export const empyrean = {
 
   command(state, ws, player, c) {
     if (c.type === 'choose') return Story.takeChoose(state, ws, player, c.k);
+    if (c.type === 'miniDone' && player.mini?.id === 'bug' && player.puppet) { // the Bug's desktop, remembered
+      player.mini = { n: player.mini.n, id: null };
+      Boss.bugDone(ws, player, !!c.won, Object.values(state.players).filter(p => p.area === 'planet'));
+      return true;
+    }
     if (c.type !== 'miniDone' || player.mini?.id !== 'chess') return false; // the chess in the Puppet Master's memory
     player.mini = { n: player.mini.n, id: null };
     Boss.duelDone(ws, player, c.won === 1 ? 1 : c.won === 2 ? 2 : -1, Object.values(state.players).filter(p => p.area === 'planet'));

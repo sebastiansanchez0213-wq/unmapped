@@ -32,7 +32,7 @@ let last = { ws: null, viewer: null, camX: 0, camY: 0 };
 
 export function paintEmpyrean(g, ws, cx, cy, clock, viewer) {
   last = { ws, viewer, camX: cx, camY: cy };
-  if (Boss.fighting(ws) && viewer?.puppet) return paintStage(g, ws, clock);
+  if (Boss.fighting(ws) && viewer?.puppet) return paintStage(g, ws, clock, viewer);
   const risen = ws.won && ws.after >= 1;
   const on = (x, y, pad) => x - cx > -pad && y - cy > -pad && x - cx < W + pad && y - cy < H + pad;
   const wy = E.PAD.y, wx = E.WX;

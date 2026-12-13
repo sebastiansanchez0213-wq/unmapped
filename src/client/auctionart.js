@@ -2,7 +2,8 @@
 // whom is five small beings fitted together. Everything is in 3-dot pixels. Drawing only; no circles anywhere.
 
 import { VIEW_W as W, VIEW_H as H } from '../sim/space.js';
-import { MW, MH, HW, LINE, SHOPS, WALKERS, walkerAt, open, hash, START_MARKS } from '../sim/auction.js';
+import { MW, MH, HW, LINE, SHOPS, WALKERS, walkerAt, open, hash, START_MARKS, QUARTERS, quarterAt, SQUARES, LANDMARKS } from '../sim/auction.js';
+import { LOOKS, COATS, drift, groundColour, scatter, landmark } from './auctionquarters.js';
 import { rgb } from './g.js';
 import { textWidth } from './pixeltext.js';
 import { apart } from './apart.js';
@@ -14,8 +15,6 @@ const P = 3;
 const canvasOf = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h });
 const pick = (list, a, b) => list[Math.floor(hash(a, b) * list.length)];
 const NEON = ['#4ab8f0', '#50e0e0', '#f0c860', '#7888f8', '#c878e0', '#60d0a0', '#90a8ff'];
-const WALL = ['#1e2c66', '#1a3470', '#2a2868', '#162650', '#2c3470', '#1c4070', '#262e5c', '#202050'];
-const AWNING = ['#2c5cb8', '#1c8098', '#4a48b0', '#2a3c90', '#3878c8', '#6040a0'];
 const CREAM = '#b8c8f0', DARK = '#080c22', WOOD = '#2c3870', TRIM = '#4c64b0', GOLD = '#e8c060', GLASS = '#80e0e8';
 const CRIES = ['FRESH! STILL HUMMING!', 'TWO FOR ONE DAY!', 'YOU LOOK HUNGRY!', 'NEVER USED, MOSTLY!', 'CHEAP! TOO CHEAP!', 'HOT NOODLES!', 'BOLTS! BEST BOLTS!',
   'COME, COME, COME!', 'I HAVE YOUR SIZE!', 'LAST ONE! (TEN LEFT)', 'AIR BY THE ARMFUL!', 'FIVE OF US SAY YES!'];
@@ -30,40 +29,15 @@ const smooth = (x, y, s, seed) => {
   return (v(i, j) * (1 - fx) + v(i + 1, j) * fx) * (1 - fy) + (v(i, j + 1) * (1 - fx) + v(i + 1, j + 1) * fx) * fy;
 };
 
-/** Night sand in the street, in soft violet ripples; slate roofs round about. Kept plain, so things on it show. */
+/** The ground, each quarter its own: street underfoot, roofs round about. */
 function groundPixels(ctx, x0, y0) {
   const img = ctx.createImageData(N, N);
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
-    const X = x0 + i * P, Y = y0 + j * P, r = hash(X, Y);
-    let c;
-    if (open(X, Y)) {
-      const tone = smooth(X, Y, 210, 7), drift = smooth(X, Y, 90, 31), ripple = Math.sin(Y / 9 + Math.sin(X / 60) * 2 + drift * 8);
-      let k = 0.92 + tone * 0.16 + (ripple > 0.9 && tone > 0.45 ? 0.07 : ripple < -0.94 && tone > 0.45 ? -0.05 : 0) + (r > 0.975 ? 0.12 : r < 0.02 ? -0.1 : 0);
-      if (!open(X, Y - 15)) k *= 0.68; // the shadow under the wall
-      c = [46, 56, 104].map(v => v * k);
-    } else {
-      const bx = Math.floor((X + smooth(0, Y, 200, 3) * 120) / 190), by = Math.floor(Y / 156);
-      const base = [[18, 22, 56], [14, 30, 58], [24, 22, 56], [16, 24, 48]][Math.floor(hash(bx, by) * 4)];
-      const k = Y % 156 < 6 || X % 190 < 6 ? 0.6 : Y % 18 < 3 ? 0.85 : 1;
-      c = base.map(v => v * k);
-    }
+    const X = x0 + i * P, Y = y0 + j * P;
+    const c = groundColour(quarterAt(X, Y), X, Y, open(X, Y), !open(X, Y - 15));
     img.data.set([c[0], c[1], c[2], 255], (j * N + i) * 4);
   }
   ctx.putImageData(img, 0, 0);
-}
-
-/** A few things lying about: pebbles, a mat, a glowing crystal, a dropped coin. */
-function litter(R, ax, ay) {
-  const x0 = ax * SIZE, y0 = ay * SIZE;
-  for (let n = 0; n < 22; n++) {
-    const h = k => hash(ax * 131 + n, ay * 57 + k), x = Math.floor(h(1) * N), y = Math.floor(h(2) * N);
-    if (!open(x0 + x * P, y0 + y * P) || !open(x0 + x * P, y0 + (y - 10) * P)) continue;
-    const kind = Math.floor(h(3) * 10), s = 2 + Math.floor(h(4) * 4);
-    if (kind < 6) { R(x, y + 1, s + 1, s - 1, '#00000040'); R(x, y, s, s - 1, '#575092'); R(x, y, s - 1, 1, '#8078c0'); } // a pebble
-    else if (kind === 6) { R(x, y, 2, 2, GOLD); R(x, y, 1, 1, '#fff0c0'); } // a coin
-    else if (kind === 7 && h(5) < 0.3) { R(x, y, 10 + s * 2, 7 + s, '#4a3a80'); R(x + 1, y + 1, 8 + s * 2, 1, '#7a68b8'); R(x + 3, y + 3, 4 + s * 2, 1 + s, '#3a2c68'); } // a mat
-    else if (kind === 8) { R(x - 2, y + 3, 8, 2, '#50c8e044'); R(x, y, 2, 4, GLASS); R(x + 2, y + 2, 2, 2, '#50a8d0'); R(x, y, 1, 1, '#ffffff'); } // a crystal
-  }
 }
 /** Sign writing: little broken strokes, a script nobody here needs to read. */
 function sign(R, seed, x, y, col) {
@@ -95,7 +69,7 @@ function doorway(R, s, x, y) {
 }
 
 function front(R, s, x, y) {
-  const i = s.i, w = s.w, X = x - Math.floor(w / 2), wall = pick(WALL, i, 1), col = pick(AWNING, i, 2);
+  const i = s.i, w = s.w, X = x - Math.floor(w / 2), look = LOOKS[quarterAt(s.x, s.y)], wall = pick(look.wall, i, 1), col = pick(look.awning, i, 2);
   if (s.side < 0) {
     const tall = s.h, top = y - tall, roof = Math.floor(hash(i, 4) * 4);
     if (roof === 1) for (let k = 0; k < 4; k++) { R(X + k * 4 + 3, top - 4 - k * 3, w - 6 - k * 8, 4, DARK); R(X + k * 4 + 4, top - 3 - k * 3, w - 8 - k * 8, 3, '#3c2a68'); } // peaked
@@ -137,7 +111,7 @@ function square(ax, ay) {
   c = canvasOf(N, N);
   const ctx = c.getContext('2d'), x0 = ax * SIZE, y0 = ay * SIZE, R = painter(ctx, 1);
   groundPixels(ctx, x0, y0);
-  litter(R, ax, ay);
+  scatter(R, ax, ay, SIZE, N, P);
   for (const door of [false, true]) for (const s of SHOPS) { // (the walk-in shops last, over their neighbours)
     if (s.stall || (s.kind === 'door') !== door || s.x < x0 - 150 || s.x > x0 + SIZE + 150 || s.y < y0 - 200 || s.y > y0 + SIZE + 480) continue;
     (door ? doorway : front)(R, s, Math.round((s.x - x0) / P), Math.round((s.y - y0) / P));
@@ -169,15 +143,11 @@ const HALF = [
   '...........33..', '...........3...'];
 const MASK = HALF.map(r => r + [...r.slice(0, 14)].reverse().join(''));
 const SIZES = [0.8, 0.9, 1, 1.12], KINDS = SIZES.length * 3;
-// outline, deep, shade, body, light, shine, and the glow of its markings
-const COATS = [
-  ['#04081c', '#142c78', '#2048a8', '#2e66d8', '#64a8ff', '#c8ecff', '#70fff0'],
-  ['#030a18', '#0c3864', '#105888', '#1880b4', '#48c4ec', '#c0f8ff', '#fff080'],
-  ['#08061e', '#26207c', '#3830ac', '#5046dc', '#8c84ff', '#e0dcff', '#ff90e0']];
-let bodies = null;
-function build() {
-  bodies = Array.from({ length: KINDS }, (_, v) => {
-    const z = SIZES[v % 4], coat = COATS[v % 3], GW = Math.round(29 * z), GH = Math.round(34 * z);
+const crews = new Map(); // the bodies of each quarter, made when first seen
+const crew = q => crews.get(q) ?? crews.set(q, build(q)).get(q);
+function build(q) {
+  return Array.from({ length: KINDS }, (_, v) => {
+    const z = SIZES[v % 4], coat = COATS[q][v % 3], GW = Math.round(29 * z), GH = Math.round(34 * z);
     const at = (x, y) => (x < 0 || y < 0 || x >= GW || y >= GH ? '.' : MASK[Math.floor((y + 0.5) / z)]?.[Math.floor((x + 0.5) / z)] ?? '.');
     const whole = canvasOf((GW + 2) * P, (GH + 2) * P), wctx = whole.getContext('2d');
     const back = canvasOf((GW + 2) * P, (GH + 2) * P), bkctx = back.getContext('2d');
@@ -221,15 +191,15 @@ function build() {
   });
 }
 /** A whole one, its foot at (x, y). */
-function whole(ctx, x, y, k, clock, away = false) {
-  const b = bodies[k % KINDS], lift = P * (3 + Math.round(Math.sin(clock * 0.05 + k)));
+function whole(ctx, x, y, k, clock, away = false, q = 6) {
+  const b = crew(q)[k % KINDS], lift = P * (3 + Math.round(Math.sin(clock * 0.05 + k)));
   const X = Math.round((x - b.GW * P / 2) / P) * P, Y = Math.round((y - b.GH * P - lift) / P) * P;
   ctx.fillStyle = b.glow + '1e'; ctx.fillRect(X + 4 * P, Math.round(y) - 2 * P, (b.GW - 8) * P, 5 * P); ctx.fillRect(X + 7 * P, Math.round(y) - 3 * P, (b.GW - 14) * P, 7 * P);
   ctx.drawImage(away ? b.back : b.whole, X - P, Y - P);
 }
 /** The three of one, gone their own ways. */
-function scattered(ctx, x, y, k, clock) {
-  const b = bodies[k % KINDS], spots = [[0, -46], [-22, -12], [20, -2]];
+function scattered(ctx, x, y, k, clock, away, q = 6) {
+  const b = crew(q)[k % KINDS], spots = [[0, -46], [-22, -12], [20, -2]];
   b.parts.forEach((p, i) => {
     const X = Math.round((x + spots[i][0] * 1.2 + Math.sin(clock * 0.03 + i * 2 + k) * 8 - p.img.width / 2) / P) * P;
     const Y = Math.round((y + spots[i][1] - p.img.height - Math.abs(Math.sin(clock * 0.1 + i + k)) * 9) / P) * P;
@@ -250,7 +220,7 @@ function clutter(R, seed, x, y) {
 function stand(s) {
   if (stands.has(s.i)) return stands.get(s.i);
   const far = s.side < 0, w = s.w, h = far ? s.h : 22 + (s.h - 46) / 2 | 0, c = canvasOf((w + 26) * P, (h + 8) * P);
-  const R = painter(c.getContext('2d'), P), col = pick(AWNING, s.i, 9), col2 = pick(AWNING, s.i, 10), x = 13, table = far ? h - 17 : 5, low = far ? 17 : h - 6;
+  const R = painter(c.getContext('2d'), P), cloths = LOOKS[quarterAt(s.x, s.y)].awning, col = pick(cloths, s.i, 9), col2 = pick(cloths, s.i, 10), x = 13, table = far ? h - 17 : 5, low = far ? 17 : h - 6;
   if (far) {
     for (const sy of [22, 32]) { // shelves of jars
       if (sy > table - 6) break;
@@ -284,6 +254,7 @@ function stand(s) {
   clutter(R, s.i, 2, h + 2);
   clutter(R, s.i + 5000, x + w + 3, h + 2);
   stands.set(s.i, c);
+  if (stands.size > 260) stands.delete(stands.keys().next().value);
   return c;
 }
 const HOT = new Set(['au_noodle', 'au_pickle', 'au_balm']);
@@ -296,22 +267,22 @@ function steam(ctx, x, y, clock, k) {
   }
 }
 export function standingAuction(g, ws, cx, cy) {
-  if (!bodies) build();
   if (inShop(cx)) return standingRoom(g, cx, cy, ws.clock, whole);
   const out = [], clock = ws.clock, ctx = g.ctx;
   const seen = (x, y) => x > cx - 130 && x < cx + W + 130 && y > cy - 60 && y < cy + H + 210;
+  for (const l of LANDMARKS) if (Math.abs(l.x - cx - W / 2) < W && l.y > cy - 100 && l.y < cy + H + 520) out.push({ id: `au mark ${l.q}`, y: l.y, draw: () => { const img = landmark(l.q, Math.floor(clock / 10) % 3); ctx.imageSmoothingEnabled = false; ctx.drawImage(img, Math.round(l.x - cx - img.width * P / 2), Math.round(l.y - cy - img.height * P + 4 * P), img.width * P, img.height * P); } });
   for (const s of SHOPS) {
     if (!s.stall || !seen(s.x, s.y)) continue;
     out.push({ id: `au shop ${s.i}`, y: s.y, draw: () => apart(`au shop ${s.i}`, () => {
       const x = Math.round(s.x - cx), y = Math.round(s.y - cy), img = stand(s), left = x - img.width / 2, hot = s.kind === 'shop' && HOT.has(s.good);
-      if (s.side < 0) { whole(ctx, x, y - 16, s.i, clock); ctx.drawImage(img, left, y + 5 * P - img.height); if (hot) steam(ctx, x - s.w, y - 72, clock, s.i); }
-      else { ctx.drawImage(img, left, y - 8 * P); if (hot) steam(ctx, x - s.w, y - 24, clock, s.i); whole(ctx, x + (s.i % 2 ? 1 : -1) * s.w * 0.4, y + 84, s.i, clock, true); } // the near keepers have their backs to you
+      if (s.side < 0) { whole(ctx, x, y - 16, s.i, clock, false, quarterAt(s.x, s.y)); ctx.drawImage(img, left, y + 5 * P - img.height); if (hot) steam(ctx, x - s.w, y - 72, clock, s.i); }
+      else { ctx.drawImage(img, left, y - 8 * P); if (hot) steam(ctx, x - s.w, y - 24, clock, s.i); whole(ctx, x + (s.i % 2 ? 1 : -1) * s.w * 0.4, y + 84, s.i, clock, true, quarterAt(s.x, s.y)); } // the near keepers have their backs to you
     }) });
   }  for (let i = 0; i < WALKERS; i++) {
     const w = walkerAt(i, clock);
     if (!seen(w.x, w.y)) continue;
     const was = walkerAt(i, clock - 8), away = was.y - w.y > Math.abs(w.x - was.x); // walking off up the screen
-    out.push({ id: `au walker ${i}`, y: w.y, draw: () => apart(`au walker ${i}`, () => (i % 5 === 2 ? scattered : whole)(ctx, w.x - cx, w.y - cy, i, clock, away)) });
+    out.push({ id: `au walker ${i}`, y: w.y, draw: () => apart(`au walker ${i}`, () => (i % 5 === 2 ? scattered : whole)(ctx, w.x - cx, w.y - cy, i, clock, away, quarterAt(w.x, w.y))) });
   }
   return out;
 }
@@ -333,12 +304,14 @@ export function shadeAuction(g, ws, x, y, clock, player) {
     for (let k = -HW; k <= HW; k += 3) {
       const sag = (1 - (k / HW) ** 2) * 22, px = lx - uy * k - cx, py = ly + ux * k - cy - 120 + sag;
       R(px, py, P, P, '#140c20');
+      if ((k + HW) % 54 === 51) { const flag = LOOKS[quarterAt(lx, ly)].awning[(n + k + HW) % 4]; R(px - 6, py + 3, 15, 6, flag); R(px - 3, py + 9, 9, 6, flag); R(px, py + 15, 3, 6, flag); } // bunting
       if ((k + HW) % 54 === 24) {
-        const sway = Math.round(Math.sin(clock * 0.04 + n + k) * 2), col = (n + k) % 4 ? '#e04050' : '#ffb040';
+        const sway = Math.round(Math.sin(clock * 0.04 + n + k) * 2), hue = LOOKS[quarterAt(lx, ly)].awning, col = hue[(n + Math.floor(k / 54) + 8) % hue.length];
         R(px - 6 + sway, py + 3, 15, 15, '#140c20'); R(px - 3 + sway, py + 6, 9, 9, col); R(px + sway, py + 9, 3, 3, '#fff0a0'); R(px + sway, py + 18, 3, 6, '#ffd650');
       }
     }
   }
+  drift(ctx, quarterAt(player.x, player.y), cx, cy, W, H, clock);
   // which one is you, in all this
   const bob = Math.round(Math.sin(clock * 0.12) * 2) * P;
   for (const [w, up, col, grow] of [[7, 0, '#140c20', 3], [7, 0, '#ffe040', 0]]) for (let k = 0; k < 4; k++) R(x - (w - k * 2) * P / 2 - grow, y - 66 + bob + k * P - grow, (w - k * 2) * P + grow * 2, P + grow * 2, col);
@@ -354,6 +327,9 @@ export function shadeAuction(g, ws, x, y, clock, player) {
   }
   for (const s of SHOPS) if (s.kind === 'door' && Math.abs(s.x - player.x) < 420 && Math.abs(s.y - player.y) < 330) g.label(ROOMS[s.room][0], s.x - cx, s.y - cy - 250, 2, rgb(255, 226, 140));
   purse();
+  const here = quarterAt(player.x, player.y), nw = textWidth(QUARTERS[here], 3) + 24;
+  g.color(8, 12, 34); g.fill(Math.round((W - nw) / 2), 48, nw, 34);
+  g.text(QUARTERS[here], Math.round((W - nw) / 2) + 12, 56, 3, rgb(...LOOKS[here].name));
   for (const s of SHOPS) if ((s.kind === 'jobs' || s.kind === 'buyer') && Math.abs(s.at.x - player.x) < 460 && Math.abs(s.at.y - player.y) < 320) g.label(s.kind === 'jobs' ? 'PARCELS: EARN MARKS' : 'WE BUY ANYTHING', s.at.x - cx, s.at.y - cy - 96, 1, rgb(130, 255, 190));
   const job = ws.jobs[player.id];
   if (!job) return;

@@ -35,7 +35,7 @@ const JUMPS = {
     put(out, x, y + 40);
     King.summon(ws, me, out);
     if (!end) return;
-    Object.assign(ws.king, { state: 'stranded', t: 0, x, y: y - 150, tx: x, ty: y - 150, hits: 2 });
+    Object.assign(ws.king, { state: 'stranded', t: 0, x, y: y - 150, tx: x, ty: y - 150, hits: King.HITS - 1 });
     note(out, 'ONE CUT LEFT: HOLD E');
   },
 

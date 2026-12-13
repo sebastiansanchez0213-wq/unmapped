@@ -240,7 +240,8 @@ export function freezeTick(state, ws, out, solid) {
   }
   f.left = Math.max(f.left, 600);
   const wind = { v: ws.clockBack };
-  const died = B.update(state, b, wind, fighters, down);
+  let died = B.update(state, b, wind, fighters, down);
+  if (!died && state.tick % 2) died = B.update(state, b, wind, fighters.filter(p => !down.has(p.id)), down); // (half as fast again)
   ws.clockBack = wind.v;
   // now and then a scrap of its flesh sloughs off where it walks
   if (b.age % 150 === 75 && f.scraps.length < 5 && b.state !== B.DYING) {

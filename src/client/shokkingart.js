@@ -23,7 +23,7 @@ function ring(g, x, y, rx, ry, size, skip) {
 }
 
 /** The ground marks and the stake: under everyone. */
-export function paintKingGround(g, ws, camX, camY, clock) {
+export function paintKingGround(g, ws, camX, camY, clock, players = []) {
   if (ws.stake) {
     const x = ws.stake[0] - camX, y = ws.stake[1] - camY;
     if (x > -80 && x < VIEW_W + 80 && y > -80 && y < VIEW_H + 120) {
@@ -38,61 +38,59 @@ export function paintKingGround(g, ws, camX, camY, clock) {
   }
   const k = ws.king;
   if (!k) return;
-  for (const [bx, by, left] of k.blobs) {
-    const x = bx - camX, y = by - camY;
-    if (left > 0) {
-      g.color(255, 220, 120, 130 + 100 * (Math.floor(clock / 4) % 2));
-      ring(g, x, y, K.BLOB_R, K.BLOB_R * 0.7, 8);
-      g.color(200, 20, 30); block(g, x - 10, y - left * 7 - 10, 20, 20); // the blob, falling
-    } else {
-      g.color(214, 18, 28, 220 + left * 12);
-      for (let i = -3; i <= 3; i++) block(g, x - (4 - Math.abs(i)) * 14, y + i * 12, (4 - Math.abs(i)) * 28, 12);
+  const sx = k.x - camX, sy = k.y - camY, blink = Math.floor(clock / 5) % 2;
+  const pad = (x, y, rx, ry, col) => { g.color(...col); for (let i = -5; i <= 5; i++) { const w = rx * Math.sqrt(1 - (i / 5.6) ** 2); block(g, x - w, y + i * ry / 5.5 - ry / 11, w * 2, ry / 5.5 + 4); } };
+  if (k.state === 'beat') { // a ring closing on each of you: on the beat, be still
+    const left = k.at - k.t, total = k.at - (k.from ?? 0), now = k.t >= k.at - K.BEAT_EARLY && k.t <= k.at + K.BEAT_LATE;
+    pad(sx, sy, 260 + (now ? 60 : 0), 150 + (now ? 40 : 0), [150, 0, 20, now ? 120 : 60]);
+    for (const p of players) {
+      const x = p.x - camX, y = p.y - camY, r = 34 + 150 * clamp(left / Math.max(1, total));
+      g.color(...(now ? [255, 40, 60, 255] : [255, 220, 120, 220])); ring(g, x, y, r, r * 0.62, now ? 16 : 8);
+      g.color(255, 255, 255, 150); ring(g, x, y, 34, 21, 4);
+      if (now) g.label('STILL!', x, y - 90, 3, rgb(255, 90, 110));
     }
   }
-  if (k.ring) {
-    const [rx, ry, gap, age] = k.ring, r = 60 + age * 3.2;
-    const open = a => Math.abs(Math.atan2(Math.sin(a - gap), Math.cos(a - gap))) <= K.GAP / 2;
-    g.color(214, 18, 28); ring(g, rx - camX, ry - camY, r, r, 20, open);
-    g.color(255, 130, 110); ring(g, rx - camX, ry - camY, r - 8, r - 8, 8, open);
+  for (const [yx, yy, age] of k.young ?? []) { // the brood
+    const x = yx - camX, y = yy - camY;
+    if (age < 0) continue;
+    if (age >= K.YOUNG_END) { g.color(214, 18, 28, 230); for (let i = 0; i < 14; i++) { const a = i * 0.449, r = K.YOUNG_POP * (0.6 + (i % 3) * 0.2); block(g, x + Math.cos(a) * r - 8, y + Math.sin(a) * r * 0.7 - 8, 16, 16); } pad(x, y, 56, 34, [255, 120, 100, 210]); continue; }
+    const swelling = age >= K.YOUNG_SWELL, w = age < K.YOUNG_HATCH ? 10 + age / 3 : swelling ? 24 + (age - K.YOUNG_SWELL) / 2 + blink * 6 : 24, hop = swelling || age < K.YOUNG_HATCH ? 0 : Math.abs(Math.sin(clock * 0.3 + yx)) * 10;
+    if (swelling) { g.color(255, 220, 120, 140 + blink * 100); ring(g, x, y, K.YOUNG_POP, K.YOUNG_POP * 0.7, 8); }
+    g.color(20, 4, 8, 150); block(g, x - w, y + 4, w * 2, 8);
+    g.color(60, 6, 12); block(g, x - w - 4, y - w - hop - 4, w * 2 + 8, w + 12);
+    g.color(...(swelling && blink ? [255, 170, 140] : [190, 40, 56])); block(g, x - w, y - w - hop, w * 2, w + 4);
+    g.color(236, 110, 110); block(g, x - w + 4, y - w - hop, w, 4);
+    g.color(250, 240, 220); for (let i = -2; i <= 2; i++) block(g, x + i * 8 - 2, y - hop - 4, 4, 8);
   }
-  if (k.pools) { // the undertow: dotted where it will drag from, then whirlpools turning in
-    const warn = k.t < K.POOL_WARN, grow = clamp(k.t / 24);
-    for (const [px, py] of k.pools) {
-      const x = px - camX, y = py - camY;
-      if (x < -420 || x > VIEW_W + 420 || y < -420 || y > VIEW_H + 420) continue;
-      if (warn) { g.color(255, 220, 120, 120 + 100 * (Math.floor(clock / 6) % 2)); ring(g, x, y, K.POOL_DRAG, K.POOL_DRAG, 8, a => Math.floor(a / 0.12) % 2); }
-      g.color(70, 4, 12, 200);
-      for (let i = -5; i <= 5; i++) block(g, x - (6 - Math.abs(i)) * 14 * grow, y + i * 9 * grow, (6 - Math.abs(i)) * 28 * grow, 9);
-      for (let r = 1; r <= 4; r++) {
-        g.color(warn ? 150 : 214, 18, 28, warn ? 130 : 235);
-        ring(g, x, y, r * 26 * grow, r * 26 * grow, 10, a => Math.floor((a + clock * 0.05 * (5 - r)) / 0.7) % 2 === 0);
-      }
+  if (k.state === 'tongue' && k.lick) {
+    const q = k.lick, c = Math.cos(q.a), s = Math.sin(q.a), live = q.t >= K.LICK_WARN, p = q.who === null ? null : players.find(o => o.id === q.who);
+    const len = p ? Math.hypot(p.x - k.x, p.y - k.y) : K.LICK_LEN * (live ? clamp((q.t - K.LICK_WARN) / 6) : 1), a = p ? Math.atan2(p.y - k.y, p.x - k.x) : q.a;
+    for (let d = 60; d < len; d += live ? 14 : 30) {
+      const x = sx + Math.cos(a) * d, y = sy + Math.sin(a) * d;
+      if (live) { g.color(90, 0, 20); block(g, x - 16, y - 14, 32, 28); g.color(232, 90, 130); block(g, x - 12, y - 10, 24, 20); g.color(255, 170, 190); block(g, x - 8, y - 10, 12, 4); }
+      else { g.color(255, 220, 120, 110 + blink * 130); block(g, x - s * K.LICK_HALF - 4, y + c * K.LICK_HALF - 4, 8, 8); block(g, x + s * K.LICK_HALF - 4, y - c * K.LICK_HALF - 4, 8, 8); }
+    }
+    if (p) g.label('RUN AWAY!', p.x - camX, p.y - camY - 90, 2, rgb(255, 150, 180));
+  }
+  if (k.state === 'islands' && k.isles) {
+    const at = k.tide ?? 0, flood = at >= K.ISLE_WARN, rise = clamp(at / K.ISLE_WARN);
+    g.color(160, 6, 24, flood ? 200 : Math.round(90 * rise)); g.fill(0, 0, VIEW_W, VIEW_H);
+    for (let i = 0; i < 40; i++) { g.color(255, 90, 90, flood ? 200 : 90); block(g, (i * 263 + clock * 3) % VIEW_W, (i * 149 + Math.sin(clock * 0.05 + i) * 30 + VIEW_H) % VIEW_H, 28, 6); }
+    const r = K.isleR(k.hits);
+    for (const [ix, iy] of k.isles) {
+      const x = ix - camX, y = iy - camY;
+      pad(x, y + 6, r + 10, (r + 10) / 1.4, [60, 6, 12, 255]); pad(x, y, r, r / 1.4, [206, 110, 100, 255]); pad(x - 6, y - 6, r * 0.6, r * 0.38, [236, 160, 140, 255]);
+      g.color(255, 236, 170, 160 + blink * 90); ring(g, x, y, r + 14, (r + 14) / 1.4, 8);
     }
   }
-  if (k.arcs) { // shok arcs: a dotted line, then current
-    const live = k.arcT >= K.arcWarn(k.hits);
-    for (const a of k.arcs) {
-      for (let i = 2; i * 22 < K.ARC_REACH; i++) {
-        const d = i * 22, jit = live ? (((i * 7 + clock) % 5) - 2) * 5 : 0;
-        const x = k.x - camX + Math.cos(a) * d - Math.sin(a) * jit, y = k.y - camY + Math.sin(a) * d + Math.cos(a) * jit;
-        if (x < -40 || x > VIEW_W + 40 || y < -40 || y > VIEW_H + 40) continue;
-        if (live) {
-          g.color(120, 200, 255, 200); block(g, x - 16, y - 16, 32, 32);
-          g.color(255, 255, 200); block(g, x - 8, y - 8, 16, 16);
-        } else if (i % 2) {
-          g.color(255, 220, 120, 110 + 120 * (Math.floor(clock / 5) % 2)); block(g, x - 4, y - 4, 8, 8);
-        }
-      }
-    }
-  }
-  if (k.state === 'aim' || k.state === 'leap') {
-    g.color(0, 0, 0, 80);
-    for (let i = -4; i <= 4; i++) block(g, k.x - camX - (5 - Math.abs(i)) * 28, k.y - camY + i * 16, (5 - Math.abs(i)) * 56, 16);
-    g.color(255, 220, 120, 140 + 100 * (Math.floor(clock / 6) % 2));
-    ring(g, k.tx - camX, k.ty - camY, K.LAND_R, K.LAND_R / 1.6, 16);
+  if (k.state === 'burrow') {
+    const run = K.tunnelTime(k.hits), swell = clamp((k.t - run) / K.SWELL);
+    if (swell > 0) { g.color(255, 220, 120, 140 + blink * 100); ring(g, sx, sy, K.BURST_R, K.BURST_R / 1.4, 16); }
+    const r = 60 + swell * 90;
+    pad(sx, sy + 8, r, r * 0.55, [40, 8, 12, 220]); pad(sx, sy - 6 - swell * 20, r * 0.75, r * 0.4, [150, 70, 74, 255]); pad(sx - 8, sy - 14 - swell * 26, r * 0.4, r * 0.2, [200, 108, 100, 255]);
+    g.color(100, 20, 30); for (let i = 0; i < 9; i++) { const a = i * 0.7 + Math.floor(clock / 6), d = r * (0.7 + (i % 3) * 0.2); block(g, sx + Math.cos(a) * d, sy + Math.sin(a) * d * 0.55 - (clock + i * 7) % 16, 10, 10); }
   }
 }
-
 /**
  * What its body is doing: how wide and tall it is drawn (`sx`, `sy`), how far it leans (`tilt`) and how far it is jerked
  * from its spot (`dx`, `dy`). All taken from its state, so it is the same for everyone.
@@ -105,30 +103,20 @@ function body(k, clock) {
   if (k.state === 'rise') {
     tremble(10 * (1 - k.t / K.RISE) + 2);
     squash(-0.1 * Math.sin(clamp((k.t / K.RISE - 0.6) / 0.4) * Math.PI)); // a roar as it clears the blood
-  } else if (k.state === 'spit') {
-    const every = [46, 38, 32][k.hits], at = k.t % every;
-    breathe(0.09, 0.025);
-    if (k.t < every * 4) {
-      if (at > every - 12) squash(0.14 * (at - (every - 12)) / 12); // gathers it up
-      else if (at >= 1 && at < 14) { squash(-0.2 * Math.sin(at / 14 * Math.PI)); b.tilt -= 0.07 * Math.sin(at / 14 * Math.PI); } // and heaves it out
-    }
-  } else if (k.state === 'wave') {
-    if (k.t < 30) { squash(-0.16 * k.t / 30); b.dy -= 40 * k.t / 30; tremble(3); } // rears up
-    else if (k.t < 40) { squash(-0.16 + 0.44 * (k.t - 30) / 10); b.dy -= 40 * (40 - k.t) / 10; } // and slams down
-    else squash(0.28 * Math.max(0, 1 - (k.t - 40) / 24) * Math.cos((k.t - 40) * 0.35));
-  } else if (k.state === 'arcs') {
-    const warn = K.arcWarn(k.hits), at = k.arcT ?? 0;
-    if (at < warn) { squash(0.26 * at / warn); tremble(9 * at / warn); } // swells with current
-    else { squash(-0.2 * Math.max(0, 1 - (at - warn) / K.ARC_LEN)); b.dy -= 14; tremble(5); }
-  } else if (k.state === 'pull') {
-    if (k.t < K.POOL_WARN) { squash(0.2 * k.t / K.POOL_WARN); tremble(5 * k.t / K.POOL_WARN); } // draws a breath
-    else { squash(-0.08 + Math.sin(clock * 0.2) * 0.06); tremble(2); }
-  } else if (k.state === 'aim') {
-    const p = clamp(k.t / [34, 26, 20][k.hits]);
-    squash(0.3 * p); // crouches to spring
-    tremble(7 * p);
+  } else if (k.state === 'beat') {
+    const p = clamp(1 - Math.abs(k.t - k.at) / 16);
+    squash(-0.24 * p); breathe(0.05, 0.03);
+  } else if (k.state === 'brood') {
+    if (k.t < 90) { squash(Math.sin(k.t * 0.45) * 0.16); tremble(6); } else breathe(0.08, 0.04);
+  } else if (k.state === 'tongue') {
+    const q = k.lick;
+    if (q && q.t < K.LICK_WARN) { squash(0.22 * q.t / K.LICK_WARN); tremble(5); } else { squash(-0.14); tremble(2); }
+  } else if (k.state === 'islands') {
+    if ((k.tide ?? 0) < K.ISLE_WARN) { squash(0.3 * (k.tide ?? 0) / K.ISLE_WARN); tremble(7); } else { squash(-0.2); b.dy -= 24; }
+  } else if (k.state === 'aim') { // (only the Puppet Master's memory of it still springs)
+    squash(0.25); tremble(6);
   } else if (k.state === 'leap') {
-    squash(-0.16 * Math.sin(clamp(k.t / K.LEAP) * Math.PI)); // drawn out while it is fastest
+    squash(-0.14);
   } else if (k.state === 'stranded') {
     squash(0.13);
     if (k.mood === 0) breathe(0.07, 0.05);
@@ -149,14 +137,11 @@ function body(k, clock) {
 /** How its own body moves under that: the arch of its back, its jaws, and the wriggle running down it. */
 function limbs(k, clock) {
   if (k.state === 'rise') return { gape: 0.3 + 0.7 * clamp((k.t / K.RISE - 0.6) * 4), phase: clock / 34, wave: 1 };
-  if (k.state === 'spit') {
-    const every = [46, 38, 32][k.hits], at = k.t % every, going = k.t < every * 4;
-    const gape = !going ? 0.4 : at > every - 12 ? 0.4 - 0.3 * (at - (every - 12)) / 12 : at < 18 ? 1 - at / 30 : 0.4;
-    return { gape, phase: clock / 70, wave: 0.5 };
-  }
-  if (k.state === 'wave') return { gape: k.t < 40 ? 0.4 + 0.6 * clamp(k.t / 30) : 1 - 0.6 * clamp((k.t - 40) / 30), arch: k.t < 40 ? 0.4 * clamp(k.t / 30) : 0.4 * clamp((46 - k.t) / 6), phase: clock / 50, wave: 0.5 };
-  if (k.state === 'aim') return { gape: 0.3 + 0.5 * clamp(k.t / 26) };
-  if (k.state === 'leap') return { gape: 0.45 + 0.55 * clamp(k.t / K.LEAP), wave: 0.7 };
+  if (k.state === 'beat') return { gape: 0.2 + 0.8 * clamp(1 - Math.abs(k.t - k.at) / 14), phase: clock / 70, wave: 0.3 };
+  if (k.state === 'brood') return { gape: k.t < 90 ? 0.6 + Math.sin(k.t * 0.45) * 0.4 : 0.35, phase: clock / 50, wave: 0.6 };
+  if (k.state === 'tongue') return { gape: 1, phase: clock / 60, wave: 0.3 };
+  if (k.state === 'islands') return { gape: 0.8, phase: clock / 30, wave: 0.9 };
+  if (k.state === 'aim' || k.state === 'leap') return { gape: 0.8, wave: 0.7 };
   if (k.state === 'death') { const p = clamp(k.t / K.DEATH); return { gape: 1 - p, phase: clock / 24, wave: 1 - p }; }
   if (k.mood === 2) return { gape: 1, phase: clock / 16, wave: 1 };
   if (k.mood === 1) return { gape: 0.65, phase: clock / 26, wave: 0.75 };
@@ -180,11 +165,13 @@ export function paintKing(g, ws, camX, camY, clock, viewer) {
   const k = ws.king;
   if (!k) return;
   const x = k.x - camX, y = k.y - camY, ctx = g.ctx;
+  const under = k.state === 'burrow'; // only the ground moves
+  if (under) return;
   const up = k.state === 'rise' ? clamp(k.t / K.RISE) : 1;
   const sunk = k.state === 'death' ? clamp((k.t / K.DEATH - 0.5) * 2) : 0; // it slides back under at the very end
   const move = limbs(k, clock), image = shokFrame({ gape: move.gape });
   const b = body(k, clock);
-  if (!k.alt && up >= 1) { // its weight on the ground
+  if (up >= 1) { // its weight on the ground
     g.color(30, 0, 6, Math.round(70 * (1 - sunk)));
     block(g, x - SW * 0.3 * b.sx, y + FOOT - 28, SW * 0.6 * b.sx, 32);
     block(g, x - SW * 0.22 * b.sx, y + FOOT - 44, SW * 0.44 * b.sx, 64);
@@ -194,10 +181,11 @@ export function paintKing(g, ws, camX, camY, clock, viewer) {
     const shown = Math.max(0.02, up * (1 - sunk));
     // it points the way it lunges, and stays lying that way until the next lunge: it does not swivel after you
     if (k.state === 'rise') faced = Math.PI;
+    else if (k.state === 'tongue' && k.lick) faced = k.lick.a;
     else if (k.state === 'aim' || k.state === 'leap') faced = Math.atan2(k.ty - k.fy, k.tx - k.fx);
     const lie = swing('shokking', faced), middle = SH / 2 - FOOT;
     // see-through while you are behind it
-    const hidden = viewer && Math.hypot(viewer.x - k.x, viewer.y - (k.y - k.alt - middle)) < SW * 0.34;
+    const hidden = viewer && Math.hypot(viewer.x - k.x, viewer.y - (k.y - middle)) < SW * 0.34;
     const flash = k.pain > 0 && k.pain % 8 < 4;
     ctx.save();
     ctx.globalAlpha = (hidden ? 0.62 : 1) * (flash ? 0.55 : 1) * (1 - sunk * 0.6);
@@ -221,14 +209,6 @@ export function paintKing(g, ws, camX, camY, clock, viewer) {
     if (flash) spatter(g, x, y - SH * 0.3, 1 - k.pain / K.PAIN, 14, SW * 0.34, [240, 30, 44]);
   }
   if (k.thud > 0) spatter(g, x, y + FOOT - 16, 1 - k.thud / K.THUD, 26, SW * 0.56, [150, 100, 84]);
-  if (k.state === 'wave' && k.t >= 40 && k.t < 70) spatter(g, x, y + FOOT - 16, (k.t - 40) / 30, 22, SW * 0.5, [214, 18, 28]);
-  if (k.state === 'spit') { // the blood going up out of it
-    const every = [46, 38, 32][k.hits], at = k.t % every;
-    if (k.t < every * 4 && at >= 1 && at < 22) {
-      g.color(214, 18, 28);
-      for (let i = 0; i < 7; i++) block(g, x + (i - 3) * (10 + at * 3), y - SH * 0.55 - at * (22 - i % 3 * 4) + at * at * 0.4, 20, 28);
-    }
-  }
   if (k.state === 'death') for (let i = 0; i < 2; i++) spatter(g, x, y + FOOT - 20, (k.t / 46 + i / 2) % 1, 16, SW * 0.52, [190, 14, 26]);
   if (k.state === 'stranded') {
     const words = k.mood === 2 ? 'LOOK OUT!' : k.cut > 0 ? 'CUTTING...' : 'HOLD E';
@@ -245,9 +225,9 @@ export function hudKing(g, ws, viewer) {
   g.color(24, 4, 8, 220); g.fill(left, 30, 400, 34);
   g.color(180, 30, 50); g.fill(left, 30, 400, 3);
   g.label('THE SHOKKING', left + 100, 40, 2, rgb(255, 210, 200));
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < K.HITS; i++) {
     g.color(...(i >= k.hits ? [230, 40, 55] : [70, 40, 44]));
-    g.fill(left + 220 + i * 56, 40, 48, 16);
+    g.fill(left + 216 + i * 44, 40, 38, 16);
   }
   if (!viewer || k.state === 'death') return;
   const dx = k.x - viewer.x, dy = k.y - viewer.y;

@@ -22,7 +22,7 @@ const trails = new Map(); // who is being followed, and where -> where they have
 export function followers(g, state, player, cx, cy, inside = false) {
   const key = `${player.id} ${inside}`;
   // (a Lusk walking with you as crew is not drawn twice)
-  const own = (state.pals?.got ?? []).filter(kind => !(kind === 'climb' && state.players[9]?.kind === 'lusk')).map(kind => ({ kind }));
+  const own = (state.pals?.got ?? []).filter(kind => P.PALS[kind]).map(kind => ({ kind }));
   if (inside) own.push(...(state.pets ?? []).map(([, , from, which]) => ({ from, which })));
   let t = trails.get(key);
   if (!t || Math.hypot(t[0].x - player.x, t[0].y - player.y) > 300) trails.set(key, t = [{ x: player.x, y: player.y }]);

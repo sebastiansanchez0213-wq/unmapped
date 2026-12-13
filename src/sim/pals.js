@@ -3,6 +3,7 @@
 // and something to find. A player down there has player.deep = { id, back } and x, y of that place; the planet above
 // does not touch them. State: state.pals. No drawing, no input.
 
+import { PLANETS } from './starchart.js';
 import { WORLDS } from './worlds.js';
 import { shipPlace, inHull } from './primer.js';
 import { spend } from './bag.js';
@@ -11,13 +12,11 @@ const pal = (name, home, can, how, off) => ({ name, home, can, how, off });
 export const PALS = {
   stride: pal('STILTON', 'Osseon', 'STRIDE', 'FEED IT 2 SOUL CAPS (HOLD E)', [900, 500]),
   swim: pal('ACID RAY', 'Osseon', 'SWIM', 'FOLLOW IT, THEN HOLD E', [-800, 600]),
-  glow: pal('VESPER', 'Vigil', 'GLOW', 'STAY NEAR. DO NOT RUN', [700, -600]),
-  float: pal('VEYL FLOATER', 'Vigil', 'FLOAT', 'BRING 3 LEVLEDGE (HOLD E)', [-700, -500]),
-  dig: pal('IVORY WORM', 'Tempus', 'DIG', 'GO NEAR, THEN GET CLEAR OF ITS STRIKE 3 TIMES', [800, 500]),
-  smash: pal('BELLBACK', 'Derma', 'SMASH', 'E: HEAR ITS TUNE, THEN RING IT BACK', [-800, 600]),
-  reveal: pal('LAMPLOOKER', 'Lethe', 'REVEAL', 'MOVE ONLY WHILE ITS EYES ARE SHUT', [900, -500]),
-  pull: pal('HOOKNECK', 'Lethe', 'PULL', 'E: TAKE ITS HOOK, AND WIN THE TUG OF WAR', [700, 520]),
-  climb: pal('LUSK', 'Tempus', 'CLIMB', 'DO AS IT DOES: STAND, WALK, RUN (SHIFT)', [-800, 500]),
+  glow: pal('VESPER', 'Stormloom', 'GLOW', 'STAY NEAR. DO NOT RUN', [700, -600]),
+  float: pal('NEEDLEFIN', 'Corona', 'FLOAT', 'BRING 3 PULSE BULBS (HOLD E)', [-700, -500]),
+  smash: pal('TONGUE SLUG', 'Derma', 'SMASH', 'E: HEAR ITS TUNE, THEN RING IT BACK', [-800, 600]),
+  pull: pal('HAND SPIDER', 'Derma', 'PULL', 'E: LET IT GRAB YOU, AND WIN THE TUG OF WAR', [700, 520]),
+  climb: pal('SKITTERLEG', 'Corona', 'CLIMB', 'DO AS IT DOES: STAND, WALK, RUN (SHIFT)', [-800, 500]),
   gnaw: pal('MEATMITE', 'Flesheng', 'GNAW', 'E: THEN DROP TREATS ALL THE WAY TO YOUR SHIP', [900, -600]),
   unlock: pal('CURSOR MOUSE', 'Circuitra', 'UNLOCK', 'CLICK IT 5 TIMES AS IT DARTS', [-700, -500]),
 };
@@ -62,10 +61,11 @@ const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 export const stateOf = state => {
   const p = (state.pals ??= { got: [], at: {}, done: {}, found: [], dug: {} });
   p.wild ??= {};
-  if (state.tamed?.includes('lusk') && !p.got.includes('climb')) p.got.push('climb'); // (tamed before it could climb)
+  if (p.got.some(k => !PALS[k])) p.got = p.got.filter(k => PALS[k]); // (creatures that are pets no longer, in an old save)
+  for (const [k, w] of Object.entries(p.wild)) if (w.home !== PALS[k]?.home) delete p.wild[k]; // (or one that has moved planet)
   return p;
 };
-export const has = (state, kind) => !!state.pals?.got.includes(kind) || (kind === 'climb' && !!state.tamed?.includes('lusk'));
+export const has = (state, kind) => !!state.pals?.got.includes(kind);
 
 // ---- places on the planets ----
 
@@ -101,7 +101,7 @@ export const bellsOf = state => BELLS.map((b, i) => place(state, 'smash', 0, b))
 /** What is known of a wild one: where it is, and how far you have got with it. */
 function wild(state, kind) {
   const p = stateOf(state);
-  return (p.wild[kind] ??= { ...place(state, kind, 0), n: 0, t: 0, s: 'idle', hop: 0 });
+  return (p.wild[kind] ??= { ...place(state, kind, 0), home: PALS[kind].home, n: 0, t: 0, s: 'idle', hop: 0 });
 }
 /** The creatures still wild on this planet: { kind, x, y, n, t, s }. */
 export function wildsOn(state) {
@@ -112,23 +112,18 @@ export function wildsOn(state) {
   });
 }
 
-/** It is yours. The Lusk is also an alien who can come with you. */
+/** It is yours. */
 export function award(state, kind) {
   const p = stateOf(state);
   if (!p.got.includes(kind)) p.got.push(kind);
   delete p.wild[kind];
-  if (kind !== 'climb') return;
-  state.tamed = [...new Set([...state.tamed ?? [], 'lusk'])];
-  state.companion = state.companion && state.companion !== 'none' ? state.companion : 'lusk';
-  state.justTamed = 'lusk';
 }
 /** It tells you what it does, and where that is wanted. */
 export function introduce(state, player, kind) {
-  const name = PALS[kind].name, places = Object.values(DEPTHS).filter(d => d.needs.includes(kind)).map(d => `${d.name} ON ${d.planet.toUpperCase()}`);
+  const name = PALS[kind].name, places = Object.values(DEPTHS).filter(d => d.needs.includes(kind) && PLANETS.includes(d.planet)).map(d => `${d.name} ON ${d.planet.toUpperCase()}`);
   tell(player, `THE ${name} IS YOURS!`,
     `${name}: I CAN ${DOES[kind]}.`,
-    `TAKE ME TO THE RINGED HOLES MARKED ${PALS[kind].can}: ${places.join(', ')}.`,
-    ...kind === 'climb' ? ['AND IF I COME WITH YOU AS CREW, YOU WALK FASTER OUTSIDE.'] : [],
+    ...places.length ? [`TAKE ME TO THE RINGED HOLES MARKED ${PALS[kind].can}: ${places.join(', ')}.`] : [],
     `YOUR CREATURES: ${stateOf(state).got.length} OF ${KINDS.length}.`);
 }
 function caught(state, player, kind) {
@@ -207,13 +202,13 @@ function pace(state, player, w, d) {
   if (w.s !== 'pace') {
     if (d < 220) {
       Object.assign(w, { s: 'pace', t: 0, n: 0, leg: 1, by: player.id, last: state.tick });
-      say(player, 'THE LUSK SETS OFF. DO AS IT DOES: STAND, WALK, RUN (SHIFT)');
+      say(player, 'THE SKITTERLEG SETS OFF. DO AS IT DOES: STAND, WALK, RUN (SHIFT)');
     }
     return;
   }
   w.last = state.tick;
   const base = place(state, 'climb', 0);
-  if (d > 600) { Object.assign(w, base, { s: 'idle', n: 0 }); return say(player, 'YOU LOST THE LUSK. IT WANDERS BACK'); }
+  if (d > 600) { Object.assign(w, base, { s: 'idle', n: 0 }); return say(player, 'YOU LOST THE SKITTERLEG. IT WANDERS BACK'); }
   const gait = GAITS[Math.floor(w.t / GAIT) % GAITS.length];
   const mine = !player.moving ? 'stand' : player.keys.shift && !player.winded ? 'run' : 'walk';
   if (w.t % GAIT >= GRACE) w.n = d < 230 && mine === gait ? w.n + 1 : Math.max(0, w.n - 1);
@@ -298,10 +293,10 @@ function befriend(state, player, kind) {
     if (ws?.bag?.sample_soul_cap > 0) ws.bag.sample_soul_cap--;
     if (++w.n < 2) return say(player, 'THE STILTON EATS IT. ONE MORE SOUL CAP');
   } else if (kind === 'float') {
-    const have = count(state, 'vigil_levledge');
-    if (have < 3) return say(player, `THE FLOATER WANTS 3 LEVLEDGE AT ONCE (YOU HAVE ${have})`);
-    spend(state, 'vigil_levledge', 3);
-    if (ws?.bag > 0) ws.bag = Math.max(0, ws.bag - 3);
+    const have = count(state, 'sample_pulse_bulb');
+    if (have < 3) return say(player, `THE NEEDLEFIN WANTS 3 PULSE BULBS AT ONCE (YOU HAVE ${have}). THEY GROW IN THE VEIN FIELDS`);
+    spend(state, 'sample_pulse_bulb', 3);
+    if (ws?.bulbs > 0) ws.bulbs = Math.max(0, ws.bulbs - 3);
   }
   caught(state, player, kind);
 }
@@ -464,16 +459,16 @@ export function usePal(state, player) {
   if (!t) return !!player.deep;
   if (t.key === 'tune') {
     Object.assign(wild(state, 'smash'), { s: 'play', t: 0, n: 0 });
-    say(player, 'THE BELLBACK RINGS. WATCH THE BELLS');
+    say(player, 'THE TONGUE SLUG SINGS. WATCH THE BELLS');
   } else if (t.key === 'bell') {
     const w = wild(state, 'smash');
     w.rung = { i: t.i, at: state.tick };
-    if (t.i !== TUNE[w.n]) { Object.assign(w, { s: 'idle', n: 0 }); say(player, 'WRONG BELL. E AT THE BELLBACK TO HEAR IT AGAIN'); }
+    if (t.i !== TUNE[w.n]) { Object.assign(w, { s: 'idle', n: 0 }); say(player, 'WRONG BELL. E AT THE TONGUE SLUG TO HEAR IT AGAIN'); }
     else if (++w.n >= TUNE.length) caught(state, player, 'smash');
     else say(player, `${w.n}/${TUNE.length}`);
   } else if (t.key === 'grab') {
     Object.assign(wild(state, 'pull'), { s: 'tug', t: 0, n: 0, by: player.id, last: state.tick });
-    say(player, 'IT HOOKS ON! WALK AWAY TO PULL. WHEN IT YANKS, STAND STILL AND HOLD E');
+    say(player, 'IT GRABS ON! WALK AWAY TO PULL. WHEN IT YANKS, STAND STILL AND HOLD E');
   } else if (t.key === 'bait') {
     Object.assign(wild(state, 'gnaw'), { s: 'lead', by: player.id, last: state.tick });
     say(player, 'IT SMELLS YOUR TREATS. E DROPS ONE: LEAD IT TO YOUR SHIP');

@@ -2,7 +2,8 @@
 // assets/art/pals, the others the same as their own worlds draw.
 
 import { frame } from './gameart.js';
-import { drawHelper } from './helperart.js';
+import { sprite } from './planetdraw.js';
+import { KINDS as SKIN, PAL as SKIN_PAL } from './dermaswarm.js';
 
 const mite = new Map();
 /** One of the meat mite's four steps (assets/flesh), once it has loaded. */
@@ -19,12 +20,11 @@ const PIC = {
   stride: { get: () => frame('pals/stilton', 1), near: 1, tail: 0.5 },
   swim: { get: (clock, left) => frame('osseon/ray', 24, left ? 12 : 0), near: 0.8, tail: 0.4, turned: true, up: 24 },
   glow: { get: (clock, left, wary) => frame(`vigil/vesper_${wary ? 'wary' : 'calm'}_0`, 40, Math.floor(clock / 8) % 40), near: 1, tail: 0.5, up: 16 },
-  float: { get: clock => frame('vigil/floater_0', 6, 4 + Math.floor(clock / 14) % 2), near: 1, tail: 0.45, up: 22 },
-  dig: { get: () => frame('pals/worm', 1), near: 2, tail: 1, left: true },
-  smash: { get: () => frame('pals/bellback', 1), near: 2, tail: 1 },
-  reveal: { get: () => frame('pals/lamplooker', 1), near: 2, tail: 1 },
-  pull: { get: () => frame('pals/hookneck', 1), near: 2, tail: 1, left: true },
-  climb: { own: true, near: 1.8, tail: 1 },
+  // Needlefin and Skitterleg, from Corona's own pictures; Tongue Slug and Hand Spider, from Derma's own letters
+  float: { get: (clock, left) => frame('corona/species4', 10, 4 + Math.floor(clock / 14) % 2, { flip: left }), most: [96, 54], turned: true, up: 22 },
+  smash: { letters: 'TONGUE SLUG', near: 7, tail: 3 },
+  pull: { letters: 'HAND SPIDER', near: 7, tail: 3 },
+  climb: { get: (clock, left) => frame('corona/species8', 10, Math.floor(clock / 8) % 2, { flip: left }), most: [96, 54], turned: true },
   gnaw: { get: miteStep, most: [80, 54] },
   unlock: { get: (clock, left) => frame(`wilds1/b0_${Math.floor(clock / 6) % 2}_${left ? 1 : 0}`, 1), most: [96, 44], turned: true },
 };
@@ -32,13 +32,9 @@ const PIC = {
 /** One creature. `trailing` draws it small; `wary` the Vesper before it is calm. */
 export function drawCreature(g, kind, x, y, clock, { goingLeft = false, trailing = false, wary = false, moving = trailing } = {}) {
   const p = PIC[kind];
-  if (p.own) { // the Lusk, as it is drawn when it comes with you
-    const c = g.ctx, s = trailing ? p.tail : p.near;
-    c.save();
-    c.translate(Math.round(x), Math.round(y));
-    c.scale(s, s);
-    drawHelper(c, 'lusk', 0, -27, goingLeft ? 'left' : 'right', moving, clock);
-    c.restore();
+  if (p.letters) {
+    const k = SKIN.find(q => q.name === p.letters);
+    sprite(g, k.art[moving ? Math.floor(clock / 8) % k.art.length : 0], SKIN_PAL, x, y, trailing ? p.tail : p.near, goingLeft);
     return;
   }
   const image = p.get(clock, goingLeft, wary);

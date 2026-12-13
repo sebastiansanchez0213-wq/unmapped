@@ -1,22 +1,25 @@
 // THE SHOKKING (web only): a shok over twice the size (so that the whole of it fits on the screen), Flesheng's captain. Drive your hand down on the bait stake on
-// the shore (E, once you have tasted shok meat) and it comes up. It spits blood, rolls a ring of it across the ground
-// and lunges; after its last lunge of a round it lies stranded and can be cut. Three cuts end it. Plain JSON in ws.king.
-
+// the shore (E, once you have tasted shok meat) and it comes up. It fights like nothing else does:
+//   HEARTBEAT   the shore beats with its heart. On each beat, be standing still: it hunts what moves.
+//   THE BROOD   it coughs up young shoks that chase you and then burst.
+//   TONGUE      it lashes its tongue down a line and reels you in. Run straight away until it snaps.
+//   BLOOD TIDE  the shore floods. Be standing on one of the knots of meat when it does.
+//   BURROW      it goes under and tunnels after you, then comes up where the ground swells.
+// After burrowing it lies stranded and can be cut. Four cuts end it. Plain JSON in ws.king.
 import * as L from './fleshland.js';
 import { nextRandom } from './rng.js';
 import { gain } from './bag.js';
 
-export const RISE = 150, LEAP = 110, LAND_R = 170, BLOB_R = 62, GAP = 0.9, CUT = 90, STRANDED = 520, DEATH = 170, REACH = 230;
+export const RISE = 150, BURST_R = 170, CUT = 90, STRANDED = 380, DEATH = 170, REACH = 230, HITS = 4;
 export const THUD = 28, PAIN = 36; // how long a landing and a cut show on it
-// its own two tricks, once it has been cut: SHOK ARCS (marked lines of current crack out of it) and THE UNDERTOW (whirlpools of blood)
-export const ARC_LEN = 14, ARC_WIDTH = 24, ARC_REACH = 1300, ARC_GAP = 26;
-export const POOL_DRAG = 330, POOL_SWALLOW = 46, POOL_WARN = 44, POOL_T = 230;
-export const arcWarn = hits => (hits >= 2 ? 46 : 60);
-const onRay = (p, k, a) => {
-  const dx = p.x - k.x, dy = p.y - k.y, along = dx * Math.cos(a) + dy * Math.sin(a);
-  return along > 0 && along < ARC_REACH && Math.abs(-dx * Math.sin(a) + dy * Math.cos(a)) < ARC_WIDTH;
-};
-
+export const BEAT_EARLY = 9, BEAT_LATE = 7; // the moment round a beat when you must not be moving
+export const YOUNG_HATCH = 36, YOUNG_SWELL = 270, YOUNG_END = 306, YOUNG_POP = 80;
+export const LICK_WARN = 34, LICK_LEN = 620, LICK_HALF = 30, LICK_EAT = 150, LICK_SNAP = 150;
+export const ISLE_WARN = 96, ISLE_LIVE = 50;
+export const isleR = hits => 76 - Math.min(3, hits) * 7;
+export const SWELL = 30;
+export const tunnelTime = hits => 160 - Math.min(3, hits) * 18;
+const SPECIALS = ['beat', 'brood', 'tongue', 'islands'];
 const say = (player, text) => { player.notice = text; player.noticeId++; };
 const tell = (player, ...lines) => { player.talk = { n: (player.talk?.n ?? 0) + 1, lines }; };
 const near = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -47,12 +50,27 @@ export const atStake = (ws, player) => !ws.king && ws.stake && Math.hypot(player
 export function summon(ws, player, out) {
   if (!(ws.meat >= 1) && !player.hover?.on) return say(player, 'THE STAKE WANTS A TASTE OF SHOK ON IT. HARVEST SHOK MEAT FIRST');
   const [x, y] = ws.stake;
-  ws.king = { state: 'rise', t: 0, x, y: y - 120, fx: x, fy: y - 120, tx: x, ty: y, alt: 0, hits: 0, leaps: 0, cut: 0, mood: 0, blobs: [], ring: null };
+  ws.king = { state: 'rise', t: 0, x, y: y - 120, tx: x, ty: y, hits: 0, leaps: 0, todo: 0, turn: 0, cut: 0, mood: 0, young: [] };
   ws.shok = null;
   for (const p of out) say(p, 'YOU RAP THE BAIT STAKE. THE WHOLE SEA HEAVES...');
 }
 
 const go = (k, state) => { k.state = state; k.t = 0; };
+
+/** The next thing it does: two of its tricks, then down into the ground after you. */
+function next(k) {
+  if (k.todo > 0) { k.todo--; return go(k, SPECIALS[k.turn++ % SPECIALS.length]); }
+  k.leaps = k.hits >= 2 ? 2 : 1;
+  go(k, 'burrow');
+}
+const round = k => { k.todo = 2; next(k); };
+
+/** A dry spot near (x, y). (`ws.box` is the Puppet Master's stage, when he remembers it: nothing leaves that.) */
+function dry(ws, x, y) {
+  if (ws.box) return [Math.round(Math.max(ws.box[0], Math.min(ws.box[1], x))), Math.round(Math.max(ws.box[2], Math.min(ws.box[3], y)))];
+  for (let i = 0; i < 20 && L.isSea(x, y); i++) { x += (ws.stake[0] - x) * 0.2; y += (ws.stake[1] - y) * 0.2; }
+  return [Math.round(x), Math.round(y)];
+}
 
 /** Once a tick while it is up. `kill(player, how)` and `shove(player, dx, dy)` are the planet's own. */
 export function tickKing(state, ws, out, kill, shove) {
@@ -60,96 +78,106 @@ export function tickKing(state, ws, out, kill, shove) {
   if (!k) return;
   ws.shok = null;
   ws.wait = 900;
+  k.young ??= [];
   const here = out.filter(p => near(p, k) < 1800);
   if (!here.length && k.state !== 'death') { ws.king = null; return; }
   const target = here.reduce((a, b) => (near(a, k) <= near(b, k) ? a : b), here[0]);
+  const open = p => !(p.frozen > 0) && !(p.hover?.on || p.untouched);
   const fatal = (test, how) => {
-    const victim = here.find(p => !(p.frozen > 0) && !(p.hover?.on || p.untouched) && test(p));
+    const victim = here.find(p => open(p) && test(p));
     if (victim) kill(victim, how);
     return !!victim;
   };
   k.t++;
   if (k.thud > 0) k.thud--;
   if (k.pain > 0) k.pain--;
-
-  // blood already in the air comes down whatever else it is doing
-  for (const b of k.blobs) b[2]--;
-  for (const b of k.blobs) if (b[2] <= 0 && b[2] > -14 && fatal(p => Math.hypot(p.x - b[0], p.y - b[1]) < BLOB_R - 8, 'THE SHOKKING\'S BLOOD BURNED YOU')) return;
-  k.blobs = k.blobs.filter(b => b[2] > -14);
-  if (k.ring) { // [x, y, gap angle, age]
-    const [x, y, gap] = k.ring, r = 60 + (++k.ring[3]) * 3.2;
-    if (fatal(p => {
-      const off = Math.atan2(p.y - y, p.x - x) - gap;
-      return Math.abs(Math.hypot(p.x - x, p.y - y) - r) < 18 && Math.abs(Math.atan2(Math.sin(off), Math.cos(off))) > GAP / 2;
-    }, 'THE SHOKKING\'S WAVE TOOK YOU')) return;
-    if (r > 900) k.ring = null;
-  }
+  const hits = Math.min(3, k.hits);
 
   if (k.state === 'rise') {
-    if (k.t >= RISE) { k.leaps = 2; go(k, 'spit'); }
-  } else if (k.state === 'spit') { // volleys of blood: one on you, the rest about you
-    const every = [46, 38, 32][k.hits];
-    if (k.t % every === 1 && k.t < every * 4 && target) {
-      const n = 3 + k.hits * 2;
-      for (let i = 0; i < n; i++) {
-        const a = nextRandom(state) * Math.PI * 2, d = i ? 90 + nextRandom(state) * 190 : 0;
-        k.blobs.push([Math.round(target.x + Math.cos(a) * d), Math.round(target.y + Math.sin(a) * d), 62 - k.hits * 6]);
-      }
-    }
-    if (k.t >= every * 4 + 60) go(k, k.hits ? ['wave', 'arcs', 'pull'][k.alt++ % 3] : 'aim');
-  } else if (k.state === 'arcs') { // SHOK ARCS: it swells, then lines of current crack out of it; two volleys, stand in the gaps
-    const warn = arcWarn(k.hits), per = warn + ARC_LEN + ARC_GAP, at = k.t % per;
-    if (k.t > per * 2) { k.arcs = null; return go(k, 'aim'); }
-    if (at === 1 && target) {
-      const base = Math.atan2(target.y - k.y, target.x - k.x) + (k.t > per ? 0.35 : 0), n = 3 + k.hits;
-      k.arcs = Array.from({ length: n }, (_, i) => Math.round((base + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.82) * 100) / 100);
-    }
-    k.arcT = at;
-    if (at >= warn && at < warn + ARC_LEN && k.arcs && fatal(p => k.arcs.some(a => onRay(p, k, a)), 'THE SHOKKING\'S CURRENT STRUCK YOU')) return;
-    if (at >= warn + ARC_LEN) k.arcs = null;
-  } else if (k.state === 'pull') { // THE UNDERTOW: whirlpools of blood open round you, drag you in and swallow you
+    if (k.t >= RISE) round(k);
+  } else if (k.state === 'beat') { // HEARTBEAT
+    const beats = 4 + hits;
     if (k.t === 1) {
-      for (const q of here) say(q, 'THE UNDERTOW! GET OUT OF THE WHIRLPOOLS (HOLD SHIFT TO RUN)');
-      k.pools = Array.from({ length: 2 + (k.hits >= 2 ? 1 : 0) }, (_, i) => {
-        const a = (i + nextRandom(state) * 0.6) / 2.4 * Math.PI * 2, d = 130 + nextRandom(state) * 200;
-        return [Math.round(target.x + Math.cos(a) * d), Math.round(target.y + Math.sin(a) * d)];
+      k.n = 0;
+      k.at = 80;
+      for (const q of here) say(q, 'ITS HEART BEATS. BE STANDING STILL ON EVERY BEAT');
+    }
+    if (k.t >= k.at - BEAT_EARLY && k.t <= k.at + BEAT_LATE && fatal(p => !!(p.keys?.x || p.keys?.y), 'IT FELT YOU MOVE')) return;
+    if (k.t === k.at) k.thud = THUD >> 1;
+    if (k.t === k.at + BEAT_LATE) {
+      if (++k.n >= beats) return next(k);
+      k.at = k.t + 30 + Math.floor(nextRandom(state) * (46 - hits * 6)); // never quite in time
+      k.from = k.t;
+    }
+  } else if (k.state === 'brood') { // THE BROOD
+    if (k.t === 1) {
+      for (const q of here) say(q, 'THE BROOD! KEEP AHEAD OF THEM, THEN GET CLEAR BEFORE THEY BURST');
+      k.young = Array.from({ length: 4 + hits }, (_, i) => {
+        const a = i * 2.4 + nextRandom(state);
+        return [Math.round(k.x + Math.cos(a) * 150), Math.round(k.y + Math.sin(a) * 90), -i * 14];
       });
     }
-    if (k.t >= POOL_WARN) for (const q of k.pools) { // they crawl towards you
-      const dx = target.x - q[0], dy = target.y - q[1], d = Math.hypot(dx, dy) || 1;
-      q[0] = Math.round((q[0] + dx / d * 0.9) * 100) / 100;
-      q[1] = Math.round((q[1] + dy / d * 0.9) * 100) / 100;
+    for (const y of k.young) {
+      const age = ++y[2];
+      if (age < YOUNG_HATCH || age >= YOUNG_SWELL || !target) continue;
+      const dx = target.x - y[0], dy = target.y - y[1], d = Math.hypot(dx, dy) || 1, v = 2.3 + hits * 0.25 + ((age % 60) < 18 ? 1.1 : 0);
+      y[0] = Math.round((y[0] + dx / d * v) * 10) / 10;
+      y[1] = Math.round((y[1] + dy / d * v) * 10) / 10;
     }
-    if (k.t >= POOL_WARN && k.t % 3 === 0) {
-      for (const p of here) {
-        if (p.frozen > 0 || p.hover?.on || p.untouched) continue;
-        for (const [x, y] of k.pools) if (Math.hypot(p.x - x, p.y - y) < POOL_DRAG) shove(p, x - p.x, y - p.y, 5, 0);
-      }
+    if (fatal(p => k.young.some(([x, y, age]) => age >= YOUNG_HATCH && (age < YOUNG_SWELL ? Math.hypot(p.x - x, p.y - y) < 24 : age >= YOUNG_END && Math.hypot(p.x - x, p.y - y) < YOUNG_POP)), 'THE BROOD GOT YOU')) return;
+    k.young = k.young.filter(y => y[2] < YOUNG_END + 8);
+    if (!k.young.length) return next(k);
+  } else if (k.state === 'tongue') { // TONGUE: lick = { a, t, who, far }
+    const lashes = 2 + (hits >= 2 ? 1 : 0);
+    if (k.t === 1) { k.n = 0; k.lick = null; }
+    if (!k.lick && target) {
+      k.lick = { a: Math.round(Math.atan2(target.y - k.y, target.x - k.x) * 1000) / 1000, t: 0, who: null, far: 0 };
     }
-    if (k.t >= POOL_WARN && fatal(p => k.pools.some(([x, y]) => Math.hypot(p.x - x, p.y - y) < POOL_SWALLOW), 'THE UNDERTOW TOOK YOU UNDER')) return;
-    if (k.t >= POOL_T) { k.pools = null; go(k, 'aim'); }
-  } else if (k.state === 'wave') {
-    if (k.t === 40) k.ring = [k.x, k.y, Math.round((Math.atan2(target.y - k.y, target.x - k.x) + (nextRandom(state) < 0.5 ? 1.1 : -1.1)) * 100) / 100, 0];
-    if (k.t >= 40 && !k.ring) go(k, 'aim');
-  } else if (k.state === 'aim') { // where it will land is marked, then it goes
-    if (k.t === 1) {
-      let x = target.x, y = target.y;
-      for (let i = 0; i < 20 && L.isSea(x, y); i++) { x += (ws.stake[0] - x) * 0.2; y += (ws.stake[1] - y) * 0.2; }
-      Object.assign(k, { fx: k.x, fy: k.y, tx: Math.round(x), ty: Math.round(y) });
+    const q = k.lick;
+    if (!q) return next(k);
+    q.t++;
+    const held = q.who === null ? null : here.find(p => p.id === q.who && open(p));
+    if (q.t === LICK_WARN) {
+      const caught = here.find(p => {
+        const dx = p.x - k.x, dy = p.y - k.y, along = dx * Math.cos(q.a) + dy * Math.sin(q.a);
+        return open(p) && along > 0 && along < LICK_LEN && Math.abs(-dx * Math.sin(q.a) + dy * Math.cos(q.a)) < LICK_HALF;
+      });
+      if (caught) { q.who = caught.id; q.far = Math.round(near(caught, k)); say(caught, 'IT HAS YOU! RUN STRAIGHT AWAY UNTIL IT SNAPS (SHIFT)'); }
+    } else if (held) {
+      const d = near(held, k);
+      shove(held, k.x - held.x, k.y - held.y, 2.2 + hits * 0.2, 0);
+      if (d < LICK_EAT) return void kill(held, 'IT REELED YOU IN');
+      if (d > q.far + LICK_SNAP) { say(held, 'SNAP! YOU ARE LOOSE'); q.who = null; q.t = 999; }
     }
-    if (k.t >= [34, 26, 20][k.hits]) go(k, 'leap');
-  } else if (k.state === 'leap') {
-    const part = Math.min(1, k.t / LEAP);
-    const e = part * part * (3 - 2 * part); // it surges along the ground: no hop (the state keeps its old name)
-    k.x = Math.round(k.fx + (k.tx - k.fx) * e);
-    k.y = Math.round(k.fy + (k.ty - k.fy) * e);
-    if (part < 1) return;
-    k.thud = THUD;
-    if (fatal(p => Math.hypot(p.x - k.x, (p.y - k.y) * 1.6) < LAND_R, 'THE SHOKKING RAN YOU DOWN')) return;
-    if (--k.leaps > 0) return go(k, 'spit');
-    k.cut = 0;
-    go(k, 'stranded');
-    for (const p of here) say(p, 'THE SHOKKING IS STRANDED! CUT IT (HOLD E). BACK OFF WHEN IT SHAKES');
+    if (q.t >= (q.who === null ? LICK_WARN + 22 : 420)) {
+      k.lick = null;
+      if (++k.n >= lashes) return next(k);
+    }
+  } else if (k.state === 'islands') { // BLOOD TIDE: the only safe ground is on the knots of meat
+    const per = ISLE_WARN + ISLE_LIVE + 20, at = (k.t - 1) % per, waves = 2 + (hits >= 2 ? 1 : 0);
+    if (k.t > per * waves) { k.isles = null; return next(k); }
+    if (at === 0 && target) {
+      const from = nextRandom(state) * 6.28;
+      k.isles = Array.from({ length: hits >= 3 ? 1 : 2 }, (_, i) => dry(ws, target.x + Math.cos(from + i * 2.6) * (170 + nextRandom(state) * 120), target.y + Math.sin(from + i * 2.6) * (130 + nextRandom(state) * 90)));
+      for (const q of here) say(q, 'BLOOD TIDE! GET ON A KNOT OF MEAT');
+    }
+    k.tide = at;
+    if (at >= ISLE_WARN && at < ISLE_WARN + ISLE_LIVE && k.isles && fatal(p => !k.isles.some(([x, y]) => Math.hypot(p.x - x, (p.y - y) * 1.4) < isleR(hits)), 'THE BLOOD TIDE TOOK YOU')) return;
+  } else if (k.state === 'burrow') { // BURROW: under the ground, after you; then the ground swells, and up it comes
+    const run = tunnelTime(hits);
+    if (k.t === 1) for (const q of here) say(q, 'IT IS UNDER THE GROUND. KEEP MOVING, AND GET AWAY WHEN IT SWELLS');
+    if (k.t <= run && target) {
+      const dx = target.x - k.x, dy = target.y - k.y, d = Math.hypot(dx, dy) || 1, v = Math.min(d, 2 + (k.t / run) * (4.6 + hits * 0.4));
+      [k.x, k.y] = dry(ws, k.x + dx / d * v, k.y + dy / d * v);
+    }
+    if (k.t >= run + SWELL) {
+      k.thud = THUD;
+      if (fatal(p => Math.hypot(p.x - k.x, (p.y - k.y) * 1.4) < BURST_R, 'IT CAME UP UNDER YOU')) return;
+      if (--k.leaps > 0) return go(k, 'burrow');
+      k.cut = 0;
+      go(k, 'stranded');
+      for (const p of here) say(p, 'THE SHOKKING IS STRANDED! CUT IT (HOLD E). BACK OFF WHEN IT SHAKES');
+    }
   } else if (k.state === 'stranded') {
     const phase = k.t % 170, lashing = phase >= 140;
     k.mood = lashing ? 2 : phase >= 100 ? 1 : 0;
@@ -164,17 +192,19 @@ export function tickKing(state, ws, out, kill, shove) {
       k.cut = 0;
       k.mood = 0;
       k.pain = PAIN;
-      if (++k.hits >= 3) {
+      if (++k.hits >= HITS) {
         go(k, 'death');
         ws.shokkingBeaten = true;
+        if (ws.box) return; // (only a memory of it)
         for (let i = 0; i < 5; i++) gain(state, cutter, 'shok_meat');
         for (const p of here) tell(p, 'The Shokking shudders from end to end and is still. The shore is yours: +5 shok meat.');
         return;
       }
-      for (const p of here) say(p, `A DEEP CUT! ${k.hits}/3. IT THRASHES UP AGAIN`);
-      k.leaps = 2 + k.hits;
-      return go(k, 'spit');
+      for (const p of here) say(p, `A DEEP CUT! ${k.hits}/${HITS}. IT THRASHES UP AGAIN`);
+      return round(k);
     }
-    if (k.t >= STRANDED) { k.leaps = 1 + k.hits; go(k, 'spit'); }
-  } else if (k.state === 'death' && k.t >= DEATH) ws.king = null;
+    if (k.t >= STRANDED) round(k);
+  } else if (k.state === 'death') {
+    if (k.t >= DEATH) ws.king = null;
+  } else round(k); // (saved in the middle of something it no longer does)
 }

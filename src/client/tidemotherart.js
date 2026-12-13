@@ -393,25 +393,6 @@ function pool(g, [px, py, age], mx, my, ox, oy, clock) {
   }
 }
 
-/** The sweep: its reach marked on the water, and the long arm (or two) itself. */
-function sweepArms(g, f, x, y, clock) {
-  const [angle, way] = f.sweep, reach = T.sweepReach(f.hits), warn = f.t <= T.SWEEP_WARN;
-  for (let n = 0; n < (T.anger(f.hits) >= 3 ? 2 : 1); n++) {
-    const a = angle + n * Math.PI, out = warn ? clamp(f.t / T.SWEEP_WARN) : 1;
-    for (let i = 1; i <= 9; i++) { // arrows ahead of it say which way it goes; foam behind says where it has been
-      const b = a + way * i * (warn ? 0.09 : 0.055), fade = 200 - i * 20;
-      if (!warn) {
-        const back = a - way * i * 0.055;
-        g.color(214, 255, 236, fade); for (let d = 90; d < reach; d += 48) knob(g, x + Math.cos(back) * (d + i * 3), y + Math.sin(back) * (d + i * 3), 8);
-      }
-    }
-    rope(g, k => {
-      const d = k * reach * out, bend = -way * Math.sin(k * Math.PI) * 18 + Math.sin(clock * 0.25 + k * 9) * 6 * k;
-      return [x + Math.cos(a) * d - Math.sin(a) * bend, y + Math.sin(a) * d + Math.cos(a) * bend - (warn ? (1 - out) * 60 * k : 0)];
-    }, 36, 9, clock);
-  }
-}
-
 /** The whirlpool: spiral foam running in, wreckage riding round, and his claw waiting in the middle. */
 function whirlpool(g, f, x, y, ox, oy, clock) {
   const on = clamp((f.t - 20) / 40);
@@ -477,25 +458,16 @@ function warnings(g, f, ox, oy, clock) {
   for (const [x, y, age, flight] of f.balls) if (age < flight) target(g, x - ox, y - oy, age / flight);
   for (const [x, y, age] of f.pools) if (age < T.INK_FLY) bands(g, [loop(circle(x - ox, y - oy, T.INK_R, 8, clock * 0.02))], alarm(clock));
   const mx = f.cx - ox, my = f.cy - oy;
-  if (f.state === 'sweep' && f.sweep) {
-    const [angle, way] = f.sweep, reach = T.sweepReach(f.hits), arrows = [];
-    bands(g, [loop(circle(mx, my, reach, 32, -way * clock * 0.008))], WARN);
-    for (let n = 0; n < (T.anger(f.hits) >= 3 ? 2 : 1); n++) {
-      if (f.t > T.SWEEP_WARN) break;
-      const turn = angle + n * Math.PI, round = (i, r) => [mx + Math.cos(turn + way * i * 0.11) * r, my + Math.sin(turn + way * i * 0.11) * r];
-      arrows.push(Array.from({ length: 7 }, (_, i) => round(i + 1, reach * 0.72)), [round(5.6, reach * 0.79), round(7, reach * 0.72), round(5.6, reach * 0.65)]); // an arrow: which way it comes
-    }
-    bands(g, arrows, alarm(clock), 10);
-  }
   if (f.state === 'whirl') bands(g, [loop(circle(mx, my, T.JAWS, 12, -clock * 0.03))], alarm(clock));
-  if (f.state === 'lunge' && f.lane && f.t < T.LUNGE_WARN) {
-    const [x, y, dx, dy] = f.lane, arrows = [], far = T.ARENA * 2 + 200;
-    const at = (d, side) => [x + dx * d - dy * side - ox, y + dy * d + dx * side - oy];
-    for (let d = 60; d < far; d += 130) arrows.push([at(d - 36, -42), at(d, 0), at(d - 36, 42)]);
-    bands(g, [-1, 1].map(side => [at(0, side * T.LUNGE_HALF), at(far, side * T.LUNGE_HALF)]), alarm(f.t));
-    bands(g, arrows, WARN);
+  for (const [x, y, ang, age] of f.chains ?? []) if (age <= T.CHAIN_WARN) { // where it starts, and which way it will drag
+    const ux = Math.cos(ang), uy = Math.sin(ang), at = (d, side) => [x + ux * d - uy * side - ox, y + uy * d + ux * side - oy];
+    bands(g, [[at(0, -T.CHAIN_HALF), at(0, T.CHAIN_HALF)]], alarm(clock), 10);
+    bands(g, [-120, 0, 120].map(s => [at(40, s - 40), at(90, s), at(40, s + 40)]), WARN);
   }
-}
+  for (const [x, y, age] of f.kegs ?? []) if (age < T.KEG_FUSE) {
+    const X = x - ox, Y = y - oy, R = T.KEG_ARM, w = T.KEG_W;
+    bands(g, [loop([[X - w, Y - R], [X + w, Y - R], [X + w, Y - w], [X + R, Y - w], [X + R, Y + w], [X + w, Y + w], [X + w, Y + R], [X - w, Y + R], [X - w, Y + w], [X - R, Y + w], [X - R, Y - w], [X - w, Y - w]])], alarm(clock * (1 + age / 40)), 6);
+  }}
 /** The captain's roll and bob as he swims: how far he leans at the top, and how high he rides. */
 const motion = (f, clock) => ({
   lean: Math.max(-56, Math.min(56, (f.vx ?? 0) * 11)) + Math.sin(clock * 0.045) * 7,
@@ -529,8 +501,7 @@ const risen = f => {
   if (f.state === 'rise') return Math.min(1, f.t / T.RISE);
   if (f.state === 'dive') return Math.max(0, 1 - f.t / 40);
   if (f.state === 'death') return Math.max(0, 1 - f.t / T.DEATH);
-  if (f.state === 'lunge') return f.t < T.LUNGE_WARN ? 0.35 : 0.8;
-  const full = { slam: 0.7, cannon: 0.7, sweep: 0.45, ink: 1, whirl: 0, surface: 1 }[f.state] ?? 1;
+  const full = { slam: 0.7, cannon: 0.7, chain: 0.6, parrot: 0.8, ink: 1, whirl: 0, surface: 1 }[f.state] ?? 1;
   return f.state === 'surface' ? 1 : full * Math.min(1, f.t / 20);
 };
 
@@ -551,7 +522,7 @@ export function drawTide(g, f, ox, oy, clock) {
   if (f.state === 'whirl' && f.t > 1) whirlpool(g, f, mx, my, ox, oy, clock);
   warnings(g, f, ox, oy, clock);
   // arm tips round about
-  if (f.state !== 'whirl' && f.state !== 'sweep') {
+  if (f.state !== 'whirl') {
     for (let k = 0; k < 4; k++) {
       const a = clock * 0.006 + k * Math.PI / 2, lx = mx + Math.cos(a) * (T.ARENA - 70), ly = my + Math.sin(a) * (T.ARENA - 70);
       rising(g, limb((Math.floor(clock / 9) + k) % 4, 47), lx, ly, f.state === 'death' ? Math.max(0.02, 1 - f.t / T.DEATH) : 1);
@@ -561,7 +532,7 @@ export function drawTide(g, f, ox, oy, clock) {
   // the captain
   const up = risen(f);
   if (up > 0.02) {
-    const glare = f.state === 'surface' ? 0 : f.state === 'lunge' || f.state === 'death' || f.state === 'ink' ? 2 : 1;
+    const glare = f.state === 'surface' ? 0 : f.state === 'parrot' || f.state === 'death' || f.state === 'ink' ? 2 : 1;
     const shake = f.state === 'death' ? (clock % 4 < 2 ? 10 : -10) : 0;
     // a darkness pooled under it
     g.color(1, 3, 14, 90);
@@ -570,16 +541,45 @@ export function drawTide(g, f, ox, oy, clock) {
     swaying(g, captain(Math.floor(clock / 7) % 4, glare), x + shake, y + 90, up, motion(f, clock), clock);
   }
   foam(g, x, y + 80, 200, clock);
-  if (f.state === 'sweep' && f.sweep) sweepArms(g, f, mx, my, clock);
   if (f.state === 'whirl' && f.t > 20) snapper(g, mx, my + 80, clock);
   for (const arm of [...f.arms].sort((a, b) => a[1] - b[1])) slamArm(g, arm, ox, oy, f.hits, clock);
   const [gx, gy] = f.gun ? [f.gun[0] - ox, f.gun[1] - oy - 30] : [mx, my - 400];
   if (f.fired && f.t < 16 && (f.state === 'dive' || f.state === 'death')) shot(g, gx + (x - gx) * f.t / 16, gy + (y - gy) * f.t / 16, 26); // his own, coming back
   for (const b of f.balls) shotInAir(g, b, gx, gy, ox, oy);
   for (const p of f.pools) if (p[2] < T.INK_FLY) pool(g, p, x, y - 90, ox, oy, clock);
-  if (f.state === 'lunge' && f.lane && f.t >= T.LUNGE_WARN) { // the water it throws aside
-    const [, , dx, dy] = f.lane;
-    for (let k = 1; k < 9; k++) for (const side of [-1, 1]) splash(g, x - dx * k * 60 - dy * side * (40 + k * 8), y - dy * k * 60 + dx * side * (40 + k * 8), k * 3, 40);
+  for (const [cx0, cy0, ang, age] of f.chains ?? []) { // the chain, iron link by iron link, an anchor at each end
+    const ux = Math.cos(ang), uy = Math.sin(ang), x0 = cx0 - ox, y0 = cy0 - oy, up = Math.min(1, age / T.CHAIN_WARN);
+    for (let s = -T.CHAIN_HALF; s <= T.CHAIN_HALF; s += 22) {
+      const lx = x0 - uy * s, ly = y0 + ux * s - (1 - up) * 90 + Math.sin(s / 40 + clock * 0.2) * 3, odd = Math.round(s / 22) % 2;
+      g.color(10, 10, 16); block(g, lx - 14, ly - 12, 28, 24); g.color(122, 134, 150); block(g, lx - 10, ly - 8, 20, 16); g.color(220, 228, 236); block(g, lx - 8, ly - 8, 12, 4); g.color(10, 10, 16); block(g, lx - 4, ly - (odd ? 2 : 4), 8, odd ? 4 : 8);
+    }
+    for (const side of [-1, 1]) {
+      const ax = x0 - uy * (T.CHAIN_HALF + 26) * side, ay = y0 + ux * (T.CHAIN_HALF + 26) * side - (1 - up) * 90;
+      g.color(10, 10, 16); block(g, ax - 12, ay - 38, 24, 70); block(g, ax - 36, ay + 12, 72, 24);
+      g.color(86, 96, 116); block(g, ax - 8, ay - 34, 16, 62); block(g, ax - 32, ay + 16, 64, 14); block(g, ax - 24, ay - 24, 48, 10); block(g, ax - 36, ay + 4, 12, 14); block(g, ax + 24, ay + 4, 12, 14);
+      g.color(190, 200, 214); block(g, ax - 8, ay - 34, 6, 60);
+    }
+    foam(g, x0, y0 + 24, 90, clock);
+  }
+  for (const [kx, ky, age] of f.kegs ?? []) {
+    const x0 = kx - ox, y0 = ky - oy;
+    if (age < T.KEG_FUSE) {
+      g.color(10, 6, 8); block(g, x0 - 22, y0 - 26, 44, 48); g.color(130, 82, 40); block(g, x0 - 18, y0 - 22, 36, 40); g.color(70, 42, 24); block(g, x0 - 18, y0 - 12, 36, 6); block(g, x0 - 18, y0 + 4, 36, 6);
+      g.color(...(Math.floor(age / Math.max(2, 10 - age / 8)) % 2 ? [255, 240, 120] : [255, 90, 40])); block(g, x0 - 6, y0 - 40, 12, 14);
+    } else {
+      const fade = 1 - (age - T.KEG_FUSE) / 22;
+      for (const [col, w] of [[[255, 110, 30], T.KEG_W], [[255, 210, 80], T.KEG_W * 0.62], [[255, 255, 220], T.KEG_W * 0.28]]) {
+        g.color(...col, Math.round(240 * fade)); block(g, x0 - w, y0 - T.KEG_ARM, w * 2, T.KEG_ARM * 2); block(g, x0 - T.KEG_ARM, y0 - w, T.KEG_ARM * 2, w * 2);
+      }
+    }
+  }
+  if (f.state === 'parrot' && f.bird) { // the bird, flapping
+    const x0 = f.bird.x - ox, y0 = f.bird.y - oy - 90 + Math.sin(clock * 0.2) * 6, flap = Math.floor(clock / 6) % 2 ? -18 : 8;
+    g.color(0, 0, 0, 90); block(g, x0 - 20, y0 + 86, 40, 10);
+    g.color(10, 6, 14); block(g, x0 - 18, y0 - 22, 36, 48); block(g, x0 - 58, y0 - 8 + flap, 116, 20);
+    g.color(226, 46, 60); block(g, x0 - 14, y0 - 18, 28, 40); g.color(40, 170, 90); block(g, x0 - 54, y0 - 4 + flap, 40, 12); block(g, x0 + 14, y0 - 4 + flap, 40, 12);
+    g.color(250, 200, 50); block(g, x0 - 6, y0 - 6, 12, 14); g.color(255, 255, 255); block(g, x0 - 10, y0 - 14, 8, 8); block(g, x0 + 4, y0 - 14, 8, 8); g.color(10, 6, 14); block(g, x0 - 8, y0 - 12, 4, 4); block(g, x0 + 6, y0 - 12, 4, 4);
+    g.color(40, 100, 220); block(g, x0 - 8, y0 + 22, 16, 18);
   }
   if (f.state === 'surface') {
     g.color(255, 255, 255, 210); block(g, x - 100, y + 100, 200 * (1 - f.t / T.SURFACE), 5);

@@ -335,7 +335,7 @@ export function paintFlesheng(g, ws, camX, camY, clock, viewer) {
     .map(t => [t.y, () => apart(`flesh tree ${t.id}`, () => drawTree(g, t, t.x - camX, t.y - camY, ws.cut[t.id]))]);
   stand.sort((a, b) => a[0] - b[0]).forEach(s => s[1]());
   drawSmallLife(g, ws, camX, camY, clock);
-  paintKingGround(g, ws, camX, camY, clock);
+  paintKingGround(g, ws, camX, camY, clock, viewer ? [viewer] : []);
   drawWrangler(g, ws, camX, camY, clock);
   if (ws.shok) apart('shok', () => drawShok(g, ws.shok, camX, camY, clock));
   paintKing(g, ws, camX, camY, clock, viewer);

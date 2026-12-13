@@ -15,7 +15,7 @@ import { groundTempus } from './tempusart.js';
 import { groundOsseon, drawFight } from './osseonart.js';
 import { paintGambit } from './gambitart.js';
 import { paintTime, skyTime, threeBar } from './pauseart.js';
-import { paintKing } from './shokkingart.js';
+import { paintKing, paintKingGround } from './shokkingart.js';
 import { BugDesktop } from './bugdesktop.js';
 import { captain } from './tidemotherart.js';
 import { icon } from './moveart.js';
@@ -508,7 +508,7 @@ function oldBoss(g, b, act, clock) {
   }
 }
 
-function backThere(g, b, act, clock) {
+function backThere(g, b, act, clock, who) {
   if (b.foe) {
     backdrop(g, act, to => floorOf(to, act));
     faded(g);
@@ -521,6 +521,16 @@ function backThere(g, b, act, clock) {
     backdrop(g, act, to => groundTempus(to, camX, camY));
     faded(g);
     if (b.real) paintTime(g, frozen(b), ...arenaView(), clock).arena();
+  } else if (act === 'shokking') { // the Shokking's own ground and tricks, and itself (smaller, to leave you room)
+    backdrop(g, act, to => floorOf(to, act));
+    faded(g);
+    if (!b.shok?.king) return;
+    const [kx, ky] = arenaView(), sx = b.shok.king.x - kx, sy = b.shok.king.y - ky;
+    paintKingGround(g, b.shok, kx, ky, clock, who ? [who] : []);
+    g.ctx.save();
+    g.ctx.translate(sx, sy); g.ctx.scale(0.55, 0.55); g.ctx.translate(-sx, -sy);
+    paintKing(g, b.shok, kx, ky, clock, null);
+    g.ctx.restore();
   } else if (act === 'maw') {
     backdrop(g, act, to => groundOsseon(to, camX, camY));
     faded(g);
@@ -810,14 +820,14 @@ function warnReaches(g, b, clock) {
 }
 
 /** Drawn under the players: the stage, the boss and the warnings on the floor. */
-export function paintStage(g, ws, clock) {
+export function paintStage(g, ws, clock, viewer) {
   const b = ws.puppet, tint = TINT[P.kind(b)];
   const act = P.kind(b);
   const q = pixelled(g);
   if (act === 'troupe' || act === 'duel' || act === 'finale') {
     theatre(q, act, clock);
     boss(q, b, clock);
-  } else backThere(g, b, act, clock);
+  } else backThere(g, b, act, clock, viewer);
   warnReaches(q, b, clock);
   const fine = pixelled(g, 0, 0, 3);
   for (const h of b.haz) { // warnings fill up until they strike
@@ -883,9 +893,51 @@ function cord(g, ax, ay, bx, by, sag, ink) {
   const n = Math.max(2, Math.ceil(Math.hypot(bx - ax, by - ay) / 6));
   for (let i = 0; i <= n; i++) { const s = i / n; g.color(...ink); g.fill(sq(ax + (bx - ax) * s + Math.sin(s * Math.PI) * sag), sq(ay + (by - ay) * s), 4, 4); }
 }
+const STRUNG = [['PRIMER', [110, 200, 90], [60, 130, 60]], ['STORMLOOM', [90, 110, 200], [220, 230, 255]], ['AUCTION', [150, 80, 210], [255, 200, 70]],
+  ['FLESHENG', [210, 80, 100], [140, 30, 60]], ['CORONA', [255, 150, 50], [255, 230, 130]], ['DERMA', [224, 170, 140], [170, 110, 100]],
+  ['CIRCUITRA', [30, 130, 110], [90, 255, 170]], ['OSSEON', [224, 216, 196], [140, 126, 110]], ['TEMPUS', [180, 140, 240], [110, 80, 170]]];
+/** The long first act: every world he has on a string, then a little you, walking where he walks it. */
+function prologue(g, t, player, clock) {
+  g.color(8, 2, 12); g.fill(0, 0, W, H);
+  for (let k = 0; k < 90; k++) { g.color(255, 236, 220, 60 + ((k * 37 + Math.floor(clock / 20)) % 7) * 20); g.fill(sq((k * 211) % W), sq((k * 97) % 520), 4, 4); }
+  const away = ez((t - 370) / 60); // the worlds are drawn up out of the way of the second half
+  STRUNG.forEach(([name, a, c], i) => {
+    const drop = ez((t - 20 - i * 16) / 60), x = sq(W * (i + 0.5) / STRUNG.length);
+    const tug = t > 190 + i * 18 && t < 230 + i * 18 ? Math.sin((t - 190 - i * 18) / 40 * Math.PI) * 46 : 0;
+    const y = sq(-90 + drop * (250 + (i % 3) * 70) - tug + Math.sin(t * 0.04 + i * 2) * 8 - away * 420), r = 30 + (i % 2) * 6;
+    cord(g, x, 0, x, y - r, Math.sin(t * 0.03 + i) * 5, tug ? [255, 240, 160, 255] : [150, 120, 70, 255]);
+    g.color(10, 4, 12); g.fill(x - r - 4, y - r + 8, r * 2 + 8, r * 2 - 16); g.fill(x - r + 8, y - r - 4, r * 2 - 16, r * 2 + 8); g.fill(x - r, y - r, r * 2, r * 2);
+    g.color(...a); g.fill(x - r, y - r + 12, r * 2, r * 2 - 24); g.fill(x - r + 12, y - r, r * 2 - 24, r * 2); g.fill(x - r + 4, y - r + 4, r * 2 - 8, r * 2 - 8);
+    g.color(...c); g.fill(x - r, y - 4 + (i % 3) * 4, r * 2, 8); g.fill(x - r + 12, y - r + 8, 16, 8); g.fill(x + 4, y + r - 20, 20, 8);
+    g.color(255, 255, 255, 110); g.fill(x - r + 8, y - r + 8, 8, 8);
+    if (tug) { g.color(255, 240, 160, 70); g.fill(x - r - 12, y - r - 12, r * 2 + 24, r * 2 + 24); }
+    if (drop >= 1) g.shadowed(name, x - textWidth(name) / 2, y + r + 12, 1, rgb(214, 196, 230));
+  });
+  if (t > 380) { // the doll of you
+    for (let y = 452; y < H; y += 24) { g.color(52 - (y - 452) / 7, 14, 26); g.fill(0, y, W, 22); }
+    const walk = ez((t - 400) / 110), jerk = t > 530 && t < 610 ? (Math.floor(t / 14) % 2) * 28 : 0;
+    const x = sq(140 + walk * (MX - 140)), y = sq(470 - jerk - (walk < 1 ? Math.abs(Math.sin(t * 0.2)) * 14 : 0));
+    g.color(255, 236, 190, 30); g.fill(x - 80, 0, 160, 520); g.fill(x - 110, 508, 220, 32);
+    for (const side of [-1, 0, 1]) cord(g, x + side * 90, 70, x + side * 26, y + 20 - (side ? 0 : 50), side * 6, [232, 196, 90, 255]);
+    g.color(10, 4, 12); g.fill(x - 104, 58, 208, 20); g.fill(x - 12, 34, 24, 68);
+    g.color(150, 110, 70); g.fill(x - 100, 62, 200, 12); g.fill(x - 8, 38, 16, 60);
+    drawCrewMember(g.ctx, player.outfit, x, y + 48, 100, walk < 1 ? 'right' : 'down');
+  }
+  const say = (from, to, text, ink = rgb(255, 226, 232)) => { if (t >= from && t < to) mid(g, text.slice(0, Math.floor((t - from) * 1.2)), H - 46, 2, ink); };
+  say(30, 180, 'BEFORE YOU EVER WOKE, I HAD TIED THEM ALL.');
+  say(180, 290, 'EVERY STORM. EVERY QUAKE. ONE LITTLE TUG.');
+  say(290, 390, 'EVERY FRIEND YOU MADE THERE DANCED ON CUE.');
+  say(400, 520, 'AND THE HERO? SUCH A LOVELY LITTLE DOLL.');
+  say(520, 640, 'IT HELPS. IT HURTS. I WROTE BOTH PARTS.');
+  const dark = Math.max(1 - ez(t / 30), ez((t - P.PROLOGUE + 40) / 40));
+  if (dark > 0) { g.color(0, 0, 0, Math.round(255 * dark)); g.fill(0, 0, W, H); }
+  g.color(0, 0, 0); g.fill(0, 0, W, 28); g.fill(0, H - 12, W, 12);
+  if (t > 40) g.shadowed('HOLD E TO SKIP', W - textWidth('HOLD E TO SKIP') - 12, 8, 1, rgb(160, 140, 180));
+}
 /** The opening: the lights go, he comes down, his strings take your powers off you one by one and he crushes them. */
 function cutscene(g, b, player, clock) {
-  const t = b.cine, shake = t > 430 && t < 470 ? Math.round(Math.sin(t * 2.3) * (470 - t) / 40 * 3) * 4 : 0;
+  if (b.cine < P.PROLOGUE) return prologue(g, b.cine, player, clock);
+  const t = b.cine - P.PROLOGUE, end = P.CINE - P.PROLOGUE, shake = t > 430 && t < 470 ? Math.round(Math.sin(t * 2.3) * (470 - t) / 40 * 3) * 4 : 0;
   g.color(8, 2, 12); g.fill(0, 0, W, H);
   // the floor and one spotlight
   for (let y = 452; y < H; y += 24) { g.color(52 - (y - 452) / 7, 14, 26); g.fill(0, y, W, 22); }
@@ -893,10 +945,11 @@ function cutscene(g, b, player, clock) {
   for (let y = 0; y < 560; y += 8) { const half = 40 + y * 0.2; g.color(255, 236, 190, Math.round(20 * lit)); g.fill(sq(MX - half), y, sq(half * 2), 8); }
   g.color(255, 236, 190, Math.round(50 * lit)); g.fill(MX - 140, 540, 280, 20); g.fill(MX - 108, 532, 216, 36);
   // him
-  const down = ez((t - 60) / 110), mx = MX + shake, my = sq(-240 + down * 450 + Math.sin(t * 0.04) * 6);
+  const loom = ez((t - 560) / 220); // at the end he leans right down to you
+  const down = ez((t - 60) / 110), mx = MX + shake, my = sq(-240 + down * 450 - loom * 40 + Math.sin(t * 0.04) * 6);
   if (t > 60) {
     for (let i = 5; i > 0; i--) { g.color(120, 40, 170, Math.round(16 * down)); g.fill(sq(mx - 60 - i * 44), sq(my - 50 - i * 26), 120 + i * 88, 100 + i * 52); }
-    paintMaster(g, mx, my, 2.6);
+    paintMaster(g, mx, my, 2.6 + loom * 2.4);
   }
   // you, lifted a little while the strings pull
   const pull = t > 230 && t < 430 ? Math.sin(t * 0.21) * 4 + 10 : 0, px0 = MX - 40, py0 = sq(440 - pull);
@@ -931,9 +984,12 @@ function cutscene(g, b, player, clock) {
   say(200, 300, 'AND THOSE LITTLE TRICKS YOU FOUND...');
   say(300, 440, 'I NEVER SAID YOU COULD KEEP THEM.');
   say(440, 540, 'YOUR POWERS ARE GONE.', 3, rgb(255, 90, 110));
-  say(540, P.CINE, 'COME. LET US REMEMBER TOGETHER.');
-  if (t > 60 && t < 600) g.shadowed('HOLD E TO SKIP', W - textWidth('HOLD E TO SKIP') - 12, 16, 1, rgb(160, 140, 180));
-  if (t > P.CINE - 30) { g.color(0, 0, 0, Math.round(255 * (t - P.CINE + 30) / 30)); g.fill(0, 0, W, H); }
+  say(540, 660, 'LOOK AT YOU. SO SMALL, WITH NOTHING IN YOUR HANDS.');
+  say(660, 780, 'THIS SHOW HAS ENDED ONE WAY, A THOUSAND TIMES.');
+  say(780, 870, 'SHALL WE SEE IF YOU CAN CHANGE IT?');
+  say(870, end, 'COME. LET US REMEMBER TOGETHER.');
+  if (t > 60 && t < end - 60) g.shadowed('HOLD E TO SKIP', W - textWidth('HOLD E TO SKIP') - 12, 16, 1, rgb(160, 140, 180));
+  if (t > end - 30) { g.color(0, 0, 0, Math.round(255 * (t - end + 30) / 30)); g.fill(0, 0, W, H); }
 }
 
 export function overStage(g, ws, player, clock) {
@@ -998,7 +1054,7 @@ export function overStage(g, ws, player, clock) {
   const strings = info.kind === 'finale' && b.cut.includes(false);
   // out on the boards the bar runs through all three duels
   const duel = info.kind === 'duel';
-  const left = strings ? b.cut.filter(c => !c).length : duel ? (2 - info.set) * 2 + b.hp : b.hp, all = strings ? 4 : duel ? 6 : info.hp;
+  const left = strings ? b.cut.filter(c => !c).length : duel ? (2 - info.set) * 3 + b.hp : b.hp, all = strings ? 4 : duel ? 9 : info.hp;
   if (info.kind === 'pause') threeBar(g, b.wind); // drains as you wind its clock
   else {
     g.color(0, 0, 0, 200); g.fill(MX - 162, H - 34, 324, 18);

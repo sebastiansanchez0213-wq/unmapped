@@ -139,38 +139,12 @@ const CATCH = {
     }
   },
 
-  *float(h) {
-    // three levledge from the pods, all carried at once
-    const food = things(h.ws.up).food;
-    for (let tries = 0; carried(h.state, 'vigil_levledge') < 3 && tries < 24; tries++) {
-      if (h.state.primer.bag.length >= 5) emptyBag(h, 'vigil_levledge');
-      const pods = food.map(([x, y], i) => ({ x, y, i })).filter(p => !(h.ws.food[p.i] > h.ws.clock));
-      const had = h.ws.bag;
-      yield* h.work(h.closest(pods), 70, () => h.ws.bag > had, 260);
-    }
-    for (let i = 0; i < 4 && wildNow(h, 'float'); i++) {
+  *float(h) { // three pulse bulbs, if you are carrying them
+    for (let i = 0; i < 4 && wildNow(h, 'float') && carried(h.state, 'sample_pulse_bulb') >= 3; i++) {
       yield* h.far(wildNow(h, 'float'), 70);
       yield* h.hold(() => !wildNow(h, 'float'), 200);
       yield* h.wait(6);
     }
-  },
-
-  *dig(h) {
-    for (let t = 0; t < 8000; t++) {
-      const w = wildNow(h, 'dig');
-      if (!w) return;
-      if (w.n >= 3) break;
-      if (dist(h.me, w) > 500 && w.s === 'idle') { yield* h.far({ x: w.x + 150, y: w.y }, 50); continue; }
-      if (w.s === 'under' && w.mark && w.t >= Q.STRIKE - 40) {
-        const out = around(w.mark, 150).filter(p => !h.blocked()(p.x, p.y));
-        if (dist(h.me, w.mark) < 120 && out.length) h.step(h.closest(out));
-        else h.keys();
-      } else if (dist(h.me, w) > 200) h.step({ x: w.x + 150, y: w.y });
-      else h.keys();
-      yield;
-    }
-    yield* h.wait(4);
-    yield* befriend(h, 'dig');
   },
 
   *smash(h) {
@@ -183,24 +157,6 @@ const CATCH = {
         yield* h.far(Q.bellsOf(h.state)[i], 50);
         yield* press(h);
       }
-    }
-  },
-
-  *reveal(h) { // only while its eyes are shut
-    for (let go = 0; go < 8 && wildNow(h, 'reveal'); go++) {
-      const w = wildNow(h, 'reveal');
-      yield* h.far({ x: w.x + 480, y: w.y }, 40);
-      const hops = w.hop;
-      for (let t = 0; t < 4000; t++) {
-        const c = wildNow(h, 'reveal');
-        if (!c || c.hop !== hops || dist(h.me, c) <= 80) break;
-        const shut = c.t >= Q.WATCH && c.t < Q.WATCH + Q.SHUT - 3;
-        if (shut) creep(h, c, 6);
-        else h.keys();
-        yield;
-      }
-      yield* h.wait(5);
-      if (wildNow(h, 'reveal') && dist(h.me, wildNow(h, 'reveal')) <= 100) yield* h.hold(() => !wildNow(h, 'reveal'), 120);
     }
   },
 

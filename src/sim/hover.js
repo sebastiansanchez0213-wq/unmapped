@@ -142,7 +142,7 @@ const ALIEN = { LUSK: 'lusk', LACUNARI: 'lacunari', HUSHED: 'hushed', CLOTLING: 
 
 /** Spawned already tamed: a creature you can win is simply won, an alien comes with you, any other follows you. */
 function spawnTamed(state, player, c, n) {
-  const kind = KINDS.find(k => PALS[k].name === (c.name === 'VEYL' ? 'VEYL FLOATER' : c.name));
+  const kind = KINDS.find(k => PALS[k].name === c.name);
   if (kind) {
     award(state, kind);
     return introduce(state, player, kind);

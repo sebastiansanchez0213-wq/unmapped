@@ -1,11 +1,11 @@
 // THE PAUSE (PauseBoss.java): a spider as big as a house with a clock on its back. It comes whenever time is
 // frozen. Every attack shows where it will land. When it tires it lowers itself: hold E where its shadow fell to
-// wind its clock back; ten seconds of winding, over as many visits as it takes, brings it to midnight. One hit and
+// wind its clock back; a long stretch of winding, over as many visits as it takes, brings it to midnight. One hit and
 // you are down, unless you roll (tap SHIFT) through it. No drawing, no input; the state is plain data.
 
 import { nextRandom } from './rng.js';
 
-export const ARENA = 470, WIND_TOTAL = 600, DEATH_LEN = 200;
+export const ARENA = 470, WIND_TOTAL = 1200, DEATH_LEN = 200;
 export const INTRO = 0, IDLE = 1, ATTACK = 2, DESCEND = 3, EXPOSED = 4, RISE = 5, DYING = 6;
 export const A_PENDULUM = 0, A_HANDS = 1, A_GEARS = 2, A_HOUR = 3, A_GAZE = 4, A_PAST = 5;
 export const H_GEAR = 0, H_GAZE = 1, H_PEND = 2, H_ECHO = 3;

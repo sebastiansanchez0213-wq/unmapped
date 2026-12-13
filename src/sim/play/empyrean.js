@@ -77,7 +77,7 @@ export function* puppet(h, again = false) {
         continue;
       }
       if (me.mini?.id) { // the chess is played on the screen, by the bot's own hand (client/chessgame.js)
-        if (asked !== me.mini.n) { asked = me.mini.n; h.say(h.state.auto ? 'NOW THE CHESS.' : 'THE CHESS IS YOURS: PLAY IT ON THE SCREEN. (I CANNOT.)'); }
+        if (asked !== me.mini.n) { asked = me.mini.n; h.say(h.state.auto ? 'NOW THE GAME ON THE SCREEN.' : 'THIS GAME IS YOURS: PLAY IT ON THE SCREEN. (I CANNOT.)'); }
         h.keys();
         t--;
         yield;
@@ -91,6 +91,14 @@ export function* puppet(h, again = false) {
         const run = !me.winded && Math.hypot(dx, dy) > 30;
         if (Math.abs(dx) > 5 && Math.abs(dx) >= Math.abs(dy)) h.keys(Math.sign(dx), 0, false, run);
         else if (Math.abs(dy) > 5) h.keys(0, Math.sign(dy), false, run);
+        else h.keys();
+        yield;
+        continue;
+      }
+      if (b.shok) { // the Shokking's memory: cut it when it lies stranded
+        const k = b.shok.king, lying = k.state === 'stranded', far = Math.hypot(k.x - me.x, k.y - me.y);
+        if (lying && k.t % 170 < 140 && far <= 210) h.keys(0, 0, true);
+        else if (lying && far > 210) h.keys(Math.sign(Math.round((k.x - me.x) / 20)), Math.abs(k.x - me.x) < 20 ? Math.sign(k.y - me.y) : 0);
         else h.keys();
         yield;
         continue;

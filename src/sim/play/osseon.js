@@ -111,20 +111,10 @@ export function dodgeTide(f, me) {
   const around = () => [40, 70, 110, 160, 230, 320].flatMap(r => round(me, r, 24));
   const polar = (r, a) => ({ x: f.cx + Math.cos(a) * r, y: f.cy + Math.sin(a) * r });
   const mine = Math.atan2(me.y - f.cy, me.x - f.cx);
-  if (f.state === 'sweep' && f.sweep) { // out past its reach
-    const r = Tide.sweepReach(f.hits) + 40;
-    if (safe(me) && from(f.cx, f.cy) > r - 20) return null;
-    return nearest(safe, [0, 0.2, -0.2, 0.45, -0.45, 0.8, -0.8].map(k => polar(r, mine + k)));
-  }
   if (f.state === 'whirl') { // hold a ring against the drag, between the pieces of wreckage
     const junk = f.junk.map(([r, a, w]) => [0, 12].map(n => polar(r, a + w * n))).flat();
     const clear = p => safe(p) && junk.every(j => Math.hypot(p.x - j.x, p.y - j.y) > Tide.JUNK_R + 24);
     return nearest(clear, [430, 460, 395, 350, 300].flatMap(r => [0, 0.12, -0.12, 0.3, -0.3, 0.6, -0.6].map(k => polar(r, mine + k)))) ?? polar(440, mine);
-  }
-  if (f.state === 'lunge' && f.lane) {
-    const [x, y, dx, dy] = f.lane, off = (me.x - x) * -dy + (me.y - y) * dx;
-    if (Math.abs(off) > Tide.LUNGE_HALF + 20 && safe(me)) return null;
-    return [1, -1].map(s => ({ x: me.x - dy * (s * (Tide.LUNGE_HALF + 60) - off), y: me.y + dx * (s * (Tide.LUNGE_HALF + 60) - off) })).find(inArena) ?? null;
   }
   if (!safe(me)) return nearest(p => safe(p) && !Tide.inked(f, p), around()) ?? nearest(safe, around());
   if (Tide.inked(f, me)) return nearest(p => safe(p) && !Tide.inked(f, p), around());

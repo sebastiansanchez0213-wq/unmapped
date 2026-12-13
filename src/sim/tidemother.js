@@ -2,10 +2,10 @@
 // cave out on the sea, blow it inside and the captain rises. His attacks are what a squid captain would do:
 //   ARMS      an arm rears out of the water and slams down along a line. Step off the line.
 //   CANNON    the guns of his wreck lob shot at you. Get out from under the rings.
-//   SWEEP     from the middle he drags one long arm (later two) right round. Run ahead of it, or get past its reach.
+//   CHAIN     he flings a chain strung between two anchors: it drags across the water. Get round one of its ends.
 //   INK       he spits pools of ink that stay. In one you are slowed and cannot see.
 //   WHIRLPOOL the water drags you in toward his claw, past turning wreckage. Row out and thread it.
-//   RAM       he marks a lane and comes down it.
+//   PARROT    his parrot flies ahead of you dropping powder kegs that go off in a cross. Stand off the arms.
 // After each round he floats, spent, and can be struck (E). Four strikes end it and the Tide Orb he swallowed bobs up.
 // Plain JSON in ws.tide and ws.drop. No drawing, no input.
 
@@ -13,23 +13,23 @@ import { nextRandom } from './rng.js';
 import { gain, spend } from './bag.js';
 import { mouthward, washed, INNER } from './seacave.js';
 
-export const ARENA = 520, RISE = 150, SURFACE = 750, DEATH = 180, HITS = 3;
+export const ARENA = 520, RISE = 150, SURFACE = 600, DEATH = 180, HITS = 3;
 /** How worked up he is, 0 to 3: it quickens his attacks. */
 export const anger = hits => [0, 1, 2][Math.min(2, hits)];
 /** What takes each of his three lives, in order, when he floats spent. */
 export const TASKS = ['rope', 'keg', 'gun'];
-export const ROPE_NEAR = 80, ROPE_FAR = 340, KEG_GRAB = 80, KEG_HIT = 140, GUN_REACH = 120, FUSE = 110;
+export const ROPE_NEAR = 80, ROPE_FAR = 340, KEG_GRAB = 80, KEG_HIT = 140, GUN_REACH = 120, FUSE = 165;
 const TOLD = {
   rope: 'HE FLOATS, SPENT. RIDE ONE WHOLE CIRCLE ROUND HIM TO ROPE HIS ARMS',
   keg: 'HE FLOATS, SPENT. TAKE THE POWDER KEG (E) AND TOW IT INTO HIM',
   gun: 'HE FLOATS, SPENT. GET TO HIS OWN CANNON AND HOLD E TO FIRE IT',
 };
 export const ARM_LEN = 360, ARM_HALF = 34, ARM_LIE = 26, BALL_R = 66, BALL_BOOM = 22, SWEEP_WARN = 80, SWEEP_HALF = 28;
-export const INK_FLY = 46, INK_R = 84, INK_LIFE = 720, JAWS = 130, JUNK_R = 32, LUNGE_WARN = 58, LUNGE_LIVE = 34, LUNGE_HALF = 80;
-/** How long an arm or a shot takes to arrive, and how far the sweep reaches, with `hits` strikes taken. */
+export const INK_FLY = 46, INK_R = 84, INK_LIFE = 720, JAWS = 130, JUNK_R = 32;
+export const CHAIN_HALF = 210, CHAIN_WARN = 50, CHAIN_W = 22, KEG_FUSE = 66, KEG_ARM = 240, KEG_W = 30;
+/** How long an arm or a shot takes to arrive, with `hits` strikes taken. */
 export const armWarn = hits => 60 - anger(hits) * 5;
 export const ballTime = hits => 72 - anger(hits) * 6;
-export const sweepReach = hits => 320 + anger(hits) * 30;
 
 const say = (player, text) => { player.notice = text; player.noticeId++; };
 const tell = (player, ...lines) => { player.talk = { n: (player.talk?.n ?? 0) + 1, lines }; };
@@ -41,7 +41,7 @@ export function summon(ws, player, out, cave) {
   const { x: cx, y: cy } = cave;
   ws.tide = {
     state: 'rise', t: 0, cx, cy, x: cx, y: cy - 260, out: washed(cave), gun: mouthward(cave, -(INNER - 70)),
-    hits: 0, queue: [], arms: [], balls: [], pools: [], junk: [], lane: null, sweep: null,
+    hits: 0, queue: [], arms: [], balls: [], pools: [], junk: [], chains: [], kegs: [], bird: null,
   };
   for (const p of out) say(p, 'YOU SOUND THE TIDE CONCH. SOMETHING YELLS "AHOY" FROM VERY DEEP DOWN...');
 }
@@ -64,18 +64,18 @@ export function strike(ws, player) {
   f.hits++;
   player.zapped = (player.zapped ?? 0) + 1;
   const done = TASKS[f.hits - 1];
-  Object.assign(f, { t: 0, state: f.hits >= HITS ? 'death' : 'dive', arms: [], balls: [], pools: [], junk: [], lane: null, sweep: null, task: null, keg: null, wound: null, fuse: 0, fired: done === 'gun' });
+  Object.assign(f, { t: 0, state: f.hits >= HITS ? 'death' : 'dive', arms: [], balls: [], pools: [], junk: [], chains: [], kegs: [], bird: null, task: null, keg: null, wound: null, fuse: 0, fired: done === 'gun' });
   const how = done === 'rope' ? 'THE ROPE BITES TIGHT' : done === 'keg' ? 'THE KEG GOES UP' : 'HIS OWN SHOT TAKES HIM';
   say(player, f.hits >= HITS ? `${how}. THAT WAS HIS LAST!` : `${how} (${f.hits}/${HITS}). HE DIVES`);
 }
 
-const go = (f, state) => Object.assign(f, { state, t: 0, arms: [], junk: [], lane: null, sweep: null });
+const go = (f, state) => Object.assign(f, { state, t: 0, arms: [], junk: [], chains: [], kegs: [], bird: null });
 
 /** The attacks of one round, in order. Shot already in the air and ink on the water carry on into the next. */
 const ROUNDS = [
-  ['slam', 'cannon', 'sweep', 'ink'],
-  ['lunge', 'ink', 'whirl', 'slam', 'cannon'],
-  ['whirl', 'sweep', 'lunge', 'slam', 'cannon'],
+  ['slam', 'cannon', 'chain', 'ink'],
+  ['parrot', 'ink', 'whirl', 'slam', 'cannon'],
+  ['whirl', 'chain', 'parrot', 'slam', 'cannon'],
 ];
 const next = f => go(f, f.queue.shift() ?? 'surface');
 /** Swim toward (x, y), easing off as he arrives. He never jumps from one spot to another. */
@@ -161,28 +161,46 @@ export function tickTide(state, ws, out) {
       }
     }
     if (f.t > 20 + every * volleys + ballTime(hits)) next(f);
-  } else if (f.state === 'sweep') { // sweep: [angle now, which way round, how far it has turned]
-    swim(f, f.cx, f.cy, 10);
-    if (f.t === 1) {
-      const to = target ? Math.atan2(target.y - f.cy, target.x - f.cx) : 0, way = random() < 0.5 ? -1 : 1;
-      f.sweep = [thousandth(to - way * 1.4), way, 0]; // it starts just behind you
+  } else if (f.state === 'chain') { // THE ANCHOR CHAIN: chains are [middle x, y, which way it drags, age]
+    stalk(f, target);
+    const count = 2 + (hits >= 2 ? 1 : 0), every = 120 - hits * 10;
+    f.chains ??= [];
+    if (f.t >= 20 && (f.t - 20) % every === 0 && (f.t - 20) / every < count && target) {
+      const a = random() * Math.PI * 2;
+      f.chains.push([Math.round(target.x - Math.cos(a) * 340), Math.round(target.y - Math.sin(a) * 340), thousandth(a), 0]);
     }
-    const s = f.sweep, reach = sweepReach(hits);
-    if (f.t > SWEEP_WARN) {
-      const turn = 0.015 + hits * 0.0022;
-      s[0] = thousandth(s[0] + s[1] * turn);
-      s[2] = thousandth(s[2] + turn);
-      const arms = hits >= 3 ? 2 : 1;
-      for (let k = 0; k < arms; k++) {
-        const a = s[0] + k * Math.PI, ux = Math.cos(a), uy = Math.sin(a);
-        kill(p => {
-          const along = (p.x - f.cx) * ux + (p.y - f.cy) * uy;
-          return along > 0 && along < reach && Math.abs((p.x - f.cx) * -uy + (p.y - f.cy) * ux) < SWEEP_HALF;
-        }, 'THE SWEEPING ARM CAUGHT YOU');
-      }
+    const speed = 4 + hits * 0.5;
+    for (const c of f.chains) {
+      if (++c[3] > CHAIN_WARN) { c[0] = tenth(c[0] + Math.cos(c[2]) * speed); c[1] = tenth(c[1] + Math.sin(c[2]) * speed); }
     }
-    if (hits >= 2 && f.t > SWEEP_WARN && f.t % 70 === 0 && target) shoot(target.x, target.y);
-    if (s[2] >= Math.PI * (hits >= 3 ? 1.7 : 2.4)) next(f);
+    for (const [x, y, a, age] of f.chains) {
+      if (age <= CHAIN_WARN) continue;
+      const ux = Math.cos(a), uy = Math.sin(a);
+      kill(p => Math.abs((p.x - x) * ux + (p.y - y) * uy) < CHAIN_W && Math.abs((p.x - x) * -uy + (p.y - y) * ux) < CHAIN_HALF, 'THE ANCHOR CHAIN SWEPT YOU AWAY');
+    }
+    f.chains = f.chains.filter(c => c[3] < CHAIN_WARN + 190);
+    if (f.t > 20 + every * count && !f.chains.length) next(f);
+  } else if (f.state === 'parrot') { // THE PARROT: kegs are [x, y, age]; it flies to where you are heading
+    stalk(f, target);
+    const count = 6 + hits * 2;
+    f.kegs ??= [];
+    f.bird ??= { x: f.x, y: f.y - 120, tx: f.x, ty: f.y, n: 0 };
+    const b = f.bird;
+    if (target && b.n < count) {
+      const lead = 26, vx = (target.keys?.x ?? 0) * 3.4, vy = (target.keys?.y ?? 0) * 3.4;
+      [b.tx, b.ty] = within(target.x + vx * lead, target.y + vy * lead);
+    }
+    const dx = b.tx - b.x, dy = b.ty - b.y, d = Math.hypot(dx, dy) || 1, v = Math.min(d, 9 + hits);
+    b.x = tenth(b.x + dx / d * v);
+    b.y = tenth(b.y + dy / d * v);
+    if (f.t > 30 && b.n < count && (f.t - 30) % (38 - hits * 4) === 0) { f.kegs.push([Math.round(b.x), Math.round(b.y), 0]); b.n++; }
+    for (const k of f.kegs) k[2]++;
+    for (const [x, y, age] of f.kegs) {
+      if (age < KEG_FUSE || age >= KEG_FUSE + 8) continue;
+      kill(p => (Math.abs(p.x - x) < KEG_W && Math.abs(p.y - y) < KEG_ARM) || (Math.abs(p.y - y) < KEG_W && Math.abs(p.x - x) < KEG_ARM), "HIS PARROT'S KEG BLEW YOU UP");
+    }
+    f.kegs = f.kegs.filter(k => k[2] < KEG_FUSE + 22);
+    if (b.n >= count && !f.kegs.length) next(f);
   } else if (f.state === 'ink') {
     stalk(f, target);
     const count = 5 + hits * 2;
@@ -213,30 +231,6 @@ export function tickTide(state, ws, out) {
     }
     if (hits >= 3 && f.t > 100 && f.t % 80 === 0 && target) shoot(target.x, target.y);
     if (f.t >= 380) next(f);
-  } else if (f.state === 'lunge') { // the lane is marked, then he comes down it
-    if (f.t === 1 && target) {
-      const a = random() * Math.PI * 2, dx = Math.cos(a), dy = Math.sin(a);
-      // through where you are, from one edge to the other
-      const along = (target.x - f.cx) * dx + (target.y - f.cy) * dy;
-      f.lane = [Math.round(target.x - dx * (along + ARENA + 100)), Math.round(target.y - dy * (along + ARENA + 100)), thousandth(dx), thousandth(dy)];
-    }
-    if (f.lane) {
-      const [x, y, dx, dy] = f.lane, run = (f.t - LUNGE_WARN) / LUNGE_LIVE * (ARENA * 2 + 200);
-      if (f.t < LUNGE_WARN) { // under the water and round to the head of the lane
-        const left = LUNGE_WARN - f.t;
-        f.x = tenth(f.x + (x - f.x) / left);
-        f.y = tenth(f.y + (y - f.y) / left);
-      }
-      else {
-        f.x = Math.round(x + dx * run);
-        f.y = Math.round(y + dy * run);
-        kill(p => Math.hypot(p.x - f.x, p.y - f.y) < LUNGE_HALF - 6, 'THE CAPTAIN RAMMED YOU');
-      }
-    }
-    if (f.t >= LUNGE_WARN + LUNGE_LIVE) {
-      if (hits >= 3 && !f.again) { f.again = true; go(f, 'lunge'); } // twice, once he is angry
-      else { f.again = false; next(f); }
-    }
   } else if (f.state === 'surface') { // spent: it floats near the middle, and one of his lives can be taken
     if (f.t === 1) {
       const a = random() * Math.PI * 2;

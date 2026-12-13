@@ -582,8 +582,10 @@ export const osseon = {
     ws.clock++;
     ws.at = [Math.round(out[0].x), Math.round(out[0].y)];
     if (ws.clock % 100 === 0) for (const [k, until] of Object.entries(ws.taken)) if (until < ws.clock) delete ws.taken[k];
-    if (ws.fight) fight(state, ws, out);
-    if (ws.tide) Tide.tickTide(state, ws, out);
+    for (let n = state.tick % 2; n >= 0; n--) { // (the bosses go half as fast again)
+      if (ws.fight) fight(state, ws, out);
+      if (ws.tide) Tide.tickTide(state, ws, out);
+    }
   },
 
   target(state, ws, player) {

@@ -11,7 +11,7 @@ import * as Tide from './tidemother.js';
 import { SHARDS } from './osseon.js';
 import { CUTS } from './sparkking.js';
 import { addProps } from './props.js';
-import { PAIN } from './shokking.js';
+import { PAIN, HITS as SHOK_HITS } from './shokking.js';
 import { WIND_TOTAL, INTRO, DYING } from './pause.js';
 
 const say = (player, text) => { player.notice = text; player.noticeId = (player.noticeId ?? 0) + 1; };
@@ -106,18 +106,18 @@ export function enemies(state) {
     ws.wait = 1500;
   });
   const k = ws.king;
-  if (k && k.hits !== undefined && k.state !== 'death') boss(k.x, k.y, 130, 'sk', k, 3 - k.hits, 60, (p, out) => {
+  if (k && k.hits !== undefined && k.state !== 'death') boss(k.x, k.y, 130, 'sk', k, SHOK_HITS - k.hits, 60, (p, out) => {
     k.pain = PAIN;
-    if (++k.hits >= 3) {
+    if (++k.hits >= SHOK_HITS) {
       set(k, 'death');
       ws.shokkingBeaten = true;
       for (let i = 0; i < 5; i++) gain(state, p, 'shok_meat');
       for (const q of out) tell(q, 'The Shokking shudders from end to end and is still. The shore is yours: +5 shok meat.');
       return;
     }
-    for (const q of out) say(q, `A DEEP CUT! ${k.hits}/3`);
-    Object.assign(k, { ring: null, pools: null, cut: 0, leaps: 2 + k.hits });
-    set(k, 'spit');
+    for (const q of out) say(q, `A DEEP CUT! ${k.hits}/${SHOK_HITS}`);
+    Object.assign(k, { young: [], lick: null, isles: null, cut: 0, todo: 1 });
+    set(k, 'brood');
   });
   const spark = state.landed === 'Primer' ? state.primer.king : null;
   if (spark && spark.s !== 'dying') boss(spark.x, spark.y, 80, 'sp', spark, CUTS - spark.cuts, 40, p => {
