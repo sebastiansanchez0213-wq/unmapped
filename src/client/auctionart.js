@@ -6,42 +6,21 @@ import { MW, MH, HW, LINE, SHOPS, WALKERS, walkerAt, open, hash, START_MARKS } f
 import { rgb } from './g.js';
 import { textWidth } from './pixeltext.js';
 import { apart } from './apart.js';
+import { flatIcon } from './auctionicons.js';
+import { inShop, paintRoom, standingRoom, shadeRoom } from './auctionextra.js';
+import { ROOMS, roomOf } from '../sim/auction.js';
 
 const P = 3;
 const canvasOf = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h });
 const pick = (list, a, b) => list[Math.floor(hash(a, b) * list.length)];
-const NEON = ['#e060c0', '#50c8e0', '#f0c860', '#8878f0', '#e07880', '#60d0a0', '#b060e0'];
-const WALL = ['#3a3478', '#2e4478', '#4c3274', '#283c66', '#56386c', '#32507a', '#43407e', '#3c2c60'];
-const AWNING = ['#a83c8c', '#2c8c9c', '#6c50c8', '#c05870', '#3870c0', '#8c3ca8'];
-const CREAM = '#cfc4f0', DARK = '#120c2c', WOOD = '#4a3470', TRIM = '#7a5ca8', GOLD = '#e8c060', GLASS = '#80e0e8';const CRIES = ['FRESH! STILL HUMMING!', 'TWO FOR ONE DAY!', 'YOU LOOK HUNGRY!', 'NEVER USED, MOSTLY!', 'CHEAP! TOO CHEAP!', 'HOT NOODLES!', 'BOLTS! BEST BOLTS!',
+const NEON = ['#4ab8f0', '#50e0e0', '#f0c860', '#7888f8', '#c878e0', '#60d0a0', '#90a8ff'];
+const WALL = ['#1e2c66', '#1a3470', '#2a2868', '#162650', '#2c3470', '#1c4070', '#262e5c', '#202050'];
+const AWNING = ['#2c5cb8', '#1c8098', '#4a48b0', '#2a3c90', '#3878c8', '#6040a0'];
+const CREAM = '#b8c8f0', DARK = '#080c22', WOOD = '#2c3870', TRIM = '#4c64b0', GOLD = '#e8c060', GLASS = '#80e0e8';
+const CRIES = ['FRESH! STILL HUMMING!', 'TWO FOR ONE DAY!', 'YOU LOOK HUNGRY!', 'NEVER USED, MOSTLY!', 'CHEAP! TOO CHEAP!', 'HOT NOODLES!', 'BOLTS! BEST BOLTS!',
   'COME, COME, COME!', 'I HAVE YOUR SIZE!', 'LAST ONE! (TEN LEFT)', 'AIR BY THE ARMFUL!', 'FIVE OF US SAY YES!'];
 
-// ---- the things for sale: letter pictures, 8 across ----
-const ICONS = {
-  au_noodle: ['..w..w..', '...w..w.', '..w..w..', 'yyyyyyyy', 'rrrrrrrr', '.rrrrrr.', '..rrrr..', '........'],
-  au_syrup: ['...ww...', '...kk...', '..pppp..', '.pppppp.', '.pwpppp.', '.pppppp.', '.pppppp.', '..pppp..'],
-  au_drops: ['...y....', '..yy..y.', '.yyyy.yy', '.ywyy.yy', 'yyyyyy..', 'yyyyyy..', '.yyyy...', '........'],
-  au_seed: ['.....gg.', '....gg..', '...oo...', '..oooo..', '.oowooo.', '.oooooo.', '..oooo..', '...oo...'],
-  au_fuel: ['..kkkk..', '..k..k..', '.rrrrrr.', '.rwrrrr.', '.rryyrr.', '.rryyrr.', '.rrrrrr.', '.rrrrrr.'],
-  au_air: ['..cccc..', '.cwcccc.', 'ccccccwc', 'cccwcccc', '.cccccc.', '...gg...', '..gg....', '...gg...'],
-  au_putty: ['........', '..wwww..', '.kkkkkk.', '.bbbbbb.', '.bwbbbb.', '.bbbbbb.', '.kkkkkk.', '........'],
-  au_salt: ['...kk...', '..kkkk..', '..cccc..', '.cwcccc.', '.cccccc.', '.cccwcc.', '.cccccc.', '..cccc..'],
-  au_pickle: ['......y.', '.....yy.', '...ggg..', '..ggggg.', '.ggwggg.', '.ggggg..', '..ggg...', 'y.......'],
-  au_balm: ['........', '.kkkkkk.', '.pppppp.', 'pppwwppp', 'ppwwwwpp', 'pppwwppp', '.pppppp.', '........'],
-  au_bolts: ['.kkkkkk.', 'kbbbbbbk', 'k.w..w.k', 'kwwwwwwk', 'k.ww.wwk', 'kbbbbbbk', 'kbbbbbbk', '.kkkkkk.'],
-};
-const INKS = { w: '#f4f0fa', k: '#3a2c4a', y: '#ffd650', r: '#d8404a', p: '#d060c0', g: '#6ac860', o: '#c88850', c: '#70d8e8', b: '#5a70d0' };
-/** `R` paints one of its own pixels: (x, y, w, h, colour). */
-const icon = (R, id, x, y) => ICONS[id].forEach((row, j) => [...row].forEach((c, i) => { if (c !== '.') R(x + i, y + j, 1, 1, INKS[c]); }));
 const painter = (ctx, s) => (x, y, w, h, col) => { ctx.fillStyle = col; ctx.fillRect(Math.round(x) * s, Math.round(y) * s, Math.round(w) * s, Math.round(h) * s); };
-const urls = {};
-/** The picture of a thing from the market, for the bag and for where it lies (null for anything else). */
-export function goodPicture(id) {
-  if (!ICONS[id]) return null;
-  if (!urls[id]) { const c = canvasOf(32, 32); icon(painter(c.getContext('2d'), 4), id, 0, 0); urls[id] = c.toDataURL(); }
-  return urls[id];
-}
-
 // ---- the ground and the buildings, drawn once into squares and kept ----
 const SIZE = 480, N = SIZE / P; // a square's side, on the planet and in its own pixels
 const squares = new Map();
@@ -61,10 +40,10 @@ function groundPixels(ctx, x0, y0) {
       const tone = smooth(X, Y, 210, 7), drift = smooth(X, Y, 90, 31), ripple = Math.sin(Y / 9 + Math.sin(X / 60) * 2 + drift * 8);
       let k = 0.92 + tone * 0.16 + (ripple > 0.9 && tone > 0.45 ? 0.07 : ripple < -0.94 && tone > 0.45 ? -0.05 : 0) + (r > 0.975 ? 0.12 : r < 0.02 ? -0.1 : 0);
       if (!open(X, Y - 15)) k *= 0.68; // the shadow under the wall
-      c = [66, 58, 108].map(v => v * k);
+      c = [46, 56, 104].map(v => v * k);
     } else {
       const bx = Math.floor((X + smooth(0, Y, 200, 3) * 120) / 190), by = Math.floor(Y / 156);
-      const base = [[32, 24, 66], [24, 34, 68], [42, 26, 64], [26, 28, 56]][Math.floor(hash(bx, by) * 4)];
+      const base = [[18, 22, 56], [14, 30, 58], [24, 22, 56], [16, 24, 48]][Math.floor(hash(bx, by) * 4)];
       const k = Y % 156 < 6 || X % 190 < 6 ? 0.6 : Y % 18 < 3 ? 0.85 : 1;
       c = base.map(v => v * k);
     }
@@ -103,6 +82,18 @@ function awning(R, x, y, w, deep, col) {
 }
 
 /** A building, each its own width, height and roof: the whole front on the far side, roof and awning on the near side. */
+/** A shop you can walk into: tall, arched, lit from inside. */
+function doorway(R, s, x, y) {
+  const col = ROOMS[s.room][1], X = x - 36, top = y - 118;
+  for (let k = 0; k < 4; k++) { R(X + 6 + k * 7, top - 4 - k * 4, 60 - k * 14, 5, DARK); R(X + 7 + k * 7, top - 3 - k * 4, 58 - k * 14, 3, k % 2 ? TRIM : col); }
+  R(X, top - 1, 72, 119, DARK); R(X + 1, top, 70, 118, '#24347c'); R(X + 1, top, 70, 3, '#6a80e0'); R(X + 3, top + 6, 66, 1, col); R(X + 3, y - 62, 66, 1, col);
+  for (const wx of [X + 8, X + 50]) { R(wx - 1, top + 13, 16, 24, DARK); R(wx, top + 14, 14, 22, '#f0c870'); R(wx + 6, top + 14, 2, 22, DARK); R(wx, top + 24, 14, 1, DARK); R(wx - 2, top + 37, 18, 2, CREAM); }
+  R(X + 4, y - 78, 64, 14, DARK); R(X + 5, y - 77, 62, 12, col); R(X + 7, y - 75, 58, 8, DARK); sign(R, s.i, x, y - 73, '#ffffff');
+  R(x - 19, y - 56, 38, 56, DARK); R(x - 17, y - 54, 34, 54, col); R(x - 13, y - 50, 26, 50, '#f8dc90'); R(x - 9, y - 46, 18, 46, '#fff4c8'); R(x - 1, y - 50, 2, 50, col);
+  for (const wx of [X + 5, X + 56]) { R(wx, y - 44, 11, 30, DARK); R(wx + 1, y - 43, 9, 28, '#f0c87088'); for (let k = 0; k < 3; k++) { R(wx + 2, y - 36 + k * 9, 7, 1, TRIM); R(wx + 3 + k, y - 41 + k * 9, 3, 5, NEON[(s.i + k) % 7]); } }
+  R(x - 24, y - 1, 48, 3, '#f8dc9066');
+}
+
 function front(R, s, x, y) {
   const i = s.i, w = s.w, X = x - Math.floor(w / 2), wall = pick(WALL, i, 1), col = pick(AWNING, i, 2);
   if (s.side < 0) {
@@ -136,7 +127,7 @@ function front(R, s, x, y) {
 function goods(R, s, x, y) {
   if (s.kind === 'jobs') { for (let k = 0; k < 3; k++) { R(x + k * 4, y + 2 + (k % 2), 4, 6, '#c89a60'); R(x + k * 4 + 1, y + 2 + (k % 2), 1, 6, '#e04050'); } return; }
   if (s.kind === 'buyer') { R(x + 1, y + 7, 11, 1, '#ffd650'); R(x + 6, y + 2, 1, 6, '#ffd650'); R(x, y + 4, 4, 2, '#70d8e8'); R(x + 9, y + 4, 4, 2, '#e88ab0'); return; }
-  icon(R, s.good, x, y);
+  flatIcon(R, s.good, x, y);
 }
 
 function square(ax, ay) {
@@ -147,9 +138,9 @@ function square(ax, ay) {
   const ctx = c.getContext('2d'), x0 = ax * SIZE, y0 = ay * SIZE, R = painter(ctx, 1);
   groundPixels(ctx, x0, y0);
   litter(R, ax, ay);
-  for (const s of SHOPS) {
-    if (s.stall || s.x < x0 - 150 || s.x > x0 + SIZE + 150 || s.y < y0 - 200 || s.y > y0 + SIZE + 480) continue;
-    front(R, s, Math.round((s.x - x0) / P), Math.round((s.y - y0) / P));
+  for (const door of [false, true]) for (const s of SHOPS) { // (the walk-in shops last, over their neighbours)
+    if (s.stall || (s.kind === 'door') !== door || s.x < x0 - 150 || s.x > x0 + SIZE + 150 || s.y < y0 - 200 || s.y > y0 + SIZE + 480) continue;
+    (door ? doorway : front)(R, s, Math.round((s.x - x0) / P), Math.round((s.y - y0) / P));
   }
   squares.set(key, c);
   if (squares.size > 36) squares.delete(squares.keys().next().value);
@@ -157,6 +148,7 @@ function square(ax, ay) {
 }
 
 export function paintAuction(g, ws, cx, cy) {
+  if (inShop(cx)) return paintRoom(g, cx, cy);
   const ctx = g.ctx, was = ctx.imageSmoothingEnabled;
   ctx.imageSmoothingEnabled = false;
   g.color(24, 18, 52); g.fill(0, 0, W, H);
@@ -179,15 +171,16 @@ const MASK = HALF.map(r => r + [...r.slice(0, 14)].reverse().join('').replace(/2
 const SIZES = [0.8, 0.9, 1, 1.12], KINDS = SIZES.length * 3;
 // outline, deep, shade, body, light, shine, and the glow of its markings
 const COATS = [
-  ['#1a0e3c', '#6a52b8', '#9478e0', '#bca4f8', '#dcccff', '#ffffff', '#60f0e0'],
-  ['#08243c', '#2c7ca8', '#48aed0', '#7cd8ec', '#baf4f8', '#ffffff', '#f080e0'],
-  ['#3c0c34', '#a84890', '#d868b4', '#f698d4', '#ffcaec', '#ffffff', '#70e8ff']];
+  ['#04081c', '#142c78', '#2048a8', '#2e66d8', '#64a8ff', '#c8ecff', '#70fff0'],
+  ['#030a18', '#0c3864', '#105888', '#1880b4', '#48c4ec', '#c0f8ff', '#fff080'],
+  ['#08061e', '#26207c', '#3830ac', '#5046dc', '#8c84ff', '#e0dcff', '#ff90e0']];
 let bodies = null;
 function build() {
   bodies = Array.from({ length: KINDS }, (_, v) => {
     const z = SIZES[v % 4], coat = COATS[v % 3], GW = Math.round(29 * z), GH = Math.round(34 * z);
     const at = (x, y) => (x < 0 || y < 0 || x >= GW || y >= GH ? '.' : MASK[Math.floor((y + 0.5) / z)]?.[Math.floor((x + 0.5) / z)] ?? '.');
     const whole = canvasOf((GW + 2) * P, (GH + 2) * P), wctx = whole.getContext('2d');
+    const back = canvasOf((GW + 2) * P, (GH + 2) * P), bkctx = back.getContext('2d');
     const parts = ['1', '2', '3', '4', '5'].map(id => {
       const cells = [];
       for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) if (at(x, y) === id) cells.push([x, y]);
@@ -212,9 +205,19 @@ function build() {
         if ((id === '4' && x === mid && y % 2 === 0) || ((id === '2' || id === '3') && D(x, y) >= 2 && (x + y * 2) % 7 === 0) || (id === '1' && y < 7 * z && y % 3 === 1 && D(x, y) === 1 && has(x + 1, y))) R(x, y, coat[6]);
       }
       wctx.drawImage(img, x0 * P, y0 * P);
+      const behind = canvasOf(img.width, img.height), rctx = behind.getContext('2d');
+      rctx.drawImage(img, 0, 0);
+      const B = (x, y, col) => { rctx.fillStyle = col; rctx.fillRect((x - x0 + 1) * P, (y - y0 + 1) * P, P, P); };
+      for (const [x, y] of cells) {
+        const off = Math.abs(x - Math.round(14 * z));
+        if (D(x, y) <= 1) continue;
+        if (off === 0) B(x, y, y % 3 ? coat[1] : coat[6]); // the spine, and its lights
+        else if (off < 6 && (y + off) % 4 === 0) B(x, y, coat[1]); // ribs off it
+      }
+      bkctx.drawImage(behind, x0 * P, y0 * P);
       return { img, x: (x0 - 1) * P, y: (y0 - 1) * P };
     });
-    return { parts, whole, GW, GH, glow: coat[6], eye: { x: Math.round(14 * z) * P, y: Math.round(11.5 * z) * P } };
+    return { parts, whole, back, GW, GH, glow: coat[6], eye: { x: Math.round(14 * z) * P, y: Math.round(11.5 * z) * P } };
   });
 }
 /** The one eye: a dark hollow with a single ember loose in it. It shuts to a seam. */
@@ -227,12 +230,12 @@ function eye(ctx, x, y, clock, k) {
   R(ex, ey - 1, 1, 3, '#ffa428'); R(ex - 1, ey, 3, 1, '#ffa428'); R(ex, ey, 1, 1, '#fff6c0');
 }
 /** A whole one, its foot at (x, y). */
-function whole(ctx, x, y, k, clock) {
+function whole(ctx, x, y, k, clock, away = false) {
   const b = bodies[k % KINDS], lift = P * (3 + Math.round(Math.sin(clock * 0.05 + k)));
   const X = Math.round((x - b.GW * P / 2) / P) * P, Y = Math.round((y - b.GH * P - lift) / P) * P;
   ctx.fillStyle = b.glow + '1e'; ctx.fillRect(X + 4 * P, Math.round(y) - 2 * P, (b.GW - 8) * P, 5 * P); ctx.fillRect(X + 7 * P, Math.round(y) - 3 * P, (b.GW - 14) * P, 7 * P);
-  ctx.drawImage(b.whole, X - P, Y - P);
-  eye(ctx, X + b.eye.x, Y + b.eye.y, clock, k);
+  ctx.drawImage(away ? b.back : b.whole, X - P, Y - P);
+  if (!away) eye(ctx, X + b.eye.x, Y + b.eye.y, clock, k); // (from behind there is no eye to see)
 }
 /** The five of one, gone their own ways. */
 function scattered(ctx, x, y, k, clock) {
@@ -305,6 +308,7 @@ function steam(ctx, x, y, clock, k) {
 }
 export function standingAuction(g, ws, cx, cy) {
   if (!bodies) build();
+  if (inShop(cx)) return standingRoom(g, cx, cy, ws.clock, whole);
   const out = [], clock = ws.clock, ctx = g.ctx;
   const seen = (x, y) => x > cx - 130 && x < cx + W + 130 && y > cy - 60 && y < cy + H + 210;
   for (const s of SHOPS) {
@@ -312,18 +316,26 @@ export function standingAuction(g, ws, cx, cy) {
     out.push({ id: `au shop ${s.i}`, y: s.y, draw: () => apart(`au shop ${s.i}`, () => {
       const x = Math.round(s.x - cx), y = Math.round(s.y - cy), img = stand(s), left = x - img.width / 2, hot = s.kind === 'shop' && HOT.has(s.good);
       if (s.side < 0) { whole(ctx, x, y - 16, s.i, clock); ctx.drawImage(img, left, y + 5 * P - img.height); if (hot) steam(ctx, x - s.w, y - 72, clock, s.i); }
-      else { ctx.drawImage(img, left, y - 8 * P); if (hot) steam(ctx, x - s.w, y - 24, clock, s.i); whole(ctx, x + (s.i % 2 ? 1 : -1) * s.w, y + 44, s.i, clock); }
+      else { ctx.drawImage(img, left, y - 8 * P); if (hot) steam(ctx, x - s.w, y - 24, clock, s.i); whole(ctx, x + (s.i % 2 ? 1 : -1) * s.w * 0.4, y + 84, s.i, clock, true); } // the near keepers have their backs to you
     }) });
   }  for (let i = 0; i < WALKERS; i++) {
     const w = walkerAt(i, clock);
     if (!seen(w.x, w.y)) continue;
-    out.push({ id: `au walker ${i}`, y: w.y, draw: () => apart(`au walker ${i}`, () => (i % 5 === 2 ? scattered : whole)(ctx, w.x - cx, w.y - cy, i, clock)) });
+    const was = walkerAt(i, clock - 8), away = was.y - w.y > Math.abs(w.x - was.x); // walking off up the screen
+    out.push({ id: `au walker ${i}`, y: w.y, draw: () => apart(`au walker ${i}`, () => (i % 5 === 2 ? scattered : whole)(ctx, w.x - cx, w.y - cy, i, clock, away)) });
   }
   return out;
 }
 
 /** Lanterns strung over the street, the traders calling, your purse, and the way to the door your parcel is for. */
 export function shadeAuction(g, ws, x, y, clock, player) {
+  const marks = `${player.marks ?? START_MARKS} MARKS`, mw = textWidth(marks, 2);
+  const purse = () => {
+    g.color(8, 12, 34); g.fill(Math.round(W / 2 - mw / 2) - 15, 11, mw + 30, 32);
+    g.color(36, 48, 104); g.fill(Math.round(W / 2 - mw / 2) - 12, 14, mw + 24, 26);
+    g.text(marks, Math.round(W / 2 - mw / 2), 20, 2, rgb(255, 214, 80));
+  };
+  if (roomOf(player.x) >= 0) { purse(); return shadeRoom(g, player); }
   const cx = player.x - x, cy = player.y - y, ctx = g.ctx;
   const R = (px, py, w, h, col) => { ctx.fillStyle = col; ctx.fillRect(Math.round(px / P) * P, Math.round(py / P) * P, w, h); };
   for (let n = 30; n < LINE.length; n += 90) { // a string of lanterns, across from wall to wall
@@ -351,10 +363,8 @@ export function shadeAuction(g, ws, x, y, clock, player) {
     R(px - tw / 2 - 3, py - 3, tw + 6, 21, '#140c20'); R(px - tw / 2, py, tw, 15, '#f4f0fa'); R(px - 3, py + 18, 9, 6, '#f4f0fa');
     g.text(t, Math.round(px - tw / 2 + 6), Math.round(py + 4), 1, rgb(30, 16, 44));
   }
-  const marks = `${player.marks ?? START_MARKS} MARKS`, mw = textWidth(marks, 2);
-  g.color(20, 14, 32); g.fill(Math.round(W / 2 - mw / 2) - 15, 11, mw + 30, 32);
-  g.color(48, 34, 68); g.fill(Math.round(W / 2 - mw / 2) - 12, 14, mw + 24, 26);
-  g.text(marks, Math.round(W / 2 - mw / 2), 20, 2, rgb(255, 214, 80));
+  for (const s of SHOPS) if (s.kind === 'door' && Math.abs(s.x - player.x) < 420 && Math.abs(s.y - player.y) < 330) g.label(ROOMS[s.room][0], s.x - cx, s.y - cy - 250, 2, rgb(255, 226, 140));
+  purse();
   const job = ws.jobs[player.id];
   if (!job) return;
   const dx = job.x - player.x, dy = job.y - player.y, d = Math.hypot(dx, dy);

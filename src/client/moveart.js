@@ -124,6 +124,7 @@ const ICONS = {
   wisps: '.#...../###..#./.#..###/.....#./..#..../.###.../..#....', stop: '#######/.#...#./..#.#../...#.../..#.#../.#.#.#./#######',
   rewind: '..#..../.##..../#######/.##..#./..#..#./.....#./..###..', beam: '#...#../.#..#../..###../#######/..###../.#.#.../#...#..',
   veil: '..###../.#...#./#..#..#/#.###.#/#..#..#/.#...#./..###..', echo: '....#../..#..#./#..#..#/#..#..#/#..#..#/..#..#./....#..',
+  custom: '..###../.#...#./#.###.#/#.#.#.#/#.###.#/.#...#./..###..',
   halo: '..###../.#...#./..###../...#.../..###../..###../.#####.',
 };
 export function icon(ctx, id, x, y, s = 3) {
@@ -622,7 +623,7 @@ export function hudMoves(ctx, state, player) {
   box(ctx, [50, 30, W - 100, 540], '#ffd65a', 'rgba(8,6,20,0.96)');
   drawText(ctx, 'ADMIN: ABILITIES  (I CLOSES)', 70, 58, 2, '#fff');
   for (const i of [0, 1]) { const r = SLOTPICK(i); box(ctx, r, slot === i ? '#ffd65a' : '#4a4670'); small(ctx, `${i + 1}: ${keyName(ACT[i])} SLOT`, r[0] + r[2] / 2, r[1] + 10); }
-  const where = id => Object.keys(HIDDEN).find(p => HIDDEN[p].includes(id)) ?? 'START';
+  const where = id => Object.keys(HIDDEN).find(p => HIDDEN[p].includes(id)) ?? (id === 'custom' ? 'AUCTION' : 'START');
   MOVE_IDS.forEach((id, i) => {
     const r = CELL(i), [name, about, , col] = MOVES[id], on = k.slots.indexOf(id);
     box(ctx, r, on >= 0 ? '#ffd65a' : rgb(col, 0.7));

@@ -6,7 +6,7 @@
 import { VIEW_W, VIEW_H } from '../sim/space.js';
 import * as P from '../sim/primer.js';
 import { sfx } from './audio.js';
-import { goodPicture } from './auctionart.js';
+import { goodPicture } from './auctionicons.js';
 import { itemName, itemText } from '../sim/bag.js';
 import { ITEMS } from '../sim/items.js';
 import { toolIcon } from './pauseart.js';
@@ -153,7 +153,7 @@ export class Inventory {
     const type = p.bag[this.selected];
     if (type && inBox(x, y, 10, 352, 80, 26) && goodPicture(type)) {
       commands.push({ type: 'useItem', i: this.selected });
-      this.message = `Used ${nameOf(type)}`;
+      this.message = `Used ${nameOf(type)}`; sfx('glint', 60);
     } else if (type && inBox(x, y, 10, 352, 80, 26)) {
       if (!p.tools.includes('liquiddetector')) this.message = 'The analysis tool is in the rocket.';
       else if (p.known.includes(type)) this.message = 'Already analysed.';
