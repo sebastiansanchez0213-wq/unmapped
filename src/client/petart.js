@@ -18,38 +18,33 @@ const dot = (g, x, y, w = P, h = w) => g.fill(snap(x), snap(y), w, h);
 
 // ---- MIMIKYU: itself, with its two dark hands reaching out from under the costume ----
 
-// a right hand, its long fingers hooked down, the thumb out to one side; `o` the lit rim, `d` the dark, `m` the
-// violet in it, `c` the claws
+// a right hand: small, with long thin clawed fingers; `o` the lit rim, `d` the dark, `m` the violet in it, `c` the claws
 const HAND = [
-  '.....oooooo......',
-  '...ooddddddoo....',
-  '..oddmmmmddddo...',
-  '.odmmmmmddddddoo.',
-  '.oddmmddddddddddo',
-  'oddddddddddddoddo',
-  'oddoddoddoddo.odo',
-  'oddoddoddoddo.oco',
-  'odo.odo.odoodo.c.',
-  'odo.odo.odo.odo..',
-  'oco.odo.odo.oco..',
-  '.c..oco.oco..c...',
-  '.....c...c.......',
+  '...oooo....',
+  '..oddddo...',
+  '.odmmdddoo.',
+  '.oddddddodo',
+  '.odododo.c.',
+  '.od.od.od..',
+  '.oc.od.oc..',
+  '....oc.....',
+  '....c......',
 ];
 const INK = { o: '#c896ff', d: '#160826', m: '#4c2486', c: '#ffffff' };
 function hand(g, x, y, flip, s = P) {
   HAND.forEach((row, j) => [...row].forEach((ch, i) => {
     if (ch === '.') return;
     g.color(INK[ch]);
-    g.fill(snap(x) + ((flip ? row.length - 1 - i : i) - 8) * s, snap(y) + (j - 6) * s, s, s);
+    g.fill(snap(x) + ((flip ? row.length - 1 - i : i) - 5) * s, snap(y) + (j - 4) * s, s, s);
   }));
 }
 /** An arm of shadow from (x, y) to (tx, ty), writhing, thinner toward the wrist. */
 function arm(g, x, y, tx, ty, clock, seed) {
-  const len = Math.hypot(tx - x, ty - y), n = Math.max(6, Math.round(len / 7)), nx = -(ty - y) / (len || 1), ny = (tx - x) / (len || 1);
-  for (const [col, extra] of [['#8a4cd8', 6], ['#160826', 0]]) {
+  const len = Math.hypot(tx - x, ty - y), n = Math.max(8, Math.round(len / 3)), nx = -(ty - y) / (len || 1), ny = (tx - x) / (len || 1);
+  for (const [col, extra] of [['#8a4cd8', 3], ['#160826', 0]]) {
     g.color(col);
     for (let k = 0; k <= n; k++) {
-      const q = k / n, wave = Math.sin(q * 7 - clock * 0.13 + seed) * 11 * Math.sin(q * Math.PI), size = snap(15 - q * 7) + extra;
+      const q = k / n, wave = Math.sin(q * 7 - clock * 0.13 + seed) * 11 * Math.sin(q * Math.PI), size = snap(7 - q * 3) + extra;
       dot(g, x + (tx - x) * q + nx * wave - size / 2, y + (ty - y) * q + ny * wave - size / 2 - Math.sin(q * Math.PI) * 14, size);
     }
   }
@@ -58,14 +53,14 @@ function arm(g, x, y, tx, ty, clock, seed) {
 function darkHands(g, x, y, clock, reach, slam) {
   g.color(20, 4, 36, 150); g.fill(snap(x) - 36, snap(y) - 6, 72, 12); g.fill(snap(x) - 24, snap(y) - 9, 48, 18);
   for (const side of [-1, 1]) {
-    let hx = x + side * (62 + Math.sin(clock * 0.05 + side) * 6), hy = y - 15 + Math.sin(clock * 0.07 + side * 2) * 7;
+    let hx = x + side * (52 + Math.sin(clock * 0.05 + side) * 6), hy = y - 15 + Math.sin(clock * 0.07 + side * 2) * 7;
     if (reach && (slam || side === (reach[0] < x ? -1 : 1))) {
       const [tx, ty, f] = reach;
       hx += (tx + (slam ? side * 30 : 0) - hx) * f;
       hy += (ty - (slam ? 80 * Math.sin(Math.min(1, f) * Math.PI) : 0) - hy) * f;
     }
     arm(g, x + side * 15, y - 9, hx, hy, clock, side * 2);
-    hand(g, hx, hy + 9, side < 0, reach && slam ? P * 2 : P);
+    hand(g, hx, hy + 6, side < 0);
   }
 }
 
@@ -124,7 +119,7 @@ function effect(g, f, q, ink, fromX, fromY, x, y) {
       if (f.kind === 'web' && k % 6 === 0) for (let s = 1; s < 9; s++) dot(g, x + Math.cos(a) * r * s / 9, y + Math.sin(a) * r * 0.6 * s / 9);
       else if (k % 2 === 0) { white(220 * (1 - q)); dot(g, x + Math.cos(a) * r * 0.75, y + Math.sin(a) * r * 0.45); }
     }
-  } else if (f.kind === 'bite') {
+  } else if (f.kind === 'bite' || f.kind === 'swipe') {
     for (let k = -1; k <= 1; k++) for (let s = 0; s < 9; s++) { col(255 * (1 - q * 0.7)); dot(g, x + k * 15 - 12 + s * 3, y - 24 + s * 6 * Math.min(1, q * 3), P * 2, P * 2); }
   } else if (f.kind === 'spit' || f.kind === 'quill') {
     const t = Math.min(1, q * 2);
@@ -158,9 +153,8 @@ export function petsOnScreen(g, state, me, cx, cy, inside = false) {
       list.push({ id: `pet-${player.id}`, y: p.y + (fight ? 300 : 0), draw: () => {
         if (!mimi) body(g, id, x, y, clock + player.id * 7, p.left, p.moving);
         else {
-          const grab = f && (f.kind === 'grab' || f.kind === 'slam');
-          const haul = player.petPull;
-          darkHands(g, x, y, clock, haul ? [haul.x - cx, haul.y - cy, 1] : grab ? [f.tx - cx, f.ty - cy, Math.sin(Math.min(1, q * 1.2) * Math.PI)] : null, f?.kind === 'slam');
+          const strike = f && (f.kind === 'swipe' || f.kind === 'slam');
+          darkHands(g, x, y, clock, strike ? [f.tx - cx, f.ty - cy, Math.sin(Math.min(1, q * 1.2) * Math.PI)] : null, f?.kind === 'slam');
           costume(g, x, y, clock, p.left, p.moving); // drawn over the roots of its arms
         }
         if (player.petShield > 0) for (let k = 0; k < 24; k++) { // the ward about you

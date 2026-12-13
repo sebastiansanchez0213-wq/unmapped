@@ -1,7 +1,7 @@
 // THE PET AT YOUR SIDE (web only). One at a time (P swaps), and each has two powers on R: one while you wander and
 // another while a boss is on you. In a boss fight it is a second player: it goes in at the boss by itself and bites.
 // State: player.pet (which), petCool, petAt (where it fights), petFx (its last strike), petHaste, petBreath,
-// petShield, petPull (the hands hauling you), petMark (the jelly's spot), petBites (a power still biting).
+// petShield, petMark (the jelly's spot), petBites (a power still biting).
 // No drawing, no input.
 
 import { PALS } from './pals.js';
@@ -24,7 +24,7 @@ export const PETS = {
   unlock: pet('CURSOR MOUSE', [120, 250, 180], power('CLICK WARP', 420, 'Jump to where the mouse points.'), power('REBOOT', 1200, 'Both your moves are ready again.')),
   au_puff: pet('MOSS PUFF', [150, 230, 130], power('BOUNCE', 300, 'A great hop the way you face.'), power('SPORE CUSHION', 900, 'A soft cloud: unharmed for 3 seconds.')),
   au_jelly: pet('LAMP JELLY', [130, 225, 250], power('LAMP POST', 180, 'Marks this spot. R again brings you back.'), power('JOLT', 720, 'Shocks the boss and shields you a moment.')),
-  au_mimi: pet('MIMIKYU', [190, 120, 255], power('DARK HANDS', 90, 'Grab anything you point at. Grab the ground to swing there.'), power('DARK SLAM', 600, 'Both hands crash down on the boss.')),
+  au_mimi: pet('MIMIKYU', [190, 120, 255], power('SHADOW CLAW', 45, 'Its dark hands tear at whatever you point at.'), power('DARK SLAM', 600, 'Both hands crash down on the boss.')),
 };
 
 const say = (player, text) => { player.notice = text; player.noticeId = (player.noticeId ?? 0) + 1; };
@@ -133,22 +133,11 @@ const OUT = {
   },
   au_mimi: (state, p, aim) => {
     const [dx, dy] = DIRS[p.face] ?? [0, 1];
-    let [x, y] = aim ?? [p.x + dx * 400, p.y + dy * 400];
+    let [x, y] = aim ?? [p.x + dx * 240, p.y + dy * 240];
     const d = Math.hypot(x - p.x, y - p.y);
-    if (d > 620) { x = p.x + (x - p.x) / d * 620; y = p.y + (y - p.y) / d * 620; }
-    // anything under the point is grabbed: dragged to you, or struck where it stands; bare ground, and you go to it
-    let got = null, gd = 75;
-    for (const t of targets(state)) { const q = Math.hypot(t.x - x, t.y - 16 - y) - t.r; if (q < gd && !t.boss) { gd = q; got = t; } }
-    if (got) {
-      fx(state, p, 'grab', got.x, got.y, 30);
-      if (got.pull) got.pull(p.x + Math.sign(got.x - p.x) * 60, p.y);
-      got.hold?.(60);
-      if (!got.pull || !got.tame) got.hit(p, [p], 24);
-    } else {
-      const [tx, ty] = toward(state, p, x, y);
-      fx(state, p, 'grab', tx, ty, 30);
-      p.petPull = { x: tx, y: ty, t: 60 };
-    }
+    if (d > 460) { x = p.x + (x - p.x) / d * 460; y = p.y + (y - p.y) / d * 460; }
+    fx(state, p, 'swipe', x, y, 24);
+    for (const t of targets(state)) if (!t.boss && Math.hypot(t.x - x, t.y - 16 - y) <= t.r + 90) t.hit(p, [p], 30);
   },
 };
 
@@ -220,12 +209,6 @@ export function tickPet(state, player) {
     if (player.puppet) player.puppet.inv = Math.max(player.puppet.inv ?? 0, 2);
     if (--player.petShield <= 0 && player.petMade) { delete player.petMade; if (!state.auto?.extras) delete player.untouched; }
   }
-  const pull = player.petPull;
-  if (pull) { // the dark hands haul you over whatever is in the way
-    const dx = pull.x - player.x, dy = pull.y - player.y, d = Math.hypot(dx, dy);
-    if (d <= 26 || --pull.t <= 0) { move(player, [pull.x, pull.y]); delete player.petPull; }
-    else { player.x += dx / d * 26; player.y += dy / d * 26; player.moving = false; }
-  }
   const id = activePet(state, player), boss = id ? bossNear(state, player) : null;
   if (!boss) { delete player.petAt; delete player.petBites; return; }
   // a second player: round the boss on its own side of it, then in for a bite
@@ -245,6 +228,6 @@ export function tickPet(state, player) {
     if (--b.n <= 0) delete player.petBites;
   } else if (!b && near && state.tick % (player.petFrenzy > 0 ? Math.floor(RATE / 3) : RATE) === 0) {
     bite(BITE);
-    fx(state, player, id === 'au_mimi' ? 'grab' : 'bite', boss.x, boss.y, 18);
+    fx(state, player, id === 'au_mimi' ? 'swipe' : 'bite', boss.x, boss.y, 18);
   }
 }
