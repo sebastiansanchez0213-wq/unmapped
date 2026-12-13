@@ -12,8 +12,15 @@ import * as Puppet from './puppet.js';
 
 const power = (name, cool, about) => ({ name, cool, about });
 const pet = (name, ink, out, fight) => ({ name, ink, out, fight });
+// on stilts you lurch: nearly stopped as a foot plants, then swinging far out on the next
+export const STRIDE = 0.15; // how fast the legs swing
+export const onStilts = p => !!p.petStilts && p.area === 'planet' && !p.deep;
+export const stiltPace = p => (onStilts(p) ? 1.75 * (0.5 + 0.78 * Math.abs(Math.sin((p.stiltT ?? 0) * STRIDE))) : 1);
+/** How high off the ground they hold you: it dips a little in the middle of each step. */
+export const stiltLift = p => (onStilts(p) ? 48 - Math.round(Math.abs(Math.sin((p.stiltT ?? 0) * STRIDE)) * 7) : 0);
+
 export const PETS = {
-  stride: pet('STILTON', [230, 170, 110], power('LONG LEGS', 900, 'You walk far faster for a while.'), power('STOMP', 600, 'One great kick at the boss.')),
+  stride: pet('STILTON', [230, 170, 110], power('STILTS', 20, 'Up on long legs, and stride. R again to step down.'), power('STOMP', 600, 'One great kick at the boss.')),
   swim: pet('ACID RAY', [110, 220, 250], power('GLIDE', 720, 'You rise and drift over anything.'), power('ACID SPIT', 720, 'The boss burns for a while.')),
   glow: pet('VESPER', [250, 160, 225], power('SEEK', 600, 'Lays bare what is hidden near you.'), power('WARD', 1080, 'Nothing can touch you for 4 seconds.')),
   float: pet('NEEDLEFIN', [205, 150, 255], power('QUILL BURST', 420, 'Strikes everything small around you.'), power('VOLLEY', 540, 'Five quills into the boss.')),
@@ -80,7 +87,11 @@ const shield = (player, ticks) => { player.petShield = Math.max(player.petShield
 const bites = (player, n, dmg, gap) => { player.petBites = { n, dmg, gap, t: 0 }; };
 
 const OUT = {
-  stride: (state, p) => { p.petHaste = 480; },
+  stride: (state, p) => {
+    if (p.petStilts) { delete p.petStilts; say(p, 'YOU STEP DOWN'); }
+    else { Object.assign(p, { petStilts: true, stiltT: 0 }); say(p, 'STILTON LENDS YOU ITS LEGS'); }
+    return true;
+  },
   swim: (state, p) => {
     if (p.power?.kind === 'float') p.power.t = 0; // (already up: stay up)
     else p.power = { kind: 'float', t: 0, life: 300, safe: [p.x, p.y], hid: !p.untouched };
@@ -203,6 +214,11 @@ export function tickPet(state, player) {
   if (player.petCool) for (const way of ['out', 'fight']) if (player.petCool[way] > 0) player.petCool[way]--;
   if (player.petHaste > 0) player.petHaste--;
   if (player.petFrenzy > 0) player.petFrenzy--;
+  if (player.petStilts) {
+    if (activePet(state, player) !== 'stride') delete player.petStilts;
+    else if (player.moving) player.stiltT = (player.stiltT ?? 0) + 1;
+    else player.stiltT = 0; // standing: both feet down
+  }
   if (player.petBreath > 0) { player.petBreath--; player.stamina = 1; player.winded = false; }
   if (player.petShield > 0) {
     if (!player.untouched) { player.untouched = true; player.petMade = true; }

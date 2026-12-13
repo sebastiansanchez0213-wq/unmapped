@@ -2,6 +2,7 @@
 // Ouroth, each of whom is five small beings that fit together into one. No boss, no danger: you earn MARKS and buy small
 // useful things, which go in your bag and are used from it. No drawing, no input.
 
+import { stiltPace } from './petpower.js';
 import { nextRandom } from './rng.js';
 import { ask } from './choice.js';
 import { gain } from './bag.js';
@@ -332,7 +333,7 @@ export function useGood(state, player, i) {
 }
 
 /** How much faster your ride and your syrup make you. */
-export const paceOf = player => (GOODS[player.gear?.ride]?.speed ?? 1) * (player.buffs?.au_syrup ? 1.33 : 1) * (player.petHaste > 0 ? 1.8 : 1);
+export const paceOf = player => (GOODS[player.gear?.ride]?.speed ?? 1) * (player.buffs?.au_syrup ? 1.33 : 1) * (player.petHaste > 0 ? 1.8 : 1) * stiltPace(player);
 
 /** Runs down what you have eaten, keeps five seconds of where you have been, and puts away what has left your bag. */
 export function tickGoods(state, player) {
