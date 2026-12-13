@@ -114,7 +114,7 @@ export function moveInput(input, state, player, view, seen = [], fire = false) {
 }export const moveMenuUp = () => admin;
 
 // ---- the pictures ----
-const SOUND = { slash: ['tip', 70], dash: ['pop', 55], bolt: ['select', 45], hook: ['tip', 50], fireball: ['pop', 70], boom: ['splash', 100], impact: ['glass', 45], thunder: ['splash', 90], lash: ['tip', 90], pulse: ['pop', 100], spikes: ['tip', 90], halo: ['glint', 90], stop: ['glass', 90], rewind: ['glint', 70], beam: ['select', 90], echo: ['glass', 80], aura: ['glint', 80], wisp: ['open', 40], blister: ['pop', 50], blink: ['glint', 90], pop: ['splash', 90] };
+const SOUND = { slash: ['tip', 70], dash: ['pop', 55], bolt: ['select', 45], hook: ['tip', 50], fireball: ['pop', 70], boom: ['splash', 100], impact: ['glass', 45], thunder: ['splash', 90], lash: ['tip', 90], pulse: ['tip', 100], spikes: ['tip', 90], halo: ['glint', 90], stop: ['glass', 90], rewind: ['glint', 70], beam: ['select', 90], echo: ['glass', 80], aura: ['glint', 80], wisp: ['open', 40], blister: ['pop', 50], blink: ['glint', 90], pop: ['splash', 90] };
 
 /** 7 by 7 pictures, one to an ability. */
 const ICONS = {
@@ -122,7 +122,7 @@ const ICONS = {
   homing: '.##..../####.../.##..##/....####/..##.##/.####../..##...', grapple: '#...#../#...#../.###.../..#..../...#.../....#../.....##',
   fire: '...#.../..##.../..###../.#####./##.####/##..###/.#####.',
   float: '...#.../..###../.#####./...#.../.#...#./###.###/.#...#.', thunder: '...###./..###../.###.../######./..###../.##..../##.....',
-  pulse: '.##.##./#######/#######/#######/.#####./..###../...#...', blister: '...#.../..###../.#####./##.####/#######/.#####./#.#.#.#', blink: '#....../.#...#./....###/...##.#/....###/.#...#./#......',
+  pulse: '######./#####../###..../##...../##...../#....../.......', blister: '...#.../..###../.#####./##.####/#######/.#####./#.#.#.#', blink: '#....../.#...#./....###/...##.#/....###/.#...#./#......',
   lash: '..####./.#....#/#....../#..##../#...#../.#...../..####.', spikes: '...#.../...#.../.#.#.../.#.#.#./.#.#.#./##.####/#######',
   wisps: '.#...../###..#./.#..###/.....#./..#..../.###.../..#....', stop: '#######/.#...#./..#.#../...#.../..#.#../.#.#.#./#######',
   rewind: '..#..../.##..../#######/.##..#./..#..#./.....#./..###..', beam: '#...#../.#..#../..###../#######/..###../.#.#.../#...#..',
@@ -361,15 +361,19 @@ const POWER = {
     ring(ctx, x, y, u * 100, 6, `rgba(255,230,80,${1 - u})`);
     if (f.t < 24) for (let i = 1; i < f.chain.length; i++) jag(ctx, x + f.chain[i - 1][0] - f.x, y + f.chain[i - 1][1] - f.y - 14, x + f.chain[i][0] - f.x, y + f.chain[i][1] - f.y - 14, f.n + i * 7 + (f.t >> 1), 6);
   },
-  pulse(ctx, f, x, y) {
-    for (const [at, r] of [[2, 110], [16, 170], [30, 240]]) {
-      const u = (f.t - at) / 16;
-      if (u < 0 || u > 1) continue;
-      const rr = r * (1 - (1 - u) ** 3);
-      ring(ctx, x, y + 8, rr, 12 * (1 - u) + 3, `rgba(120,10,40,${0.8 * (1 - u)})`, 0.6); ring(ctx, x, y + 8, rr - 9, 9 * (1 - u) + 3, `rgba(255,92,120,${1 - u})`, 0.6); ring(ctx, x, y + 8, rr - 18, 3, `rgba(255,220,225,${1 - u})`, 0.6);
+  pulse(ctx, f, x, y) { // the thrown rib, turning end over end, with its ghosts behind it
+    const u = f.t / f.life;
+    for (let ghost = 3; ghost >= 0; ghost--) {
+      const spin = (f.t - ghost * 2) * 0.55, fade = ghost ? 0.3 - ghost * 0.07 : 1;
+      const gx = x - (f.dx * Math.cos(u * Math.PI) - f.dy * Math.cos(u * Math.PI * 2) * 0.4) * ghost * 18;
+      const gy = y - 20 - (f.dy * Math.cos(u * Math.PI) + f.dx * Math.cos(u * Math.PI * 2) * 0.4) * ghost * 18;
+      for (const arm of [0, 1.9]) for (let k = 0; k <= 6; k++) { // two curved arms from one elbow
+        const at = spin + arm + k * 0.07 * (arm ? -1 : 1), r = k * 6;
+        const bx = gx + Math.cos(at) * r, by = gy + Math.sin(at) * r * 0.75;
+        if (!ghost) px(ctx, bx, by, 15 - k, 'rgba(40,6,20,1)');
+        px(ctx, bx, by, 11 - k, k > 4 ? `rgba(255,92,120,${fade})` : `rgba(246,232,212,${fade})`);
+      }
     }
-    const beat = [2, 16, 30].some(at => f.t >= at && f.t < at + 6) ? 1.5 : 1; // the heart itself, thumping over your head
-    ICONS.pulse.split('/').forEach((row, j) => { for (let i = 0; i < 7; i++) if (row[i] === '#') { const s = 6 * beat; ctx.fillStyle = j < 2 ? '#ff8aa0' : '#e0284c'; ctx.fillRect(snap(x + (i - 3.5) * s), snap(y - 92 + (j - 3.5) * s), snap(s), snap(s)); } });
   },
   lash(ctx, f, x, y) { // a knotted cord whipped all the way round you
     const u = Math.min(1, f.t / 18), fade = Math.min(1, (f.life - f.t) / 8), head = f.angle + u * 6.6;
@@ -512,7 +516,7 @@ const ITEM_ART = {
   blink: ['.OOOOOOOO.', 'OCAAAAAAAO', 'OCABBBBBAO', 'OCAAAWAAAO', 'OCAAWWWAAO', 'OCAAAWAAAO', 'OCABBBBBAO', 'OCAAAAAAAO', 'OOWWWWWWWO', '.OOOOOOOO.'],
   float: ['.......OO.', '.....OOBWO', '....OABWAO', '...OABWAO.', '..OABWAAO.', '.OABWAAO..', '.OAWAAO...', '.OWAOO....', 'OWOO......', 'OO........'],
   thunder: ['...OOOO...', '...OCCO...', '...OBBO...', '..OBBBBO..', '.OBBAWBBO.', 'OBBAWABBBO', 'OBBAAWABBO', 'OBBBAWBBBO', '.OBBWBBBO.', '..OOOOOO..'],
-  pulse: ['..OO..OO..', '.OBAOOAAO.', 'OBWAAAAAAO', 'OBAAAAAACO', 'OAAAWAAACO', '.OAAAAACO.', '..OAAACO..', '...OACO...', '....OO....', '..........'],
+  pulse: ['OOOOOOOOO.', 'OWWBBAAAAO', 'OWAAAAACCO', 'OBAAOOOOO.', 'OBACO.....', 'OAACO.....', 'OAACO.....', 'OACO......', 'OCCO......', '.OO.......'],
   blister: ['....OO....', '...OCCO...', '..OOAAOO..', '.OBBAAAAO.', 'OBWAAAAAAO', 'OBAAACAAAO', 'OAAAAAACCO', 'OAAACAACCO', '.OAAACCCO.', '..OOOOOO..'],
   grapple: ['..OOOOOO..', '.OAAAAAAO.', 'OAACCCCAAO', 'OACOOOOCAO', 'OACOBBOCAO', 'OACOOOCCAO', 'OAACCCAAAO', '.OAAAAAOCO', '..OOOOO.OCO', '.........O.'],
   lash: ['OO........', 'OWO.......', '.OWAO.....', '..OAAO....', '...OCAO...', '....OAAO..', '.....OCAO.', '......OAWO', '.......OWO', '........OO'],

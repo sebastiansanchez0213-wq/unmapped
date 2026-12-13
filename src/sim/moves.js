@@ -14,7 +14,7 @@ export const MOVES = {
   dash: ['DASH', 'Burst forward the way you are moving.', 25, [150, 215, 255]],
   float: ['SKY WALK', 'Fly over anything, water and all. Press again to land.', 15, [180, 235, 255], 'THE SKY FEATHER'],
   thunder: ['THUNDER', 'Lightning falls, then leaps on.', 40, [255, 236, 90], 'THE STORM BOTTLE'],
-  pulse: ['HEARTBEAT', 'Always beating. It thumps foes back.', 0, [255, 92, 120], 'THE STILL HEART'],
+  pulse: ['BOOMERANG', 'Throw a rib that cuts going out and coming back.', 30, [255, 92, 120], 'THE BENT RIB'], // (once the Heartbeat: the id is kept for old saves)
   blister: ['BLOOD BLISTER', 'Leave one. It bursts when touched.', 30, [220, 40, 70], 'THE SWOLLEN SEED'],
   blink: ['BLINK', 'Vanish and appear where you aim.', 25, [190, 150, 255], 'THE SPLIT EYE'],
   grapple: ['SINEW GRAPPLE', 'Hook a creature and drag it to you.', 20, [235, 150, 130], 'THE LIVING CORD'],
@@ -33,7 +33,7 @@ export const MOVES = {
 };
 export const MOVE_IDS = Object.keys(MOVES);
 /** These take no slot: once found they are with you always. */
-export const PASSIVE = new Set(['pulse']);
+export const PASSIVE = new Set();
 /** Where the hidden ones lie: two to a planet. */
 export const HIDDEN = {
   Primer: ['blink'], Stormloom: ['float', 'thunder'], Corona: ['pulse', 'blister'], Flesheng: ['grapple', 'lash'], Osseon: ['spikes', 'wisps'],
@@ -202,6 +202,7 @@ function use(state, p, c) {
     }
     at('blink', { sx, sy, tx: p.x, ty: p.y, life: 22 });
   } else if (id === 'blister') at('blister', { life: 600 });
+  else if (id === 'pulse') at('pulse', { sx: p.x, sy: p.y, dx: a.dx, dy: a.dy, life: 46, hit: [] });
   else if (id === 'thunder') at('thunder', { x: tx, y: ty, key: a.t?.key, life: 34, chain: [] });
   else if (id === 'lash') at('lash', { angle: Math.atan2(a.dy, a.dx), life: 26 });
   else if (id === 'spikes') at('spikes', { dx: a.dx, dy: a.dy, life: 70 });
@@ -388,13 +389,12 @@ function step(state, f) {
         strike(state, p, next, f.chain[i][0], f.chain[i][1], 20, 'spark');
       }
     }
-  } else if (f.kind === 'pulse') {
-    f.x = p.x; f.y = p.y;
-    if (f.t === 2 || f.t === 16 || f.t === 30) {
-      const r = f.t === 2 ? 110 : f.t === 16 ? 170 : 240;
-      blast(state, p, p.x, p.y, r, 70, 'blood');
-      for (let i = 0; i < 6; i++) bump(state, f, p.x + Math.cos(i * 1.05 + f.t) * r, p.y + Math.sin(i * 1.05 + f.t) * r * 0.6);
-    }
+  } else if (f.kind === 'pulse') { // the thrown rib: out in a curve, and back to wherever you have got to
+    const u = f.t / f.life, out = Math.sin(u * Math.PI) * 360, wide = Math.sin(u * Math.PI * 2) * 70, back = Math.max(0, u - 0.5) * 2;
+    f.x = f.sx + (p.x - f.sx) * back + f.dx * out - f.dy * wide;
+    f.y = f.sy + (p.y - f.sy) * back + f.dy * out + f.dx * wide;
+    if (f.t === Math.floor(f.life / 2)) f.hit = []; // (it may bite the same one again on the way home)
+    if (p.area === 'planet') for (const t of targets(state)) if (!f.hit.includes(t.key) && Math.hypot(t.x - f.x, t.y - f.y) <= 46 + t.r) { f.hit.push(t.key); strike(state, p, t, f.x - f.dx * 40, f.y - f.dy * 40, 40, 'bone'); }
   } else if (f.kind === 'lash') {
     f.x = p.x; f.y = p.y;
     if (f.t === 10) { blast(state, p, p.x, p.y, 130, 60, 'blood'); for (let i = 0; i < 6; i++) bump(state, f, p.x + Math.cos(i * 1.05) * 120, p.y + Math.sin(i * 1.05) * 76); }
@@ -443,13 +443,12 @@ function step(state, f) {
   }
 }
 
-/** What stays with you: the soul lights circle, the heart beats when something is close. */
+/** What stays with you: the soul lights circle. */
 function companions(state, p) {
   const has = p.kit.slots.filter(id => id === 'wisps' || PASSIVE.has(id)); // (they are there for as long as they hold a slot)
   if (!has.includes('wisps') && state.moveFx?.some(f => f.pet && f.who === p.id)) state.moveFx = state.moveFx.filter(f => !(f.pet && f.who === p.id));
   if (!has.length || p.area !== 'planet' || p.deep) return;
   if (has.includes('wisps') && !state.moveFx?.some(f => f.pet && f.who === p.id && f.on === state.landed)) for (let i = 0; i < 3; i++) add(state, { kind: 'wisp', pet: true, i, x: p.x, y: p.y - 30, who: p.id, lift: p.lift ?? 0, life: 1e9, trail: [] });
-  if (has.includes('pulse') && state.tick % 240 === 0 && targets(state).some(q => q.max && !q.tame && Math.hypot(q.x - p.x, q.y - p.y) < 180)) add(state, { kind: 'pulse', x: p.x, y: p.y, who: p.id, lift: p.lift ?? 0, life: 50 });
 }
 
 export const ENGRAVE = 150, LEARNED = 240;
