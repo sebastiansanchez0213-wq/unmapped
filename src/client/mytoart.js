@@ -30,38 +30,37 @@ function picture(dye, open, step, back, shape) {
     }
   };
   const k = [0.6, 0.82, 1][open];
-  for (const s of [-1, 1]) { // the four wings, behind everything else
-    const top = { x: MID + s * (2 + 7 * k), y: 12, rx: 7.6 * k + 0.4, ry: shape === 1 ? 6 : 7.4, tilt: s * (shape === 2 ? -0.75 : -0.45) };
-    const low = { x: MID + s * (2 + 4.8 * k), y: 22, rx: 5 * k + 0.4, ry: shape === 2 ? 6.4 : 5, tilt: s * 0.6 };
-    for (const w of [low, top]) {
-      oval(w.x, w.y, w.rx + 0.9, w.ry + 0.9, edge, w.tilt); // each wing rimmed, so the two on a side read apart
-      oval(w.x, w.y, w.rx, w.ry, wing, w.tilt);
-      oval(w.x - s * w.rx * 0.18, w.y - w.ry * 0.12, w.rx * 0.6, w.ry * 0.55, light, w.tilt);
-      oval(w.x + s * w.rx * 0.34, w.y - w.ry * 0.3, Math.max(1, w.rx * 0.26), w.ry * 0.24, mark, w.tilt);
-      oval(w.x + s * w.rx * 0.34, w.y - w.ry * 0.3, 0.6, 0.6, '#ffffff');
-      for (let n = 0; n < 3; n++) put(Math.round(w.x + s * w.rx * (0.55 - n * 0.3)), Math.round(w.y + w.ry * (0.45 + n * 0.1)), mark);
+  for (const s of [-1, 1]) { // the four wings, behind everything else: each a bunch of soft round lobes, like a cushion
+    const wings = [ // [across from the middle, down, radius], lower wing first so the upper one laps over it
+      [[4.5, 21.5, 3.6], [6.6, 23.5, 3.4], [5, 25.5, 3], [3, 23, 2.8]],
+      [[5.5, 13, 4.6], [9.6, 9.5, 4.6], [11, 13.5, 4.2], [8.4, 16, 3.6], [4.5, 9.5 + (shape === 1 ? 2 : 0), 3.2], [10.5, 6.5 + (shape === 2 ? -1 : 0), shape === 1 ? 2.4 : 3.2]],
+    ];
+    for (const lobes of wings) {
+      const at = lobes.map(([x, y, r]) => [MID + s * (1.5 + (x - 1.5) * k), y, r, Math.max(1.2, r * (0.45 + 0.55 * k))]);
+      for (const [x, y, ry, rx] of at) oval(x, y, rx + 0.9, ry + 0.9, edge); // rimmed round the whole bunch
+      for (const [x, y, ry, rx] of at) oval(x, y, rx, ry, wing);
+      for (const [x, y, ry, rx] of at) oval(x - rx * 0.22, y - ry * 0.28, rx * 0.55, ry * 0.5, light); // each lobe catches the light: puffy
+      const [x, y, ry, rx] = at[1];
+      oval(x, y + ry * 0.15, rx * 0.36, ry * 0.36, mark); put(Math.round(x), Math.round(y), '#ffffff');
     }
   }
-  // legs: one lifts, then the other
+  // thin legs: one lifts, then the other
   for (const s of [-1, 1]) {
-    const up = (step === 1 && s < 0) || (step === 3 && s > 0) ? 2 : 0, x = MID + s * 2 - (s < 0 ? 1 : 0);
-    for (let y = 22; y <= 30 - up; y++) { put(x - 1, y, edge); put(x, y, skin); put(x + 1, y, skin); put(x + 2, y, edge); }
-    for (let i = -1; i <= 2; i++) put(x + i + (s < 0 ? -1 : 0), 31 - up, edge);
+    const up = (step === 1 && s < 0) || (step === 3 && s > 0) ? 2 : 0, x = MID + s;
+    for (let y = 22; y <= 30 - up; y++) { put(x, y, skin); put(x + s, y, edge); }
+    put(x, 31 - up, edge); put(x + s, 31 - up, edge);
   }
-  // the body: slim, in a little wrap of the marking colour
-  oval(MID, 18, 3.7, 6, edge); oval(MID, 18, 2.8, 5.2, skin);
-  oval(MID, 19.5, 2.8, 2.6, mark); put(MID, 17, wing); put(MID, 19, light); put(MID, 21, wing);
-  // the head
-  oval(MID, 10, 4.8, 4.4, edge); oval(MID, 10, 3.9, 3.5, skin);
-  if (back) oval(MID, 9, 3.2, 2.4, mark);
-  else {
-    for (const s of [-1, 1]) { put(MID + s * 2, 9, edge); put(MID + s * 2, 10, edge); put(MID + s * 2, 8, '#ffffff'); put(MID + s * 3, 11, wing); }
-    put(MID, 12, edge);
-  }
+  put(MID, 25, edge); for (let y = 26; y <= 30; y++) put(MID, y, null);
+  // a slim body in a little wrap of the marking colour, and a small smooth head: they have no faces
+  oval(MID, 18, 2.4, 6, edge); oval(MID, 18, 1.5, 5.2, skin);
+  oval(MID, 19.5, 1.5, 2.4, mark); put(MID, 17, wing); put(MID, 19, light); put(MID, 21, wing);
+  oval(MID, 10, 3.4, 4.2, edge); oval(MID, 10, 2.5, 3.3, skin);
+  oval(MID - 0.8, 8.8, 1.1, 1.4, '#ffffff');
+  if (back) oval(MID, 9, 2.2, 2.2, mark);
   // two antennae, curling out, with a bead at each tip
   for (const s of [-1, 1]) {
-    [[1, 6], [2, 5], [2, 4], [3, 3], [4, 2], [5, 2]].forEach(([x, y]) => put(MID + s * x, y, edge));
-    oval(MID + s * 6.4, 2.2, 1.7, 1.7, edge); put(Math.round(MID + s * 6.4), 2, mark);
+    [[1, 6], [1, 5], [2, 4], [2, 3], [3, 2], [4, 1], [5, 1]].forEach(([x, y]) => put(MID + s * x, y, edge));
+    oval(MID + s * 6, 2, 1.3, 1.3, edge); put(MID + s * 6, 2, mark);
   }
   const c = Object.assign(document.createElement('canvas'), { width: GW * S, height: GH * S }), ctx = c.getContext('2d');
   grid.forEach((row, y) => row.forEach((col, x) => { if (col) { ctx.fillStyle = col; ctx.fillRect(x * S, y * S, S, S); } }));
