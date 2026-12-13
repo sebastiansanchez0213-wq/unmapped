@@ -75,6 +75,7 @@ export function standingRoom(g, cx, cy, clock, keeper) {
   out.push({ id: `au keeper ${k}`, y: o.y + 150, draw: () => { keeper(ctx, o.x + RW / 2 - cx, o.y + 150 - cy, 3 + k * 4, clock); ctx.drawImage(room(k), RW / 2 - 108, 138, 216, 54, o.x + RW / 2 - 108 - cx, o.y + 138 - cy, 216, 54); } });
   stands3(k).forEach((p, i) => {
     const id = ROOMS[k][2][i];
+    if (!id) return; // (a shop with fewer than three things has bare floor there)
     out.push({ id: `au thing ${id}`, y: p.y, draw: () => {
       const x = p.x - cx, y = p.y - cy, bob = Math.round(Math.sin(clock * 0.05 + i * 2) * 2) * P, dream = DREAMS[id];
       box(ctx, x - 42, y - 3, 84, 9, '#00000055');

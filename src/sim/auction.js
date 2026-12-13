@@ -1,4 +1,6 @@
-// THE AUCTION MOON (web only): the whole moon is one narrow, winding market street, packed with shops and with the
+// THE AUCTION MOON (web only): a market city floating above the clouds, in five districts joined by bridges (the
+// shopping district in the middle, the park west, the battle district and airport east, the housing district south,
+// where you arrive, and the underworks with the city's power core), packed with shops and with the
 // Ouroth, each of whom is five small beings that fit together into one. No boss, no danger: you earn MARKS and buy small
 // useful things, which go in your bag and are used from it. No drawing, no input.
 
@@ -7,92 +9,71 @@ import { ask } from './choice.js';
 import { gain } from './bag.js';
 import { inHall, hallSolid, hallReach, exchange, ENTRANCE } from './exchange.js';
 import { findReach, findUse } from './finds.js';
+import { mallReach, mallUse, mallTick } from './malls.js';
 import { kit, MOVES } from './moves.js';
 import { ITEMS } from './items.js';
 import { GOODS, DREAMS, ROOMS, PAGES } from './auctionstock.js';
 export { GOODS, DREAMS, ROOMS, PAGES };
 
-export const MW = 17600, MH = 15200;
-export const HW = 175; // half the width of the street
-export const PAD = { x: 520, y: MH - 420 };
-export const PLAZA = { x: 120, y: MH - 800, w: 1000, h: 640 }; // room to set the ship down, at the street's mouth
+export const MW = 14400, MH = 12400;
+export const HW = 175; // half the width of a street
+export const PAD = { x: 5500, y: 11600 };
+export const PLAZA = { x: 5000, y: 11150, w: 1200, h: 800 }; // the airship landing in the housing district
 export const START_MARKS = 0; // you arrive with nothing: carry parcels, or sell what you have
 
 export const hash = (a, b) => { const h = Math.imul(a * 374761393 + b * 668265263, 1274126177); return ((h ^ (h >>> 15)) >>> 0) / 4294967296; };
 
-/** The street's middle line: nineteen long rows that wander up and down, joined end to end. */
-const NR = 19, NI = 30;
-export const ROWS = Array.from({ length: NR }, (_, r) => {
-  const y = MH - 500 - r * 760;
-  return Array.from({ length: NI + 1 }, (_, i) => [r % 2 ? MW - 600 - i * 540 : 800 + i * 540, Math.round(y + (i && i < NI ? (hash(r, i) - 0.5) * 300 : 0))]);
-});
-const sorted = ROWS.map(row => [...row].sort((a, b) => a[0] - b[0]));
-/** Where row r runs at x. */
-export const rowY = (r, x) => {
-  const pts = sorted[r];
-  for (let k = 1; k < pts.length; k++) if (x <= pts[k][0]) return pts[k - 1][1] + (pts[k][1] - pts[k - 1][1]) * Math.max(0, x - pts[k - 1][0]) / (pts[k][0] - pts[k - 1][0]);
-  return pts[pts.length - 1][1];
-};
-/** Side lanes that climb from one row to the next: [row below, x, x at the top]. */
-export const LANES = ROWS.slice(0, -1).flatMap((_, r) => Array.from({ length: 6 }, (_, c) => {
-  const x = Math.round(1600 + c * 2700 + hash(r, c + 50) * 1700);
-  return [r, x, Math.round(x + (hash(r, c + 90) - 0.5) * 500)];
-}));
-/** The nine quarters of the moon, three across and three down, the landing market at the bottom left. */
-export const QUARTERS = ['THE CRYSTAL ARCADE', 'THE FROST STALLS', 'THE GOLD COURT', 'THE GLOW GARDENS', 'THE MUSHROOM WARRENS', 'THE GLASS QUAY',
-  'THE LANDING MARKET', 'THE LANTERN QUARTER', 'THE RUST YARDS'];
-const wob = (a, b) => Math.sin(a / 610 + Math.sin(b / 430)) * 260 + Math.sin((a + b) / 230) * 90;
-export const quarterAt = (x, y) => Math.max(0, Math.min(2, Math.floor((y + wob(x, y)) / (MH / 3)))) * 3 + Math.max(0, Math.min(2, Math.floor((x + wob(y, x)) / (MW / 3))));
-/** How much of each quarter's look is at (x, y): [[quarter, share], ...]. Near a border the two (or four) fade into one. */
-const FADE = 700;
-function along(v, size) {
-  const third = size / 3, n = Math.round(v / third);
-  if ((n === 1 || n === 2) && Math.abs(v - n * third) < FADE) {
-    const t = (v - n * third + FADE) / (2 * FADE), e = t * t * (3 - 2 * t);
-    return [[n - 1, 1 - e], [n, e]];
-  }
-  return [[Math.max(0, Math.min(2, Math.floor(v / third))), 1]];
+/** The five districts, each a deck in the sky. */
+export const QUARTERS = ['THE SHOPPING DISTRICT', 'SKY PARK', 'THE BATTLE DISTRICT', 'THE HOUSING DISTRICT', 'THE UNDERWORKS'];
+export const DISTRICTS = [{ x: 4800, y: 3900, w: 4800, h: 4200 }, { x: 600, y: 4200, w: 3300, h: 3600 }, { x: 10500, y: 4200, w: 3300, h: 3600 },
+  { x: 4800, y: 9000, w: 4800, h: 3000 }, { x: 5400, y: 600, w: 3600, h: 2400 }];
+export const BRIDGES = [{ x: 3700, y: 5905, w: 1300, h: 350 }, { x: 9400, y: 5905, w: 1300, h: 350 }, { x: 7000, y: 7720, w: 400, h: 1500 }, { x: 8500, y: 2760, w: 400, h: 1700 }];
+const CUT = 220; // the decks' corners are cut off
+export function deckAt(x, y) {
+  return DISTRICTS.some(d => {
+    const a = x - d.x, b = y - d.y;
+    return a >= 0 && b >= 0 && a < d.w && b < d.h && Math.min(a, d.w - a) + Math.min(b, d.h - b) >= CUT;
+  });
 }
-export const quarterMix = (x, y) => along(y + wob(x, y), MH).flatMap(([row, a]) => along(x + wob(y, x), MW).map(([col, b]) => [row * 3 + col, a * b]));
-/** A great square in the middle of each quarter, with something tall standing in it: { x, y, w, h, q }. */
-export const SQUARES = QUARTERS.map((_, q) => {
-  const x = Math.round((q % 3 + 0.5) * MW / 3), cy = (Math.floor(q / 3) + 0.5) * MH / 3;
-  const r = Math.max(0, Math.min(NR - 2, Math.round((MH - 500 - cy) / 760))), top = rowY(r + 1, x), low = rowY(r, x);
-  return { x: x - 650, y: Math.round(top - 60), w: 1300, h: Math.round(low - top + 120), q };
-});
-/** The foot of each square's landmark. */
-export const LANDMARKS = SQUARES.map(s => (s.q === 6 ? { x: s.x + 150, y: s.y + 640, q: 6 } : { x: s.x + s.w / 2, y: Math.round(s.y + s.h / 2 + 40), q: s.q }));
-/** The doors of the Great Exchange, in the middle of the foot of its front. */
-export const EXCHANGE = { x: SQUARES[6].x + 720, y: SQUARES[6].y + 340 };
-const inSquare = (x, y, pad = 0) => SQUARES.some(s => x > s.x - pad && x < s.x + s.w + pad && y > s.y - pad && y < s.y + s.h + pad);
+export const bridgeAt = (x, y) => BRIDGES.some(b => x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h);
+const away = (d, x, y) => Math.hypot(Math.max(d.x - x, 0, x - d.x - d.w), Math.max(d.y - y, 0, y - d.y - d.h));
+export const quarterAt = (x, y) => DISTRICTS.reduce((best, d, q) => (away(d, x, y) < away(DISTRICTS[best], x, y) ? q : best), 0);
+export const quarterMix = (x, y) => [[quarterAt(x, y), 1]]; // the sky keeps them apart
+
+/** The streets: level runs across each deck, the lowest first. [[x0, y], [x1, y]] */
+const STREETS = [[7600, 6840, 6080, 5320, 4560], [7600, 6840, 6080, 5320, 4560], [7600, 6840, 6080, 5320, 4560], [11600, 10840, 10080, 9320], [2640, 1880, 1120]];
+export const ROWS = STREETS.flatMap((ys, q) => ys.map(y => Object.assign([[DISTRICTS[q].x + 220, y], [DISTRICTS[q].x + DISTRICTS[q].w - 220, y]], { q })));
+export const rowY = r => ROWS[r][0][1];
+/** Avenues joining the streets of a deck: { x, y0, y1 }. */
+export const LANES = DISTRICTS.flatMap((d, q) => STREETS[q].slice(0, -1).flatMap((y, r) => [0.14, 0.5, 0.86].map((f, c) => (
+  { x: Math.round(d.x + d.w * f + (hash(q * 9 + r, c + 50) - 0.5) * 500), y0: STREETS[q][r + 1], y1: y }))));
+const AVENUE = 110;
+
+/** A square in the middle of each deck, with something tall standing in it: { x, y, w, h, q }. */
+export const SQUARES = [{ x: 6300, y: 5450, w: 1800, h: 1200 }, { x: 1350, y: 5450, w: 1800, h: 1200 }, { x: 11250, y: 5450, w: 1800, h: 1200 },
+  { x: 6300, y: 10200, w: 1800, h: 800 }, { x: 6400, y: 1250, w: 1600, h: 1200 }].map((s, q) => ({ ...s, q }));
+/** The foot of each square's landmark, and which drawing stands there. */
+export const LANDMARKS = SQUARES.map(s => ({ x: s.x + s.w / 2, y: Math.round(s.y + s.h / 2 + 40), q: s.q, art: [6, 3, 9, 10, 11][s.q] }));
+/** The forecourt of the Great Exchange, and its doors in the middle of the foot of its front. */
+const FORECOURT = { x: 6400, y: 4100, w: 1600, h: 640 };
+export const EXCHANGE = { x: 7200, y: 4500 };
+const inSquare = (x, y, pad = 0) => [...SQUARES, FORECOURT, PLAZA].some(s => x > s.x - pad && x < s.x + s.w + pad && y > s.y - pad && y < s.y + s.h + pad);
 export const STREET = Object.keys(GOODS).filter(id => GOODS[id].kind === 'street');
 
-/** Points every 10 along the street: [x, y, the way ahead x, y]. */
-export const LINE = (() => {
-  const out = [], path = ROWS.flat();
-  for (let k = 1; k < path.length; k++) {
-    const [ax, ay] = path[k - 1], [bx, by] = path[k], d = Math.hypot(bx - ax, by - ay);
-    for (let s = 0; s < d; s += 10) out.push([ax + (bx - ax) * s / d, ay + (by - ay) * s / d, (bx - ax) / d, (by - ay) / d]);
-  }
-  return out;
-})();
+/** Points every 10 along the streets: [x, y, the way ahead x, y]. */
+export const LINE = ROWS.flatMap(([[ax, y], [bx]]) => Array.from({ length: Math.floor((bx - ax) / 10) }, (_, i) => [ax + i * 10, y, 1, 0]));
 
 const CELL = 8, GW = MW / CELL, GH = MH / CELL;
 const OPEN = (() => {
   const g = new Uint8Array(GW * GH);
   const mark = (x, y) => { if (x >= 0 && y >= 0 && x < MW && y < MH) g[Math.floor(y / CELL) * GW + Math.floor(x / CELL)] = 1; };
-  for (let k = 0; k < LINE.length; k += 2) { const [x, y] = LINE[k]; for (let dy = -HW; dy <= HW; dy += CELL) { const r = Math.floor(Math.sqrt(HW * HW - dy * dy)); for (let dx = -r; dx <= r; dx += CELL) mark(x + dx, y + dy); } }
-  const fill = q => { for (let y = q.y; y < q.y + q.h; y += CELL) for (let x = q.x; x < q.x + q.w; x += CELL) mark(x, y); };
-  fill(PLAZA);
-  SQUARES.forEach(fill);
-  for (const [r, a, b] of LANES) { // the side lanes
-    const y0 = rowY(r, a), y1 = rowY(r + 1, b);
-    for (let y = y1; y <= y0; y += CELL) { const u = (y0 - y) / (y0 - y1), mid = a + (b - a) * u + Math.sin(u * 7 + a) * 40; for (let dx = -110; dx <= 110; dx += CELL) mark(mid + dx, y); }
-  }
+  const fill = (q, need) => { for (let y = q.y; y < q.y + q.h; y += CELL) for (let x = q.x; x < q.x + q.w; x += CELL) if (!need || need(x, y)) mark(x, y); };
+  for (const [[ax, y], [bx]] of ROWS) fill({ x: ax - 60, y: y - HW, w: bx - ax + 120, h: HW * 2 }, deckAt);
+  for (const a of LANES) fill({ x: a.x - AVENUE, y: a.y0, w: AVENUE * 2, h: a.y1 - a.y0 }, deckAt);
+  [...SQUARES, FORECOURT, PLAZA, ...BRIDGES].forEach(s => fill(s));
   return g;
 })();
 export const open = (x, y) => x >= 0 && y >= 0 && x < MW && y < MH && OPEN[Math.floor(y / CELL) * GW + Math.floor(x / CELL)] === 1;
-
 /** How far up (dir -1) or down (1) from (x, y) the street goes. */
 const edge = (x, y, dir) => { let k = 0; while (k < 400 && open(x, y + dir * (k + CELL))) k += CELL; return y + dir * k; };
 
@@ -104,21 +85,22 @@ let near;
 export const SHOPS = (() => {
   const out = [];
   ROWS.forEach((row, r) => {
-    const yAt = x => rowY(r, x);
-    const inPlaza = (x, y) => (r === 0 && x < PLAZA.x + PLAZA.w + 60 && y > PLAZA.y - 60) || inSquare(x, y, 40);
+    const yAt = () => rowY(r), from = row[0][0], to = row[1][0], q = row.q;
+    const inPlaza = (x, y) => inSquare(x, y, 40) || !deckAt(x, y);
     for (const side of [-1, 1]) { // nothing the same size: each takes its own width (in 3-dot pixels)
-      const lanes = LANES.filter(([lr]) => lr === (side < 0 ? r : r - 1)).map(([, a, b]) => (side < 0 ? a : b));
+      const lanes = LANES.filter(a => (side < 0 ? a.y1 === row[0][1] : a.y0 === row[0][1]) && a.x > from - 200 && a.x < to + 200).map(a => a.x);
       const crossing = (x, half) => lanes.some(l => Math.abs(x - l) < half + 140);
-      for (let x = 900, n = 0; x <= MW - 720; n++) { // the fronts, side by side
-        const w = 34 + Math.floor(hash(n * 2 + r * 71, side + 40) * 46), h = 58 + Math.floor(hash(n + r * 13, side + 90) * 80), mid = x + w * 1.5;
+      for (let x = from + 60, n = 0; side < 0 && x <= to - 240; n++) { // the fronts, side by side, along the far side only: the near side looks out on the sky
+        const w = 34 + Math.floor(hash(n * 2 + r * 71, side + 40) * 46), h = 50 + Math.floor(hash(n + r * 13, side + 90) * 48), mid = x + w * 1.5;
         x += w * 3;
         const rim = [-w, 0, w].map(d => edge(mid + d, yAt(mid + d), side)), y = side < 0 ? Math.max(...rim) : Math.min(...rim);
         if (Math.abs(y - yAt(mid)) > HW + 70 || inPlaza(mid, y) || crossing(mid, w * 1.5)) continue; // the mouth of a turning
+        if (q === 1 && hash(n, r * 3 + 1) < 0.65) continue; // the park is mostly green
         out.push({ x: mid, y, side, stall: false, w, h });
       }
-      for (let x = 960 + (side > 0 ? 90 : 0), n = 0; x <= MW - 780; n++) { // the stands, with room between for the walls to show
+      for (let x = from + 100 + (side > 0 ? 90 : 0), n = 0; x <= to - 200; n++) { // the stands, with room between for the walls to show
         const w = 30 + Math.floor(hash(n + r * 37, side + 7) * 34), mid = x + w * 1.5, gap = hash(n + r * 5, side + 3);
-        x += w * 3 + 10 + Math.floor(gap * gap * 150);
+        x += w * 3 + 10 + Math.floor(gap * gap * 150) + [30, 520, 420, 300, 600][q]; // thick with stalls in the shopping district, few elsewhere
         const y = Math.round(yAt(mid) + side * (HW - (side < 0 ? 66 : 38)));
         if (!inPlaza(mid, y) && !crossing(mid, 0)) out.push({ x: mid, y, side, stall: true, w, h: 46 + Math.floor(hash(n + r * 11, side + 60) * 18) });
       }
@@ -126,7 +108,7 @@ export const SHOPS = (() => {
   });
   SQUARES.forEach((q, n) => { // a ring of stands round each great square's landmark
     for (let k = 0; k < 6; k++) {
-      const x = q.x + 190 + (k % 3) * 460 + Math.floor(hash(n, k) * 80), y = q.y + (k < 3 ? 130 : q.h - 80);
+      const x = q.x + 190 + (k % 3) * (q.w - 460) / 2 + Math.floor(hash(n, k) * 80), y = q.y + (k < 3 ? 130 : q.h - 80);
       out.push({ x, y, side: k < 3 ? -1 : 1, stall: true, w: 34 + Math.floor(hash(k, n + 8) * 24), h: 46 + Math.floor(hash(n, k + 8) * 18) });
     }
   });
@@ -146,7 +128,7 @@ export const SHOPS = (() => {
 function counter(s, x, y) { return Math.abs(x - s.x) < s.w * 1.5 - 4 && Math.abs(y - (s.y - 10)) < 18; }
 /** The shops you can walk into: two of each along the far side of the street, their doors kept clear of stands. */
 export const DOOR_SHOPS = (() => {
-  const fronts = SHOPS.filter(s => !s.stall && s.side < 0), out = [];
+  const fronts = SHOPS.filter(s => !s.stall && s.side < 0 && quarterAt(s.x, s.y) !== 4), out = [];
   for (let n = 0; n < ROOMS.length * 12; n++) {
     const s = fronts[Math.floor((n + 0.25) * fronts.length / (ROOMS.length * 12))];
     Object.assign(s, { kind: 'door', room: n % ROOMS.length, w: 72, h: 120, at: { x: s.x, y: s.y + 20 } });
@@ -176,7 +158,7 @@ SHOPS.filter(s => s.kind !== 'door').sort((a, b) => Math.hypot(a.x - PAD.x, a.y 
 const SHOPS_SET = new Set(SHOPS); // (the stands cleared from in front of doors are not there)
 export function solid(ws, x, y, player) {
   if (inHall(x)) return hallSolid(x, y);
-  if (Math.abs(x - EXCHANGE.x) < 500 && y > EXCHANGE.y - 200 && y < EXCHANGE.y) return true;
+  if (Math.abs(x - EXCHANGE.x) < 520 && y > EXCHANGE.y - 200 && y < EXCHANGE.y) return true;
   const k = roomOf(x);
   if (k >= 0) {
     const o = roomAt(k);
@@ -207,7 +189,7 @@ function inReach(ws, player) {
   const k = roomOf(player.x), near = (p, r) => Math.hypot(player.x - p.x, player.y - p.y) < r;
   if (k >= 0) {
     if (near(exitOf(k), 46)) return { ...exitOf(k), exit: true };
-    const i = stands3(k).findIndex(p => near({ x: p.x, y: p.y + 24 }, 62));
+    const i = stands3(k).findIndex((p, n) => ROOMS[k][2][n] && near({ x: p.x, y: p.y + 24 }, 62));
     return i < 0 ? null : { x: stands3(k)[i].x, y: stands3(k)[i].y + 24, show: ROOMS[k][2][i] };
   }
   const job = ws.jobs[player.id];
@@ -410,17 +392,26 @@ export const auction = {
   walked() {},
   tick(state, ws, out) {
     ws.clock++;
-    for (const player of out ?? []) if (!player.hover?.on) jostle(ws, player);
+    for (const player of out ?? []) { // (from before the city was rebuilt: nobody is left standing on thin air)
+      const k = roomOf(player.x), o = k >= 0 && roomAt(k);
+      const lost = inHall(player.x) ? false : o ? player.x < o.x || player.x > o.x + RW || player.y < o.y || player.y > o.y + RH : !open(player.x, player.y);
+      if (lost && !player.hover?.on && !player.hop && player.power?.kind !== 'float') Object.assign(player, { x: PAD.x, y: PAD.y });
+    }
+    mallTick(out ?? []);
+    for (const player of out ?? []) if (!player.hover?.on && !player.hop) jostle(ws, player);
   },
   command(state, ws, player, c) {
     if (c.type === 'craftPower') { craft(state, player, c); return true; }
     if (c.type === 'exchange') { exchange(state, player, c, fetches, called); return true; }
     return c.type === 'choose' && choose(state, player, c.k);
   },
-  target: (state, ws, player) => (roomOf(player.x) < 0 && findReach(state, ws, player)) || inReach(ws, player),
+  target: (state, ws, player) => (roomOf(player.x) < 0 && (findReach(state, ws, player) || mallReach(player))) || inReach(ws, player),
   use(state, ws, player) {
+    if (player.hop) return;
     const found = roomOf(player.x) < 0 && findReach(state, ws, player);
     if (found) return findUse(state, ws, player, found);
+    const fun = roomOf(player.x) < 0 && mallReach(player);
+    if (fun) return mallUse(state, ws, player, fun);
     const t = inReach(ws, player);
     if (!t) return;
     if (t.drop) {
@@ -444,5 +435,6 @@ export const auction = {
     } else talk(state, ws, player, t.shop);
   },
   objectives: () => [['EARN MARKS: CARRY PARCELS, OR SELL TO A BUYER', false, true], ['BUY WHAT YOU LIKE: PRESS E AT A SHOP', false, true], ['THE GREAT EXCHANGE: NORTH-EAST OF THE SHIP', false, true],
-    ['72 TREASURES LIE HIDDEN (C: ALBUM), AND CRATES, AND SOMETHING GOLD', false, true]],
+    ['72 TREASURES LIE HIDDEN (C: ALBUM), AND CRATES, AND SOMETHING GOLD', false, true],
+    ['TRY EVERYTHING FOR STAMPS. BALLOONS IN THE SQUARES CARRY YOU BETWEEN DISTRICTS', false, true]],
 };

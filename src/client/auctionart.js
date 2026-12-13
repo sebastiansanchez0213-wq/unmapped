@@ -4,6 +4,9 @@
 import { VIEW_W as W, VIEW_H as H } from '../sim/space.js';
 import { MW, MH, HW, LINE, SHOPS, WALKERS, walkerAt, open, hash, START_MARKS, QUARTERS, quarterAt, quarterMix, SQUARES, LANDMARKS } from '../sim/auction.js';
 import { LOOKS, COATS, drift, groundColour, scatter, landmark } from './auctionquarters.js';
+import { drawSky, rimColour } from './skyart.js';
+import { standingMall, mallSound } from './mallart.js';
+import { deckAt, bridgeAt, DISTRICTS, BRIDGES, EXCHANGE } from '../sim/auction.js';
 import { rgb } from './g.js';
 import { textWidth } from './pixeltext.js';
 import { apart } from './apart.js';
@@ -32,19 +35,22 @@ const smooth = (x, y, s, seed) => {
   return (v(i, j) * (1 - fx) + v(i + 1, j) * fx) * (1 - fy) + (v(i, j + 1) * (1 - fx) + v(i + 1, j + 1) * fx) * fy;
 };
 
-/** The ground, each quarter its own: street underfoot, roofs round about. In big square blocks, four dots a side. */
+/** The ground: street underfoot and blocks between, each district its own; off the deck, its edge and then nothing. */
 const BLOCK = 12;
 function groundPixels(ctx, x0, y0) {
   const img = ctx.createImageData(N, N), row = new Map();
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
     const X = Math.floor((x0 + i * P) / BLOCK) * BLOCK, Y = Math.floor((y0 + j * P) / BLOCK) * BLOCK, key = X * 100000 + Y;
     let c = row.get(key);
-    if (!c) {
-      const street = open(X + 6, Y + 6), under = !open(X + 6, Y - 18), sum = [0, 0, 0];
-      for (const [q, share] of quarterMix(X, Y)) groundColour(q, X, Y, street, under).forEach((v, k) => { sum[k] += v * share; }); // one quarter fades into the next
-      row.set(key, c = sum.map(v => Math.round(v / 12) * 12));
+    if (c === undefined) {
+      const q = quarterAt(X, Y), street = open(X + 6, Y + 6);
+      if (street || deckAt(X + 6, Y + 6) || bridgeAt(X + 6, Y + 6)) {
+        const rim = street && !(open(X + 6, Y - 30) && open(X + 6, Y + 42) && open(X - 30, Y + 6) && open(X + 42, Y + 6));
+        c = groundColour(q, X, Y, street, !open(X + 6, Y - 18), rim);
+      } else c = rimColour(q, X, Y);
+      row.set(key, c = c && c.map(v => Math.round(v / 6) * 6));
     }
-    img.data.set([c[0], c[1], c[2], 255], (j * N + i) * 4);
+    if (c) img.data.set([c[0], c[1], c[2], 255], (j * N + i) * 4);
   }
   ctx.putImageData(img, 0, 0);
 }
@@ -69,7 +75,7 @@ function awning(R, x, y, w, deep, col) {
 function doorway(R, s, x, y) {
   const col = ROOMS[s.room][1], X = x - 36, top = y - 118;
   for (let k = 0; k < 4; k++) { R(X + 6 + k * 7, top - 4 - k * 4, 60 - k * 14, 5, DARK); R(X + 7 + k * 7, top - 3 - k * 4, 58 - k * 14, 3, k % 2 ? TRIM : col); }
-  R(X, top - 1, 72, 119, DARK); R(X + 1, top, 70, 118, '#24347c'); R(X + 1, top, 70, 3, '#6a80e0'); R(X + 3, top + 6, 66, 1, col); R(X + 3, y - 62, 66, 1, col);
+  R(X, top - 1, 72, 119, DARK); R(X + 1, top, 70, 118, LOOKS[quarterAt(s.x, s.y)].wall[s.room % 4]); R(X + 1, top, 70, 3, '#ffffff66'); R(X + 3, top + 6, 66, 1, col); R(X + 3, y - 62, 66, 1, col);
   for (const wx of [X + 8, X + 50]) { R(wx - 1, top + 13, 16, 24, DARK); R(wx, top + 14, 14, 22, '#f0c870'); R(wx + 6, top + 14, 2, 22, DARK); R(wx, top + 24, 14, 1, DARK); R(wx - 2, top + 37, 18, 2, CREAM); }
   R(X + 4, y - 78, 64, 14, DARK); R(X + 5, y - 77, 62, 12, col); R(X + 7, y - 75, 58, 8, DARK); sign(R, s.i, x, y - 73, '#ffffff');
   R(x - 19, y - 56, 38, 56, DARK); R(x - 17, y - 54, 34, 54, col); R(x - 13, y - 50, 26, 50, '#f8dc90'); R(x - 9, y - 46, 18, 46, '#fff4c8'); R(x - 1, y - 50, 2, 50, col);
@@ -78,33 +84,44 @@ function doorway(R, s, x, y) {
 }
 
 function front(R, s, x, y) {
-  const i = s.i, w = s.w, X = x - Math.floor(w / 2), look = LOOKS[quarterAt(s.x, s.y)], wall = pick(look.wall, i, 1), col = pick(look.awning, i, 2);
-  if (s.side < 0) {
-    const tall = s.h, top = y - tall, roof = Math.floor(hash(i, 4) * 4);
-    if (roof === 1) for (let k = 0; k < 4; k++) { R(X + k * 4 + 3, top - 4 - k * 3, w - 6 - k * 8, 4, DARK); R(X + k * 4 + 4, top - 3 - k * 3, w - 8 - k * 8, 3, '#3c2a68'); } // peaked
-    if (roof === 2) for (const [dw, up] of [[w - 10, 4], [w - 18, 8], [w - 30, 11]]) if (dw > 4) { R(x - dw / 2 - 1, top - up - 1, dw + 2, 5, DARK); R(x - dw / 2, top - up, dw, 4, col); } // domed
-    R(X, top - 1, w, tall + 1, DARK); R(X + 1, top, w - 2, tall, wall); R(X + 1, top, w - 2, 2, '#ffffff40'); R(X + w - 5, top + 2, 4, tall - 2, '#00000028');
-    if (roof === 3) for (let k = 1; k < w - 5; k += 8) { R(X + k, top - 4, 5, 4, DARK); R(X + k + 1, top - 3, 3, 3, wall); } // battlements
-    R(X - 1, top + 3, w + 2, 2, TRIM);
-    const step = 16 + Math.floor(hash(i, 5) * 8), wide = 7 + Math.floor(hash(i, 6) * 5), tallw = 9 + Math.floor(hash(i, 7) * 5), across = Math.max(1, Math.floor((w - 6) / (wide + 5)));
-    for (let fy = top + 10; fy < y - 40 - tallw; fy += step) for (let k = 0; k < across; k++) {
-      const fx = X + Math.round((w - across * wide) / (across + 1) * (k + 1) + wide * k);
-      R(fx - 1, fy - 1, wide + 2, tallw + 2, DARK); R(fx, fy, wide, tallw, hash(fx + i, fy) < 0.4 ? '#f0c870' : '#241c50'); R(fx + (wide >> 1), fy, 1, tallw, DARK);
-      R(fx - 2, fy + tallw + 1, wide + 4, 2, CREAM);
-      if (i % 2) R(fx + 1, fy - 3, wide - 2, 2, DARK); // an arch
-    }
-    R(X + 3, y - 38, w - 6, 9, DARK); sign(R, i, x, y - 36, CREAM);
-    R(X + 3, y - 20, w - 6, 20, '#221848'); R(X + 5, y - 18, 10, 18, '#0c0820'); R(X + 12, y - 9, 1, 2, '#e8b838');
-    R(X + 18, y - 17, w - 23, 12, '#f0c87066'); R(X + 17, y - 6, w - 21, 6, WOOD); R(X + 17, y - 6, w - 21, 1, TRIM);
-    goods(R, s, X + w - 18, y - 14);
-    awning(R, X, y - 27, w, 6, col);
-  } else {
-    const deep = 30 + (s.h >> 2);
-    R(X, y - 1, w, deep + 2, DARK); R(X + 1, y + 10, w - 2, deep - 10, wall);
-    for (let k = 16; k < deep - 2; k += 5) R(X + 1, y + k, w - 2, 1, '#00000030');
-    awning(R, X + 1, y + 1, w - 2, 8, col);
-    R(X + 4, y + 17, w - 8, 10, DARK); sign(R, i, x, y + 19, CREAM);
-    if (i % 3 === 0 && deep > 40) { R(X + 6, y + deep - 12, 9, 9, '#4a4480'); R(X + 7, y + deep - 11, 7, 2, '#8880c0'); }
+  const i = s.i, w = s.w, X = x - Math.floor(w / 2), q = quarterAt(s.x, s.y), look = LOOKS[q], wall = pick(look.wall, i, 1), col = pick(look.awning, i, 2);
+  const tall = s.h, top = y - tall;
+  const body = (bx, bw, bt, fill) => { R(bx - 1, bt - 1, bw + 2, y - bt + 1, DARK); R(bx, bt, bw, y - bt, fill); R(bx, bt, bw, 2, '#ffffff55'); R(bx + bw - 4, bt + 2, 4, y - bt - 2, '#00000022'); };
+  const pane = (px, py, pw, ph, lit) => { R(px - 1, py - 1, pw + 2, ph + 2, DARK); R(px, py, pw, ph, lit ? '#ffe8a0' : '#70b8e8'); R(px + 1, py + 1, 2, ph - 3, '#ffffff99'); };
+  if (q === 0) { // a mall front: flat roof, a great sign, floors of glass
+    R(X + 4, top - 14, w - 8, 13, DARK); R(X + 5, top - 13, w - 10, 11, col); sign(R, i, x, top - 10, '#ffffff');
+    for (const k of [6, w - 8]) { R(X + k, top - 2, 2, 2, DARK); }
+    body(X, w, top, wall); R(X - 2, top - 2, w + 4, 4, '#e8b838'); R(X - 2, top + 2, w + 4, 1, DARK);
+    for (let fy = top + 8; fy + 12 < y - 34; fy += 16) { for (let fx = X + 5; fx + 9 < X + w - 3; fx += 12) pane(fx, fy, 9, 11, hash(fx, fy + i) < 0.3); R(X + 2, fy + 13, w - 4, 2, '#00000022'); }
+    awning(R, X + 1, y - 30, w - 2, 7, col);
+    pane(X + 4, y - 20, w - 24, 17, true); R(X + w - 16, y - 20, 11, 20, DARK); R(X + w - 15, y - 19, 9, 19, '#70b8e8'); R(X + w - 11, y - 19, 1, 19, DARK);
+    goods(R, s, X + 8, y - 14);
+  } else if (q === 1) { // a park kiosk: timber, a heaped roof of leaves
+    const t = y - Math.min(tall, 56);
+    body(X + 4, w - 8, t, '#a87c4c'); for (let k = X + 8; k < X + w - 8; k += 7) R(k, t, 1, y - t, '#6c4828');
+    for (const [dw, up, c] of [[w + 6, 4, '#1c6834'], [w - 4, 12, '#2c8c40'], [w - 18, 19, '#48b050'], [w - 34, 24, '#70d060']]) if (dw > 6) { R(x - dw / 2 - 1, t - up - 1, dw + 2, 10, DARK); R(x - dw / 2, t - up, dw, 8, c); }
+    for (let k = 0; k < 9; k++) R(X + 2 + hash(i, k) * (w - 6), t - 16 + hash(k, i) * 18, 3, 3, ['#ff90b0', '#ffe070', '#ffffff'][k % 3]);
+    R(X + 9, y - 26, w - 18, 14, DARK); R(X + 10, y - 25, w - 20, 12, '#f8e8b8'); goods(R, s, X + 12, y - 20); R(X + 6, y - 12, w - 12, 3, '#e8c060');
+  } else if (q === 2) { // a hangar: a rounded steel roof, a lamp on a mast, one great door
+    for (const [dw, up] of [[w - 4, 7], [w - 14, 13], [w - 28, 18], [w - 46, 21]]) if (dw > 4) { R(x - dw / 2 - 1, top - up - 1, dw + 2, 9, DARK); R(x - dw / 2, top - up, dw, 7, '#c0c8dc'); R(x - dw / 2, top - up, dw, 2, '#ffffff'); }
+    R(x, top - 34, 2, 14, DARK); R(x - 1, top - 37, 4, 4, '#ff4838');
+    body(X, w, top, wall); for (let k = X + 6; k < X + w - 4; k += 9) R(k, top + 2, 1, tall - 2, '#00000030');
+    for (let k = 0; k < w; k += 8) { R(X + k, top + 8, 4, 6, '#f8b020'); R(X + k + 4, top + 8, 4, 6, '#383c50'); }
+    R(X + 6, y - 34, w - 12, 34, DARK); for (let k = y - 33; k < y; k += 4) R(X + 7, k, w - 14, 3, '#687090'); R(X + 10, y - 16, w - 20, 13, '#283048'); goods(R, s, x - 6, y - 12);
+    R(X + 4, y - 46, w - 8, 9, DARK); sign(R, i, x, y - 44, '#ffffff');
+  } else if (q === 3) { // a house: a steep tiled roof, a chimney, windows with flower boxes
+    for (let k = 0; k < 6; k++) { const dw = w + 6 - k * Math.floor(w / 6); if (dw < 4) break; R(x - dw / 2 - 1, top - 2 - k * 4, dw + 2, 6, DARK); R(x - dw / 2, top - 1 - k * 4, dw, 4, k % 2 ? col : '#b84840'); }
+    R(X + w - 14, top - 24, 8, 18, DARK); R(X + w - 13, top - 23, 6, 16, '#a86858');
+    body(X, w, top, wall);
+    for (let fy = top + 8; fy + 12 < y - 22; fy += 18) for (let fx = X + 6; fx + 10 < X + w - 3; fx += 16) { pane(fx, fy, 9, 10, hash(fx, fy) < 0.35); R(fx + 4, fy, 1, 10, '#ffffff'); R(fx - 1, fy + 11, 11, 3, '#8c5c30'); for (let k = 0; k < 4; k++) R(fx + k * 3, fy + 9, 2, 2, k % 2 ? '#ff6890' : '#60c050'); }
+    R(x - 8, y - 20, 16, 20, DARK); R(x - 7, y - 19, 14, 19, col); R(x + 3, y - 10, 2, 2, '#f8d050'); R(x - 11, y - 2, 22, 2, '#e8e0d0');
+    goods(R, s, X + 4, y - 14);
+  } else { // the works: riveted plate, pipes, vents and a gauge
+    body(X, w, top, wall); for (let k = top + 4; k < y; k += 14) { R(X, k, w, 1, DARK); for (let j = X + 3; j < X + w - 2; j += 8) R(j, k + 2, 1, 1, '#a8b0c8'); }
+    for (const px of [X + 4, X + w - 11]) { R(px - 1, top - 16, 9, y - top + 16, DARK); R(px, top - 15, 7, y - top + 15, '#707c9c'); R(px + 1, top - 15, 2, y - top + 15, '#a8b4d0'); R(px - 2, top - 18, 11, 4, '#f08020'); }
+    R(x - 9, top + 10, 18, 18, DARK); R(x - 8, top + 11, 16, 16, '#e8e4f4'); R(x, top + 14, 1, 6, '#e03030'); R(x, top + 19, 5, 1, DARK);
+    for (let k = y - 26; k < y - 8; k += 4) R(X + 16, k, w - 32, 2, '#30c8c8');
+    goods(R, s, x - 6, y - 8);
   }
 }/** What lies on the counter. */
 function goods(R, s, x, y) {
@@ -135,7 +152,7 @@ export function paintAuction(g, ws, cx, cy) {
   if (inShop(cx)) return paintRoom(g, cx, cy);
   const ctx = g.ctx, was = ctx.imageSmoothingEnabled;
   ctx.imageSmoothingEnabled = false;
-  g.color(24, 18, 52); g.fill(0, 0, W, H);
+  drawSky(ctx, cx, cy, ws.clock, quarterAt(cx + W / 2, cy + H / 2));
   for (let ay = Math.floor(cy / SIZE); ay <= Math.floor((cy + H) / SIZE); ay++) for (let ax = Math.floor(cx / SIZE); ax <= Math.floor((cx + W) / SIZE); ax++) {
     if (ax < 0 || ay < 0 || ax * SIZE >= MW || ay * SIZE >= MH) continue;
     ctx.drawImage(square(ax, ay), ax * SIZE - cx, ay * SIZE - cy, SIZE, SIZE);
@@ -154,7 +171,7 @@ const HALF = [
 const MASK = HALF.map(r => r + [...r.slice(0, 14)].reverse().join(''));
 const SIZES = [0.8, 0.9, 1, 1.12], KINDS = SIZES.length * 3;
 const crews = new Map(); // the bodies of each quarter, made when first seen
-const crew = q => crews.get(q) ?? crews.set(q, build(q)).get(q);
+const crew = n => { const q = n > 5 ? n % 5 : n; return crews.get(q) ?? crews.set(q, build(q)).get(q); };
 function build(q) {
   return Array.from({ length: KINDS }, (_, v) => {
     const z = SIZES[v % 4], coat = COATS[q][v % 3], GW = Math.round(29 * z), GH = Math.round(34 * z);
@@ -201,14 +218,14 @@ function build(q) {
   });
 }
 /** A whole one, its foot at (x, y). */
-function whole(ctx, x, y, k, clock, away = false, q = 6) {
+function whole(ctx, x, y, k, clock, away = false, q = 0) {
   const b = crew(q)[k % KINDS], lift = P * (3 + Math.round(Math.sin(clock * 0.05 + k)));
   const X = Math.round((x - b.GW * P / 2) / P) * P, Y = Math.round((y - b.GH * P - lift) / P) * P;
   ctx.fillStyle = b.glow + '1e'; ctx.fillRect(X + 4 * P, Math.round(y) - 2 * P, (b.GW - 8) * P, 5 * P); ctx.fillRect(X + 7 * P, Math.round(y) - 3 * P, (b.GW - 14) * P, 7 * P);
   ctx.drawImage(away ? b.back : b.whole, X - P, Y - P);
 }
 /** The three of one, gone their own ways. */
-function scattered(ctx, x, y, k, clock, away, q = 6) {
+function scattered(ctx, x, y, k, clock, away, q = 0) {
   const b = crew(q)[k % KINDS], spots = [[0, -46], [-22, -12], [20, -2]];
   b.parts.forEach((p, i) => {
     const X = Math.round((x + spots[i][0] * 1.2 + Math.sin(clock * 0.03 + i * 2 + k) * 8 - p.img.width / 2) / P) * P;
@@ -281,10 +298,11 @@ export function standingAuction(g, ws, cx, cy, _clock, _viewer, _keep, state) {
   if (inHall(cx + W / 2)) return standingHall(g, cx, cy, ws.clock, whole);
   if (inShop(cx)) return standingRoom(g, cx, cy, ws.clock, whole);
   const out = [], clock = ws.clock, ctx = g.ctx;
+  if (state) out.push(...standingMall(g, state, ws, cx, cy, clock));
   const seen = (x, y) => x > cx - 130 && x < cx + W + 130 && y > cy - 60 && y < cy + H + 210;
   out.push(...exchangeOutside(g, cx, cy));
   if (state) out.push(...standingFinds(g, state, ws, cx, cy, clock, whole));
-  for (const l of LANDMARKS) if (Math.abs(l.x - cx - W / 2) < W && l.y > cy - 100 && l.y < cy + H + 520) out.push({ id: `au mark ${l.q}`, y: l.y, draw: () => { const img = landmark(l.q, Math.floor(clock / 10) % 3); ctx.imageSmoothingEnabled = false; ctx.drawImage(img, Math.round(l.x - cx - img.width * P / 2), Math.round(l.y - cy - img.height * P + 4 * P), img.width * P, img.height * P); } });
+  for (const l of LANDMARKS) if (Math.abs(l.x - cx - W / 2) < W && l.y > cy - 100 && l.y < cy + H + 520) out.push({ id: `au mark ${l.q}`, y: l.y, draw: () => { const img = landmark(l.art, Math.floor(clock / 10) % 3); ctx.imageSmoothingEnabled = false; ctx.drawImage(img, Math.round(l.x - cx - img.width * P / 2), Math.round(l.y - cy - img.height * P + 4 * P), img.width * P, img.height * P); } });
   for (const s of SHOPS) {
     if (!s.stall || !seen(s.x, s.y)) continue;
     out.push({ id: `au shop ${s.i}`, y: s.y, draw: () => apart(`au shop ${s.i}`, () => {
@@ -299,6 +317,18 @@ export function standingAuction(g, ws, cx, cy, _clock, _viewer, _keep, state) {
     out.push({ id: `au walker ${i}`, y: w.y, draw: () => apart(`au walker ${i}`, () => (i % 5 === 2 ? scattered : whole)(ctx, w.x - cx, w.y - cy, i, clock, away, quarterAt(w.x, w.y))) });
   }
   return out;
+}
+
+const MAP_TONES = ['#e8d8a0', '#58b858', '#a0a8c0', '#d07860', '#40c8d0'];
+/** The city in the corner: its decks, its bridges and you. */
+function cityMap(g, player) {
+  const k = 1 / 100, mx = W - 176, my = 40, fill = (x, y, w, h, c) => { g.ctx.fillStyle = c; g.ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); };
+  fill(mx - 6, my - 4, MW * k + 12, MH * k + 8, 'rgba(16,24,64,0.75)');
+  for (const b of BRIDGES) fill(mx + b.x * k, my + b.y * k, Math.max(3, b.w * k), Math.max(3, b.h * k), '#ffffff');
+  DISTRICTS.forEach((d, q) => fill(mx + d.x * k, my + d.y * k, d.w * k, d.h * k, MAP_TONES[q]));
+  fill(mx + EXCHANGE.x * k - 2, my + EXCHANGE.y * k - 4, 5, 5, '#4030a0');
+  fill(mx + player.x * k - 3, my + player.y * k - 3, 7, 7, '#101020');
+  fill(mx + player.x * k - 2, my + player.y * k - 2, 5, 5, '#ffffff');
 }
 
 /** Lanterns strung over the street, the traders calling, your purse, and the way to the door your parcel is for. */
@@ -346,6 +376,8 @@ export function shadeAuction(g, ws, x, y, clock, player, state) {
   g.color(8, 12, 34); g.fill(Math.round((W - nw) / 2), 48, nw, 34);
   g.text(QUARTERS[here], Math.round((W - nw) / 2) + 12, 56, 3, rgb(...LOOKS[here].name));
   if (state) shadeFinds(g, state, ws, player, clock);
+  mallSound(player);
+  cityMap(g, player);
   for (const s of SHOPS) if ((s.kind === 'jobs' || s.kind === 'buyer') && Math.abs(s.at.x - player.x) < 460 && Math.abs(s.at.y - player.y) < 320) g.label(s.kind === 'jobs' ? 'PARCELS: EARN MARKS' : 'WE BUY ANYTHING', s.at.x - cx, s.at.y - cy - 96, 1, rgb(130, 255, 190));
   const job = ws.jobs[player.id];
   if (!job) return;

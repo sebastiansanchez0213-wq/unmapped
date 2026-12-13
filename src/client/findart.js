@@ -2,10 +2,10 @@
 // card that comes up for a find, the warmer-or-colder line and the album (C). All square pixels; no circles.
 
 import { VIEW_W as W, VIEW_H as H } from '../sim/space.js';
-import { hash, QUARTERS } from '../sim/auction.js';
-import { SETS, TOTAL, RARITY, PRIZE, layout, book, has, crateReady, golden, rarityOf } from '../sim/finds.js';
+import { hash } from '../sim/auction.js';
+import { stampOf, STAMPS } from '../sim/malls.js';
+import { SETS, SET_NAMES, TOTAL, RARITY, PRIZE, layout, book, has, crateReady, golden, rarityOf } from '../sim/finds.js';
 import { inHall } from '../sim/exchange.js';
-import { LOOKS } from './auctionquarters.js';
 import { rgb } from './g.js';
 import { textWidth } from './pixeltext.js';
 import { sfx } from './audio.js';
@@ -45,6 +45,7 @@ const SHAPES = {
   rocket: '....L..../...LAD.../...ADD.../...LAD.../..ALAAD../.AALAADD./.A.LAD.D./....D..../...D.D...',
   cog: '....A..../.AA.A.AA./.ALAAAAD./..AAAAA../AAAD.DAAA/..AA.AD../.AAAAAAD./.AA.A.DD./....D....',
 };
+const ROW_TONES = [[240, 160, 255], [210, 245, 255], [255, 222, 110], [150, 255, 150], [110, 255, 210], [120, 250, 240], [150, 190, 255], [255, 170, 100], [255, 186, 96]];
 const TONES = [['#80e0e8', '#e0fcff', '#38809c'], ['#b890f8', '#ecdcff', '#6840a8'], ['#ffd650', '#fff6c0', '#b07c10']]; // by rarity
 function shape(ctx, name, x, y, s, tone) {
   const [A, L, D] = tone, ink = { A, L, D };
@@ -96,7 +97,7 @@ export function standingFinds(g, state, ws, cx, cy, clock, whole) {
   if (seen(gold)) out.push({ id: 'au golden', y: gold.y + 80, draw: () => {
     const x = gold.x - cx, y = gold.y - cy;
     box(ctx, x - 45, y - 9, 90, 15, '#ffd65044');
-    whole(ctx, x, y, 3, clock, gold.away, 9);
+    whole(ctx, x, y, 3, clock, gold.away, 5);
     glitter(ctx, x, y - 30, clock, 900, '#fff0a0', 110); glitter(ctx, x, y - 70, clock, 950, '#ffffff', 80);
     g.label('THE GOLDEN TRADER', x, y + 8, 1, '#ffd650');
   } });
@@ -147,7 +148,7 @@ export function shadeFinds(g, state, ws, player, clock) {
     glitter(ctx, W / 2, y + 70, clock, 1234, '#ffffff', 150);
     middle(g, name, W / 2, y + 84, 2, rgb(255, 255, 255));
     middle(g, `${RARITY[r]}  +${PRIZE[r]} GLINTS`, W / 2, y + 108, 2, rgb(255, 226, 140));
-    middle(g, `${SETS[q].filter((_, i) => got.includes(q * 8 + i)).length} OF 8 FROM ${QUARTERS[q]}`, W / 2, y + 130, 1, rgb(190, 200, 240));
+    middle(g, `${SETS[q].filter((_, i) => got.includes(q * 8 + i)).length} OF 8 FROM ${SET_NAMES[q]}`, W / 2, y + 130, 1, rgb(190, 200, 240));
   }
 }
 
@@ -159,9 +160,10 @@ export function albumHud(g, state) {
   middle(g, `YOUR TREASURES: ${got.length} OF ${TOTAL}`, W / 2, 56, 2, rgb(255, 226, 140));
   middle(g, 'X', 851, 50, 2, rgb(255, 160, 170));
   g.text('COMMON 3   RARE 8   LEGENDARY 25   FULL ROW +40', 372, 84, 1, rgb(170, 185, 240));
+  g.text(`STAMPS ${stampOf(state).length}/${STAMPS}`, 112, 84, 1, rgb(255, 226, 140));
   SETS.forEach((set, q) => {
     const y = 104 + q * 46, n = set.filter((_, k) => got.includes(q * 8 + k)).length;
-    g.text(QUARTERS[q], 112, y + 10, 1, rgb(...LOOKS[q].name));
+    g.text(SET_NAMES[q], 112, y + 10, 1, rgb(...ROW_TONES[q]));
     g.text(`${n}/8${n === 8 ? '  COMPLETE!' : ''}`, 112, y + 24, 1, rgb(150, 160, 210));
     set.forEach(([, form], k) => {
       const x = 372 + k * 56, mine = got.includes(q * 8 + k), r = rarityOf(k);
@@ -172,6 +174,6 @@ export function albumHud(g, state) {
   });
   if (album.at >= 0) {
     const q = Math.floor(album.at / 8), k = album.at % 8, r = rarityOf(k);
-    middle(g, got.includes(album.at) ? `${SETS[q][k][0]}  (${RARITY[r]})` : `NOT FOUND YET  (${RARITY[r]})${r === 2 ? ': LOOK IN THE CORNERS OF THE GREAT SQUARE' : ''}`, W / 2, 520, 1, rgb(255, 255, 255));
+    middle(g, got.includes(album.at) ? `${SETS[q][k][0]}  (${RARITY[r]})` : `NOT FOUND YET  (${RARITY[r]})${r === 2 ? ': LOOK IN THE CORNERS OF A GREAT SQUARE' : ''}`, W / 2, 520, 1, rgb(255, 255, 255));
   }
 }

@@ -1,4 +1,4 @@
-// The nine quarters of the Auction Moon: what each is paved with, the colours of its walls and awnings, what grows or
+// The five districts of the sky city (the Auction Moon): what each is paved with, the colours of its walls and awnings, what grows or
 // lies about in it, and the great thing standing in its square. Drawing only; square dots, no circles.
 
 import { hash, open, quarterAt as quarterOf } from '../sim/auction.js';
@@ -8,20 +8,15 @@ const smooth = (x, y, s, seed) => {
   return (v(i, j) * (1 - fx) + v(i + 1, j) * fx) * (1 - fy) + (v(i, j + 1) * (1 - fx) + v(i + 1, j + 1) * fx) * fy;
 };
 
-// street, its second colour, roofs, walls, awnings, the colour of its name, what is scattered, how it is paved
-const look = (street, other, roofs, wall, awning, name, things, paving) => ({ street, other, roofs, wall, awning, name, things, paving });
+// street, its second colour, the ground of its blocks, walls, awnings, the colour of its name, what is scattered
+const look = (street, other, block, wall, awning, name, things) => ({ street, other, block, wall, awning, name, things });
 export const LOOKS = [
-  look([92, 48, 140], [160, 90, 220], [[44, 16, 70], [60, 20, 80], [34, 20, 76]], ['#5a2c90', '#7a30a0', '#43308c', '#8c3890'], ['#e060e0', '#9060f0', '#f080c0', '#60c0f0'], [240, 160, 255], 'crystal', 'diamond'),
-  look([150, 196, 224], [224, 244, 252], [[70, 110, 160], [90, 130, 180], [190, 220, 236]], ['#4880b8', '#5c9cc8', '#3c6ca8', '#70b0d0'], ['#f8fcff', '#60c8e8', '#a8a0f0', '#3890d0'], [210, 245, 255], 'ice', 'ice'),
-  look([190, 140, 48], [240, 200, 90], [[110, 40, 50], [90, 30, 60], [130, 60, 40]], ['#a03848', '#8c2c58', '#b05830', '#782c68'], ['#ffd650', '#f0f0d8', '#e04858', '#30a890'], [255, 222, 110], 'coin', 'tile'),
-  look([58, 122, 66], [92, 164, 80], [[20, 60, 44], [30, 76, 40], [16, 50, 54]], ['#2c7850', '#3c8844', '#1c6860', '#587c30'], ['#f07890', '#f8d050', '#70d890', '#f09840'], [150, 255, 150], 'flower', 'moss'),
-  look([30, 34, 58], [52, 44, 82], [[14, 10, 30], [24, 10, 36], [10, 18, 34]], ['#2c2450', '#3a1c48', '#1c2c48', '#40244c'], ['#40e8c0', '#e050c0', '#90f050', '#5080ff'], [110, 255, 210], 'mushroom', 'moss'),
-  look([28, 126, 132], [70, 190, 184], [[10, 54, 74], [14, 66, 88], [24, 44, 80]], ['#185c80', '#1c7480', '#245090', '#2c8870'], ['#f07860', '#f8f0c0', '#40d0d8', '#f8b048'], [120, 250, 240], 'shell', 'glass'),
-  look([46, 56, 104], [66, 80, 140], [[18, 22, 56], [14, 30, 58], [24, 22, 56]], ['#1e2c66', '#1a3470', '#2a2868', '#2c3470'], ['#2c5cb8', '#1c8098', '#4a48b0', '#3878c8'], [150, 190, 255], 'pebble', 'ripple'),
-  look([150, 52, 56], [206, 96, 62], [[64, 16, 36], [80, 24, 30], [52, 12, 46]], ['#8c2438', '#a83c30', '#701c50', '#b05028'], ['#ffb040', '#f8e8b8', '#e03850', '#f07030'], [255, 170, 100], 'paper', 'cobble'),
-  look([134, 86, 52], [178, 116, 58], [[54, 40, 36], [70, 46, 30], [40, 42, 46]], ['#7c4424', '#5c5450', '#8c5c20', '#3c5c58'], ['#e89830', '#70a8a0', '#d05c30', '#c8c0a8'], [255, 186, 96], 'scrap', 'plate'),
+  look([238, 230, 210], [214, 200, 170], [184, 176, 196], ['#f4ece0', '#e8d0c0', '#d8e4f0', '#f0dca8'], ['#e04858', '#2890d8', '#e8a020', '#30a878'], [255, 226, 120], 'paper'), // shopping
+  look([214, 204, 168], [186, 174, 140], [62, 146, 66], ['#b08858', '#8c6c48', '#c09c68', '#7c8c58'], ['#70c850', '#f8d050', '#f07890', '#48a8d8'], [170, 255, 150], 'flower'), // park
+  look([112, 120, 142], [96, 104, 126], [150, 154, 168], ['#b8c0d4', '#98a4c0', '#d0d4e0', '#8894b4'], ['#e85838', '#f8b020', '#3878d8', '#d8d8e8'], [255, 160, 130], 'pebble'), // battle and airport
+  look([196, 118, 92], [176, 100, 80], [110, 170, 84], ['#f0d8b8', '#d8a898', '#b8c8e0', '#e8c888'], ['#c84848', '#4878b8', '#508858', '#a05890'], [255, 190, 210], 'flower'), // housing
+  look([74, 82, 102], [58, 64, 84], [38, 44, 62], ['#4c5470', '#5c4c48', '#3c5860', '#54486c'], ['#f08020', '#30c8c8', '#e8c030', '#c04880'], [110, 240, 240], 'scrap'), // underworks
 ];
-
 // the traders' coats in each quarter, always across the colour wheel from its ground: outline, deep, shade, body,
 // light, shine, and the glow of their markings
 const WARM = ['#2a0c04', '#8c3808', '#c05c10', '#f08820', '#ffc450', '#fff0b0', '#60fff0'];
@@ -32,50 +27,54 @@ const PLUM = ['#160428', '#44107c', '#641ca8', '#8c30d8', '#c070ff', '#ecd0ff', 
 const BLOOD = ['#240404', '#7c0c14', '#b4141c', '#e82c28', '#ff7460', '#ffd8c8', '#80f0ff'];
 const PEARL = ['#181428', '#8880a8', '#b8b0d0', '#e8e4f4', '#ffffff', '#ffffff', '#ff60b0'];
 export const COATS = [
-  [WARM, JADE, PEARL], // on violet
-  [BLOOD, PLUM, ROSE], // on ice white
-  [SKY, PLUM, JADE], // on gold
-  [ROSE, PLUM, WARM], // on green
+  [BLOOD, PLUM, SKY], // on cream marble
+  [ROSE, PLUM, WARM], // on pale stone and grass
+  [WARM, ROSE, JADE], // on the runway
+  [SKY, JADE, PEARL], // on red brick
   [WARM, PEARL, ROSE], // on the dark
-  [BLOOD, WARM, ROSE], // on teal
-  [WARM, ROSE, JADE], // on navy
-  [SKY, JADE, PEARL], // on red
-  [SKY, JADE, PLUM], // on rust
   Array(3).fill(['#2c1c04', '#8c5c08', '#c89018', '#f8c830', '#ffe878', '#fffce0', '#ffffff']), // the golden trader's
 ];
 
-/** The colour of one dot of ground at (X, Y). */
-export function groundColour(q, X, Y, street, under) {
+/** The colour of one dot of ground at (X, Y): the street (`rim` by its edge), or the ground of a block between streets. */
+export function groundColour(q, X, Y, street, under, rim) {
   const L = LOOKS[q], r = hash(X, Y);
   // (every line and joint here is a whole block wide, BLOCK = 12 in auctionart.js, so that none is lost between blocks)
-  if (!street) { // roofs, in courses
-    const bx = Math.floor((X + smooth(0, Y, 200, 3) * 120) / 192), by = Math.floor(Y / 156), base = L.roofs[Math.floor(hash(bx, by) * 3)];
-    const k = Y % 156 < 12 || X % 192 < 12 ? 0.55 : Y % 36 < 12 ? 0.8 : r > 0.985 ? 1.5 : 1;
-    return base.map(v => v * k);
+  let c = street ? L.street : L.block, k = 0.96 + smooth(X, Y, 210, 7) * 0.08;
+  if (!street) {
+    if (q === 1 || q === 3) { k += Math.floor(Y / 48) % 2 ? 0.08 : -0.04; if (r > 0.97) c = [[255, 240, 120], [255, 160, 190], [250, 250, 250]][Math.floor(r * 997) % 3]; else if (smooth(X, Y, 90, 41) > 0.68) k -= 0.16; } // lawns
+    else if (q === 4) { if (X % 144 < 36 || Y % 192 < 36) { c = [110, 122, 150]; k = (X % 144 === 12 || Y % 192 === 12) ? 1.25 : 0.95; } else if (r > 0.99) { c = [110, 240, 240]; k = 1; } } // pipes
+    else if (X % 120 < 12 || Y % 96 < 12) k *= 0.86; // flags
+    return c.map(v => Math.min(255, v * k));
   }
-  let k = 0.9 + smooth(X, Y, 210, 7) * 0.2, c = L.street;
-  if (smooth(X, Y, 150, 19) > 0.62) c = L.other; // patches of the second colour
-  if (L.paving === 'ripple') { const s = Math.sin(Y / 18 + Math.sin(X / 90) * 2 + smooth(X, Y, 120, 31) * 8); k += s > 0.75 ? 0.11 : s < -0.85 ? -0.08 : 0; }
-  else if (L.paving === 'cobble') { const row = Math.floor(Y / 48), x = X + (row % 2) * 24 + Math.floor(hash(row, 5) * 2) * 12; if (Y % 48 < 12 || x % 60 < 12) k *= 0.66; else { if (Y % 48 < 24) k *= 1.18; if (hash(Math.floor(x / 60), row) > 0.72) c = L.other; } }
-  else if (L.paving === 'plate') { const px = X % 96, py = Y % 96; if (px < 12 || py < 12) k *= 0.66; else if ((px === 24 || px === 72) && (py === 24 || py === 72)) k *= 1.4; else if (smooth(X, Y, 90, 41) > 0.66) c = [150, 62, 34]; else if ((X + Y) / 12 % 2 && hash(Math.floor(X / 96), Math.floor(Y / 96)) < 0.3) k *= 1.2; }
-  else if (L.paving === 'tile') { const t = (Math.floor(X / 72) + Math.floor(Y / 72)) % 2; c = t ? L.other : L.street; if (X % 72 < 12 || Y % 72 < 12) k *= 0.6; else if (Math.abs(X % 72 - 36) + Math.abs(Y % 72 - 36) <= 12) c = t ? [180, 60, 60] : [250, 232, 160]; }
-  else if (L.paving === 'diamond') { const a = Math.floor((X + Y) / 96), b = Math.floor((X - Y) / 96 + 4096); c = (a + b) % 2 ? L.street : [118, 62, 172]; if ((X + Y) % 96 === 0 || (X - Y + 96000) % 96 === 0) { c = L.other; k = 1; } }
-  else if (L.paving === 'ice') { const crack = Math.abs(smooth(X, Y, 108, 53) - 0.5); if (crack < 0.035) { c = [255, 255, 255]; k = 1; } else if ((X - Y + 60000) % 216 < 24 && r < 0.7) c = L.other; if (r > 0.985) { c = [255, 255, 255]; k = 1.1; } }
-  else if (L.paving === 'moss') { const m = smooth(X, Y, 48, 67); k += m > 0.66 ? 0.16 : m < 0.3 ? -0.14 : 0; if (r > 0.95) { c = L.other; k = 1.25; } }
-  else if (L.paving === 'glass') { // glass floor over moving water, framed in planks
-    if (X % 240 < 36 || Y % 192 < 24) { c = [150, 108, 66]; k = Y % 48 === 0 || X % 240 === 0 ? 0.65 : 1; }
-    else { const w = Math.sin(X / 36 + Math.sin(Y / 60) * 2) + Math.sin(Y / 24); if (w > 1.45) { c = [190, 250, 240]; k = 1; } else if (w < -1.2) k *= 0.72; }
+  if (q === 0) { // a shopping mall: great marble tiles, a gold line, a red border
+    c = (Math.floor(X / 96) + Math.floor(Y / 96)) % 2 ? L.other : L.street;
+    if (X % 96 < 12 || Y % 96 < 12) k *= 0.9;
+    if (Math.abs(X % 192 - 96) + Math.abs(Y % 192 - 96) <= 24) c = [224, 180, 70];
+    if (rim) c = Math.floor(X / 48) % 2 ? [186, 60, 70] : [166, 48, 62];
+  } else if (q === 1) { // a park: flagstones with grass in the joints, hedges at the edges
+    const row = Math.floor(Y / 60), x = X + (row % 2) * 36;
+    if (Y % 60 < 12 || x % 72 < 12) { c = [96, 170, 80]; }
+    if (rim) { c = [38, 110, 52]; k = hash(X / 2, Y / 2) > 0.7 ? 1.35 : 1; if (r > 0.93) { c = [255, 150, 180]; k = 1; } }
+  } else if (q === 2) { // the airfield: runway grey, yellow dashes, hazard stripes at the edges
+    if (Y % 380 >= 180 && Y % 380 < 204 && X % 144 < 84) { c = [250, 208, 60]; k = 1; }
+    else if (X % 288 < 12 || Y % 192 < 12) k *= 0.86;
+    if (rim) c = Math.floor((X + Y) / 36) % 2 ? [250, 200, 40] : [52, 54, 66];
+  } else if (q === 3) { // where people live: herringbone brick, white kerbs
+    const a = Math.floor(X / 48), b = Math.floor(Y / 48);
+    if ((a + b) % 2 ? Y % 24 < 12 : X % 24 < 12) c = L.other;
+    if ((X % 48 < 12 && (a + b) % 2 === 0) || (Y % 48 < 12 && (a + b) % 2)) k *= 0.88;
+    if (rim) c = [228, 220, 210];
+  } else { // the underworks: steel grating, cables that glow
+    const px = X % 96, py = Y % 96;
+    if (px < 12 || py < 12) k *= 0.7; else if ((px === 24 || px === 72) && (py === 24 || py === 72)) k *= 1.5; else if (px % 24 === 0) k *= 0.82;
+    if (Math.abs(Y % 384 - 192) < 12) { c = [80, 220, 225]; k = (X % 96 < 48) ? 1 : 0.6; }
+    if (rim) c = Math.floor((X + Y) / 36) % 2 ? [240, 130, 40] : [40, 40, 56];
   }
-  if (r < 0.02) k -= 0.1;
-  if (under) k *= 0.66; // the shadow under a wall
-  // kept calm: the paving is half faded into the quarter's one colour and a shade down, so whoever stands on it stands out
-  const flat = under ? 0.66 : 1;
-  return c.map((v, i) => Math.min(255, (v * k * 0.55 + L.street[i] * flat * 0.45) * 0.82));
+  if (under) k *= 0.72; // the shadow under a wall
+  return c.map(v => Math.min(255, v * k));
 }
-
 // what drifts in the air of each quarter: colours, how fast it falls (below 0 it rises), how it sways, and its size
-const DRIFT = [['#f8d0ff', 0.25, 10, 4], ['#ffffff', 1.1, 26, 5], ['#fff0a0', 0.6, 8, 4], ['#ffa8c8', 0.7, 40, 6], ['#70ffd8', -0.45, 30, 5],
-  ['#d0ffff', -0.9, 12, 5], ['#c0d8ff', 0.3, 18, 4], ['#ffc040', -0.7, 24, 5], ['#e8a860', 0.35, 46, 4]];
+const DRIFT = [['#fff0a0', 0.5, 20, 4], ['#ffc0d8', 0.7, 40, 6], ['#ffffff', 0.2, 60, 4], ['#f8b0c8', 0.6, 30, 5], ['#70f0f0', -0.6, 16, 4]];
 /** Snow, petals, spores, bubbles, embers: sixty bits over the screen, moving with the ground under them. */
 export function drift(g, q, cx, cy, W, H, clock) {
   const [col, fall, sway, size] = DRIFT[q], wrap = (v, m) => ((v % m) + m) % m;
@@ -184,6 +183,29 @@ export function landmark(q, frame) {
     B(36, 20, 58, 9, '#ffd650'); B(52, 8, 26, 12, '#b05028');
     for (const x of [30, 98]) for (let j = 0; j < 34; j++) R(x + Math.sin(j / 6 + frame * 2) * 2, 118 + j, 2, 1, '#ffb040');
     spark(6);
+  } else if (q === 9) { // an airship at its mast
+    B(8, 140, 114, 14, '#98a4c0'); for (let x = 14; x < 118; x += 16) R(x, 144, 8, 3, '#fac828');
+    B(108, 40, 6, 100, '#687090');
+    const bob = [0, 2, 0][frame];
+    [40, 66, 84, 96, 102, 104, 102, 96, 84, 66, 40].forEach((w, k) => { B(56 - w / 2, 26 + k * 6 + bob, w, 6, k < 4 ? '#f8f0e0' : k < 7 ? '#e85838' : '#c8c0d0'); });
+    B(2, 34 + bob, 10, 20, '#e85838'); B(2, 68 + bob, 10, 20, '#e85838');
+    B(36, 96 + bob, 42, 16, '#8c5c30'); for (let x = 40; x < 74; x += 10) R(x, 100 + bob, 6, 6, '#80e0f0');
+    for (const x of [42, 72]) R(x, 90 + bob, 2, 8, '#402818');
+    R(78, 56 + bob, 32, 1, '#402818'); spark(6);
+  } else if (q === 10) { // a clock tower among the houses
+    B(30, 142, 70, 12, '#a86858'); B(44, 56, 42, 88, '#f0d8b8');
+    for (let y = 70; y < 136; y += 22) for (const x of [50, 70]) { B(x, y, 10, 12, '#4878b8'); R(x, y + 5, 10, 1, '#f8f0e0'); }
+    B(36, 30, 58, 30, '#d8a898'); B(52, 33, 26, 24, '#fffaf0');
+    R(64, 37, 2, 10, INK); R(64, 45, [8, 0, -8][frame] || 2, 2, INK); if (frame === 1) R(64, 45, 2, 9, INK);
+    for (let j = 0; j < 24; j++) R(65 - (j * 1.6), 6 + j, j * 3.2, 1, '#c84848');
+    R(64, 0, 2, 7, '#f0c040'); spark(5);
+  } else if (q === 11) { // the power core that holds the city up
+    B(14, 138, 102, 16, '#4c5470'); for (let x = 20; x < 112; x += 14) R(x, 142, 8, 4, '#f08020');
+    for (const x of [18, 98]) { B(x, 56, 14, 82, '#5c6488'); for (let y = 62; y < 134; y += 12) R(x + 3, y, 8, 5, (y / 12 + frame) % 3 ? '#2890a0' : '#90ffff'); }
+    const glow = [0, 3, 6][frame];
+    for (const [s, col] of [[34, '#186878'], [27, '#28a8b8'], [20, '#60e0e8'], [11, '#e0ffff']]) for (let j = -s - glow / 2; j <= s + glow / 2; j += 3) { const half = s + glow / 2 - Math.abs(j); R(65 - half, 86 + j, half * 2, 3, col); }
+    B(26, 40, 78, 10, '#5c6488'); B(40, 122, 50, 16, '#5c6488');
+    for (let k = 0; k < 10; k++) R(34 + hash(k, frame) * 62, 56 + hash(frame, k) * 62, 2, 5, '#c0ffff'); spark(8);
   } else { // a scrap crane with a magnet
     B(14, 132, 56, 22, '#5c5450'); for (let x = 18; x < 66; x += 12) B(x, 148, 8, 8, '#241810');
     B(20, 110, 30, 22, '#e89830'); R(25, 115, 14, 10, '#80d8e8'); B(34, 28, 12, 104, '#d08028');

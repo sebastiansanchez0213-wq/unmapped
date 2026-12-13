@@ -388,7 +388,7 @@ const WING_PUSH = 0.3; // how much faster every tick of flying makes you
 function walk(state, player) {
   const p = state.primer;
   const { x: kx, y: ky, shift } = player.keys;
-  if (heldUp(state, player)) { player.moving = false; return; } // up on somebody's strings
+  if (heldUp(state, player) || player.hop) { player.moving = false; return; } // up on somebody's strings, or in mid-air
   if (player.frozen > 0) player.frozen--;
   const worn = player.power?.kind; // floating or in a second skin (moves.js)
   const free = !!worn || !!WORLDS[state.landed]?.free?.(state.worlds[state.landed], player); // some fights, and the ray, go any of 8 ways

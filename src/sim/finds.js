@@ -2,7 +2,7 @@
 // common, two rare and one legendary), lucky crates that fill again, and one golden trader who never stands still.
 // State: state.finds = { got: [ids], crates: { n: clock it was opened }, gold: times caught }. No drawing, no input.
 
-import { LINE, HW, SQUARES, quarterAt, solid, hash, STREET, ITEMS_NAME } from './auction.js';
+import { LINE, HW, DOOR_SHOPS, SQUARES, quarterAt, solid, hash, STREET, ITEMS_NAME } from './auction.js';
 import { inHall } from './exchange.js';
 import { nextRandom } from './rng.js';
 import { gain, BAG_LIMIT } from './bag.js';
@@ -20,6 +20,9 @@ export const SETS = [
   [['RUSTY COG', 'cog'], ['SPRING', 'ring'], ['OIL CAN', 'jar'], ['DEAD BATTERY', 'cup'], ['ROBOT THUMB', 'glove'], ['CLOCKWORK MOUSE', 'bug'], ['WORKING RADIO', 'die'], ['THE LAST ENGINE', 'cog']],
 ];
 export const TOTAL = SETS.length * 8;
+/** What each row of eight is called, and which district it lies in. */
+export const SET_NAMES = ['CRYSTALS', 'FROSTWORK', 'THE GOLD ONES', 'GARDEN THINGS', 'MUSHROOM THINGS', 'SEASIDE THINGS', 'TRAVELLERS\' THINGS', 'FESTIVAL THINGS', 'MACHINE PARTS'];
+export const SET_AT = [0, 2, 0, 1, 1, 2, 3, 3, 4];
 export const rarityOf = k => (k === 7 ? 2 : k >= 5 ? 1 : 0);
 export const RARITY = ['COMMON', 'RARE', 'LEGENDARY'];
 export const PRIZE = [3, 8, 25], SET_PRIZE = 40, ALL_PRIZE = 500, GOLD_PRIZE = 30;
@@ -29,7 +32,7 @@ let laid = null;
 /** Where everything lies: the same every visit. */
 export function layout() {
   if (laid) return laid;
-  const open = (x, y) => !solid({}, x, y) && !solid({}, x - 24, y) && !solid({}, x + 24, y);
+  const open = (x, y) => !solid({}, x, y) && !solid({}, x - 24, y) && !solid({}, x + 24, y) && !DOOR_SHOPS.some(d => Math.hypot(d.at.x - x, d.at.y - y) < 130); // (never in a doorway)
   /** Beside the street at point n of the line, over by one wall if there is room. */
   const beside = (n, side) => {
     const [x, y, ux, uy] = LINE[((n % LINE.length) + LINE.length) % LINE.length];
@@ -39,18 +42,19 @@ export function layout() {
     return { x: Math.round(x), y: Math.round(y) };
   };
   const treasures = [];
-  const byQuarter = SETS.map(() => []);
+  const byQuarter = [0, 1, 2, 3, 4].map(() => []);
   LINE.forEach(([x, y], n) => byQuarter[quarterAt(x, y)].push(n));
   SETS.forEach((set, q) => set.forEach(([name, shape], k) => {
+    const d = SET_AT[q], shares = SET_AT.filter(v => v === d).length, turn = SET_AT.slice(0, q).filter(v => v === d).length;
     let at;
-    if (k === 7) { // the legendary one lies off in a corner of the quarter's square
-      const s = SQUARES[q];
-      for (let t = 0; t < 40 && !at; t++) {
-        const x = Math.round(s.x + (t % 2 ? s.w - 90 - t * 8 : 90 + t * 8)), y = Math.round(s.y + s.h * (0.3 + 0.5 * hash(q, t + 9)));
+    if (k === 7) { // the legendary one lies off in a corner of its district's square
+      const s = SQUARES[d];
+      for (let t = 0; t < 60 && !at; t++) {
+        const x = Math.round((turn + t) % 2 ? s.x + s.w - 90 - t * 6 : s.x + 90 + t * 6), y = Math.round(s.y + s.h * (turn > 1 ? 0.8 : 0.25 + 0.5 * hash(q, t + 9)));
         if (open(x, y)) at = { x, y };
       }
     }
-    const list = byQuarter[q], n = list[Math.floor((k + 0.15 + 0.7 * hash(q * 31 + 5, k + 3)) / 8 * list.length)] ?? Math.floor(LINE.length * hash(q, k));
+    const list = byQuarter[d], n = list[Math.floor((k * shares + turn + 0.15 + 0.7 * hash(q * 31 + 5, k + 3)) / (8 * shares) * list.length)];
     treasures.push({ id: q * 8 + k, q, k, name, shape, ...(at ?? beside(n, hash(q, k + 40) < 0.5 ? 1 : -1)) });
   }));
   const crates = [];
