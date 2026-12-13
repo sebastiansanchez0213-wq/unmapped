@@ -7,6 +7,7 @@ import { standingHaul } from './haulart.js';
 import { paintAuction, standingAuction, shadeAuction } from './auctionart.js';
 import { bookInput, bookHud, bookOpen } from './auctionextra.js';
 import { paintProving, standingProving, shadeProving } from './provingart.js';
+import { indoorsOf } from './indoorsart.js';
 import { standingCurios } from './curioart.js';
 import { standingBrutes } from './dermabruteart.js';
 import { paintDerma, shadeDerma } from './dermaart.js';
@@ -83,4 +84,5 @@ for (const name of Object.keys(ART)) {
   ART[name].standing = (g, ws, cx, cy, clock, viewer, keep) => [...(own?.(g, ws, cx, cy, clock, viewer, keep) ?? []), ...standingHaul(name, g, ws, cx, cy, clock, viewer)];
 }
 
-
+// the houses you can walk into (sim/indoors.js): last, so that nothing else is drawn in there
+for (const name of ['Osseon', 'Tempus']) ART[name] = indoorsOf(ART[name]);
