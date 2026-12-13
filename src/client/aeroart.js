@@ -10,6 +10,8 @@ const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
 const tone = (h, to, k) => '#' + hex(h).map((v, i) => Math.round(v + (hex(to)[i] - v) * k).toString(16).padStart(2, '0')).join('');
 const clear = (h, a) => `rgba(${hex(h).join(',')},${a})`;
 const lot = (a, b) => { const h = Math.imul((a | 0) * 374761393 + (b | 0) * 668265263, 1274126177); return ((h ^ (h >>> 15)) >>> 0) / 4294967296; };
+const wrap = (v, m) => ((v % m) + m) % m;
+const snap = v => Math.round(v / P) * P;
 
 // ---- the glossy shapes, drawn on whichever small canvas is in hand ----
 let pad;
@@ -38,21 +40,26 @@ function art(key, w, h, ax, ay, draw) {
   let a = made.get(key);
   if (!a) {
     const c = canvas(w, h);
+    const was = pad;
     pad = c.getContext('2d');
     draw();
+    pad = was;
     made.set(key, a = { c, ax, ay });
   }
   return a;
 }
 const put = (ctx, a, x, y) => ctx.drawImage(a.c, Math.round(x / P - a.ax) * P, Math.round(y / P - a.ay) * P, a.c.width * P, a.c.height * P);
+const fill = (ctx, x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(snap(x), snap(y), w, h); };
 
+const AQUAS = ['#40c8e8', '#58d890', '#48a8f8'];
 const towerArt = o => art(`tower${o.w},${o.h},${o.c}`, o.w + 20, o.h + 14, (o.w >> 1) + 10, o.h + 10, () => {
   const x = (o.w >> 1) + 10, base = o.h + 10, w = o.w, h = o.h;
   pill(x - (w >> 1), base - h, w, h, w >> 1, o.c);
   for (let y = base - h + 16; y < base - 30; y += 8) { R(x - (w >> 1) + 1, y, w - 2, 1, 'rgba(255,255,255,0.8)'); R(x - (w >> 1) + 1, y + 1, w - 2, 1, 'rgba(12,60,140,0.25)'); }
   R(x - (w >> 1) + 5, base - h + 9, 2, h - 20, 'rgba(255,255,255,0.65)');
   pill(x - (w >> 1) - 5, base - h + Math.round(h * 0.34), w + 10, 6, 3, '#f4fcff');
-  pill(x - 9, base - 22, 18, 22, 8, '#f4faff'); R(x - 5, base - 16, 10, 16, '#1878c0'); R(x - 4, base - 15, 2, 13, '#a0e8ff'); R(x, base - 16, 1, 16, '#c0f0ff'); // the door
+  if (h > 200) for (const k of [0.56, 0.75]) pill(x - (w >> 1) - 7, base - h + Math.round(h * k), w + 14, 7, 3, '#f4fcff');
+  pill(x - 9, base - 22, 18, 22, 8, '#f4faff'); R(x - 5, base - 16, 10, 16, '#1878c0'); R(x - 4, base - 15, 2, 13, '#a0e8ff'); R(x, base - 16, 1, 16, '#c0f0ff');
   pill(x - (w >> 1) - 2, base - 3, w + 4, 6, 2, '#e8f4ff');
   if (w >= 40) { R(x - 1, base - h - 8, 2, 9, '#f4fcff'); orb(x, base - h - 8, 3, 3, '#80ffd0'); }
 });
@@ -69,7 +76,7 @@ const postArt = () => art('post', 26, 56, 13, 52, () => { pill(9, 14, 9, 40, 3, 
 const domeArt = o => art(`dome${o.rx},${o.ry},${o.trees}`, o.rx * 2 + 16, o.ry + 22, o.rx + 8, o.ry + 12, () => {
   const cx = o.rx + 8, base = o.ry + 8;
   orb(cx, base, o.rx - 4, 6, '#58d028', false);
-  for (let k = 0; k < o.trees; k++) leaf(Math.round(cx + (k - (o.trees - 1) / 2) * (o.rx * 1.5 / o.trees)), base - (k % 2) * 3, Math.round(o.ry * (0.17 + lot(k, o.rx) * 0.07)));
+  for (let k = 0; k < o.trees; k++) leaf(Math.round(cx + (k - (o.trees - 1) / 2) * (o.rx * 1.6 / o.trees)), base - (k % 2) * 3, Math.round(o.ry * (0.15 + lot(k, o.rx) * 0.08)));
   const has = (x, y) => y <= base && ((x - cx) / (o.rx + 0.3)) ** 2 + ((y - base) / (o.ry + 0.3)) ** 2 <= 1;
   for (let y = base - o.ry - 1; y <= base; y++) for (let x = cx - o.rx - 1; x <= cx + o.rx + 1; x++) {
     if (!has(x, y)) { if (has(x + 1, y) || has(x - 1, y) || has(x, y + 1)) R(x, y, 1, 1, '#1c78c8'); continue; }
@@ -81,39 +88,65 @@ const domeArt = o => art(`dome${o.rx},${o.ry},${o.trees}`, o.rx * 2 + 16, o.ry +
   pill(cx - o.rx - 3, base, o.rx * 2 + 7, 8, 2, '#e8f0f8');
 });
 const bubbleArt = r => art(`bubble${r}`, r * 2 + 3, r * 2 + 3, r + 1, r + 1, () => {
-  for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) { const d = Math.hypot(x, y) / (r + 0.3); if (d <= 1) R(x + r + 1, y + r + 1, 1, 1, d > 0.75 ? 'rgba(255,255,255,0.75)' : 'rgba(210,250,255,0.18)'); }
+  for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) { const d = Math.hypot(x, y) / (r + 0.3); if (d <= 1) R(x + r + 1, y + r + 1, 1, 1, d > 0.75 ? 'rgba(255,255,255,0.8)' : 'rgba(210,250,255,0.2)'); }
   R(r * 0.5 + 1, r * 0.5 + 1, Math.max(1, r / 3), Math.max(1, r / 3), '#ffffff');
 });
 const puffArt = w => art(`puff${w}`, w * 2 + 6, w + 8, w + 3, w / 2 + 3, () => {
   const x = w + 3, y = w / 2 + 3, Q = [[-w * 0.6, 2, w * 0.35], [0, -w * 0.15, w * 0.5], [w * 0.55, 1, w * 0.4], [0, 4, w * 0.7]];
   shine((a, b) => Q.some(([dx, dy, r]) => ((a - x - dx) / r) ** 2 + ((b - y - dy) / (r * 0.55)) ** 2 <= 1), [x - w * 0.95, y - w * 0.45, x + w * 0.95, y + 4 + w * 0.4], '#eefaff', false);
 });
-
-const AQUAS = ['#40c8e8', '#58d890', '#48a8f8'];
-const decorArt = o => art(`decor${o.kind}${o.v}`, 56, 56, 28, 50, () => {
+const decorArt = o => art(`decor${o.style}${o.v}`, 56, 56, 28, 50, () => {
   const c = AQUAS[o.v];
-  if (o.kind === 'planter') {
+  if (o.style === 'planter') {
     for (let k = 0; k < 5; k++) orb(12 + k * 8, 40 - (k % 2) * 3, 5, 5, '#48c82c');
     for (let k = 0; k < 6; k++) R(11 + k * 7, 35 + (k * 3) % 5, 2, 2, ['#ffffff', '#ff88c8', '#ffe060'][(k + o.v) % 3]);
     pill(6, 42, 44, 10, 4, '#f4faff'); R(9, 47, 38, 1, c);
-  } else if (o.kind === 'bench') {
+  } else if (o.style === 'bench') {
     for (const x of [12, 40]) R(x, 40, 4, 11, '#80a8d0');
     pill(8, 30, 40, 7, 3, c); pill(7, 40, 42, 7, 3, '#f4faff');
-  } else if (o.kind === 'column') {
-    pill(21, 12, 14, 36, 6, c); for (let k = 0; k < 5; k++) { R(25 + (k * 5) % 7, 42 - k * 6, 2, 2, '#ffffff'); }
+  } else if (o.style === 'column') {
+    pill(21, 12, 14, 36, 6, c); for (let k = 0; k < 5; k++) R(25 + (k * 5) % 7, 42 - k * 6, 2, 2, '#ffffff');
     pill(17, 46, 22, 7, 3, '#f4faff'); pill(17, 8, 22, 7, 3, '#f4faff');
   } else {
     pill(10, 22, 36, 30, 8, '#f4faff'); orb(28, 20, 22, 9, c); R(16, 30, 24, 12, '#2870b8'); R(18, 32, 20, 8, '#60d0f8'); R(18, 32, 20, 2, '#e0ffff');
     R(27, 4, 2, 8, '#e8f4ff'); orb(28, 5, 3, 3, '#a0f8e0');
   }
 });
-/** The fountain in the middle pool: a tall bowl and its falling water. */
+const stationArt = () => art('station', 120, 86, 60, 76, () => {
+  pill(8, 30, 104, 46, 20, '#f4faff'); orb(60, 30, 52, 20, '#40c8e8');
+  R(38, 44, 44, 32, '#1870b8'); R(41, 47, 38, 29, '#60d8f8'); R(44, 50, 6, 22, '#e0ffff'); R(59, 47, 2, 29, '#1870b8');
+  R(58, 0, 4, 12, '#e8f4ff'); orb(60, 6, 5, 5, '#ffe060');
+  for (const x of [20, 100]) orb(x, 56, 6, 6, '#a0f8e0');
+});
+const kioskPostArt = () => art('cloudpost', 80, 76, 40, 68, () => {
+  pill(12, 26, 56, 42, 12, '#f4faff'); orb(40, 26, 34, 14, '#ff9840'); R(24, 40, 32, 18, '#2870b8'); R(26, 42, 28, 14, '#c8f4ff');
+  for (const x of [28, 44]) { R(x, 48, 10, 8, '#ffc870'); R(x, 51, 10, 1, '#b86820'); }
+  R(38, 0, 3, 14, '#e8f4ff'); R(41, 1, 12, 7, '#ff9840');
+});
+const stageArt = () => art('stage', 190, 96, 95, 84, () => {
+  orb(95, 30, 86, 28, '#58d890'); R(10, 30, 172, 30, 'rgba(0,0,0,0)');
+  for (const x of [14, 168]) pill(x, 26, 9, 56, 3, '#f4faff');
+  pill(8, 66, 174, 20, 8, '#f4faff'); R(14, 74, 162, 2, '#30c0f0');
+});
+const telescopeArt = () => art('telescope', 44, 56, 22, 50, () => {
+  R(20, 30, 4, 20, '#80a8d0'); pill(12, 46, 20, 7, 3, '#f4faff');
+  slab([[6, 30], [34, 8], [40, 18], [12, 38]], '#48a8f8'); orb(37, 12, 6, 6, '#a0f8e0');
+});
+const pillarArt = () => art('pillar', 34, 66, 17, 58, () => { pill(9, 8, 16, 52, 6, '#f4faff'); pill(5, 52, 24, 10, 4, '#e8f4ff'); orb(17, 10, 9, 9, '#a0f8e0'); });
+const archArt = () => art('arch', 370, 200, 185, 190, () => {
+  const colours = ['#ff7080', '#ffa048', '#ffe058', '#68e860', '#48c8f8', '#9878f8'];
+  for (let y = 0; y <= 190; y++) for (let x = 0; x < 370; x++) {
+    const d = Math.hypot(x - 185, (y - 190) * 1.05), k = Math.floor((178 - d) / 5);
+    if (k >= 0 && k < 6) R(x, y, 1, 1, clear(colours[k], 0.85));
+    if (k === 0 && d > 176.5) R(x, y, 1, 1, '#ffffff');
+  }
+});
+/** The fountain: a tall bowl and its falling water. */
 function fountain(ctx, x, y, clock) {
   put(ctx, art('fountain', 60, 80, 30, 72, () => { orb(30, 70, 16, 6, '#e8f4ff'); pill(26, 24, 9, 46, 3, '#f4faff'); orb(30, 44, 16, 4, '#d8f0ff'); orb(30, 23, 10, 4, '#d8f0ff'); orb(30, 14, 5, 5, '#a0f8e0'); }), x, y);
   for (let k = 0; k < 40; k++) {
     const t = ((clock * 1.2 + k * 9) % 90) / 90, side = k % 2 ? 1 : -1, far = 40 + (k % 5) * 30;
-    ctx.fillStyle = k % 3 ? '#ffffff' : '#b8f8ff';
-    ctx.fillRect(Math.round((x + side * far * t) / P) * P, Math.round((y - 230 - 150 * t + 390 * t * t) / P) * P, P, P * 2);
+    fill(ctx, x + side * far * t, y - 230 - 150 * t + 390 * t * t, P, P * 2, k % 3 ? '#ffffff' : '#b8f8ff');
   }
 }
 
@@ -132,6 +165,11 @@ const folkArt = v => art(`folk${v}`, 24, 26, 12, 25, () => {
     R(i + 1, j + 1, 1, 1, T[ny > 0.5 && d > 0.85 ? 3 : d < 0.3 ? 0 : d < 0.85 ? 1 : 2]);
   }
 });
+function folk(ctx, x, y, k, clock) {
+  const lift = P * (3 + Math.round(Math.sin(clock * 0.05 + k)));
+  fill(ctx, x - 20, y - 2 * P, 40, 3 * P, 'rgba(10,60,120,0.2)');
+  put(ctx, folkArt(k % 12), x, y - lift);
+}
 
 // ---- the sky up here ----
 let blue = null;
@@ -153,18 +191,41 @@ export function heaven(ctx, cx, cy, clock, k) {
   ctx.imageSmoothingEnabled = false;
   ctx.globalAlpha = k;
   ctx.drawImage(heavenPicture(), 0, 0, W, H);
-  const wrap = (v, m) => ((v % m) + m) % m;
   for (let i = 0; i < 7; i++) put(ctx, puffArt(14 + (i % 3) * 7), wrap(i * 431 - cx * 0.2 + clock * 0.15, W + 300) - 150, wrap(i * 263 - cy * 0.2, H + 160) - 80);
   for (let i = 0; i < 12; i++) put(ctx, bubbleArt(3 + (i % 4) * 2), wrap(i * 173 - cx * 0.45 + Math.sin(clock * 0.02 + i) * 14, W + 80) - 40, wrap(i * 97 - cy * 0.45 - clock * 0.3, H + 80) - 40);
   ctx.globalAlpha = 1;
   ctx.imageSmoothingEnabled = smooth;
 }
 
+// ---- what passes by on the long way up ----
+const whaleArt = () => art('whale', 170, 80, 85, 40, () => {
+  slab([[120, 34], [160, 12], [154, 38], [164, 62], [122, 48]], '#5890e8');
+  orb(74, 40, 62, 28, '#5890e8'); orb(74, 52, 46, 13, '#d8f0ff', false);
+  R(30, 34, 5, 5, '#0c2458'); R(31, 35, 2, 2, '#ffffff'); R(18, 48, 28, 1, '#2858a8');
+  slab([[70, 56], [96, 74], [92, 54]], '#4880d8');
+});
+const isletArt = () => art('islet', 110, 66, 55, 26, () => { slab([[8, 26], [102, 26], [76, 44], [56, 62], [34, 44]], '#b8d0e8'); orb(55, 24, 50, 10, '#f4faff'); orb(55, 22, 40, 6, '#58d028', false); leaf(28, 24, 8); leaf(80, 24, 6); R(52, 6, 3, 18, '#e8f4ff'); orb(53, 6, 5, 5, '#a0f8e0'); });
+const balloonArt = v => art(`balloon${v}`, 50, 74, 25, 40, () => { orb(25, 24, 22, 23, ['#ff7890', '#ffb048', '#78d8ff'][v]); R(20, 4, 4, 40, 'rgba(255,255,255,0.55)'); for (const x of [13, 36]) R(x, 42, 1, 18, '#2870b8'); pill(14, 58, 23, 12, 4, '#f4faff'); });
+const SCENERY = [];
+for (let n = 0; n < 46; n++) {
+  const u = 0.08 + n / 46 * 0.86, x = A.DOCK.x + (A.PORT.x - A.DOCK.x) * u, y = A.DOCK.y + (A.PORT.y - A.DOCK.y) * u;
+  SCENERY.push({ x: x + (n % 2 ? 1 : -1) * (230 + lot(n, 4) * 190), y: y - 150, kind: n % 9 === 4 ? 'whale' : ['puff', 'balloon', 'islet', 'puff', 'ring'][n % 5], n });
+}
+function scenery(ctx, cx, cy, clock) {
+  for (const s of SCENERY) {
+    const x = s.x - cx + Math.sin(clock * 0.012 + s.n) * 30, y = s.y - cy + Math.sin(clock * 0.02 + s.n * 3) * 14;
+    if (x < -500 || x > W + 500 || y < -300 || y > H + 300) continue;
+    if (s.kind === 'whale') put(ctx, whaleArt(), x + Math.sin(clock * 0.004 + s.n) * 260, y);
+    else if (s.kind === 'balloon') put(ctx, balloonArt(s.n % 3), x, y);
+    else if (s.kind === 'islet') { put(ctx, isletArt(), x, y); folk(ctx, x + 60, y - 4, s.n, clock); }
+    else if (s.kind === 'puff') put(ctx, puffArt(18 + (s.n % 3) * 8), x, y);
+    else for (let k = 0; k < 7; k++) put(ctx, bubbleArt(3 + (k % 3) * 2), x + Math.cos(k * 0.9 + clock * 0.01) * 90, y + Math.sin(k * 0.9 + clock * 0.01) * 90);
+  }
+}
+
 // ---- the deck itself, painted a square at a time ----
 const SIZE = 120, SPAN = SIZE * P, HULL = 46; // dots, units, and how deep the hull hangs below the deck
 const chunks = new Map();
-const rgb = h => hex(h);
-const inOval = (x, y, [ox, oy, rx, ry]) => ((x - ox) / rx) ** 2 + ((y - oy) / ry) ** 2;
 function dotColour(x, y, i, j) {
   if (!A.onDeck(x, y)) {
     let d = 1;
@@ -181,44 +242,79 @@ function dotColour(x, y, i, j) {
   }
   if (!A.onDeck(x, y + 9) || !A.onDeck(x - 9, y) || !A.onDeck(x + 9, y) || !A.onDeck(x, y - 9)) return '#2c6cb0';
   if (!A.onDeck(x, y + 34) || !A.onDeck(x - 34, y) || !A.onDeck(x + 34, y) || !A.onDeck(x, y - 34)) return !A.onDeck(x, y + 20) ? '#c8e0f4' : '#ffffff';
-  for (const w of A.WINDOWS) {
-    const d = inOval(x, y, w);
-    if (d <= 1) return d > 0.82 ? '#f4faff' : d > 0.74 ? '#68a8d8' : '#0c4c98';
-    if (d <= 1.12) return '#8cbce0';
+  const cell = A.cellAt(x, y);
+  if (cell) {
+    for (const w of cell.windows) {
+      const d = ((x - w[0]) / w[2]) ** 2 + ((y - w[1]) / w[3]) ** 2;
+      if (d <= 1) return d > 0.82 ? '#f4faff' : d > 0.74 ? '#68a8d8' : '#0c4c98';
+      if (d <= 1.12) return '#8cbce0';
+    }
+    for (const p of cell.pools) {
+      const d = ((x - p[0]) / p[2]) ** 2 + ((y - p[1]) / p[3]) ** 2;
+      if (d <= 1) return d > 0.84 ? '#f4faff' : d > 0.76 ? '#58a0d0' : lot(i >> 3, j) < 0.06 ? '#d8ffff' : y < p[1] - p[3] * 0.3 ? '#1898d8' : '#20b8ec';
+      if (d <= 1.14) return '#88b8dc';
+    }
   }
-  for (const p of A.POOLS) {
-    const d = inOval(x, y, p);
-    if (d <= 1) return d > 0.84 ? '#f4faff' : d > 0.76 ? '#58a0d0' : lot(i >> 3, j) < 0.06 ? '#d8ffff' : y < p[1] - p[3] * 0.3 ? '#1898d8' : '#20b8ec';
-    if (d <= 1.14) return '#88b8dc';
+  for (const base of A.CANALS) {
+    if (Math.abs(y - base) > 240) continue;
+    const bank = Math.abs(y - A.canalY(x, base)) - A.CANAL;
+    if (A.onBridge(x) && bank < 34) return bank > 24 ? '#2c6cb0' : ((j % 6) + 6) % 6 === 0 ? '#a8d0ec' : '#e8f8ff';
+    if (bank < 0) return bank > -12 ? '#e0ffff' : lot((i + j * 3) >> 3, j) < 0.07 ? '#c8fcff' : y < A.canalY(x, base) - 30 ? '#1494d0' : '#30c0f0';
+    if (bank < 24) return bank < 8 ? '#2c6cb0' : '#f4faff';
   }
-  const bank = Math.abs(y - A.canalY(x)) - A.CANAL;
-  const bridge = A.BRIDGES.some(b => Math.abs(x - b) < 190), rail = A.BRIDGES.some(b => Math.abs(Math.abs(x - b) - 170) < 12);
-  if (bridge && bank < 34) return rail ? (bank > 24 ? '#2c6cb0' : '#e8ffff') : ((j % 6) + 6) % 6 === 0 ? '#a8d0ec' : '#e8f8ff';
-  if (bank < 0) return bank > -12 ? '#e0ffff' : lot((i + j * 3) >> 3, j) < 0.07 ? '#c8fcff' : y < A.canalY(x) - 30 ? '#1494d0' : '#30c0f0';
-  if (bank < 24) return bank < 8 ? '#2c6cb0' : '#f4faff';
-  for (const l of A.LAWNS) {
-    const d = inOval(x, y, l);
-    if (d > 1.1) continue;
-    if (d > 1) return '#f4faff';
-    if (d > 0.93) return '#2c8c30';
-    const h = lot(i, j);
-    if (h < 0.004) return '#ffffff';
-    if (h < 0.007) return '#ffe870';
-    if (lot(i, j >> 1) < 0.05) return '#90ee48';
-    const band = Math.sin((x + y * 1.7) / 190);
-    return band > 0.55 ? '#74dc38' : band < -0.6 ? '#48bc28' : '#5cd02c';
+  const lane = Math.min(A.laneX(x), A.laneY(y));
+  if (lane < 110) {
+    if (lane > 92) return '#48b8e8';
+    if (lane > 80) return '#ffffff';
+    const along = A.laneX(x) < A.laneY(y) ? j : i;
+    return ((along + Math.floor(lane / 4)) % 24 + 24) % 24 < 3 ? '#e8ffff' : '#bcecfc';
   }
-  // inlaid in the floor: two aqua walks crossing the city, and rings round the water and the windows
-  const walk = Math.min(Math.abs(x - A.CITY.x), Math.abs(y - 3620));
-  if (walk < 110) return walk > 92 ? '#48b8e8' : walk > 80 ? '#ffffff' : (((i + j) % 16) + 16) % 16 < 2 ? '#e0ffff' : '#bcecfc';
-  for (const w of [...A.POOLS, ...A.WINDOWS]) {
-    const d = Math.sqrt(inOval(x, y, w));
-    if (d > 1.2 && d < 1.27) return '#70d0f0';
-    if (d > 1.38 && d < 1.42) return '#a8e8c8';
+  if (cell) {
+    for (const l of cell.lawns) {
+      const d = ((x - l[0]) / l[2]) ** 2 + ((y - l[1]) / l[3]) ** 2;
+      if (d > 1.1) continue;
+      if (d > 1) return '#f4faff';
+      if (d > 0.93) return '#2c8c30';
+      const h = lot(i, j);
+      if (h < 0.004) return '#ffffff';
+      if (h < 0.007) return '#ffe870';
+      if (lot(i, j >> 1) < 0.05) return '#90ee48';
+      const band = Math.sin((x + y * 1.7) / 190);
+      return band > 0.55 ? '#74dc38' : band < -0.6 ? '#48bc28' : '#5cd02c';
+    }
+    for (const w of [...cell.pools, ...cell.windows]) {
+      const d = Math.sqrt(((x - w[0]) / w[2]) ** 2 + ((y - w[1]) / w[3]) ** 2);
+      if (d > 1.2 && d < 1.27) return '#70d0f0';
+      if (d > 1.38 && d < 1.42) return '#a8e8c8';
+    }
+  }
+  if (cell) {
+    // inlaid in the floor of each square: rings, a diamond or a many-petalled flower
+    const dx = x - cell.cx, dy = (y - cell.cy) * 1.25, d = Math.hypot(dx, dy), v = (cell.i * 3 + cell.j * 5) % 4;
+    const pale = ['#c4f0e4', '#d4e0ff', '#ffe4f0', '#fff0c8'][v], deep = ['#58d0b0', '#80a0f0', '#f098c0', '#f0c060'][v];
+    const edge = v === 0 ? d : v === 1 ? (Math.abs(dx) + Math.abs(dy)) * 0.8 : v === 2 ? d / (1 + 0.14 * Math.cos(Math.atan2(dy, dx) * 8)) : Math.max(Math.abs(dx), Math.abs(dy)) * 1.1;
+    if (edge < 800) {
+      if (edge > 776 || (edge > 560 && edge < 576)) return deep;
+      if (edge > 700) return pale;
+      if (edge < 560 && edge > 500) return ((i + j) >> 1) % 6 < 3 ? pale : '#ffffff';
+      if (edge < 220) return edge > 196 ? deep : edge > 150 ? '#ffffff' : pale;
+    }
   }
   // the polished floor: big pale tiles, each a little brighter at the top
   const tx = ((i % 32) + 32) % 32, ty = ((j % 24) + 24) % 24;
   if (tx === 0 || ty === 0) return '#b4d8f0';
+  // set into some tiles: a tuft of grass and flowers, a round floor light, or a grating over the engines
+  const what = lot(Math.floor(i / 32) + 911, Math.floor(j / 24) * 7 + 3), ux = tx - 16, uy = (ty - 12) * 1.4, far = Math.hypot(ux, uy);
+  if (what < 0.11) {
+    for (const [fx, fy, c] of [[-4, -2, '#ff88c8'], [3, 1, '#ffe060'], [0, -5, '#ffffff']]) if (Math.abs(ux - fx) + Math.abs(uy - fy) < 2.5) return c;
+    if (far < 8) return uy < -2 ? '#90ee48' : '#5cd02c';
+    if (far < 9.5) return '#2c8c30';
+    if (far < 11.5) return '#ffffff';
+  } else if (what < 0.19) {
+    if (far < 3) return '#ffffff';
+    if (far < 6) return '#68f0e0';
+    if (far < 7.5) return '#2c90c0';
+  } else if (what < 0.23 && Math.abs(ux) < 10 && Math.abs(ty - 12) < 6) return Math.abs(ux) > 8 || Math.abs(ty - 12) > 4 ? '#78a8d0' : tx % 3 === 0 ? '#2870b8' : '#a8d0ec';
   if (tx === 1 || ty === 1) return '#ffffff';
   if (tx + ty > 8 && tx + ty < 13 && ty < 10) return '#fafeff';
   return ty < 9 ? '#eef8fe' : ty < 17 ? '#e2f2fc' : '#d8ecfa';
@@ -234,45 +330,42 @@ function chunk(cx, cy) {
     const i = cx * SIZE + u, j = cy * SIZE + v, col = dotColour(i * P + 2, j * P + 2, i, j);
     if (!col) continue;
     let k = known.get(col);
-    if (!k) known.set(col, k = rgb(col));
+    if (!k) known.set(col, k = hex(col));
     const o = (v * SIZE + u) * 4;
     img.data[o] = k[0]; img.data[o + 1] = k[1]; img.data[o + 2] = k[2]; img.data[o + 3] = 255;
     any = true;
   }
   g.putImageData(img, 0, 0);
   if (!any) c = null;
-  if (chunks.size > 140) chunks.delete(chunks.keys().next().value);
+  if (chunks.size > 160) chunks.delete(chunks.keys().next().value);
   chunks.set(key, c);
   return c;
 }
 
 /** A fan seen from above (or face on): three bright arms winding round. */
-function fan(ctx, x, y, rx, ry, turn, dark) {
-  const n = Math.round(rx / P), m = Math.round(ry / P);
+function fan(ctx, x, y, rx, ry, turn, dark, step = P) {
+  const n = Math.round(rx / step), m = Math.round(ry / step);
   for (let v = -m; v <= m; v++) for (let u = -n; u <= n; u++) {
     const a = u / n, b = v / m, d = Math.hypot(a, b);
     if (d > 1 || (((Math.atan2(b, a) + d * 2.4 - turn) / (Math.PI / 3)) % 1 + 1) % 1 > 0.42) continue;
-    ctx.fillStyle = d < 0.5 ? '#e0ffff' : dark;
-    ctx.fillRect((Math.round(x / P) + u) * P, (Math.round(y / P) + v) * P, P, P);
+    fill(ctx, x + u * step, y + v * step, step, step, d < 0.5 ? '#e0ffff' : dark);
   }
 }
-/** Under the deck: the thrusters with their jets, and the great heart of the engine. */
+/** Where the deck's south edge is, at x. */
+const edgeY = x => { let lo = A.CITY.y, hi = A.CITY.y + A.HH + 800; for (let n = 0; n < 20; n++) { const mid = (lo + hi) / 2; if (A.onDeck(x, mid)) lo = mid; else hi = mid; } return lo; };
+const THRUSTERS = [];
+for (let x = A.CITY.x - 17500; x <= A.CITY.x + 17500; x += 2500) THRUSTERS.push({ x, y: edgeY(x), w: 60 + (Math.abs(x - A.CITY.x) % 5000 ? 0 : 24) });
+/** Under the deck: the thrusters with their jets. */
 function engines(ctx, cx, cy, clock) {
-  for (const [x, y, w, long] of [[14000, 4850, 56, 60], [15000, 5250, 72, 80], [17000, 5250, 72, 80], [18000, 4850, 56, 60]]) {
-    const sx = x - cx, sy = y - cy + 60;
+  for (const { x, y, w } of THRUSTERS) {
+    const sx = x - cx, sy = y - cy + 120, long = w;
     if (sx < -200 || sx > W + 200 || sy < -500 || sy > H + 100) continue;
-    for (let k = 0; k < long; k += 1) {
+    for (let k = 0; k < long; k++) {
       const half = Math.max(1, Math.round((w / 2 - 6) * (1 - k / long) + Math.sin(k * 0.5 - clock * 0.4) * 1.5));
-      ctx.fillStyle = k < long * 0.3 ? '#ffffff' : k < long * 0.65 ? 'rgba(130,250,255,0.85)' : 'rgba(60,190,255,0.55)';
-      ctx.fillRect((Math.round(sx / P) - half) * P, (Math.round(sy / P) + 30 + k) * P, half * 2 * P, P);
+      fill(ctx, sx - half * P, sy + (30 + k) * P, half * 2 * P, P, k < long * 0.3 ? '#ffffff' : k < long * 0.65 ? 'rgba(130,250,255,0.85)' : 'rgba(60,190,255,0.55)');
     }
     put(ctx, art(`thruster${w}`, w + 8, 40, (w >> 1) + 4, 2, () => { slab([[4, 4], [w + 4, 4], [w - 4, 30], [12, 30]], '#b8d0e8'); pill(2, 1, w + 4, 8, 3, '#eef6ff'); R(14, 20, w - 20, 3, '#40e0f8'); }), sx, sy);
   }
-  const x = A.CITY.x - cx, y = 5640 - cy;
-  if (y < -300 || y > H + 300 || x < -300 || x > W + 300) return;
-  put(ctx, art('heart', 90, 90, 45, 45, () => { orb(45, 45, 42, 42, '#e8f4ff'); orb(45, 45, 33, 33, '#1cc8e8'); }), x, y);
-  fan(ctx, x, y, 128, 128, clock * 0.05, '#d8ffff');
-  put(ctx, art('hub', 20, 20, 10, 10, () => orb(10, 10, 8, 8, '#ffffff')), x, y);
 }
 
 /** The cable from the isles to the city, strung over the ground. */
@@ -280,43 +373,133 @@ export function cable(ctx, cx, cy) {
   const x0 = A.PORT.x, y0 = A.PORT.y - 140, x1 = A.DOCK.x, y1 = A.DOCK.y - 140;
   const t = v => (v - y0) / (y1 - y0), from = Math.max(0, Math.min(t(cy - 40), 1)), to = Math.max(0, Math.min(t(cy + H + 40), 1)), len = Math.hypot(x1 - x0, y1 - y0);
   for (let s = from * len; s < to * len; s += P) {
-    const u = s / len, x = Math.round((x0 + (x1 - x0) * u - cx) / P) * P, y = Math.round((y0 + (y1 - y0) * u - cy) / P) * P;
-    ctx.fillStyle = '#2868a8'; ctx.fillRect(x, y, P, P);
-    ctx.fillStyle = '#e8fcff'; ctx.fillRect(x, y + P, P, P);
+    const u = s / len, x = x0 + (x1 - x0) * u - cx, y = y0 + (y1 - y0) * u - cy;
+    fill(ctx, x, y, P, P, '#2868a8');
+    fill(ctx, x, y + P, P, P, '#e8fcff');
   }
 }
 
-/** The ground of the city (and the cable), under everyone. */
-export function paintCity(ctx, cx, cy, clock) {
+/** The cells the screen touches, or comes near: `up` and `down` are how far past its edges to look. */
+function* cells(cx, cy, side, up, down) {
+  const i0 = Math.floor((cx - side - A.X0) / A.CELL), i1 = Math.floor((cx + W + side - A.X0) / A.CELL);
+  const j0 = Math.floor((cy - up - A.Y0) / A.CELL), j1 = Math.floor((cy + H + down - A.Y0) / A.CELL);
+  for (let j = Math.max(0, j0); j <= Math.min(A.ROWS - 1, j1); j++) for (let i = Math.max(0, i0); i <= Math.min(A.COLS - 1, i1); i++) yield A.CELLS[j * A.COLS + i];
+}
+const PADS = ['#ff7890', '#ffd048', '#58e878', '#58a8ff'];
+
+/** What is drawn on the floor for each thing to do. */
+function floorOf(ctx, s, cx, cy, clock, ws, me) {
+  const x = s.x - cx, y = s.y - cy, g = me?.game?.id === s.id ? me.game : null;
+  const spot = (sx, sy, rx, ry, c) => { for (let v = -ry; v <= ry; v += P) { const half = Math.round(rx * Math.sqrt(Math.max(0, 1 - (v / ry) ** 2)) / P) * P; fill(ctx, sx - half, sy + v, half * 2, P, c); } };
+  if (s.kind === 'bounce') {
+    const beat = Math.abs(Math.sin(clock * 0.08)) * 8;
+    spot(x, y, 130, 76, '#2c6cb0'); spot(x, y - 6, 118, 66, '#f4faff'); spot(x, y - 10 - beat, 92, 50, '#ff70c0'); spot(x, y - 14 - beat, 54, 28, '#ffd0ec');
+  } else if (s.kind === 'simon') {
+    const show = g ? Math.floor((clock - g.start - 60) / 45) : -1, lit = g && show >= 0 && show < g.order.length && (clock - g.start - 60) % 45 < 30 ? g.order[show] : g?.on ?? -1;
+    s.pads.forEach(([px, py], k) => { spot(px - cx, py - cy, 120, 90, '#2c6cb0'); spot(px - cx, py - cy - 6, 106, 78, k === lit ? '#ffffff' : PADS[k]); spot(px - cx, py - cy - 14, 62, 40, k === lit ? PADS[k] : '#ffffff'); spot(px - cx, py - cy - 12, 52, 32, PADS[k]); });
+  } else if (s.kind === 'rush') {
+    s.tiles.forEach(([px, py], n) => { const lit = g?.lit.includes(n); fill(ctx, px - cx - 112, py - cy - 112, 224, 224, '#2c6cb0'); fill(ctx, px - cx - 104, py - cy - 104, 208, 208, lit ? '#80ff90' : '#d8f4ff'); fill(ctx, px - cx - 96, py - cy - 96, 192, 40, lit ? '#d8ffd8' : '#ffffff'); });
+  } else if (s.kind === 'garden') {
+    s.beds.forEach(([px, py], n) => {
+      spot(px - cx, py - cy, 120, 80, '#f4faff'); spot(px - cx, py - cy - 4, 106, 68, '#8a5c40');
+      const bloom = ws?.beds?.[`${s.id}.${n}`];
+      for (let k = 0; k < 9; k++) {
+        const fx = px - cx - 70 + (k % 3) * 70 + (k % 2) * 8, fy = py - cy - 34 + Math.floor(k / 3) * 30;
+        fill(ctx, fx, fy - 8, P, 16, '#38a028');
+        if (bloom) { const c = ['#ff70a8', '#ffd848', '#ffffff', '#a878ff'][(k + n) % 4]; fill(ctx, fx - 8, fy - 16, 20, 8, c); fill(ctx, fx - 4, fy - 20, 12, 16, c); fill(ctx, fx, fy - 16, P, P, '#ffffff'); } else fill(ctx, fx - 4, fy - 12, 12, 8, '#48b830');
+      }
+    });
+  } else if (s.kind === 'feed' || s.kind === 'fish') {
+    const p = s.kind === 'feed' ? s.pool : s.hole, fed = me?.fed?.id === s.id;
+    if (s.kind === 'feed') for (let k = 0; k < 9; k++) {
+      const a = clock * (fed ? 0.03 : 0.008) * (k % 2 ? 1 : -1) + k * 2.3, far = fed ? 0.35 : 0.45 + (k % 3) * 0.18, fx = p[0] - cx + Math.cos(a) * p[2] * far, fy = fed ? p[1] - cy + p[3] * 0.5 + Math.sin(a) * p[3] * 0.3 : p[1] - cy + Math.sin(a) * p[3] * far;
+      fill(ctx, fx - 16, fy - 4, 32, 12, k % 3 ? '#ff9830' : '#f4faff'); fill(ctx, fx + (Math.sin(a) > 0 ? 16 : -28), fy - 8, 12, 20, '#ffc060');
+    }
+    if (g?.kind === 'fish') {
+      const bite = clock >= g.bite, bx = p[0] - cx + Math.sin(clock * 0.05) * 16, by = p[1] - cy + (bite ? 12 + Math.sin(clock * 0.9) * 8 : Math.sin(clock * 0.1) * 4);
+      for (let t = 0; t <= 1; t += 0.03) fill(ctx, x + (bx - x) * t, y - 40 + (by - y + 40) * t - Math.sin(t * Math.PI) * 50, P, P, '#e8fcff');
+      put(ctx, bubbleArt(3), bx, by); fill(ctx, bx - 4, by - 4, 8, 8, '#ff5060');
+      if (bite) { fill(ctx, bx - 6, by - 80, 12, 40, '#ffd030'); fill(ctx, bx - 6, by - 32, 12, 12, '#ffd030'); }
+    }
+  }
+}
+
+/** The ground of the city, under everyone. */
+export function paintCity(ctx, cx, cy, clock, ws, viewer) {
+  if (viewer?.ride) scenery(ctx, cx, cy, clock);
   const B = A.BOUNDS;
-  if (cx + W < B.x0 - 400 || cx > B.x1 + 400 || cy > B.y1 + 600 || cy + H < B.y0 - 300) return;
+  if (cx + W < B.x0 || cx > B.x1 || cy > B.y1 + 600 || cy + H < B.y0 - 300) return;
   const smooth = ctx.imageSmoothingEnabled;
   ctx.imageSmoothingEnabled = false;
   engines(ctx, cx, cy, clock);
-  const px = Math.round(cx / P) * P, py = Math.round(cy / P) * P;
+  const px = snap(cx), py = snap(cy);
   for (let j = Math.floor(cy / SPAN); j <= Math.floor((cy + H) / SPAN); j++) for (let i = Math.floor(cx / SPAN); i <= Math.floor((cx + W) / SPAN); i++) {
     const c = chunk(i, j);
     if (c) ctx.drawImage(c, i * SPAN - px, j * SPAN - py, SPAN, SPAN);
   }
-  for (const [x, y, rx, ry] of A.WINDOWS) {
-    if (x + rx < cx || x - rx > cx + W || y + ry < cy || y - ry > cy + H) continue;
-    fan(ctx, x - cx, y - cy, rx * 0.7, ry * 0.7, clock * 0.035, '#40e0f8');
-    ctx.fillStyle = '#ffffff'; ctx.fillRect(x - cx - 20, y - cy - 8, 40, 16);
-    ctx.fillStyle = 'rgba(255,255,255,0.55)'; ctx.fillRect(x - cx - rx * 0.55, y - cy - ry * 0.5, rx * 0.5, P);
-  }
-  for (const [x, y, rx, ry] of A.POOLS) { // glints, and the fountain in the middle one
-    if (x + rx < cx || x - rx > cx + W || y + ry < cy - 200 || y - ry > cy + H) continue;
-    ctx.fillStyle = 'rgba(255,255,255,0.85)';
-    for (let k = 0; k < 6; k++) { const u = lot(k, x) - 0.5, v = lot(x, k) - 0.5; if ((clock + k * 23) % 90 < 45) ctx.fillRect(Math.round((x + u * rx * 1.4 - cx) / P) * P, Math.round((y + v * ry - cy) / P) * P, 16, P); }
+  for (const cell of cells(cx, cy, 200, 200, 200)) {
+    for (const [x, y, rx, ry] of cell.windows) {
+      if (x + rx < cx || x - rx > cx + W || y + ry < cy || y - ry > cy + H) continue;
+      fan(ctx, x - cx, y - cy, rx * 0.7, ry * 0.7, clock * 0.035, '#40e0f8', rx > 500 ? P * 2 : P);
+      fill(ctx, x - cx - 20, y - cy - 8, 40, 16, '#ffffff');
+    }
+    for (const [x, y, rx, ry] of cell.pools) {
+      if (x + rx < cx || x - rx > cx + W || y + ry < cy - 200 || y - ry > cy + H) continue;
+      for (let k = 0; k < 6; k++) { const u = lot(k, x) - 0.5, v = lot(x, k) - 0.5; if ((clock + k * 23) % 90 < 45) fill(ctx, x + u * rx * 1.4 - cx, y + v * ry - cy, 16, P, 'rgba(255,255,255,0.85)'); }
+    }
+    if (cell.spot) floorOf(ctx, cell.spot, cx, cy, clock, ws, viewer);
   }
   ctx.imageSmoothingEnabled = smooth;
 }
 
-/** Everything that stands on the deck, and whoever drifts about it, for the y-sort. `labels` writes a name at a spot. */
-export function standingCity(g, ws, cx, cy, clock) {
+function thingArt(ctx, o, x, y, clock) {
+  if (o.kind === 'tower') put(ctx, towerArt(o), x, y);
+  else if (o.kind === 'house') put(ctx, houseArt(o), x, y);
+  else if (o.kind === 'tree') put(ctx, treeArt(o.r), x, y);
+  else if (o.kind === 'lamp') put(ctx, lampArt(), x, y);
+  else if (o.kind === 'dome') put(ctx, domeArt(o), x, y);
+  else if (o.kind === 'decor') put(ctx, decorArt(o), x, y);
+  else if (o.kind === 'fountain') fountain(ctx, x, y, clock);
+  else if (o.kind === 'station') put(ctx, stationArt(), x, y);
+  else if (o.kind === 'post') put(ctx, kioskPostArt(), x, y);
+  else if (o.kind === 'telescope') put(ctx, telescopeArt(), x, y);
+  else if (o.kind === 'pillar') put(ctx, pillarArt(), x, y);
+  else if (o.kind === 'arch') put(ctx, archArt(), x, y);
+  else if (o.kind === 'stage') { put(ctx, stageArt(), x, y); for (let k = 0; k < 3; k++) folk(ctx, x - 140 + k * 140, y - 60, k * 4 + 1, clock); }
+  else if (o.kind === 'turbine') {
+    put(ctx, art('mast', 12, 92, 6, 90, () => { R(4, 2, 4, 88, '#f4fcff'); R(7, 2, 1, 88, '#80a8d0'); pill(1, 84, 10, 7, 2, '#e8f4ff'); }), x, y);
+    for (let a = 0; a < 3; a++) for (let k = 2; k < 36; k++) {
+      const t = clock * 0.03 + a * 2.094, half = k < 24 ? 2 : 1;
+      fill(ctx, x + Math.cos(t) * k * P, y - 352 + Math.sin(t) * k * P, half * P, half * P, '#ffffff');
+    }
+    put(ctx, art('nub', 12, 12, 6, 6, () => orb(6, 6, 4, 4, '#58c0f8')), x, y - 348);
+  } else if (o.kind === 'wheel') {
+    const hx = x, hy = y - 480;
+    for (const side of [-1, 1]) for (let t = 0; t <= 1; t += 0.02) fill(ctx, hx + side * 240 * t - 8, hy + 480 * t, 20, 20, '#e8f4ff');
+    for (let a = 0; a < Math.PI * 2; a += 0.012) { fill(ctx, hx + Math.cos(a) * 470, hy + Math.sin(a) * 470, P * 3, P * 3, '#2c6cb0'); fill(ctx, hx + Math.cos(a) * 470, hy + Math.sin(a) * 470, P * 2, P * 2, '#f4faff'); }
+    for (let k = 0; k < 8; k++) {
+      const a = k * Math.PI / 4 + clock * 0.006;
+      for (let t = 0.06; t < 1; t += 0.035) fill(ctx, hx + Math.cos(a) * 470 * t, hy + Math.sin(a) * 470 * t, P * 2, P * 2, '#b8d8f0');
+      put(ctx, bubbleArt(14), hx + Math.cos(a) * 470, hy + Math.sin(a) * 470);
+    }
+    put(ctx, art('axle', 30, 30, 15, 15, () => orb(15, 15, 12, 12, '#40c8e8')), hx, hy);
+  }
+}
+function tube(ctx, cx, cy, [p, q, high]) {
+  const x0 = Math.min(p.x, q.x) + p.w * 2, x1 = Math.max(p.x, q.x) - q.w * 2, a = p.x < q.x ? p : q, b = p.x < q.x ? q : p;
+  for (let x = Math.max(x0, snap(cx - 8)); x < Math.min(x1, cx + W + 8); x += P) {
+    const u = (x - x0) / (x1 - x0), ty = a.y + (b.y - a.y) * u - high * P - cy, sx = x - cx, rib = Math.round(x / P) % 14 === 0;
+    fill(ctx, sx, ty - P, P, P, '#1c78c8'); fill(ctx, sx, ty + 8 * P, P, P, '#1c78c8');
+    fill(ctx, sx, ty, P, 8 * P, rib ? '#e8f6ff' : 'rgba(160,236,255,0.5)');
+    fill(ctx, sx, ty + P, P, P, 'rgba(255,255,255,0.95)');
+  }
+}
+
+/** Everything that stands on the deck, and whoever drifts about it, for the y-sort. */
+export function standingCity(g, ws, cx, cy, clock, viewer) {
   const ctx = g.ctx, out = [], seen = (x, y, wide, tall) => x > cx - wide && x < cx + W + wide && y > cy - 60 && y < cy + H + tall;
   const add = (id, y, draw) => out.push({ id, y, draw: () => { const was = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false; draw(); ctx.imageSmoothingEnabled = was; } });
-  const dock = A.DOCK;
+  const dock = A.DOCK, me = viewer;
   if (seen(dock.x, dock.y, 300, 320)) add('dock', dock.y - 20, () => {
     put(ctx, padArt(), dock.x - cx, dock.y - cy);
     put(ctx, postArt(), dock.x - cx, dock.y - cy - 30);
@@ -324,78 +507,96 @@ export function standingCity(g, ws, cx, cy, clock) {
   });
   const B = A.BOUNDS;
   if (cx + W < B.x0 || cx > B.x1 || cy > B.y1 + 100 || cy + H < B.y0 - 100) return out;
-  if (seen(A.PORT.x, A.PORT.y, 300, 320)) add('port', A.PORT.y - 60, () => {
-    put(ctx, padArt(), A.PORT.x - cx, A.PORT.y - cy);
-    g.label('BUBBLE CAR DOWN', A.PORT.x - cx, A.PORT.y - cy + 70, 1, '#1860a8');
-  });
-  if (seen(A.PORT.x, A.PORT.y, 100, 260)) add('portpost', A.PORT.y - 30, () => put(ctx, postArt(), A.PORT.x - cx, A.PORT.y - cy - 30));
-  for (const o of A.DECOR) if (seen(o.x, o.y, 160, 260)) add(`decor${o.x},${o.y}`, o.y, () => put(ctx, decorArt(o), o.x - cx, o.y - cy));
-  const mid = A.POOLS[0];
-  if (seen(mid[0], mid[1], 300, 500)) add('fountain', mid[1] + 20, () => fountain(ctx, mid[0] - cx, mid[1] - cy + 20, clock));
-  for (const o of A.TOWERS) if (seen(o.x, o.y, o.w * 4, o.h * P + 100)) add(`tower${o.x},${o.y}`, o.y, () => put(ctx, towerArt(o), o.x - cx, o.y - cy));
-  for (const o of A.DOMES) if (seen(o.x, o.y, o.rx * P + 60, o.ry * P + 100)) add(`dome${o.x}`, o.y, () => put(ctx, domeArt(o), o.x - cx, o.y - cy));
-  for (const o of A.HOUSES) if (seen(o.x, o.y, 200, 220)) add(`house${o.x},${o.y}`, o.y, () => put(ctx, houseArt(o), o.x - cx, o.y - cy));
-  for (const o of A.TREES) if (seen(o.x, o.y, 100, 220)) add(`atree${o.x},${o.y}`, o.y, () => put(ctx, treeArt(o.r), o.x - cx, o.y - cy));
-  for (const o of A.LAMPS) if (seen(o.x, o.y, 60, 180)) add(`alamp${o.x},${o.y}`, o.y, () => put(ctx, lampArt(), o.x - cx, o.y - cy));
-  for (const o of A.TURBINES) if (seen(o.x, o.y, 200, 500)) add(`turbine${o.x}`, o.y, () => {
-    const x = o.x - cx, y = o.y - cy;
-    put(ctx, art('mast', 12, 92, 6, 90, () => { R(4, 2, 4, 88, '#f4fcff'); R(7, 2, 1, 88, '#80a8d0'); pill(1, 84, 10, 7, 2, '#e8f4ff'); }), x, y);
-    for (let a = 0; a < 3; a++) for (let k = 2; k < 36; k++) {
-      const t = clock * 0.03 + a * 2.094, half = k < 24 ? 2 : 1;
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(Math.round((x + Math.cos(t) * k * P) / P) * P, Math.round((y - 352 + Math.sin(t) * k * P) / P) * P, half * P, half * P);
-    }
-    put(ctx, art('nub', 12, 12, 6, 6, () => orb(6, 6, 4, 4, '#58c0f8')), x, y - 348);
-  });
-  for (const [a, b, high] of A.TUBES) {
-    const p = A.TOWERS[a], q = A.TOWERS[b], x0 = p.x + p.w * 2, x1 = q.x - q.w * 2, y = Math.max(p.y, q.y);
-    if (x1 < cx - 100 || x0 > cx + W + 100 || y - high * P < cy - 300 || y - high * P > cy + H + 300) continue;
-    add(`tube${a},${b}`, y + 1, () => { // a glass tube high overhead, from one tower's side to the other's
-      for (let x = x0; x < x1; x += P) {
-        const u = (x - x0) / (x1 - x0), ty = Math.round((p.y + (q.y - p.y) * u - high * P - cy) / P) * P, sx = Math.round((x - cx) / P) * P, rib = Math.round(x / P) % 14 === 0;
-        ctx.fillStyle = '#1c78c8'; ctx.fillRect(sx, ty - P, P, P); ctx.fillRect(sx, ty + 8 * P, P, P);
-        ctx.fillStyle = rib ? '#e8f6ff' : 'rgba(160,236,255,0.5)'; ctx.fillRect(sx, ty, P, 8 * P);
-        ctx.fillStyle = 'rgba(255,255,255,0.95)'; ctx.fillRect(sx, ty + P, P, P);
-      }
-    });
+  if (seen(A.PORT.x, A.PORT.y, 300, 320)) {
+    add('port', A.PORT.y - 60, () => { put(ctx, padArt(), A.PORT.x - cx, A.PORT.y - cy); g.label('BUBBLE CAR DOWN', A.PORT.x - cx, A.PORT.y - cy + 70, 1, '#1860a8'); });
+    add('portpost', A.PORT.y - 30, () => put(ctx, postArt(), A.PORT.x - cx, A.PORT.y - cy - 30));
   }
-  A.WALKERS.forEach((w, k) => {
-    const f = A.walkerAt(k, clock);
-    if (!seen(f.x, f.y, 80, 160)) return;
-    add(`cloudfolk${k}`, f.y, () => {
-      const lift = P * (3 + Math.round(Math.sin(clock * 0.05 + k)));
-      ctx.fillStyle = 'rgba(10,60,120,0.2)'; ctx.fillRect(Math.round((f.x - cx - 20) / P) * P, Math.round((f.y - cy) / P) * P - 2 * P, 40, 3 * P);
-      put(ctx, folkArt(k % 12), f.x - cx, f.y - cy - lift);
-    });
+  for (const cell of cells(cx, cy, 900, 200, 1500)) {
+    if (!cell.built) continue;
+    for (const o of cell.objs) {
+      const wide = o.kind === 'arch' || o.kind === 'dome' ? 800 : 620, tall = o.kind === 'tower' ? o.h * P + 100 : o.kind === 'wheel' ? 1100 : 900;
+      if (seen(o.x, o.y, wide, tall)) add(`a${o.kind}${o.x},${o.y}`, o.y, () => thingArt(ctx, o, o.x - cx, o.y - cy, clock));
+    }
+    if (cell.tube) add(`tube${cell.i},${cell.j}`, Math.max(cell.tube[0].y, cell.tube[1].y) + 1, () => tube(ctx, cx, cy, cell.tube));
+    const s = cell.spot;
+    if (s && seen(s.x, s.y, 800, 400)) {
+      if (s.kind === 'race') s.rings.forEach(([x, y], n) => add(`ring${s.id}.${n}`, y, () => {
+        const run = me?.game?.id === s.id ? me.game : null, next = run?.next === n, done = run && n < run.next;
+        for (let a = 0; a < Math.PI * 2; a += 0.07) fill(ctx, x - cx + Math.cos(a) * 80, y - cy - 110 + Math.sin(a) * 100, P * 3, P * 3, done ? '#80ff90' : next ? (clock % 20 < 10 ? '#ffe040' : '#ffb020') : '#f4faff');
+        g.label(String(n + 1), x - cx, y - cy - 118, 2, next ? '#c06000' : '#1860a8');
+      }));
+      if (s.kind === 'pop') s.at.forEach(([x, y], n) => {
+        const run = me?.game?.id === s.id ? me.game : null;
+        if (run?.got.includes(n)) return;
+        add(`pop${s.id}.${n}`, y, () => { fill(ctx, x - cx - 24, y - cy - 4, 48, 8, 'rgba(10,60,120,0.2)'); put(ctx, bubbleArt(run ? 12 : 8), x - cx, y - cy - 60 + Math.sin(clock * 0.05 + n) * 10); });
+      });
+      add(`sign${s.id}`, s.y - 1, () => {
+        const name = s.kind === 'tube' ? s.name : A.NAMES[s.kind], won = ws.done?.[s.id];
+        g.label(name, s.x - cx, s.y - cy + 30, 1, '#0c4890');
+        if (won) { const sx = s.x - cx, sy = s.y - cy + 52; fill(ctx, sx - 4, sy - 12, 8, 24, '#ffb000'); fill(ctx, sx - 12, sy - 4, 24, 8, '#ffb000'); fill(ctx, sx - 4, sy - 4, 8, 8, '#fff0a0'); }
+        if (s.kind === 'stage' && s.sung && clock - s.sung < 500) for (let k = 0; k < 8; k++) { const t = ((clock + k * 40) % 160) / 160, nx = s.x - cx - 180 + k * 52, ny = s.y - cy - 420 - t * 160; fill(ctx, nx, ny, 12, 12, '#7040d0'); fill(ctx, nx + 8, ny - 28, P, 32, '#7040d0'); }
+      });
+    }
+    for (const w of cell.folk ?? []) {
+      const f = A.walkerAt(w.n, clock);
+      if (seen(f.x, f.y, 80, 160)) add(`cloudfolk${w.n}`, f.y, () => folk(ctx, f.x - cx, f.y - cy, w.n, clock));
+    }
+  }
+  for (const m of A.MARKS) if (seen(m.x, m.y, 500, 300)) add(`sight${m.id}`, m.y - 1, () => {
+    put(ctx, art('plaque', 34, 30, 17, 26, () => { pill(4, 4, 26, 16, 5, '#f4faff'); R(9, 9, 16, 2, '#2870b8'); R(9, 13, 12, 2, '#2870b8'); R(15, 20, 4, 7, '#80a8d0'); }), m.x - cx, m.y - cy);
+    g.label(m.name, m.x - cx, m.y - cy + 30, 1, '#0c4890');
   });
   return out;
 }
 
-/** The glass bubble round whoever is on the cable. (x, y) is where they are on screen. */
+/** The glass bubble round whoever is on the cable or in the tube, and the bubbles that drift past. */
 export function capsule(ctx, o, x, y) {
-  if (!o.ride) return;
+  const tubed = o.hop?.kind === 'tube';
+  if (!o.ride && !tubed && o.hop?.kind !== 'wheel') return;
   const was = ctx.imageSmoothingEnabled, up = y - (o.lift ?? 0);
   ctx.imageSmoothingEnabled = false;
-  put(ctx, art('capsule', 50, 58, 25, 34, () => {
-    R(24, 0, 3, 9, '#e8f4ff'); pill(19, 0, 13, 6, 3, '#b8d0e8');
+  put(ctx, art(o.ride ? 'capsule' : 'pod', 50, 58, 25, 34, () => {
+    if (o.ride) { R(24, 0, 3, 9, '#e8f4ff'); pill(19, 0, 13, 6, 3, '#b8d0e8'); }
     for (let v = -23; v <= 23; v++) for (let u = -23; u <= 23; u++) { const d = Math.hypot(u, v) / 23.3; if (d > 1) continue; R(25 + u, 31 + v, 1, 1, d > 0.93 ? '#f4ffff' : d > 0.86 ? 'rgba(200,248,255,0.7)' : 'rgba(150,232,255,0.2)'); if (d > 0.66 && d < 0.8 && u < -4 && v < -6) R(25 + u, 31 + v, 1, 1, '#ffffff'); }
     pill(6, 45, 39, 11, 5, '#f4faff'); R(11, 49, 29, 2, '#30c0f0');
   }), x, up + 4);
+  const b = o.ride ? A.rideBubble(o.ride.t) : null;
+  if (b && !o.ride.popped?.includes(b.n)) {
+    put(ctx, bubbleArt(11), x + b.x, up + b.y);
+    if (b.near) { fill(ctx, x + b.x - 60, up + b.y - 4, 16, 8, '#ffe040'); fill(ctx, x + b.x + 44, up + b.y - 4, 16, 8, '#ffe040'); }
+  }
   ctx.imageSmoothingEnabled = was;
 }
 
-/** The city on the M sheet: the deck, its water, lawns and towers. */
+/** The words at the top of the screen while something is going on. */
+export function cityHud(g, ws, me, clock) {
+  const line = (text, y, c = '#ffffff') => { g.color(8, 40, 96, 210); g.fill(W / 2 - text.length * 6 - 10, y - 12, text.length * 12 + 20, 24); g.label(text, W / 2, y, 2, c); };
+  const time = t => `${Math.floor(t / 3000)}:${String(Math.floor(t / 50) % 60).padStart(2, '0')}`;
+  const game = me.game, s = game && A.SPOTS[game.id];
+  if (me.ride) line(`${me.ride.down ? 'THE ISLES' : 'THE SKY CITY'} IN ${time(A.RIDE - me.ride.t)}    BUBBLES ${me.ride.popped?.length ?? 0}`, 96);
+  else if (s && game.kind !== 'fish') {
+    const left = Math.max(0, Math.ceil((game.end - clock) / 50));
+    line(game.kind === 'race' ? `RING ${game.next + 1} OF ${s.rings.length}    ${left}S` : game.kind === 'pop' ? `BUBBLES ${game.got.length} OF ${s.at.length}    ${left}S`
+      : game.kind === 'rush' ? `TILES ${game.lit.length} OF ${s.tiles.length}    ${left}S` : clock < game.start + 60 + game.order.length * 45 ? 'WATCH THE PADS' : `YOUR TURN  ${game.at} OF ${game.order.length}`, 96, '#ffe060');
+  } else if (me.post && me.y < A.SKYLINE) {
+    const to = A.SPOTS[me.post.to];
+    line(`PARCEL: ${Math.round(Math.hypot(to.x - me.x, to.y - me.y) / 100)} PACES ${to.y < me.y - 1500 ? 'NORTH ' : to.y > me.y + 1500 ? 'SOUTH ' : ''}${to.x < me.x - 1500 ? 'WEST' : to.x > me.x + 1500 ? 'EAST' : ''}`, 96, '#ffc070');
+  }
+}
+
+/** The city on the M sheet: the deck, its water, lanes and lawns, and where everything is. */
 let sheet = null;
 export function cityChart() {
   if (sheet) return sheet;
-  const B = A.BOUNDS, s = 16, w = Math.ceil((B.x1 - B.x0) / s), h = Math.ceil((B.y1 - B.y0) / s);
+  const B = A.BOUNDS, s = 100, w = Math.ceil((B.x1 - B.x0) / s), h = Math.ceil((B.y1 - B.y0) / s);
   const c = canvas(w, h);
   pad = c.getContext('2d');
   for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
-    const x = B.x0 + i * s, y = B.y0 + j * s;
+    const x = B.x0 + i * s + 50, y = B.y0 + j * s + 50;
     if (!A.onDeck(x, y)) continue;
-    R(i, j, 1, 1, A.inCanal(x, y) || A.POOLS.some(p => inOval(x, y, p) <= 1) ? '#30c0f0' : A.WINDOWS.some(p => inOval(x, y, p) <= 1) ? '#0c4c98' : A.LAWNS.some(l => inOval(x, y, l) <= 1) ? '#5cd02c' : '#e8f4fe');
+    const cell = A.cellAt(x, y), inside = list => list.some(o => A.inOval(x, y, o));
+    R(i, j, 1, 1, A.CANALS.some(b => Math.abs(y - b) <= 50) ? '#30c0f0' : A.laneX(x) <= 50 || A.laneY(y) <= 50 ? '#98dcf8' : cell && inside(cell.pools) ? '#30c0f0' : cell && inside(cell.windows) ? '#0c4c98' : cell && inside(cell.lawns) ? '#74dc50' : '#e8f4fe');
   }
-  for (const o of [...A.TOWERS, ...A.HOUSES, ...A.DOMES]) { const i = (o.x - B.x0) / s, j = (o.y - B.y0) / s, r = Math.round((o.w ?? (o.rx ? o.rx * 2 : 60)) * P / s / 2); R(i - r - 1, j - r - 1, r * 2 + 2, r + 3, '#1860a8'); R(i - r, j - r, r * 2, r + 1, o.c ?? '#a0e8ff'); }
+  for (const cell of A.CELLS) for (const o of cell.objs) if (o.kind === 'tower' || o.kind === 'dome') { const i = Math.round((o.x - B.x0) / s), j = Math.round((o.y - B.y0) / s), r = o.kind === 'dome' ? (o.rx > 100 ? 6 : 3) : o.w > 90 ? 4 : 1; R(i - r, j - r, r * 2 + 1, r * 2 + 1, o.c ?? '#80e0d0'); }
   return sheet = { picture: c, at: (x, y) => [(x - B.x0) / s, (y - B.y0) / s] };
 }

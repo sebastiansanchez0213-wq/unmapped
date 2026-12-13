@@ -3,6 +3,7 @@
 // `big` ones are what "BIG UPDATES ONLY" keeps. Keep it to releases worth reading.
 
 export const UPDATES = [
+  { big: true, title: 'VERSION 2.9: THE GIANT SKY CITY', text: 'The sky city over Stormloom is now enormous. The bubble car takes three minutes to get there: pop bubbles on the way up. Ride the tube round 14 stops, bounce across squares, race through rings, fish out of holes in the sky (12 kinds), run parcels, ride the giant bubble wheel, light up floors, water gardens, look through the far glass, and find the five great sights. Doing things earns SKY STARS. Glide along the blue lanes, and press M for the map.' },
   { big: true, title: 'VERSION 2.8: THE SKY CITY', text: 'STORMLOOM HAS A CITY IN ITS SKY NOW: RIDE THE BUBBLE CAR UP FROM THE LANDING ISLE. ONE GREAT MAN-MADE DECK ON ITS ENGINE, GLASS TOWERS AND GARDENS, AND PEOPLE MADE OF CLOUD. THE AUCTION MOON HAS GONE.' },
   { big: true, title: 'VERSION 2.7: THE CLOUD CITY', text: 'THE AUCTION MOON IS NOW ONE HUGE MAN-MADE CITY IN THE SKY, FULL OF TWISTING ALLEYS AND PEOPLE MADE OF CLOUD. GO DOWN A HATCH TO THE SEWER, AND FIND THE ENGINE LAYER UNDER IT. THE HIDDEN TREASURES ARE GONE.' },
   { big: true, title: 'VERSION 2.6: BALANCED POWERS', text: 'SKY WALK, SECOND SKIN, STILL TIME AND SOUL LIGHTS NOW SWITCH ON AND OFF. SECOND SKIN AND STILL TIME RUN ON A METER THAT REFILLS. THE STRONGEST RANGED POWERS TAKE LONGER TO COME BACK.' },
@@ -30,4 +31,4 @@ export const UPDATES = [
   { big: true, title: 'VERSION 1.1: THE PUPPET MASTER', text: 'A FINAL BOSS, THE BIG BOSS REWORK, THE GODS, HOVER MODE, HEAVEN AND THE ARK.' },
   { big: true, title: 'VERSION 1.0: FIRST FLIGHT', text: 'THE SHIP, THE FIRST PLANETS AND PIP, IN YOUR BROWSER.' },
 ];
-export const VERSION = '2.8';
+export const VERSION = '2.9';

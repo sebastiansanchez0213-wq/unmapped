@@ -130,7 +130,8 @@ function settle(state, player) {
 }
 
 /** The map's edges still hold, however you move. */
-export const outside = (landed, x, y) => x < 20 || y < 20 || x > (WORLDS[landed]?.mapW ?? MAP_W) - 20 || y > (WORLDS[landed]?.mapH ?? MAP_H) - 20;
+export const outside = (landed, x, y) => y >= (WORLDS[landed]?.skyline ?? -1e9) // a sky city lies off the north of its map
+  && (x < 20 || y < 20 || x > (WORLDS[landed]?.mapW ?? MAP_W) - 20 || y > (WORLDS[landed]?.mapH ?? MAP_H) - 20);
 
 /** Hovermode's commands. True if this was one. */
 // animals in the menu that are one of the aliens who come with you

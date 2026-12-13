@@ -280,7 +280,7 @@ WONDERS.length = 0; SNODES.length = 0;
 
 function inReach(state, ws, player) {
   const up0 = Aero.reach(state, player); // the sky city, and the cable up to it
-  if (up0 || player.ride || player.y < Aero.SKYLINE) return up0;
+  if (up0 || player.ride || player.hop || player.y < Aero.SKYLINE) return up0;
   if (player.launch || player.layer === 'float') return null; // you are in the air
   const up = player.layer === 'cloud', lift = up ? CLOUD_H : 0;
   for (let k = 0; k < FLIERS.length; k++) {
@@ -350,6 +350,7 @@ export function stormAuto(ws) {
   ws.tamed = true;
   ws.kinds = [true, true, true, true];
   ws.rode = ws.floated = ws.city = true;
+  Aero.grow(ws);
   ws.reached = ws.reached.map(() => true);
   ws.seen = ws.seen.map(() => true);
 }
@@ -363,13 +364,13 @@ export const stormloom = {
   create: () => ({ berry: BERRIES.map(() => false), tamed: false, bird: { x: ROOST.x, y: ROOST.y, flip: false }, reached: CHAINS.map((_, c) => c === 0), seen: SPECIES.map(() => false), found: [], got: {}, kinds: [false, false, false, false] }),
 
   solid(ws, x, y, player) {
-    if (x < 40 || y < 40 || x > MW - 40 || y > MH - 40) return true;
     if (player?.ride) return false;
     if (y < Aero.SKYLINE) return player?.sky ? true : !Aero.open(x, y); // the city: no wings reach it, only the cable
+    if (x < 40 || x > MW - 40 || y > MH - 40) return true;
     return player?.sky || player?.launch || player?.layer === 'float' ? false : !walkable(x, y, player?.layer);
   },
   free: (ws, player) => !!player.ride || !!player.sky || !!player.launch || player.layer === 'float',
-  speed: (ws, player) => (!player.layer && !player.sky && !player.launch && inMarsh(player.x, player.y) ? [1, 0.62, 0.45][marshWet(player.x, player.y)] : 1), // wading through the marsh is slow work
+  speed: (ws, player) => (player.y < Aero.SKYLINE ? Aero.glide(player) : !player.layer && !player.sky && !player.launch && inMarsh(player.x, player.y) ? [1, 0.62, 0.45][marshWet(player.x, player.y)] : 1), // wading through the marsh is slow work
   heavy: (ws, player) => (player.sky ? 0.02 : 0), // it carries on gliding when you let go
 
   // a bird is not a pair of legs: you only ask it which way. It banks round in a wide curve, takes a while to get
@@ -404,6 +405,10 @@ export const stormloom = {
     delete player.launch;
     delete player.fall;
     delete player.ride;
+    delete player.game;
+    delete player.peek;
+    delete player.post;
+    delete player.hop;
     tell(player, 'STORMLOOM: there is no ground here. Islands hang in the clouds, and everything that lives on them learned to fly.',
       'Bridges join the islands of a chain. To cross to another chain you will need wings that are not yours.',
       'A big blue Cloudwing roosts on the far eastern island. It is very fond of skyberries. Pick three and take them to it.',
@@ -417,10 +422,11 @@ export const stormloom = {
     grown(ws);
     for (const p of Object.values(state.players)) if ((p.sky || p.layer || p.launch) && p.area !== 'planet') { delete p.sky; delete p.lift; delete p.wing; delete p.layer; delete p.launch; delete p.fall; }
     for (const p of out) {
-      if (Aero.riding(ws, p, say)) continue; // in the bubble, on the cable
+      if (Aero.riding(ws, p)) continue; // on the cable, in a tube, mid-bounce or on the wheel
       if (p.y < Aero.SKYLINE) { // up in the city: the islands' rules do not apply
         delete p.sky; delete p.wing; delete p.layer; delete p.launch; delete p.fall; p.lift = 0;
         if (!p.hover?.on && !Aero.onDeck(p.x, p.y)) { p.x = Aero.PORT.x; p.y = Aero.PORT.y - 60; }
+        Aero.play(state, ws, p);
         continue;
       }
       if (p.x > MW - 60 || p.y > MH - 60) { p.x = PAD.x; p.y = PAD.down + 60; delete p.sky; delete p.lift; delete p.wing; } // (a save from the bigger sky)
@@ -483,7 +489,7 @@ export const stormloom = {
     grown(ws);
     const t = inReach(state, ws, player);
     if (!t) return;
-    if (t.kind === 'ride' || t.kind === 'chat' || t.kind === 'engine') return Aero.act(state, ws, player, t, say, tell);
+    if (['ride', 'bubble', 'chat', 'engine', 'sight', 'water', 'reel', 'do'].includes(t.kind)) return Aero.act(state, ws, player, t, tell);
     if (t.kind === 'watch') {
       const kind = FLIERS[t.k][0];
       ws.seen[kind] = true;
@@ -533,9 +539,12 @@ export const stormloom = {
   },
 
   objectives: ws => {
+    Aero.grow(ws);
     const round = [0, 1, 2, 3, 4].filter(k => ws.seen[k]).length;
     return [
       [ws.city ? 'RIDE THE BUBBLE CAR TO THE SKY CITY: DONE' : 'RIDE THE BUBBLE CAR UP TO THE SKY CITY', !!ws.city],
+      ...(ws.city ? [[`EXTRA: SKY STARS ${ws.stars}/150`, ws.stars >= 150, true], [`EXTRA: THE FIVE GREAT SIGHTS (${ws.sights.length}/${Aero.MARKS.length})`, ws.sights.length >= Aero.MARKS.length, true],
+        [`EXTRA: TUBE STOPS VISITED (${ws.stops.length}/${Aero.STOPS.length})`, ws.stops.length >= Aero.STOPS.length, true], [`EXTRA: SKY FISH CAUGHT (${ws.fish.length}/${Aero.FISH.length})`, ws.fish.length >= Aero.FISH.length, true]] : []),
       [ws.tamed ? 'PICK SKYBERRIES: DONE' : `PICK SKYBERRIES (${Math.min(3, picked(ws))}/3)`, ws.tamed || picked(ws) >= 3],
       [ws.tamed ? 'BEFRIEND THE CLOUDWING: DONE' : 'TAKE THEM TO THE CLOUDWING ON THE EAST SIDE', ws.tamed],
       ...[1, 2].filter(c => c < CHAINS.length).map(c => ['CROSS THE ROPE BRIDGE TO ' + CHAINS[c] + ' (' + ['X', 'WEST', 'EAST'][c] + ')', !!ws.reached[c]]),

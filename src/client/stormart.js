@@ -8,7 +8,7 @@ import { drawCrewMember } from './outfitart.js';
 import { sfx } from './audio.js';
 import { mytochorpsis } from './mytoart.js';
 import * as Aero from '../sim/aero.js';
-import { heaven, paintCity, cable, standingCity, capsule, cityChart } from './aeroart.js';
+import { heaven, paintCity, cable, standingCity, capsule, cityHud, cityChart } from './aeroart.js';
 
 const D = 6;        // one pixel of this world, the same chunk as the rest of the game's ground
 const U = 4 / 6;    // the sketches below are measured in 4s
@@ -167,13 +167,15 @@ function isle(i) {
 }
 
 let last = { viewer: null };
+let clockTick = 0;
 export function paintStorm(g, ws, cx, cy, clock, viewer) {
   last = { viewer };
+  clockTick = clock;
   const ctx = g.ctx;
   const bright = Math.max(0, Math.min(1, (11500 - (cy + H / 2)) / 4500)); // the nearer the city, the bluer and brighter the sky
   if (bright < 1) sky(ctx, cx, cy, clock);
   if (bright > 0) heaven(ctx, cx, cy, clock, bright);
-  paintCity(ctx, cx, cy, clock);
+  paintCity(ctx, cx, cy, clock, ws, viewer);
   for (let i = 0; i < ISLES.length; i++) { // each one's shadow on the cloud deck far below: it slides against the island as you move
     const [x, y, rx, ry] = ISLES[i], ex = x - cx - W / 2, ey = y - cy - H / 2, sx = W / 2 + ex * 0.6, sy = H / 2 + ey * 0.6 + ry * 0.45, cloud = CLOUD.has(i);
     if (Math.abs(sx - W / 2) > W / 2 + rx * 0.9 || Math.abs(sy - H / 2) > H / 2 + ry * 0.9) continue;
@@ -677,7 +679,7 @@ export function standingStorm(g, ws, cx, cy, clock, viewer) {
     } });
   } else if (!viewer?.sky && seen(ws.bird.x, ws.bird.y)) out.push({ id: 'mybird', y: ws.bird.y, draw: () => cloudwing(ctx, ws.bird.x - cx, ws.bird.y - cy - (ws.bird.up ?? 0), clock, ws.bird.flip, !!ws.bird.up) });
   out.push(...mytochorpsis(g, cx, cy, W, H, clock, viewer));
-  out.push(...standingCity(g, ws, cx, cy, clock));
+  out.push(...standingCity(g, ws, cx, cy, clock, viewer));
   return out;
 }
 
@@ -730,8 +732,9 @@ export function inputStorm({ input, busy }) {
 
 export function hudStorm(g, ws) {
   const v = last.viewer;
+  if (v && !open) cityHud(g, ws, v, clockTick);
   if (!open || !v) return;
-  if (v.y < Aero.SKYLINE) return cityMap(g, v);
+  if (v.y < Aero.SKYLINE) return cityMap(g, v, ws);
   g.color(12, 8, 24, 244);
   g.fill(MX - 8, 4, MAPW + 16, MAPH + 50);
   const ctx = g.ctx, was = ctx.imageSmoothingEnabled;
@@ -760,21 +763,34 @@ export function hudStorm(g, ws) {
   key.forEach(([col, name], i) => { const x = MX + 12 + i * 130, y = MY + 14 + MAPH + 10; g.color(...col); g.fill(x, y, 6, 6); g.label(name, x + 12 + textWidthOf(name) / 2, y, 1, '#e8e0f4'); });
 }
 const textWidthOf = s => s.length * 6;
-/** Up in the city, M shows the city. */
-function cityMap(g, v) {
-  const { picture, at } = cityChart(), k = Math.floor(Math.min(760 / picture.width, 500 / picture.height) * 2) / 2, w = picture.width * k, h = picture.height * k, x = (W - w) / 2, y = 60;
-  g.color(8, 48, 110, 244);
-  g.fill(x - 14, y - 44, w + 28, h + 58);
-  g.label('THE SKY CITY   (M CLOSES)', W / 2, y - 28, 2, '#ffffff');
+/** Up in the city, M shows the city: tube stops in yellow, things to do in pink, the great sights in white. */
+function cityMap(g, v, ws) {
+  const { picture, at } = cityChart(), k = 1.75, w = picture.width * k, h = picture.height * k, x = (W - w) / 2, y = 52;
+  g.color(8, 48, 110, 246);
+  g.fill(x - 14, 4, w + 28, h + 100);
+  g.label('THE SKY CITY   (M CLOSES)', W / 2, 24, 2, '#ffffff');
   const ctx = g.ctx, was = ctx.imageSmoothingEnabled;
   ctx.imageSmoothingEnabled = false;
   ctx.drawImage(picture, x, y, w, h);
   ctx.imageSmoothingEnabled = was;
-  const spot = (wx, wy, col) => { const [i, j] = at(wx, wy); g.color(10, 30, 70); g.fill(x + i * k - 5, y + j * k - 5, 10, 10); g.color(...col); g.fill(x + i * k - 3, y + j * k - 3, 6, 6); };
-  spot(Aero.PORT.x, Aero.PORT.y, [255, 214, 90]);
-  if (Math.floor(Date.now() / 350) % 2) spot(v.x, v.y, [230, 60, 60]);
+  const spot = (wx, wy, col, r = 3) => { const [i, j] = at(wx, wy); g.color(10, 30, 70); g.fill(x + i * k - r - 2, y + j * k - r - 2, r * 2 + 4, r * 2 + 4); g.color(...col); g.fill(x + i * k - r, y + j * k - r, r * 2, r * 2); };
+  for (const s of Aero.SPOTS) if (s.kind !== 'tube') spot(s.x, s.y, ws.done?.[s.id] ? [150, 150, 170] : [255, 96, 176], 2);
+  for (const s of Aero.STOPS) { spot(s.x, s.y, [255, 214, 64], 4); const [i, j] = at(s.x, s.y); g.label(s.name.replace(' STOP', ''), x + i * k, y + j * k + 12, 1, '#0c3878'); }
+  for (const m of Aero.MARKS) { spot(m.cx, m.cy, [255, 255, 255], 5); const [i, j] = at(m.cx, m.cy); g.label(m.name, x + i * k, y + j * k - 12, 1, '#0c3878'); }
+  if (v.post) { const to = Aero.SPOTS[v.post.to]; spot(to.x, to.y, [255, 140, 40], 6); }
+  spot(Aero.PORT.x, Aero.PORT.y, [96, 255, 200], 5);
+  if (Math.floor(Date.now() / 350) % 2) spot(v.x, v.y, [230, 50, 50], 5);
+  g.label(`STARS ${ws.stars ?? 0}    YELLOW: TUBE STOPS   PINK: THINGS TO DO   GREEN: BUBBLE CAR`, W / 2, y + h + 22, 1, '#ffffff');
+  g.label(Object.values(Aero.NAMES).slice(0, -1).join('  '), W / 2, y + h + 40, 1, '#a8e8ff');
 }
-export const ridingStorm = (ws, o) => !!o.sky || !!o.ride;
+export const ridingStorm = (ws, o) => !!o.sky || !!o.ride || !!o.hop;
+/** The view is held by the far glass, or by the middle of the big wheel. */
+export function cameraStorm(ws, o) {
+  if (o.hop?.kind === 'wheel') return { x: o.hop.hx, y: o.hop.hy + (o.lift ?? 0) * 0.5 };
+  if (!o.peek) return null;
+  const u = Math.min(1, Math.min(o.peek.t, o.peek.n - o.peek.t) / 90), e = u * u * (3 - 2 * u);
+  return { x: o.x + (o.peek.x - o.x) * e, y: o.y + (o.peek.y - 200 - o.y) * e };
+}
 const clockNow = () => performance.now() / 20;
 export function underStorm(g, o, x, y) {
   if (!o.sky) return;
@@ -833,5 +849,6 @@ export function overStorm(g, o, x, y) {
 }
 
 export function bannerStorm(ws) {
+  if (watcher && watcher.y < Aero.SKYLINE) return `SKY STARS ${ws.stars ?? 0}`;
   return `CREATURES ${KINDS.filter(k => ws.seen[k]).length} / ${KINDS.length}`;
 }
