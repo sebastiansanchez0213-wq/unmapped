@@ -7,7 +7,7 @@ import { ask } from './choice.js';
 import { gain } from './bag.js';
 
 export const MW = 5600, MH = 4800;
-export const HW = 150; // half the width of the street
+export const HW = 175; // half the width of the street
 export const PAD = { x: 520, y: 4380 };
 export const PLAZA = { x: 120, y: 4000, w: 1000, h: 640 }; // room to set the ship down, at the street's mouth
 export const START_MARKS = 80;
@@ -72,40 +72,44 @@ export const SHOPS = (() => {
       return pts[pts.length - 1][1];
     };
     const inPlaza = (x, y) => r === 0 && x < PLAZA.x + PLAZA.w + 60 && y > PLAZA.y - 60;
-    for (const side of [-1, 1]) {
-      for (let x = 950; x <= 4850; x += 88) { // the fronts
-        const rim = [-40, 0, 40].map(d => edge(x + d, yAt(x + d), side)), y = side < 0 ? Math.max(...rim) : Math.min(...rim);
-        if (Math.abs(y - yAt(x)) > HW + 60 || inPlaza(x, y)) continue; // the mouth of a turning
-        out.push({ x, y, side, stall: false });
+    for (const side of [-1, 1]) { // nothing the same size: each takes its own width (in 3-dot pixels)
+      for (let x = 900, n = 0; x <= 4880; n++) { // the fronts, side by side
+        const w = 34 + Math.floor(hash(n * 2 + r * 71, side + 40) * 46), h = 58 + Math.floor(hash(n + r * 13, side + 90) * 80), mid = x + w * 1.5;
+        x += w * 3;
+        const rim = [-w, 0, w].map(d => edge(mid + d, yAt(mid + d), side)), y = side < 0 ? Math.max(...rim) : Math.min(...rim);
+        if (Math.abs(y - yAt(mid)) > HW + 70 || inPlaza(mid, y)) continue; // the mouth of a turning
+        out.push({ x: mid, y, side, stall: false, w, h });
       }
-      for (let x = 990 + (side > 0 ? 70 : 0); x <= 4820; x += 104) { // the stands
-        const y = Math.round(yAt(x) + side * (HW - (side < 0 ? 58 : 34)));
-        if (!inPlaza(x, y)) out.push({ x, y, side, stall: true });
+      for (let x = 960 + (side > 0 ? 90 : 0), n = 0; x <= 4820; n++) { // the stands, with room between for the walls to show
+        const w = 30 + Math.floor(hash(n + r * 37, side + 7) * 34), mid = x + w * 1.5, gap = hash(n + r * 5, side + 3);
+        x += w * 3 + 10 + Math.floor(gap * gap * 150);
+        const y = Math.round(yAt(mid) + side * (HW - (side < 0 ? 66 : 38)));
+        if (!inPlaza(mid, y)) out.push({ x: mid, y, side, stall: true, w, h: 46 + Math.floor(hash(n + r * 11, side + 60) * 18) });
       }
-    }
-  });
+    }  });
   out.forEach((s, i) => {
     s.i = i;
     s.good = IDS[Math.floor(hash(i, 3) * IDS.length)];
     s.kind = i % 67 === 5 ? 'jobs' : i % 101 === 7 ? 'buyer' : 'shop';
-    const spot = d => ({ x: s.x, y: s.y - s.side * d }), free = p => open(p.x, p.y) && !out.some(q => q.stall && Math.abs(p.x - q.x) < 46 && Math.abs(p.y - (q.y - 10)) < 18);
-    s.at = (s.stall ? [30, 36, 46] : [16, 6, 28, 40, 0]).map(spot).find(free) ?? spot(s.stall ? 30 : 16);
+    const spot = d => ({ x: s.x, y: s.y - s.side * d }), free = p => open(p.x, p.y) && !out.some(q => q.stall && counter(q, p.x, p.y));
+    s.at = (s.stall ? [34, 40, 50, 62] : [16, 6, 28, 40, 54, 68, 0]).map(spot).find(free) ?? spot(s.stall ? 30 : 16);
   });
   return out;
 })();
+function counter(s, x, y) { return Math.abs(x - s.x) < s.w * 1.5 - 4 && Math.abs(y - (s.y - 10)) < 18; }
 const STANDS = SHOPS.filter(s => s.stall);
 
 export function solid(ws, x, y) {
   if (!open(x, y)) return true;
-  return STANDS.some(s => Math.abs(x - s.x) < 46 && Math.abs(y - (s.y - 10)) < 18); // the counters
+  return STANDS.some(s => counter(s, x, y));
 }
 
 /** The crowd: each walks the street for ever, one way or the other. */
-export const WALKERS = Math.floor(LINE.length * 10 / 64);
+export const WALKERS = Math.floor(LINE.length * 10 / 82);
 export function walkerAt(i, t) {
   const v = (0.25 + hash(i, 11) * 0.55) * (hash(i, 12) < 0.5 ? -1 : 1), len = LINE.length * 10;
-  const s = (((i * 64 + hash(i, 13) * 40 + v * t) % len) + len) % len, [x, y, ux, uy] = LINE[Math.floor(s / 10)];
-  const off = (hash(i, 14) - 0.5) * 2 * (HW - 75) + Math.sin(t * 0.012 + i) * 14, on = s % 10;
+  const s = (((i * 82 + hash(i, 13) * 60 + v * t) % len) + len) % len, [x, y, ux, uy] = LINE[Math.floor(s / 10)];
+  const off = (hash(i, 14) - 0.5) * 2 * (HW - 90) + Math.sin(t * 0.012 + i) * 14, on = s % 10;
   return { x: x + ux * on - uy * off, y: y + uy * on + ux * off };
 }
 
