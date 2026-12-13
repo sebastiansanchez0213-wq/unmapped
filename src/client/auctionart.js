@@ -2,7 +2,7 @@
 // whom is five small beings fitted together. Everything is in 3-dot pixels. Drawing only; no circles anywhere.
 
 import { VIEW_W as W, VIEW_H as H } from '../sim/space.js';
-import { MW, MH, HW, LINE, SHOPS, WALKERS, walkerAt, open, hash, START_MARKS, QUARTERS, quarterAt, SQUARES, LANDMARKS } from '../sim/auction.js';
+import { MW, MH, HW, LINE, SHOPS, WALKERS, walkerAt, open, hash, START_MARKS, QUARTERS, quarterAt, quarterMix, SQUARES, LANDMARKS } from '../sim/auction.js';
 import { LOOKS, COATS, drift, groundColour, scatter, landmark } from './auctionquarters.js';
 import { rgb } from './g.js';
 import { textWidth } from './pixeltext.js';
@@ -36,7 +36,11 @@ function groundPixels(ctx, x0, y0) {
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
     const X = Math.floor((x0 + i * P) / BLOCK) * BLOCK, Y = Math.floor((y0 + j * P) / BLOCK) * BLOCK, key = X * 100000 + Y;
     let c = row.get(key);
-    if (!c) row.set(key, c = groundColour(quarterAt(X, Y), X, Y, open(X + 6, Y + 6), !open(X + 6, Y - 18)).map(v => Math.round(v / 12) * 12));
+    if (!c) {
+      const street = open(X + 6, Y + 6), under = !open(X + 6, Y - 18), sum = [0, 0, 0];
+      for (const [q, share] of quarterMix(X, Y)) groundColour(q, X, Y, street, under).forEach((v, k) => { sum[k] += v * share; }); // one quarter fades into the next
+      row.set(key, c = sum.map(v => Math.round(v / 12) * 12));
+    }
     img.data.set([c[0], c[1], c[2], 255], (j * N + i) * 4);
   }
   ctx.putImageData(img, 0, 0);
@@ -222,6 +226,7 @@ function clutter(R, seed, x, y) {
 function stand(s) {
   if (stands.has(s.i)) return stands.get(s.i);
   const far = s.side < 0, w = s.w, h = far ? s.h : 22 + (s.h - 46) / 2 | 0, c = canvasOf((w + 26) * P, (h + 8) * P);
+  const build = LOOKS[quarterAt(s.x, s.y)].wall, WOOD = build[0], TRIM = build[1];
   const R = painter(c.getContext('2d'), P), cloths = LOOKS[quarterAt(s.x, s.y)].awning, col = pick(cloths, s.i, 9), col2 = pick(cloths, s.i, 10), x = 13, table = far ? h - 17 : 5, low = far ? 17 : h - 6;
   if (far) {
     for (const sy of [22, 32]) { // shelves of jars
@@ -240,8 +245,8 @@ function stand(s) {
     for (const lx of [x - 4, x + w - 2]) { R(lx + 2, 12, 1, 4, DARK); R(lx - 1, 15, 8, 10, '#f0a04022'); R(lx, 16, 6, 8, DARK); R(lx + 1, 17, 4, 6, lx % 2 ? '#f07888' : '#f0b860'); R(lx + 2, 18, 2, 3, '#fff2c0'); R(lx + 2, 24, 2, 3, GOLD); } // lanterns
     if (s.i % 2) for (let k = 14; k < w - 12; k += 10) { R(x + k, 16, 1, 4, DARK); R(x + k - 2, 20, 5, 6, DARK); R(x + k - 1, 21, 3, 4, pick(NEON, k, s.i)); R(x + k - 1, 21, 1, 2, '#ffffff88'); } // things hung up
   }
-  R(x - 2, table - 1, w + 4, low + 2, DARK); R(x - 1, table, w + 2, 3, TRIM); R(x - 1, table, w + 2, 1, '#b090e0'); R(x, table + 3, w, low - 3, WOOD);
-  for (let k = 6; k < w - 2; k += 7) R(x + k, table + 3, 1, low - 3, '#34245c');
+  R(x - 2, table - 1, w + 4, low + 2, DARK); R(x - 1, table, w + 2, 3, TRIM); R(x - 1, table, w + 2, 1, '#ffffff77'); R(x, table + 3, w, low - 3, WOOD);
+  for (let k = 6; k < w - 2; k += 7) R(x + k, table + 3, 1, low - 3, '#00000055');
   const cloth = low - 7;
   if (cloth > 2) { // a cloth over the front, hemmed and patterned
     const cw = Math.floor(w * 0.6), cx = x + ((w - cw) >> 1);
@@ -250,7 +255,7 @@ function stand(s) {
     for (let k = 1; k < cw; k += 4) R(cx + k, table + 3 + cloth, 2, 2, col2);
   }
   for (let k = 2, n = 0; k + 10 < w; k += 12 + Math.floor(hash(s.i, n + 20) * 3), n++) { // trays of goods, each with its price tag
-    R(x + k, table - 3, 11, 4, DARK); R(x + k + 1, table - 2, 9, 2, '#6a4c98'); goods(R, s, x + k + 1, table - 9);
+    R(x + k, table - 3, 11, 4, DARK); R(x + k + 1, table - 2, 9, 2, build[3]); goods(R, s, x + k + 1, table - 9);
     R(x + k + 3, table, 5, 3, CREAM); R(x + k + 4, table + 1, 3, 1, DARK);
   }
   clutter(R, s.i, 2, h + 2);

@@ -41,6 +41,17 @@ export const QUARTERS = ['THE CRYSTAL ARCADE', 'THE FROST STALLS', 'THE GOLD COU
   'THE LANDING MARKET', 'THE LANTERN QUARTER', 'THE RUST YARDS'];
 const wob = (a, b) => Math.sin(a / 610 + Math.sin(b / 430)) * 260 + Math.sin((a + b) / 230) * 90;
 export const quarterAt = (x, y) => Math.max(0, Math.min(2, Math.floor((y + wob(x, y)) / (MH / 3)))) * 3 + Math.max(0, Math.min(2, Math.floor((x + wob(y, x)) / (MW / 3))));
+/** How much of each quarter's look is at (x, y): [[quarter, share], ...]. Near a border the two (or four) fade into one. */
+const FADE = 700;
+function along(v, size) {
+  const third = size / 3, n = Math.round(v / third);
+  if ((n === 1 || n === 2) && Math.abs(v - n * third) < FADE) {
+    const t = (v - n * third + FADE) / (2 * FADE), e = t * t * (3 - 2 * t);
+    return [[n - 1, 1 - e], [n, e]];
+  }
+  return [[Math.max(0, Math.min(2, Math.floor(v / third))), 1]];
+}
+export const quarterMix = (x, y) => along(y + wob(x, y), MH).flatMap(([row, a]) => along(x + wob(y, x), MW).map(([col, b]) => [row * 3 + col, a * b]));
 /** A great square in the middle of each quarter, with something tall standing in it: { x, y, w, h, q }. */
 export const SQUARES = QUARTERS.map((_, q) => {
   const x = Math.round((q % 3 + 0.5) * MW / 3), cy = (Math.floor(q / 3) + 0.5) * MH / 3;

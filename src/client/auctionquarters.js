@@ -67,7 +67,9 @@ export function groundColour(q, X, Y, street, under) {
   }
   if (r < 0.02) k -= 0.1;
   if (under) k *= 0.66; // the shadow under a wall
-  return c.map(v => Math.min(255, v * k));
+  // kept calm: the paving is half faded into the quarter's one colour and a shade down, so whoever stands on it stands out
+  const flat = under ? 0.66 : 1;
+  return c.map((v, i) => Math.min(255, (v * k * 0.55 + L.street[i] * flat * 0.45) * 0.82));
 }
 
 // what drifts in the air of each quarter: colours, how fast it falls (below 0 it rises), how it sways, and its size
