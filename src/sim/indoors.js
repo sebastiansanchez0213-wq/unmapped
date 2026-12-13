@@ -3,7 +3,7 @@
 
 import { housesIn as boneHouses } from './osseon.js';
 import * as Town from './towns/map.js';
-import { cityOf, CITY_X, CITY_Y } from './ysmere.js';
+import { cityOf, CITY_X, CITY_Y, RUIN, SILVER } from './ysmere.js';
 
 export const RW = 1800, RH = 1200;
 /** Half walls between the three rooms: [left, top, wide, tall]. */
@@ -27,8 +27,11 @@ export const SAYINGS = {
   bone: ['Wipe your feet. The floor remembers.', 'My grandmother built that wall out of a very patient animal.', 'Stay for the broth. Do not ask what is in it.', 'The roof sings when it rains. You get used to it.', 'Nobody knocks here. You were polite anyway.'],
   honey: ['You are early. Or we are late. It is hard to say.', 'That clock has not moved since my wedding. Lovely day, that was.', 'Sit. Time passes slower in the back room.', 'The walls were sweeter when I was young.', 'If you meet yourself in the hall, be kind.'],
 };
-/** The two who live in each house, and where they stand. */
-export const folkOf = house => [[250, 690], [1520, 710]].map(([x, y], i) => ({ x: house.o.x + x, y: house.o.y + y, line: Math.floor(chance(house.seed, 200 + i) * 5) }));
+/** The two who live in each house, and where they stand. Nobody lives in the ruins. */
+export const folkOf = house => (house.era === RUIN ? [] : [[250, 690], [1520, 710]]).map(([x, y], i) => ({ x: house.o.x + x, y: house.o.y + y, line: Math.floor(chance(house.seed, 200 + i) * 5) }));
+
+/** Whose house it is, so the right people are drawn: Tealmere's houses belong to the rayfolk, Ysmere's to the Lusk of that age. */
+const kinOf = (name, ws, door) => (name === 'Tempus' ? { era: ws.ys.era, silver: ws.ys.era === SILVER } : { ray: !!Town.townAt(door.x, door.y)?.water });
 export const exitOf = house => ({ x: house.o.x + RW / 2, y: house.o.y + RH - 26 });
 export const inHouse = player => {
   const h = player?.house;
@@ -80,7 +83,7 @@ export function withIndoors(spec, name, look) {
       const door = !spec.target?.(state, ws, player) && near(ws, player);
       if (!door) return spec.use?.(state, ws, player);
       const seed = Math.abs(Math.round(door.x) * 31 + Math.round(door.y)) % 100003, slot = seed % 48;
-      player.house = { seed, look, o: { x: spec.mapW + 600 + (slot % 6) * 2400, y: 900 + Math.floor(slot / 6) * 1600 }, back: { x: player.x, y: player.y } };
+      player.house = { seed, look, ...kinOf(name, ws, door), o: { x: spec.mapW + 600 + (slot % 6) * 2400, y: 900 + Math.floor(slot / 6) * 1600 }, back: { x: player.x, y: player.y } };
       const out = exitOf(player.house);
       Object.assign(player, { x: out.x, y: out.y - 40 });
       say(player, 'YOU LET YOURSELF IN.');
