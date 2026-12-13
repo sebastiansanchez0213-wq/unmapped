@@ -14,7 +14,6 @@ import { PLANETS, planetPos } from './starchart.js';
 import { tell, goAboard } from './crew.js';
 import { FIGHTS, jump } from './bossjump.js';
 import { tubes } from './ark.js';
-import { PALS, KINDS, award, introduce } from './pals.js';
 import { HELPERS, tamedBy, whatItDoes } from './helpers.js';
 import { everythingNow } from './story.js';
 import { HEAVEN } from './empyrean.js';
@@ -27,7 +26,7 @@ const NORMAL_ZOOM = 5, NORMAL_SIZE = 3, NORMAL_SPEED = 2;
 const TOOLS = ['bag', 'rocketfinder', 'liquiddetector', 'stillcharm', 'plateletswarm'];
 /** What can be given: the tools, the time tools, every item, and last, an empty bag. */
 export const GIVE = [...TOOLS, ...TIME_TOOL.map((name, k) => `time${k}`),
-  ...Object.keys(ITEMS).filter(id => !TOOLS.includes(id) && GOODS[id]?.kind !== 'pet'), 'MARKS', 'EMPTY']; // (pets have their own tab)
+  ...Object.keys(ITEMS).filter(id => !TOOLS.includes(id)), 'MARKS', 'EMPTY'];
 export const giveName = id => (id === 'EMPTY' ? 'EMPTY BAG' : id.startsWith('time') && id.length === 5 ? TIME_TOOL[Number(id[4])]
   : isTool(id) ? id.toUpperCase() : itemName(id).toUpperCase());
 
@@ -137,71 +136,16 @@ function settle(state, player) {
 export const outside = (landed, x, y) => x < 20 || y < 20 || x > (WORLDS[landed]?.mapW ?? MAP_W) - 20 || y > (WORLDS[landed]?.mapH ?? MAP_H) - 20;
 
 /** Hovermode's commands. True if this was one. */
-const MOST_SPAWNED = 100, MOST_PETS = 20;
 // animals in the menu that are one of the aliens who come with you
-const ALIEN = { LUSK: 'lusk', LACUNARI: 'lacunari', HUSHED: 'hushed', CLOTLING: 'corona' };
-
-/** Spawned already tamed: a creature you can win is simply won, an alien comes with you, any other follows you. */
-function spawnTamed(state, player, c, n) {
-  const kind = KINDS.find(k => PALS[k].name === c.name);
-  if (kind) {
-    award(state, kind);
-    return introduce(state, player, kind);
-  }
-  if (ALIEN[c.name]) {
-    const id = ALIEN[c.name];
-    state.tamed = [...new Set([...tamedBy(state), id])];
-    state.companion = id;
-    state.justTamed = id; // (the page asks who comes along, as when you tame one)
-    return say(player, whatItDoes(HELPERS.find(h => h.id === id)));
-  }
-  const pets = (state.pets ??= []);
-  for (let k = 0; k < n; k++) pets.push([Math.round(player.x + c.dx), Math.round(player.y + c.dy), c.from, Math.trunc(c.i), state.tick + k * 3, player.id]);
-  if (pets.length > MOST_PETS) pets.splice(0, pets.length - MOST_PETS);
-  say(player, `SPAWNED ${n}, TAMED. THEY FOLLOW YOU (NO POWER OF THEIR OWN)`);
-}
-
-/** From the menu's PETS tab: it is yours, and out at your side. */
-function givePet(state, player, id) {
-  if (KINDS.includes(id)) award(state, id);
-  else if (GOODS[id]?.kind === 'pet') {
-    const bag = (state.primer.bag ??= []);
-    if (!bag.includes(id)) bag.push(id);
-  } else return;
-  Object.assign(player, { pet: id, petCool: { out: 0, fight: 0 }, petBites: undefined, petAt: undefined });
-  say(player, `${PALS[id]?.name ?? GOODS[id].name} IS WITH YOU (R: ITS POWER)`);
-}
 
 /** A number from 0 to 1 that is the same on every screen. */
 const dice = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
 
-/** Once a tick: your tamed animals keep up with you, each going its own way while you stand about.
- *  [x, y, from, which, born, owner, goal x, goal y, when it next makes up its mind] */
-export function petTick(state) {
-  state.pets?.forEach((pet, k) => {
-    const owner = state.players[pet[5]];
-    if (!owner || owner.area !== 'planet' || owner.deep) return;
-    const off = Math.hypot(owner.x - pet[0], owner.y - pet[1]), room = 90 + 36 * Math.sqrt(k);
-    if (off > 700) { pet[0] = Math.round(owner.x + (dice(k, 1) - 0.5) * room); pet[1] = Math.round(owner.y + (dice(k, 2) - 0.5) * room); pet.length = 6; return; } // (you have gone somewhere else)
-    const strayed = pet[6] === undefined || Math.hypot(owner.x - pet[6], owner.y - pet[7]) > room + 40;
-    if (strayed || state.tick >= pet[8]) {
-      const a = dice(k, state.tick) * Math.PI * 2, r = 45 + dice(state.tick, k + 7) * room;
-      pet[6] = Math.round(owner.x + Math.cos(a) * r); pet[7] = Math.round(owner.y + Math.sin(a) * r * 0.6);
-      pet[8] = state.tick + 60 + Math.floor(dice(k + 3, state.tick) * 220);
-    }
-    const d = Math.hypot(pet[6] - pet[0], pet[7] - pet[1]);
-    if (d < 4) return;
-    const step = Math.min(d, off > room + 40 ? 2 + off / 60 : 0.8 + dice(k, 9));
-    pet[0] = Math.round((pet[0] + (pet[6] - pet[0]) / d * step) * 10) / 10;
-    pet[1] = Math.round((pet[1] + (pet[7] - pet[1]) / d * step) * 10) / 10;
-  });
-}
 
 /** The animal menu: `n` of one planet's animal (its place in that planet's list, natives.js), where you clicked. */
 function spawn(state, player, c) {
   if (!state.landed || player.area !== 'planet' || !PLANETS.includes(c.from) || ![c.i, c.n, c.dx, c.dy].every(Number.isFinite)) return;
   const n = Math.max(1, Math.min(20, Math.trunc(c.n)));
-  if (c.tamed) return spawnTamed(state, player, c, n);
   const list = ((state.spawned ??= {})[state.landed] ??= []);
   for (let k = 0; k < n; k++) { // the first just there, the rest round it
     const a = k * 2.4, r = 26 * Math.sqrt(k);
@@ -233,10 +177,9 @@ export function hoverCommand(state, player, c) {
   else if (c.type === 'hoverSpeed') hover.speed = step(hover.speed, c.d, SPEEDS);
   else if (c.type === 'hoverReset') Object.assign(hover, { zoom: NORMAL_ZOOM, size: NORMAL_SIZE, speed: NORMAL_SPEED });
   else if (c.type === 'hoverGive') give(state, player, c.item);
-  else if (c.type === 'hoverPet') givePet(state, player, c.id);
   else if (c.type === 'hoverVisit') visit(state, c.planet);
   else if (c.type === 'hoverSpawn') spawn(state, player, c);
-  else if (c.type === 'hoverSpawnClear') { delete state.spawned?.[state.landed]; delete state.good?.life?.[state.landed]; delete state.pets; say(player, 'ALL ANIMALS REMOVED'); }
+  else if (c.type === 'hoverSpawnClear') { delete state.spawned?.[state.landed]; delete state.good?.life?.[state.landed]; say(player, 'ALL ANIMALS REMOVED'); }
   else if (c.type === 'hoverBoss') boss(state, player, c.boss ?? 'puppet', c.at);
   else if (c.type === 'hoverEverything') everything(state, player);
   else if (c.type === 'hoverComplete' && PLANETS.includes(c.planet) && !state.progress.done.includes(c.planet)) {

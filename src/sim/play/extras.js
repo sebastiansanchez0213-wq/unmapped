@@ -1,12 +1,11 @@
-// Auto play, the second round: everything the notepads leave optional. Every creature and alien, every side job and
-// boss, every depth, and (once the game is beaten) a place in the Ark for everything. While it does these, hazards
+// Auto play, the second round: everything the notepads leave optional. Every alien, every side job and
+// boss, and (once the game is beaten) a place in the Ark for everything. While it does these, hazards
 // do not hurt the bot (player.untouched). All of it goes through the same commands your own keys send.
 
 import { WORLDS } from '../worlds.js';
 import * as Haul from '../haul.js';
 import { swarmAll } from './swarm.js';
 import { puppet as puppetFight } from './empyrean.js';
-import * as Q from '../pals.js';
 import * as Ark from '../ark.js';
 import { WILD_ON } from '../tame.js';
 import { shipPlace } from '../primer.js';
@@ -50,10 +49,10 @@ export function* within(ticks, job) {
 
 // ---- small things ----
 
-/** A press of E that the creatures and the depths hear. */
+/** A press of E. */
 function* press(h) {
   h.keys();
-  h.send({ type: 'use', pal: true });
+  h.send({ type: 'use' });
   yield* h.wait(8);
 }
 /** Walk up and press E until it is done. */
@@ -80,10 +79,8 @@ function creep(h, p, r = 8) {
   else h.keys();
 }
 
-// ---- the creatures ----
+// ---- the bag ----
 
-const wildNow = (h, kind) => Q.wildsOn(h.state).find(w => w.kind === kind);
-const carried = (state, id) => [...state.primer.bag, ...state.primer.cargo, ...state.primer.drops.map(d => d.type)].filter(i => i === id).length;
 /** Make room: the bag holds only five. The rest goes up into the ship's cargo, not away. */
 function emptyBag(h, keep) {
   const p = h.state.primer;
@@ -91,157 +88,11 @@ function emptyBag(h, keep) {
   p.bag = p.bag.filter(i => i === keep);
 }
 
-const CATCH = {
-  *stride(h) { // two soul caps, sifted out of the soul sand
-    let sand = null;
-    for (let r = 400; !sand && r < 12000; r += 300) {
-      sand = around(xy(ASHWRIGHT), r, 24).find(p => !h.blocked()(p.x, p.y) && around(p, 220, 8).every(q => !cityAt(q.x, q.y) && !water(q.x, q.y)));
-    }
-    emptyBag(h, 'sample_soul_cap');
-    if (sand && carried(h.state, 'sample_soul_cap') < 2) {
-      yield* h.far(sand, 40);
-      for (let t = 0; t < 600 && carried(h.state, 'sample_soul_cap') < 2; t++) {
-        if (h.state.primer.bag.length >= 5) emptyBag(h, 'sample_soul_cap');
-        yield* h.use();
-        if (h.me.choice) yield* h.answer(0);
-        if (!h.me.work) { yield* h.walk({ x: sand.x + (t % 5) * 60 - 120, y: sand.y + (t % 3) * 60 - 60 }, 20); continue; }
-        for (let k = 0; k < 2000 && h.me.work && !(h.me.work.glint > 0); k++) { h.keys(); yield; }
-        yield* h.wait(3);
-        if (h.me.work) yield* h.use();
-      }
-    }
-    for (let i = 0; i < 5 && wildNow(h, 'stride') && carried(h.state, 'sample_soul_cap'); i++) {
-      yield* h.far(wildNow(h, 'stride'), 60);
-      yield* h.hold(() => h.me.palWork?.t < 0 || !wildNow(h, 'stride'), 120);
-      yield* h.wait(6);
-    }
-  },
-
-  *swim(h) {
-    for (let t = 0; t < 400 && wildNow(h, 'swim') && wildNow(h, 'swim').n < 3; t++) {
-      const w = wildNow(h, 'swim');
-      yield* h.far({ x: w.x + 110, y: w.y + 40 }, 60);
-      yield* h.wait(20);
-    }
-    yield* befriend(h, 'swim');
-  },
-
-  *glow(h) { // come slowly, never too close, and let it calm
-    for (let go = 0; go < 6 && wildNow(h, 'glow'); go++) {
-      let w = wildNow(h, 'glow');
-      if (dist(h.me, w) > 600) yield* h.far({ x: w.x + 420, y: w.y }, 60);
-      for (let t = 0; t < 600 && dist(h.me, wildNow(h, 'glow')) > 170; t++) { w = wildNow(h, 'glow'); creep(h, { x: w.x + 150, y: w.y }); yield; }
-      yield* h.wait(Q.CALM + 20);
-      w = wildNow(h, 'glow');
-      if (!w || w.n < Q.CALM) continue;
-      for (let t = 0; t < 200 && dist(h.me, w) > 85; t++) { creep(h, { x: w.x + 75, y: w.y }); yield; }
-      yield* h.hold(() => !wildNow(h, 'glow'), 200);
-    }
-  },
-
-  *float(h) { // three pulse bulbs, if you are carrying them
-    for (let i = 0; i < 4 && wildNow(h, 'float') && carried(h.state, 'sample_pulse_bulb') >= 3; i++) {
-      yield* h.far(wildNow(h, 'float'), 70);
-      yield* h.hold(() => !wildNow(h, 'float'), 200);
-      yield* h.wait(6);
-    }
-  },
-
-  *smash(h) {
-    for (let go = 0; go < 5 && wildNow(h, 'smash'); go++) {
-      yield* h.far(wildNow(h, 'smash'), 70);
-      yield* press(h);
-      yield* h.wait(Q.TUNE.length * Q.NOTE + 2);
-      for (const i of Q.TUNE) {
-        if (!wildNow(h, 'smash')) break;
-        yield* h.far(Q.bellsOf(h.state)[i], 50);
-        yield* press(h);
-      }
-    }
-  },
-
-  *pull(h) {
-    for (let go = 0; go < 5 && wildNow(h, 'pull'); go++) {
-      yield* h.far(wildNow(h, 'pull'), 80);
-      yield* press(h);
-      let turn = 0, last = null;
-      for (let t = 0; t < 6000; t++) {
-        const w = wildNow(h, 'pull');
-        if (!w || w.s !== 'tug') break;
-        if (w.t >= Q.SLACK - 1) h.keys(0, 0, true);
-        else {
-          const away = [[Math.sign(h.me.x - w.x) || 1, 0], [0, Math.sign(h.me.y - w.y) || 1]];
-          if (last && w.t > 2 && dist(h.me, last) < 0.5) turn++;
-          h.keys(...away[Math.floor(turn / 10) % 2]);
-        }
-        last = { x: h.me.x, y: h.me.y };
-        yield;
-      }
-      h.keys();
-      yield* h.wait(10);
-    }
-  },
-
-  *climb(h) { // do as it does
-    for (let go = 0; go < 5 && wildNow(h, 'climb'); go++) {
-      const w0 = wildNow(h, 'climb');
-      yield* h.far({ x: w0.x + 150, y: w0.y }, 50);
-      for (let t = 0; t < 6000; t++) {
-        const w = wildNow(h, 'climb');
-        if (!w || w.s !== 'pace') { if (t > 20) break; h.keys(); yield; continue; }
-        const gait = Q.GAITS[Math.floor(w.t / Q.GAIT) % Q.GAITS.length], dx = w.x + 70 - h.me.x, dy = w.y + 30 - h.me.y;
-        const moving = gait !== 'stand', across = Math.abs(dx) >= Math.abs(dy);
-        h.keys(moving && across ? Math.sign(dx) || 1 : 0, moving && !across ? Math.sign(dy) || 1 : 0, false, gait === 'run');
-        yield;
-      }
-      h.keys();
-      yield* h.wait(10);
-    }
-  },
-
-  *gnaw(h) {
-    for (let go = 0; go < 3 && wildNow(h, 'gnaw'); go++) {
-      yield* h.far(wildNow(h, 'gnaw'), 60);
-      yield* press(h);
-      const place = shipPlace(h.state), door = { x: place.doorX, y: place.ground };
-      for (let i = 0; i < 200 && wildNow(h, 'gnaw')?.s === 'lead'; i++) {
-        const w = wildNow(h, 'gnaw');
-        // the next stretch of the way home from where it is
-        const path = routeTo(h, w, door);
-        const next = path.find(p => dist(p, w) >= 150) ?? path.at(-1) ?? door;
-        yield* h.walk(dist(next, w) > 190 ? { x: w.x + (next.x - w.x) * 180 / dist(next, w), y: w.y + (next.y - w.y) * 180 / dist(next, w) } : next, 20);
-        yield* press(h);
-        for (let t = 0; t < 200 && wildNow(h, 'gnaw')?.treat; t++) { h.keys(); yield; }
-      }
-    }
-  },
-
-  *unlock(h) {
-    for (let t = 0; t < 600 && wildNow(h, 'unlock'); t++) {
-      const w = wildNow(h, 'unlock');
-      if (dist(h.me, w) > 450) yield* h.far({ x: w.x + 200, y: w.y + 60 }, 60);
-      yield* h.wait(20);
-      const now = wildNow(h, 'unlock');
-      if (now) h.send({ type: 'palClick', x: now.x, y: now.y - 36 });
-      yield;
-    }
-  },
-};
-
 /** Points along the walk from `from` to `to`. */
 function routeTo(h, from, to) {
   const pts = findPath(h.blocked(), from, to, 100, 60000);
   return pts.length > 1 ? pts : [to];
 }
-
-function* befriend(h, kind) {
-  for (let i = 0; i < 4 && wildNow(h, kind); i++) {
-    yield* h.far(wildNow(h, kind), 70);
-    yield* h.hold(() => !wildNow(h, kind), 160);
-    yield* h.wait(6);
-  }
-}
-
 
 // ---- the aliens ----
 
@@ -677,85 +528,11 @@ const OWN = {
 
 /** Everything optional on the planet you stand on. */
 export function* extras(h, name) {
-  for (const kind of Q.KINDS) {
-    if (Q.PALS[kind].home !== name || Q.has(h.state, kind)) continue;
-    h.say(`NEXT: THE ${Q.PALS[kind].name}.`);
-    yield* within(60000, CATCH[kind](h));
-    h.keys();
-  }
   for (const job of OWN[name] ?? []) {
     yield* within(150000, job(h));
     h.keys();
     h.never = h.avoid = null;
     if (h.me.choice) yield* h.answer(0);
-  }
-}
-
-// ---- below ----
-
-const middleOf = ([x, y]) => ({ x: (x + 0.5) * Q.CELL, y: (y + 0.5) * Q.CELL });
-/** Across the places below, cell by cell, opening whatever is in the way. */
-function* below(h, goal) {
-  const id = h.me.deep.id, m = Q.mapOf(id);
-  const cellNow = () => [Math.floor(h.me.x / Q.CELL), Math.floor(h.me.y / Q.CELL)];
-  const from = cellNow(), key = ([x, y]) => y * Q.COLS + x;
-  const came = new Map([[key(from), null]]), queue = [from];
-  for (const c of queue) {
-    for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-      const n = [c[0] + a, c[1] + b], v = m.cells[n[1]]?.[n[0]];
-      if (v && v !== '#' && !came.has(key(n))) { came.set(key(n), c); queue.push(n); }
-    }
-  }
-  const path = [];
-  for (let c = goal; c && came.get(key(c)) !== undefined; c = came.get(key(c))) { path.unshift(c); if (!came.get(key(c))) break; }
-  function* to(p) {
-    for (let t = 0; t < 200 && (Math.abs(h.me.x - p.x) > 4 || Math.abs(h.me.y - p.y) > 4); t++) {
-      const dx = p.x - h.me.x, dy = p.y - h.me.y;
-      h.keys(Math.abs(dx) > 4 ? Math.sign(dx) : 0, Math.abs(dx) > 4 ? 0 : Math.sign(dy));
-      yield;
-    }
-    h.keys();
-    yield;
-  }
-  let here = from;
-  for (const next of path) {
-    if (next[0] === here[0] && next[1] === here[1]) { yield* to(middleOf(next)); continue; }
-    const m2 = middleOf(next);
-    for (let i = 0; i < 4 && Q.BARS[Q.cellAt(h.state, id, m2.x, m2.y)]; i++) {
-      const at = middleOf(here);
-      yield* to({ x: at.x + (next[0] - here[0]) * 24, y: at.y + (next[1] - here[1]) * 24 });
-      yield* h.hold(() => !Q.BARS[Q.cellAt(h.state, id, m2.x, m2.y)] || h.me.palWork?.t < 0, 130);
-      yield* h.wait(4);
-    }
-    yield* to(m2);
-    here = next;
-  }
-}
-
-/** Down every hole of this planet that your creatures can open, and bring up what is there. */
-export function* depths(h, name) {
-  for (const [id, d] of depthsToDo(h.state, name)) {
-    const tries = (((h.state.round ??= {})[name] ??= {}).tries ??= {});
-    tries[id] = (tries[id] ?? 0) + 1;
-    h.say(`DOWN INTO ${d.name}.`);
-    const door = Q.doorsOn(h.state).find(o => o.id === id);
-    for (let i = 0; i < 4 && !h.me.deep; i++) {
-      yield* h.far(door, 40);
-      yield* press(h);
-    }
-    if (!h.me.deep) continue;
-    const m = Q.mapOf(id);
-    for (let k = 0; k < m.jobs.length; k++) {
-      if (h.state.pals.done[id]?.includes(k)) continue;
-      yield* below(h, [m.jobs[k].cx, m.jobs[k].cy]);
-      yield* h.hold(() => h.state.pals.done[id]?.includes(k), Q.WORK + 60);
-      yield* h.wait(4);
-    }
-    yield* below(h, [m.find.cx, m.find.cy]);
-    yield* press(h);
-    yield* below(h, [1, 1]);
-    yield* press(h);
-    yield* h.wait(20);
   }
 }
 
@@ -778,11 +555,6 @@ export function* freeze(h) {
 }
 
 // ---- what is left ----
-
-// (each place below is tried twice at the most, so that one it cannot manage does not hold it there for ever)
-const depthsToDo = (state, name) => Object.entries(Q.DEPTHS)
-  .filter(([id, d]) => d.planet === name && !state.pals?.found.includes(id) && d.needs.every(k => Q.has(state, k))
-    && !(state.round?.[name]?.tries?.[id] >= 2));
 
 // ---- the Long Haul ----
 
@@ -812,7 +584,6 @@ export function owes(state, name) {
   const did = state.round?.[name] ?? {};
   if (!did.extras) return true;
   if (!did.haulDone && WORLDS[name]?.mapW && !Haul.complete(state.worlds[name])) return true;
-  if (depthsToDo(state, name).length) return true;
   return Ark.open(state) && !did.frozen && Ark.leftOn(state, name).length > 0;
 }
 

@@ -81,6 +81,5 @@ export function lifeStanding(g, state, cx, cy) {
   return [
     ...(state.good?.life?.[state.landed] ?? []).filter(seen).map(([x, y, which, born]) => stand(state.landed, x, y, which, born)),
     ...(state.spawned?.[state.landed] ?? []).filter(seen).map(([x, y, from, which, born]) => stand(from, x, y, which, born, allOf)),
-    ...(state.pets ?? []).filter(seen).map(([x, y, from, which, born]) => stand(from, x, y, which, born, allOf)), // tamed: they come with you
   ];
 }

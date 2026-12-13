@@ -57,7 +57,7 @@ const wilds = (n, names, fly) => names.map((name, k) => ({
   draw: (g, x, y, clock, flip) => put(g, frame(`wilds${n}/b${k}_${two(clock, 6)}_${flip ? 1 : 0}`, 1), x, y, false, 90),
 }));
 
-/** One of the creatures you can win (sim/pals.js), as an animal of its world. */
+/** An animal drawn from the big creature pictures (palpics.js). */
 const mine = (name, kind, fly = false) => ({ name, fly, draw: (g, x, y, clock, flip) => drawCreature(g, kind, x, y, clock, { goingLeft: flip, trailing: kind !== 'stride' }) });
 
 // Corona's species, in the order of their pictures below (herd.js)

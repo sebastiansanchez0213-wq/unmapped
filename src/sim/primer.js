@@ -8,12 +8,10 @@ import { took, winging, canReach, reached } from './worn.js';
 import { grab, drag, drop, arm, holdTick, heldUp, asBefore } from './longstrings.js';
 import * as D from './deck.js';
 import { has as helperIs } from './helpers.js';
-import { hoverCommand, outside, SPEEDS, petTick } from './hover.js';
+import { hoverCommand, outside, SPEEDS } from './hover.js';
 import { goodTick } from './good.js';
 import { useSwarm, tickSwarm, swift } from './swarmtool.js';
 import { cut, ARENA } from './sparkking.js';
-import { usePal, tickPal, walkDeep, clickPal } from './pals.js';
-import { petCommand, tickPet } from './petpower.js';
 import { WORLDS, BUILT } from './worlds.js';
 import { BAG_LIMIT, TOOL_LIMIT, CARGO_LIMIT, addToBag, itemName } from './bag.js';
 import { TOOL_ITEMS, TOOL_NAME as TIME_TOOL_NAME, TOOL_HOW as TIME_TOOL_HOW } from './tempustime.js';
@@ -254,15 +252,12 @@ function finish(state, lesson) {
 /** Commands from a player standing on Primer. */
 export function primerCommand(state, player, c) {
   if (movesCommand(state, player, c)) return; // the abilities (moves.js) work on every planet
-  if (petCommand(state, player, c)) return; // and so does your pet (petpower.js)
   if (c.type === 'useItem') return useGood(state, player, c.i); // something bought on the Auction Moon, out of the bag
   // E beside a plant or object that has been moved works as it did where it came from
   if (c.type === 'use' && !player.reach && player.area === 'planet' && asBefore(state, player, () => primerCommand(state, player, c))) return;
   const p = state.primer;
   const world = WORLDS[state.landed];
   // the three aliens and the places below them have first say on E; down there, the planet's own keys do nothing
-  if (c.type === 'use' && !c.past && (!c.auto || c.pal) && player.area === 'planet' && usePal(state, player)) return;
-  if (c.type === 'palClick') return clickPal(state, player, c);
   if (player.deep && !['keys', 'drop', 'analyze', 'wear', 'bag'].includes(c.type)) return;
   if (world?.command?.(state, state.worlds[state.landed], player, c)) return;
   if (world && c.type === 'use' && (c.past || !p.drops.some(d => d.on === state.landed && near(player, d, 55)))) { // past: auto play, reaching over what lies there
@@ -394,7 +389,6 @@ function walk(state, player) {
   const p = state.primer;
   const { x: kx, y: ky, shift } = player.keys;
   if (heldUp(state, player)) { player.moving = false; return; } // up on somebody's strings
-  if (player.deep) return walkDeep(state, player);
   if (player.frozen > 0) player.frozen--;
   const worn = player.power?.kind; // floating or in a second skin (moves.js)
   const free = !!worn || !!WORLDS[state.landed]?.free?.(state.worlds[state.landed], player); // some fights, and the ray, go any of 8 ways
@@ -543,15 +537,12 @@ export function tickLanded(state) {
     if (stopped || p.known.includes(item)) for (const player of Object.values(state.players)) say(player, stopped ?? `Analysis done: ${name}.`);
   }
   goodTick(state, out);
-  petTick(state);
   for (const player of Object.values(state.players)) tickGoods(state, player);
   const world = WORLDS[state.landed];
   if (world) {
     for (const player of out) {
       tickSwarm(state, player);
       walk(state, player);
-      if (!player.bot) tickPal(state, player);
-      tickPet(state, player);
       if (player.area !== 'planet' || player.deep || player.power?.kind === 'float' || heldUp(state, player)) continue; // that step took you inside, or you hang in the air
       const was = { x: player.x, y: player.y };
       world.walked(state, state.worlds[state.landed], player);

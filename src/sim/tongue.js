@@ -2,7 +2,7 @@
 // them). What they say is shown as glyphs and never turns into English by itself. You pick the letters up over time
 // (`seen`), MARK a glyph with the English letter you think it is (`marks`: a guess, nothing checks it until you teach),
 // and may TEACH a creature's people an English word you have decoded correctly (`taught`): after that, that word is
-// shown in English where they say it. Pets (the creatures of pals.js) write Granford; the crew (helpers.js) write their
+// shown in English where they say it. The crew (helpers.js) write their
 // own people's script. Everything here is plain data in state.tongue (saved with the game); no drawing, no input.
 //
 //   state.tongue = { langs: { [lang]: { seen: [glyph keys], marks: { key: 'A' }, taught: ['WORD'], words: { WORD: { n, hint } } } },
@@ -11,7 +11,6 @@
 // Commands (from any player): { type: 'mark', lang, glyph, letter }  ('' clears), { type: 'teach', lang, word },
 // { type: 'tmeet', speaker }, { type: 'tsay', speaker, text }.
 
-import { PALS, stateOf as palsOf } from './pals.js';
 import { HELPERS, tamedBy, helperOf } from './helpers.js';
 
 export const TONGUES = ['granford', 'hushed', 'clotling', 'lusk', 'scratch'];
@@ -29,10 +28,9 @@ const pick = (list, ...salt) => list[hash(...salt) % list.length];
 const strHash = s => [...s].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 0x01000193) >>> 0, 7);
 
 // ---- who speaks what ----
-/** Everyone you can talk to just now: pets you have won (Granford) and the crew you have tamed (their own people's script). */
+/** Everyone you can talk to just now: the crew you have tamed (their own people's script). */
 export function speakers(state) {
   const list = [];
-  for (const kind of palsOf(state).got) if (PALS[kind]) list.push({ id: kind, name: PALS[kind].name, lang: 'granford', kind: 'pal' });
   for (const id of tamedBy(state)) {
     const h = HELPERS.find(x => x.id === id);
     if (h) list.push({ id: `crew:${id}`, name: h.name, lang: CREW_TONGUE[id], kind: 'crew' });
@@ -161,7 +159,7 @@ const PUZZLED = ['SAY IT AGAIN', 'I DO NOT KNOW', 'WHAT'];
 const MOODS = ['BIG', 'STRANGE', 'OLD', 'QUIET', 'WIDE'];
 
 const upper = s => s.replace(/[^A-Za-z ]/g, '').toUpperCase();
-const fill = (text, sp) => text.replace('{NAME}', sp.name.replace(/[^A-Z]/g, ' ').trim()).replace('{CAN}', sp.kind === 'pal' ? PALS[sp.id].can : 'HELP');
+const fill = (text, sp) => text.replace('{NAME}', sp.name.replace(/[^A-Z]/g, ' ').trim()).replace('{CAN}', 'HELP');
 
 /** What the speaker says about how things are just now (tied to the game's state). */
 function aboutNow(state, sp, n) {

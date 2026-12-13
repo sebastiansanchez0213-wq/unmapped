@@ -8,7 +8,7 @@
 // notepad asks, comes back and lifts off. The level is how fast time runs. A planet it has not been taught yet
 // it flies to and marks done, and says so. `state.auto` is plain data; the running script is kept beside it and
 // starts again from what is already done.
-// After that comes the second round (play/extras.js): every optional job, creature, alien, boss and depth, and the Ark.
+// After that comes the second round (play/extras.js): every optional job, alien and boss, and the Ark.
 
 import { PLANETS, level as planetLevel, planetsOut, planetPos } from './starchart.js';
 import { BUILT, WORLDS } from './worlds.js';
@@ -38,7 +38,7 @@ function say(state, text) {
 }
 
 const left = state => PLANETS.filter(n => BUILT.has(n) && !state.progress.done.includes(n));
-// the second round's order: the homes of the creatures first, so that the depths can be opened afterwards
+// the second round's order: a fixed order
 const FIRST = ['Osseon', 'Tempus', 'Vigil', 'Lethe', 'Flesheng', 'Circuitra'];
 let order = null; // (made when first wanted: the planet list may not be loaded yet)
 const round = () => (order ??= [...FIRST, ...PLANETS.filter(n => !FIRST.includes(n))]);
@@ -228,7 +228,6 @@ function* mainVisit(h, name) {
       state.auto.extras = true;
       yield* Extra.within(150000, Extra.extras(h, name));
       h.never = h.avoid = null;
-      if (rowsLeft(state).length) yield* Extra.within(100000, Extra.depths(h, name));
       if (rowsLeft(state).length && PLAYS[name] && unfinished(state, name)) yield* Extra.within(150000, PLAYS[name](h));
       state.auto.extras = false;
       h.never = h.avoid = null;
@@ -274,7 +273,6 @@ function* secondVisit(h, name) {
       Extra.did(state, name, 'extras');
     }
     h.never = h.avoid = null;
-    yield* Extra.within(100000, Extra.depths(h, name));
     if (state.progress.beaten) {
       yield* Extra.within(200000, Extra.freeze(h));
       Extra.did(state, name, 'frozen');

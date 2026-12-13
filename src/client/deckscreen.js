@@ -19,7 +19,6 @@ import { ShipGame } from './shipgame.js';
 import { textWidth } from './pixeltext.js';
 import { drawCrewMember } from './outfitart.js';
 import { drawHelper } from './helperart.js';
-import { followers } from './palsart.js';
 import { outfitCommands, drawPicker } from './wardrobe.js';
 import { inRect } from './widgets.js';
 import { target as school } from '../sim/school.js';
@@ -408,10 +407,8 @@ export class DeckScreen {
     lines.forEach((line, i) => g.shadowed(line, W - 10 - textWidth(line), 70 + i * 14, 1, rgb(170, 210, 255)));
   }
 
-  /** Aboard, the creatures you have won and your tamed animals float along after you. */
   drawAboard(g, state, player, cx, cy) {
     if (player?.area !== 'deck') return;
-    followers(g, state, player, cx, cy, true).sort((a, b) => a.y - b.y).forEach(f => f.draw());
   }
 
   drawCrew(g, state, me, cx, cy) {

@@ -1,5 +1,5 @@
 // What the Auction Moon sells, and the shops you can walk into. Lists only: it imports nothing.
-// kind: street (sold at the stands), sample (a taste of a power), ride, wear, pet, toy, book.
+// kind: street (sold at the stands), sample (a taste of a power), ride, wear, toy, book.
 
 const g = (kind, name, price, about, more = {}) => ({ kind, name, price, about, ...more });
 export const GOODS = {
@@ -29,9 +29,6 @@ export const GOODS = {
   au_crown: g('wear', 'PAPER CROWN', 45, 'Everyone can see you are somebody.'),
   au_cape: g('wear', 'NIGHT CAPE', 120, 'It streams behind you, with stars in it.'),
   au_mask: g('wear', 'MOTH MASK', 80, 'Feathered feelers and two very large eyes.'),
-  au_puff: g('pet', 'MOSS PUFF', 160, 'A small green somebody that bounces after you.'),
-  au_jelly: g('pet', 'LAMP JELLY', 220, 'It drifts beside you and glows.'),
-  au_mimi: g('pet', 'MIMIKYU', 0, 'A shy somebody in a costume. Only the admin menu has this one.'),
   au_bubbles: g('toy', 'BUBBLE PIPE', 35, 'Bubbles, wherever you go.'),
   au_music: g('toy', 'WALKING MUSIC BOX', 70, 'Notes climb out of it as you go.'),
   au_book: g('book', 'THE UNWRITTEN BOOK', 5000, 'Write your own power into it: its shape, what it does, how big, and its colour. It drinks samples for ink.'),
@@ -52,7 +49,7 @@ export const ROOMS = [
   ['BRIGHT FEET', '#f0c860', ['au_soles', 'au_moons', 'au_bubbles']],
   ['THE WHEELWRIGHT', '#60d0a0', ['au_board', 'au_stilts', 'au_beetle']],
   ['HATS AND FACES', '#e07880', ['au_crown', 'au_cape', 'au_mask']],
-  ['THE CREATURE NOOK', '#b060e0', ['au_puff', 'au_jelly', 'au_music']],
+  ['THE TUNE NOOK', '#b060e0', ['au_music']],
   ['THE BINDERY', '#e8c060', ['au_dream_shadow', 'au_book', 'au_dream_name']],
 ];
 

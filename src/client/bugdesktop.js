@@ -5,7 +5,6 @@
 import { VIEW_W, VIEW_H } from '../sim/space.js';
 import { textWidth } from './pixeltext.js';
 import { sfx } from './audio.js';
-import { petFace } from './petart.js';
 import { rgb } from './g.js';
 
 const W = 600, H = 400;
@@ -132,27 +131,8 @@ export class BugDesktop {
   }
 
   /** One tick. Returns true or false when the game is over (won or lost), else undefined. */
-  /** Your pet is in here too, a second pointer: it shuts a window, or gets a click in on the bug. R: all windows shut. */
-  helper(input) {
-    const p = (this.petAt ??= { x: 60, y: H - 60, wait: 200, cool: 0, what: null });
-    if (p.cool > 0) p.cool--;
-    if (input.pressed?.has('r') && p.cool === 0) {
-      this.popups.length = 0; this.copies = []; this.mirror = 0; p.cool = 1200;
-      sfx('slam', 70); this.say('YOUR PET CLEARS THE SCREEN');
-    }
-    const pop = this.popups.find(q => q.open), bug = !this.binHasBug && !this.dragging && this.stunT === 0;
-    const to = p.wait > 0 ? { x: 70 + Math.sin(this.t * 0.02) * 30, y: H - 80 } : pop ? { x: pop.x + pop.w - 9, y: pop.y + 9 } : bug ? { x: this.bx, y: this.by } : { x: 70, y: H - 80 };
-    if (p.wait > 0) p.wait--;
-    const dx = to.x - p.x, dy = to.y - p.y, d = Math.hypot(dx, dy), step = Math.min(d, 2 + d * 0.05);
-    if (d > 1) { p.x += dx / d * step; p.y += dy / d * step; }
-    if (p.wait > 0 || d > 14) return;
-    if (pop) { this.popups.splice(this.popups.indexOf(pop), 1); p.wait = 150; sfx('select', 50); }
-    else if (bug && this.clicks > 0 && this.clicks < 5) { this.clicks++; this.clickT = 90; p.wait = 260; sfx('hit', 50); }
-  }
-
   update(input) {
     this.t++;
-    if (this.pet && !this.won && !this.lost) this.helper(input);
     this.mx = input.mouse.x * W / VIEW_W;
     this.my = input.mouse.y * H / VIEW_H;
     const press = input.downs.length > 0, release = this.wasDown && !input.mouse.down;
@@ -388,12 +368,6 @@ export class BugDesktop {
       const s = 'YOU SQUASHED THE BUG!', w = textWidth(s, 3);
       g.color(10, 20, 30, 220); g.fill(W / 2 - w / 2 - 12, 170, w + 24, 40);
       g.text(s, W / 2 - w / 2, 180, 3, rgb(255, 230, 120));
-    }
-    if (this.pet && this.petAt) { // your pet's pointer, with your pet riding it
-      const p = this.petAt;
-      petFace(g, this.pet, Math.round(p.x) + 26, Math.round(p.y) + 52, t);
-      this.cursor(g, p.x, p.y, [255, 214, 90, 255], 2);
-      g.shadowed(p.cool > 0 ? `PET: ${Math.ceil(p.cool / 60)}` : 'R: PET CLEARS THE SCREEN', 8, H - 14, 1, rgb(255, 214, 90));
     }
     this.cursor(g, this.mx, this.my, this.hurtCool > 0 && Math.trunc(t / 4) % 2 === 0 ? [255, 90, 90, 255] : [255, 255, 255, 255], 3);
     ctx.restore();

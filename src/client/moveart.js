@@ -3,7 +3,6 @@
 // boxes at the bottom (Z and C), the question beside a hidden item, and the admin's list (I).
 
 import { bound, keyName } from './binds.js';
-import { petInput, hudPet } from './petart.js';
 import { MOVES, MOVE_IDS, HIDDEN, RANGE, PASSIVE, kit, nearSpot } from '../sim/moves.js';
 import { targets } from '../sim/movehits.js';
 import { VIEW_W as W, VIEW_H as H } from '../sim/space.js';
@@ -45,7 +44,6 @@ export function moveInput(input, state, player, view, seen = [], fire = false) {
   if ((player.area !== 'planet' && player.area !== 'deck') || player.mini?.id) { admin = false; shown = null; return out; }
   const k = kit(player), won = player.got ? player.got.id + !!player.got.learned : '';
   if (won !== cheered) { cheered = won; if (won) sfx('glint', 100); }
-  if (!admin) petInput(input, state, player, view, out);
   if (pressed.has('i')) { admin = !admin; sfx(admin ? 'open' : 'close', 60); }
   if (admin) {
     if (pressed.has('escape')) admin = false;
@@ -78,7 +76,6 @@ export function moveInput(input, state, player, view, seen = [], fire = false) {
   const lockOn = t => out.push({ type: 'moveLock', key: t.key, ...(t.thing ? { things: [thing(t.thing)] } : {}) });
   hover = at ? under(at)?.key ?? null : null;
   for (const c of input.clicks) { // a click on a creature or a thing picks it; a click on empty ground lets go
-    if (out.used.has(c)) continue; // (on the pet's card)
     if ([0, 1].some(i => inside(c.x, c.y + lift(player), SLOT(i)))) continue;
     const w = view?.(c), t = w && under(w);
     if (t) { lockOn(t); out.used.add(c); sfx('select', 50); }
@@ -615,7 +612,6 @@ export function hudMoves(ctx, state, player) {
       small(ctx, 'TAKEN', r[0] + r[2] / 2, r[1] + 22, '#ff8aa0', 2);
     }
   }
-  hudPet(ctx, state, player, SLOT(0));
   if (player.got?.learned) return learned(ctx, player);
   const s = !player.engrave && nearSpot(state, player), id = s && (s.holds ?? s.id);
   if (s && !admin && MOVES[id] && !k.slots.includes(id)) {

@@ -2,7 +2,6 @@
 // Ouroth, each of whom is five small beings that fit together into one. No boss, no danger: you earn MARKS and buy small
 // useful things, which go in your bag and are used from it. No drawing, no input.
 
-import { stiltPace } from './petpower.js';
 import { nextRandom } from './rng.js';
 import { ask } from './choice.js';
 import { gain } from './bag.js';
@@ -295,17 +294,11 @@ function choose(state, player, k) {
   return true;
 }
 
-const SLOT_OF = { ride: 'ride', wear: 'hat', pet: 'pet', toy: 'toy' };
-/** USE, in the bag panel. Rides, things to wear, pets and toys stay yours: using one again puts it away. */
+const SLOT_OF = { ride: 'ride', wear: 'hat', toy: 'toy' };
+/** USE, in the bag panel. Rides, things to wear and toys stay yours: using one again puts it away. */
 export function useGood(state, player, i) {
   const id = state.primer?.bag[i], good = GOODS[id];
   if (!good) return;
-  if (good.kind === 'pet') { // one at a time (petpower.js)
-    const off = player.pet === id;
-    player.pet = off ? '' : id;
-    delete player.gear?.pet;
-    return say(player, off ? `${good.name}: PUT AWAY` : `${good.name}: WITH YOU (R: ITS POWER)`);
-  }
   if (SLOT_OF[good.kind]) {
     const gear = (player.gear ??= {}), at = SLOT_OF[good.kind], off = gear[at] === id;
     if (off) delete gear[at]; else gear[at] = id;
@@ -333,7 +326,7 @@ export function useGood(state, player, i) {
 }
 
 /** How much faster your ride and your syrup make you. */
-export const paceOf = player => (GOODS[player.gear?.ride]?.speed ?? 1) * (player.buffs?.au_syrup ? 1.33 : 1) * (player.petHaste > 0 ? 1.8 : 1) * stiltPace(player);
+export const paceOf = player => (GOODS[player.gear?.ride]?.speed ?? 1) * (player.buffs?.au_syrup ? 1.33 : 1);
 
 /** Runs down what you have eaten, keeps five seconds of where you have been, and puts away what has left your bag. */
 export function tickGoods(state, player) {

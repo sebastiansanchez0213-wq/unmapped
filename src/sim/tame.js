@@ -1,4 +1,4 @@
-// TAMING (web only). Each alien who can come with you lives wild on its own world (the Lusk's is in pals.js): the
+// TAMING (web only). Each alien who can come with you lives wild on its own world: the
 // Lacunari on Osseon, the Hushed on Null and the Clotling on Corona. Walk up to it (never run), hold E to offer
 // it something to eat, and follow it when it scampers off. The third time, it is yours. The state is plain data:
 // ws.wild on that world, state.tamed (who you have) and state.companion (who is with you now).
@@ -6,7 +6,6 @@
 import { HELPERS, IDS, tamedBy as tamed, whatItDoes } from './helpers.js';
 import { shipKeep } from './shipzone.js';
 
-// (the Lusk is won as one of the creatures now: pals.js)
 export const WILD_ON = { Osseon: 'lacunari', Null: 'hushed', Corona: 'corona' };
 export const TRUST = 3, FEED_TICKS = 60, HOP_TICKS = 50;
 const NEAR = 84, STARTLE = 270;

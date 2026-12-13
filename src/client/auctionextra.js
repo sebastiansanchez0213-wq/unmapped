@@ -1,7 +1,6 @@
 // The Auction Moon's insides: the shops you can walk into, the Unwritten Book's pages, and what the things you buy look
 // like on you (on any planet). Drawing and this player's own clicks only.
 
-import { onStilts, stiltLift, STRIDE } from '../sim/petpower.js';
 import { VIEW_W as W, VIEW_H as H } from '../sim/space.js';
 import { ROOMS, GOODS, DREAMS, PAGES, RW, RH, PARTS, UNITS, roomAt, roomOf, stands3, exitOf, hash } from '../sim/auction.js';
 import { rgb } from './g.js';
@@ -172,31 +171,10 @@ export function drawGear(ctx, player, x, y, clock, on, cx, cy) {
   worn(ctx, player, gear, b, x, y, clock, on);
   ctx.restore();
 }
-/** The Stilton's own legs, strapped to your boots (at `up`): each in turn lifts, bends at the knee and swings through. */
-function stilts(ctx, player, x, y, up, on) {
-  const face = player.face ?? 'down', across = face === 'left' || face === 'right', way = face === 'left' ? -1 : 1;
-  const ph = (player.stiltT ?? 0) * STRIDE, walking = player.stiltT > 0;
-  const leg = (ax, ay, bx, by, wide) => { // square blocks from one joint to the next
-    const n = Math.ceil(Math.hypot(bx - ax, by - ay) / 3);
-    for (let k = 0; k <= n; k++) { const px = Math.round((ax + (bx - ax) * k / n) / 3) * 3, py = Math.round((ay + (by - ay) * k / n) / 3) * 3; box(ctx, px - 3, py, wide + 3, 3, '#14080a'); box(ctx, px, py, wide - 3, 3, '#5a3620'); box(ctx, px, py, 3, 3, '#8a5a34'); }
-  };
-  for (const s of [-1, 1]) {
-    const hip = x + s * 8 - 3, top = up + 21;
-    if (on) { box(ctx, hip - 4, top - 6, 15, 3, '#c89060'); box(ctx, hip - 4, top, 15, 3, '#8a5a34'); continue; } // the straps, over your boots
-    const raise = walking ? Math.max(0, Math.sin(ph) * s) : 0, swing = walking ? -Math.cos(ph) * s : 0;
-    const fx = hip + (across ? way * swing * 21 : s * 3), fy = y + 27 - raise * 21 + (across ? 0 : swing * 6 * (face === 'up' ? -1 : 1));
-    const kx = (hip + fx) / 2 + (across ? way * raise * 18 : s * raise * 9), ky = (top + fy) / 2 - raise * 9;
-    leg(hip, top, kx, ky, 9);
-    leg(kx, ky, fx, fy, 9);
-    box(ctx, kx - 6, ky - 3, 15, 6, '#14080a'); box(ctx, kx - 3, ky - 3, 9, 3, '#8a5a34'); // the knee
-    box(ctx, fx - 6 + (across ? way * 3 : 0), fy, 18, 6, '#14080a'); box(ctx, fx - 3 + (across ? way * 3 : 0), fy, 12, 3, '#5a3620'); // the foot
-  }
-}
 function worn(ctx, player, gear, b, x, y, clock, on) {
   const face = player.face ?? 'down', side = face === 'left' ? -1 : 1, across = face === 'left' || face === 'right', back = face === 'up';
-  const stilted = onStilts(player), ride = stilted ? null : gear.ride;
-  const lift = stilted ? stiltLift(player) : ride === 'au_stilts' ? 30 : ride === 'au_beetle' ? 14 : 0, up = y - lift;
-  if (stilted) stilts(ctx, player, x, y, up, on);
+  const ride = gear.ride;
+  const lift = ride === 'au_stilts' ? 30 : ride === 'au_beetle' ? 14 : 0, up = y - lift;
   const top = up + headTop(player.outfit, face);
   if (gear.hat === 'au_cape' && on === back) { // behind you, except when you have your back to us
     const sweep = player.moving ? 1 : 0;
