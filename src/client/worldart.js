@@ -6,6 +6,7 @@ import { standingWild } from './wildlife.js';
 import { standingHaul } from './haulart.js';
 import { paintAuction, standingAuction, shadeAuction } from './auctionart.js';
 import { bookInput, bookHud, bookOpen } from './auctionextra.js';
+import { hallInput, hallHud, hallOpen } from './exchangeart.js';
 import { paintProving, standingProving, shadeProving } from './provingart.js';
 import { indoorsOf } from './indoorsart.js';
 import { standingCurios } from './curioart.js';
@@ -46,7 +47,7 @@ import { paintStorm, standingStorm, ridingStorm, underStorm, overStorm, bannerSt
 
 export const ART = {
   Proving: { paint: paintProving, standing: standingProving, shade: shadeProving },
-  Auction: { paint: paintAuction, standing: standingAuction, shade: shadeAuction, input: bookInput, page: bookHud, captures: bookOpen },
+  Auction: { paint: paintAuction, standing: standingAuction, shade: shadeAuction, input: a => { bookInput(a); hallInput(a); }, page: (g, state) => { bookHud(g, state); hallHud(g, state); }, captures: () => bookOpen() || hallOpen() },
   Stormloom: { paint: paintStorm, standing: standingStorm, riding: ridingStorm, under: underStorm, over: overStorm, banner: bannerStorm, input: inputStorm, hud: hudStorm, captures: stormMapUp },
   Derma: {
     paint: paintDerma, shade: shadeDerma, banner: ws => `ODDITIES ${ws.odd.filter(Boolean).length} / 9`,

@@ -5,6 +5,7 @@
 import { nextRandom } from './rng.js';
 import { ask } from './choice.js';
 import { gain } from './bag.js';
+import { inHall, hallSolid, hallReach, exchange, ENTRANCE } from './exchange.js';
 import { kit, MOVES } from './moves.js';
 import { ITEMS } from './items.js';
 import { GOODS, DREAMS, ROOMS, PAGES } from './auctionstock.js';
@@ -59,7 +60,9 @@ export const SQUARES = QUARTERS.map((_, q) => {
   return { x: x - 650, y: Math.round(top - 60), w: 1300, h: Math.round(low - top + 120), q };
 });
 /** The foot of each square's landmark. */
-export const LANDMARKS = SQUARES.map(s => ({ x: s.x + s.w / 2, y: Math.round(s.y + s.h / 2 + 40), q: s.q }));
+export const LANDMARKS = SQUARES.map(s => (s.q === 6 ? { x: s.x + 150, y: s.y + 640, q: 6 } : { x: s.x + s.w / 2, y: Math.round(s.y + s.h / 2 + 40), q: s.q }));
+/** The doors of the Great Exchange, in the middle of the foot of its front. */
+export const EXCHANGE = { x: SQUARES[6].x + 720, y: SQUARES[6].y + 340 };
 const inSquare = (x, y, pad = 0) => SQUARES.some(s => x > s.x - pad && x < s.x + s.w + pad && y > s.y - pad && y < s.y + s.h + pad);
 const STREET = Object.keys(GOODS).filter(id => GOODS[id].kind === 'street');
 
@@ -171,6 +174,8 @@ SHOPS.filter(s => s.kind !== 'door').sort((a, b) => Math.hypot(a.x - PAD.x, a.y 
 
 const SHOPS_SET = new Set(SHOPS); // (the stands cleared from in front of doors are not there)
 export function solid(ws, x, y, player) {
+  if (inHall(x)) return hallSolid(x, y);
+  if (Math.abs(x - EXCHANGE.x) < 500 && y > EXCHANGE.y - 200 && y < EXCHANGE.y) return true;
   const k = roomOf(x);
   if (k >= 0) {
     const o = roomAt(k);
@@ -196,6 +201,8 @@ const money = p => (p.marks ??= START_MARKS);
 const say = (p, text) => { p.notice = text; p.noticeId = (p.noticeId ?? 0) + 1; };
 
 function inReach(ws, player) {
+  if (inHall(player.x)) return hallReach(player);
+  if (Math.hypot(player.x - EXCHANGE.x, (player.y - EXCHANGE.y - 20) * 1.5) < 110) return { x: EXCHANGE.x, y: EXCHANGE.y + 20, hall: true };
   const k = roomOf(player.x), near = (p, r) => Math.hypot(player.x - p.x, player.y - p.y) < r;
   if (k >= 0) {
     if (near(exitOf(k), 46)) return { ...exitOf(k), exit: true };
@@ -221,6 +228,9 @@ const TREASURE = new Set(['black_crown', 'epoch_key', 'root_key', 'null_heart', 
 const BASIC = new Set(['slash', 'dash']);
 const worth = id => (GOODS[id] ? Math.floor(GOODS[id].price / 2) : TREASURE.has(id) ? 300 : id.startsWith('sample_') ? 35 : 25);
 const called = id => ITEMS[id]?.[0].toUpperCase() ?? id.replaceAll('_', ' ').toUpperCase();
+export const ITEMS_NAME = called;
+/** What the Great Exchange pays, in glints: half as much again as a street buyer, in its own money. */
+export const fetches = id => Math.max(1, Math.round(worth(id) * 1.5 / 10));
 function offers(state, player) {
   const out = [...new Set(state.primer?.bag)].map(id => ({ kind: 'item', id, name: called(id), price: worth(id) }));
   for (const id of kit(player).slots) if (!BASIC.has(id) && MOVES[id]) out.push({ kind: 'power', id, name: `YOUR POWER, ${MOVES[id][0]}`, price: id === 'custom' ? 2000 : 500 });
@@ -375,7 +385,7 @@ function craft(state, player, c) {
 }
 /** The crowd is thick: you are jostled by whoever walks into you. */
 function jostle(ws, player) {
-  if (player.buffs?.au_ghost || roomOf(player.x) >= 0) return;
+  if (player.buffs?.au_ghost || inHall(player.x) || roomOf(player.x) >= 0) return;
   for (let i = 0; i < WALKERS; i++) {
     const w = walkerAt(i, ws.clock), dx = player.x - w.x, dy = player.y - w.y;
     if (Math.abs(dx) > 30 || Math.abs(dy) > 22) continue;
@@ -403,6 +413,7 @@ export const auction = {
   },
   command(state, ws, player, c) {
     if (c.type === 'craftPower') { craft(state, player, c); return true; }
+    if (c.type === 'exchange') { exchange(state, player, c, fetches, called); return true; }
     return c.type === 'choose' && choose(state, player, c.k);
   },
   target: (state, ws, player) => inReach(ws, player),
@@ -414,7 +425,13 @@ export const auction = {
       delete ws.jobs[player.id];
       player.marks = money(player) + pay;
       say(player, `DELIVERED. +${pay} MARKS (${player.marks})`);
-    } else if (t.show) look(state, player, t.show);
+    } else if (t.hall) {
+      player.back = { x: player.x, y: player.y };
+      delete player.trail;
+      Object.assign(player, { x: ENTRANCE.x, y: ENTRANCE.y });
+      say(player, 'THE GREAT EXCHANGE. SELL FOR GLINTS, AND PUT THINGS BY AT THE BANK.');
+    } else if (t.desk) player.desk = { n: (player.desk?.n ?? 0) + 1, kind: t.desk.kind };
+    else if (t.show) look(state, player, t.show);
     else if (t.exit) { Object.assign(player, player.back ?? PAD); delete player.back; delete player.trail; }
     else if (t.shop.kind === 'door') {
       player.back = { x: player.x, y: player.y };
@@ -423,5 +440,5 @@ export const auction = {
       say(player, ROOMS[t.shop.room][0]);
     } else talk(state, ws, player, t.shop);
   },
-  objectives: () => [['EARN MARKS: CARRY PARCELS, OR SELL TO A BUYER', false, true], ['BUY WHAT YOU LIKE: PRESS E AT A SHOP', false, true]],
+  objectives: () => [['EARN MARKS: CARRY PARCELS, OR SELL TO A BUYER', false, true], ['BUY WHAT YOU LIKE: PRESS E AT A SHOP', false, true], ['THE GREAT EXCHANGE: NORTH-EAST OF THE SHIP', false, true]],
 };

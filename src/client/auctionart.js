@@ -9,6 +9,8 @@ import { textWidth } from './pixeltext.js';
 import { apart } from './apart.js';
 import { flatIcon } from './auctionicons.js';
 import { inShop, paintRoom, standingRoom, shadeRoom } from './auctionextra.js';
+import { paintHall, standingHall, shadeHall, exchangeOutside } from './exchangeart.js';
+import { inHall } from '../sim/exchange.js';
 import { ROOMS, roomOf } from '../sim/auction.js';
 
 const P = 3;
@@ -128,6 +130,7 @@ function square(ax, ay) {
 }
 
 export function paintAuction(g, ws, cx, cy) {
+  if (inHall(cx + W / 2)) return paintHall(g, cx, cy);
   if (inShop(cx)) return paintRoom(g, cx, cy);
   const ctx = g.ctx, was = ctx.imageSmoothingEnabled;
   ctx.imageSmoothingEnabled = false;
@@ -274,9 +277,11 @@ function steam(ctx, x, y, clock, k) {
   }
 }
 export function standingAuction(g, ws, cx, cy) {
+  if (inHall(cx + W / 2)) return standingHall(g, cx, cy, ws.clock, whole);
   if (inShop(cx)) return standingRoom(g, cx, cy, ws.clock, whole);
   const out = [], clock = ws.clock, ctx = g.ctx;
   const seen = (x, y) => x > cx - 130 && x < cx + W + 130 && y > cy - 60 && y < cy + H + 210;
+  out.push(...exchangeOutside(g, cx, cy));
   for (const l of LANDMARKS) if (Math.abs(l.x - cx - W / 2) < W && l.y > cy - 100 && l.y < cy + H + 520) out.push({ id: `au mark ${l.q}`, y: l.y, draw: () => { const img = landmark(l.q, Math.floor(clock / 10) % 3); ctx.imageSmoothingEnabled = false; ctx.drawImage(img, Math.round(l.x - cx - img.width * P / 2), Math.round(l.y - cy - img.height * P + 4 * P), img.width * P, img.height * P); } });
   for (const s of SHOPS) {
     if (!s.stall || !seen(s.x, s.y)) continue;
@@ -302,6 +307,7 @@ export function shadeAuction(g, ws, x, y, clock, player) {
     g.color(36, 48, 104); g.fill(Math.round(W / 2 - mw / 2) - 12, 14, mw + 24, 26);
     g.text(marks, Math.round(W / 2 - mw / 2), 20, 2, rgb(255, 214, 80));
   };
+  if (inHall(player.x)) return shadeHall(g, player);
   if (roomOf(player.x) >= 0) { purse(); return shadeRoom(g, player); }
   const cx = player.x - x, cy = player.y - y, ctx = g.ctx;
   const R = (px, py, w, h, col) => { ctx.fillStyle = col; ctx.fillRect(Math.round(px / P) * P, Math.round(py / P) * P, w, h); };
