@@ -30,6 +30,7 @@ const furthest = n => Math.max(0, n * STEP + 2 - LIST.h);
 const card = (i, scroll = 0) => ({ x: LIST.x + 6, y: LIST.y + 4 + i * STEP - scroll, w: LIST.w - 12, h: BAR });
 const visit = r => ({ x: r.x + 308, y: r.y + 28, w: 76, h: 17 });
 const complete = r => ({ x: r.x + 392, y: r.y + 28, w: 96, h: 17 });
+const skyCity = r => ({ x: r.x + r.w - 372, y: r.y + 28, w: 156, h: 17 }); // on Stormloom's bar
 const EVERYTHING = { x: 664, y: 12, w: 248, h: 26 }; // skip to the Everything ending
 const SHORT = { soulmaw: 'SOULMAW', inkbeard: 'INKBEARD' }; // two bosses share a card there
 /** The boss buttons at the right of a planet's bar: each boss there, with where its START and END are. */
@@ -146,6 +147,7 @@ export class HoverPanel {
         if (mouse.down && inRect(mouse, TRACK)) this.slide((mouse.y - TRACK.y) / TRACK.h * (n * STEP) - LIST.h / 2);
         const seen = clicks.filter(c => inRect(c, LIST)), press = r => seen.some(c => inRect(c, r));
         const go = i => { commands.push({ type: 'hoverVisit', planet: order[i] }); this.menu = null; sfx('open', 70); };
+        const up = () => { commands.push({ type: 'hoverSkyCity' }); this.menu = null; sfx('open', 70); };
         const finish = i => { commands.push({ type: 'hoverComplete', planet: order[i] }); sfx('select', 60); };
         const battle = (boss, at) => { commands.push({ type: 'hoverBoss', boss, at }); this.menu = null; sfx('open', 70); };
         // 1 and 2: the start and end of the chosen planet's boss; 3 and 4: of its second
@@ -156,6 +158,7 @@ export class HoverPanel {
           this.menu = null;
           sfx('open', 70);
         } else if (chosen) battle(chosen.id, keyed & 1 ? 'end' : 'start');
+        else if (keyed === 0 && order[this.row] === 'Stormloom') up();
         else if (pressed.has('enter') || pressed.has('e')) go(this.row);
         else if (pressed.has('c')) finish(this.row);
         else {
@@ -164,6 +167,7 @@ export class HoverPanel {
             const from = there.find(f => press(f.start)), to = there.find(f => press(f.end));
             if (from) battle(from.id, 'start');
             else if (to) battle(to.id, 'end');
+            else if (name === 'Stormloom' && press(skyCity(r))) up();
             else if (press(complete(r))) finish(i);
             else if (press(r)) go(i); // anywhere else on its bar
           });
@@ -331,6 +335,11 @@ export class HoverPanel {
     }
     button(visit(r), 'VISIT', [74, 94, 66]);
     button(complete(r), done ? 'DONE' : 'COMPLETE', done ? [52, 48, 54] : [74, 94, 66], done ? rgb(196, 190, 176) : '#fff');
+    if (name === 'Stormloom') {
+      const box = skyCity(r);
+      if (inRect(this.mouse, box)) { g.color(255, 232, 140); g.fill(box.x - 2, box.y - 2, box.w + 4, box.h + 4); }
+      button(box, 'GO TO SKY CITY  (1)', [40, 120, 190]);
+    }
     for (const f of fights(name, r)) {
       g.text(f.text, f.x, f.y + 5, 1, rgb(255, 232, 140));
       for (const [box, text, fill] of [[f.start, 'START', [74, 94, 66]], [f.end, 'END', [92, 40, 120]]]) {

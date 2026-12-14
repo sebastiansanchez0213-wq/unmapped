@@ -5,6 +5,7 @@
 // Only the first player (you, or a lobby's host) may use it. No drawing, no input.
 
 import { WORLDS } from './worlds.js';
+import { PORT } from './aero.js';
 import { MAP_W, MAP_H, solid as primerSolid, shipPlace, land, putOutside, isTool, TOOL_LIMIT } from './primer.js';
 import { gain, itemName } from './bag.js';
 import { TOOL_NAME as TIME_TOOL } from './tempustime.js';
@@ -115,6 +116,21 @@ function heaven(state, player) {
   say(player, 'HEAVEN');
 }
 
+/** Hovermode's button on Stormloom's bar: straight to the sky city, with no three minutes on the cable. */
+function skyCity(state, player) {
+  visit(state, 'Stormloom');
+  const ws = state.worlds.Stormloom;
+  const out = Object.values(state.players).filter(p => p.area === 'planet');
+  if (!ws || !out.includes(player)) return say(player, 'COULD NOT GET THERE');
+  ws.city = true;
+  out.forEach((p, k) => {
+    delete p.ride;
+    delete p.hop;
+    Object.assign(p, { x: PORT.x + k * 36, y: PORT.y + 40, lift: 0, frozen: 0, talk: null });
+  });
+  say(player, 'THE SKY CITY. PRESS M FOR THE MAP.');
+}
+
 /** Switched off inside a wall: put down at the nearest open ground. */
 function settle(state, player) {
   if (player.area !== 'planet' || !state.landed) return;
@@ -176,6 +192,7 @@ export function hoverCommand(state, player, c) {
   else if (c.type === 'hoverReset') Object.assign(hover, { zoom: NORMAL_ZOOM, size: NORMAL_SIZE, speed: NORMAL_SPEED });
   else if (c.type === 'hoverGive') give(state, player, c.item);
   else if (c.type === 'hoverVisit') visit(state, c.planet);
+  else if (c.type === 'hoverSkyCity') skyCity(state, player);
   else if (c.type === 'hoverSpawn') spawn(state, player, c);
   else if (c.type === 'hoverSpawnClear') { delete state.spawned?.[state.landed]; delete state.good?.life?.[state.landed]; say(player, 'ALL ANIMALS REMOVED'); }
   else if (c.type === 'hoverBoss') boss(state, player, c.boss ?? 'puppet', c.at);
