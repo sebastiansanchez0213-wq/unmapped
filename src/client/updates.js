@@ -3,6 +3,7 @@
 // `big` ones are what "BIG UPDATES ONLY" keeps. Keep it to releases worth reading.
 
 export const UPDATES = [
+  { title: 'VERSION 2.16.1: VESPER, UNHURRIED', text: 'Her shots fly slower, her marks on the floor warn you for longer, and there is a longer breather between one attack and the next.' },
   { big: true, title: 'VERSION 2.16: VESPER, THE STORM CROWN', text: 'The story under the sky city is fighting all the way now: no valves, fuses or levers. Vesper is one great battle: huge and slow, with attacks you can see coming, calling crowds into the ring twice. You get 3 lives against Vesper. Health bars show only for a few seconds after a hit. The screen is cleared while you fight, and the soul lights come with you, attacking one at a time.' },
   { title: 'VERSION 2.15', text: 'Q skips cutscenes: the story under the sky city, the opening of the last fight and the endings.' },
   { title: 'VERSION 2.14.2', text: 'Health bars in the storm ring: each enemy has one, just over its head, and it goes when the enemy does. The stray bars floating above them are gone.' },
@@ -43,4 +44,4 @@ export const UPDATES = [
   { big: true, title: 'VERSION 1.1: THE PUPPET MASTER', text: 'A FINAL BOSS, THE BIG BOSS REWORK, THE GODS, HOVER MODE, HEAVEN AND THE ARK.' },
   { big: true, title: 'VERSION 1.0: FIRST FLIGHT', text: 'THE SHIP, THE FIRST PLANETS AND PIP, IN YOUR BROWSER.' },
 ];
-export const VERSION = '2.16';
+export const VERSION = '2.16.1';

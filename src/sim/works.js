@@ -101,7 +101,7 @@ export const BOSSES = {
   squall2: who('SQUALL', 'BACK AGAIN', 'squall', 250, 2.6, 110, ['fan', 'charge', 'gust']),
   haze2: who('HAZE', 'BACK AGAIN', 'haze', 230, 2.3, 120, ['split', 'fan', 'blink']),
   cirra2: who('CIRRA', 'BACK AGAIN', 'cirra', 250, 2.4, 110, ['frost', 'spray', 'ring']),
-  vesper: who('VESPER', 'THE STORM CROWN', 'crown', 420, 0.5, 215, ['ring', 'fan', 'slam', 'bolt'], { big: true }), // one great battle: huge and slow, and fair
+  vesper: who('VESPER', 'THE STORM CROWN', 'crown', 420, 0.5, 320, ['ring', 'fan', 'slam', 'bolt'], { big: true }), // one great battle: huge and slow, and fair
 };
 
 // ---- the story, in order. Every step is a checkpoint. ----
@@ -417,7 +417,7 @@ function hurt(w, p, crew) {
   say(p, `${foe} KNOCKED YOU OUT. THIS PART AGAIN.`);
 }
 
-const shot = (w, x, y, angle, speed, c) => w.shots.push({ x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, t: 0, c });
+const shot = (w, x, y, angle, speed, c, t = 0) => w.shots.push({ x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, t, c }); // (they last until t is 190)
 const poof = (w, x, y) => w.poofs.push({ x, y, t: 0 });
 const clamp = (e, [x0, y0, x1, y1]) => { e.x = Math.max(x0, Math.min(x1, e.x)); e.y = Math.max(y0, Math.min(y1, e.y)); };
 const shove = (p, dx, dy) => { const ok = below(p.y) ? open : Aero.open; if (ok(p.x + dx, p.y)) p.x += dx; if (ok(p.x, p.y + dy)) p.y += dy; };
@@ -492,10 +492,10 @@ function bossTick(state, w, b, here, crew) {
       const move = b.fake ? 'none' : s.moves[b.k++ % s.moves.length];
       const hop = () => { b.x = x0 + (w.n + b.k * 373 + state.tick) % Math.max(1, x1 - x0); b.y = p.y > (y0 + y1) / 2 ? y0 + 90 : y1 - 90; };
       if (s.big) { // huge, slow to come, and there is room to get out of the way of it
-        if (move === 'ring') for (let k = 0; k < 12; k++) shot(w, b.x, b.y, k * Math.PI / 6 + b.k * 0.26, 1.7, b.id);
-        else if (move === 'fan') for (let k = -2; k <= 2; k++) shot(w, b.x, b.y, aim + k * 0.3, 2.1, b.id);
-        else if (move === 'slam') { for (const k of [0, 1]) w.marks.push({ x: p.x + k * 380, y: p.y + k * 70, r: 160, t: -55 - k * 30 }); b.hold = 140; }
-        else { w.marks.push({ x: p.x, y: p.y, dx: Math.cos((b.k % 4) * 0.785), dy: Math.sin((b.k % 4) * 0.785), line: true, w: 65, len: 1100, t: -55 }); b.hold = 115; }
+        if (move === 'ring') for (let k = 0; k < 12; k++) shot(w, b.x, b.y, k * Math.PI / 6 + b.k * 0.26, 1.2, b.id, -200);
+        else if (move === 'fan') for (let k = -2; k <= 2; k++) shot(w, b.x, b.y, aim + k * 0.3, 1.5, b.id, -130);
+        else if (move === 'slam') { for (const k of [0, 1]) w.marks.push({ x: p.x + k * 380, y: p.y + k * 70, r: 160, t: -85 - k * 45 }); b.hold = 200; }
+        else { w.marks.push({ x: p.x, y: p.y, dx: Math.cos((b.k % 4) * 0.785), dy: Math.sin((b.k % 4) * 0.785), line: true, w: 65, len: 1100, t: -85 }); b.hold = 150; }
       }
       else if (move === 'ring') { const n = angry ? 15 : 11; for (let k = 0; k < n; k++) shot(w, b.x, b.y, k * Math.PI * 2 / n + b.k * 0.3, 4.4, b.id); }
       else if (move === 'fan') for (let k = -2; k <= 2; k++) shot(w, b.x, b.y, aim + k * 0.24, angry ? 6 : 5.2, b.id);
