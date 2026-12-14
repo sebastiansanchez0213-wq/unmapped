@@ -148,22 +148,21 @@ const decorArt = o => art(`decor${o.style}${o.v}`, 56, 56, 28, 50, () => {
     R(27, 4, 2, 8, '#e8f4ff'); orb(28, 5, 3, 3, '#a0f8e0');
   }
 });
-const stationArt = () => art('station', 120, 86, 60, 76, () => {
-  for (const x of [26, 90]) slab([[x, 76], [x + 1, 30], [x + 5, 30], [x + 6, 76]], '#f4faff', false);
-  slab([[32, 34], [90, 34], [90, 62], [32, 62]], '#a8e8f8', false); R(36, 38, 4, 20, '#f4ffff'); R(32, 62, 58, 4, '#20a8e0');
-  slab([[6, 30], [18, 12], [114, 4], [110, 22]], '#20b8e0', false); R(16, 24, 92, 3, '#ffffff');
-  slab([[52, 0], [72, -2], [72, 12], [52, 14]], '#ffc830', false);
+const stationArt = () => art('station', 120, 100, 60, 86, () => {
+  flat([[10, 40], [24, 26], [96, 26], [110, 40], [110, 76], [96, 90], [24, 90], [10, 76]], '#c8ecfc');
+  layer(60, 86, { r: [[-38, -44, 38, -6, 12]], lift: 24, h: 4, roof: 'hip', c: '#20b8e0' });
+  for (const x of [26, 92]) R(x, 58, 4, 24, '#f4faff');
+  R(52, 34, 16, 8, '#ffc830');
 });
 const kioskPostArt = () => art('cloudpost', 80, 76, 40, 68, () => {
   orb(40, 47, 28, 22, '#f4faff'); orb(40, 26, 34, 14, '#ff9840'); orb(40, 49, 17, 11, '#2870b8'); orb(40, 49, 14, 8, '#c8f4ff');
   orb(33, 52, 6, 4, '#ffc870'); orb(48, 50, 6, 5, '#ffc870');
   R(38, 0, 3, 14, '#e8f4ff'); R(41, 1, 12, 7, '#ff9840');
 });
-const stageArt = () => art('stage', 190, 96, 95, 84, () => {
-  slab([[20, 66], [24, 26], [166, 26], [170, 66]], '#c8f0f8', false); for (let x = 44; x < 160; x += 24) R(x, 30, 3, 36, '#ffffff');
-  slab([[4, 30], [40, 4], [150, 4], [186, 30]], '#38c868', false); R(8, 27, 176, 4, '#ffffff');
-  for (const x of [12, 170]) slab([[x, 82], [x + 1, 30], [x + 7, 30], [x + 8, 82]], '#f4faff', false);
-  slab([[4, 82], [14, 66], [176, 66], [186, 82]], '#f4faff', false); R(14, 74, 162, 2, '#30c0f0');
+const stageArt = () => art('stage', 190, 120, 95, 100, () => {
+  flat([[8, 46], [44, 10], [146, 10], [182, 46], [182, 84], [150, 110], [40, 110], [8, 84]], '#f4faff');
+  flat([[20, 50], [50, 22], [140, 22], [170, 50], [170, 80], [144, 98], [46, 98], [20, 80]], '#ffd8ec');
+  for (let k = 0; k < 5; k++) slab([[36 + k * 26, 30], [50 + k * 26, 30], [44 + k * 26, 44]], ['#ff68a8', '#ffc830', '#38c868', '#3890f0', '#9878f8'][k], false);
 });
 const telescopeArt = () => art('telescope', 44, 56, 22, 50, () => {
   R(20, 30, 4, 20, '#80a8d0'); pill(12, 46, 20, 7, 3, '#f4faff');
@@ -264,8 +263,6 @@ function scenery(ctx, cx, cy, clock) {
 const SIZE = 60, SPAN = SIZE * P, HULL = 23; // dots, units, and how deep the hull hangs below the deck
 const chunks = new Map();
 const PAVE = A.CENTRES;
-/** How far out from the middle of an eight-cornered square: 1 is its edge. */
-const corner = (x, y, [cx, cy, a, b]) => { const u = Math.abs(x - cx) / a, v = Math.abs(y - cy) / b; return Math.max(u, v, (u + v) / 1.45); };
 function dotColour(x, y, i, j) {
   if (!A.onDeck(x, y)) {
     let d = 1;
@@ -296,8 +293,10 @@ function dotColour(x, y, i, j) {
   }
   if (rim > -20) return '#ffffff';
   if (rim > -36) return '#78c8e8';
+  const ringAt = A.MARKS[4], from = Math.hypot(x - ringAt.x, (y - ringAt.y) * 1.25);
+  if (from > 120 && from < 252) return ['#ff7080', '#ffa048', '#ffe058', '#68e860', '#48c8f8', '#9878f8'][Math.floor((252 - from) / 22)];
   for (const p of PAVE) {
-    const d = corner(x, y, p);
+    const d = A.outOf(x, y, p);
     if (d > 1.07) continue;
     if (d > 1) return '#58b838';
     if (d > 0.95) return '#ffffff';
@@ -505,139 +504,101 @@ function furniture(ctx, o, x, y, clock) {
 }
 
 // ---- the things outdoors ----
-// ---- the buildings: straight white walls, pitched and stepped roofs, tall blue glass ----
+// ---- the buildings, seen from above: the roof, and under its south edge a short wall with the door ----
 const flat = (Q, c) => slab(Q, c, false);
-/** A pane of glass: white frame, sky in the top of it, and a streak of light across. */
-function glass(x, y, w, h) {
-  R(x - 2, y - 2, w + 4, h + 4, '#ffffff');
-  R(x, y, w, h, '#1c78c8');
-  R(x, y, w, Math.round(h * 0.45), '#48b0f0');
-  for (let k = 0; k < Math.min(w, h); k += 1) R(x + k, y + Math.min(w, h) - 2 - k, 2, 2, '#c8f4ff');
-}
-/** Walls that lean in a touch as they rise, on a pale stone foot. */
-function walls(x, b, hw, h, c = '#f4faff') {
-  flat([[x - hw, b], [x - hw + 3, b - h], [x + hw - 3, b - h], [x + hw, b]], c);
-  R(x - hw - 2, b - 6, hw * 2 + 4, 6, '#a8d0f0');
-}
-function door(x, b) {
-  flat([[x - 11, b], [x - 11, b - 24], [x - 6, b - 30], [x + 6, b - 30], [x + 11, b - 24], [x + 11, b]], '#ffffff');
-  R(x - 7, b - 22, 14, 22, '#1870b8'); R(x - 5, b - 20, 4, 18, '#88e0ff'); R(x + 3, b - 12, 2, 4, '#ffe060');
-}
-/** A striped shop blind. */
-function awning(x, y, hw, c) {
-  flat([[x - hw - 4, y + 10], [x - hw + 4, y - 4], [x + hw - 4, y - 4], [x + hw + 4, y + 10]], c);
-  for (let k = -hw + 8; k < hw - 6; k += 18) slab([[x + k + 2, y - 2], [x + k + 8, y - 2], [x + k + 6, y + 8], [x + k - 2, y + 8]], '#ffffff', false);
-}
-const rows = (x, b, hw, from, n, step, cols, w = 12, h = 18) => {
-  for (let j = 0; j < n; j++) for (let i = 0; i < cols; i++) glass(Math.round(x - hw + (hw * 2) * (i + 0.5) / cols - w / 2), b - from - j * step - h, w, h);
-};
-const greens = (x, y, hw) => { for (let k = -hw + 6; k < hw - 4; k += 11) orb(x + k, y - 4 - (k & 2), 6, 5, k % 3 ? '#44c430' : '#78dc38'); };
-const ROOF = {
-  gable(x, y, hw, c) { flat([[x - hw - 8, y + 5], [x - 4, y - 30], [x + 4, y - 30], [x + hw + 8, y + 5]], c); R(x - hw - 6, y + 3, hw * 2 + 12, 4, '#ffffff'); glass(x - 6, y - 14, 12, 10); },
-  mansard(x, y, hw, c) { flat([[x - hw - 6, y + 3], [x - hw + 10, y - 26], [x + hw - 10, y - 26], [x + hw + 6, y + 3]], c); R(x - hw + 10, y - 28, hw * 2 - 20, 4, '#ffffff'); for (const s of [-1, 1]) { const u = x + s * hw * 0.45; flat([[u - 11, y - 8], [u, y - 20], [u + 11, y - 8]], '#ffffff'); glass(u - 5, y - 8, 10, 9); } R(x - hw - 6, y + 1, hw * 2 + 12, 4, '#ffffff'); },
-  shed(x, y, hw, c) { flat([[x - hw + 2, y + 2], [x + hw - 2, y - 24], [x + hw - 2, y + 2]], '#e4f2fc'); flat([[x - hw - 8, y + 4], [x + hw + 8, y - 30], [x + hw + 8, y - 20], [x - hw - 8, y + 13]], c); for (let k = 0; k < 4; k++) R(x - hw + 12 + k * (hw / 2), y - 1 - k * 6, 10, 2, '#e0ffff'); },
-};
-function house(x, b, hw, h, roof, c, floors, cols) {
-  walls(x, b, hw, h);
-  rows(x, b, hw - 4, 42, floors, 30, cols);
-  R(x - hw, b - 38, hw * 2, 4, c);
-  glass(x - hw + 8, b - 28, 18, 20); glass(x + hw - 26, b - 28, 18, 20);
-  door(x, b);
-  ROOF[roof](x, b - h, hw, c);
-}
-/** A tall glass block with its top cut on the slant. */
-function office(x, b, hw, h, c) {
-  flat([[x - hw, b], [x - hw + 5, b - h], [x + hw - 5, b - h - 28], [x + hw, b]], c);
-  for (let y = b - 44; y > b - h + 4; y -= 18) { R(x - hw + 4, y, hw * 2 - 8, 2, '#e8ffff'); R(x - hw + 4, y + 2, hw * 2 - 8, 2, tone(c, '#0c3478', 0.25)); }
-  for (let k = -hw + 18; k < hw - 8; k += 18) R(x + k, b - h + 6, 2, h - 44, '#c8f0ff');
-  for (let k = 0; k < hw; k++) { R(x - hw + 8 + k, b - h + 40 - k, 4, 2, '#f0ffff'); R(x - hw + 8 + k, b - h + 56 - k, 2, 2, '#f0ffff'); }
-  slab([[x - hw + 1, b - h + 2], [x + hw - 1, b - h - 30], [x + hw - 1, b - h - 22], [x - hw + 1, b - h + 10]], '#ffffff', false);
-  walls(x, b, hw + 4, 34); glass(x - hw + 4, b - 28, 18, 20); glass(x + hw - 22, b - 28, 18, 20); door(x, b);
-}
-/** Stepped back floor by floor, with a garden on every step. */
-function terrace(x, b, hw, c) {
-  walls(x, b, hw, 48); rows(x, b, hw - 4, 24, 1, 30, 1, 14, 16); glass(x - hw + 8, b - 30, 18, 18); glass(x + hw - 26, b - 30, 18, 18);
-  R(x - hw - 4, b - 52, hw * 2 + 8, 6, c); greens(x, b - 52, hw);
-  flat([[x - hw + 12, b - 54], [x - hw + 14, b - 96], [x + hw - 14, b - 96], [x + hw - 12, b - 54]], '#f4faff'); rows(x, b, hw - 16, 64, 1, 30, 3);
-  R(x - hw + 8, b - 100, hw * 2 - 16, 6, c); greens(x, b - 100, hw - 14);
-  flat([[x - hw + 24, b - 102], [x - hw + 26, b - 138], [x + hw - 26, b - 138], [x + hw - 24, b - 102]], '#f4faff'); rows(x, b, hw - 28, 110, 1, 30, 2);
-  ROOF.shed(x, b - 138, hw - 24, c);
-  door(x, b);
-}
-const sign = (x, y, draw) => { flat([[x - 18, y], [x - 18, y - 22], [x - 12, y - 28], [x + 12, y - 28], [x + 18, y - 22], [x + 18, y]], '#ffffff'); draw(x, y - 14); };
-/** A shop: two floors, a blind over the window and its mark on the roof. */
-function shop(x, b, c, roof, mark) {
-  walls(x, b, 42, 84);
-  rows(x, b, 36, 50, 1, 30, 3, 16, 22);
-  glass(x - 36, b - 30, 22, 24); glass(x + 14, b - 30, 22, 24);
-  door(x, b);
-  awning(x, b - 40, 42, c);
-  ROOF[roof](x, b - 84, 42, c);
-  sign(x, b - (roof === 'shed' ? 108 : 110), mark);
-}
-const HOUSES = {
-  tea: (x, b) => shop(x, b, '#ff68a8', 'mansard', (u, v) => { flat([[u - 8, v - 7], [u + 8, v - 7], [u + 5, v + 10], [u - 5, v + 10]], '#f0c080'); for (let k = -1; k <= 1; k++) R(u + k * 4 - 1, v + 5, 2, 2, '#503018'); R(u + 2, v - 15, 3, 10, '#38c868'); }),
-  toy: (x, b) => shop(x, b, '#9878f8', 'gable', (u, v) => { flat([[u, v - 12], [u + 10, v], [u, v + 12], [u - 10, v]], '#ffc830'); R(u - 1, v - 10, 2, 20, '#ff68a8'); R(u - 8, v - 1, 16, 2, '#ff68a8'); }),
-  fish: (x, b) => shop(x, b, '#3890f0', 'mansard', (u, v) => { flat([[u - 9, v], [u - 2, v - 7], [u + 7, v], [u - 2, v + 7]], '#ff9830'); flat([[u + 5, v], [u + 13, v - 7], [u + 13, v + 7]], '#ff9830'); R(u - 4, v - 2, 2, 2, '#402010'); }),
-  post: (x, b) => shop(x, b, '#ff9830', 'gable', (u, v) => { flat([[u - 11, v - 7], [u + 11, v - 7], [u + 11, v + 8], [u - 11, v + 8]], '#fff0d0'); slab([[u - 11, v - 7], [u + 11, v - 7], [u, v + 2]], '#ff9830', false); }),
-  gable0: (x, b) => house(x, b, 34, 104, 'gable', '#38c868', 2, 2),
-  gable1: (x, b) => house(x, b, 36, 76, 'gable', '#ff68a8', 1, 2),
-  mansard0: (x, b) => house(x, b, 40, 104, 'mansard', '#20b8e0', 2, 3),
-  mansard1: (x, b) => house(x, b, 36, 134, 'mansard', '#9878f8', 3, 2),
-  shed0: (x, b) => house(x, b, 36, 92, 'shed', '#3890f0', 2, 2),
-  shed1: (x, b) => house(x, b, 34, 122, 'shed', '#38c868', 3, 2),
-  step0: (x, b) => terrace(x, b, 44, '#20b8e0'),
-  step1: (x, b) => terrace(x, b, 44, '#38c868'),
-  glass0: (x, b) => office(x, b, 32, 180, '#30a8e8'),
-  glass1: (x, b) => office(x, b, 30, 150, '#28c0b0'),
-  first(x, b) {
-    walls(x, b, 52, 70); rows(x, b, 46, 40, 1, 30, 4, 12, 20); glass(x - 44, b - 30, 22, 22); glass(x + 22, b - 30, 22, 22); R(x - 58, b - 76, 116, 8, '#20b8e0');
-    for (const [y, hw, tall, c] of [[78, 36, 76, '#48b0f0'], [160, 26, 62, '#30c8d0'], [228, 16, 44, '#48d890']]) {
-      flat([[x - hw, b - y], [x - hw + 5, b - y - tall], [x + hw - 5, b - y - tall], [x + hw, b - y]], c);
-      for (let k = -hw + 10; k < hw - 6; k += 12) R(x + k, b - y - tall + 4, 2, tall - 8, '#e0fcff');
-      flat([[x - hw - 6, b - y - tall], [x - hw, b - y - tall - 8], [x + hw, b - y - tall - 8], [x + hw + 6, b - y - tall]], '#ffffff');
+const inRect = (x, y, [x0, y0, x1, y1, c]) => x >= x0 && x < x1 && y >= y0 && y < y1 && Math.min(x - x0, x1 - 1 - x) + Math.min(y - y0, y1 - 1 - y) >= (c ?? 0);
+function layer(x0, base, l, seed) {
+  const foot = (x, y) => l.r.some(r => inRect(x, y, r));
+  const roof = (x, y) => foot(x, y + l.lift + l.h);
+  const wall = (x, y) => { for (let k = l.lift; k < l.lift + l.h; k += 2) if (foot(x, y + k)) return true; return foot(x, y + l.lift + l.h - 1); };
+  const bx0 = Math.min(...l.r.map(r => r[0])), bx1 = Math.max(...l.r.map(r => r[2])), by0 = Math.min(...l.r.map(r => r[1])) - l.lift - l.h, by1 = Math.max(...l.r.map(r => r[3])) - l.lift;
+  const c = l.c, edge = tone(c, '#0c3478', 0.55);
+  for (let y = by0 - 1; y <= by1 + 1; y++) for (let x = bx0 - 1; x <= bx1; x++) {
+    let col = null;
+    if (roof(x, y)) {
+      const gx = x, gy = y + l.lift + l.h;
+      let m = -1, side = 0, second = 99, box = l.r[0];
+      for (const r of l.r) {
+        if (!inRect(gx, gy, r)) continue;
+        const d = [gy - r[1], gx - r[0], r[2] - 1 - gx, r[3] - 1 - gy]; // top, left, right, bottom
+        const low = Math.min(...d);
+        if (low > m) { m = low; side = d.indexOf(low); second = [...d].sort((a, b) => a - b)[1]; box = r; }
+      }
+      if (l.roof === 'hip') {
+        col = [tone(c, '#ffffff', 0.34), tone(c, '#ffffff', 0.12), tone(c, '#0c3478', 0.12), tone(c, '#0c3478', 0.24)][side];
+        if ((side === 0 || side === 3 ? gy : gx) % 7 === 0) col = tone(col, '#0c3478', 0.18);
+        if (second - m < 3) col = tone(c, '#ffffff', 0.62);
+      } else if (l.roof === 'oct') {
+        const a = (Math.atan2((gy - (box[1] + box[3]) / 2) / (box[3] - box[1]), (gx - (box[0] + box[2]) / 2) / (box[2] - box[0])) / (Math.PI / 4) + 8.5) % 8, k = Math.floor(a);
+        col = tone(c, k >= 4 && k <= 7 ? '#ffffff' : '#0c3478', [0.1, 0.18, 0.28, 0.14, 0.14, 0.34, 0.45, 0.28][k]);
+        if (a - k < 0.1) col = '#f4ffff';
+      } else if (l.roof === 'glass') {
+        col = (gx + gy + 200) % 34 < 7 ? tone(c, '#ffffff', 0.55) : tone(c, '#0c78c8', gy > (box[1] + box[3]) / 2 ? 0.3 : 0.08);
+        if ((gx + 200) % 14 < 2 || (gy + 200) % 14 < 2) col = '#f4ffff';
+      } else col = m < 5 ? '#ffffff' : m < 8 ? '#a8c8e8' : (gx + gy) % 9 === 0 ? '#cfe6f6' : '#e4f4fc';
+      if (m < 2 && l.roof !== 'deck') col = '#ffffff';
+      if (l.roof === 'deck' && m < 2) col = c;
+      if (!roof(x, y + 1) || !roof(x - 1, y) || !roof(x + 1, y) || !roof(x, y - 1)) col = edge;
+    } else if (wall(x, y)) {
+      col = !wall(x, y + 4) ? '#a8d0f0' : roof(x, y - 3) || roof(x, y - 1) ? tone(c, '#0c3478', 0.1) : !wall(x - 3, y) ? '#ffffff' : !wall(x + 3, y) ? '#c4daf0' : '#f4faff';
     }
-    flat([[x - 10, b - 280], [x - 2, b - 330], [x + 2, b - 330], [x + 10, b - 280]], '#f4faff');
-    flat([[x, b - 344], [x + 7, b - 334], [x, b - 324], [x - 7, b - 334]], '#80ffd0');
-    door(x, b);
-  },
-  engine(x, b) {
-    walls(x, b, 52, 100);
-    flat([[x - 62, b - 96], [x, b - 140], [x + 62, b - 96]], '#20b8e0'); R(x - 60, b - 98, 120, 5, '#ffffff');
-    flat([[x - 26, b - 92], [x - 12, b - 106], [x + 12, b - 106], [x + 26, b - 92], [x + 26, b - 54], [x + 12, b - 40], [x - 12, b - 40], [x - 26, b - 54]], '#0c4c98');
-    for (const s of [-1, 1]) { flat([[x + s * 40 - 9, b], [x + s * 40 - 7, b - 92], [x + s * 40 + 7, b - 92], [x + s * 40 + 9, b]], '#48b0f0'); R(x + s * 40 - 2, b - 84, 3, 70, '#e0fcff'); }
-    door(x, b);
-  },
-  ark(x, b) { // a glasshouse with a pitched roof in facets, trees behind the panes
-    const Q = [[x - 66, b], [x - 66, b - 56], [x - 40, b - 92], [x, b - 116], [x + 40, b - 92], [x + 66, b - 56], [x + 66, b]];
-    flat(Q, '#a8ecf8');
-    for (const [dx, r] of [[-46, 15], [-18, 21], [18, 19], [45, 14]]) { R(x + dx - 2, b - 30, 4, 24, '#a87850'); orb(x + dx, b - 36, r, r - 2, '#48c838'); }
-    for (const dx of [-44, -22, 0, 22, 44]) R(x + dx - 1, b - (dx ? (Math.abs(dx) > 30 ? 86 : 102) : 114), 2, dx ? (Math.abs(dx) > 30 ? 84 : 100) : 112, '#f4ffff');
-    R(x - 66, b - 58, 132, 3, '#ffffff'); slab([[x - 56, b - 56], [x - 34, b - 86], [x - 26, b - 90], [x - 50, b - 56]], '#ffffff', false);
-    R(x - 68, b - 6, 136, 6, '#a8d0f0');
-    door(x, b);
-  },
+    if (col) R(x0 + x, base + y, 1, 1, col);
+  }
+  if (l.h >= 24) for (let x = bx0 + 9; x <= bx1 - 9; x += 18) { // windows along the front
+    let y = 0;
+    while (y > by0 - l.h && !foot(x, y - 1)) y--;
+    if (l.door && Math.abs(x) < 20) continue;
+    const top = base + y - l.lift - l.h + 7, h = l.h - 14;
+    R(x0 + x - 6, top - 2, 12, h + 4, '#ffffff'); R(x0 + x - 4, top, 8, h, '#1c78c8'); R(x0 + x - 4, top, 8, h >> 1, '#48b0f0'); R(x0 + x - 2, top + 2, 2, 4, '#d8f8ff');
+  }
+  if (l.door) {
+    const y = base - l.lift;
+    R(x0 - 12, y - 24, 24, 24, '#ffffff'); R(x0 - 8, y - 20, 16, 20, '#1870b8'); R(x0 - 6, y - 18, 4, 16, '#88e0ff'); R(x0 + 3, y - 11, 2, 4, '#ffe060');
+    R(x0 - 14, y - 28, 28, 6, l.c);
+  }
+}
+const MARKINGS = {
+  tea(u, v) { flat([[u - 8, v - 8], [u + 8, v - 8], [u + 5, v + 10], [u - 5, v + 10]], '#f0c080'); for (let k = -1; k <= 1; k++) R(u + k * 4 - 1, v + 4, 2, 3, '#503018'); R(u + 2, v - 14, 3, 10, '#38c868'); },
+  toy(u, v) { flat([[u, v - 12], [u + 11, v], [u, v + 12], [u - 11, v]], '#ffc830'); R(u - 1, v - 10, 2, 20, '#ff68a8'); R(u - 9, v - 1, 18, 2, '#ff68a8'); },
+  fish(u, v) { flat([[u - 9, v], [u - 2, v - 7], [u + 7, v], [u - 2, v + 7]], '#ff9830'); flat([[u + 5, v], [u + 13, v - 7], [u + 13, v + 7]], '#ff9830'); R(u - 4, v - 2, 2, 2, '#402010'); },
+  post(u, v) { flat([[u - 11, v - 8], [u + 11, v - 8], [u + 11, v + 8], [u - 11, v + 8]], '#fff0d0'); slab([[u - 11, v - 8], [u + 11, v - 8], [u, v + 2]], '#ff9830', false); },
 };
-const bldArt = o => art(`bld.${o.style}`, 200, 360, 100, 350, () => HOUSES[o.style](100, 350));
+/** What sits on a flat roof: a garden, a pool or panels for the sun. */
+function rooftop(x, y, seed) {
+  const k = Math.floor(lot(seed, 7) * 3);
+  if (k === 0) for (let n = 0; n < 7; n++) orb(x - 16 + lot(seed, n) * 32, y - 12 + lot(n, seed) * 24, 5, 5, n % 3 ? '#44c430' : '#80dc38');
+  else if (k === 1) { flat([[x - 18, y - 6], [x - 8, y - 14], [x + 14, y - 14], [x + 18, y + 4], [x + 6, y + 14], [x - 16, y + 10]], '#20b0f0'); R(x - 8, y - 6, 12, 2, '#e0ffff'); orb(x + 14, y + 14, 4, 4, '#ff88c8'); }
+  else for (const [a, b] of [[-18, -16], [2, -16], [-18, 2], [2, 2]]) { R(x + a, y + b, 16, 14, '#ffffff'); R(x + a + 2, y + b + 2, 12, 10, '#2860b0'); R(x + a + 2, y + b + 6, 12, 2, '#68b8f0'); R(x + a + 7, y + b + 2, 2, 10, '#68b8f0'); }
+}
+const bldArt = o => art(`bld${o.n}`, 200, 320, 100, 310, () => {
+  const s = o.spec;
+  s.layers.forEach(l => layer(100, 310, l, o.n));
+  const top = s.layers[s.layers.length - 1], r = top.r[0], cx = 100 + (r[0] + r[2]) / 2, cy = 310 - top.lift - top.h + (r[1] + r[3]) / 2;
+  if (s.trees) for (const [a, b, q] of [[-30, -16, 13], [-4, -26, 15], [26, -12, 14], [-22, 14, 12], [8, 8, 16], [34, 20, 10]]) { orb(cx + a, cy + b, q, q - 1, '#48c838'); R(cx + a - q / 2, cy + b - q / 2, 4, 2, '#d8ffd0'); }
+  else if (s.mark) { flat([[cx - 18, cy - 10], [cx - 10, cy - 18], [cx + 10, cy - 18], [cx + 18, cy - 10], [cx + 18, cy + 10], [cx + 10, cy + 18], [cx - 10, cy + 18], [cx - 18, cy + 10]], '#ffffff'); MARKINGS[s.mark](cx, cy); }
+  else if (s.fan) orb(cx, cy, 30, 26, '#0c4c98', false);
+  else if (top.roof === 'deck' && s.layers.length === 1) rooftop(cx, cy, o.n);
+});
 const LABEL = { tea: 'BOBA BUBBLE', fish: 'FISH LIBRARY', toy: 'PUFF AND SPIN', post: 'CLOUD POST', home1: 'PEARL HOUSE', home2: 'TIDY POD', tower: 'THE FIRST TOWER', green: 'THE GLASS ARK', engine: 'ENGINE WINDOW' };
 const TREES = ['#48c82c', '#ff90c8', '#20c0a0'];
-const greenArt = (r, v) => art(`green${r}.${v}`, r * 2 + 16, r * 3 + 16, r + 8, r * 3 + 10, () => {
-  const x = r + 8, base = r * 3 + 9, c = TREES[v];
-  R(x - 2, base - r - 2, 4, r + 2, '#a87048');
-  orb(x - r * 0.55, base - r * 1.5, r * 0.7, r * 0.7, c); orb(x + r * 0.55, base - r * 1.55, r * 0.7, r * 0.7, c); orb(x, base - r * 2, r, r, c);
+const greenArt = (r, v) => art(`green${r}.${v}`, r * 2 + 20, r * 2 + 22, r + 8, r * 2 + 12, () => { // a crown seen from above, and its shadow
+  const x = r + 8, y = r + 7, c = TREES[v];
+  orb(x + 5, y + 7, r, r - 2, 'rgba(10,70,60,0.28)', false);
+  for (const [a, b] of [[-0.55, -0.1], [0.55, -0.15], [0.05, -0.6], [-0.2, 0.5], [0.4, 0.4]]) orb(x + a * r, y + b * r, r * 0.55, r * 0.55, c);
+  orb(x, y - r * 0.1, r * 0.55, r * 0.5, tone(c, '#ffffff', 0.25));
 });
 const bushArt = v => art(`bush${v}`, 54, 34, 27, 30, () => { for (const [a, b, r] of [[14, 22, 9], [39, 22, 10], [26, 16, 12]]) orb(a, b, r, r - 1, '#34b038'); for (let k = 0; k < 7; k++) orb(12 + lot(k, v) * 30, 9 + lot(v, k) * 18, 2, 2, [['#ff70a8', '#ffffff'], ['#ffe048', '#ff9830'], ['#a878ff', '#70d8ff']][v][k % 2]); });
 /** The waterfall in the corner: there is a way in behind it. */
-function falls(ctx, x, y, clock) {
-  put(ctx, art('cliff', 120, 90, 60, 82, () => { for (const [a, b, r] of [[26, 58, 22], [94, 58, 22], [42, 34, 22], [80, 34, 22], [61, 22, 20]]) orb(a, b, r, r, '#a8c4e0'); orb(61, 64, 16, 22, '#08305c', false); orb(32, 30, 12, 6, '#58d030'); orb(90, 30, 12, 6, '#58d030'); }), x, y);
-  for (let k = 0; k < 40; k++) { const u = k % 8, t = ((clock * 3 + k * 37) % 100) / 100; fill(ctx, x - 64 + u * 16, y - 230 + t * 210, 8, 24, (u + k) % 3 ? 'rgba(150,235,255,0.75)' : '#ffffff'); }
-  for (let k = 0; k < 7; k++) put(ctx, bubbleArt(3 + (k % 2) * 2), x - 90 + k * 30, y - 8 + Math.sin(clock * 0.1 + k) * 8);
+function falls(ctx, x, y, clock) { // a ring of rocks round a plunge pool, the water coming in from the north, a dark way in
+  put(ctx, art('cliff', 120, 100, 60, 80, () => { orb(60, 56, 46, 34, '#20a8f0'); orb(60, 56, 30, 22, '#88e8ff', false); for (const [a, b, r] of [[16, 46, 14], [24, 24, 15], [44, 12, 13], [76, 12, 13], [96, 24, 15], [104, 46, 14], [100, 70, 13], [20, 70, 13]]) orb(a, b, r, r - 2, '#a8c4e0'); orb(38, 80, 12, 10, '#90acd0'); orb(82, 80, 12, 10, '#90acd0'); orb(60, 80, 13, 10, '#08305c', false); orb(26, 20, 7, 5, '#58d030'); orb(94, 20, 7, 5, '#58d030'); }), x, y);
+  for (let k = 0; k < 24; k++) { const t = ((clock * 2 + k * 29) % 100) / 100; fill(ctx, x - 48 + (k % 6) * 18, y - 330 + t * 210, 8, 24, k % 3 ? 'rgba(150,235,255,0.85)' : '#ffffff'); }
+  for (let k = 0; k < 6; k++) { const a = clock * 0.03 + k; fill(ctx, x + Math.cos(a) * 80, y - 100 + Math.sin(a) * 50, 16, 8, '#ffffff'); }
 }
 
 function thingArt(ctx, o, x, y, clock) {
   if (o.kind === 'bld') {
     put(ctx, bldArt(o), x, y);
-    if (o.style === 'engine') fan(ctx, x, y - 290, 96, 96, clock * 0.035, '#40e0f8', P);
+    if (o.spec.fan) { const l = o.spec.layers[0]; fan(ctx, x, y - (l.h + o.spec.d / 2) * 4, 104, 88, clock * 0.035, '#40e0f8', P); }
   } else if (o.kind === 'tree') put(ctx, greenArt(o.r, o.v), x, y);
   else if (o.kind === 'bush') put(ctx, bushArt(o.v), x, y);
   else if (o.kind === 'falls') falls(ctx, x, y, clock);
@@ -650,20 +611,19 @@ function thingArt(ctx, o, x, y, clock) {
   else if (o.kind === 'pillar') put(ctx, pillarArt(), x, y);
   else if (o.kind === 'arch') put(ctx, archArt(), x, y);
   else if (o.kind === 'stage') { put(ctx, stageArt(), x, y); for (let k = 0; k < 3; k++) folk(ctx, x - 140 + k * 140, y - 60, k * 4 + 1, clock); }
-  else if (o.kind === 'turbine') {
-    put(ctx, art('mast', 12, 92, 6, 90, () => { R(4, 2, 4, 88, '#f4fcff'); R(7, 2, 1, 88, '#80a8d0'); pill(1, 84, 10, 7, 2, '#e8f4ff'); }), x, y);
-    for (let a = 0; a < 3; a++) for (let k = 2; k < 36; k += 2) { const t = clock * 0.03 + a * 2.094, half = k < 24 ? 2 : 1; fill(ctx, x + Math.cos(t) * k * S, y - 352 + Math.sin(t) * k * S, half * P, half * P, '#ffffff'); }
-    put(ctx, art('nub', 12, 12, 6, 6, () => orb(6, 6, 4, 4, '#58c0f8')), x, y - 348);
+  else if (o.kind === 'turbine') { // a wind rotor in its ring
+    put(ctx, art('rotor', 70, 70, 35, 35, () => { orb(35, 35, 31, 31, '#f4faff'); orb(35, 35, 25, 25, '#58c0f0', false); }), x, y - 60);
+    for (let a = 0; a < 3; a++) for (let k = 1; k < 11; k++) { const t = clock * 0.03 + a * 2.094 + k * 0.05; fill(ctx, x + Math.cos(t) * k * P, y - 60 + Math.sin(t) * k * P, 16, 16, '#ffffff'); }
+    fill(ctx, x - 8, y - 68, 16, 16, '#ff9830');
   } else if (o.kind === 'wheel') {
-    const hx = x, hy = y - 480;
-    for (const side of [-1, 1]) for (let t = 0; t <= 1; t += 0.03) fill(ctx, hx + side * 240 * t - 8, hy + 480 * t, 20, 20, '#e8f4ff');
-    for (let a = 0; a < Math.PI * 2; a += 0.018) { fill(ctx, hx + Math.cos(a) * 470, hy + Math.sin(a) * 470, P * 2, P * 2, '#2c6cb0'); fill(ctx, hx + Math.cos(a) * 462, hy + Math.sin(a) * 462, P, P, '#ffffff'); }
+    const hy = y - 150;
+    put(ctx, art('wheeldisc', 100, 100, 50, 50, () => { orb(50, 50, 46, 46, '#f4faff'); orb(50, 50, 39, 39, '#a8e8f8', false); orb(50, 50, 26, 26, '#f4faff', false); orb(50, 50, 22, 22, '#c8f4ff', false); }), x, hy);
     for (let k = 0; k < 8; k++) {
       const a = k * Math.PI / 4 + clock * 0.006;
-      for (let t = 0.08; t < 1; t += 0.06) fill(ctx, hx + Math.cos(a) * 470 * t, hy + Math.sin(a) * 470 * t, P, P, '#e8f8ff');
-      put(ctx, bubbleArt(14), hx + Math.cos(a) * 470, hy + Math.sin(a) * 470);
+      for (let t = 0.2; t < 0.85; t += 0.07) fill(ctx, x + Math.cos(a) * 170 * t, hy + Math.sin(a) * 170 * t, P, P, '#2878c0');
+      put(ctx, bubbleArt(11), x + Math.cos(a) * 165, hy + Math.sin(a) * 165);
     }
-    put(ctx, art('axle', 30, 30, 15, 15, () => orb(15, 15, 12, 12, '#40c8e8')), hx, hy);
+    put(ctx, art('axle', 44, 44, 22, 22, () => { orb(22, 22, 19, 19, '#ff68a8'); orb(22, 22, 9, 9, '#ffc830'); }), x, hy);
   }
 }
 
@@ -775,14 +735,13 @@ export function cityChart() {
   for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
     const x = B.x0 + i * s + 4, y = B.y0 + j * s + 4;
     if (!A.onDeck(x, y)) continue;
-    R(i, j, 1, 1, A.onLane(x, y) ? '#c8f0ff' : A.wet(x, y) ? '#18a8e8' : PAVE.some(p => corner(x, y, p) <= 1) ? '#eef8ff' : '#62cc34');
+    R(i, j, 1, 1, A.onLane(x, y) ? '#c8f0ff' : A.wet(x, y) ? '#18a8e8' : PAVE.some(p => A.outOf(x, y, p) <= 1) ? '#eef8ff' : '#62cc34');
   }
   for (const o of A.THINGS) {
     const i = Math.round((o.x - B.x0) / s), j = Math.round((o.y - B.y0) / s);
-    if (o.kind === 'bld') {
-      const c = { tea: '#ff68a8', toy: '#9878f8', fish: '#3890f0', post: '#ff9830', first: '#48b0f0', ark: '#a8ecf8', engine: '#20b8e0' }[o.style] ?? { g: '#38c868', m: '#9878f8', s: '#3890f0', t: '#20b8e0' }[o.style[0]] ?? '#f4faff';
-      const hw = Math.round(o.w / s);
-      R(i - hw, j - 6, hw * 2, 7, '#f4faff'); R(i - hw + 2, j - 13, hw * 2 - 4, 3, c); R(i - hw, j - 10, hw * 2, 4, c);
+    if (o.kind === 'bld') for (const l of o.spec.layers) for (const [a, b, c, d] of l.r) {
+      const u = Math.round(i + a * 4 / s), v = Math.round(j + (b - l.h - l.lift) * 4 / s), w = Math.max(2, Math.round((c - a) * 4 / s)), h = Math.max(2, Math.round((d - b) * 4 / s));
+      R(u, v, w, h, l.c); R(u, v, w, 1, '#ffffff');
     }
     else if (o.kind === 'tree') R(i - 1, j - 2, 3, 3, '#2c8c30');
   }
