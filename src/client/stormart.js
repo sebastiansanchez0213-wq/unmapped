@@ -9,7 +9,7 @@ import { sfx } from './audio.js';
 import { mytochorpsis } from './mytoart.js';
 import * as Aero from '../sim/aero.js';
 import * as Works from '../sim/works.js';
-import { paintWorks, paintHatches, standingWorks, shadeWorks, hudWorks, worksMap } from './worksart.js';
+import { paintWorks, paintHatches, paintMarks, standingWorks, standingFight, shadeWorks, hudWorks, worksMap } from './worksart.js';
 import { heaven, paintCity, cable, standingCity, capsule, cityHud, cityChart } from './aeroart.js';
 
 const D = 6;        // one pixel of this world, the same chunk as the rest of the game's ground
@@ -181,7 +181,7 @@ export function paintStorm(g, ws, cx, cy, clock, viewer) {
   if (bright < 1) sky(ctx, cx, cy, clock);
   if (bright > 0) heaven(ctx, cx, cy, clock, bright);
   paintCity(ctx, cx, cy, clock, ws, viewer);
-  if (cy < Aero.SKYLINE) paintHatches(ctx, g, ws, cx, cy, clock);
+  if (cy < Aero.SKYLINE) { paintHatches(ctx, g, ws, cx, cy, clock); paintMarks(ctx, ws, cx, cy, clock); }
   for (let i = 0; i < ISLES.length; i++) { // each one's shadow on the cloud deck far below: it slides against the island as you move
     const [x, y, rx, ry] = ISLES[i], ex = x - cx - W / 2, ey = y - cy - H / 2, sx = W / 2 + ex * 0.6, sy = H / 2 + ey * 0.6 + ry * 0.45, cloud = CLOUD.has(i);
     if (Math.abs(sx - W / 2) > W / 2 + rx * 0.9 || Math.abs(sy - H / 2) > H / 2 + ry * 0.9) continue;
@@ -636,6 +636,7 @@ export function standingStorm(g, ws, cx, cy, clock, viewer) {
   if (Works.below(cy)) return standingWorks(g, ws, cx, cy, clock);
   watcher = viewer;
   const ctx = g.ctx, out = [], seen = (x, y) => x > cx - 200 && x < cx + W + 200 && y > cy - 100 && y < cy + H + 260;
+  if (cy < Aero.SKYLINE) out.push(...standingFight(g, ws, cx, cy, clock)); // the story's people, up in the city
   for (let i = 0; i < ISLES.length; i++) {
     const [x, y, rx, ry] = ISLES[i];
     if (x + rx < cx - 200 || x - rx > cx + W + 200 || y + ry < cy - 100 || y - ry > cy + H + 260) continue;

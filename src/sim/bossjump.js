@@ -14,6 +14,7 @@ import { kingJump } from './gambit.js';
 import { circuitra, PLACE, at as circuitAt } from './circuitra.js';
 import { mawBegin, RING, SHARDS, seaCave } from './osseon.js';
 import { gain } from './bag.js';
+import * as Works from './works.js';
 
 export const FIGHTS = [
   { id: 'shokking', name: 'THE SHOKKING', planet: 'Flesheng' },
@@ -22,12 +23,18 @@ export const FIGHTS = [
   { id: 'inkbeard', name: 'CAPTAIN INKBEARD', planet: 'Osseon' },
   { id: 'pause', name: 'THE PAUSE', planet: 'Tempus' },
   { id: 'puppet', name: 'THE PUPPET MASTER', planet: 'Empyrean' },
+  { id: 'vesper', name: 'VESPER', planet: 'Stormloom' },
 ];
 
 const put = (out, x, y) => out.forEach((p, k) => Object.assign(p, { x: Math.round(x + k * 36), y: Math.round(y), frozen: 0 }));
 const note = (out, text) => { for (const p of out) { p.notice = text; p.noticeId = (p.noticeId ?? 0) + 1; } };
 
 const JUMPS = {
+  vesper(state, ws, out, me, end) {
+    ws.city = true;
+    for (const p of out) { delete p.ride; delete p.works; }
+    Works.toFight(ws, out, end ? 'vesper4' : 'vesper');
+  },
   shokking(state, ws, out, me, end) {
     const [x, y] = King.stakeOf(ws);
     ws.meat = Math.max(ws.meat ?? 0, 1);

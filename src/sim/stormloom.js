@@ -354,7 +354,7 @@ export function stormAuto(ws) {
   ws.kinds = [true, true, true, true];
   ws.rode = ws.floated = ws.city = true;
   Aero.grow(ws);
-  Object.assign(Works.grow(ws), { act: 6, scene: null, night: false });
+  Works.finish(ws);
   ws.reached = ws.reached.map(() => true);
   ws.seen = ws.seen.map(() => true);
 }
@@ -375,7 +375,7 @@ export const stormloom = {
     return player?.sky || player?.launch || player?.layer === 'float' ? false : !walkable(x, y, player?.layer);
   },
   free: (ws, player) => !!player.ride || !!player.sky || !!player.launch || player.layer === 'float',
-  speed: (ws, player) => (Works.below(player.y) ? 2.4 : player.y < Aero.SKYLINE ? Aero.glide(player) : !player.layer && !player.sky && !player.launch && inMarsh(player.x, player.y) ? [1, 0.62, 0.45][marshWet(player.x, player.y)] : 1), // wading through the marsh is slow work
+  speed: (ws, player) => Works.slowed(player) * (Works.below(player.y) ? 2.4 : player.y < Aero.SKYLINE ? Aero.glide(player) : !player.layer && !player.sky && !player.launch && inMarsh(player.x, player.y) ? [1, 0.62, 0.45][marshWet(player.x, player.y)] : 1), // wading through the marsh is slow work
   heavy: (ws, player) => (player.sky ? 0.02 : 0), // it carries on gliding when you let go
 
   // a bird is not a pair of legs: you only ask it which way. It banks round in a wide curve, takes a while to get

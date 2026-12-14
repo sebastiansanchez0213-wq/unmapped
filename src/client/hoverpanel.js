@@ -30,12 +30,12 @@ const furthest = n => Math.max(0, n * STEP + 2 - LIST.h);
 const card = (i, scroll = 0) => ({ x: LIST.x + 6, y: LIST.y + 4 + i * STEP - scroll, w: LIST.w - 12, h: BAR });
 const visit = r => ({ x: r.x + 308, y: r.y + 28, w: 76, h: 17 });
 const complete = r => ({ x: r.x + 392, y: r.y + 28, w: 96, h: 17 });
-const skyCity = r => ({ x: r.x + r.w - 372, y: r.y + 28, w: 156, h: 17 }); // on Stormloom's bar
+const skyCity = r => ({ x: r.x + r.w - 372, y: r.y + 14, w: 156, h: 17 }); // on Stormloom's bar
 const EVERYTHING = { x: 664, y: 12, w: 248, h: 26 }; // skip to the Everything ending
 const SHORT = { soulmaw: 'SOULMAW', inkbeard: 'INKBEARD' }; // two bosses share a card there
 /** The boss buttons at the right of a planet's bar: each boss there, with where its START and END are. */
 const fights = (name, r) => FIGHTS.filter(f => f.planet === name).map((f, k, all) => {
-  const x = r.x + r.w - 372, y = r.y + (all.length > 1 ? 16 + k * 24 : 28);
+  const x = r.x + r.w - 372, y = r.y + (name === 'Stormloom' ? 40 : all.length > 1 ? 16 + k * 24 : 28); // (the sky city's button is above)
   return { id: f.id, text: all.length > 1 ? SHORT[f.id] ?? f.name : f.name, x, y,
     start: { x: x + 288, y, w: 42, h: 17 }, end: { x: x + 336, y, w: 28, h: 17 } };
 });
@@ -152,12 +152,13 @@ export class HoverPanel {
         const battle = (boss, at) => { commands.push({ type: 'hoverBoss', boss, at }); this.menu = null; sfx('open', 70); };
         // 1 and 2: the start and end of the chosen planet's boss; 3 and 4: of its second
         const keyed = ['1', '2', '3', '4'].findIndex(k => pressed.has(k));
-        const chosen = keyed < 0 ? null : fights(order[this.row], card(this.row))[keyed >> 1];
+        const nth = order[this.row] === 'Stormloom' ? keyed - 1 : keyed; // (there, 1 is the sky city)
+        const chosen = nth < 0 ? null : fights(order[this.row], card(this.row))[nth >> 1];
         if (pressed.has('v') || hit(EVERYTHING)) {
           commands.push({ type: 'hoverEverything' });
           this.menu = null;
           sfx('open', 70);
-        } else if (chosen) battle(chosen.id, keyed & 1 ? 'end' : 'start');
+        } else if (chosen) battle(chosen.id, nth & 1 ? 'end' : 'start');
         else if (keyed === 0 && order[this.row] === 'Stormloom') up();
         else if (pressed.has('enter') || pressed.has('e')) go(this.row);
         else if (pressed.has('c')) finish(this.row);
