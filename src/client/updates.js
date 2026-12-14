@@ -3,6 +3,7 @@
 // `big` ones are what "BIG UPDATES ONLY" keeps. Keep it to releases worth reading.
 
 export const UPDATES = [
+  { big: true, title: 'VERSION 2.19: THE SKY CITY, REBUILT', text: 'The sky city is one Frutiger Aero town now, about five screens across and seen from above: winding streets, open squares, buildings of many shapes, ponds, a waterfall, a merry-go-round and a rainbow in the paving. Every door leads somewhere, and thirty pearls are hidden about the place. The sewers underneath are as they were.' },
   { big: true, title: 'VERSION 2.18: SEVEN SECTORS', text: 'The sky city is seven places now, each with its own ground, buildings, plants and roads: the Harbour, the Old Town, the Engine Works, the Glass Gardens, the Lagoon, the Rainbow Market and the Night Quarter. They melt into one another at the edges. The road grid is gone: winding roads and canals take its place, and everything is drawn in bigger, simpler pixels. M shows the sector names.' },
   { big: true, title: 'VERSION 2.17: THE STORM CROWN', text: 'Vesper has a boss theme of its own and attacks at a quicker pace. In the sewer, fire all three soul lights as fast as you like, then wait 2 seconds. The evil god has no tentacles now, only the two golden strings: they reach out, draw tight, reel things up to you and set them down.' },
   { title: 'VERSION 2.16.3: NOTHING THERE, NO BAR', text: 'In the sewer, shots, puffs and beaten Stillers no longer linger as invisible things with health bars. The newer health bar and soul light rules now apply only down there.' },
@@ -48,4 +49,4 @@ export const UPDATES = [
   { big: true, title: 'VERSION 1.1: THE PUPPET MASTER', text: 'A FINAL BOSS, THE BIG BOSS REWORK, THE GODS, HOVER MODE, HEAVEN AND THE ARK.' },
   { big: true, title: 'VERSION 1.0: FIRST FLIGHT', text: 'THE SHIP, THE FIRST PLANETS AND PIP, IN YOUR BROWSER.' },
 ];
-export const VERSION = '2.18';
+export const VERSION = '2.19';
