@@ -24,19 +24,23 @@ export function onDeck(x, y) {
 
 // ---- water: ponds you walk round ----
 export const POOLS = [ // [x, y, half width, half height]
-  [...at(0, 130), 190, 110], [...at(2040, 720), 250, 200], [...at(1420, 1420), 380, 190], [...at(-640, -1500), 250, 130], [...at(-1500, 1420), 330, 170],
+  [...at(0, 130), 190, 110], [...at(2150, 720), 160, 190], [...at(1420, 1450), 360, 170], [...at(-1900, -1150), 210, 140], [...at(-1500, 1450), 320, 150],
 ];
 export const FALL = { x: rx(-2170), y: ry(-180) }; // a little waterfall with something behind it
 
-// ---- the streets: a plaza in the middle, two avenues across it and a boulevard round the lot ----
-const oval = (x, y, a, b, n = 72) => Array.from({ length: n + 1 }, (_, k) => at(x + Math.cos(k / n * Math.PI * 2) * a, y + Math.sin(k / n * Math.PI * 2) * b));
+// ---- the streets: a main square where the two avenues cross, a square to each side of it, one at the top and one by the harbour ----
+export const CENTRES = [ // [x, y, half width, half height] of each paved square
+  [0, 150, 480, 330], [-1050, 160, 330, 250], [1050, 160, 330, 250], [0, -850, 360, 210], [0, 900, 360, 210], [0, 1570, 420, 230],
+].map(([x, y, a, b]) => [rx(x), ry(y), a, b]);
 const line = (...p) => p.map(q => at(...q));
+/** An eight-cornered ring round a square. */
+const ring = (x, y, a, b) => line([x - a, y - b * 0.45], [x - a * 0.55, y - b], [x + a * 0.55, y - b], [x + a, y - b * 0.45], [x + a, y + b * 0.45], [x + a * 0.55, y + b], [x - a * 0.55, y + b], [x - a, y + b * 0.45], [x - a, y - b * 0.45]);
 export const ROADS = [
-  oval(0, 150, 440, 310),                                   // round the fountain
-  oval(0, 80, 1640, 1140, 120),                             // the boulevard
-  line([0, 1600], [0, 460]), line([0, -160], [0, -470]),    // the grand avenue, from the harbour to the tower
-  line([-2030, 160], [-440, 160]), line([440, 160], [2030, 160]), // the cross avenue
-  line([0, -1060], [0, -1560]),                             // up to the rainbow
+  ring(0, 150, 420, 300),                                                                    // round the fountain
+  line([-1900, -600], [-1650, -850], [1650, -850], [1900, -600], [1900, 650], [1650, 900], [-1650, 900], [-1900, 650], [-1900, -600]), // the outer street
+  line([-1050, -850], [-1050, 900]), line([1050, -850], [1050, 900]),                        // the two side streets
+  line([-1900, 160], [-420, 160]), line([420, 160], [1900, 160]),                            // the cross avenue
+  line([0, -150], [0, -880]), line([0, 450], [0, 1600]),                                     // the grand avenue
 ];
 const toLine = (x, y, [[ax, ay], [bx, by]]) => {
   const vx = bx - ax, vy = by - ay, t = Math.max(0, Math.min(1, ((x - ax) * vx + (y - ay) * vy) / (vx * vx + vy * vy || 1)));
@@ -54,7 +58,7 @@ for (const l of ROADS) for (let i = 1; i < l.length; i++) {
     }
 }
 export const roadFar = (x, y) => { let d = 999; for (const s of near.get(Math.floor(x / GRID) * 4096 + Math.floor(y / GRID)) ?? []) d = Math.min(d, toLine(x, y, s)); return d; };
-export const ROAD = 85;
+export const ROAD = 80;
 export const onLane = (x, y) => roadFar(x, y) < ROAD;
 /** How fast your feet go up here: a glide, and faster on the streets. */
 export const glide = p => (onLane(p.x, p.y) ? 2.4 : 1.7);
@@ -96,27 +100,29 @@ room('grotto', 'BEHIND THE WATERFALL', '#185878', '#58a8b8', ['You found it! I h
 export const roomAt = (x, y) => ROOMS.find(r => Math.abs(x - r.x) <= ROOM_W + 60 && Math.abs(y - r.y) <= ROOM_H + 80) ?? null;
 
 // ---- lay the city out ----
-/** A building with a door in its foot: walk up and press E. */
-const house = (x, y, style, key, w = 150) => {
+/** A building with a door in its foot: walk up and press E. `w` is half its width on the ground. */
+const house = (x, y, style, w, key) => {
   const o = thing('bld', x, y, [w, 90], { style, key, w });
   const r = ROOMS.find(q => q.key === key);
   if (r) { r.door = o; o.room = r.k; }
   return o;
 };
-// shops in a row along the cross avenue, doors to the street
-house(-1330, 20, 'tea', 'tea'); house(-880, 20, 'toy', 'toy'); house(880, 20, 'fish', 'fish'); house(1330, 20, 'post', 'post');
-// the First Tower at the head of the grand avenue
-house(0, -560, 'first', 'tower', 190);
-// homes round the top of the boulevard
-house(-1120, -940, 'pod0', 'home1'); house(-520, -1170, 'pod1', 'home2'); house(520, -1170, 'pod2'); house(1120, -940, 'pod0');
-// and the great houses round the bottom
-house(-1030, 830, 'engine', 'engine', 210); house(1030, 830, 'ark', 'green', 250);
-house(-1850, 640, 'pod1'); house(1850, -240, 'pod2');
-// tall glass towers for the skyline, set out in pairs
-for (const [x, y, h] of [[-420, -560, 0], [420, -560, 0], [-2040, -520, 1], [2040, -520, 1], [-470, 1480, 0], [470, 1480, 0]]) thing('spire', x, y, [70, 50], { h });
-thing('turbine', 2030, -900, [30, 30]); thing('turbine', 1820, -1180, [30, 30]); thing('turbine', -1960, -880, [30, 30]);
-thing('arch', 0, -1480, [0, 0]); thing('pillar', -330, -1480, [50, 40]); thing('pillar', 330, -1480, [50, 40]);
-thing('stage', 920, -500, [190, 80]);
+// along the top: a row of homes and glass offices either side of the First Tower
+house(0, -970, 'first', 210, 'tower');
+house(-1330, -970, 'gable0', 140, 'home1'); house(-920, -970, 'glass0', 140); house(-520, -970, 'mansard0', 160);
+house(520, -970, 'shed1', 140, 'home2'); house(920, -970, 'glass1', 130); house(1330, -970, 'gable1', 145);
+// the middle of town
+house(-1470, -430, 'step0', 180); house(-600, -430, 'mansard1', 145); house(600, -430, 'shed0', 145); house(1470, -430, 'step1', 180);
+// shops round the two side squares
+house(-1440, 60, 'tea', 170, 'tea'); house(-680, 60, 'toy', 170, 'toy'); house(680, 60, 'fish', 170, 'fish'); house(1440, 60, 'post', 170, 'post');
+// the great houses and their neighbours, facing the south side of the avenue
+house(-1470, 790, 'engine', 210, 'engine'); house(-760, 790, 'shed1', 140); house(760, 790, 'gable0', 140); house(1470, 790, 'ark', 260, 'green');
+// and the harbour front
+house(-1300, 1330, 'mansard0', 160); house(-700, 1330, 'gable1', 145); house(700, 1330, 'shed0', 145);
+
+thing('turbine', 2130, -620, [30, 30]); thing('turbine', 2000, -1250, [30, 30]); thing('turbine', -2150, -650, [30, 30]);
+thing('arch', 0, -1540, [0, 0]); thing('pillar', -360, -1540, [50, 40]); thing('pillar', 360, -1540, [50, 40]);
+thing('stage', 2160, -520, [180, 80]);
 thing('fountain', 0, 130, [60, 40]);
 thing('falls', -2170, -230, [150, 50]);
 
@@ -127,58 +133,60 @@ export const NAMES = {
   wheel: 'BUBBLE WHEEL', garden: 'FLOWER BEDS', rush: 'LIGHT FLOOR', scope: 'FAR GLASS', feed: 'KOI POOL', stage: 'CLOUD CHOIR', tube: 'TUBE STOP',
 };
 const spot = (kind, x, y, more = {}) => { const s = { id: SPOTS.length, kind, x: rx(x), y: ry(y), ...more }; SPOTS.push(s); return s; };
-for (const [name, x, y] of [['HARBOUR', 820, 1450], ['WEST', -1900, 310], ['EAST', 1900, 330], ['NORTH', 260, -1350]]) {
-  thing('station', x, y - 170, [180, 70], { stop: STOPS.length });
+for (const [name, x, y] of [['HARBOUR', 420, 1600], ['WEST', -2130, 420], ['EAST', 2130, 260], ['NORTH', -800, -1480]]) {
+  thing('station', x, y - 170, [160, 60], { stop: STOPS.length });
   STOPS.push(spot('tube', x, y, { stop: STOPS.length, name: `${name} STOP` }));
 }
-spot('bounce', -520, -230); spot('bounce', 520, 460); spot('bounce', -1400, -520);
-{ const s = spot('race', 1330, -430); s.rings = [[1560, -640], [1950, -720], [1780, -940], [1420, -900], [1200, -640], [1380, -240]].map(p => at(...p)); }
-{ const s = spot('pop', -1150, -200); s.at = Array.from({ length: 40 }, (_, n) => at(Math.round(-1500 + lot(n, 1) * 900), Math.round(-700 + lot(n, 2) * 640))); }
-spot('fish', 1420, 1650, { hole: [rx(1420), ry(1420), 320, 170] });
-spot('feed', 1830, 960, { pool: [rx(2040), ry(720), 250, 200] });
-{ const s = spot('garden', -760, -700); s.beds = [[-880, -760], [-620, -800], [-500, -660], [-840, -600], [-1060, -680]].map(p => at(...p)); }
-{ const s = spot('simon', -620, 500); s.pads = [[-760, 560], [-500, 560], [-760, 760], [-500, 760]].map(p => at(...p)); }
-{ const s = spot('rush', 440, 430); s.tiles = Array.from({ length: 16 }, (_, n) => at(230 + (n % 4) * 140, 510 + Math.floor(n / 4) * 110)); }
-thing('wheel', 1560, -1100, [240, 70]); spot('wheel', 1560, -940, { hub: at(1560, -1580) });
-thing('telescope', -1560, 700, [40, 30]); spot('scope', -1560, 790);
-spot('stage', 920, -320);
-thing('post', -2000, 820, [90, 60]); spot('parcel', -2000, 920);
-thing('post', 900, -1420, [90, 60]); spot('parcel', 900, -1320);
+spot('bounce', -260, -560); spot('bounce', 260, -560); spot('bounce', -2120, 120);
+{ const s = spot('race', 1330, -670); s.rings = [[1700, -700], [2080, -350], [2100, 0], [1760, -150], [1260, -650], [860, -640]].map(p => at(...p)); }
+{ const s = spot('pop', -200, 1420); s.at = Array.from({ length: 40 }, (_, n) => at(Math.round(-1100 + lot(n, 1) * 2200), Math.round(960 + lot(n, 2) * 760))); }
+spot('fish', 1420, 1680, { hole: [rx(1420), ry(1450), 300, 150] });
+spot('feed', 2120, 990, { pool: [rx(2150), ry(720), 160, 190] });
+{ const s = spot('garden', -880, -600); s.beds = [[-1220, -690], [-1220, -540], [-880, -690], [-860, -540], [-1200, -390]].map(p => at(...p)); }
+{ const s = spot('simon', -340, 500); s.pads = [[-480, 560], [-230, 560], [-480, 750], [-230, 750]].map(p => at(...p)); }
+{ const s = spot('rush', 420, 440); s.tiles = Array.from({ length: 16 }, (_, n) => at(170 + (n % 4) * 130, 530 + Math.floor(n / 4) * 100)); }
+thing('wheel', 1680, -1150, [240, 70]); spot('wheel', 1680, -990, { hub: at(1680, -1630) });
+thing('telescope', -2130, 720, [40, 30]); spot('scope', -2130, 810);
+spot('stage', 2160, -350);
+thing('post', -1900, 1100, [90, 60]); spot('parcel', -1900, 1200);
+thing('post', 760, -1600, [90, 60]); spot('parcel', 760, -1500);
 
 for (const [key, name, text, x, y] of [
-  ['first', 'THE FIRST TOWER', 'The first thing ever built up here. Everything else was bolted on round it, one plate at a time.', 200, -420],
-  ['cathedral', 'THE ENGINE WINDOW', 'Behind the glass turns the biggest fan of all, older than anyone in the city.', -1030, 960],
-  ['ark', 'THE GLASS ARK', 'One dome, one forest. If the sky ever ran out of trees, these would start it again.', 1030, 960],
-  ['mother', 'THE MOTHER POOL', 'All the water in the city is filled from here. The koi believe they own it.', -640, -1310],
-  ['arch', 'THE RAINBOW ARCH', 'Built to prove that a rainbow could be had on a dry day.', 0, -1380],
+  ['first', 'THE FIRST TOWER', 'The first thing ever built up here. Everything else was bolted on round it, one plate at a time.', 240, -850],
+  ['cathedral', 'THE ENGINE WINDOW', 'Behind the glass turns the biggest fan of all, older than anyone in the city.', -1470, 900],
+  ['ark', 'THE GLASS ARK', 'One dome, one forest. If the sky ever ran out of trees, these would start it again.', 1470, 900],
+  ['mother', 'THE MOTHER POOL', 'All the water in the city is filled from here. The koi believe they own it.', -1900, -950],
+  ['arch', 'THE RAINBOW ARCH', 'Built to prove that a rainbow could be had on a dry day.', -360, -1430],
 ]) MARKS.push({ id: MARKS.length, key, name, text, x: rx(x), y: ry(y), cx: rx(x), cy: ry(y) });
 
-export const BOUNCE = new Map(SPOTS.filter(s => s.kind === 'bounce').map((s, n) => [s.id, [{ x: rx(-1250), y: ry(320) }, { x: rx(1400), y: ry(320) }, { x: rx(-300), y: ry(-1000) }][n]]));
+export const BOUNCE = new Map(SPOTS.filter(s => s.kind === 'bounce').map((s, n) => [s.id, [{ x: rx(-1300), y: ry(300) }, { x: rx(1300), y: ry(300) }, { x: rx(-280), y: ry(-1400) }][n]]));
 
-// ---- pearls: thirty of them, mostly behind something ----
+// ---- pearls: thirty of them, mostly behind a building ----
 export const PEARLS = [
-  [0, -720], [-2180, -420], [-1330, -140], [-880, -140], [880, -140], [1330, -140], [-1880, 300], [1880, -180], [-1120, -1100], [-520, -1330],
-  [520, -1330], [1120, -1100], [-1030, 660], [1030, 640], [-2050, -700], [2050, -700], [-330, 660], [330, 660], [-640, -1680], [330, -1680],
-  [1750, -1320], [2230, 420], [1900, 1350], [-1900, 1250], [-850, 1500], [850, 1500], [-1300, -1250],
+  [-1330, -1120], [-920, -1120], [-520, -1120], [520, -1120], [920, -1120], [1330, -1120], [0, -1150], [-1470, -570], [-600, -570], [600, -570],
+  [1470, -570], [-1440, -80], [-680, -80], [680, -80], [1440, -80], [-1470, 640], [-760, 640], [760, 640], [1470, 640], [-1300, 1180],
+  [-700, 1180], [700, 1180], [-2180, -420], [2230, 420], [-2150, -900], [-900, -1650], [1100, -1600],
 ].map(p => at(...p));
 for (const [k, x, y] of [[9, 0, -210], [6, -330, -200], [7, 330, -200]]) PEARLS.push([ROOMS[k].x + x, ROOMS[k].y + y]); // and three indoors
 
-// ---- the green: trees and lamps in rows down the avenues, and a scatter in the parks between ----
+// ---- the green: rows of trees and lamps down the streets, benches in the squares, and a few trees behind ----
 const busy = [...SPOTS.flatMap(s => [[s.x, s.y, 170], ...[...(s.rings ?? []), ...(s.beds ?? []), ...(s.tiles ?? []), ...(s.pads ?? [])].map(([x, y]) => [x, y, 120])]),
   ...MARKS.map(m => [m.x, m.y, 170]), ...PEARLS.map(([x, y]) => [x, y, 80]), [PORT.x, PORT.y, 320], [FALL.x, FALL.y + 90, 190]];
 const clearFor = (x, y, r) => [[0, 0], [r + 40, 0], [-r - 40, 0], [0, r + 40], [0, -r - 40]].every(([a, b]) => onDeck(x + a, y + b))
   && roadFar(x, y) > ROAD + r && !POOLS.some(p => inOval(x, y, [p[0], p[1], p[2] + r + 30, p[3] + r + 30]))
   && !busy.some(([a, b, d]) => Math.hypot(x - a, y - b) < d)
   && !THINGS.some(o => Math.abs(x - o.x) < o.solid[0] + r + 30 && y > o.y - o.solid[1] - r - 30 && y < o.y + 120);
-const plant = (kind, x, y, solid, more) => { if (clearFor(rx(x), ry(y), 30)) thing(kind, x, y, solid, more); };
-for (let y = 620, n = 0; y < 1350; y += 190, n++) for (const x of [-160, 160]) plant(n % 2 ? 'lamp' : 'tree', x, y, n % 2 ? [22, 22] : [26, 24], { v: 0, r: 15 });
-for (let x = 620, n = 0; x < 1800; x += 210, n++) for (const s of [-1, 1]) plant(n % 2 ? 'lamp' : 'tree', s * x, 300, n % 2 ? [22, 22] : [26, 24], { v: 1, r: 14 });
-for (let k = 0; k < 16; k++) { const a = k / 16 * Math.PI * 2 + 0.2; plant(k % 2 ? 'bench' : 'planter', Math.round(Math.cos(a) * 580), Math.round(150 + Math.sin(a) * 420), [56, 30], { v: k % 3 }); }
+const plant = (kind, x, y, solid, more) => { if (clearFor(rx(x), ry(y), 28)) thing(kind, x, y, solid, more); };
+const tree = (x, y, v) => plant('tree', x, y, [26, 24], { v, r: 14 });
+for (let y = 520, n = 0; y < 1100; y += 180, n++) for (const x of [-150, 150]) n % 2 ? plant('lamp', x, y, [22, 22]) : tree(x, y, 0);
+for (let x = 560, n = 0; x < 1800; x += 200, n++) for (const s of [-1, 1]) n % 2 ? plant('lamp', s * x, 300, [22, 22]) : tree(s * x, 300, 1);
+for (const [cx, cy, a, b] of [[0, 150, 560, 420], [-1050, 160, 230, 180], [1050, 160, 230, 180], [0, -850, 300, 150], [0, 900, 300, 150]])
+  for (let k = 0; k < 8; k++) { const t = (k + 0.5) / 8 * Math.PI * 2; plant(k % 2 ? 'bench' : 'planter', Math.round(cx + Math.cos(t) * a), Math.round(cy + Math.sin(t) * b), [56, 30], { v: k % 3 }); }
+for (let x = -1900, n = 0; x <= 1900; x += 230, n++) { tree(x + (n % 3) * 20, -1330 - (n % 2) * 90, 2); tree(x, 1130 + (n % 2) * 70, 0); }
 for (let v = 0; v < 15; v++) for (let u = 0; u < 19; u++) {
   const x = Math.round(-2300 + u * 256 + (lot(u, v, 1) - 0.5) * 130), y = Math.round(-1800 + v * 258 + (lot(u, v, 2) - 0.5) * 130);
-  if (lot(u, v, 3) > 0.5 || !clearFor(rx(x), ry(y), 40) || Math.hypot(x / 640, (y - 150) / 470) < 1) continue;
-  const k = lot(u, v, 4);
-  if (k < 0.65) thing('tree', x, y, [26, 24], { v: Math.floor(lot(u, v, 7) * 3), r: 12 + Math.floor(lot(u, v, 5) * 6) });
+  if (lot(u, v, 3) > 0.45 || !clearFor(rx(x), ry(y), 40) || Math.hypot(x / 620, (y - 150) / 460) < 1) continue;
+  if (lot(u, v, 4) < 0.65) tree(x, y, Math.floor(lot(u, v, 7) * 3));
   else thing('bush', x, y, [46, 30], { v: Math.floor(lot(u, v, 6) * 3) });
 }
 

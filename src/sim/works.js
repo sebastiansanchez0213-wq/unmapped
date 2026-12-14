@@ -58,8 +58,8 @@ function clearNear(x, y) {
   return { x, y };
 }
 export const HATCHES = [
-  [Aero.PORT.x + 420, Aero.PORT.y - 160, 2], [Aero.CITY.x - 420, Aero.CITY.y - 1000, 0], [Aero.CITY.x + 2050, Aero.CITY.y + 140, 1],
-  [Aero.CITY.x - 2050, Aero.CITY.y + 380, 3], [Aero.CITY.x + 800, Aero.CITY.y + 1420, 2], [Aero.CITY.x - 800, Aero.CITY.y + 1420, 2],
+  [Aero.PORT.x - 420, Aero.PORT.y - 100, 2], [Aero.CITY.x - 1150, Aero.CITY.y - 1450, 0], [Aero.CITY.x + 2100, Aero.CITY.y + 520, 1],
+  [Aero.CITY.x - 2100, Aero.CITY.y + 280, 3], [Aero.CITY.x + 1000, Aero.CITY.y + 1640, 2], [Aero.CITY.x - 1000, Aero.CITY.y + 1640, 2],
 ].map(([x, y, ladder]) => ({ ...clearNear(x, y), ladder }));
 const UP = [1, 2, 0, 3]; // the hatch each ladder (north, east, south, west) comes up by
 
