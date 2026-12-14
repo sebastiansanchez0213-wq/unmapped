@@ -41,6 +41,7 @@ export const SONGS = {
   'circuitra': 'Green on Black',
   'circuitra_online': 'System Online',
   'pause_boss': 'The Pause Button',
+  'vesper_boss': 'The Storm Crown',
   'osseon_plains': 'Bleached Horizons',
   'osseon_dunes': 'Dunes of Dust and Marrow',
   'osseon_soulsand': 'Soulsand Lament',

@@ -263,19 +263,21 @@ export function movesCommand(state, player, c) {
   return false;
 }
 
-/** SPACE with the soul lights out: all three go for what you point at (or whatever is nearest); in the sewer, the next of them. */
+/** SPACE with the soul lights out: all three go for what you point at (or whatever is nearest); in the sewer, one a press. */
 function sendWisps(state, p, c) {
   const k = kit(p);
   if (k.tog !== 'wisps' || k.ghosts === false || p.area !== 'planet' || p.deep || p.puppet || p.mini?.id) return;
   const mine = (state.moveFx ?? []).filter(f => f.pet && f.who === p.id && f.on === state.landed);
   const sewer = inSewer(state, p);
-  if (!mine.length || (sewer ? state.tick - (k.sentAt ?? -1e9) < 150 : mine.some(f => f.go))) return; // (still out; in the sewer they need a while between goes)
-  k.sentAt = state.tick;
+  const left = (k.rest ?? 0) - state.tick; // (in the sewer: all three, as fast as you press, then two seconds)
+  if (!mine.length || (sewer ? left > 0 && left <= 100 : mine.some(f => f.go))) return;
   const a = aim(state, p, c);
   if (!sewer) { for (const f of mine) f.go = { key: a.t?.key ?? null, x: a.x, y: a.y - (a.t ? 14 : 0), t: 40 }; return; }
-  const f = mine[(k.sent = ((k.sent ?? -1) + 1)) % mine.length]; // one at a press, taking turns
+  const f = mine.find(o => !o.used) ?? mine[0];
   delete f.prey;
+  f.used = true;
   f.go = { key: a.t?.key ?? null, x: a.x, y: a.y - (a.t ? 14 : 0), t: 40 };
+  if (mine.every(o => o.used)) { for (const o of mine) delete o.used; k.rest = state.tick + 100; }
 }
 
 /** A knock on the world itself: whatever is drawn there shakes and sheds bits of itself (moveart.js). */

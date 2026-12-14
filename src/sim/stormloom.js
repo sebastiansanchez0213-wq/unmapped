@@ -430,7 +430,7 @@ export const stormloom = {
       if (Aero.riding(ws, p)) continue; // on the cable, in a tube, mid-bounce or on the wheel
       if (p.y < Aero.SKYLINE) { // up in the city: the islands' rules do not apply
         delete p.sky; delete p.wing; delete p.layer; delete p.launch; delete p.fall; p.lift = 0;
-        if (Works.below(p.y)) { if (!p.hover?.on && !p.legs && p.power?.kind !== 'float' && !Works.open(p.x, p.y)) [p.x, p.y] = Works.LADDERS[2]; continue; }
+        if (Works.below(p.y)) { if (!p.hover?.on && p.power?.kind !== 'float' && !Works.open(p.x, p.y)) [p.x, p.y] = Works.LADDERS[2]; continue; }
         if (!p.hover?.on && !Aero.onDeck(p.x, p.y)) { p.x = Aero.PORT.x; p.y = Aero.PORT.y - 60; }
         Aero.play(state, ws, p);
         continue;
@@ -565,5 +565,5 @@ export const stormloom = {
       [`EXTRA: WATCH EVERY KIND OF FLIER (${KINDS.filter(k => ws.seen[k]).length}/${KINDS.length})`, KINDS.every(k => ws.seen[k]), true],
     ];
   },
-  music: () => 'mellow_atmosphere',
+  music: ws => (ws.works?.drag?.who === 'VESPER' || (ws.works?.live && ws.works.bosses.some(b => b.id === 'vesper')) ? 'vesper_boss' : 'mellow_atmosphere'),
 };

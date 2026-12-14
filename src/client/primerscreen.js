@@ -6,7 +6,7 @@ import { drawGeared } from './worngear.js';
 import { Overlook } from './overlook.js';
 import { bloomStanding, lifeStanding } from './goodart.js';
 import { drawTells, drawMiniTells } from './tells.js';
-import { Strings, lifted } from './strings.js';
+import { Strings } from './strings.js';
 import { took } from '../sim/worn.js';
 import { inRing } from '../sim/works.js';
 import { ArkPanel, arkStanding, arkHud } from './arkart.js';
@@ -365,7 +365,7 @@ export class PrimerScreen {
       const at = outside ? { x: o.x, y: o.y } : o.area === 'seat' ? null : { x: o.x + place.x, y: o.y + place.y };
       if (!at) return { y: 0, draw: () => {} };
       return {
-        y: at.y + (o.legs ? 40 : 0), // (up on the great legs, you stand over what is just in front)
+        y: at.y,
         draw: () => {
           const x = Math.round(at.x - cx), y = Math.round(at.y - cy);
           if (o.area === 'planet') { underClump(g, o, x, y, clock); ART[state.landed]?.under?.(g, o, x, y, state.worlds[state.landed]); }
@@ -374,7 +374,7 @@ export class PrimerScreen {
           if (o.bot) drawHelper(ctx, o.kind, x, y, o.face, o.moving, clock);
           else {
             const walking = o.moving && !(o.area === 'planet' && ART[state.landed]?.riding?.(state.worlds[state.landed], o)) ? Math.trunc(clock / 15) % 2 : 0;
-            const up = this.strings.legs(g, state, o, me, x, y, cx, cy); // carried on its tentacles
+            const up = this.strings.hang(g, state, o, me, x, y, cx, cy); // the golden strings
             drawGeared(ctx, g, state, o, x, y + 30 - 30 * size - (o.lift ?? 0) - (o.floatY ?? 0) - up, 60 * size, clock, up || o.floatY ? 0 : walking,
               (px, py, face, frame) => drawCrewMember(ctx, o.outfit, px, py, 60 * size, face, false, frame));
           }
@@ -383,7 +383,7 @@ export class PrimerScreen {
             g.color(20, 16, 12, 200); g.fill(x - 18, y + 28, 36, 4);
             g.color(...(o.winded ? [220, 80, 60] : [240, 210, 90])); g.fill(x - 17, y + 29, Math.round(34 * o.stamina), 2);
           }
-          if (crew.length > 1 || o.name) g.label(o.id === me ? o.name || 'YOU' : displayName(o), x, y - 44 - lifted(o), 1, o.id === me ? rgb(255, 214, 90) : '#fff');
+          if (crew.length > 1 || o.name) g.label(o.id === me ? o.name || 'YOU' : displayName(o), x, y - 44, 1, o.id === me ? rgb(255, 214, 90) : '#fff');
         },
       };
     });
@@ -445,7 +445,6 @@ export class PrimerScreen {
         if (ang != null) this.turnBegin(ctx, ang);
         drawTells(g, state, cx, cy); // small signs of who holds the bosses' strings
         this.strings.draw(g, state, me, cx, cy);
-    { const mine = state.players[me]; if (mine) this.strings.buttons(g, state, mine); }
         if (ang != null) ctx.restore();
         if (ang != null && art?.sideways) { this.turnBegin(ctx, ang); art?.shade?.(g, ws, player.x - cx, player.y - cy, state.tick, player, state); ctx.restore(); } // (the words lie on their side too)
         else art?.shade?.(g, ws, player.x - cx, player.y - cy, state.tick, player, state);
@@ -454,7 +453,7 @@ export class PrimerScreen {
 
     const fighting = state.landed === 'Stormloom' && inRing(player.x, player.y); // nothing on the screen but the fight
     if (!fighting && took(state) && player.area === 'planet') {
-      const mine = took(state) === 'mask' ? `Q: MASK AND HAT ${player.worn ? 'ON' : 'OFF'}${player.worn ? (this.strings.out ? '    G: LEGS ON   CLICK: CATCH / SET DOWN   Z: CHOKE   C: BREAK   R: VIEW' : '    G: GIANT TENTACLES    R: HIS VIEW') : ''}` : `Q: WINGS ${player.worn ? 'ON' : 'OFF'}`;
+      const mine = took(state) === 'mask' ? `Q: MASK AND HAT ${player.worn ? 'ON' : 'OFF'}${player.worn ? (this.strings.out ? '    G: STRINGS ON   CLICK: CATCH / SET DOWN   R: VIEW' : '    G: GOLDEN STRINGS    R: HIS VIEW') : ''}` : `Q: WINGS ${player.worn ? 'ON' : 'OFF'}`;
       g.shadowed(mine, 14, H - 22, 1, '#ffe08a');
     }
     if (ang != null) this.turnBegin(ctx, ang);

@@ -98,6 +98,13 @@ const SPARK_B = bars('C6:6 Eb6:2 G6:8', 'D6:6 G6:2 Bb6:8', 'Eb6:6 G6:2 Bb6:8', '
 
 const soft = { kick: 'x.......x.......', shaker: '..o...o...o...o.' };
 
+// ======================================================================= Vesper: the storm crown
+const CROWN_A = bars(
+  'E5:2 r:2 E5:2 G5:2 B5:6 A5:2', 'G5:2 F#5:2 G5:4 E5:8', 'C6:4 B5:2 G5:2 E5:4 G5:4', 'F#5:4 D#5:2 F#5:2 B5:8',
+  'E5:2 r:2 E5:2 G5:2 B5:4 E6:4', 'C6:4 E6:2 C6:2 A5:8', 'G5:2 C6:2 E6:4 D6:4 C6:4', 'B5:6 A5:2 F#5:4 D#5:4');
+const CROWN_B = bars(
+  'A5:6 C6:2 E6:8', 'B5:6 G5:2 E5:8', 'G5:4 C6:4 E6:4 G6:4', 'F#6:8 D#6:4 B5:4',
+  'E6:6 C6:2 A5:4 C6:4', 'B5:4 E6:4 G6:8', 'A6:6 F6:2 C6:4 A5:4', 'B5:4 D#6:4 F#6:4 B6:4');
 export const PIECES = {
   flesheng_boss: {
     title: 'Feast of the Blood Sea', bpm: 164, hall: 0.28, loud: 0.19, fill: 'snare2', voices: { lead: 'violin', pad: 'choir', bass: 'grit', arp: 'blip', counter: 'accordion' },
@@ -127,8 +134,21 @@ export const PIECES = {
     ],
   },
 
-  primer_boss: {
-    title: 'The Spark King', bpm: 152, hall: 0.2, loud: 0.18, pump: 0.4, fill: 'snare2', voices: { lead: 'synth', pad: 'super', bass: 'moog', arp: 'pluck', counter: 'epiano' },
+  vesper_boss: {
+    title: 'The Storm Crown', bpm: 178, hall: 0.22, loud: 0.19, pump: 0.45, fill: 'snare2', voices: { lead: 'synth', pad: 'organ', bass: 'moog', arp: 'pluck', counter: 'cello' },
+    drums: {
+      march: { kick2: 'x.......x.......', taiko: 'x..x..x.x.......', tick: 'x.x.x.x.x.x.x.x.' },
+      storm: { kick2: 'x.x.x.x.x.x.x.x.', snare2: '....x.......x..x', hat: 'oooooooooooooooo', taiko: 'x.......x.....x.' },
+    },
+    sections: [
+      { name: 'intro', prog: 'Em Em C B', pad: 'pulse', bass: 'gallop', drums: 'march', hit: 'boom', arp: 'up:1:0', vol: 0.95, riser: true },
+      { name: 'a', prog: 'Em Em C B Em Am C B', lead: CROWN_A, double: { voice: 'brass', shift: -12, gain: 0.6 }, pad: 'pulse', bass: 'gallop', drums: 'storm', arp: 'up:1:0', hit: 'crash', fill: true, riser: true, vol: 1.08 },
+      { name: 'b', prog: 'Am Em C B Am Em F B', lead: CROWN_B, v: { lead: 'violin' }, double: { voice: 'synth', shift: -12, gain: 0.5 }, pad: 'pulse', bass: 'gallop', drums: 'storm', hit: 'crash', fill: true, riser: true, vol: 1.12 },
+      { name: 'a2', prog: 'Em Em C B Em Am C B', lead: CROWN_A, double: { voice: 'violin', shift: 12, gain: 0.6 }, pad: 'pulse', bass: 'gallop', drums: 'storm', arp: 'up:1:0', hit: 'crash', fill: true, vol: 1.2, ramp: 1.1 },
+    ],
+  },
+
+  primer_boss: {    title: 'The Spark King', bpm: 152, hall: 0.2, loud: 0.18, pump: 0.4, fill: 'snare2', voices: { lead: 'synth', pad: 'super', bass: 'moog', arp: 'pluck', counter: 'epiano' },
     drums: { four: { kick2: 'x...x...x...x...', snare2: '....x.......x...', hat: 'o.o.o.o.o.o.o.o.', ohat: '..x...x...x...x.' } },
     sections: [
       { name: 'intro', prog: 'Gm Eb Cm D', pad: 'pulse', bass: 'gallop', drums: 'four', hit: 'boom', arp: 'up:1:0', vol: 0.9 },

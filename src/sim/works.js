@@ -101,7 +101,7 @@ export const BOSSES = {
   squall2: who('SQUALL', 'BACK AGAIN', 'squall', 250, 2.6, 110, ['fan', 'charge', 'gust']),
   haze2: who('HAZE', 'BACK AGAIN', 'haze', 230, 2.3, 120, ['split', 'fan', 'blink']),
   cirra2: who('CIRRA', 'BACK AGAIN', 'cirra', 250, 2.4, 110, ['frost', 'spray', 'ring']),
-  vesper: who('VESPER', 'THE STORM CROWN', 'crown', 420, 0.5, 320, ['ring', 'fan', 'slam', 'bolt'], { big: true }), // one great battle: huge and slow, and fair
+  vesper: who('VESPER', 'THE STORM CROWN', 'crown', 420, 0.5, 210, ['ring', 'fan', 'slam', 'bolt'], { big: true }), // one great battle: huge and slow, and fair
 };
 
 /** The sewer under the sky city, and the ring it drags you into. */
@@ -499,10 +499,10 @@ function bossTick(state, w, b, here, crew) {
       const move = b.fake ? 'none' : s.moves[b.k++ % s.moves.length];
       const hop = () => { b.x = x0 + (w.n + b.k * 373 + state.tick) % Math.max(1, x1 - x0); b.y = p.y > (y0 + y1) / 2 ? y0 + 90 : y1 - 90; };
       if (s.big) { // huge, slow to come, and there is room to get out of the way of it
-        if (move === 'ring') for (let k = 0; k < 12; k++) shot(w, b.x, b.y, k * Math.PI / 6 + b.k * 0.26, 1.2, b.id, -200);
-        else if (move === 'fan') for (let k = -2; k <= 2; k++) shot(w, b.x, b.y, aim + k * 0.3, 1.5, b.id, -130);
-        else if (move === 'slam') { for (const k of [0, 1]) w.marks.push({ x: p.x + k * 380, y: p.y + k * 70, r: 160, t: -85 - k * 45 }); b.hold = 200; }
-        else { w.marks.push({ x: p.x, y: p.y, dx: Math.cos((b.k % 4) * 0.785), dy: Math.sin((b.k % 4) * 0.785), line: true, w: 65, len: 1100, t: -85 }); b.hold = 150; }
+        if (move === 'ring') for (let k = 0; k < 12; k++) shot(w, b.x, b.y, k * Math.PI / 6 + b.k * 0.26, 1.6, b.id, -150);
+        else if (move === 'fan') for (let k = -2; k <= 2; k++) shot(w, b.x, b.y, aim + k * 0.3, 2.1, b.id, -100);
+        else if (move === 'slam') { for (const k of [0, 1]) w.marks.push({ x: p.x + k * 380, y: p.y + k * 70, r: 160, t: -55 - k * 30 }); b.hold = 140; }
+        else { w.marks.push({ x: p.x, y: p.y, dx: Math.cos((b.k % 4) * 0.785), dy: Math.sin((b.k % 4) * 0.785), line: true, w: 65, len: 1100, t: -55 }); b.hold = 115; }
       }
       else if (move === 'ring') { const n = angry ? 15 : 11; for (let k = 0; k < n; k++) shot(w, b.x, b.y, k * Math.PI * 2 / n + b.k * 0.3, 4.4, b.id); }
       else if (move === 'fan') for (let k = -2; k <= 2; k++) shot(w, b.x, b.y, aim + k * 0.24, angry ? 6 : 5.2, b.id);
