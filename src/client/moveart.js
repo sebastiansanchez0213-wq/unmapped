@@ -37,6 +37,7 @@ const rnd = (a, b) => ((Math.imul(a ^ 0x5bd1, 2654435761) + Math.imul(b + 7, 405
 /** The two buttons under a found item. */
 const INTO = i => [W / 2 - 260 + i * 265, H - 128, 255, 32];
 /** Keys and clicks. `view` turns a place on screen into a place in the world. Returns the commands; `.used` are the clicks it took. */
+import { inSewer } from '../sim/works.js';
 const hurtAt = new Map(); let hurtOn = null; // what was last hurt, and when: only those show a bar
 const ACT = ['act1', 'act2', 'act3']; // the slots' names (client/binds.js)
 export function moveInput(input, state, player, view, seen = [], fire = false) {
@@ -304,13 +305,14 @@ export function drawMoves(ctx, state, cx, cy, clock, where = state.landed, layer
   if (me && where === state.landed && me.area === 'planet') {
     const all = targets(state);
     if (hurtOn !== where) { hurtOn = where; hurtAt.clear(); }
-    for (const t of all) { // health: a few seconds after a blow, so none is left lying about
+    const sewer = inSewer(state, me);
+    for (const t of all) { // health (in the sewer only for a few seconds after a blow, so none is left lying about)
       if (!t.max || t.own) continue; // (own: it is given its bar where it is drawn)
       let was = hurtAt.get(t.key);
       if (!was) hurtAt.set(t.key, was = { hp: t.max, t: -1e9 });
       if (t.hp < was.hp) was.t = state.tick;
       was.hp = t.hp;
-      if (!(t.boss && !t.tame) && (t.hp >= t.max || state.tick - was.t > 150)) continue; // (own: it is given its bar where it is drawn)
+      if (sewer ? !(t.boss && !t.tame) && (t.hp >= t.max || state.tick - was.t > 150) : t.tame && t.hp >= t.max) continue;
       const x = t.x - cx, y = t.y - cy - 16 - (t.boss ? Math.min(170, t.r + 20) : t.r >= 40 ? 126 : t.r + 22); // (above the big ones' backs)
       if (x < -80 || x > W + 80 || y < -40 || y > H + 40) continue;
       const w = t.boss ? 120 : 36, h = t.boss ? 9 : 6, left = Math.max(0, Math.min(1, t.hp / t.max));

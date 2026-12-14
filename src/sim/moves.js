@@ -7,6 +7,7 @@ import { targets } from './movehits.js';
 import { register, propsTick } from './props.js';
 import { groundAt } from './stormloom.js';
 import { shipPlace } from './primer.js';
+import { inSewer } from './works.js';
 
 // id: [name, what it does, ticks before it can be used again, colour, the magic item it comes from]
 export const MOVES = {
@@ -262,14 +263,16 @@ export function movesCommand(state, player, c) {
   return false;
 }
 
-/** SPACE with the soul lights out: the next of them goes for what you point at (or whatever is nearest), and comes home. */
+/** SPACE with the soul lights out: all three go for what you point at (or whatever is nearest); in the sewer, the next of them. */
 function sendWisps(state, p, c) {
   const k = kit(p);
   if (k.tog !== 'wisps' || k.ghosts === false || p.area !== 'planet' || p.deep || p.puppet || p.mini?.id) return;
   const mine = (state.moveFx ?? []).filter(f => f.pet && f.who === p.id && f.on === state.landed);
-  if (!mine.length || state.tick - (k.sentAt ?? -1e9) < 150) return; // (they need a while between goes)
+  const sewer = inSewer(state, p);
+  if (!mine.length || (sewer ? state.tick - (k.sentAt ?? -1e9) < 150 : mine.some(f => f.go))) return; // (still out; in the sewer they need a while between goes)
   k.sentAt = state.tick;
   const a = aim(state, p, c);
+  if (!sewer) { for (const f of mine) f.go = { key: a.t?.key ?? null, x: a.x, y: a.y - (a.t ? 14 : 0), t: 40 }; return; }
   const f = mine[(k.sent = ((k.sent ?? -1) + 1)) % mine.length]; // one at a press, taking turns
   delete f.prey;
   f.go = { key: a.t?.key ?? null, x: a.x, y: a.y - (a.t ? 14 : 0), t: 40 };
@@ -439,7 +442,7 @@ function step(state, f) {
     const near = p.area === 'planet' ? targets(state).filter(q => Math.hypot(q.x - p.x, q.y - p.y) < 320 && (!f.pet || q.max && !q.tame)) : []; // (yours that stay only go for what would hurt you)
     f.cool = Math.max(0, (f.cool ?? 30 + f.i * 14) - 1);
     let prey = f.cool === 0 ? near[f.i % Math.max(1, near.length)] : null;
-    if (f.pet) { // yours go in turn: one out at a time, the others waiting at your side
+    if (f.pet && inSewer(state, p)) { // in the sewer yours go in turn: one out at a time, the others waiting at your side
       const mates = state.moveFx.filter(o => o.pet && o.who === f.who);
       if (!f.prey && prey && !mates.some(o => o.prey || o.go)) f.prey = prey.key;
       prey = f.prey ? near.find(q => q.key === f.prey) ?? null : null;
@@ -452,8 +455,9 @@ function step(state, f) {
     f.x += (gx - f.x) / d * v; f.y += (gy - f.y) / d * v;
     if (prey && d < 24) {
       strike(state, p, prey, p.x, p.y, 30, 'soul');
-      f.cool = f.pet ? 250 : 55;
-      if (f.pet) { delete f.prey; for (const o of state.moveFx) if (o !== f && o.pet && o.who === f.who) o.cool = Math.max(o.cool ?? 0, 125); } // a good while before the next
+      const turns = f.pet && inSewer(state, p);
+      f.cool = turns ? 250 : f.pet ? 150 : 55;
+      if (turns) { delete f.prey; for (const o of state.moveFx) if (o !== f && o.pet && o.who === f.who) o.cool = Math.max(o.cool ?? 0, 125); } // a good while before the next
     }
   } else if (f.kind === 'stop') {
     if (f.life < 1e8) return; // (letting go)

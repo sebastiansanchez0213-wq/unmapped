@@ -104,6 +104,9 @@ export const BOSSES = {
   vesper: who('VESPER', 'THE STORM CROWN', 'crown', 420, 0.5, 320, ['ring', 'fan', 'slam', 'bolt'], { big: true }), // one great battle: huge and slow, and fair
 };
 
+/** The sewer under the sky city, and the ring it drags you into. */
+export const inSewer = (state, p) => state.landed === 'Stormloom' && (below(p.y) || inRing(p.x, p.y));
+
 // ---- the story, in order. Every step is a checkpoint. ----
 const scene = id => ({ scene: id });
 const mob = (ch, arena, goal, ...waves) => ({ ch, mob: arena, goal, waves });

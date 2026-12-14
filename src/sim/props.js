@@ -2,6 +2,10 @@
 // knocked, hooked and broken by your powers. The screen sends up what it sees; where a thing has been put is kept in
 // state.moved, the same as the mask's strings use, and it finds its way back after a while.
 
+import { below, inRing, RING } from './works.js';
+
+// In the sewer the shots, puffs and Stillers are drawn as things too, and are soon gone: only what is built there counts.
+const gone = (landed, id, y) => landed === 'Stormloom' && (below(y) || inRing(RING.x, y)) && !/^(reactor|gen\d|ladder\d|console)$/.test(id);
 const BACK = 1200, GONE = 1800, LIFE = 12; // ticks a moved thing stays put; ticks a broken one is away; what it takes to break
 
 /** [[id, footX, footY, width, height], ...] as seen on screen. */
@@ -10,6 +14,7 @@ export function register(state, things) {
   const reg = (((state.things ??= {})[state.landed]) ??= {}), moved = state.moved?.[state.landed] ?? {};
   for (const [id, fx, fy, w, h] of things.slice(0, 160)) {
     if (typeof id !== 'string' || id === 'rocket' || ![fx, fy, w, h].every(Number.isFinite)) continue;
+    if (gone(state.landed, id, fy)) { delete reg[id]; continue; }
     if (moved[id] && reg[id]) continue; // (what is seen then is where it was put)
     const old = reg[id];
     reg[id] = { x: fx, y: fy, w, h, pts: old?.pts, most: old?.most };
@@ -26,6 +31,7 @@ export function addProps(state, list) {
   for (const [id, o] of Object.entries(reg)) {
     const m = state.moved?.[state.landed]?.[id];
     const x = m ? m.fx + m.dx : o.x, y = m ? m.fy + m.dy : o.y;
+    if (gone(state.landed, id, o.y)) continue;
     if (!near.some(p => Math.hypot(p.x - x, p.y - y) < 900) || real.some(t => Math.hypot(t.x - x, t.y - y) < 46)) continue;
     const big = o.w > 180 || o.h > 230; // a thing the size of a house: it feels the blow, but stays where it is
     const hides = state.hidden?.[state.landed]?.find(s => s.on === id && !s.open); // something is behind this one
