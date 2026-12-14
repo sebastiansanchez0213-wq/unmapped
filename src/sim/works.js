@@ -665,7 +665,7 @@ export function targetsIn(state, ws) {
   if (!w || w.scene || w.v !== 4) return list;
   for (const b of w.bosses) {
     const s = BOSSES[b.id];
-    list.push({ x: b.x, y: b.y - 20, r: 80, key: 'wb' + b.n, hp: b.hp, max: b.max, fight: true,
+    list.push({ x: b.x, y: b.y - 20, r: 80, key: 'wb' + b.n, hp: b.hp, max: b.max, fight: true, own: true,
       hit: (p, out, dmg) => {
         if (b.fake) { b.hp = 0; say(p, 'ONLY FOG!'); return; }
         if (s.armor && !b.open) { b.hp -= dmg * 0.2; say(p, 'HIS CLOUD IS TOO THICK. WAIT FOR THE SLAM!'); }
@@ -674,7 +674,7 @@ export function targetsIn(state, ws) {
       },
       hold: n => { b.hold = Math.max(b.hold, Math.min(45, n)); } });
   }
-  for (const m of w.mobs) if (m.t >= 0) list.push({ x: m.x, y: m.y - 20, r: m.k === 'brute' ? 70 : 40, key: 'wm' + m.id, hp: m.hp, max: m.max, fight: true,
+  for (const m of w.mobs) if (m.t >= 0) list.push({ x: m.x, y: m.y - 20, r: m.k === 'brute' ? 70 : 40, key: 'wm' + m.id, hp: m.hp, max: m.max, fight: true, own: true,
     hit: (p, out, dmg) => { m.hp -= dmg; m.hurt = 10; },
     push: (dx, dy) => { if (m.k !== 'brute') { m.x += dx * 3; m.y += dy * 3; clamp(m, m.box); } },
     pull: (x, y) => { if (m.k !== 'brute') { m.x = x; m.y = y + 20; } },

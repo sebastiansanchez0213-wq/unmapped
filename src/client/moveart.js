@@ -303,7 +303,7 @@ export function drawMoves(ctx, state, cx, cy, clock, where = state.landed, layer
   if (me && where === state.landed && me.area === 'planet') {
     const all = targets(state);
     for (const t of all) { // health
-      if (!t.max || (t.tame && t.hp >= t.max)) continue;
+      if (!t.max || t.own || (t.tame && t.hp >= t.max)) continue; // (own: it is given its bar where it is drawn)
       const x = t.x - cx, y = t.y - cy - 16 - (t.boss ? Math.min(170, t.r + 20) : t.r >= 40 ? 126 : t.r + 22); // (above the big ones' backs)
       if (x < -80 || x > W + 80 || y < -40 || y > H + 40) continue;
       const w = t.boss ? 120 : 36, h = t.boss ? 9 : 6, left = Math.max(0, Math.min(1, t.hp / t.max));

@@ -276,7 +276,7 @@ export function standingFight(g, ws, cx, cy, clock) {
     ctx.globalAlpha = m.hurt % 4 > 1 ? 0.35 : 1;
     drawPerson(ctx, m.k, x, y, m.hold > 0 ? 0 : clock, m.id);
     ctx.globalAlpha = 1;
-    if (m.hp < m.max) { const top = y - (m.k === 'brute' ? 290 : 170); fill(ctx, x - 32, top, 64, 8, '#101828'); fill(ctx, x - 32, top, 64 * Math.max(0, m.hp / m.max), 8, '#ff5060'); }
+    if (m.hp < m.max) { const top = y - person(m.k).height * P - 30; /* just over its head */ fill(ctx, x - 32, top, 64, 8, '#101828'); fill(ctx, x - 32, top, 64 * Math.max(0, m.hp / m.max), 8, '#ff5060'); }
   });
   for (const b of w.bosses) add(`boss${b.n}`, b.x, b.y, (x, y) => {
     if (b.dash?.wait > 0) for (let k = 1; k < 16; k++) fill(ctx, x + b.dash.vx * 34 * k / 16 - 8, y + b.dash.vy * 34 * k / 16 - 8, 16, 16, clock % 10 < 5 ? '#ff4050' : '#ffc0c0');
