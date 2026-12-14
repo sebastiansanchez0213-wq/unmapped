@@ -156,7 +156,7 @@ export function paintWorks(ctx, ws, cx, cy, clock) {
   }
   // coolant running along the foot of every wall
   for (const [x, y, rw, rh] of rects) {
-    const hot = K.step(w).points === K.VALVES && !w.valves.every(v => v >= K.TURNS), c = hot ? '#c86848' : '#20b8e8', light = hot ? '#ffb080' : '#b0f8ff';
+    const hot = false, c = hot ? '#c86848' : '#20b8e8', light = hot ? '#ffb080' : '#b0f8ff';
     if (rw > rh * 1.4) { fill(ctx, x + 8, y + rh - 36, rw - 16, 28, c); for (let u = -((px - clock * 3) % 140); u < rw - 40; u += 140) if (u > 8) fill(ctx, x + u, y + rh - 28, 32, 4, light); }
     else if (rh > rw * 1.4) { fill(ctx, x + rw - 36, y + 8, 28, rh - 16, c); for (let v = -((py - clock * 3) % 140); v < rh - 40; v += 140) if (v > 8) fill(ctx, x + rw - 28, y + v, 4, 32, light); }
   }
@@ -225,30 +225,6 @@ function generator(ctx, g, w, i, x, y) {
   disc(ctx, mid, top - 28, 36, 28, '#0c1c38'); disc(ctx, mid, top - 32, 28, 22, on ? '#50ff80' : clock % 30 < 15 ? '#ff4050' : '#801828');
   g.label(`${K.GENERATORS[i].name} GENERATOR`, mid, top - 72, 1, '#e8f4ff');
 }
-function lever(ctx, g, w, i, x, y, clock) {
-  const on = !w.off[i];
-  fill(ctx, x - 32, y - 20, 64, 28, '#e8f4ff'); fill(ctx, x - 32, y + 4, 64, 8, '#7090b8');
-  for (let k = 0; k < 10; k++) fill(ctx, x + (on ? k * 3 : -k * 3), y - 20 - k * 6, 10, 10, '#c8d8e8');
-  disc(ctx, x + (on ? 32 : -26), y - 84, 16, 16, on ? '#40e070' : '#ff4050');
-  g.label(`${K.GENERATORS[i].name}: ${on ? 'ON' : 'OFF!'}`, x, y + 24, 1, on ? '#a0ffc0' : '#ff9090');
-}
-function valve(ctx, g, w, v, x, y) {
-  const here = K.step(w).points === K.VALVES, past = w.step > K.STEPS.findIndex(s => s.points === K.VALVES);
-  const turned = here ? w.valves[v] : past ? K.TURNS : 0, done = past || turned >= K.TURNS;
-  fill(ctx, x - 16, y - 100, 32, 100, '#5888c0'); fill(ctx, x - 16, y - 100, 8, 100, '#b0d8ff');
-  const spin = turned * 0.8;
-  for (let a = 0; a < Math.PI * 2; a += 0.12) fill(ctx, x + Math.cos(a) * 52, y - 96 + Math.sin(a) * 52, 12, 12, done ? '#40e070' : '#ff5060');
-  for (let k = 0; k < 4; k++) for (let r = 0; r < 52; r += 8) fill(ctx, x + Math.cos(spin + k * 1.571) * r, y - 96 + Math.sin(spin + k * 1.571) * r, 8, 8, done ? '#a0ffc0' : '#ffb0b0');
-  if (here && !done) g.label(`VALVE ${turned}/${K.TURNS}`, x, y + 20, 1, '#ffd0a0');
-}
-function fuse(ctx, g, w, k, x, y, clock) {
-  const n = w.valves[k], done = n >= K.TURNS;
-  fill(ctx, x - 56, y - 132, 112, 132, '#0c2448'); fill(ctx, x - 48, y - 124, 96, 116, '#c8d8e8'); fill(ctx, x - 48, y - 124, 96, 12, '#ffffff');
-  for (let i = 0; i < K.TURNS; i++) { fill(ctx, x - 36 + i * 28, y - 96, 16, 56, '#10243c'); if (i < n) fill(ctx, x - 36 + i * 28, y - 88, 16, 40, '#50ff90'); }
-  disc(ctx, x, y - 150, 16, 16, done ? '#50ff80' : clock % 30 < 15 ? '#ff4050' : '#801828');
-  if (!done) for (let i = 0; i < 6; i++) if ((clock + i * 7) % 24 < 8) fill(ctx, x + Math.sin(clock + i * 2) * 70, y - 90 + Math.cos(clock * 0.7 + i) * 60, 8, 8, '#ffe860');
-  g.label(done ? 'FUSE: GOOD' : `BLOWN FUSE ${n}/${K.TURNS}`, x, y + 20, 1, done ? '#106838' : '#c01830');
-}
 function ladder(ctx, g, x, y) {
   disc(ctx, x, y - 2, 56, 24, '#0c1830');
   for (const s of [-28, 20]) fill(ctx, x + s, y - 240, 8, 240, '#e8c860');
@@ -263,7 +239,6 @@ function mist(ctx, x, y, t) { for (let k = 0; k < 12; k++) disc(ctx, x + Math.co
 /** Who is standing about or fighting, wherever it is: in the Works or up in the city. */
 export function standingFight(g, ws, cx, cy, clock) {
   const w = K.grow(ws), ctx = g.ctx, out = [], add = adder(ctx, out, cx, cy);
-  if (K.step(w).points === K.FUSES) K.FUSES.forEach(([x, y], k) => add(`fuse${k}`, x, y - 30, sx => fuse(ctx, g, w, k, sx, y - cy, clock)));
   const staged = w.scene && K.SCENES[w.scene.id][w.scene.i].actors;
   if (K.nimbusHome(w)) add('nimbus', ...K.NIMBUS, (x, y) => { drawPerson(ctx, 'nimbus', x, y, clock); g.label('NIMBUS', x, y + 20, 1, '#ffe890'); });
   if (staged) staged.forEach(([name, x0, y0, x1 = x0, y1 = y0], i) => {
@@ -299,15 +274,8 @@ export function standingWorks(g, ws, cx, cy, clock) {
   add('reactor', K.REACTOR.x, K.REACTOR.y + 100, (x, y) => reactor(ctx, w, x, y, clock), 800);
   K.GENERATORS.forEach((q, i) => {
     add(`gen${i}`, q.box[0], q.box[3], (x, y) => generator(ctx, g, { off: w.off, clock }, i, x, y));
-    add(`lever${i}`, q.lever[0], q.lever[1] - 20, (x) => lever(ctx, g, w, i, x, q.lever[1] - cy, clock));
   });
-  K.VALVES.forEach(([x, y], v) => add(`valve${v}`, x, y - 30, (sx) => valve(ctx, g, w, v, sx, y - cy)));
   K.LADDERS.forEach(([x, y], u) => add(`ladder${u}`, x, y - 30, (sx) => ladder(ctx, g, sx, y - cy)));
-  if (K.step(w).pick) for (const l of K.LEVERS) add(`pick${l.pick}`, l.at[0], l.at[1] - 20, (x, y) => {
-    const c = l.pick === 'share' ? '#c080ff' : '#ffc040';
-    fill(ctx, x - 40, y - 16, 80, 36, '#e8f4ff'); fill(ctx, x - 6, y - 90, 12, 80, '#c8d8e8'); disc(ctx, x, y - 96, 22, 22, c);
-    g.label(l.name, x, y + 46, 1, c);
-  });
   if (K.step(w).done) add('console', K.CONSOLE[0], K.CONSOLE[1] - 30, (x, y) => {
     fill(ctx, x - 56, y - 50, 112, 60, '#e8f4ff'); fill(ctx, x - 44, y - 42, 88, 36, '#10243c'); for (let k = 0; k < 6; k++) fill(ctx, x - 36 + k * 13, y - 30 + Math.sin(clock * 0.1 + k) * 8, 8, 8, '#60f0c0');
     g.label(w.night ? 'NIGHT SHIFT' : 'CALL A NIGHT SHIFT', x, y + 30, 1, '#a0ffe0');
@@ -405,10 +373,9 @@ export function worksMap(g, ws, me) {
   g.label('THE HEART', X(K.REACTOR.x), Y(K.REACTOR.y) + 30, 1, '#ffffff');
   const dot = (x, y, c, r = 5) => { g.color(8, 12, 24); g.fill(X(x) - r - 2, Y(y) - r - 2, r * 2 + 4, r * 2 + 4); g.color(...c); g.fill(X(x) - r, Y(y) - r, r * 2, r * 2); };
   K.GENERATORS.forEach((q, i) => { dot(...q.lever, w.off[i] ? [255, 70, 80] : [80, 240, 130], 7); g.label(`${q.name}${w.off[i] ? ' OFF' : ''}`, X(q.lever[0]), Y(q.lever[1]) + 16, 1, w.off[i] ? '#ff9090' : '#c0ffd0'); });
-  if (K.step(w).points === K.VALVES) K.VALVES.forEach(([x, y], v) => dot(x, y, w.valves[v] >= K.TURNS ? [80, 240, 130] : [255, 160, 60]));
   for (const [x, y] of K.LADDERS) dot(x, y, [255, 232, 140], 4);
   for (const m of w.mobs) if (K.below(m.y)) dot(m.x, m.y, [200, 90, 255], 4);
   for (const b of w.bosses) if (!b.fake && K.below(b.y)) dot(b.x, b.y, [255, 60, 200], 8);
   if (Math.floor(Date.now() / 350) % 2) dot(me.x, me.y, [240, 60, 60], 5);
-  g.label('ORANGE: VALVES   YELLOW: LADDERS', W / 2, H - 38, 1, '#a8e8ff');
+  g.label('YELLOW: LADDERS', W / 2, H - 38, 1, '#a8e8ff');
 }

@@ -1,6 +1,6 @@
 // The Works: the sewers and engine halls under the sky city, where all of its power is made. Four generators feed one
 // reactor, and Vesper and their Stillers want it off. The story is a long list of steps in five chapters: cutscenes,
-// switches to hold, fights with the grey crowd, valves and fuses, Vesper's team one by one and in pairs, and Vesper
+// fights with the grey crowd, Vesper's team one by one and in pairs, and Vesper
 // themself in four parts. Each step is its own checkpoint. No drawing, no input.
 
 import * as Aero from './aero.js';
@@ -28,10 +28,7 @@ export const GENERATORS = [
   { name: 'SOUTH', box: box(-220, 2610, 220, 2770), lever: at(0, 2500) },
   { name: 'WEST', box: box(-3440, -400, -3150, -180), lever: at(-3300, -90) },
 ];
-export const VALVES = [at(1800, -2400), at(3000, 1400), at(-1800, 2400), at(-3000, -1400)];
-export const TURNS = 3;
 export const LADDERS = [at(-450, -2200), at(2700, 300), at(-450, 2200), at(-2700, 300)];
-export const LEVERS = [{ pick: 'share', at: at(-430, 470), name: 'SOFT AT NIGHT' }, { pick: 'all', at: at(430, 470), name: 'FLAT OUT, ALWAYS' }];
 export const CONSOLE = at(0, 500);
 export const NIMBUS = at(-620, 330);
 
@@ -78,11 +75,7 @@ export const ARENAS = {
   south: floor(-510, 2060, 510, 2450, at(-450, 2220)), west: floor(-3410, -100, -2590, 390, at(-2650, 200)),
   plaza: plaza(1000, 9000),
 };
-/** The four blown fuses up in the city. */
-export const FUSES = [[-4500, 10500], [-6500, 5500], [500, 3500], [5500, 8500]].map(([x, y]) => { const s = clearNear(Aero.CITY.x + x, Aero.CITY.y + y); return [s.x, s.y]; });
 
-const VALVE_BACK = [at(1100, -2400), at(3000, 700), at(-1100, 2400), at(-3000, -700)];
-const FUSE_BACK = FUSES.map(([x, y]) => { const s = clearNear(x - 700, y + 200); return [s.x, s.y]; });
 
 // ---- the grey crowd that fights back ----
 export const GRUNTS = {
@@ -95,8 +88,8 @@ const KINDS = ['puff', 'spitter', 'zapper', 'brute']; // a wave is how many of e
 
 // ---- Vesper's team, and Vesper: fought with whatever powers you carry ----
 export const HEARTS = 5;
-/** How many hearts you have in the fight going on: more against a gentle one. */
-export const heartsOf = w => (w.bosses.some(b => BOSSES[b.id].gentle) ? 8 : HEARTS);
+/** How many hearts you have in the fight going on: more in the great battle. */
+export const heartsOf = w => (w.bosses.some(b => BOSSES[b.id].big) ? 3 : HEARTS);
 const who = (name, title, look, hp, speed, every, moves, more = {}) => ({ name, title, look, hp, speed, every, moves, ...more });
 export const BOSSES = {
   bulwark: who('BULWARK', 'THE THUNDERHEAD', 'bulwark', 220, 1.9, 110, ['slam', 'ring', 'slam'], { armor: true }),
@@ -108,7 +101,7 @@ export const BOSSES = {
   squall2: who('SQUALL', 'BACK AGAIN', 'squall', 250, 2.6, 110, ['fan', 'charge', 'gust']),
   haze2: who('HAZE', 'BACK AGAIN', 'haze', 230, 2.3, 120, ['split', 'fan', 'blink']),
   cirra2: who('CIRRA', 'BACK AGAIN', 'cirra', 250, 2.4, 110, ['frost', 'spray', 'ring']),
-  vesper: who('VESPER', 'THE DUSK', 'vesper', 140, 1.4, 220, ['fan', 'ring'], { gentle: true }), // one stage, and an easy one
+  vesper: who('VESPER', 'THE STORM CROWN', 'crown', 420, 0.5, 215, ['ring', 'fan', 'slam', 'bolt'], { big: true }), // one great battle: huge and slow, and fair
 };
 
 // ---- the story, in order. Every step is a checkpoint. ----
@@ -125,11 +118,11 @@ export const STEPS = [
   scene('thud'),
   boss(1, 'east', 'BEAT BULWARK', 'bulwark'),
   scene('valves'),
-  { ch: 2, points: VALVES, name: 'VALVE', goal: 'OPEN THE COOLANT VALVES', guard: [3, 1, 0, 0] },
+  mob(2, 'west', 'CLEAR THE RING TUNNELS', [5, 1, 0, 0], [4, 2, 1, 0], [4, 2, 2, 1]),
   scene('hiss'),
   boss(2, 'west', 'BEAT SQUALL', 'squall'),
   scene('upstairs'),
-  { ch: 3, points: FUSES, name: 'FUSE', goal: 'REPAIR THE CITY FUSES', guard: [3, 1, 1, 0] },
+  mob(3, 'plaza', 'DEFEND THE CITY', [6, 0, 1, 0], [4, 2, 1, 0], [3, 2, 2, 1]),
   scene('haze'),
   boss(3, 'plaza', 'BEAT HAZE', 'haze'),
   scene('taken'),
@@ -150,8 +143,8 @@ export const STEPS = [
   scene('duel'),
   boss(5, 'heart', 'FIGHT VESPER', 'vesper'),
   scene('beaten'),
-  { ch: 5, pick: true, goal: 'CHOOSE A LEVER AT THE HEART' },
-  { ch: 5, done: true, goal: 'THE POWER STAYS ON' },
+  scene('share'),
+  { ch: 5, done: true, goal: 'THE CITY IS SAFE' },
 ];
 const LAST = STEPS.length - 1;
 export const step = w => STEPS[w.step];
@@ -173,15 +166,15 @@ export const SCENES = {
     line(skyward, '', 'ONE BY ONE, THE TOWERS GO DARK.', { fx: 'dark' }),
     line(skyward, '', 'SOMEWHERE FAR BELOW YOUR FEET, SOMETHING VERY LARGE GIVES A TIRED SIGH.', { fx: 'dark' }),
     line('player', 'NIMBUS', 'IS ANYBODY UP THERE? HELLO? THIS IS NIMBUS, KEEPER OF THE WORKS.'),
-    line('player', 'NIMBUS', 'THE ENGINES UNDER YOUR FEET HOLD THIS CITY IN THE SKY. SOMEBODY IS SWITCHING THEM OFF.', { fx: 'flicker' }),
+    line('player', 'NIMBUS', 'THE ENGINES UNDER YOUR FEET HOLD THIS CITY IN THE SKY. SOMEBODY HAS COME TO TAKE THEM.', { fx: 'flicker' }),
     line('player', 'NIMBUS', 'I AM ONE OLD CLOUD WITH A SORE BACK. I CANNOT BE EVERYWHERE AT ONCE.'),
     line('hatch', 'NIMBUS', 'GET DOWN HERE. TAKE A HATCH: THERE IS ONE RIGHT BY THE BUBBLE CAR.'),
   ],
   below: [
     line(at(0, 0), 'NIMBUS', 'THERE YOU ARE. THIS IS THE HEART. EVERY LIGHT, TREE, POOL AND TOWER DRINKS FROM IT.', { actors: [nim] }),
     line(at(0, 0), 'NIMBUS', 'I HAVE KEPT HER TURNING FOR FORTY YEARS. SHE HAS NEVER ONCE GONE OUT.', { actors: [nim] }),
-    line(at(0, -2560), 'NIMBUS', 'FOUR GENERATORS FEED HER. THIS IS NORTH.', { actors: [nim] }),
-    line(at(3200, -150), 'NIMBUS', 'EAST, SOUTH AND WEST LIKEWISE. A SWITCH DOWN DRAINS US. IF THE POWER RUNS OUT, WE FALL.', { actors: [nim] }),
+    line(at(0, -2560), 'NIMBUS', 'THE HALLS RUN OFF FOUR WAYS. THIS IS NORTH.', { actors: [nim] }),
+    line(at(3200, -150), 'NIMBUS', 'EAST, SOUTH AND WEST LIKEWISE. THEY ARE IN ALL OF THEM. SOMEBODY HAS TO FIGHT THEM.', { actors: [nim] }),
     line(at(3000, -2300), 'VESPER', 'FALL? NO, NIMBUS. SETTLE. GENTLY, DOWN WHERE CLOUDS BELONG.', { actors: [a('vesper', 3000, -1700, 3000, -2350), a('stiller1', 3150, -1600, 2900, -2450), a('stiller2', 3000, -1500, 2650, -2350)] }),
     line(NIMBUS, 'NIMBUS', 'VESPER. AND THE STILLERS. OF COURSE IT IS.', { actors: [nim] }),
     line(at(3000, -2300), 'VESPER', 'STRANGER, THIS IS NOT YOUR CITY. GO BACK UPSTAIRS. BUY SOMETHING SHINY. STAY OUT OF OUR WAY.', { actors: [a('vesper', 3000, -2350), a('stiller1', 2900, -2450, 1600, -2400), a('stiller2', 2850, -2350, 3000, -1100)] }),
@@ -190,7 +183,7 @@ export const SCENES = {
   ],
   puffs: [
     line(NIMBUS, 'NIMBUS', 'THAT IS THE FIRST LOT SEEN OFF. NICELY DONE.', { actors: [nim] }),
-    line(at(3000, 0), 'VESPER', 'PUSHING SWITCHES WAS THE POLITE WAY. WE HAVE AN IMPOLITE ONE.', { actors: [a('vesper', 3300, 200), a('grunt1', 3000, -500, 2850, 40), a('grunt2', 3100, -500, 3050, 100), a('grunt3', 3200, -500, 3250, 30)] }),
+    line(at(3000, 0), 'VESPER', 'WE ASKED POLITELY. NOW WE TRY THE IMPOLITE WAY.', { actors: [a('vesper', 3300, 200), a('grunt1', 3000, -500, 2850, 40), a('grunt2', 3100, -500, 3050, 100), a('grunt3', 3200, -500, 3250, 30)] }),
     line(NIMBUS, 'NIMBUS', 'PUFFS IN THE EAST HALL, A WHOLE SQUALL OF THEM. THESE ONES BITE.', { actors: [nim] }),
     line(NIMBUS, 'NIMBUS', 'YOU HAVE POWERS OF YOUR OWN. CLICK, SPACE, WHATEVER YOU CARRY. USE THEM.', { actors: [nim] }),
     line(NIMBUS, 'NIMBUS', 'FIVE KNOCKS AND YOU ARE DOWN, AND WE START THAT PART AGAIN. SO DO NOT STAND STILL.', { actors: [nim] }),
@@ -199,7 +192,7 @@ export const SCENES = {
     line(at(3000, 0), '', 'THE FLOOR OF THE EAST HALL SHAKES. SOMETHING IS COMING THROUGH THE CEILING.', { fx: 'alarm' }),
     line(at(3000, 0), 'VESPER', 'SEEN OFF MY LITTLE ONES, HAVE YOU? THEN MEET MY FRIENDS. THERE ARE FIVE.', { actors: [a('vesper', 3350, 150)] }),
     line(at(3000, 0), 'VESPER', 'THIS IS BULWARK, THE THUNDERHEAD.', { actors: [a('vesper', 3350, 150), a('bulwark', 3000, -700, 3000, 40)] }),
-    line(at(3000, 0), 'BULWARK', 'SWITCH. OFF. NOW.', { fx: 'alarm', actors: [a('bulwark', 3000, 40)] }),
+    line(at(3000, 0), 'BULWARK', 'YOU. OUT. NOW.', { fx: 'alarm', actors: [a('bulwark', 3000, 40)] }),
     line(NIMBUS, 'NIMBUS', 'HIS CLOUD IS SO THICK THAT MOST OF WHAT YOU THROW JUST SINKS IN.', { actors: [nim] }),
     line(NIMBUS, 'NIMBUS', 'WAIT FOR HIM TO SLAM. IT WINDS HIM. THEN GIVE HIM EVERYTHING, AND KEEP OUT OF THE RED RINGS.', { actors: [nim] }),
   ],
@@ -207,30 +200,30 @@ export const SCENES = {
     line(at(3000, 0), 'BULWARK', 'OOF. SORRY, VESPER.', { actors: [a('bulwark', 3000, 40), a('vesper', 3300, 150)] }),
     line(at(3000, 0), 'VESPER', 'NEVER BE SORRY. GO AND SIT DOWN. SQUALL HAS A BETTER IDEA.', { actors: [a('bulwark', 3000, 40, 3000, -700), a('vesper', 3300, 150)] }),
     line(NIMBUS, 'NIMBUS', 'HEAR THAT HISSING?', { actors: [nim] }),
-    line(at(1800, -2400), 'NIMBUS', 'THEY HAVE SHUT THE FOUR COOLANT VALVES IN THE RING TUNNELS. THE HEART IS OVERHEATING.', { fx: 'alarm' }),
+    line(at(1800, -2400), 'NIMBUS', 'THEY HAVE POURED INTO THE RING TUNNELS, A WHOLE SWARM OF THEM.', { fx: 'alarm' }),
     line(at(1800, -2400), 'SQUALL', 'SHUT TIGHT, AND MY PUFFS ARE SITTING ON EVERY ONE. COME AND TRY!', { actors: [a('squall', 1800, -2900, 1800, -2400)] }),
     line(at(0, 0), 'VESPER', 'LET HER SLEEP. WHY WILL NOBODY LET HER SLEEP?', { fx: 'flicker' }),
-    line(NIMBUS, 'NIMBUS', 'OPEN EVERY VALVE, THREE TURNS EACH. THE GUARDS WILL PULL YOU IN FIRST. BEAT THEM.', { actors: [nim] }),
+    line(NIMBUS, 'NIMBUS', 'THEY WILL PULL YOU INTO THEIR RING. BEAT EVERY LAST ONE.', { actors: [nim] }),
   ],
   hiss: [
     line(at(-3000, 0), '', 'THE COOLANT RUSHES BACK. FROM THE WEST HALL COMES A HOWL OF WIND.', { fx: 'alarm' }),
-    line(at(-3000, 0), 'SQUALL', 'THE VALVES! ALL THAT WORK! DO YOU KNOW HOW TIGHT I TURNED THOSE?', { actors: [a('squall', -3000, 700, -3000, 40)] }),
+    line(at(-3000, 0), 'SQUALL', 'ALL THOSE FRIENDS OF MINE! DO YOU KNOW HOW LONG IT TOOK TO GATHER THEM?', { actors: [a('squall', -3000, 700, -3000, 40)] }),
     line(at(-3000, 0), 'SQUALL', 'RIGHT. NO MORE SNEAKING. I LIKE IT LOUD. LOUD, AND THEN QUIET FOR EVER.', { actors: [a('squall', -3000, 40)] }),
     line(NIMBUS, 'NIMBUS', 'SQUALL IS THE WIND. THEY CHARGE, AND THEY BLOW YOU ABOUT.', { actors: [nim] }),
     line(NIMBUS, 'NIMBUS', 'GET OUT OF THE LINE WHEN THEY WIND UP.', { actors: [nim] }),
   ],
   upstairs: [
     line(at(-3000, 0), 'SQUALL', 'ALL BLOWN OUT... VESPER, THIS ONE IS GOOD.', { actors: [a('squall', -3000, 40), a('vesper', -3300, 160)] }),
-    line(at(-3000, 0), 'VESPER', 'THEN WE STOP FIGHTING DOWN HERE. HAZE. THE FUSES.', { actors: [a('squall', -3000, 40), a('vesper', -3300, 160), a('haze', -2700, 160)] }),
+    line(at(-3000, 0), 'VESPER', 'THEN WE STOP FIGHTING DOWN HERE. HAZE. THE CITY.', { actors: [a('squall', -3000, 40), a('vesper', -3300, 160), a('haze', -2700, 160)] }),
     line(skyward, '', 'UP IN THE CITY, FOUR BOOMS. WHOLE DISTRICTS BLINK OUT.', { fx: 'dark' }),
-    line(skyward, 'NIMBUS', 'THE CITY FUSES! THE TRAMS HAVE STOPPED. THE FOUNTAINS HAVE STOPPED. PEOPLE ARE FRIGHTENED.', { fx: 'flicker' }),
-    line(NIMBUS, 'NIMBUS', 'GO UP ANY LADDER. FOUR FUSE BOXES, AND THE ARROW WILL TAKE YOU TO EACH.', { actors: [nim] }),
+    line(skyward, 'NIMBUS', 'THE CITY! THEY ARE IN THE PLAZA. PEOPLE ARE FRIGHTENED.', { fx: 'flicker' }),
+    line(NIMBUS, 'NIMBUS', 'GO UP ANY LADDER, AND THE ARROW WILL TAKE YOU TO THEM.', { actors: [nim] }),
     line(NIMBUS, 'NIMBUS', 'THEY WILL BE GUARDED. THEY ARE LEARNING.', { actors: [nim] }),
   ],
   haze: [
-    line(skyward, '', 'WINDOW BY WINDOW, THE CITY LIGHTS UP AGAIN.', { fx: 'born' }),
+    line(skyward, '', 'WINDOW BY WINDOW, THE CITY COMES OUT OF HIDING.', { fx: 'born' }),
     line([ARENAS.plaza.x, ARENAS.plaza.y], '', 'A FOG ROLLS ACROSS THE PLAZA, AGAINST THE WIND.', { fx: 'flicker' }),
-    line([ARENAS.plaza.x, ARENAS.plaza.y], 'HAZE', 'YOU HAVE MENDED SOMETHING THAT WAS QUIET. THAT WAS UNKIND.', { actors: [inCity('haze', 0, -300, 0, 0)] }),
+    line([ARENAS.plaza.x, ARENAS.plaza.y], 'HAZE', 'YOU HAVE BROKEN SOMETHING THAT WAS MINE. THAT WAS UNKIND.', { actors: [inCity('haze', 0, -300, 0, 0)] }),
     line([ARENAS.plaza.x, ARENAS.plaza.y], 'HAZE', 'DO YOU SEE ME? DO YOU SEE ME AGAIN? WHICH OF US WILL YOU HIT?', { actors: [inCity('haze', 0, 0), inCity('haze1', 0, 0, -280, 90), inCity('haze2', 0, 0, 280, 90)] }),
     line([ARENAS.plaza.x, ARENAS.plaza.y], 'NIMBUS', 'HAZE MAKES COPIES. ONLY THE REAL ONE CASTS A SHADOW. WATCH THE GROUND.', { actors: [inCity('haze', 0, 0)] }),
   ],
@@ -258,7 +251,7 @@ export const SCENES = {
   ],
   volta: [
     line(at(0, 2400), '', 'EVERY PIPE IN THE WORKS CRACKLES.', { fx: 'flicker' }),
-    line(at(0, 2400), 'VOLTA', 'SWITCHES! SWITCHES ARE SO SLOW. WHY PULL ONE WHEN YOU CAN BURN IT OUT?', { fx: 'alarm', actors: [a('volta', 0, 2900, 0, 2350)] }),
+    line(at(0, 2400), 'VOLTA', 'EVERYONE ELSE IS SO SLOW. KEEP UP, IF YOU CAN!', { fx: 'alarm', actors: [a('volta', 0, 2900, 0, 2350)] }),
     line(at(0, 2400), 'VOLTA', 'FIVE OF US, SAID VESPER. I AM THE FIFTH. I AM ALSO THE FASTEST. AND THE BEST.', { actors: [a('volta', 0, 2350)] }),
     line(NIMBUS, 'NIMBUS', 'LIGHTNING. YOU WILL SEE THE LINES BEFORE IT STRIKES. STAND BETWEEN THEM.', { actors: [nim] }),
   ],
@@ -299,7 +292,7 @@ export const SCENES = {
     line(NIMBUS, 'NIMBUS', 'IT NEED NOT BE. THE HEART CAN RUN SOFT AT NIGHT AND DRINK HALF AS MUCH. I COULD BUILD THAT.', { actors: [a('vesper', 130, 420), a('wisp', 260, 470), nim] }),
     line(NIMBUS, 'NIMBUS', '...WE COULD BUILD THAT, VESPER. IF YOU STILL REMEMBER WHICH END OF A SPANNER IS WHICH.', { actors: [a('vesper', 130, 420), a('wisp', 260, 470), nim] }),
     line(heart, 'VESPER', 'THE HEAVY END GOES IN YOUR HAND, OLD MAN.', { actors: [a('vesper', 130, 420), a('wisp', 260, 470), nim] }),
-    line(at(0, 420), 'NIMBUS', 'OR SHE RUNS FLAT OUT, AS SHE ALWAYS HAS. YOU KEPT HER ALIVE. YOU CHOOSE: ONE OF THE TWO LEVERS BY THE HEART.', { actors: [a('vesper', 130, 420), a('wisp', 260, 470), nim] }),
+    line(at(0, 420), 'NIMBUS', 'AND YOU, FRIEND, HAVE DONE ENOUGH FIGHTING FOR ONE LIFETIME. STAY, AND WATCH.', { actors: [a('vesper', 130, 420), a('wisp', 260, 470), nim] }),
   ],
   share: [
     line(at(0, 0), '', 'THE ENGINES SOFTEN TO A PURR. THE CITY DIMS TO A WARM GLOW.', { actors: [a('vesper', 130, 420), a('wisp', 260, 470), nim] }),
@@ -309,23 +302,17 @@ export const SCENES = {
     line(heart, 'VESPER', 'THANK YOU. THE STILLERS WILL TAKE THE NIGHT SHIFT. SOMEBODY HAS TO.', { actors: [a('vesper', 130, 420), a('wisp', 260, 470), ...team('bulwark', 'squall', 'haze', 'cirra', 'volta')] }),
     line(NIMBUS, 'NIMBUS', 'AND SOMEBODY HAS TO CHECK THAT THEY DO. COME BACK ANY TIME, FRIEND.', { actors: [nim] }),
   ],
-  all: [
-    line(at(0, 0), '', 'THE ENGINES ROAR. EVERY WINDOW IN THE CITY BLAZES.', { actors: [a('vesper', 130, 420), nim] }),
-    line(skyward, '', 'THE SKY CITY SHINES FROM ONE END OF THE WORLD TO THE OTHER.'),
-    line(heart, 'VESPER', 'THEN WE WILL ASK AGAIN. AND AGAIN. CLOUDS ARE VERY PATIENT.', { actors: [a('vesper', 130, 420, 0, 1600), nim] }),
-    line(NIMBUS, 'NIMBUS', 'SHE STAYS UP, BRIGHT AS EVER. BUT I SHALL BE THINKING ABOUT WHAT THEY SAID.', { actors: [nim] }),
-  ],
   blackout: [
     line('player', '', 'EVERY LIGHT DIES. THE DECK LURCHES.', { fx: 'dark' }),
-    line('player', 'NIMBUS', 'THE BATTERIES HAVE CAUGHT HER! ONE MORE TRY: SWITCHES UP, AND STAY SHARP.', { fx: 'flicker' }),
+    line('player', 'NIMBUS', 'ONE MORE TRY, AND STAY SHARP.', { fx: 'flicker' }),
   ],
 };
 export const stepTime = s => 150 + s.text.length * 5; // frames before a line moves on by itself
 
 // ---- the state ----
 export const fresh = () => ({ v: 4, step: 0, sub: 0, live: false, power: 100, off: [false, false, false, false], foes: [], sent: 0, seen: 0, next: 180,
-  valves: [0, 0, 0, 0], guarded: [false, false, false, false], mobs: [], bosses: [], shots: [], marks: [], patches: [], poofs: [], gust: null, n: 0,
-  scene: null, wait: 0, ending: null, night: false, drag: null, fight: null, home: null });
+  mobs: [], bosses: [], shots: [], marks: [], patches: [], poofs: [], gust: null, n: 0,
+  scene: null, wait: 0, ending: null, night: false, drag: null, home: null });
 export function grow(ws) {
   const old = ws.works;
   if (old?.v === 4) return old;
@@ -346,18 +333,18 @@ const say = (p, text) => { p.notice = text; p.noticeId = (p.noticeId ?? 0) + 1; 
 const everyone = (crew, text) => crew.forEach(p => say(p, text));
 function play(w, id) { w.scene = { id, i: 0, t: 0 }; }
 function clear(w) {
-  Object.assign(w, { live: false, power: 100, off: [false, false, false, false], foes: [], sent: 0, seen: 0, next: 180, mobs: [], bosses: [], shots: [], marks: [], patches: [], poofs: [], gust: null, night: false, drag: null, fight: null });
+  Object.assign(w, { live: false, power: 100, off: [false, false, false, false], foes: [], sent: 0, seen: 0, next: 180, mobs: [], bosses: [], shots: [], marks: [], patches: [], poofs: [], gust: null, night: false, drag: null });
 }
 function goTo(w, i) {
   clear(w);
-  Object.assign(w, { step: Math.min(i, LAST), sub: 0, valves: [0, 0, 0, 0], guarded: [false, false, false, false] });
+  Object.assign(w, { step: Math.min(i, LAST), sub: 0 });
 }
 function advance(w) {
   const s = w.scene;
   if (++s.i < SCENES[s.id].length) { s.t = 0; return; }
   w.scene = null;
   if (s.id === 'blackout') return restart(w);
-  if (s.id === 'share' || s.id === 'all') w.ending = s.id;
+  if (s.id === 'share') w.ending = s.id;
   goTo(w, w.step + 1);
 }
 
@@ -375,10 +362,6 @@ function back(w, p) {
   const s = step(w);
   if (s.mob) return ARENAS[s.mob].back;
   if (s.arena) return ARENAS[s.arena].back;
-  if (s.points) {
-    const k = s.points.indexOf(s.points.reduce((a, b) => (Math.hypot(a[0] - p.x, a[1] - p.y) <= Math.hypot(b[0] - p.x, b[1] - p.y) ? a : b)));
-    return (s.points === FUSES ? FUSE_BACK : VALVE_BACK)[k];
-  }
   return ARENAS.heart.back;
 }
 function toStart(w, p) {
@@ -391,16 +374,16 @@ const hearts = p => (p.works ??= { hp: HEARTS, inv: 0 });
 const heal = crew => crew.forEach(p => { hearts(p).hp = HEARTS; });
 /** This step again, from the top: whoever was in the middle of the story keeps everything before it. */
 function restart(w) {
-  const { night, fight } = w;
+  const { night } = w;
   clear(w);
-  Object.assign(w, { night, fight }); // (the same fight again)
-  w.guarded = w.valves.map(v => v >= TURNS);
+  w.night = night; // (the same fight again)
 }
 function toRing(p) {
   const [x, y] = RING.back;
   Object.assign(p, { x, y, chill: 0 });
   p.works = { hp: HEARTS, inv: 150 };
   delete p.game;
+  if (p.kit) p.kit.ghosts = true; // (soul lights, if you carry them, come out for the fight)
 }
 /** The fog takes everybody and sets them down in the ring. True once they are all there and it can start. */
 function drag(w, crew, home, who) {
@@ -426,7 +409,7 @@ function release(w, crew) {
 function hurt(w, p, crew) {
   const h = hearts(p);
   if (h.inv > 0 || p.power?.kind === 'veil' || p.hover?.on) return;
-  h.hp--; h.inv = 70;
+  h.hp--; h.inv = w.bosses.some(b => BOSSES[b.id].big) ? 140 : 70; // (with only 3 lives, longer to get clear)
   if (h.hp > 0) return say(p, `HIT!  ${h.hp} ${h.hp === 1 ? 'HEART' : 'HEARTS'} LEFT`);
   const foe = w.bosses.length ? BOSSES[w.bosses[0].id].name : 'THE STILLERS';
   if (crew.length <= 1) restart(w);
@@ -484,8 +467,17 @@ function bossTick(state, w, b, here, crew) {
   if (b.hurt > 0) b.hurt--;
   if (b.fake && --b.life <= 0) { b.hp = 0; return; }
   if (!here.length) return;
-  const p = nearestTo(here, b), dx = p.x - b.x, dy = p.y - b.y, d = Math.hypot(dx, dy) || 1, aim = Math.atan2(dy, dx), angry = !s.gentle && b.hp < b.max / 2;
-  if (s.gentle) b.hp = Math.min(b.hp, s.hp); // (a fight saved when it was harder)
+  const p = nearestTo(here, b), dx = p.x - b.x, dy = p.y - b.y, d = Math.hypot(dx, dy) || 1, aim = Math.atan2(dy, dx), angry = !s.big && b.hp < b.max / 2;
+  if (s.big) {
+    if (b.max !== s.hp) Object.assign(b, { max: s.hp, hp: s.hp }); // (a fight saved before this one)
+    // two thirds gone, and one third: a crowd comes to her side
+    const calls = b.hp < s.hp / 3 ? 2 : b.hp < s.hp * 2 / 3 ? 1 : 0;
+    if ((b.called ?? 0) < calls) {
+      b.called = (b.called ?? 0) + 1;
+      spawn(w, b.called > 1 ? [2, 1, 1, 0] : [3, 0, 0, 0], RING.x, RING.y + 40, 340, 150, b.box);
+      everyone(crew, 'VESPER CALLS A CROWD INTO THE RING!');
+    }
+  }
   if (b.slam > 0 && --b.slam === 0 && s.armor) b.open = 190;
   if (b.open > 0) { b.open--; return; }
   if (b.hold > 0) { b.hold--; return; }
@@ -493,14 +485,20 @@ function bossTick(state, w, b, here, crew) {
     if (b.dash.wait > 0) b.dash.wait--;
     else { b.x += b.dash.vx; b.y += b.dash.vy; if (--b.dash.go <= 0) b.dash = null; }
   } else {
-    const want = d > 320 ? 1 : d < 210 && !s.gentle ? -0.5 : 0; // (a gentle one does not back away from you)
+    const want = d > 320 ? 1 : d < 210 && !s.big ? -0.5 : 0; // (the great one does not back away from you)
     b.x += dx / d * s.speed * want; b.y += dy / d * s.speed * want;
     if (++b.t >= (angry ? s.every * 0.75 : s.every)) {
       b.t = 0;
       const move = b.fake ? 'none' : s.moves[b.k++ % s.moves.length];
       const hop = () => { b.x = x0 + (w.n + b.k * 373 + state.tick) % Math.max(1, x1 - x0); b.y = p.y > (y0 + y1) / 2 ? y0 + 90 : y1 - 90; };
-      if (move === 'ring') { const n = s.gentle ? 8 : angry ? 15 : 11; for (let k = 0; k < n; k++) shot(w, b.x, b.y, k * Math.PI * 2 / n + b.k * 0.3, s.gentle ? 3 : 4.4, b.id); }
-      else if (move === 'fan') { const n = s.gentle ? 1 : 2; for (let k = -n; k <= n; k++) shot(w, b.x, b.y, aim + k * (s.gentle ? 0.34 : 0.24), s.gentle ? 3.4 : angry ? 6 : 5.2, b.id); }
+      if (s.big) { // huge, slow to come, and there is room to get out of the way of it
+        if (move === 'ring') for (let k = 0; k < 12; k++) shot(w, b.x, b.y, k * Math.PI / 6 + b.k * 0.26, 1.7, b.id);
+        else if (move === 'fan') for (let k = -2; k <= 2; k++) shot(w, b.x, b.y, aim + k * 0.3, 2.1, b.id);
+        else if (move === 'slam') { for (const k of [0, 1]) w.marks.push({ x: p.x + k * 380, y: p.y + k * 70, r: 160, t: -55 - k * 30 }); b.hold = 140; }
+        else { w.marks.push({ x: p.x, y: p.y, dx: Math.cos((b.k % 4) * 0.785), dy: Math.sin((b.k % 4) * 0.785), line: true, w: 65, len: 1100, t: -55 }); b.hold = 115; }
+      }
+      else if (move === 'ring') { const n = angry ? 15 : 11; for (let k = 0; k < n; k++) shot(w, b.x, b.y, k * Math.PI * 2 / n + b.k * 0.3, 4.4, b.id); }
+      else if (move === 'fan') for (let k = -2; k <= 2; k++) shot(w, b.x, b.y, aim + k * 0.24, angry ? 6 : 5.2, b.id);
       else if (move === 'spray') for (let k = 0; k < (angry ? 11 : 8); k++) shot(w, b.x, b.y, aim + Math.sin(k * 2.4) * 0.6, 3.4 + (k % 4) * 0.8, b.id);
       else if (move === 'slam') {
         w.marks.push({ x: p.x, y: p.y, r: 170, t: 0 });
@@ -529,7 +527,7 @@ function bossTick(state, w, b, here, crew) {
     spawn(w, [3, 1, 1, 0], RING.x, RING.y + 40, 340, 150, b.box);
     everyone(crew, 'THE STORM CALLS MORE OF THEM INTO THE RING!');
   }
-  if (!b.fake && !s.gentle) for (const q of here) if (Math.hypot(q.x - b.x, q.y - b.y) < 80) hurt(w, q, crew); // (you can walk right up to a gentle one)
+  if (!b.fake && !s.big) for (const q of here) if (Math.hypot(q.x - b.x, q.y - b.y) < 80) hurt(w, q, crew); // (you can walk right up to the great one)
 }
 
 /** Everything that fights: the crowd, the team, what they throw and what is about to land. */
@@ -587,7 +585,7 @@ export function tick(state, ws, crew) {
   }
   const s = step(w), down = crew.some(p => below(p.y));
   const waves = s.mob ? s.waves : s.done && w.night ? NIGHT : null;
-  const battle = !!(s.boss || waves || w.fight !== null);
+  const battle = !!(s.boss || waves);
   if (!battle) release(w, crew);
   if (battle && w.live && !crew.some(p => inRing(p.x, p.y))) restart(w); // (a fight saved somewhere else: it starts over)
   if (w.live) for (const p of crew) if (inRing(p.x, p.y) && !p.hover?.on) clamp(p, [RING.x - 440, RING.y - 180, RING.x + 440, RING.y + 260]); // (no legs or wings out of it)
@@ -639,41 +637,15 @@ export function tick(state, ws, crew) {
     }
     return;
   }
-
-  if (s.pick || s.done) return;
-
-  // valves and fuses to mend: come near one and its guards pull you in first
-  if (!s.points) return;
-  if (w.fight === null) {
-    const k = s.points.findIndex(([x, y], i) => !w.guarded[i] && w.valves[i] < TURNS && crew.some(p => Math.hypot(p.x - x, p.y - y) < 420));
-    if (k >= 0) w.fight = k;
-  }
-  if (w.fight !== null) {
-    if (!w.live) {
-      if (!drag(w, crew, (s.points === FUSES ? FUSE_BACK : VALVE_BACK)[w.fight], 'THE GUARDS')) return;
-      w.live = true;
-      heal(crew);
-      const done = w.valves.filter(v => v >= TURNS).length;
-      return spawn(w, s.guard.map((n, i) => n + (i === 0 || i === 2 ? 2 + (done >> 1) : 0)), RING.x, RING.y + 40, 340, 170, RING.box);
-    }
-    skirmish(state, w, crew);
-    if (w.live && !w.mobs.length) {
-      w.guarded[w.fight] = true;
-      Object.assign(w, { fight: null, live: false, shots: [], marks: [] });
-      win(ws, crew, 5, `GUARDS BEATEN. NOW THE ${s.name}`);
-      heal(crew);
-    }
-    return;
-  }
-  if (w.valves.every(v => v >= TURNS)) { win(ws, crew, 10, s.name === 'FUSE' ? 'THE CITY IS LIT' : 'THE COOLANT IS FLOWING'); heal(crew); goTo(w, w.step + 1); }
 }
+
 /** What your powers can hit down here (and up in the city, where the fighting spills over). */
 export function targetsIn(state, ws) {
   const w = ws.works, list = [];
   if (!w || w.scene || w.v !== 4) return list;
   for (const b of w.bosses) {
     const s = BOSSES[b.id];
-    list.push({ x: b.x, y: b.y - 20, r: 80, key: 'wb' + b.n, hp: b.hp, max: b.max, fight: true, own: true,
+    list.push({ x: b.x, y: b.y - (s.big ? 60 : 20), r: s.big ? 130 : 80, key: 'wb' + b.n, hp: b.hp, max: b.max, fight: true, own: true,
       hit: (p, out, dmg) => {
         if (b.fake) { b.hp = 0; say(p, 'ONLY FOG!'); return; }
         if (s.armor && !b.open) { b.hp -= dmg * 0.2; say(p, 'HIS CLOUD IS TOO THICK. WAIT FOR THE SLAM!'); }
@@ -699,15 +671,10 @@ export function reach(state, ws, player) {
   const w = grow(ws), s = step(w);
   if (player.ride || player.hop || player.peek || player.sky || player.y > Aero.SKYLINE) return null;
   if (w.scene) return { kind: 'w_next', x: player.x, y: -999999 };
-  if (s.points) {
-    const k = s.points.findIndex((q, i) => w.valves[i] < TURNS && near(player, q, 170));
-    if (k >= 0 && w.fight === null && w.guarded[k]) return { kind: 'w_mend', k, x: s.points[k][0], y: s.points[k][1] - 80 };
-  }
   if (!below(player.y)) {
     const k = HATCHES.findIndex(h => near(player, [h.x, h.y], 150));
     return k < 0 ? null : { kind: 'w_down', k, x: HATCHES[k].x, y: HATCHES[k].y - 50 };
   }
-  if (s.pick) { const l = LEVERS.find(q => near(player, q.at, 170)); if (l) return { kind: 'w_pick', pick: l.pick, x: l.at[0], y: l.at[1] - 60 }; }
   if (s.done && !w.night && near(player, CONSOLE, 170)) return { kind: 'w_night', x: CONSOLE[0], y: CONSOLE[1] - 60 };
   const u = LADDERS.findIndex(q => near(player, q, 150));
   if (u >= 0) return { kind: 'w_up', u, x: LADDERS[u][0], y: LADDERS[u][1] - 90 };
@@ -727,18 +694,10 @@ export function act(state, ws, player, t, tell) {
     Object.assign(player, { x: h.x, y: h.y + 40, climb: 40 });
     say(player, 'UP INTO THE CITY');
   }
-  else if (t.kind === 'w_mend') {
-    if (!s.points) return;
-    w.valves[t.k]++;
-    const done = w.valves.filter(v => v >= TURNS).length;
-    say(player, w.valves[t.k] >= TURNS ? `${s.name} DONE  (${done} OF 4)` : `${s.name === 'FUSE' ? 'REPAIRING' : 'TURNING'}...  (${w.valves[t.k]} OF ${TURNS})`);
-  } else if (t.kind === 'w_pick') play(w, t.pick);
   else if (t.kind === 'w_night') { clear(w); w.night = true; w.sub = 0; say(player, 'NIGHT SHIFT: SOME STILLERS HAVE NOT HEARD THE NEWS'); }
   else if (t.kind === 'w_nimbus') {
     const hint = s.boss ? 'Watch what they do before you go in. Red on the floor means move.' :
       s.mob ? 'Keep moving, and pick off the spitters first.' :
-      s.points ? 'Beat the guards, then press E three times. The arrow knows the way.' :
-      s.pick ? 'The left lever runs her soft at night. The right one keeps her flat out. It is yours to choose.' :
       s.done ? 'Fancy a night shift? The console in front of the Heart will call one.' :
       'When the fog comes for you, let it. Then win.';
     tell(player, hint);
@@ -752,10 +711,9 @@ export function goal(ws) {
   if (STEPS[i].scene === 'flicker') return null;
   while (STEPS[i].scene) i++;
   const s = STEPS[i], here = i === w.step;
-  if (s.done) return ['STORY: THE POWER STAYS ON', true];
+  if (s.done) return ['STORY: THE CITY IS SAFE', true];
   let count = '';
-  if (here && s.points) count = ` (${w.valves.filter(v => v >= TURNS).length}/4)`;
-  else if (here && s.mob) count = ` (WAVE ${Math.min(w.sub + 1, s.waves.length)}/${s.waves.length})`;
+  if (here && s.mob) count = ` (WAVE ${Math.min(w.sub + 1, s.waves.length)}/${s.waves.length})`;
   return [`CH ${s.ch}: ${s.goal}${count}`, false];
 }
 
@@ -765,13 +723,11 @@ export function guide(ws, player) {
   if (w.scene || s.scene || (s.done && !w.night)) return null;
   const nearest = list => list.sort((p, q) => Math.hypot(p.x - player.x, p.y - player.y) - Math.hypot(q.x - player.x, q.y - player.y))[0] ?? null;
   const arena = s.mob ? ARENAS[s.mob] : s.arena ? ARENAS[s.arena] : null;
-  const up = s.points === FUSES || (arena && !below(arena.y));
+  const up = arena && !below(arena.y);
   if (!below(player.y) && !up) return nearest(HATCHES.map(h => ({ x: h.x, y: h.y, name: 'HATCH' })));
   if (below(player.y) && up) return nearest(LADDERS.map(([x, y]) => ({ x, y, name: 'LADDER UP' })));
-  if (s.pick) return { x: LEVERS[0].at[0] + 430, y: LEVERS[0].at[1], name: 'THE LEVERS' };
   if (inRing(player.x, player.y)) return null; // nowhere to go until it lets you
   if (arena) return { x: arena.x, y: arena.y, name: 'THE FIGHT' };
-  if (s.points) return nearest(s.points.flatMap(([x, y], i) => (w.valves[i] < TURNS ? [{ x, y, name: s.name }] : [])));
   return null;
 }
 

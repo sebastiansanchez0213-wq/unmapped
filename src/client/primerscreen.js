@@ -8,6 +8,7 @@ import { bloomStanding, lifeStanding } from './goodart.js';
 import { drawTells, drawMiniTells } from './tells.js';
 import { Strings, lifted } from './strings.js';
 import { took } from '../sim/worn.js';
+import { inRing } from '../sim/works.js';
 import { ArkPanel, arkStanding, arkHud } from './arkart.js';
 import { shipKeep } from '../sim/shipzone.js';
 import * as Ark from '../sim/ark.js';
@@ -451,7 +452,8 @@ export class PrimerScreen {
       }
     }
 
-    if (took(state) && player.area === 'planet') {
+    const fighting = state.landed === 'Stormloom' && inRing(player.x, player.y); // nothing on the screen but the fight
+    if (!fighting && took(state) && player.area === 'planet') {
       const mine = took(state) === 'mask' ? `Q: MASK AND HAT ${player.worn ? 'ON' : 'OFF'}${player.worn ? (this.strings.out ? '    G: LEGS ON   CLICK: CATCH / SET DOWN   Z: CHOKE   C: BREAK   R: VIEW' : '    G: GIANT TENTACLES    R: HIS VIEW') : ''}` : `Q: WINGS ${player.worn ? 'ON' : 'OFF'}`;
       g.shadowed(mine, 14, H - 22, 1, '#ffe08a');
     }
@@ -470,11 +472,11 @@ export class PrimerScreen {
     if (ang != null) ctx.restore();
     ctx.restore();
     const ui = (c, gg) => { // the banner, the notepad, what people say and the question boxes
-      if (!player.deep) this.drawBanner(gg, state);
+      if (!player.deep && !fighting) this.drawBanner(gg, state);
       if (!player.deep && !this.inventory.panel && this.talk.length === 0) art?.hud?.(gg, state.worlds[state.landed]);
     };
     const upright = (c, gg) => { // the notepad, what people say and the question boxes stay upright, to be read
-      if (this.notes && !this.inventory.panel && !held && !player.deep && !art?.captures?.()) this.drawNotes(gg, state); // (a full map hides it)
+      if (this.notes && !fighting && !this.inventory.panel && !held && !player.deep && !art?.captures?.()) this.drawNotes(gg, state); // (a full map hides it)
       if (!this.inventory.panel && this.talk.length > 0) drawDialogue(c, this.talk[0], this.typed);
       else if (!this.inventory.panel && player.choice && state.landed !== 'Primer') this.choice.draw(gg, player.choice);
     };

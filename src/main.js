@@ -17,6 +17,7 @@ import { Messages } from './client/messages.js';
 import { validOutfit } from './sim/crew.js';
 import { AvatarPanel } from './client/avatarpanel.js';
 import { SideMenu } from './client/sidemenu.js';
+import { inRing } from './sim/works.js';
 import { loadOutfitArt } from './client/outfitart.js';
 import { BOT_ID } from './sim/bot.js';
 import { HelperPanel } from './client/helperpanel.js';
@@ -170,7 +171,13 @@ async function start() {
     },
   });
   /** Which side tabs belong on screen: none over a panel of the screen's own, a mini game or flight school. */
-  function tabsFor(state) {
+  /** In the storm ring there is nothing on the screen but the fight. */
+function inFight(state) {
+  const p = state?.landed === 'Stormloom' && state.players[session.me];
+  return !!p && inRing(p.x, p.y);
+}
+function tabsFor(state) {
+  if (inFight(state)) return false;
     const player = state.players[session.me], area = player.area;
     if (state.school || state.phase === 'lobby' || player.mini?.id || player.sitting > 0) return null;
     if (area === 'deck') return deck.game || deck.dressing || deck.tab >= 0 ? null : 'deck';
@@ -502,14 +509,15 @@ async function start() {
         drawRecall(ctx, session.state);
       }
       fadeIn(session.state);
-      soundHint();
-      songCard(ctx, tune(), session.state.landed);
+      const fight = inFight(session.state);
+      document.getElementById('lobby-open').style.display = fight ? 'none' : '';
+      if (!fight) { soundHint(); songCard(ctx, tune(), session.state.landed); }
       if ((prefs.clock || crab) && !atTitle) { // the play timer, in real time
         const sec = Math.floor((Date.now() - playSince) / 1000), tm = `TIME ${String(Math.floor(sec / 3600)).padStart(2, '0')}:${String(Math.floor(sec / 60) % 60).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`;
         drawText(ctx, tm, VIEW_W - textWidth(tm, 1) - 12, VIEW_H - 32, 1, 'rgb(255,236,170)');
       }
-      if (saved > 0) drawText(ctx, 'AUTOSAVED', VIEW_W - textWidth('AUTOSAVED', 1) - 12, VIEW_H - 18, 1, 'rgb(150,226,255)');
-      updates.draw(ctx);
+      if (saved > 0 && !fight) drawText(ctx, 'AUTOSAVED', VIEW_W - textWidth('AUTOSAVED', 1) - 12, VIEW_H - 18, 1, 'rgb(150,226,255)');
+      if (!fight) updates.draw(ctx);
       menus.draw(ctx);
       messages.draw(ctx);
     } else {

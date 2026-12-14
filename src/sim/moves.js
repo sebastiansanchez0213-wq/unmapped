@@ -262,14 +262,16 @@ export function movesCommand(state, player, c) {
   return false;
 }
 
-/** SPACE with the soul lights out: all three go for what you point at (or whatever is nearest), and come home again. */
+/** SPACE with the soul lights out: the next of them goes for what you point at (or whatever is nearest), and comes home. */
 function sendWisps(state, p, c) {
   const k = kit(p);
   if (k.tog !== 'wisps' || k.ghosts === false || p.area !== 'planet' || p.deep || p.puppet || p.mini?.id) return;
   const mine = (state.moveFx ?? []).filter(f => f.pet && f.who === p.id && f.on === state.landed);
-  if (!mine.length || mine.some(f => f.go)) return; // (still out)
+  if (!mine.length) return;
   const a = aim(state, p, c);
-  for (const f of mine) f.go = { key: a.t?.key ?? null, x: a.x, y: a.y - (a.t ? 14 : 0), t: 40 };
+  const f = mine[(k.sent = ((k.sent ?? -1) + 1)) % mine.length]; // one at a press, taking turns
+  delete f.prey;
+  f.go = { key: a.t?.key ?? null, x: a.x, y: a.y - (a.t ? 14 : 0), t: 40 };
 }
 
 /** A knock on the world itself: whatever is drawn there shakes and sheds bits of itself (moveart.js). */
@@ -432,15 +434,26 @@ function step(state, f) {
       delete f.go;
     }
   } else if (f.kind === 'wisp') {
+    if (f.pet && Math.hypot(f.x - p.x, f.y - p.y) > 600) { Object.assign(f, { x: p.x, y: p.y - 30, trail: [] }); delete f.prey; } // (you were carried off: they are with you still)
     const near = p.area === 'planet' ? targets(state).filter(q => Math.hypot(q.x - p.x, q.y - p.y) < 320 && (!f.pet || q.max && !q.tame)) : []; // (yours that stay only go for what would hurt you)
     f.cool = Math.max(0, (f.cool ?? 30 + f.i * 14) - 1);
-    const prey = f.cool === 0 ? near[f.i % Math.max(1, near.length)] : null;
+    let prey = f.cool === 0 ? near[f.i % Math.max(1, near.length)] : null;
+    if (f.pet) { // yours go in turn: one out at a time, the others waiting at your side
+      const mates = state.moveFx.filter(o => o.pet && o.who === f.who);
+      if (!f.prey && prey && !mates.some(o => o.prey || o.go)) f.prey = prey.key;
+      prey = f.prey ? near.find(q => q.key === f.prey) ?? null : null;
+      if (!prey) delete f.prey;
+    }
     const an = f.t * 0.07 + f.i * 2.09, gx = prey ? prey.x : p.x + Math.cos(an) * 74, gy = prey ? prey.y - 14 : p.y - 30 + Math.sin(an) * 40;
     const d = Math.hypot(gx - f.x, gy - f.y) || 1, v = Math.min(d, prey ? 13 : 9);
     f.trail.push([f.x, f.y]);
     if (f.trail.length > 8) f.trail.shift();
     f.x += (gx - f.x) / d * v; f.y += (gy - f.y) / d * v;
-    if (prey && d < 24) { strike(state, p, prey, p.x, p.y, 30, 'soul'); f.cool = f.pet ? 150 : 55; }
+    if (prey && d < 24) {
+      strike(state, p, prey, p.x, p.y, 30, 'soul');
+      f.cool = f.pet ? 100 : 55;
+      if (f.pet) { delete f.prey; for (const o of state.moveFx) if (o !== f && o.pet && o.who === f.who) o.cool = Math.max(o.cool ?? 0, 35); } // a breath before the next
+    }
   } else if (f.kind === 'stop') {
     if (f.life < 1e8) return; // (letting go)
     const k = kit(p), left = juice(p, 'stop') - 1;
