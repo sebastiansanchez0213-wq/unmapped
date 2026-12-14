@@ -267,7 +267,8 @@ function sendWisps(state, p, c) {
   const k = kit(p);
   if (k.tog !== 'wisps' || k.ghosts === false || p.area !== 'planet' || p.deep || p.puppet || p.mini?.id) return;
   const mine = (state.moveFx ?? []).filter(f => f.pet && f.who === p.id && f.on === state.landed);
-  if (!mine.length) return;
+  if (!mine.length || state.tick - (k.sentAt ?? -1e9) < 150) return; // (they need a while between goes)
+  k.sentAt = state.tick;
   const a = aim(state, p, c);
   const f = mine[(k.sent = ((k.sent ?? -1) + 1)) % mine.length]; // one at a press, taking turns
   delete f.prey;
@@ -451,8 +452,8 @@ function step(state, f) {
     f.x += (gx - f.x) / d * v; f.y += (gy - f.y) / d * v;
     if (prey && d < 24) {
       strike(state, p, prey, p.x, p.y, 30, 'soul');
-      f.cool = f.pet ? 100 : 55;
-      if (f.pet) { delete f.prey; for (const o of state.moveFx) if (o !== f && o.pet && o.who === f.who) o.cool = Math.max(o.cool ?? 0, 35); } // a breath before the next
+      f.cool = f.pet ? 250 : 55;
+      if (f.pet) { delete f.prey; for (const o of state.moveFx) if (o !== f && o.pet && o.who === f.who) o.cool = Math.max(o.cool ?? 0, 125); } // a good while before the next
     }
   } else if (f.kind === 'stop') {
     if (f.life < 1e8) return; // (letting go)

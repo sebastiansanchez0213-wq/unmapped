@@ -110,7 +110,7 @@ const mob = (ch, arena, goal, ...waves) => ({ ch, mob: arena, goal, waves });
 const boss = (ch, arena, goal, ...ids) => ({ ch, boss: ids, arena, goal });
 export const STEPS = [
   scene('flicker'),
-  { ch: 1, hatch: true, goal: 'FIND A HATCH DOWN TO THE WORKS' },
+  { ch: 1, hatch: true, goal: 'BEAT THE STILLERS' }, // (nothing to find: it passes straight on)
   scene('below'),
   mob(1, 'heart', 'BEAT THE STILLERS', [4, 0, 0, 0], [5, 0, 0, 0], [6, 1, 0, 0]),
   scene('puffs'),
@@ -168,7 +168,7 @@ export const SCENES = {
     line('player', 'NIMBUS', 'IS ANYBODY UP THERE? HELLO? THIS IS NIMBUS, KEEPER OF THE WORKS.'),
     line('player', 'NIMBUS', 'THE ENGINES UNDER YOUR FEET HOLD THIS CITY IN THE SKY. SOMEBODY HAS COME TO TAKE THEM.', { fx: 'flicker' }),
     line('player', 'NIMBUS', 'I AM ONE OLD CLOUD WITH A SORE BACK. I CANNOT BE EVERYWHERE AT ONCE.'),
-    line('hatch', 'NIMBUS', 'GET DOWN HERE. TAKE A HATCH: THERE IS ONE RIGHT BY THE BUBBLE CAR.'),
+    line('hatch', 'NIMBUS', 'NO TIME TO GO LOOKING FOR THEM. THE FOG WILL COME AND FETCH YOU.'),
   ],
   below: [
     line(at(0, 0), 'NIMBUS', 'THERE YOU ARE. THIS IS THE HEART. EVERY LIGHT, TREE, POOL AND TOWER DRINKS FROM IT.', { actors: [nim] }),
@@ -217,7 +217,7 @@ export const SCENES = {
     line(at(-3000, 0), 'VESPER', 'THEN WE STOP FIGHTING DOWN HERE. HAZE. THE CITY.', { actors: [a('squall', -3000, 40), a('vesper', -3300, 160), a('haze', -2700, 160)] }),
     line(skyward, '', 'UP IN THE CITY, FOUR BOOMS. WHOLE DISTRICTS BLINK OUT.', { fx: 'dark' }),
     line(skyward, 'NIMBUS', 'THE CITY! THEY ARE IN THE PLAZA. PEOPLE ARE FRIGHTENED.', { fx: 'flicker' }),
-    line(NIMBUS, 'NIMBUS', 'GO UP ANY LADDER, AND THE ARROW WILL TAKE YOU TO THEM.', { actors: [nim] }),
+    line(NIMBUS, 'NIMBUS', 'STAY WHERE YOU ARE. THEY WILL COME FOR YOU.', { actors: [nim] }),
     line(NIMBUS, 'NIMBUS', 'THEY WILL BE GUARDED. THEY ARE LEARNING.', { actors: [nim] }),
   ],
   haze: [
@@ -379,6 +379,7 @@ function restart(w) {
   w.night = night; // (the same fight again)
 }
 function toRing(p) {
+  if (!inRing(p.x, p.y)) p.from = [p.x, p.y]; // (where you go back to)
   const [x, y] = RING.back;
   Object.assign(p, { x, y, chill: 0 });
   p.works = { hp: HEARTS, inv: 150 };
@@ -400,10 +401,13 @@ function drag(w, crew, home, who) {
   w.drag = null;
   return true;
 }
-/** The ring lets you go, back to where it took you from. */
+/** The ring lets you go, each back to where it took them from. */
 function release(w, crew) {
-  const [x, y] = w.home ?? ARENAS.heart.back;
-  for (const p of crew) if (inRing(p.x, p.y)) Object.assign(p, { x, y, climb: 40, chill: 0 });
+  for (const p of crew) if (inRing(p.x, p.y)) {
+    const [x, y] = p.from ?? w.home ?? ARENAS.heart.back;
+    Object.assign(p, { x, y, climb: 40, chill: 0 });
+    delete p.from;
+  }
 }
 /** A blow lands on you: a heart gone, and at none that part starts over. */
 function hurt(w, p, crew) {
@@ -583,22 +587,21 @@ export function tick(state, ws, crew) {
     if (++w.scene.t >= stepTime(SCENES[w.scene.id][w.scene.i])) advance(w);
     return;
   }
-  const s = step(w), down = crew.some(p => below(p.y));
+  const s = step(w);
   const waves = s.mob ? s.waves : s.done && w.night ? NIGHT : null;
   const battle = !!(s.boss || waves);
   if (!battle) release(w, crew);
   if (battle && w.live && !crew.some(p => inRing(p.x, p.y))) restart(w); // (a fight saved somewhere else: it starts over)
   if (w.live) for (const p of crew) if (inRing(p.x, p.y) && !p.hover?.on) clamp(p, [RING.x - 440, RING.y - 180, RING.x + 440, RING.y + 260]); // (no legs or wings out of it)
   if (s.scene) {
-    if (s.scene === 'flicker' && (down || ++w.wait <= 150)) return;
+    if (s.scene === 'flicker' && ++w.wait <= 150) return;
     return play(w, s.scene);
   }
-  if (s.hatch) { if (down) goTo(w, w.step + 1); return; }
+  if (s.hatch) return goTo(w, w.step + 1);
 
   if (waves) {
     const hall = ARENAS[s.mob ?? 'heart'];
-    if (!w.live) {
-      if (!w.drag && !crew.some(p => inRing(p.x, p.y) || Math.hypot(p.x - hall.x, p.y - hall.y) < 800)) return;
+    if (!w.live) { // (wherever you are, the fog comes and gets you)
       if (!drag(w, crew, hall.back, 'THE STILLERS')) return;
       w.live = true;
       heal(crew);
@@ -717,19 +720,8 @@ export function goal(ws) {
   return [`CH ${s.ch}: ${s.goal}${count}`, false];
 }
 
-/** Where to go next from where somebody stands, for the arrow at the edge of the screen. */
-export function guide(ws, player) {
-  const w = grow(ws), s = step(w);
-  if (w.scene || s.scene || (s.done && !w.night)) return null;
-  const nearest = list => list.sort((p, q) => Math.hypot(p.x - player.x, p.y - player.y) - Math.hypot(q.x - player.x, q.y - player.y))[0] ?? null;
-  const arena = s.mob ? ARENAS[s.mob] : s.arena ? ARENAS[s.arena] : null;
-  const up = arena && !below(arena.y);
-  if (!below(player.y) && !up) return nearest(HATCHES.map(h => ({ x: h.x, y: h.y, name: 'HATCH' })));
-  if (below(player.y) && up) return nearest(LADDERS.map(([x, y]) => ({ x, y, name: 'LADDER UP' })));
-  if (inRing(player.x, player.y)) return null; // nowhere to go until it lets you
-  if (arena) return { x: arena.x, y: arena.y, name: 'THE FIGHT' };
-  return null;
-}
+/** Nowhere to walk to: every fight comes and gets you. */
+export const guide = () => null;
 
 // ---- hover mode's and the admin's shortcuts ----
 export function finish(ws) { const w = grow(ws); w.scene = null; goTo(w, LAST); }
