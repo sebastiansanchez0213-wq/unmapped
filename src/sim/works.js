@@ -58,13 +58,15 @@ export const HATCHES = [
 const UP = [1, 2, 0, 3]; // the hatch each ladder (north, east, south, west) comes up by
 
 // ---- where the fighting is: a middle, the walls the other side stays inside, and where you get up again ----
-const hall = (i, back) => ({ x: (ROOMS[i][0] + ROOMS[i][2]) / 2, y: (ROOMS[i][1] + ROOMS[i][3]) / 2, box: [ROOMS[i][0] + 90, ROOMS[i][1] + 110, ROOMS[i][2] - 90, ROOMS[i][3] - 60], back });
 const plaza = (dx, dy) => {
   const c = clearNear(Aero.CITY.x + dx, Aero.CITY.y + dy), b = clearNear(c.x - 430, c.y + 90);
   return { x: c.x, y: c.y, box: [c.x - 600, c.y - 430, c.x + 600, c.y + 430], back: [b.x, b.y] };
 };
+// (Nobody may fight over or behind the reactor or a generator: there they cannot be reached, or seen.)
+const floor = (x0, y0, x1, y1, back) => ({ x: O.x + (x0 + x1) / 2, y: O.y + (y0 + y1) / 2, box: box(x0, y0, x1, y1), back });
 export const ARENAS = {
-  heart: hall(0, at(-520, 430)), north: hall(1, at(-450, -2180)), east: hall(2, at(2650, 200)), south: hall(3, at(-450, 2220)), west: hall(4, at(-2650, 200)),
+  heart: floor(-800, 200, 800, 590, at(-520, 430)), north: floor(-510, -2480, 510, -2060, at(-450, -2180)), east: floor(2590, -100, 3410, 390, at(2650, 200)),
+  south: floor(-510, 2060, 510, 2450, at(-450, 2220)), west: floor(-3410, -100, -2590, 390, at(-2650, 200)),
   plaza: plaza(1000, 9000),
 };
 /** The four blown fuses up in the city. */
@@ -431,7 +433,7 @@ function spawn(w, counts, x, y, rx, ry, walls) {
 function summon(w, ids, arena) {
   w.bosses = ids.map((id, i) => {
     const b = BOSSES[id];
-    return { id, n: ++w.n, hp: b.hp, max: b.hp, x: arena.x + (ids.length > 1 ? (i ? 320 : -320) : 160), y: arena.y + (arena === ARENAS.heart ? 250 : 0), t: -40 - i * 40, k: 0, hurt: 0, hold: 0, open: 0, slam: 0, dash: null, box: arena.box };
+    return { id, n: ++w.n, hp: b.hp, max: b.hp, x: arena.x + (ids.length > 1 ? (i ? 320 : -320) : 160), y: arena.y, t: -40 - i * 40, k: 0, hurt: 0, hold: 0, open: 0, slam: 0, dash: null, box: arena.box };
   });
 }
 
@@ -621,6 +623,7 @@ export function tick(state, ws, crew) {
       summon(w, s.boss, ARENAS[s.arena]);
       return everyone(crew, `BOSS FIGHT: ${s.boss.map(id => BOSSES[id].name).join(' AND ')}. USE YOUR POWERS!`);
     }
+    for (const e of [...w.bosses, ...w.mobs]) e.box = ARENAS[s.arena].box; // (kept to the open floor, in a saved fight too)
     skirmish(state, w, crew);
     for (const f of w.foes) walk(state, w, f, { speed: 2.4 }, crew); // (the ones Vesper calls)
     w.foes = w.foes.filter(f => f.state !== 'flee' || f.t < 50);

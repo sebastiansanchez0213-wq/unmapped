@@ -322,9 +322,13 @@ export function hudWorks(g, ws, me, clock) {
     bars.forEach((b, i) => {
       const s = K.BOSSES[b.id], bw = bars.length > 1 ? 256 : 500, x = W / 2 - (bars.length * (bw + 8)) / 2 + i * (bw + 8);
       g.color(6, 12, 30, 225); g.fill(x, H - 62, bw, 46);
-      g.label(`${s.name}, ${s.title}`, x + bw / 2, H - 52, 1, '#ffffff');
+      // Vesper's four parts are one long bar, so you can see how far through you are
+      const parts = ['vesper', 'vesper2', 'vesper3', 'vesper4'], at = parts.indexOf(b.id), hp = id => K.BOSSES[id].hp;
+      const left = at < 0 ? b.hp : b.hp + parts.slice(at + 1).reduce((n, id) => n + hp(id), 0), full = at < 0 ? b.max : parts.reduce((n, id) => n + hp(id), 0);
+      g.label(at < 0 ? `${s.name}, ${s.title}` : `${s.name}, ${s.title}  (PART ${at + 1} OF 4)`, x + bw / 2, H - 52, 1, '#ffffff');
       g.color(40, 26, 40); g.fill(x + 14, H - 42, bw - 28, 16);
-      g.color(...(b.open > 0 ? [255, 220, 60] : [255, 80, 100])); g.fill(x + 14, H - 42, Math.max(0, Math.round((bw - 28) * b.hp / b.max)), 16);
+      g.color(...(b.open > 0 ? [255, 220, 60] : [255, 80, 100])); g.fill(x + 14, H - 42, Math.max(0, Math.round((bw - 28) * left / full)), 16);
+      if (at >= 0) for (let k = 1, sum = 0; k < 4; k++) { sum += hp(parts[4 - k]); g.color(255, 255, 255); g.fill(x + 14 + Math.round((bw - 28) * sum / full), H - 42, 3, 16); }
     });
     for (let k = 0; k < K.HEARTS; k++) {
       const x = W / 2 - K.HEARTS * 20 + k * 40, y = H - 104, c = k < hp ? '#ff4060' : '#402838';

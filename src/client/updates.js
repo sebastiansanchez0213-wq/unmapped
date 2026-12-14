@@ -3,6 +3,7 @@
 // `big` ones are what "BIG UPDATES ONLY" keeps. Keep it to releases worth reading.
 
 export const UPDATES = [
+  { title: 'VERSION 2.12.1', text: 'Vesper and the other fighters in the Works can no longer float over the reactor or behind the machines, where you could not reach or see them. Vesper has one health bar across all four parts.' },
   { big: true, title: 'VERSION 2.12: THE LONG NIGHT OF THE WORKS', text: 'The story under the sky city is now a full campaign in five chapters: much longer cutscenes, crowds of new enemies that fight back, city fuses to mend, Nimbus to rescue, and Vesper\'s cloud team (Bulwark, Squall, Haze, Cirra and Volta), each with a power of their own, alone and then in pairs. It ends in a four-part fight with Vesper. Every part is a checkpoint. The old short story starts over.' },
   { big: true, title: 'VERSION 2.11: BOSSES OF THE WORKS', text: 'Three boss fights in the Works, one at the end of each shift: Bulwark, Squall and Vesper. Fight them with whatever powers you carry, dodge the red rings, shots and charges, and keep the power on. Lose your five hearts and the fight starts again from the top. Your powers also burst the Stillers.' },
   { big: true, title: 'VERSION 2.10: THE WORKS', text: 'Under the sky city lie the Works, the sewers and engines that make all its power, and somebody wants them off. A story in cutscenes: find a hatch, meet Nimbus, stop the Stillers pulling the switches, open the coolant valves, hold the Heart, learn why, and choose how the city runs. It starts by itself once you are walking in the sky city. E moves a cutscene on; M shows the Works.' },
@@ -36,4 +37,4 @@ export const UPDATES = [
   { big: true, title: 'VERSION 1.1: THE PUPPET MASTER', text: 'A FINAL BOSS, THE BIG BOSS REWORK, THE GODS, HOVER MODE, HEAVEN AND THE ARK.' },
   { big: true, title: 'VERSION 1.0: FIRST FLIGHT', text: 'THE SHIP, THE FIRST PLANETS AND PIP, IN YOUR BROWSER.' },
 ];
-export const VERSION = '2.12';
+export const VERSION = '2.12.1';
