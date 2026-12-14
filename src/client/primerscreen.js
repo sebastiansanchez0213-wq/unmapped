@@ -6,7 +6,7 @@ import { drawGeared } from './worngear.js';
 import { Overlook } from './overlook.js';
 import { bloomStanding, lifeStanding } from './goodart.js';
 import { drawTells, drawMiniTells } from './tells.js';
-import { Strings } from './strings.js';
+import { Strings, lifted } from './strings.js';
 import { took } from '../sim/worn.js';
 import { ArkPanel, arkStanding, arkHud } from './arkart.js';
 import { shipKeep } from '../sim/shipzone.js';
@@ -359,7 +359,7 @@ export class PrimerScreen {
       const at = outside ? { x: o.x, y: o.y } : o.area === 'seat' ? null : { x: o.x + place.x, y: o.y + place.y };
       if (!at) return { y: 0, draw: () => {} };
       return {
-        y: at.y,
+        y: at.y + (o.legs ? 40 : 0), // (up on the great legs, you stand over what is just in front)
         draw: () => {
           const x = Math.round(at.x - cx), y = Math.round(at.y - cy);
           if (o.area === 'planet') { underClump(g, o, x, y, clock); ART[state.landed]?.under?.(g, o, x, y, state.worlds[state.landed]); }
@@ -377,7 +377,7 @@ export class PrimerScreen {
             g.color(20, 16, 12, 200); g.fill(x - 18, y + 28, 36, 4);
             g.color(...(o.winded ? [220, 80, 60] : [240, 210, 90])); g.fill(x - 17, y + 29, Math.round(34 * o.stamina), 2);
           }
-          if (crew.length > 1 || o.name) g.label(o.id === me ? o.name || 'YOU' : displayName(o), x, y - 44, 1, o.id === me ? rgb(255, 214, 90) : '#fff');
+          if (crew.length > 1 || o.name) g.label(o.id === me ? o.name || 'YOU' : displayName(o), x, y - 44 - lifted(o), 1, o.id === me ? rgb(255, 214, 90) : '#fff');
         },
       };
     });
@@ -439,6 +439,7 @@ export class PrimerScreen {
         if (ang != null) this.turnBegin(ctx, ang);
         drawTells(g, state, cx, cy); // small signs of who holds the bosses' strings
         this.strings.draw(g, state, me, cx, cy);
+    { const mine = state.players[me]; if (mine) this.strings.buttons(g, state, mine); }
         if (ang != null) ctx.restore();
         if (ang != null && art?.sideways) { this.turnBegin(ctx, ang); art?.shade?.(g, ws, player.x - cx, player.y - cy, state.tick, player, state); ctx.restore(); } // (the words lie on their side too)
         else art?.shade?.(g, ws, player.x - cx, player.y - cy, state.tick, player, state);
@@ -446,7 +447,7 @@ export class PrimerScreen {
     }
 
     if (took(state) && player.area === 'planet') {
-      const mine = took(state) === 'mask' ? `Q: MASK AND HAT ${player.worn ? 'ON' : 'OFF'}${player.worn ? (this.strings.out ? '    G: TENTACLES ON  (CLICK LEFT OR RIGHT: THAT STRING CATCHES / SETS DOWN. CLICK YOURSELF: SWING)    R: HIS VIEW' : '    G: TENTACLES    R: HIS VIEW') : ''}` : `Q: WINGS ${player.worn ? 'ON' : 'OFF'}`;
+      const mine = took(state) === 'mask' ? `Q: MASK AND HAT ${player.worn ? 'ON' : 'OFF'}${player.worn ? (this.strings.out ? '    G: LEGS ON   CLICK: CATCH / SET DOWN   Z: CHOKE   C: BREAK   R: VIEW' : '    G: GIANT TENTACLES    R: HIS VIEW') : ''}` : `Q: WINGS ${player.worn ? 'ON' : 'OFF'}`;
       g.shadowed(mine, 14, H - 22, 1, '#ffe08a');
     }
     if (ang != null) this.turnBegin(ctx, ang);

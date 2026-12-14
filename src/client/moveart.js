@@ -3,7 +3,7 @@
 // boxes at the bottom (Z and C), the question beside a hidden item, and the admin's list (I).
 
 import { bound, keyName } from './binds.js';
-import { TOGGLES, toggledOn, juice, JUICE, JUICE_MIN, MOVES, MOVE_IDS, HIDDEN, RANGE, PASSIVE, kit, nearSpot } from '../sim/moves.js';
+import { carried, TOGGLES, toggledOn, juice, JUICE, JUICE_MIN, MOVES, MOVE_IDS, HIDDEN, RANGE, PASSIVE, kit, nearSpot } from '../sim/moves.js';
 import { targets } from '../sim/movehits.js';
 import { VIEW_W as W, VIEW_H as H } from '../sim/space.js';
 import { drawCrewMember } from './outfitart.js';
@@ -13,7 +13,7 @@ import { sfx } from './audio.js';
 const P = 3;
 let admin = false, slot = 0, hover = null, heard = 0, sent = '', shown = null, cheered = '', saw = 0;
 const inside = (x, y, [bx, by, bw, bh]) => x >= bx && x < bx + bw && y >= by && y < by + bh;
-const SLOT = i => [W - 210 + i * 102, H - 66, 94, 56];
+const SLOT = i => (i === 2 ? [W - 108, H - 128, 94, 56] : [W - 210 + i * 102, H - 66, 94, 56]); // (2: the on-and-off one, TAB, above the others)
 const CELL = i => [66 + (i % 3) * 278, 96 + Math.floor(i / 3) * 68, 270, 64];
 const SLOTPICK = i => [590 + i * 130, 52, 120, 30];
 const lift = player => (player.area === 'deck' ? 86 : 0); // aboard, the boxes sit above the prompt bar and the deck's plan
@@ -37,7 +37,7 @@ const rnd = (a, b) => ((Math.imul(a ^ 0x5bd1, 2654435761) + Math.imul(b + 7, 405
 /** The two buttons under a found item. */
 const INTO = i => [W / 2 - 260 + i * 265, H - 128, 255, 32];
 /** Keys and clicks. `view` turns a place on screen into a place in the world. Returns the commands; `.used` are the clicks it took. */
-const ACT = ['act1', 'act2']; // the two slots' names (client/binds.js)
+const ACT = ['act1', 'act2', 'act3']; // the slots' names (client/binds.js)
 export function moveInput(input, state, player, view, seen = [], fire = false) {
   const out = [], { pressed } = input;
   out.used = new Set();
@@ -76,7 +76,7 @@ export function moveInput(input, state, player, view, seen = [], fire = false) {
   const lockOn = t => out.push({ type: 'moveLock', key: t.key, ...(t.thing ? { things: [thing(t.thing)] } : {}) });
   hover = at ? under(at)?.key ?? null : null;
   for (const c of input.clicks) { // a click on a creature or a thing picks it; a click on empty ground lets go
-    if ([0, 1].some(i => inside(c.x, c.y + lift(player), SLOT(i)))) continue;
+    if ([0, 1, 2].some(i => (i < 2 || k.tog) && inside(c.x, c.y + lift(player), SLOT(i)))) continue;
     const w = view?.(c), t = w && under(w);
     if (t) { lockOn(t); out.used.add(c); sfx('select', 50); }
     else if (k.lock) out.push({ type: 'moveLock', key: null });
@@ -97,14 +97,19 @@ export function moveInput(input, state, player, view, seen = [], fire = false) {
     if (sent !== now) { sent = now; out.push({ type: 'moveAim', ax, ay }); }
   } else sent = '';
   const lying = !player.engrave && nearSpot(state, player); // 1 or 2 (or a click) puts it in place of that move
-  if (lying && !k.slots.includes(lying.holds ?? lying.id)) for (const i of [0, 1]) {
-    const click = input.clicks.find(c => inside(c.x, c.y, INTO(i)));
+  if (lying && !carried(k).includes(lying.holds ?? lying.id)) for (const i of TOGGLES.has(lying.holds ?? lying.id) ? [0] : [0, 1]) {
+    const tog = TOGGLES.has(lying.holds ?? lying.id), click = input.clicks.find(c => inside(c.x, c.y, INTO(i)));
     if (click) out.used.add(click);
-    if (click || pressed.has(String(i + 1))) { out.push({ type: 'moveTake', slot: i }); sfx('glint', 90); break; }
+    if (click || pressed.has(String(i + 1)) || (tog && pressed.has('act3'))) { out.push({ type: 'moveTake', slot: i }); sfx('glint', 90); break; }
   }
   for (const [i, key] of ACT.entries()) {
+    if (i === 2 && (!k.tog || player.area !== 'planet')) continue; // (aboard, TAB is the deck's status board)
     const click = input.clicks.find(c => inside(c.x, c.y + lift(player), SLOT(i)));
     if (click) out.used.add(click);
+    if (i === 1 && pressed.has(key) && k.tog === 'wisps' && k.ghosts !== false && player.area === 'planet') { // with the soul lights out, SPACE sends them
+      out.push({ type: 'wispSend', things: things(), ...(at ? { ax: Math.round(at.x), ay: Math.round(at.y) } : {}) });
+      continue;
+    }
     if (pressed.has(key) || click) out.push({ type: 'move', slot: i, things: things(), ...(at && !click ? { ax: Math.round(at.x), ay: Math.round(at.y) } : {}) });
   }
   return out;
@@ -593,11 +598,11 @@ function learned(ctx, player) {
 export function hudMoves(ctx, state, player) {
   if ((player.area !== 'planet' && player.area !== 'deck') || player.mini?.id || state.worlds?.Empyrean?.puppet?.cine !== undefined && player.puppet) return;
   const k = kit(player), up = lift(player);
-  for (const i of [0, 1]) {
-    const r = SLOT(i).map((v, j) => (j === 1 ? v - up : v)), id = k.slots[i], [name, , cool, col] = MOVES[id];
+  for (const i of k.tog && player.area === 'planet' ? [0, 1, 2] : [0, 1]) {
+    const r = SLOT(i).map((v, j) => (j === 1 ? v - up : v)), id = i === 2 ? k.tog : k.slots[i], [name, , cool, col] = MOVES[id];
     box(ctx, r, rgb(col));
     icon(ctx, id, r[0] + r[2] / 2, r[1] + 21);
-    small(ctx, name, r[0] + r[2] / 2, r[1] + 42);
+    small(ctx, i === 1 && k.tog === 'wisps' && k.ghosts !== false ? 'SEND LIGHTS' : name, r[0] + r[2] / 2, r[1] + 42);
     drawText(ctx, keyName(ACT[i]), r[0] + 5, r[1] + 5, keyName(ACT[i]).length > 1 ? 1 : 2, '#ffd65a');
     if (k.cool[i]) { ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(r[0], r[1], r[2], Math.round(r[3] * k.cool[i] / cool)); }
     if (TOGGLES.has(id)) {
@@ -614,14 +619,16 @@ export function hudMoves(ctx, state, player) {
   }
   if (player.got?.learned) return learned(ctx, player);
   const s = !player.engrave && nearSpot(state, player), id = s && (s.holds ?? s.id);
-  if (s && !admin && MOVES[id] && !k.slots.includes(id)) {
+  if (s && !admin && MOVES[id] && !carried(k).includes(id)) {
     const [name, about, , col, thing] = MOVES[id], r = [W / 2 - 270, H - 208, 540, 124];
     box(ctx, r, rgb(col));
     item(ctx, id, r[0] + 30, r[1] + 26, 4);
     small(ctx, `${thing ?? 'YOU FOUND'}: ${name}`, W / 2, r[1] + 12, rgb(col), 2);
     small(ctx, about.toUpperCase(), W / 2, r[1] + 40);
-    small(ctx, 'REPLACE ONE OF YOUR MOVES WITH IT:', W / 2, r[1] + 58, '#ffd65a');
-    for (const i of [0, 1]) { const b = INTO(i); box(ctx, b, '#ffd65a'); small(ctx, `${i + 1}: REPLACE ${MOVES[k.slots[i]][0]} (${keyName(ACT[i])})`, b[0] + b[2] / 2, b[1] + 9); }
+    const tog = TOGGLES.has(id);
+    small(ctx, tog ? 'IT GOES ON ITS OWN BUTTON:' : 'REPLACE ONE OF YOUR MOVES WITH IT:', W / 2, r[1] + 58, '#ffd65a');
+    if (tog) { const b = INTO(0); box(ctx, b, '#ffd65a'); small(ctx, `TAKE IT (${keyName('act3')}: ON AND OFF)`, b[0] + b[2] / 2, b[1] + 9); }
+    for (const i of tog ? [] : [0, 1]) { const b = INTO(i); box(ctx, b, '#ffd65a'); small(ctx, `${i + 1}: REPLACE ${MOVES[k.slots[i]][0]} (${keyName(ACT[i])})`, b[0] + b[2] / 2, b[1] + 9); }
   }
   if (!admin) return;
   box(ctx, [50, 30, W - 100, 540], '#ffd65a', 'rgba(8,6,20,0.96)');
@@ -629,11 +636,11 @@ export function hudMoves(ctx, state, player) {
   for (const i of [0, 1]) { const r = SLOTPICK(i); box(ctx, r, slot === i ? '#ffd65a' : '#4a4670'); small(ctx, `${i + 1}: ${keyName(ACT[i])} SLOT`, r[0] + r[2] / 2, r[1] + 10); }
   const where = id => Object.keys(HIDDEN).find(p => HIDDEN[p].includes(id)) ?? 'START';
   MOVE_IDS.forEach((id, i) => {
-    const r = CELL(i), [name, about, , col] = MOVES[id], on = k.slots.indexOf(id);
+    const r = CELL(i), [name, about, , col] = MOVES[id], on = carried(k).indexOf(id);
     box(ctx, r, on >= 0 ? '#ffd65a' : rgb(col, 0.7));
     icon(ctx, id, r[0] + 26, r[1] + 34, 5);
     drawText(ctx, name, r[0] + 52, r[1] + 8, 2, '#fff');
     drawText(ctx, about.toUpperCase().slice(0, 36), r[0] + 52, r[1] + 34, 1, 'rgb(205,210,240)');
-    drawText(ctx, `${where(id).toUpperCase()}${on >= 0 ? `  -  IN SLOT ${on + 1}` : PASSIVE.has(id) ? '  -  WORKS BY ITSELF' : ''}`, r[0] + 52, r[1] + 52, 1, 'rgb(150,160,210)');
+    drawText(ctx, `${where(id).toUpperCase()}${on >= 0 ? on === 2 ? `  -  ON ${keyName('act3')}` : `  -  IN SLOT ${on + 1}` : PASSIVE.has(id) ? '  -  WORKS BY ITSELF' : ''}`, r[0] + 52, r[1] + 52, 1, 'rgb(150,160,210)');
   });
 }

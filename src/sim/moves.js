@@ -48,10 +48,19 @@ export const HIDDEN = {
 };
 export const RANGE = 460;
 export function kit(player) {
-  const k = (player.kit ??= { slots: ['slash', 'dash'], cool: [0, 0], n: 0 });
+  const k = (player.kit ??= { slots: ['slash', 'dash'], cool: [0, 0, 0], n: 0 });
   for (const i of [0, 1]) if (!MOVES[k.slots[i]]) k.slots[i] = i ? 'dash' : 'slash'; // (an ability that has since been taken out)
+  if (k.tog && !TOGGLES.has(k.tog)) delete k.tog;
+  // the on-and-off ones have their own button (TAB), so that both attack buttons stay for attacking
+  for (const i of [0, 1]) if (TOGGLES.has(k.slots[i])) {
+    k.tog ??= k.slots[i];
+    k.slots[i] = k.slots[1 - i] === 'slash' || (i && k.slots[0] !== 'dash') ? 'dash' : 'slash';
+  }
+  k.cool[2] ??= 0;
   return k;
 }
+/** Everything you are carrying: the two attacks and the one on TAB. */
+export const carried = k => [...k.slots, ...(k.tog ? [k.tog] : [])];
 
 const DIRS = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
 const world = state => WORLDS[state.landed];
@@ -148,7 +157,8 @@ function aim(state, p, c) {
 }
 
 function use(state, p, c) {
-  const slot = c.slot ? 1 : 0, k = kit(p), id = k.slots[slot];
+  const k = kit(p), slot = c.slot === 2 ? 2 : c.slot ? 1 : 0, id = slot === 2 ? k.tog : k.slots[slot];
+  if (!id) return;
   if (id === 'float' && p.power?.kind === 'float' && p.area === 'planet') return land(state, p); // the same key brings you down
   if (id === 'veil' && p.power?.kind === 'veil') { p.power.life = p.power.t + 1; return; }
   if (id === 'stop') { const on = state.moveFx?.find(f => f.kind === 'stop' && f.who === p.id && f.life > 1e8); if (on) { on.life = on.t + 24; return; } }
@@ -238,16 +248,28 @@ export function movesCommand(state, player, c) {
   if (c.type === 'moveLock') { kit(player).lock = c.key ?? null; return true; }
   if (c.type === 'moveTake') { // put what lies here in place of one of your two; what comes out is left lying in its place
     const s = nearSpot(state, player), k = kit(player), slot = c.slot ? 1 : 0, id = s && (s.holds ?? s.id);
-    if (s && !player.engrave && !player.deep && !k.slots.includes(id)) player.engrave = { id, slot, t: 0, at: [state.landed, s.id] };
+    if (s && !player.engrave && !player.deep && !carried(k).includes(id)) player.engrave = { id, slot: TOGGLES.has(id) ? 2 : slot, t: 0, at: [state.landed, s.id] };
     return true;
   }
   if (c.type === 'moveAdmin' && MOVES[c.id]) { // the admin's I menu
     const k = kit(player), slot = c.slot ? 1 : 0, other = 1 - slot;
+    if (TOGGLES.has(c.id)) { k.tog = c.id; k.cool[2] = 0; return true; }
     if (k.slots[other] === c.id) k.slots[other] = k.slots[slot];
     k.slots[slot] = c.id; k.cool[slot] = 0;
     return true;
   }
+  if (c.type === 'wispSend') { sendWisps(state, player, c); return true; }
   return false;
+}
+
+/** SPACE with the soul lights out: all three go for what you point at (or whatever is nearest), and come home again. */
+function sendWisps(state, p, c) {
+  const k = kit(p);
+  if (k.tog !== 'wisps' || k.ghosts === false || p.area !== 'planet' || p.deep || p.puppet || p.mini?.id) return;
+  const mine = (state.moveFx ?? []).filter(f => f.pet && f.who === p.id && f.on === state.landed);
+  if (!mine.length || mine.some(f => f.go)) return; // (still out)
+  const a = aim(state, p, c);
+  for (const f of mine) f.go = { key: a.t?.key ?? null, x: a.x, y: a.y - (a.t ? 14 : 0), t: 40 };
 }
 
 /** A knock on the world itself: whatever is drawn there shakes and sheds bits of itself (moveart.js). */
@@ -276,7 +298,7 @@ function wear(state, p) {
     if (left <= 0) w.life = Math.min(w.life, w.t);
   }
   const solid = p.area === 'planet' && !footing(state, p);
-  if (w.own && !kit(p).slots.includes(w.kind)) w.life = Math.min(w.life, w.t + 20); // (you swapped that move away: down you come)
+  if (w.own && !carried(kit(p)).includes(w.kind)) w.life = Math.min(w.life, w.t + 20); // (you swapped that move away: down you come)
   if (p.area === 'planet' && !solid) w.safe = [p.x, p.y];
   if (w.kind === 'float') p.floatY = Math.round(Math.min(1, w.t / 20, (w.life - w.t) / 20) * 46 + Math.sin(w.t * 0.11) * 5);
   if (w.t < w.life && p.area === 'planet') return;
@@ -406,7 +428,7 @@ function step(state, f) {
     if (f.trail.length > 8) f.trail.shift();
     f.x += (gx - f.x) / d * v; f.y += (gy - f.y) / d * v;
     if (d < 30 || --f.go.t <= 0) {
-      if (q) strike(state, p, q, p.x, p.y, 30, 'soul'); else blast(state, p, f.x, f.y + 14, 34, 30, 'soul');
+      if (q) { strike(state, p, q, p.x, p.y, 30, 'soul'); q.hit?.(p, crew(state), 2); } else blast(state, p, f.x, f.y + 14, 34, 30, 'soul'); // (sent, they hit twice as hard)
       delete f.go;
     }
   } else if (f.kind === 'wisp') {
@@ -423,7 +445,7 @@ function step(state, f) {
     if (f.life < 1e8) return; // (letting go)
     const k = kit(p), left = juice(p, 'stop') - 1;
     (k.juice ??= {}).stop = Math.max(0, left);
-    if (left <= 0 || p.area !== 'planet' || f.on !== state.landed || !k.slots.includes('stop')) { f.life = f.t + 24; return; }
+    if (left <= 0 || p.area !== 'planet' || f.on !== state.landed || !carried(k).includes('stop')) { f.life = f.t + 24; return; }
     f.x = p.x; f.y = p.y; f.lift = p.lift ?? 0;
     const list = targets(state), near = list.filter(t => t.pull && Math.hypot(t.x - p.x, t.y - p.y) < 520);
     f.held = near.map(t => f.held.find(h => h[0] === t.key) ?? [t.key, t.x, t.y]);
@@ -446,7 +468,7 @@ function step(state, f) {
 
 /** What stays with you: the soul lights circle. */
 function companions(state, p) {
-  const has = p.kit.slots.filter(id => (id === 'wisps' && p.kit.ghosts !== false) || PASSIVE.has(id)); // (they are there for as long as they hold a slot)
+  const has = carried(p.kit).filter(id => (id === 'wisps' && p.kit.ghosts !== false) || PASSIVE.has(id)); // (they are there for as long as they hold a slot)
   if (!has.includes('wisps') && state.moveFx?.some(f => f.pet && f.who === p.id)) state.moveFx = state.moveFx.filter(f => !(f.pet && f.who === p.id));
   if (!has.length || p.area !== 'planet' || p.deep) return;
   if (has.includes('wisps') && !state.moveFx?.some(f => f.pet && f.who === p.id && f.on === state.landed)) for (let i = 0; i < 3; i++) add(state, { kind: 'wisp', pet: true, i, x: p.x, y: p.y - 30, who: p.id, lift: p.lift ?? 0, life: 1e9, trail: [] });
@@ -468,10 +490,11 @@ function engraving(state, p) {
   p.frozen = Math.max(p.frozen ?? 0, 2);
   if (++e.t < ENGRAVE) return;
   delete p.engrave;
-  const s = state.hidden?.[e.at?.[0]]?.find(q => q.id === e.at[1]), old = k.slots[e.slot];
-  if (!s || (s.holds ?? s.id) !== e.id || k.slots.includes(e.id)) return; // (somebody else had it first)
-  s.holds = old;
-  k.slots[e.slot] = e.id;
+  const s = state.hidden?.[e.at?.[0]]?.find(q => q.id === e.at[1]), old = e.slot === 2 ? k.tog : k.slots[e.slot];
+  if (!s || (s.holds ?? s.id) !== e.id || carried(k).includes(e.id)) return; // (somebody else had it first)
+  s.holds = old ?? e.id;
+  if (e.slot === 2) k.tog = e.id;
+  else k.slots[e.slot] = e.id;
   k.cool[e.slot] = 0;
   p.got = { id: e.id, t: 0, learned: true, slot: e.slot }; // (the showing of it: moveart.js)
 }

@@ -4,7 +4,7 @@
 
 import { movesCommand } from './moves.js';
 import { took, winging, canReach, reached } from './worn.js';
-import { grab, drag, drop, arm, holdTick, heldUp, asBefore } from './longstrings.js';
+import { grab, drag, drop, arm, holdTick, heldUp, asBefore, choke, snap, legs } from './longstrings.js';
 import * as D from './deck.js';
 import { has as helperIs } from './helpers.js';
 import { hoverCommand, outside, SPEEDS } from './hover.js';
@@ -358,6 +358,9 @@ export function primerCommand(state, player, c) {
     case 'drag': drag(state, player, c); break;
     case 'letgo': drop(state, player, barred); break; // ('drop' is the bag's)
     case 'arm': arm(state, player, c, barred); break;
+    case 'choke': choke(state, player, c); break;
+    case 'snap': snap(state, player); break;
+    case 'legs': legs(state, player, c, barred); break;
     case 'use': {
       if (state.landed === 'Primer' && cut(state, player)) break;
       const drop = p.drops.findIndex(d => d.on === state.landed && near(player, d, 55));
@@ -409,15 +412,16 @@ function walk(state, player) {
     player.stamina = 1;
     player.winded = false;
     player.frozen = 0;
-  } else if (player.moving && worn !== 'float') speed *= world?.speed?.(state.worlds[state.landed], player) ?? 1; // ground that drags at you
+  } else if (player.moving && worn !== 'float' && !player.legs) speed *= world?.speed?.(state.worlds[state.landed], player) ?? 1; // ground that drags at you
   if (worn) speed *= worn === 'float' ? 1.2 : 1;
   if (state.primer.bag.includes('null_heart')) speed *= 1.3; // the Heart of Null
   speed *= swift(player); // the Planet Clump, spread
+  if (player.legs) speed *= 1.9; // on the evil god's two great legs
   if (!player.bot && helperIs(state, 'lusk')) speed *= 1.15; // a Lusk sets the pace
   if (!hover && worn !== 'float' && (winging(state, player) || world?.wings?.(state.worlds[state.landed]))) return fly(state, player, dx, dy);
   delete player.fly;
   // heavy water: you are slow to get going, slow to turn and slow to stop
-  const grip = hover || worn ? 0 : world?.heavy?.(state.worlds[state.landed], player) ?? 0;
+  const grip = hover || worn || player.legs ? 0 : world?.heavy?.(state.worlds[state.landed], player) ?? 0;
   if (!grip) delete player.drift;
   if (!player.moving && !player.drift) return;
   if (player.moving) player.face = dy < 0 ? 'up' : dy > 0 ? 'down' : dx < 0 ? 'left' : 'right';
@@ -431,7 +435,7 @@ function walk(state, player) {
     x = player.x + v.x;
     y = player.y + v.y;
   }
-  if (worn !== 'float') [x, y] = world?.slide?.(state.worlds[state.landed], player, x, y) ?? [x, y]; // along a round wall, not stuck on it
+  if (worn !== 'float' && !player.legs) [x, y] = world?.slide?.(state.worlds[state.landed], player, x, y) ?? [x, y]; // along a round wall, not stuck on it
   const place = shipPlace(state);
   // in through the open hatch
   if (state.hatch && (player.ride ?? null) === null && Math.abs(x - place.doorX) <= 47 && (place.up ? y > place.ground : y < place.ground) && Math.abs(y - place.ground) < 30) { // (not on the back of a floater)
@@ -439,7 +443,7 @@ function walk(state, player) {
     return;
   }
   // flying goes anywhere (indoors, past the map's edge, the room's own walls still hold)
-  const aloft = worn === 'float' && !(world && player.x > world.mapW);
+  const aloft = (worn === 'float' || player.legs) && !(world && player.x > world.mapW); // (the great legs step over everything)
   const blocked = hover || aloft ? (a, b) => outside(state.landed, a, b) : world
     ? (a, b) => world.solid(state.worlds[state.landed], a, b, player) || inHull(state, place, a, b) || Math.hypot(a - place.console.x, (b - place.console.y) * 1.6) < 20
     : (a, b) => solid(p, a, b, place.console);
@@ -542,15 +546,15 @@ export function tickLanded(state) {
     for (const player of out) {
       tickSwarm(state, player);
       walk(state, player);
-      if (player.area !== 'planet' || player.deep || player.power?.kind === 'float' || heldUp(state, player)) continue; // that step took you inside, or you hang in the air
+      if (player.area !== 'planet' || player.deep || player.power?.kind === 'float' || player.legs || heldUp(state, player)) continue; // that step took you inside, or you hang in the air
       const was = { x: player.x, y: player.y };
       world.walked(state, state.worlds[state.landed], player);
       if (!player.hover?.on) keepOffShip(state, player, was);
     }
-    const flyers = out.filter(p => p.power?.kind === 'float').map(p => [p, p.x, p.y]);
+    const flyers = out.filter(p => p.power?.kind === 'float' || p.legs).map(p => [p, p.x, p.y]);
     pulling(state, out, () => world.tick?.(state, state.worlds[state.landed], out.filter(p => p.area === 'planet' && !p.deep)));
     for (const [p, x, y] of flyers) if (Math.hypot(p.x - x, p.y - y) < 60) { p.x = x; p.y = y; } // nothing on the ground shoves a flyer
-    holdTick(state);
+    holdTick(state, barred);
     return;
   }
   p.king = null; // (Primer's final boss has been taken out; old saves may still hold him)
@@ -591,7 +595,7 @@ export function tickLanded(state) {
     if (p.step === CRATE && player.keys.e && near(player, { x: CRATE_AT.x, y: CRATE_AT.y + 24 }, 60)) holding = true;
     if (p.step === DANGER && player.x > GATE_X + 14) finish(state, DANGER);
   }
-  holdTick(state);
+  holdTick(state, barred);
   if (p.step === CRATE) {
     p.crate = holding ? p.crate + 1 : Math.max(0, p.crate - 2);
     if (p.crate >= CRATE_TICKS) {
