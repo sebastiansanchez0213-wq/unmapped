@@ -5,6 +5,7 @@ import { gain } from './bag.js';
 import { ITEMS } from './items.js';
 import { fbm } from './smallplanet.js';
 import * as Aero from './aero.js';
+import * as Works from './works.js';
 
 export const MW = 32000, MH = 26500; // the first four chains and their outlying isles; the far sky can be added back later (FAR_CHAINS)
 export const PAD = { x: 20400, y: 16700, down: 17700 };
@@ -279,6 +280,8 @@ function grown(ws) {
 WONDERS.length = 0; SNODES.length = 0;
 
 function inReach(state, ws, player) {
+  const deep = Works.reach(state, ws, player); // the story, the hatches and the Works under the city
+  if (deep || Works.below(player.y)) return deep;
   const up0 = Aero.reach(state, player); // the sky city, and the cable up to it
   if (up0 || player.ride || player.hop || player.y < Aero.SKYLINE) return up0;
   if (player.launch || player.layer === 'float') return null; // you are in the air
@@ -351,6 +354,7 @@ export function stormAuto(ws) {
   ws.kinds = [true, true, true, true];
   ws.rode = ws.floated = ws.city = true;
   Aero.grow(ws);
+  Object.assign(Works.grow(ws), { act: 6, scene: null, night: false });
   ws.reached = ws.reached.map(() => true);
   ws.seen = ws.seen.map(() => true);
 }
@@ -365,12 +369,13 @@ export const stormloom = {
 
   solid(ws, x, y, player) {
     if (player?.ride) return false;
+    if (Works.below(y)) return !Works.open(x, y);
     if (y < Aero.SKYLINE) return player?.sky ? true : !Aero.open(x, y); // the city: no wings reach it, only the cable
     if (x < 40 || x > MW - 40 || y > MH - 40) return true;
     return player?.sky || player?.launch || player?.layer === 'float' ? false : !walkable(x, y, player?.layer);
   },
   free: (ws, player) => !!player.ride || !!player.sky || !!player.launch || player.layer === 'float',
-  speed: (ws, player) => (player.y < Aero.SKYLINE ? Aero.glide(player) : !player.layer && !player.sky && !player.launch && inMarsh(player.x, player.y) ? [1, 0.62, 0.45][marshWet(player.x, player.y)] : 1), // wading through the marsh is slow work
+  speed: (ws, player) => (Works.below(player.y) ? 2.4 : player.y < Aero.SKYLINE ? Aero.glide(player) : !player.layer && !player.sky && !player.launch && inMarsh(player.x, player.y) ? [1, 0.62, 0.45][marshWet(player.x, player.y)] : 1), // wading through the marsh is slow work
   heavy: (ws, player) => (player.sky ? 0.02 : 0), // it carries on gliding when you let go
 
   // a bird is not a pair of legs: you only ask it which way. It banks round in a wide curve, takes a while to get
@@ -425,6 +430,7 @@ export const stormloom = {
       if (Aero.riding(ws, p)) continue; // on the cable, in a tube, mid-bounce or on the wheel
       if (p.y < Aero.SKYLINE) { // up in the city: the islands' rules do not apply
         delete p.sky; delete p.wing; delete p.layer; delete p.launch; delete p.fall; p.lift = 0;
+        if (Works.below(p.y)) { if (!p.hover?.on && !Works.open(p.x, p.y)) [p.x, p.y] = Works.LADDERS[2]; continue; }
         if (!p.hover?.on && !Aero.onDeck(p.x, p.y)) { p.x = Aero.PORT.x; p.y = Aero.PORT.y - 60; }
         Aero.play(state, ws, p);
         continue;
@@ -467,6 +473,7 @@ export const stormloom = {
       const c = ISLES[i][4];
       if (!ws.reached[c]) { ws.reached[c] = true; say(p, `YOU REACHED ${CHAINS[c]}  (${count(ws.reached)} OF ${CHAINS.length})`); }
     }
+    Works.tick(state, ws, out.filter(p => p.y < Aero.SKYLINE && !p.ride));
     react(state, ws, out);
     // your Cloudwing comes after whoever is on foot, in big flapping hops
     const lead = out.find(p => !p.sky && !p.ride && p.y > Aero.SKYLINE);
@@ -489,6 +496,7 @@ export const stormloom = {
     grown(ws);
     const t = inReach(state, ws, player);
     if (!t) return;
+    if (t.kind.startsWith('w_')) return Works.act(state, ws, player, t, tell);
     if (['ride', 'bubble', 'chat', 'engine', 'sight', 'water', 'reel', 'do'].includes(t.kind)) return Aero.act(state, ws, player, t, tell);
     if (t.kind === 'watch') {
       const kind = FLIERS[t.k][0];
@@ -542,6 +550,7 @@ export const stormloom = {
     Aero.grow(ws);
     const round = [0, 1, 2, 3, 4].filter(k => ws.seen[k]).length;
     return [
+      ...(ws.city && Works.goal(ws) ? [Works.goal(ws)] : []),
       [ws.city ? 'RIDE THE BUBBLE CAR TO THE SKY CITY: DONE' : 'RIDE THE BUBBLE CAR UP TO THE SKY CITY', !!ws.city],
       ...(ws.city ? [[`EXTRA: SKY STARS ${ws.stars}/150`, ws.stars >= 150, true], [`EXTRA: THE FIVE GREAT SIGHTS (${ws.sights.length}/${Aero.MARKS.length})`, ws.sights.length >= Aero.MARKS.length, true],
         [`EXTRA: TUBE STOPS VISITED (${ws.stops.length}/${Aero.STOPS.length})`, ws.stops.length >= Aero.STOPS.length, true], [`EXTRA: SKY FISH CAUGHT (${ws.fish.length}/${Aero.FISH.length})`, ws.fish.length >= Aero.FISH.length, true]] : []),

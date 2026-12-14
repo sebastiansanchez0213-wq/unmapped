@@ -8,6 +8,8 @@ import { drawCrewMember } from './outfitart.js';
 import { sfx } from './audio.js';
 import { mytochorpsis } from './mytoart.js';
 import * as Aero from '../sim/aero.js';
+import * as Works from '../sim/works.js';
+import { paintWorks, paintHatches, standingWorks, shadeWorks, hudWorks, worksMap } from './worksart.js';
 import { heaven, paintCity, cable, standingCity, capsule, cityHud, cityChart } from './aeroart.js';
 
 const D = 6;        // one pixel of this world, the same chunk as the rest of the game's ground
@@ -171,11 +173,15 @@ let clockTick = 0;
 export function paintStorm(g, ws, cx, cy, clock, viewer) {
   last = { viewer };
   clockTick = clock;
+  if (Works.below(cy)) return paintWorks(g.ctx, ws, cx, cy, clock); // down under the city
+  last = { viewer };
+  clockTick = clock;
   const ctx = g.ctx;
   const bright = Math.max(0, Math.min(1, (11500 - (cy + H / 2)) / 4500)); // the nearer the city, the bluer and brighter the sky
   if (bright < 1) sky(ctx, cx, cy, clock);
   if (bright > 0) heaven(ctx, cx, cy, clock, bright);
   paintCity(ctx, cx, cy, clock, ws, viewer);
+  if (cy < Aero.SKYLINE) paintHatches(ctx, g, ws, cx, cy, clock);
   for (let i = 0; i < ISLES.length; i++) { // each one's shadow on the cloud deck far below: it slides against the island as you move
     const [x, y, rx, ry] = ISLES[i], ex = x - cx - W / 2, ey = y - cy - H / 2, sx = W / 2 + ex * 0.6, sy = H / 2 + ey * 0.6 + ry * 0.45, cloud = CLOUD.has(i);
     if (Math.abs(sx - W / 2) > W / 2 + rx * 0.9 || Math.abs(sy - H / 2) > H / 2 + ry * 0.9) continue;
@@ -627,6 +633,7 @@ function wonder(ctx, x, y, kind, t) {
 
 let watcher = null; // whoever the screen is following, for the little map
 export function standingStorm(g, ws, cx, cy, clock, viewer) {
+  if (Works.below(cy)) return standingWorks(g, ws, cx, cy, clock);
   watcher = viewer;
   const ctx = g.ctx, out = [], seen = (x, y) => x > cx - 200 && x < cx + W + 200 && y > cy - 100 && y < cy + H + 260;
   for (let i = 0; i < ISLES.length; i++) {
@@ -732,8 +739,12 @@ export function inputStorm({ input, busy }) {
 
 export function hudStorm(g, ws) {
   const v = last.viewer;
-  if (v && !open) cityHud(g, ws, v, clockTick);
+  if (v && !open) {
+    if (hudWorks(g, ws, v, clockTick)) return; // a cutscene has the screen
+    if (!Works.below(v.y)) cityHud(g, ws, v, clockTick);
+  }
   if (!open || !v) return;
+  if (Works.below(v.y)) return worksMap(g, ws, v);
   if (v.y < Aero.SKYLINE) return cityMap(g, v, ws);
   g.color(12, 8, 24, 244);
   g.fill(MX - 8, 4, MAPW + 16, MAPH + 50);
@@ -775,17 +786,29 @@ function cityMap(g, v, ws) {
   ctx.imageSmoothingEnabled = was;
   const spot = (wx, wy, col, r = 3) => { const [i, j] = at(wx, wy); g.color(10, 30, 70); g.fill(x + i * k - r - 2, y + j * k - r - 2, r * 2 + 4, r * 2 + 4); g.color(...col); g.fill(x + i * k - r, y + j * k - r, r * 2, r * 2); };
   for (const s of Aero.SPOTS) if (s.kind !== 'tube') spot(s.x, s.y, ws.done?.[s.id] ? [150, 150, 170] : [255, 96, 176], 2);
+  for (const h of Works.HATCHES) spot(h.x, h.y, [40, 40, 60], 4);
   for (const s of Aero.STOPS) { spot(s.x, s.y, [255, 214, 64], 4); const [i, j] = at(s.x, s.y); g.label(s.name.replace(' STOP', ''), x + i * k, y + j * k + 12, 1, '#0c3878'); }
   for (const m of Aero.MARKS) { spot(m.cx, m.cy, [255, 255, 255], 5); const [i, j] = at(m.cx, m.cy); g.label(m.name, x + i * k, y + j * k - 12, 1, '#0c3878'); }
   if (v.post) { const to = Aero.SPOTS[v.post.to]; spot(to.x, to.y, [255, 140, 40], 6); }
   spot(Aero.PORT.x, Aero.PORT.y, [96, 255, 200], 5);
   if (Math.floor(Date.now() / 350) % 2) spot(v.x, v.y, [230, 50, 50], 5);
-  g.label(`STARS ${ws.stars ?? 0}    YELLOW: TUBE STOPS   PINK: THINGS TO DO   GREEN: BUBBLE CAR`, W / 2, y + h + 22, 1, '#ffffff');
+  g.label(`STARS ${ws.stars ?? 0}    YELLOW: TUBE STOPS   PINK: THINGS TO DO   GREEN: BUBBLE CAR   BLACK: HATCHES`, W / 2, y + h + 22, 1, '#ffffff');
   g.label(Object.values(Aero.NAMES).slice(0, -1).join('  '), W / 2, y + h + 40, 1, '#a8e8ff');
 }
 export const ridingStorm = (ws, o) => !!o.sky || !!o.ride || !!o.hop;
 /** The view is held by the far glass, or by the middle of the big wheel. */
 export function cameraStorm(ws, o) {
+  const scene = o.y < Aero.SKYLINE && !o.ride && ws.works?.scene;
+  if (scene) { // a cutscene takes the view, gliding from shot to shot
+    const steps = Works.SCENES[scene.id], spot = step => {
+      if (!step || step.cam === 'player') return [o.x, o.y - 40];
+      if (step.cam === 'hatch') { const h = Works.HATCHES[0]; return [h.x, h.y]; }
+      return step.cam;
+    };
+    const [ax, ay] = spot(steps[scene.i - 1]), [bx, by] = spot(steps[scene.i]), k = Math.min(1, scene.t / 45), e = k * k * (3 - 2 * k);
+    if (Works.below(ay) !== Works.below(by) || Math.hypot(bx - ax, by - ay) > 5000) return { x: bx, y: by }; // too far to glide: cut
+    return { x: ax + (bx - ax) * e, y: ay + (by - ay) * e };
+  }
   if (o.hop?.kind === 'wheel') return { x: o.hop.hx, y: o.hop.hy + (o.lift ?? 0) * 0.5 };
   if (!o.peek) return null;
   const u = Math.min(1, Math.min(o.peek.t, o.peek.n - o.peek.t) / 90), e = u * u * (3 - 2 * u);
@@ -852,3 +875,6 @@ export function bannerStorm(ws) {
   if (watcher && watcher.y < Aero.SKYLINE) return `SKY STARS ${ws.stars ?? 0}`;
   return `CREATURES ${KINDS.filter(k => ws.seen[k]).length} / ${KINDS.length}`;
 }
+
+/** Darkness and light over everything, for the failing power and the cutscenes. */
+export const shadeStorm = (g, ws, x, y, tick, me) => shadeWorks(g, ws, me, tick);

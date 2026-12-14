@@ -1,0 +1,268 @@
+// How the Works (sim/works.js) looks: riveted blue steel, fat pipes, glowing coolant and one great reactor, in the
+// same big square pixels as the city above; and the cutscenes, the warnings and the arrow that points the way.
+
+import { VIEW_W as W, VIEW_H as H } from '../sim/space.js';
+import * as K from '../sim/works.js';
+import { SKYLINE } from '../sim/aero.js';
+
+const P = 4;
+const snap = v => Math.round(v / P) * P;
+const fill = (ctx, x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(snap(x), snap(y), snap(w), snap(h)); };
+const lot = (a, b) => { const h = Math.imul((a | 0) * 374761393 + (b | 0) * 668265263, 1274126177); return ((h ^ (h >>> 15)) >>> 0) / 4294967296; };
+const disc = (ctx, x, y, rx, ry, c) => { for (let v = -ry; v < ry; v += P) { const half = rx * Math.sqrt(Math.max(0, 1 - ((v + P / 2) / ry) ** 2)); if (half >= P) fill(ctx, x - half, y + v, half * 2, P, c); } };
+const onScreen = (x, y, m = 500) => x > -m && x < W + m && y > -m && y < H + m;
+
+// ---- the cloud people of the story: puffs, painted once ----
+const LOOKS = {
+  nimbus: { tints: ['#ffffff', '#e4f0ff', '#bcd4f4', '#7898d0'], size: 1.15, hat: '#ffc030' },
+  vesper: { tints: ['#d8b8f8', '#a880e0', '#7850b8', '#482c80'], size: 1.35, scarf: '#ff5070' },
+  stiller: { tints: ['#b8c0d8', '#8890b0', '#606888', '#3c4260'], size: 1, lantern: '#ffc040' },
+  wisp: { tints: ['#ffffff', '#f0fbff', '#d0ecff', '#90c0e8'], size: 0.6 },
+};
+const made = new Map();
+function person(kind) {
+  let c = made.get(kind);
+  if (c) return c;
+  const L = LOOKS[kind], s = 0.62 * L.size, gw = Math.ceil(42 * s) + 6, gh = Math.ceil(39.5 * s) + 4;
+  c = Object.assign(document.createElement('canvas'), { width: gw, height: gh });
+  const g = c.getContext('2d'), R = (x, y, w, h, col) => { g.fillStyle = col; g.fillRect(x, y, w, h); };
+  const puffs = [[-7, 12, 6, 5], [7, 11, 6, 6], [1, 6, 7, 6], [-2, 13, 10, 7], [9, 16, 5, 4], [-10, 17, 4, 4], [0, 21, 8, 6], [-6, 24, 5, 4], [6, 23, 5, 5], [1, 28, 5, 4], [-2, 33, 3.5, 3], [2, 37, 2.4, 2],
+    [-14, 23, 2.6, 2.4], [15, 20, 3, 2.6], [-4, 3, 4, 3], [6, 4, 3, 2.6], [-4, 18, 5, 4], [5, 11, 5, 4]];
+  const inside = (i, j) => { const x = (i - gw / 2) / s, y = (j - 3) / s; for (let n = puffs.length - 1; n >= 0; n--) { const [px, py, a, b] = puffs[n]; if (((x - px) / a) ** 2 + ((y - py) / b) ** 2 <= 1) return n; } return -1; };
+  for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) {
+    const n = inside(i, j);
+    if (n < 0) { if (inside(i + 1, j) >= 0 || inside(i - 1, j) >= 0 || inside(i, j + 1) >= 0 || inside(i, j - 1) >= 0) R(i, j, 1, 1, '#101c40'); continue; }
+    const [px, py, a, b] = puffs[n], nx = ((i - gw / 2) / s - px) / a, ny = ((j - 3) / s - py) / b, d = nx * nx + (ny + 0.3) ** 2;
+    R(i, j, 1, 1, L.tints[ny > 0.5 && d > 0.85 ? 3 : d < 0.3 ? 0 : d < 0.85 ? 1 : 2]);
+  }
+  const mid = gw >> 1;
+  if (L.hat) { R(mid - 6, 2, 12, 4, L.hat); R(mid - 8, 5, 16, 2, '#c88010'); R(mid - 2, 1, 4, 2, '#fff0a0'); }
+  if (L.scarf) { const y = Math.round(3 + 15 * s); R(mid - 8, y, 16, 3, L.scarf); R(mid + 5, y + 3, 3, 8, L.scarf); R(mid - 8, y + 2, 16, 1, '#a02040'); }
+  if (L.lantern) { const y = Math.round(3 + 18 * s); R(mid + 10, y - 4, 1, 4, '#101c40'); R(mid + 8, y, 5, 6, '#101c40'); R(mid + 9, y + 1, 3, 4, L.lantern); }
+  made.set(kind, c);
+  return c;
+}
+function drawPerson(ctx, kind, x, y, clock, k = 0) {
+  const c = person(kind.replace(/\d+$/, '')), lift = P * (3 + Math.round(Math.sin(clock * 0.06 + k)));
+  fill(ctx, x - 24, y - 2 * P, 48, 3 * P, 'rgba(0,8,30,0.35)');
+  ctx.drawImage(c, snap(x) - (c.width >> 1) * P, snap(y) - lift - c.height * P, c.width * P, c.height * P);
+}
+
+/** The floor, walls, water and pipes, under everyone. */
+export function paintWorks(ctx, ws, cx, cy, clock) {
+  const w = K.grow(ws), smooth = ctx.imageSmoothingEnabled;
+  ctx.imageSmoothingEnabled = false;
+  fill(ctx, 0, 0, W + P, H + P, '#0a1830');
+  // the dark between the tunnels: great pipes running off into the deep
+  for (let k = Math.floor(cy / 520); k <= Math.floor((cy + H) / 520) + 1; k++) { const y = k * 520 - cy; fill(ctx, 0, y, W, 44, '#142c50'); fill(ctx, 0, y + 8, W, 8, '#24487c'); for (let x = -(cx % 240); x < W; x += 240) fill(ctx, x, y - 4, 20, 52, '#1c3864'); }
+  const px = snap(cx), py = snap(cy);
+  const rects = K.FLOORS.map(([x0, y0, x1, y1]) => [x0 - px, y0 - py, x1 - x0, y1 - y0]).filter(([x, y, rw, rh]) => x < W + 80 && y < H + 180 && x + rw > -80 && y + rh > -80);
+  // walls first, all of them, so that where rooms and tunnels meet the floor runs through
+  for (const [x, y, rw, rh] of rects) {
+    fill(ctx, x - 20, y - 132, rw + 40, rh + 152, '#24406c');
+    fill(ctx, x - 20, y - 132, rw + 40, 12, '#6c98d0');
+    for (let u = -((px + 40) % 96); u < rw; u += 96) if (u > -20) fill(ctx, x + u, y - 120, 8, 120, '#1a3058');
+    fill(ctx, x - 8, y - 100, rw + 16, 24, '#3c78b0'); fill(ctx, x - 8, y - 96, rw + 16, 8, '#8cd0f0'); // a pipe along the wall
+    fill(ctx, x - 8, y - 56, rw + 16, 16, '#b86830'); fill(ctx, x - 8, y - 52, rw + 16, 4, '#f0a860');
+    fill(ctx, x - 20, y + rh, rw + 40, 20, '#10203c');
+  }
+  for (const [x, y, rw, rh] of rects) {
+    fill(ctx, x, y, rw, rh, '#345c88');
+    const ox = Math.floor((Math.max(x, -80) + px) / 80) * 80 - px, oy = Math.floor((Math.max(y, -80) + py) / 80) * 80 - py;
+    for (let v = oy; v < Math.min(y + rh, H); v += 80) for (let u = ox; u < Math.min(x + rw, W); u += 80) {
+      const l = Math.max(u, x), t = Math.max(v, y), r = Math.min(u + 80, x + rw), b = Math.min(v + 80, y + rh);
+      if (r - l < 8 || b - t < 8) continue;
+      fill(ctx, l, t, r - l, 4, '#4878a8'); fill(ctx, l, t, 4, b - t, '#4070a0'); fill(ctx, l, b - 4, r - l, 4, '#28486c');
+      if (u >= x && v >= y && u + 16 < x + rw && v + 16 < y + rh) fill(ctx, u + 8, v + 8, 8, 8, '#78a8d0');
+      const n = lot((u + px) / 80, (v + py) / 80);
+      if (n < 0.05 && u >= x && u + 72 < x + rw && v >= y && v + 72 < y + rh) for (let s = 16; s < 64; s += 12) fill(ctx, u + 12, v + s, 56, 4, '#10243c');
+    }
+  }
+  // coolant running along the foot of every wall
+  for (const [x, y, rw, rh] of rects) {
+    const hot = w.act === 3 && !w.valves.every(v => v >= K.TURNS), c = hot ? '#c86848' : '#20b8e8', light = hot ? '#ffb080' : '#b0f8ff';
+    if (rw > rh * 1.4) { fill(ctx, x + 8, y + rh - 36, rw - 16, 28, c); for (let u = -((px - clock * 3) % 140); u < rw - 40; u += 140) if (u > 8) fill(ctx, x + u, y + rh - 28, 32, 4, light); }
+    else if (rh > rw * 1.4) { fill(ctx, x + rw - 36, y + 8, 28, rh - 16, c); for (let v = -((py - clock * 3) % 140); v < rh - 40; v += 140) if (v > 8) fill(ctx, x + rw - 28, y + v, 4, 32, light); }
+  }
+  // the reactor's bed: rings of light round the Heart
+  const R = K.REACTOR, rx = R.x - px, ry = R.y - py, glow = w.power / 100;
+  if (onScreen(rx, ry, 700)) {
+    disc(ctx, rx, ry + 80, R.rx + 90, R.ry + 70, '#1c3458');
+    disc(ctx, rx, ry + 80, R.rx + 50, R.ry + 40, `rgba(90,240,255,${0.15 + glow * 0.3})`);
+    disc(ctx, rx, ry + 80, R.rx + 10, R.ry + 6, '#14284a');
+    for (const [dx, dy] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) for (let k = 0; k < 12; k++) if ((k + Math.floor(clock / 4)) % 4 < 2) fill(ctx, rx + dx * (R.rx + 110 + k * 40) - 8, ry + 80 + dy * (R.ry + 90 + k * 30) - 8, 16, 16, glow > 0.4 ? '#80f8ff' : '#ff7060');
+  }
+  ctx.imageSmoothingEnabled = smooth;
+}
+
+function reactor(ctx, w, x, y, clock) {
+  const glow = w.power / 100, hot = glow < 0.4, core = hot ? '#ff6050' : '#50f0ff', pale = hot ? '#ffd0b0' : '#e8ffff';
+  fill(ctx, x - 250, y - 90, 500, 130, '#3c6090'); fill(ctx, x - 250, y - 90, 500, 12, '#a0c8f0'); fill(ctx, x - 230, y - 20, 460, 40, '#28446c');
+  for (let k = -2; k <= 2; k++) fill(ctx, x + k * 100 - 12, y - 60, 24, 24, (k + Math.floor(clock / 8) + 9) % 3 ? core : pale);
+  disc(ctx, x, y - 260, 190, 200, '#24406c'); disc(ctx, x, y - 260, 170, 180, '#10305c');
+  const beat = Math.sin(clock * (hot ? 0.25 : 0.08)) * 12;
+  disc(ctx, x, y - 260, 120 + beat, 128 + beat, core); disc(ctx, x, y - 260, 70 + beat, 76 + beat, pale);
+  for (let k = 0; k < 14; k++) { const a = clock * 0.05 * (k % 2 ? 1 : -1) + k * 1.7, r = 90 + (k % 4) * 24; fill(ctx, x + Math.cos(a) * r, y - 260 + Math.sin(a) * r * 0.9, 8, 8, '#ffffff'); }
+  disc(ctx, x - 74, y - 344, 26, 40, 'rgba(255,255,255,0.55)');
+  for (const s of [-1, 1]) { fill(ctx, x + s * 190 - 14, y - 430, 28, 350, '#5888c0'); fill(ctx, x + s * 190 - 14, y - 430, 8, 350, '#b0d8ff'); fill(ctx, x + s * 190 - 26, y - 446, 52, 24, '#e8f4ff'); }
+}
+
+function generator(ctx, g, w, i, x, y) {
+  // y is the machine's foot: a tall silver casing with a great fan in its face, a lamp on top and a cable to the floor
+  const [x0, , x1] = K.GENERATORS[i].box, bw = x1 - x0, on = !w.off[i], clock = w.clock, mid = x + bw / 2, top = y - 300;
+  fill(ctx, x - 8, top - 8, bw + 16, 312, '#0c1c38');
+  fill(ctx, x, top, bw, 300, '#a8c4e8'); fill(ctx, x, top, bw, 24, '#f4fbff'); fill(ctx, x, y - 44, bw, 44, '#5878a8');
+  for (let u = 24; u < bw - 16; u += 48) fill(ctx, x + u, y - 28, 24, 8, '#203458');
+  disc(ctx, mid, top + 148, 104, 104, '#203458'); disc(ctx, mid, top + 148, 88, 88, on ? '#10406c' : '#1c2030');
+  for (let a = 0; a < 3; a++) for (let k = 3; k < 20; k++) { const t = (on ? clock * 0.12 : 0.6) + a * 2.094 + k * 0.05; fill(ctx, mid + Math.cos(t) * k * P - 8, top + 148 + Math.sin(t) * k * P - 8, 16, 16, on ? '#90f8ff' : '#7080a0'); }
+  disc(ctx, mid, top + 148, 20, 20, '#f4fbff');
+  for (const s of [-1, 1]) { const u = mid + s * (bw / 2 - 40); fill(ctx, u - 24, top + 48, 48, 180, '#44648c'); for (let k = 0; k < 7; k++) fill(ctx, u - 16, top + 60 + k * 24, 32, 12, on && (k + Math.floor(clock / 6)) % 7 ? '#60f080' : '#182840'); }
+  disc(ctx, mid, top - 28, 36, 28, '#0c1c38'); disc(ctx, mid, top - 32, 28, 22, on ? '#50ff80' : clock % 30 < 15 ? '#ff4050' : '#801828');
+  g.label(`${K.GENERATORS[i].name} GENERATOR`, mid, top - 72, 1, '#e8f4ff');
+}
+function lever(ctx, g, w, i, x, y, clock) {
+  const on = !w.off[i];
+  fill(ctx, x - 32, y - 20, 64, 28, '#e8f4ff'); fill(ctx, x - 32, y + 4, 64, 8, '#7090b8');
+  for (let k = 0; k < 10; k++) fill(ctx, x + (on ? k * 3 : -k * 3), y - 20 - k * 6, 10, 10, '#c8d8e8');
+  disc(ctx, x + (on ? 32 : -26), y - 84, 16, 16, on ? '#40e070' : '#ff4050');
+  g.label(`${K.GENERATORS[i].name}: ${on ? 'ON' : 'OFF!'}`, x, y + 24, 1, on ? '#a0ffc0' : '#ff9090');
+}
+function valve(ctx, g, w, v, x, y) {
+  const turned = w.valves[v], done = turned >= K.TURNS || w.act > 3;
+  fill(ctx, x - 16, y - 100, 32, 100, '#5888c0'); fill(ctx, x - 16, y - 100, 8, 100, '#b0d8ff');
+  const spin = turned * 0.8;
+  for (let a = 0; a < Math.PI * 2; a += 0.12) fill(ctx, x + Math.cos(a) * 52, y - 96 + Math.sin(a) * 52, 12, 12, done ? '#40e070' : '#ff5060');
+  for (let k = 0; k < 4; k++) for (let r = 0; r < 52; r += 8) fill(ctx, x + Math.cos(spin + k * 1.571) * r, y - 96 + Math.sin(spin + k * 1.571) * r, 8, 8, done ? '#a0ffc0' : '#ffb0b0');
+  if (w.act === 3 && !done) g.label(`VALVE ${turned}/${K.TURNS}`, x, y + 20, 1, '#ffd0a0');
+}
+function ladder(ctx, g, x, y) {
+  disc(ctx, x, y - 2, 56, 24, '#0c1830');
+  for (const s of [-28, 20]) fill(ctx, x + s, y - 240, 8, 240, '#e8c860');
+  for (let k = 0; k < 12; k++) fill(ctx, x - 24, y - 232 + k * 20, 48, 8, '#ffe890');
+  g.label('UP TO THE CITY', x, y + 34, 1, '#ffe890');
+}
+
+/** Everything that stands in the Works, for the y-sort. */
+export function standingWorks(g, ws, cx, cy, clock) {
+  const w = K.grow(ws), ctx = g.ctx, out = [];
+  const add = (id, wx, wy, draw, m = 600) => { const x = wx - cx, y = wy - cy; if (onScreen(x, y, m)) out.push({ id, y: wy, draw: () => { const was = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false; draw(x, y); ctx.imageSmoothingEnabled = was; } }); };
+  add('reactor', K.REACTOR.x, K.REACTOR.y + 100, (x, y) => reactor(ctx, w, x, y, clock), 800);
+  K.GENERATORS.forEach((q, i) => {
+    add(`gen${i}`, q.box[0], q.box[3], (x, y) => generator(ctx, g, { off: w.off, clock }, i, x, y));
+    add(`lever${i}`, q.lever[0], q.lever[1] - 20, (x) => lever(ctx, g, w, i, x, q.lever[1] - cy, clock));
+  });
+  K.VALVES.forEach(([x, y], v) => add(`valve${v}`, x, y - 30, (sx) => valve(ctx, g, w, v, sx, y - cy)));
+  K.LADDERS.forEach(([x, y], u) => add(`ladder${u}`, x, y - 30, (sx) => ladder(ctx, g, sx, y - cy)));
+  if (w.act === 5) for (const l of K.LEVERS) add(`pick${l.pick}`, l.at[0], l.at[1] - 20, (x, y) => {
+    const c = l.pick === 'share' ? '#c080ff' : '#ffc040';
+    fill(ctx, x - 40, y - 16, 80, 36, '#e8f4ff'); fill(ctx, x - 6, y - 90, 12, 80, '#c8d8e8'); disc(ctx, x, y - 96, 22, 22, c);
+    g.label(l.name, x, y + 46, 1, c);
+  });
+  if (w.act === 6) add('console', K.CONSOLE[0], K.CONSOLE[1] - 30, (x, y) => {
+    fill(ctx, x - 56, y - 50, 112, 60, '#e8f4ff'); fill(ctx, x - 44, y - 42, 88, 36, '#10243c'); for (let k = 0; k < 6; k++) fill(ctx, x - 36 + k * 13, y - 30 + Math.sin(clock * 0.1 + k) * 8, 8, 8, '#60f0c0');
+    g.label(w.night ? 'NIGHT SHIFT' : 'CALL A NIGHT SHIFT', x, y + 30, 1, '#a0ffe0');
+  });
+  const staged = w.scene && K.SCENES[w.scene.id][w.scene.i].actors;
+  if (!staged || !staged.some(a => a[0] === 'nimbus')) if (!w.scene) add('nimbus', ...K.NIMBUS, (x, y) => { drawPerson(ctx, 'nimbus', x, y, clock); g.label('NIMBUS', x, y + 20, 1, '#ffe890'); });
+  if (staged) for (const [name, x0, y0, x1 = x0, y1 = y0] of staged) {
+    const u = Math.min(1, w.scene.t / 120), x = x0 + (x1 - x0) * u, y = y0 + (y1 - y0) * u;
+    add(`actor${name}`, x, y, (sx, sy) => drawPerson(ctx, name, sx, sy, clock, name.length));
+  }
+  for (const f of w.foes) add(`foe${f.id}`, f.x, f.y, (x, y) => {
+    if (f.state === 'flee') { for (let k = 0; k < 14; k++) disc(ctx, x + Math.cos(k * 2.3) * f.t * (1 + k % 3), y - 90 + Math.sin(k * 1.7) * f.t * (1 + k % 2), Math.max(4, 22 - f.t * 0.4), Math.max(4, 18 - f.t * 0.3), 'rgba(170,180,210,0.7)'); return; }
+    drawPerson(ctx, 'stiller', x, y, clock, f.id);
+    if (f.state === 'pull') { fill(ctx, x - 44, y - 164, 88, 16, '#101828'); fill(ctx, x - 40, y - 160, 80 * f.t / K.PULL, 8, '#ff5060'); }
+  });
+  return out;
+}
+
+/** The hatches in the city's deck, drawn with the ground. */
+export function paintHatches(ctx, g, ws, cx, cy, clock) {
+  const w = K.grow(ws);
+  for (const h of K.HATCHES) {
+    const x = h.x - cx, y = h.y - cy;
+    if (!onScreen(x, y, 120)) continue;
+    disc(ctx, x, y, 84, 52, '#2c6cb0'); disc(ctx, x, y - 4, 72, 42, '#c8d8e8'); disc(ctx, x, y - 4, 52, 30, '#10243c');
+    for (let k = -2; k <= 2; k++) fill(ctx, x + k * 20 - 4, y - 30, 8, 52, '#7090b8');
+    if (w.act >= 1 && clock % 60 < 30) disc(ctx, x, y - 4, 16, 10, '#ffd040');
+    g.label('THE WORKS', x, y + 56, 1, '#0c4890');
+  }
+}
+
+/** Darkness over the city or the Works: the power failing, a cutscene's lights, climbing a ladder. */
+export function shadeWorks(g, ws, me, clock) {
+  if (!me || me.y > SKYLINE || me.ride) return;
+  const w = K.grow(ws), step = w.scene && K.SCENES[w.scene.id][w.scene.i], ctx = g.ctx;
+  const wash = c => { ctx.fillStyle = c; ctx.fillRect(0, 0, W, H); };
+  let dark = K.fighting(w) || w.scene?.id === 'blackout' ? (100 - w.power) / 100 * 0.6 : 0;
+  if (step?.fx === 'dark') dark = Math.min(0.72, w.scene.t / 90);
+  if (step?.fx === 'flicker') dark = [0.6, 0.05, 0.45, 0, 0, 0.3][Math.floor(clock / 7) % 6];
+  if (dark > 0.02) wash(`rgba(4,8,36,${dark})`);
+  if (step?.fx === 'alarm' && clock % 40 < 20) wash('rgba(255,40,60,0.18)');
+  if (w.ending === 'share' && !w.scene && !K.below(me.y)) wash('rgba(90,40,120,0.14)');
+  if (step?.fx === 'born') for (let k = 0; k < 9; k++) { // new little clouds gathering out of nothing
+    const t = Math.min(1, w.scene.t / (90 + k * 24)), x = 180 + k * 76 + Math.sin(k * 9) * 30, y = 220 + Math.sin(k * 2.6) * 90 - t * 30;
+    for (const [dx, dy, r] of [[-18, 4, 16], [0, -8, 22], [18, 4, 16], [0, 8, 24]]) disc(ctx, x + dx * t, y + dy * t, r * t, r * t * 0.7, 'rgba(255,255,255,0.92)');
+  }
+  if (me.climb > 0) wash(`rgba(0,0,0,${Math.min(1, me.climb / 30)})`);
+}
+
+/** Cutscene bars and words, the power gauge and the arrow that points the way. */
+export function hudWorks(g, ws, me, clock) {
+  const w = K.grow(ws), ctx = g.ctx;
+  if (!me || me.y > SKYLINE || me.ride) return false;
+  if (w.scene) {
+    const step = K.SCENES[w.scene.id][w.scene.i], shown = step.text.slice(0, Math.floor(w.scene.t * 0.9));
+    g.color(2, 4, 14); g.fill(0, 0, W, 64); g.fill(0, H - 150, W, 150);
+    g.color(90, 220, 255); g.fill(0, 64, W, 4); g.fill(0, H - 154, W, 4);
+    if (step.who) {
+      const c = step.who === 'VESPER' ? '#d0a0ff' : step.who === 'WISP' ? '#d0f0ff' : '#ffd860';
+      const face = person(step.who.toLowerCase());
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(face, 0, 0, face.width, Math.ceil(face.height * 0.62), 22, H - 140, face.width * 3, Math.ceil(face.height * 0.62) * 3);
+      g.text(step.who, 160, H - 134, 3, c);
+    }
+    const words = shown.split(' '), lines = [''];
+    for (const word of words) { const last = lines[lines.length - 1]; if ((last + ' ' + word).length > 60 && last) lines.push(word); else lines[lines.length - 1] = last ? `${last} ${word}` : word; }
+    lines.forEach((text, k) => g.text(text, step.who ? 160 : Math.max(30, W / 2 - step.text.length * 6), H - 100 + k * 24, 2, '#ffffff'));
+    g.text('E: NEXT', W - 120, H - 24, 2, clock % 40 < 24 ? '#80e8ff' : '#406080');
+    return true;
+  }
+  if (w.act >= 2 && (K.fighting(w) || K.below(me.y))) {
+    const x = W / 2 - 160, p = w.power / 100, off = K.GENERATORS.filter((q, i) => w.off[i]).map(q => q.name);
+    g.color(6, 12, 30, 230); g.fill(x - 10, 66, 340, off.length ? 56 : 34);
+    g.text('POWER', x, 76, 2, '#ffffff');
+    g.color(30, 44, 70); g.fill(x + 74, 74, 190, 18);
+    g.color(...(p > 0.6 ? [80, 240, 130] : p > 0.3 ? [255, 200, 60] : clock % 30 < 15 ? [255, 60, 70] : [150, 30, 40])); g.fill(x + 74, 74, Math.round(190 * p), 18);
+    g.text(`${Math.ceil(w.power)}%`, x + 272, 76, 2, '#ffffff');
+    if (off.length) g.text(`OFF: ${off.join(' ')}`, x, 100, 2, '#ff9090');
+  }
+  const to = K.guide(ws, me);
+  if (to) {
+    const dx = to.x - me.x, dy = to.y - me.y, d = Math.hypot(dx, dy);
+    if (d > 420) {
+      const ux = dx / d, uy = dy / d, x = W / 2 + ux * 230, y = H / 2 + uy * 200;
+      for (let k = 0; k < 7; k++) for (let s = -k; s <= k; s++) { const bx = x - ux * k * 5 - uy * s * 4, by = y - uy * k * 5 + ux * s * 4; fill(ctx, bx - 4, by - 4, 8, 8, '#ffd030'); }
+      g.color(6, 12, 30, 210); g.fill(x - to.name.length * 3 - 30, y + 18, to.name.length * 6 + 60, 14);
+      g.label(`${to.name}  ${Math.round(d / 100)}`, x, y + 25, 1, '#ffe890');
+    }
+  }
+  return false;
+}
+
+/** The Works on the M sheet. */
+export function worksMap(g, ws, me) {
+  const w = K.grow(ws), s = 0.085, ox = W / 2, oy = H / 2 + 14, X = x => ox + (x - K.O.x) * s, Y = y => oy + (y - K.O.y) * s;
+  g.color(6, 16, 40, 248); g.fill(140, 20, W - 280, H - 40);
+  g.label('THE WORKS   (M CLOSES)', W / 2, 40, 2, '#ffffff');
+  for (const [x0, y0, x1, y1] of K.FLOORS) { g.color(70, 130, 180); g.fill(X(x0), Y(y0), (x1 - x0) * s, (y1 - y0) * s); }
+  g.color(90, 240, 255); g.fill(X(K.REACTOR.x) - 24, Y(K.REACTOR.y) - 18, 48, 36);
+  g.label('THE HEART', X(K.REACTOR.x), Y(K.REACTOR.y) + 30, 1, '#ffffff');
+  const dot = (x, y, c, r = 5) => { g.color(8, 12, 24); g.fill(X(x) - r - 2, Y(y) - r - 2, r * 2 + 4, r * 2 + 4); g.color(...c); g.fill(X(x) - r, Y(y) - r, r * 2, r * 2); };
+  K.GENERATORS.forEach((q, i) => { dot(...q.lever, w.off[i] ? [255, 70, 80] : [80, 240, 130], 7); g.label(`${q.name}${w.off[i] ? ' OFF' : ''}`, X(q.lever[0]), Y(q.lever[1]) + 16, 1, w.off[i] ? '#ff9090' : '#c0ffd0'); });
+  if (w.act === 3) K.VALVES.forEach(([x, y], v) => dot(x, y, w.valves[v] >= K.TURNS ? [80, 240, 130] : [255, 160, 60]));
+  for (const [x, y] of K.LADDERS) dot(x, y, [255, 232, 140], 4);
+  for (const f of w.foes) if (f.state !== 'flee') dot(f.x, f.y, [200, 90, 255], 5);
+  if (Math.floor(Date.now() / 350) % 2) dot(me.x, me.y, [240, 60, 60], 5);
+  g.label('GREEN/RED: SWITCHES   PURPLE: STILLERS   ORANGE: VALVES   YELLOW: LADDERS', W / 2, H - 38, 1, '#a8e8ff');
+}

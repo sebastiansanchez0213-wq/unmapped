@@ -3,6 +3,7 @@
 // `big` ones are what "BIG UPDATES ONLY" keeps. Keep it to releases worth reading.
 
 export const UPDATES = [
+  { big: true, title: 'VERSION 2.10: THE WORKS', text: 'Under the sky city lie the Works, the sewers and engines that make all its power, and somebody wants them off. A story in cutscenes: find a hatch, meet Nimbus, stop the Stillers pulling the switches, open the coolant valves, hold the Heart, learn why, and choose how the city runs. It starts by itself once you are walking in the sky city. E moves a cutscene on; M shows the Works.' },
   { title: 'VERSION 2.9.2', text: 'Hovermode can take you straight to the sky city: press P and then GO TO SKY CITY on Stormloom.' },
   { title: 'VERSION 2.9.1', text: 'Fixed the crash when opening the planet list in hovermode (P).' },
   { big: true, title: 'VERSION 2.9: THE GIANT SKY CITY', text: 'The sky city over Stormloom is now enormous. The bubble car takes three minutes to get there: pop bubbles on the way up. Ride the tube round 14 stops, bounce across squares, race through rings, fish out of holes in the sky (12 kinds), run parcels, ride the giant bubble wheel, light up floors, water gardens, look through the far glass, and find the five great sights. Doing things earns SKY STARS. Glide along the blue lanes, and press M for the map.' },
@@ -33,4 +34,4 @@ export const UPDATES = [
   { big: true, title: 'VERSION 1.1: THE PUPPET MASTER', text: 'A FINAL BOSS, THE BIG BOSS REWORK, THE GODS, HOVER MODE, HEAVEN AND THE ARK.' },
   { big: true, title: 'VERSION 1.0: FIRST FLIGHT', text: 'THE SHIP, THE FIRST PLANETS AND PIP, IN YOUR BROWSER.' },
 ];
-export const VERSION = '2.9.2';
+export const VERSION = '2.10';
