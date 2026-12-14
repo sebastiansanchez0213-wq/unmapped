@@ -18,6 +18,8 @@ const LOOKS = {
   vesper: { tints: ['#d8b8f8', '#a880e0', '#7850b8', '#482c80'], size: 1.35, scarf: '#ff5070' },
   stiller: { tints: ['#b8c0d8', '#8890b0', '#606888', '#3c4260'], size: 1, lantern: '#ffc040' },
   wisp: { tints: ['#ffffff', '#f0fbff', '#d0ecff', '#90c0e8'], size: 0.6 },
+  bulwark: { tints: ['#9cb0d0', '#687ca8', '#465884', '#28345c'], size: 2.1, lantern: '#ff5040' },
+  squall: { tints: ['#ffd8c0', '#ff9870', '#e0584c', '#982838'], size: 1.75, scarf: '#ffe060' },
 };
 const made = new Map();
 function person(kind) {
@@ -79,6 +81,7 @@ export function paintWorks(ctx, ws, cx, cy, clock) {
     }
   }
   // coolant running along the foot of every wall
+  // (red rings where a blow is about to land are painted last, over it)
   for (const [x, y, rw, rh] of rects) {
     const hot = w.act === 3 && !w.valves.every(v => v >= K.TURNS), c = hot ? '#c86848' : '#20b8e8', light = hot ? '#ffb080' : '#b0f8ff';
     if (rw > rh * 1.4) { fill(ctx, x + 8, y + rh - 36, rw - 16, 28, c); for (let u = -((px - clock * 3) % 140); u < rw - 40; u += 140) if (u > 8) fill(ctx, x + u, y + rh - 28, 32, 4, light); }
@@ -91,6 +94,13 @@ export function paintWorks(ctx, ws, cx, cy, clock) {
     disc(ctx, rx, ry + 80, R.rx + 50, R.ry + 40, `rgba(90,240,255,${0.15 + glow * 0.3})`);
     disc(ctx, rx, ry + 80, R.rx + 10, R.ry + 6, '#14284a');
     for (const [dx, dy] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) for (let k = 0; k < 12; k++) if ((k + Math.floor(clock / 4)) % 4 < 2) fill(ctx, rx + dx * (R.rx + 110 + k * 40) - 8, ry + 80 + dy * (R.ry + 90 + k * 30) - 8, 16, 16, glow > 0.4 ? '#80f8ff' : '#ff7060');
+  }
+  for (const m of w.marks) {
+    const x = m.x - px, y = m.y - py, k = Math.max(0, Math.min(1, m.t / 55));
+    if (!onScreen(x, y, 250)) continue;
+    disc(ctx, x, y, m.r, m.r / 1.5, m.t >= 55 ? 'rgba(255,240,220,0.9)' : 'rgba(255,50,60,0.28)');
+    if (m.t < 55) disc(ctx, x, y, m.r * k, m.r * k / 1.5, 'rgba(255,60,70,0.45)');
+    for (let a = 0; a < 6.28; a += 0.14) fill(ctx, x + Math.cos(a) * m.r - 4, y + Math.sin(a) * m.r / 1.5 - 4, 8, 8, clock % 12 < 6 ? '#ff4050' : '#ffc0c0');
   }
   ctx.imageSmoothingEnabled = smooth;
 }
@@ -168,6 +178,17 @@ export function standingWorks(g, ws, cx, cy, clock) {
     const u = Math.min(1, w.scene.t / 120), x = x0 + (x1 - x0) * u, y = y0 + (y1 - y0) * u;
     add(`actor${name}`, x, y, (sx, sy) => drawPerson(ctx, name, sx, sy, clock, name.length));
   }
+  const b = w.fight && w.boss;
+  if (b) add('boss', b.x, b.y, (x, y) => {
+    if (b.dash?.wait > 0) for (let k = 1; k < 16; k++) fill(ctx, x + b.dash.vx * 34 * k / 16 - 8, y + b.dash.vy * 34 * k / 16 - 8, 16, 16, clock % 10 < 5 ? '#ff4050' : '#ffc0c0');
+    ctx.globalAlpha = b.hurt % 4 > 1 ? 0.35 : 1;
+    drawPerson(ctx, b.id, x + (b.dash?.wait > 0 ? (clock % 4 - 2) * 3 : 0), y, b.hold > 0 ? 0 : clock, 1);
+    ctx.globalAlpha = 1;
+  });
+  for (const [i, s] of w.shots.entries()) add(`shot${i}`, s.x, s.y + 30, (x, y) => {
+    const c = w.fight === 'squall' ? '#ff9060' : w.fight === 'vesper' ? '#c080ff' : '#80b0ff';
+    disc(ctx, x, y - 30, 24, 22, '#101830'); disc(ctx, x, y - 30, 18, 16, c); disc(ctx, x - 4, y - 34, 8, 8, '#ffffff');
+  });
   for (const f of w.foes) add(`foe${f.id}`, f.x, f.y, (x, y) => {
     if (f.state === 'flee') { for (let k = 0; k < 14; k++) disc(ctx, x + Math.cos(k * 2.3) * f.t * (1 + k % 3), y - 90 + Math.sin(k * 1.7) * f.t * (1 + k % 2), Math.max(4, 22 - f.t * 0.4), Math.max(4, 18 - f.t * 0.3), 'rgba(170,180,210,0.7)'); return; }
     drawPerson(ctx, 'stiller', x, y, clock, f.id);
@@ -237,8 +258,18 @@ export function hudWorks(g, ws, me, clock) {
     g.text(`${Math.ceil(w.power)}%`, x + 272, 76, 2, '#ffffff');
     if (off.length) g.text(`OFF: ${off.join(' ')}`, x, 100, 2, '#ff9090');
   }
-  const to = K.guide(ws, me);
-  if (to) {
+  if (w.fight && w.boss && K.below(me.y)) {
+    const b = w.boss, hp = me.works?.hp ?? K.HEARTS;
+    g.color(6, 12, 30, 225); g.fill(W / 2 - 250, H - 62, 500, 46);
+    g.label(K.BOSSES[w.fight].name, W / 2, H - 52, 1, '#ffffff');
+    g.color(40, 26, 40); g.fill(W / 2 - 236, H - 42, 472, 16);
+    g.color(255, 80, 100); g.fill(W / 2 - 236, H - 42, Math.max(0, Math.round(472 * b.hp / b.max)), 16);
+    for (let k = 0; k < K.HEARTS; k++) {
+      const x = W / 2 - K.HEARTS * 20 + k * 40, y = H - 104, c = k < hp ? '#ff4060' : '#402838';
+      for (const [dx, dy, bw] of [[0, 4, 12], [20, 4, 12], [-4, 8, 40], [0, 16, 32], [4, 20, 24], [8, 24, 16], [12, 28, 8]]) fill(ctx, x + dx, y + dy, bw, 4 + (dy === 8 ? 4 : 0), c);
+    }
+  }
+  const to = K.guide(ws, me);  if (to) {
     const dx = to.x - me.x, dy = to.y - me.y, d = Math.hypot(dx, dy);
     if (d > 420) {
       const ux = dx / d, uy = dy / d, x = W / 2 + ux * 230, y = H / 2 + uy * 200;

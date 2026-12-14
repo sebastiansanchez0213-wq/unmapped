@@ -5,6 +5,7 @@ import { gain } from './bag.js';
 import { SIZE, punch } from './proving.js';
 import { WORLDS } from './worlds.js';
 import { FLIERS, flierAt } from './stormloom.js';
+import { targetsIn } from './works.js';
 import { WILDS, wildsOf, beastAt, BREAK } from './wilds.js';
 import { CFG, TYPES } from './deep.js';
 import * as Tide from './tidemother.js';
@@ -35,6 +36,8 @@ const bar = (o, lives, per) => { o.most = Math.max(o.most ?? 0, lives); return {
 export function enemies(state) {
   const ws = state.worlds?.[state.landed] ?? {}, list = []; // (Primer keeps its boss in state.primer, not here)
   const add = (x, y, r, key, health, hit, more) => list.push({ x, y, r, key, ...health, hit, ...more });
+
+  if (state.landed === 'Stormloom') list.push(...targetsIn(state, ws)); // the Stillers and their bosses, under the sky city
 
   // the test yard's punching bags
   if (state.landed === 'Proving') (ws.bags ?? []).forEach((b, k) => {

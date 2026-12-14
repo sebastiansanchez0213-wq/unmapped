@@ -3,6 +3,7 @@
 // `big` ones are what "BIG UPDATES ONLY" keeps. Keep it to releases worth reading.
 
 export const UPDATES = [
+  { big: true, title: 'VERSION 2.11: BOSSES OF THE WORKS', text: 'Three boss fights in the Works, one at the end of each shift: Bulwark, Squall and Vesper. Fight them with whatever powers you carry, dodge the red rings, shots and charges, and keep the power on. Lose your five hearts and the fight starts again from the top. Your powers also burst the Stillers.' },
   { big: true, title: 'VERSION 2.10: THE WORKS', text: 'Under the sky city lie the Works, the sewers and engines that make all its power, and somebody wants them off. A story in cutscenes: find a hatch, meet Nimbus, stop the Stillers pulling the switches, open the coolant valves, hold the Heart, learn why, and choose how the city runs. It starts by itself once you are walking in the sky city. E moves a cutscene on; M shows the Works.' },
   { title: 'VERSION 2.9.2', text: 'Hovermode can take you straight to the sky city: press P and then GO TO SKY CITY on Stormloom.' },
   { title: 'VERSION 2.9.1', text: 'Fixed the crash when opening the planet list in hovermode (P).' },
@@ -34,4 +35,4 @@ export const UPDATES = [
   { big: true, title: 'VERSION 1.1: THE PUPPET MASTER', text: 'A FINAL BOSS, THE BIG BOSS REWORK, THE GODS, HOVER MODE, HEAVEN AND THE ARK.' },
   { big: true, title: 'VERSION 1.0: FIRST FLIGHT', text: 'THE SHIP, THE FIRST PLANETS AND PIP, IN YOUR BROWSER.' },
 ];
-export const VERSION = '2.10';
+export const VERSION = '2.11';
