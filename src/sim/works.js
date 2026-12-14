@@ -37,7 +37,16 @@ export const NIMBUS = at(-620, 330);
 
 const inBox = (x, y, [x0, y0, x1, y1]) => x >= x0 && x <= x1 && y >= y0 && y <= y1;
 const floorAt = (x, y) => FLOORS.some(r => inBox(x, y, r));
+/** The storm ring: a floor of hard cloud far from everything, where every fight is fought. */
+export const RING = { x: O.x, y: O.y - 9000 };
+export const inRing = (x, y) => Math.abs(x - RING.x) <= 440 && y >= RING.y - 180 && y <= RING.y + 260;
+RING.box = [RING.x - 400, RING.y - 130, RING.x + 400, RING.y + 230];
+RING.back = [RING.x - 300, RING.y + 130];
+const DRAG = 110, DRAG_MID = 55; // frames the fog takes to carry you in; you change places half way
+export const DRAG_FRAMES = [DRAG, DRAG_MID];
+const NIGHT = [[4, 1, 0, 0], [4, 2, 1, 0], [3, 2, 2, 1]]; // the night shift's waves
 export function open(x, y) {
+  if (inRing(x, y)) return true;
   if (!floorAt(x - 30, y) || !floorAt(x + 30, y) || !floorAt(x, y - 30) || !floorAt(x, y + 20)) return false;
   if (((x - REACTOR.x) / REACTOR.rx) ** 2 + ((y - REACTOR.y) / REACTOR.ry) ** 2 <= 1) return false;
   return !GENERATORS.some(g => inBox(x, y, g.box));
@@ -75,16 +84,6 @@ export const FUSES = [[-4500, 10500], [-6500, 5500], [500, 3500], [5500, 8500]].
 const VALVE_BACK = [at(1100, -2400), at(3000, 700), at(-1100, 2400), at(-3000, -700)];
 const FUSE_BACK = FUSES.map(([x, y]) => { const s = clearNear(x - 700, y + 200); return [s.x, s.y]; });
 
-// ---- the ways the Stillers come ----
-const corner = { ne: [3000, -2400], nw: [-3000, -2400], se: [3000, 2400], sw: [-3000, 2400] };
-const ROUTES = [ // for each generator, the two ways to its switch
-  [[corner.ne, [0, -2400], [0, -2490]], [corner.nw, [0, -2400], [0, -2490]]],
-  [[corner.ne, [3000, -90], [3300, -90]], [corner.se, [3000, -90], [3300, -90]]],
-  [[corner.se, [0, 2400], [0, 2500]], [corner.sw, [0, 2400], [0, 2500]]],
-  [[corner.nw, [-3000, -90], [-3300, -90]], [corner.sw, [-3000, -90], [-3300, -90]]],
-].map(ways => ways.map(way => way.map(([x, y]) => at(x, y))));
-export const PULL = 300; // frames a Stiller needs at a switch
-
 // ---- the grey crowd that fights back ----
 export const GRUNTS = {
   puff: { hp: 9, speed: 1.7 },
@@ -121,13 +120,13 @@ export const STEPS = [
   scene('flicker'),
   { ch: 1, hatch: true, goal: 'FIND A HATCH DOWN TO THE WORKS' },
   scene('below'),
-  { ch: 1, stillers: { n: 7, every: 420, speed: 2.2 }, goal: 'STOP THE STILLERS' },
+  mob(1, 'heart', 'BEAT THE STILLERS', [4, 0, 0, 0], [5, 0, 0, 0], [6, 1, 0, 0]),
   scene('puffs'),
   mob(1, 'east', 'CLEAR THE EAST HALL', [5, 0, 0, 0], [5, 1, 0, 0], [4, 2, 0, 0], [3, 2, 0, 1]),
   scene('thud'),
   boss(1, 'east', 'BEAT BULWARK', 'bulwark'),
   scene('valves'),
-  { ch: 2, points: VALVES, name: 'VALVE', goal: 'OPEN THE COOLANT VALVES', stillers: { n: 99, every: 900, speed: 2.4 }, guard: [3, 1, 0, 0] },
+  { ch: 2, points: VALVES, name: 'VALVE', goal: 'OPEN THE COOLANT VALVES', guard: [3, 1, 0, 0] },
   scene('hiss'),
   boss(2, 'west', 'BEAT SQUALL', 'squall'),
   scene('upstairs'),
@@ -140,7 +139,7 @@ export const STEPS = [
   scene('cirra'),
   boss(4, 'north', 'BEAT CIRRA AND FREE NIMBUS', 'cirra'),
   scene('freed'),
-  { ch: 5, stillers: { n: 14, every: 300, speed: 2.6 }, goal: 'HOLD THE GENERATORS', guard: [2, 1, 0, 0] },
+  mob(5, 'heart', 'BEAT BACK THE STILLERS', [6, 1, 1, 0], [5, 2, 2, 0], [4, 2, 2, 1]),
   scene('volta'),
   boss(5, 'south', 'BEAT VOLTA', 'volta'),
   scene('truth'),
@@ -159,7 +158,7 @@ export const STEPS = [
   boss(5, 'heart', 'FIGHT VESPER  (4 OF 4)', 'vesper4'),
   scene('beaten'),
   { ch: 5, pick: true, goal: 'CHOOSE A LEVER AT THE HEART' },
-  { ch: 5, done: true, goal: 'THE POWER STAYS ON', stillers: { n: 10, every: 340, speed: 2.8 }, guard: [2, 1, 0, 0] },
+  { ch: 5, done: true, goal: 'THE POWER STAYS ON' },
 ];
 const LAST = STEPS.length - 1;
 export const step = w => STEPS[w.step];
@@ -193,8 +192,8 @@ export const SCENES = {
     line(at(3000, -2300), 'VESPER', 'FALL? NO, NIMBUS. SETTLE. GENTLY, DOWN WHERE CLOUDS BELONG.', { actors: [a('vesper', 3000, -1700, 3000, -2350), a('stiller1', 3150, -1600, 2900, -2450), a('stiller2', 3000, -1500, 2650, -2350)] }),
     line(NIMBUS, 'NIMBUS', 'VESPER. AND THE STILLERS. OF COURSE IT IS.', { actors: [nim] }),
     line(at(3000, -2300), 'VESPER', 'STRANGER, THIS IS NOT YOUR CITY. GO BACK UPSTAIRS. BUY SOMETHING SHINY. STAY OUT OF OUR WAY.', { actors: [a('vesper', 3000, -2350), a('stiller1', 2900, -2450, 1600, -2400), a('stiller2', 2850, -2350, 3000, -1100)] }),
-    line(NIMBUS, 'NIMBUS', 'DO NOT LET THEM HOLD A SWITCH. CATCH THEM WITH E, OR HIT THEM WITH A POWER.', { actors: [nim] }),
-    line(NIMBUS, 'NIMBUS', 'IF ONE GOES DOWN, PUT IT BACK UP WITH E. M SHOWS YOU THE WHOLE OF THE WORKS.', { actors: [nim] }),
+    line(NIMBUS, 'NIMBUS', 'THEY WILL NOT FIGHT YOU HERE. THEY DRAG YOU INTO A RING OF STORM AND FIGHT YOU THERE.', { actors: [nim] }),
+    line(NIMBUS, 'NIMBUS', 'BEAT EVERY ONE IN THE RING AND IT LETS YOU GO. M SHOWS YOU THE WHOLE OF THE WORKS.', { actors: [nim] }),
   ],
   puffs: [
     line(NIMBUS, 'NIMBUS', 'THAT IS THE FIRST LOT SEEN OFF. NICELY DONE.', { actors: [nim] }),
@@ -218,7 +217,7 @@ export const SCENES = {
     line(at(1800, -2400), 'NIMBUS', 'THEY HAVE SHUT THE FOUR COOLANT VALVES IN THE RING TUNNELS. THE HEART IS OVERHEATING.', { fx: 'alarm' }),
     line(at(1800, -2400), 'SQUALL', 'SHUT TIGHT, AND MY PUFFS ARE SITTING ON EVERY ONE. COME AND TRY!', { actors: [a('squall', 1800, -2900, 1800, -2400)] }),
     line(at(0, 0), 'VESPER', 'LET HER SLEEP. WHY WILL NOBODY LET HER SLEEP?', { fx: 'flicker' }),
-    line(NIMBUS, 'NIMBUS', 'OPEN EVERY VALVE, THREE TURNS EACH. BEAT THE GUARDS FIRST. AND WATCH THOSE SWITCHES.', { actors: [nim] }),
+    line(NIMBUS, 'NIMBUS', 'OPEN EVERY VALVE, THREE TURNS EACH. THE GUARDS WILL PULL YOU IN FIRST. BEAT THEM.', { actors: [nim] }),
   ],
   hiss: [
     line(at(-3000, 0), '', 'THE COOLANT RUSHES BACK. FROM THE WEST HALL COMES A HOWL OF WIND.', { fx: 'alarm' }),
@@ -262,7 +261,7 @@ export const SCENES = {
     line(at(0, -2400), 'NIMBUS', 'YOU HEARD THEM. I TAUGHT VESPER. THEY WERE MY APPRENTICE, ONCE. THE BEST I HAD.', { actors: [a('nimbus', 120, -2350)] }),
     line(at(0, -2400), 'NIMBUS', 'ONE DAY THEY PUT DOWN THE SPANNER, SAID THE ENGINES WERE WRONG, AND WALKED OUT.', { actors: [a('nimbus', 120, -2350)] }),
     line(at(0, -2400), 'NIMBUS', 'I DID NOT ASK WHY. I WAS TOO CROSS TO ASK.', { actors: [a('nimbus', 120, -2350)] }),
-    line(at(3300, -90), 'NIMBUS', 'THEY ARE GOING FOR THE SWITCHES WITH EVERYTHING THEY HAVE LEFT. HOLD ALL FOUR.', { fx: 'alarm' }),
+    line(at(3300, -90), 'NIMBUS', 'THEY ARE COMING WITH EVERYTHING THEY HAVE LEFT. BE READY FOR THE RING.', { fx: 'alarm' }),
   ],
   volta: [
     line(at(0, 2400), '', 'EVERY PIPE IN THE WORKS CRACKLES.', { fx: 'flicker' }),
@@ -314,7 +313,7 @@ export const SCENES = {
     line(heart, 'WISP', 'VESPER? YOU ARE GOING ALL BIG AND SCARY.', { actors: [a('vesper', 0, 250), a('wisp', 420, 480), nim] }),
     line(heart, 'VESPER', 'CLOSE YOUR EARS, LITTLE ONE.', { actors: [a('vesper', 0, 250), a('wisp', 420, 480, 700, 500), nim] }),
     line(heart, '', 'VESPER DRAWS IN EVERY DROP FROM THE INTAKES AND RISES, CROWNED IN STORM.', { fx: 'alarm', actors: [a('crown', 0, 250), nim] }),
-    line(heart, 'NIMBUS', 'THE SWITCHES WILL GO TOO. ONE LAST TIME, FRIEND. HOLD ON.', { fx: 'flicker', actors: [a('crown', 0, 250), nim] }),
+    line(heart, 'NIMBUS', 'HERE SHE COMES. ONE LAST TIME, FRIEND. HOLD ON.', { fx: 'flicker', actors: [a('crown', 0, 250), nim] }),
   ],
   beaten: [
     line(heart, '', 'THE STORM BREAKS. WHAT IS LEFT IS SMALL, AND PURPLE, AND VERY TIRED.', { actors: [a('vesper', 130, 420), nim] }),
@@ -345,12 +344,18 @@ export const SCENES = {
     line('player', 'NIMBUS', 'THE BATTERIES HAVE CAUGHT HER! ONE MORE TRY: SWITCHES UP, AND STAY SHARP.', { fx: 'flicker' }),
   ],
 };
+// (between Vesper's four parts you stay in the ring, so those three scenes are played there)
+const RING_SCENES = ['duel2', 'duel3', 'duel4'];
+for (const id of RING_SCENES) for (const s of SCENES[id]) {
+  s.cam = [RING.x, RING.y];
+  s.actors = s.actors?.map(([name, x0, y0, x1, y1]) => [name, x0, y0 - 9330, x1, y1 - 9330]);
+}
 export const stepTime = s => 150 + s.text.length * 5; // frames before a line moves on by itself
 
 // ---- the state ----
 export const fresh = () => ({ v: 3, step: 0, sub: 0, live: false, power: 100, off: [false, false, false, false], foes: [], sent: 0, seen: 0, next: 180,
   valves: [0, 0, 0, 0], guarded: [false, false, false, false], mobs: [], bosses: [], shots: [], marks: [], patches: [], poofs: [], gust: null, n: 0,
-  scene: null, wait: 0, ending: null, night: false });
+  scene: null, wait: 0, ending: null, night: false, drag: null, fight: null, home: null });
 export function grow(ws) {
   const old = ws.works;
   if (old?.v === 3) return old;
@@ -363,7 +368,7 @@ const say = (p, text) => { p.notice = text; p.noticeId = (p.noticeId ?? 0) + 1; 
 const everyone = (crew, text) => crew.forEach(p => say(p, text));
 function play(w, id) { w.scene = { id, i: 0, t: 0 }; }
 function clear(w) {
-  Object.assign(w, { live: false, power: 100, off: [false, false, false, false], foes: [], sent: 0, seen: 0, next: 180, mobs: [], bosses: [], shots: [], marks: [], patches: [], poofs: [], gust: null, night: false });
+  Object.assign(w, { live: false, power: 100, off: [false, false, false, false], foes: [], sent: 0, seen: 0, next: 180, mobs: [], bosses: [], shots: [], marks: [], patches: [], poofs: [], gust: null, night: false, drag: null, fight: null });
 }
 function goTo(w, i) {
   clear(w);
@@ -380,6 +385,7 @@ function advance(w) {
 
 /** Where this step gets you up again: beside the fight, or short of the nearest thing to mend. */
 function back(w, p) {
+  if (inRing(p.x, p.y)) return RING.back;
   const s = step(w);
   if (s.mob) return ARENAS[s.mob].back;
   if (s.arena) return ARENAS[s.arena].back;
@@ -399,8 +405,36 @@ const hearts = p => (p.works ??= { hp: HEARTS, inv: 0 });
 const heal = crew => crew.forEach(p => { hearts(p).hp = HEARTS; });
 /** This step again, from the top: whoever was in the middle of the story keeps everything before it. */
 function restart(w) {
+  const { night, fight } = w;
   clear(w);
+  Object.assign(w, { night, fight }); // (the same fight again)
   w.guarded = w.valves.map(v => v >= TURNS);
+}
+function toRing(p) {
+  const [x, y] = RING.back;
+  Object.assign(p, { x, y, chill: 0 });
+  p.works = { hp: HEARTS, inv: 150 };
+  delete p.game;
+}
+/** The fog takes everybody and sets them down in the ring. True once they are all there and it can start. */
+function drag(w, crew, home, who) {
+  if (!w.drag) {
+    if (crew.every(p => inRing(p.x, p.y))) return true;
+    w.drag = { t: 0, who };
+    w.home = home;
+    everyone(crew, `${who} DRAGS YOU INTO THE STORM RING!`);
+  }
+  w.drag.t++;
+  for (const p of crew) { p.frozen = 2; delete p.game; }
+  if (w.drag.t === DRAG_MID) crew.forEach(toRing);
+  if (w.drag.t < DRAG) return false;
+  w.drag = null;
+  return true;
+}
+/** The ring lets you go, back to where it took you from. */
+function release(w, crew) {
+  const [x, y] = w.home ?? ARENAS.heart.back;
+  for (const p of crew) if (inRing(p.x, p.y)) Object.assign(p, { x, y, climb: 40, chill: 0 });
 }
 /** A blow lands on you: a heart gone, and at none that part starts over. */
 function hurt(w, p, crew) {
@@ -505,8 +539,8 @@ function bossTick(state, w, b, here, crew) {
   clamp(b, b.box);
   if (s.switches && angry && !b.called) {
     b.called = true;
-    for (const [g, way] of [[0, 0], [1, 1], [3, 0]]) w.foes.push({ id: ++w.n, g, way, leg: 1, x: ROUTES[g][way][0][0], y: ROUTES[g][way][0][1], t: 0, state: 'walk' });
-    everyone(crew, 'THE STORM CALLS THE STILLERS TO THE SWITCHES!');
+    spawn(w, [3, 1, 1, 0], RING.x, RING.y + 40, 340, 150, b.box);
+    everyone(crew, 'THE STORM CALLS MORE OF THEM INTO THE RING!');
   }
   if (!b.fake) for (const q of here) if (Math.hypot(q.x - b.x, q.y - b.y) < 80) hurt(w, q, crew);
 }
@@ -539,40 +573,13 @@ function skirmish(state, w, crew) {
   if (!w.bosses.some(b => !b.fake)) w.bosses = [];
 }
 
-/** One Stiller, one frame: along its way, then at the switch. */
-function walk(state, w, f, wave, crew) {
-  if (f.state === 'flee') { f.t++; f.y -= 2; return; }
-  if (state.tick < (f.hold ?? 0)) return; // stopped dead by a power
-  if (f.state === 'walk') {
-    const [tx, ty] = ROUTES[f.g][f.way][f.leg], d = Math.hypot(tx - f.x, ty - f.y);
-    if (d <= wave.speed) { f.x = tx; f.y = ty; if (++f.leg >= ROUTES[f.g][f.way].length) { f.state = 'pull'; f.t = 0; everyone(crew, `A STILLER HAS THE ${GENERATORS[f.g].name} SWITCH!`); } }
-    else { f.x += (tx - f.x) / d * wave.speed; f.y += (ty - f.y) / d * wave.speed; }
-  } else if (++f.t >= PULL) {
-    w.off[f.g] = true;
-    f.state = 'flee'; f.t = 0;
-    w.seen++;
-    everyone(crew, `THE ${GENERATORS[f.g].name} GENERATOR IS OFF!`);
-  }
-}
-/** Stillers slipping in one at a time, each to a generator that is still running. */
-function sneak(state, w, wave, crew) {
-  if (w.sent < wave.n && --w.next <= 0) {
-    const on = [0, 1, 2, 3].filter(g => !w.off[g] && !w.foes.some(f => f.g === g && f.state !== 'flee'));
-    if (on.length) {
-      const g = on[(w.sent * 7 + state.tick) % on.length], way = (w.sent + (state.tick >> 3)) % 2, [x, y] = ROUTES[g][way][0];
-      w.foes.push({ id: ++w.n, g, way, leg: 1, x, y, t: 0, state: 'walk' });
-      w.sent++;
-      w.next = wave.every;
-    }
-  }
-}
 function win(ws, crew, stars, text) {
   ws.stars = (ws.stars ?? 0) + stars;
   everyone(crew, `${text}  +${stars} STARS`);
 }
 
 /** Is the power at stake just now (and on the gauge)? */
-export const fighting = w => !w.scene && (!!(step(w).stillers && !step(w).done) || !!(step(w).done && w.night) || !!(step(w).boss && w.live));
+export const fighting = w => !w.scene && !!w.live;
 export const slowed = p => (p.chill > 0 ? 0.5 : 1);
 
 /** One frame of the story, with `crew` the players up in the city or down in the Works. */
@@ -592,89 +599,85 @@ export function tick(state, ws, crew) {
     return;
   }
   const s = step(w), down = crew.some(p => below(p.y));
+  const waves = s.mob ? s.waves : s.done && w.night ? NIGHT : null;
+  const battle = !!(s.boss || waves || w.fight !== null);
+  if (!battle && !RING_SCENES.includes(s.scene)) release(w, crew);
+  if (battle && w.live && !crew.some(p => inRing(p.x, p.y))) restart(w); // (a fight saved somewhere else: it starts over)
+  if (w.live) for (const p of crew) if (inRing(p.x, p.y) && !p.hover?.on) clamp(p, [RING.x - 440, RING.y - 180, RING.x + 440, RING.y + 260]); // (no legs or wings out of it)
   if (s.scene) {
     if (s.scene === 'flicker' && (down || ++w.wait <= 150)) return;
     return play(w, s.scene);
   }
   if (s.hatch) { if (down) goTo(w, w.step + 1); return; }
 
-  if (s.mob) {
-    const arena = ARENAS[s.mob];
+  if (waves) {
+    const hall = ARENAS[s.mob ?? 'heart'];
     if (!w.live) {
-      if (!crew.some(p => Math.hypot(p.x - arena.x, p.y - arena.y) < 800)) return;
+      if (!w.drag && !crew.some(p => inRing(p.x, p.y) || Math.hypot(p.x - hall.x, p.y - hall.y) < 800)) return;
+      if (!drag(w, crew, hall.back, 'THE STILLERS')) return;
       w.live = true;
       heal(crew);
-      spawn(w, s.waves[w.sub], arena.x, arena.y, (arena.box[2] - arena.box[0]) * 0.45, (arena.box[3] - arena.box[1]) * 0.45, arena.box);
-      return everyone(crew, `WAVE ${w.sub + 1} OF ${s.waves.length}`);
+      spawn(w, waves[w.sub], RING.x, RING.y + 40, 340, 170, RING.box);
+      return everyone(crew, `WAVE ${w.sub + 1} OF ${waves.length}`);
     }
     skirmish(state, w, crew);
     if (w.live && !w.mobs.length) {
       heal(crew);
-      if (++w.sub >= s.waves.length) { win(ws, crew, 10, 'THE HALL IS CLEAR'); return goTo(w, w.step + 1); }
       w.live = false;
+      if (++w.sub >= waves.length) {
+        win(ws, crew, 10, s.done ? 'NIGHT SHIFT DONE' : 'THE RING LETS YOU GO');
+        if (s.done) Object.assign(w, { night: false, sub: 0, shots: [], marks: [] }); else goTo(w, w.step + 1);
+      }
     }
     return;
   }
 
   if (s.boss) {
+    const who = s.boss.map(id => BOSSES[id].name).join(' AND ');
     if (!w.live) {
+      if (!drag(w, crew, ARENAS[s.arena].back, who)) return;
       w.live = true;
-      for (const p of crew) toStart(w, p);
-      summon(w, s.boss, ARENAS[s.arena]);
-      return everyone(crew, `BOSS FIGHT: ${s.boss.map(id => BOSSES[id].name).join(' AND ')}. USE YOUR POWERS!`);
+      heal(crew);
+      summon(w, s.boss, RING);
+      return everyone(crew, `BOSS FIGHT: ${who}. USE YOUR POWERS!`);
     }
-    for (const e of [...w.bosses, ...w.mobs]) e.box = ARENAS[s.arena].box; // (kept to the open floor, in a saved fight too)
     skirmish(state, w, crew);
-    for (const f of w.foes) walk(state, w, f, { speed: 2.4 }, crew); // (the ones Vesper calls)
-    w.foes = w.foes.filter(f => f.state !== 'flee' || f.t < 50);
     if (!w.live) return; // (knocked out: the whole fight again)
     if (!w.bosses.length) {
-      win(ws, crew, 20, `${s.boss.map(id => BOSSES[id].name).join(' AND ')} BEATEN`);
+      win(ws, crew, 20, `${who} BEATEN`);
       heal(crew);
       return goTo(w, w.step + 1);
     }
-    // the power goes while they stand, faster with switches down
-    w.power = Math.max(0, w.power - 0.0016 - w.off.filter(Boolean).length * 0.018);
-    if (w.power <= 0) { for (const p of crew) toStart(w, p); return play(w, 'blackout'); }
     return;
   }
 
-  if (s.pick) return;
-  if (s.done && !w.night) return;
+  if (s.pick || s.done) return;
 
-  // switches to hold, valves and fuses to mend, and guards in the way
-  if (s.points) for (let k = 0; k < 4; k++) {
-    const [x, y] = s.points[k];
-    if (w.guarded[k] || w.valves[k] >= TURNS || !crew.some(p => Math.hypot(p.x - x, p.y - y) < 620)) continue;
-    w.guarded[k] = true;
-    const done = w.valves.filter(v => v >= TURNS).length;
-    spawn(w, s.guard.map((n, i) => n + (i === 0 || i === 2 ? done >> 1 : 0)), x, y, 260, 150, [x - 380, y - 200, x + 380, y + 200]);
-    everyone(crew, `GUARDS AT THE ${s.name}!`);
+  // valves and fuses to mend: come near one and its guards pull you in first
+  if (!s.points) return;
+  if (w.fight === null) {
+    const k = s.points.findIndex(([x, y], i) => !w.guarded[i] && w.valves[i] < TURNS && crew.some(p => Math.hypot(p.x - x, p.y - y) < 420));
+    if (k >= 0) w.fight = k;
   }
-  else if (s.guard && w.mobs.length === 0 && state.tick % 700 === 0) {
-    const p = crew[(state.tick / 700) % crew.length | 0];
-    if (below(p.y)) spawn(w, s.guard, p.x, p.y, 420, 120, [p.x - 450, p.y - 130, p.x + 450, p.y + 130]);
+  if (w.fight !== null) {
+    if (!w.live) {
+      if (!drag(w, crew, (s.points === FUSES ? FUSE_BACK : VALVE_BACK)[w.fight], 'THE GUARDS')) return;
+      w.live = true;
+      heal(crew);
+      const done = w.valves.filter(v => v >= TURNS).length;
+      return spawn(w, s.guard.map((n, i) => n + (i === 0 || i === 2 ? 2 + (done >> 1) : 0)), RING.x, RING.y + 40, 340, 170, RING.box);
+    }
+    skirmish(state, w, crew);
+    if (w.live && !w.mobs.length) {
+      w.guarded[w.fight] = true;
+      Object.assign(w, { fight: null, live: false, shots: [], marks: [] });
+      win(ws, crew, 5, `GUARDS BEATEN. NOW THE ${s.name}`);
+      heal(crew);
+    }
+    return;
   }
-  for (const m of w.mobs) if (!s.points) m.box = [m.x - 200, m.y - 200, m.x + 200, m.y + 200]; // (those go where you go)
-  if (w.mobs.length || w.shots.length || w.marks.length) skirmish(state, w, crew);
-  if (s.stillers) {
-    sneak(state, w, s.stillers, crew);
-    for (const f of w.foes) walk(state, w, f, s.stillers, crew);
-    w.foes = w.foes.filter(f => f.state !== 'flee' || f.t < 50);
-  }
-  const out = w.off.filter(Boolean).length;
-  w.power = out ? Math.max(0, w.power - out * 0.02) : Math.min(100, w.power + 0.05);
-  if (w.power <= 0) { for (const p of crew) toStart(w, p); return play(w, 'blackout'); }
-
-  if (s.points) {
-    if (!out && w.valves.every(v => v >= TURNS)) { win(ws, crew, 10, s.name === 'FUSE' ? 'THE CITY IS LIT' : 'THE COOLANT IS FLOWING'); heal(crew); goTo(w, w.step + 1); }
-  } else if (w.sent >= s.stillers.n && !w.foes.length && !out) {
-    win(ws, crew, 10, s.done ? 'NIGHT SHIFT DONE' : 'SHIFT OVER');
-    heal(crew);
-    if (s.done) clear(w); else goTo(w, w.step + 1);
-  }
+  if (w.valves.every(v => v >= TURNS)) { win(ws, crew, 10, s.name === 'FUSE' ? 'THE CITY IS LIT' : 'THE COOLANT IS FLOWING'); heal(crew); goTo(w, w.step + 1); }
 }
-
 /** What your powers can hit down here (and up in the city, where the fighting spills over). */
 export function targetsIn(state, ws) {
   const w = ws.works, list = [];
@@ -695,9 +698,6 @@ export function targetsIn(state, ws) {
     push: (dx, dy) => { if (m.k !== 'brute') { m.x += dx * 3; m.y += dy * 3; clamp(m, m.box); } },
     pull: (x, y) => { if (m.k !== 'brute') { m.x = x; m.y = y + 20; } },
     hold: n => { m.hold = Math.max(m.hold, Math.min(150, n)); } });
-  for (const f of w.foes) if (f.state !== 'flee') list.push({ x: f.x, y: f.y - 20, r: 40, key: 'wf' + f.id, hp: 1, max: 1, fight: true,
-    hit: p => { if (f.state === 'flee') return; f.state = 'flee'; f.t = 0; w.seen++; say(p, 'THE STILLER BURSTS INTO MIST'); },
-    hold: n => { f.hold = state.tick + Math.min(300, n); } });
   return list;
 }
 
@@ -712,16 +712,12 @@ export function reach(state, ws, player) {
   if (w.scene) return { kind: 'w_next', x: player.x, y: -999999 };
   if (s.points) {
     const k = s.points.findIndex((q, i) => w.valves[i] < TURNS && near(player, q, 170));
-    if (k >= 0 && !w.mobs.some(m => near(m, s.points[k], 500))) return { kind: 'w_mend', k, x: s.points[k][0], y: s.points[k][1] - 80 };
+    if (k >= 0 && w.fight === null && w.guarded[k]) return { kind: 'w_mend', k, x: s.points[k][0], y: s.points[k][1] - 80 };
   }
   if (!below(player.y)) {
     const k = HATCHES.findIndex(h => near(player, [h.x, h.y], 150));
     return k < 0 ? null : { kind: 'w_down', k, x: HATCHES[k].x, y: HATCHES[k].y - 50 };
   }
-  const foe = w.foes.find(f => f.state !== 'flee' && near(player, [f.x, f.y], 170));
-  if (foe) return { kind: 'w_stop', id: foe.id, x: foe.x, y: foe.y - 70 };
-  const g = GENERATORS.findIndex((q, i) => w.off[i] && near(player, q.lever, 180));
-  if (g >= 0) return { kind: 'w_on', g, x: GENERATORS[g].lever[0], y: GENERATORS[g].lever[1] - 60 };
   if (s.pick) { const l = LEVERS.find(q => near(player, q.at, 170)); if (l) return { kind: 'w_pick', pick: l.pick, x: l.at[0], y: l.at[1] - 60 }; }
   if (s.done && !w.night && near(player, CONSOLE, 170)) return { kind: 'w_night', x: CONSOLE[0], y: CONSOLE[1] - 60 };
   const u = LADDERS.findIndex(q => near(player, q, 150));
@@ -741,27 +737,21 @@ export function act(state, ws, player, t, tell) {
     const h = HATCHES[UP[t.u]];
     Object.assign(player, { x: h.x, y: h.y + 40, climb: 40 });
     say(player, 'UP INTO THE CITY');
-  } else if (t.kind === 'w_stop') {
-    const f = w.foes.find(q => q.id === t.id);
-    if (!f) return;
-    f.state = 'flee'; f.t = 0;
-    w.seen++;
-    say(player, 'THE STILLER COMES APART INTO MIST AND DRIFTS OFF');
-  } else if (t.kind === 'w_on') { w.off[t.g] = false; say(player, `${GENERATORS[t.g].name} GENERATOR BACK ON`); }
+  }
   else if (t.kind === 'w_mend') {
     if (!s.points) return;
     w.valves[t.k]++;
     const done = w.valves.filter(v => v >= TURNS).length;
     say(player, w.valves[t.k] >= TURNS ? `${s.name} DONE  (${done} OF 4)` : `${s.name === 'FUSE' ? 'REPAIRING' : 'TURNING'}...  (${w.valves[t.k]} OF ${TURNS})`);
   } else if (t.kind === 'w_pick') play(w, t.pick);
-  else if (t.kind === 'w_night') { clear(w); w.night = true; say(player, 'NIGHT SHIFT: TEN STILLERS WHO HAVE NOT HEARD THE NEWS'); }
+  else if (t.kind === 'w_night') { clear(w); w.night = true; w.sub = 0; say(player, 'NIGHT SHIFT: SOME STILLERS HAVE NOT HEARD THE NEWS'); }
   else if (t.kind === 'w_nimbus') {
     const hint = s.boss ? 'Watch what they do before you go in. Red on the floor means move.' :
       s.mob ? 'Keep moving, and pick off the spitters first.' :
       s.points ? 'Beat the guards, then press E three times. The arrow knows the way.' :
       s.pick ? 'The left lever runs her soft at night. The right one keeps her flat out. It is yours to choose.' :
       s.done ? 'Fancy a night shift? The console in front of the Heart will call one.' :
-      'A switch that is down will not come up by itself. Press E at it.';
+      'When the fog comes for you, let it. Then win.';
     tell(player, hint);
   }
 }
@@ -775,8 +765,7 @@ export function goal(ws) {
   const s = STEPS[i], here = i === w.step;
   if (s.done) return ['STORY: THE POWER STAYS ON', true];
   let count = '';
-  if (here && s.stillers && !s.points) count = ` (${Math.min(w.seen, s.stillers.n)}/${s.stillers.n})`;
-  else if (here && s.points) count = ` (${w.valves.filter(v => v >= TURNS).length}/4)`;
+  if (here && s.points) count = ` (${w.valves.filter(v => v >= TURNS).length}/4)`;
   else if (here && s.mob) count = ` (WAVE ${Math.min(w.sub + 1, s.waves.length)}/${s.waves.length})`;
   return [`CH ${s.ch}: ${s.goal}${count}`, false];
 }
@@ -791,14 +780,10 @@ export function guide(ws, player) {
   if (!below(player.y) && !up) return nearest(HATCHES.map(h => ({ x: h.x, y: h.y, name: 'HATCH' })));
   if (below(player.y) && up) return nearest(LADDERS.map(([x, y]) => ({ x, y, name: 'LADDER UP' })));
   if (s.pick) return { x: LEVERS[0].at[0] + 430, y: LEVERS[0].at[1], name: 'THE LEVERS' };
-  const foes = w.foes.filter(f => f.state !== 'flee').map(f => ({ x: f.x, y: f.y, name: f.state === 'pull' ? 'AT A SWITCH!' : 'STILLER' }));
-  const off = GENERATORS.flatMap((g, i) => (w.off[i] ? [{ x: g.lever[0], y: g.lever[1], name: `${g.name} IS OFF` }] : []));
-  if (arena) return nearest([...w.bosses.filter(b => !b.fake).map(b => ({ x: b.x, y: b.y, name: BOSSES[b.id].name })), ...w.mobs.map(m => ({ x: m.x, y: m.y, name: 'PUFF' }))]) ?? { x: arena.x, y: arena.y, name: 'THE FIGHT' };
-  const pulling = foes.filter(f => f.name !== 'STILLER');
-  if (pulling.length) return nearest(pulling);
-  if (off.length) return nearest(off);
+  if (inRing(player.x, player.y)) return null; // nowhere to go until it lets you
+  if (arena) return { x: arena.x, y: arena.y, name: 'THE FIGHT' };
   if (s.points) return nearest(s.points.flatMap(([x, y], i) => (w.valves[i] < TURNS ? [{ x, y, name: s.name }] : [])));
-  return nearest(foes);
+  return null;
 }
 
 // ---- hover mode's and the admin's shortcuts ----

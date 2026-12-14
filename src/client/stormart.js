@@ -799,6 +799,7 @@ function cityMap(g, v, ws) {
 export const ridingStorm = (ws, o) => !!o.sky || !!o.ride || !!o.hop;
 /** The view is held by the far glass, or by the middle of the big wheel. */
 export function cameraStorm(ws, o) {
+  if (Works.inRing(o.x, o.y)) return { x: Works.RING.x, y: Works.RING.y + 10 }; // a fight in the ring holds still
   const scene = o.y < Aero.SKYLINE && !o.ride && ws.works?.scene;
   if (scene) { // a cutscene takes the view, gliding from shot to shot
     const steps = Works.SCENES[scene.id], spot = step => {
