@@ -3,6 +3,7 @@
 // `big` ones are what "BIG UPDATES ONLY" keeps. Keep it to releases worth reading.
 
 export const UPDATES = [
+  { title: 'VERSION 2.15', text: 'Q skips cutscenes: the story under the sky city, the opening of the last fight and the endings.' },
   { title: 'VERSION 2.14.2', text: 'Health bars in the storm ring: each enemy has one, just over its head, and it goes when the enemy does. The stray bars floating above them are gone.' },
   { title: 'VERSION 2.14.1', text: 'Vesper is one easy fight now instead of four: two slow attacks, far less health, eight hearts, and you can walk right up to it without being hurt.' },
   { big: true, title: 'VERSION 2.14: THE STORM RING', text: 'The fights under the sky city are real battles now. The fog drags you off into a ring of storm cloud, with the crowd watching from the walls, and it only lets you go when you have won. No more chasing Stillers round the switches: every wave, guard and boss is fought in the ring.' },
@@ -41,4 +42,4 @@ export const UPDATES = [
   { big: true, title: 'VERSION 1.1: THE PUPPET MASTER', text: 'A FINAL BOSS, THE BIG BOSS REWORK, THE GODS, HOVER MODE, HEAVEN AND THE ARK.' },
   { big: true, title: 'VERSION 1.0: FIRST FLIGHT', text: 'THE SHIP, THE FIRST PLANETS AND PIP, IN YOUR BROWSER.' },
 ];
-export const VERSION = '2.14.2';
+export const VERSION = '2.15';

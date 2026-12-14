@@ -932,7 +932,7 @@ function prologue(g, t, player, clock) {
   const dark = Math.max(1 - ez(t / 30), ez((t - P.PROLOGUE + 40) / 40));
   if (dark > 0) { g.color(0, 0, 0, Math.round(255 * dark)); g.fill(0, 0, W, H); }
   g.color(0, 0, 0); g.fill(0, 0, W, 28); g.fill(0, H - 12, W, 12);
-  if (t > 40) g.shadowed('HOLD E TO SKIP', W - textWidth('HOLD E TO SKIP') - 12, 8, 1, rgb(160, 140, 180));
+  if (t > 40) g.shadowed('Q: SKIP', W - textWidth('Q: SKIP') - 12, 8, 1, rgb(160, 140, 180));
 }
 /** The opening: the lights go, he comes down, his strings take your powers off you one by one and he crushes them. */
 function cutscene(g, b, player, clock) {
@@ -988,7 +988,7 @@ function cutscene(g, b, player, clock) {
   say(660, 780, 'THIS SHOW HAS ENDED ONE WAY, A THOUSAND TIMES.');
   say(780, 870, 'SHALL WE SEE IF YOU CAN CHANGE IT?');
   say(870, end, 'COME. LET US REMEMBER TOGETHER.');
-  if (t > 60 && t < end - 60) g.shadowed('HOLD E TO SKIP', W - textWidth('HOLD E TO SKIP') - 12, 16, 1, rgb(160, 140, 180));
+  if (t > 60 && t < end - 60) g.shadowed('Q: SKIP', W - textWidth('Q: SKIP') - 12, 16, 1, rgb(160, 140, 180));
   if (t > end - 30) { g.color(0, 0, 0, Math.round(255 * (t - end + 30) / 30)); g.fill(0, 0, W, H); }
 }
 

@@ -365,7 +365,7 @@ export function hudWorks(g, ws, me, clock) {
     const words = shown.split(' '), lines = [''];
     for (const word of words) { const last = lines[lines.length - 1]; if ((last + ' ' + word).length > 60 && last) lines.push(word); else lines[lines.length - 1] = last ? `${last} ${word}` : word; }
     lines.forEach((text, k) => g.text(text, step.who ? 160 : Math.max(30, W / 2 - step.text.length * 6), H - 100 + k * 24, 2, '#ffffff'));
-    g.text('E: NEXT', W - 120, H - 24, 2, clock % 40 < 24 ? '#80e8ff' : '#406080');
+    g.text('E: NEXT   Q: SKIP', W - 232, H - 24, 2, clock % 40 < 24 ? '#80e8ff' : '#406080');
     return true;
   }
   if (w.live && (w.bosses.length || w.mobs.length) || w.mobs.length || w.shots.length) {

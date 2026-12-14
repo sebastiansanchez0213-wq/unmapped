@@ -361,6 +361,14 @@ function advance(w) {
   goTo(w, w.step + 1);
 }
 
+/** Q: the whole cutscene at once. */
+export function skip(ws) {
+  const w = grow(ws);
+  if (!w.scene) return;
+  w.scene.i = SCENES[w.scene.id].length - 1;
+  advance(w);
+}
+
 /** Where this step gets you up again: beside the fight, or short of the nearest thing to mend. */
 function back(w, p) {
   if (inRing(p.x, p.y)) return RING.back;

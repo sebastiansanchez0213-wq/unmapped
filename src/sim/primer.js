@@ -6,6 +6,8 @@ import { movesCommand } from './moves.js';
 import { took, winging, canReach, reached } from './worn.js';
 import { grab, drag, drop, arm, holdTick, heldUp, asBefore, choke, snap, legs } from './longstrings.js';
 import * as D from './deck.js';
+import { skip as skipScene } from './works.js';
+import { CINE } from './puppet.js';
 import { has as helperIs } from './helpers.js';
 import { hoverCommand, outside, SPEEDS } from './hover.js';
 import { goodTick } from './good.js';
@@ -359,6 +361,12 @@ export function primerCommand(state, player, c) {
     case 'letgo': drop(state, player, barred); break; // ('drop' is the bag's)
     case 'arm': arm(state, player, c, barred); break;
     case 'choke': choke(state, player, c); break;
+    case 'skipScene': { // Q: past the cutscene that is playing
+      if (state.landed === 'Stormloom' && state.worlds?.Stormloom) skipScene(state.worlds.Stormloom);
+      const b = state.worlds?.Empyrean?.puppet;
+      if (b?.cine !== undefined && player.puppet) b.cine = CINE;
+      break;
+    }
     case 'snap': snap(state, player); break;
     case 'legs': legs(state, player, c, barred); break;
     case 'use': {

@@ -165,6 +165,11 @@ export class PrimerScreen {
     const commands = [];
     const clicks = [...input.clicks];
 
+    // Q skips a cutscene (and does nothing else while one is on)
+    const inScene = (state.landed === 'Stormloom' && player.frozen > 0 && !!state.worlds?.Stormloom?.works?.scene)
+      || (!!player.puppet && state.worlds?.Empyrean?.puppet?.cine !== undefined);
+    if (inScene && pressed.has('q')) { pressed.delete('q'); commands.push({ type: 'skipScene' }); sfx('select', 60); }
+
     if (!player.mini?.id) this.mini = null;
     else { // a mini game (the vault's computer, the Black King's board) takes the whole screen
       if (this.mini?.n !== player.mini.n) this.mini = { n: player.mini.n, game: player.mini.id === 'chess' ? new ChessDuel(player.mini.army) : new BugDesktop(), done: false };
