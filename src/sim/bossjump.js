@@ -33,7 +33,8 @@ const JUMPS = {
   vesper(state, ws, out, me, end) {
     ws.city = true;
     for (const p of out) { delete p.ride; delete p.works; }
-    Works.toFight(ws, out, end ? 'vesper4' : 'vesper');
+    Works.toFight(ws, out, 'vesper');
+    if (end) ws.works.end = true; // one blow from done
   },
   shokking(state, ws, out, me, end) {
     const [x, y] = King.stakeOf(ws);

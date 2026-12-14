@@ -95,6 +95,8 @@ const KINDS = ['puff', 'spitter', 'zapper', 'brute']; // a wave is how many of e
 
 // ---- Vesper's team, and Vesper: fought with whatever powers you carry ----
 export const HEARTS = 5;
+/** How many hearts you have in the fight going on: more against a gentle one. */
+export const heartsOf = w => (w.bosses.some(b => BOSSES[b.id].gentle) ? 8 : HEARTS);
 const who = (name, title, look, hp, speed, every, moves, more = {}) => ({ name, title, look, hp, speed, every, moves, ...more });
 export const BOSSES = {
   bulwark: who('BULWARK', 'THE THUNDERHEAD', 'bulwark', 220, 1.9, 110, ['slam', 'ring', 'slam'], { armor: true }),
@@ -106,10 +108,7 @@ export const BOSSES = {
   squall2: who('SQUALL', 'BACK AGAIN', 'squall', 250, 2.6, 110, ['fan', 'charge', 'gust']),
   haze2: who('HAZE', 'BACK AGAIN', 'haze', 230, 2.3, 120, ['split', 'fan', 'blink']),
   cirra2: who('CIRRA', 'BACK AGAIN', 'cirra', 250, 2.4, 110, ['frost', 'spray', 'ring']),
-  vesper: who('VESPER', 'THE DUSK', 'vesper', 380, 2.9, 80, ['fan', 'blink', 'ring', 'spray']),
-  vesper2: who('VESPER', 'THE BORROWED WINDS', 'vesper', 420, 3, 80, ['charge', 'gust', 'fan', 'call', 'frost', 'spray']),
-  vesper3: who('VESPER', 'THE LONG NIGHT', 'vesper', 420, 3, 85, ['split', 'bolt', 'slam', 'blink', 'bolt'], { dark: true }),
-  vesper4: who('VESPER', 'THE STORM CROWN', 'crown', 560, 3.1, 70, ['ring', 'bolt', 'slam', 'charge', 'frost', 'fan', 'call', 'gust'], { switches: true }),
+  vesper: who('VESPER', 'THE DUSK', 'vesper', 140, 1.4, 220, ['fan', 'ring'], { gentle: true }), // one stage, and an easy one
 };
 
 // ---- the story, in order. Every step is a checkpoint. ----
@@ -149,13 +148,7 @@ export const STEPS = [
   scene('team2'),
   boss(5, 'heart', 'BEAT HAZE AND CIRRA', 'haze2', 'cirra2'),
   scene('duel'),
-  boss(5, 'heart', 'FIGHT VESPER  (1 OF 4)', 'vesper'),
-  scene('duel2'),
-  boss(5, 'heart', 'FIGHT VESPER  (2 OF 4)', 'vesper2'),
-  scene('duel3'),
-  boss(5, 'heart', 'FIGHT VESPER  (3 OF 4)', 'vesper3'),
-  scene('duel4'),
-  boss(5, 'heart', 'FIGHT VESPER  (4 OF 4)', 'vesper4'),
+  boss(5, 'heart', 'FIGHT VESPER', 'vesper'),
   scene('beaten'),
   { ch: 5, pick: true, goal: 'CHOOSE A LEVER AT THE HEART' },
   { ch: 5, done: true, goal: 'THE POWER STAYS ON' },
@@ -298,23 +291,6 @@ export const SCENES = {
     line(heart, 'VESPER', 'NOW IS TWELVE YEARS LATE. I WILL PULL THE HEART MYSELF. THROUGH YOU, STRANGER.', { fx: 'alarm', actors: [a('vesper', 130, 420, 0, 200), nim] }),
     line(heart, 'NIMBUS', 'THIS IS IT. IF YOU GO DOWN, GET UP AND GO AGAIN. THE CITY IS RIGHT BEHIND YOU.', { actors: [a('vesper', 0, 200), nim] }),
   ],
-  duel2: [
-    line(heart, 'VESPER', 'YOU HIT LIKE YOU MEAN IT. SO DO THEY.', { actors: [a('vesper', 0, 250), nim] }),
-    line(heart, 'BULWARK', 'TAKE MINE, VESPER.', { actors: [a('vesper', 0, 250), a('bulwark', -500, 500), a('squall', 500, 500), a('cirra', 0, 600)] }),
-    line(heart, 'VESPER', 'THE WIND. THE FROST. THE WHOLE CROWD. THEY LEND IT ALL TO ME.', { fx: 'alarm', actors: [a('vesper', 0, 250)] }),
-  ],
-  duel3: [
-    line(heart, 'VESPER', 'DO YOU KNOW WHAT THIS CITY HAS NEVER HAD? A NIGHT.', { actors: [a('vesper', 0, 250), nim] }),
-    line(heart, 'VESPER', 'LET ME SHOW YOU ONE.', { fx: 'dark', actors: [a('vesper', 0, 250)] }),
-    line(heart, 'NIMBUS', 'STAY SHARP! WATCH FOR THE LINES AND THE RINGS. ONLY THE REAL ONE HAS A SHADOW.', { fx: 'dark', actors: [a('vesper', 0, 250), nim] }),
-  ],
-  duel4: [
-    line(heart, 'VESPER', 'I CANNOT STOP. IF I STOP, THEN IT WAS ALL FOR NOTHING.', { actors: [a('vesper', 0, 250), nim] }),
-    line(heart, 'WISP', 'VESPER? YOU ARE GOING ALL BIG AND SCARY.', { actors: [a('vesper', 0, 250), a('wisp', 420, 480), nim] }),
-    line(heart, 'VESPER', 'CLOSE YOUR EARS, LITTLE ONE.', { actors: [a('vesper', 0, 250), a('wisp', 420, 480, 700, 500), nim] }),
-    line(heart, '', 'VESPER DRAWS IN EVERY DROP FROM THE INTAKES AND RISES, CROWNED IN STORM.', { fx: 'alarm', actors: [a('crown', 0, 250), nim] }),
-    line(heart, 'NIMBUS', 'HERE SHE COMES. ONE LAST TIME, FRIEND. HOLD ON.', { fx: 'flicker', actors: [a('crown', 0, 250), nim] }),
-  ],
   beaten: [
     line(heart, '', 'THE STORM BREAKS. WHAT IS LEFT IS SMALL, AND PURPLE, AND VERY TIRED.', { actors: [a('vesper', 130, 420), nim] }),
     line(heart, 'VESPER', 'ENOUGH. ENOUGH. YOU WIN. KEEP YOUR LIGHTS.', { actors: [a('vesper', 130, 420), nim] }),
@@ -344,21 +320,23 @@ export const SCENES = {
     line('player', 'NIMBUS', 'THE BATTERIES HAVE CAUGHT HER! ONE MORE TRY: SWITCHES UP, AND STAY SHARP.', { fx: 'flicker' }),
   ],
 };
-// (between Vesper's four parts you stay in the ring, so those three scenes are played there)
-const RING_SCENES = ['duel2', 'duel3', 'duel4'];
-for (const id of RING_SCENES) for (const s of SCENES[id]) {
-  s.cam = [RING.x, RING.y];
-  s.actors = s.actors?.map(([name, x0, y0, x1, y1]) => [name, x0, y0 - 9330, x1, y1 - 9330]);
-}
 export const stepTime = s => 150 + s.text.length * 5; // frames before a line moves on by itself
 
 // ---- the state ----
-export const fresh = () => ({ v: 3, step: 0, sub: 0, live: false, power: 100, off: [false, false, false, false], foes: [], sent: 0, seen: 0, next: 180,
+export const fresh = () => ({ v: 4, step: 0, sub: 0, live: false, power: 100, off: [false, false, false, false], foes: [], sent: 0, seen: 0, next: 180,
   valves: [0, 0, 0, 0], guarded: [false, false, false, false], mobs: [], bosses: [], shots: [], marks: [], patches: [], poofs: [], gust: null, n: 0,
   scene: null, wait: 0, ending: null, night: false, drag: null, fight: null, home: null });
 export function grow(ws) {
   const old = ws.works;
-  if (old?.v === 3) return old;
+  if (old?.v === 4) return old;
+  if (old?.v === 3) { // Vesper was fought in four parts then: that is one now
+    const at = stepOf('vesper');
+    if (old.step > at) {
+      if (old.step <= at + 6) Object.assign(old, { step: at, live: false, bosses: [], mobs: [], shots: [], marks: [], patches: [], scene: null, drag: null });
+      else old.step -= 6;
+    }
+    return Object.assign(old, { v: 4 });
+  }
   const w = fresh();
   if (old?.act === 6) Object.assign(w, { step: LAST, ending: old.ending }); // (finished the short story)
   return (ws.works = w);
@@ -498,7 +476,8 @@ function bossTick(state, w, b, here, crew) {
   if (b.hurt > 0) b.hurt--;
   if (b.fake && --b.life <= 0) { b.hp = 0; return; }
   if (!here.length) return;
-  const p = nearestTo(here, b), dx = p.x - b.x, dy = p.y - b.y, d = Math.hypot(dx, dy) || 1, aim = Math.atan2(dy, dx), angry = b.hp < b.max / 2;
+  const p = nearestTo(here, b), dx = p.x - b.x, dy = p.y - b.y, d = Math.hypot(dx, dy) || 1, aim = Math.atan2(dy, dx), angry = !s.gentle && b.hp < b.max / 2;
+  if (s.gentle) b.hp = Math.min(b.hp, s.hp); // (a fight saved when it was harder)
   if (b.slam > 0 && --b.slam === 0 && s.armor) b.open = 190;
   if (b.open > 0) { b.open--; return; }
   if (b.hold > 0) { b.hold--; return; }
@@ -506,14 +485,14 @@ function bossTick(state, w, b, here, crew) {
     if (b.dash.wait > 0) b.dash.wait--;
     else { b.x += b.dash.vx; b.y += b.dash.vy; if (--b.dash.go <= 0) b.dash = null; }
   } else {
-    const want = d > 320 ? 1 : d < 210 ? -0.5 : 0;
+    const want = d > 320 ? 1 : d < 210 && !s.gentle ? -0.5 : 0; // (a gentle one does not back away from you)
     b.x += dx / d * s.speed * want; b.y += dy / d * s.speed * want;
     if (++b.t >= (angry ? s.every * 0.75 : s.every)) {
       b.t = 0;
       const move = b.fake ? 'none' : s.moves[b.k++ % s.moves.length];
       const hop = () => { b.x = x0 + (w.n + b.k * 373 + state.tick) % Math.max(1, x1 - x0); b.y = p.y > (y0 + y1) / 2 ? y0 + 90 : y1 - 90; };
-      if (move === 'ring') { const n = angry ? 15 : 11; for (let k = 0; k < n; k++) shot(w, b.x, b.y, k * Math.PI * 2 / n + b.k * 0.3, 4.4, b.id); }
-      else if (move === 'fan') for (let k = -2; k <= 2; k++) shot(w, b.x, b.y, aim + k * 0.24, angry ? 6 : 5.2, b.id);
+      if (move === 'ring') { const n = s.gentle ? 8 : angry ? 15 : 11; for (let k = 0; k < n; k++) shot(w, b.x, b.y, k * Math.PI * 2 / n + b.k * 0.3, s.gentle ? 3 : 4.4, b.id); }
+      else if (move === 'fan') { const n = s.gentle ? 1 : 2; for (let k = -n; k <= n; k++) shot(w, b.x, b.y, aim + k * (s.gentle ? 0.34 : 0.24), s.gentle ? 3.4 : angry ? 6 : 5.2, b.id); }
       else if (move === 'spray') for (let k = 0; k < (angry ? 11 : 8); k++) shot(w, b.x, b.y, aim + Math.sin(k * 2.4) * 0.6, 3.4 + (k % 4) * 0.8, b.id);
       else if (move === 'slam') {
         w.marks.push({ x: p.x, y: p.y, r: 170, t: 0 });
@@ -542,7 +521,7 @@ function bossTick(state, w, b, here, crew) {
     spawn(w, [3, 1, 1, 0], RING.x, RING.y + 40, 340, 150, b.box);
     everyone(crew, 'THE STORM CALLS MORE OF THEM INTO THE RING!');
   }
-  if (!b.fake) for (const q of here) if (Math.hypot(q.x - b.x, q.y - b.y) < 80) hurt(w, q, crew);
+  if (!b.fake && !s.gentle) for (const q of here) if (Math.hypot(q.x - b.x, q.y - b.y) < 80) hurt(w, q, crew); // (you can walk right up to a gentle one)
 }
 
 /** Everything that fights: the crowd, the team, what they throw and what is about to land. */
@@ -601,7 +580,7 @@ export function tick(state, ws, crew) {
   const s = step(w), down = crew.some(p => below(p.y));
   const waves = s.mob ? s.waves : s.done && w.night ? NIGHT : null;
   const battle = !!(s.boss || waves || w.fight !== null);
-  if (!battle && !RING_SCENES.includes(s.scene)) release(w, crew);
+  if (!battle) release(w, crew);
   if (battle && w.live && !crew.some(p => inRing(p.x, p.y))) restart(w); // (a fight saved somewhere else: it starts over)
   if (w.live) for (const p of crew) if (inRing(p.x, p.y) && !p.hover?.on) clamp(p, [RING.x - 440, RING.y - 180, RING.x + 440, RING.y + 260]); // (no legs or wings out of it)
   if (s.scene) {
@@ -639,6 +618,8 @@ export function tick(state, ws, crew) {
       w.live = true;
       heal(crew);
       summon(w, s.boss, RING);
+      for (const p of crew) p.works.hp = heartsOf(w);
+      if (w.end) { delete w.end; for (const b of w.bosses) b.hp = 1; }
       return everyone(crew, `BOSS FIGHT: ${who}. USE YOUR POWERS!`);
     }
     skirmish(state, w, crew);
@@ -681,7 +662,7 @@ export function tick(state, ws, crew) {
 /** What your powers can hit down here (and up in the city, where the fighting spills over). */
 export function targetsIn(state, ws) {
   const w = ws.works, list = [];
-  if (!w || w.scene || w.v !== 3) return list;
+  if (!w || w.scene || w.v !== 4) return list;
   for (const b of w.bosses) {
     const s = BOSSES[b.id];
     list.push({ x: b.x, y: b.y - 20, r: 80, key: 'wb' + b.n, hp: b.hp, max: b.max, fight: true,
