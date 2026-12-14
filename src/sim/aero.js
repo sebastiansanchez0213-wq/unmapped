@@ -1,272 +1,222 @@
-// The sky city over Stormloom: one enormous man-made deck riding on its engines, a three minute ride up a cable from
-// the landing isles. The deck is laid out in squares 2000 across; each holds a garden, towers, a pool and so on, and
-// every other one holds something to do. Sectors and roads are in aeroplan.js. No drawing, no input.
-
-import { DISTRICTS, districtAt, roadFar, ROAD } from './aeroplan.js';
+// The sky city over Stormloom: a floating glass town five screens wide, a three minute ride up a cable from the
+// landing isles. A plaza, avenues and a boulevard, buildings you can walk into, and pearls tucked away for
+// whoever looks behind things. No drawing, no input.
 
 export const CITY = { x: 16000, y: -20000 };
-export const HW = 20000, HH = 14000;     // half the deck's width and height
-export const CELL = 2000, COLS = 20, ROWS = 14;
+export const HW = 2400, HH = 1900;       // half the deck's width and height: five screens across
 export const X0 = CITY.x - HW, Y0 = CITY.y - HH;
-export const BOUNDS = { x0: X0 - 800, y0: Y0 - 800, x1: CITY.x + HW + 800, y1: CITY.y + HH + 1100 };
+export const BOUNDS = { x0: X0 - 300, y0: Y0 - 300, x1: CITY.x + HW + 300, y1: CITY.y + HH + 600 };
 /** Anything north of this is the city's sky: the islands all lie south of it. */
 export const SKYLINE = 7000;
 export const DOCK = { x: 21000, y: 16150 };                 // the foot of the cable, on the landing isle
-export const PORT = { x: CITY.x, y: CITY.y + HH - 500 };    // its head, on the city's south edge
+export const PORT = { x: CITY.x, y: CITY.y + HH - 330 };    // its head, on the city's south edge
 export const RIDE = 9000;                                   // frames from one to the other: three minutes
 
 const lot = (a, b, c = 0) => { const v = Math.sin(a * 127.1 + b * 311.7 + c * 74.7 + 5.1) * 43758.5453; return v - Math.floor(v); };
-const mod = (v, m) => ((v % m) + m) % m;
 export const inOval = (x, y, o) => ((x - o[0]) / o[2]) ** 2 + ((y - o[1]) / o[3]) ** 2 <= 1;
+const rx = x => CITY.x + x, ry = y => CITY.y + y;
+const at = (x, y) => [rx(x), ry(y)];
 
 export function onDeck(x, y) {
-  const dx = Math.abs((x - CITY.x) / HW), dy = Math.abs((y - CITY.y) / HH);
-  if (dx > 1.02 || dy > 1.02) return false;
-  if (dx ** 3 + dy ** 3 <= 0.94) return true;
-  const lim = 1 + 0.018 * Math.sin(Math.atan2(y - CITY.y, x - CITY.x) * 22);
-  return dx ** 3 + dy ** 3 <= lim ** 3;
+  const a = Math.atan2(y - CITY.y, x - CITY.x), lim = 1 + 0.035 * Math.sin(a * 9) + 0.02 * Math.sin(a * 17 + 2);
+  return (Math.abs(x - CITY.x) / HW) ** 2.6 + (Math.abs(y - CITY.y) / HH) ** 2.6 <= lim;
 }
 
-// ---- canals along three lines, glide lanes along others; both run on the edges of the squares ----
-export const CANALS = [CITY.y - 8000, CITY.y, CITY.y + 8000];
-export const canalY = (x, base) => base + Math.sin(x / 520 + base) * 80 + Math.sin(x / 2300 + base / 3000) * 250 + Math.sin(x / 5100 + base / 1700) * 110;
-export const CANAL = 80;
-/** The roads you glide along (aeroplan.js). */
-export const onLane = (x, y) => roadFar(x, y) < ROAD;
-// little bridges, unevenly spaced, and wherever a road meets the water
-export const onBridge = (x, y) => { const i = Math.floor((x - X0) / CELL); return Math.abs(x - X0 - i * CELL - 500 - lot(i, 3) * 1000) < 200 || roadFar(x, y) < 210; };
-export const inCanal = (x, y) => !onBridge(x, y) && CANALS.some(c => Math.abs(y - canalY(x, c)) < CANAL);
-/** How fast your feet go up here: polished floors, and faster still along a lane. */
-export const glide = p => (onLane(p.x, p.y) ? 2.6 : 1.7);
+// ---- water: ponds you walk round ----
+export const POOLS = [ // [x, y, half width, half height]
+  [...at(0, 130), 190, 110], [...at(2040, 720), 250, 200], [...at(1420, 1420), 380, 190], [...at(-640, -1500), 250, 130], [...at(-1500, 1420), 330, 170],
+];
+export const FALL = { x: rx(-2170), y: ry(-180) }; // a little waterfall with something behind it
 
-// ---- the squares ----
-export const STOPS = [];   // tube stations, in the order the tube runs
-export const SPOTS = [];   // everything there is to do
-export const MARKS = [];   // the five great sights
-export const CELLS = [];
-const STOP_NAMES = ['PEARL', 'MINT', 'HALO', 'DEW', 'BREEZE', 'PRISM', 'LAGOON', 'COMET', 'FERN', 'GLASS', 'RIPPLE', 'SUNNY', 'BUBBLE', 'ORBIT', 'MIST', 'CORAL', 'ZEPHYR', 'LUMEN'];
+// ---- the streets: a plaza in the middle, two avenues across it and a boulevard round the lot ----
+const oval = (x, y, a, b, n = 72) => Array.from({ length: n + 1 }, (_, k) => at(x + Math.cos(k / n * Math.PI * 2) * a, y + Math.sin(k / n * Math.PI * 2) * b));
+const line = (...p) => p.map(q => at(...q));
+export const ROADS = [
+  oval(0, 150, 440, 310),                                   // round the fountain
+  oval(0, 80, 1640, 1140, 120),                             // the boulevard
+  line([0, 1600], [0, 460]), line([0, -160], [0, -470]),    // the grand avenue, from the harbour to the tower
+  line([-2030, 160], [-440, 160]), line([440, 160], [2030, 160]), // the cross avenue
+  line([0, -1060], [0, -1560]),                             // up to the rainbow
+];
+const toLine = (x, y, [[ax, ay], [bx, by]]) => {
+  const vx = bx - ax, vy = by - ay, t = Math.max(0, Math.min(1, ((x - ax) * vx + (y - ay) * vy) / (vx * vx + vy * vy || 1)));
+  return Math.hypot(x - ax - vx * t, y - ay - vy * t);
+};
+const GRID = 400;
+const near = new Map(); // which stretches pass near each square
+for (const l of ROADS) for (let i = 1; i < l.length; i++) {
+  const [ax, ay] = l[i - 1], [bx, by] = l[i];
+  for (let u = Math.floor((Math.min(ax, bx) - 200) / GRID); u <= Math.floor((Math.max(ax, bx) + 200) / GRID); u++)
+    for (let v = Math.floor((Math.min(ay, by) - 200) / GRID); v <= Math.floor((Math.max(ay, by) + 200) / GRID); v++) {
+      const k = u * 4096 + v;
+      if (!near.has(k)) near.set(k, []);
+      near.get(k).push([l[i - 1], l[i]]);
+    }
+}
+export const roadFar = (x, y) => { let d = 999; for (const s of near.get(Math.floor(x / GRID) * 4096 + Math.floor(y / GRID)) ?? []) d = Math.min(d, toLine(x, y, s)); return d; };
+export const ROAD = 85;
+export const onLane = (x, y) => roadFar(x, y) < ROAD;
+/** How fast your feet go up here: a glide, and faster on the streets. */
+export const glide = p => (onLane(p.x, p.y) ? 2.4 : 1.7);
+export const wet = (x, y) => roadFar(x, y) >= ROAD + 20 && POOLS.some(p => inOval(x, y, p));
+
+// ---- the things standing about ----
+export const THINGS = [];
+const thing = (kind, x, y, solid, more) => { const o = { kind, x: rx(x), y: ry(y), solid, ...more }; THINGS.push(o); return o; };
+
+// ---- rooms: every door leads somewhere. They are laid out far off to one side of the city. ----
+export const ROOM_W = 440, ROOM_H = 300; // half sizes
+export const ROOMS = [];
+const room = (key, name, wall, floor, lines, props) => {
+  const k = ROOMS.length, r = { k, key, name, wall, floor, x: CITY.x - 9000 + k * 1500, y: CITY.y + 6000, things: [], lines, door: null };
+  for (const [kind, x, y, solid, more] of props) r.things.push({ kind, x: r.x + x, y: r.y + y, solid: solid ?? [0, 0], ...more });
+  ROOMS.push(r);
+  return r;
+};
+room('tea', 'BOBA BUBBLE', '#48c8e8', '#d8f8ff', ['Welcome in! Every pearl in the tea is a real bubble. Please do not count them.', 'I hear there is a bright pearl behind the First Tower. The real kind, not the chewy kind.'],
+  [['counter', 0, -150, [200, 60]], ['cup', -300, -60, [60, 50]], ['cup', 300, -60, [60, 50]], ['table', -240, 130, [70, 40]], ['table', 240, 130, [70, 40]], ['plant', -390, -200, [30, 30]], ['plant', 390, -200, [30, 30]], ['keeper', 0, -200]]);
+room('fish', 'THE FISH LIBRARY', '#1878c8', '#b8e8f8', ['We lend fish. You may look at them as long as you like and return your eyes afterwards.', 'The pond to the south-east has eleven kinds, and a rumour of a golden one.'],
+  [['tank', -230, -170, [150, 70]], ['tank', 230, -170, [150, 70]], ['tank', -300, 90, [110, 60]], ['tank', 300, 90, [110, 60]], ['keeper', 0, -100, [30, 30]]]);
+room('toy', 'PUFF AND SPIN', '#f878b0', '#ffe8f4', ['Kites, tops, pinwheels! Nothing here does anything useful, and that is the guarantee.', 'My blue kite blew over the boulevard. If you see pearls up there, they are not mine.'],
+  [['shelf', -260, -180, [120, 40]], ['shelf', 260, -180, [120, 40]], ['balloons', -320, 100, [40, 40]], ['balloons', 320, 100, [40, 40]], ['table', 0, -20, [90, 50]], ['keeper', 130, -120, [30, 30]]]);
+room('post', 'CLOUD POST', '#ff9840', '#fff0d8', ['The orange posts outside will hand you a parcel. Carry it to the other one and you get stars.', 'We also deliver to the sewers. Nobody asks us to. We simply do.'],
+  [['counter', 0, -150, [200, 60]], ['parcels', -310, -40, [70, 50]], ['parcels', 310, 40, [70, 50]], ['plant', 390, -200, [30, 30]], ['keeper', 0, -200]]);
+room('home1', 'A PEARL HOUSE', '#78d8a0', '#eefff4', ['Come in, mind the floor, it is new. I polished it until I could see the engines.', 'When I was a small cloud there was a way behind the waterfall. I was not allowed to use it, so I used it often.'],
+  [['bed', -270, -130, [110, 60]], ['table', 120, 20, [90, 50]], ['shelf', 260, -180, [120, 40]], ['plant', -390, 120, [30, 30]], ['keeper', 210, 60, [30, 30]]]);
+room('home2', 'A TIDY POD', '#a890f8', '#f2eeff', ['Shh. I am growing this crystal. It has been four years. It is nearly interesting.'],
+  [['crystal', 0, -120, [60, 50]], ['bed', 270, -130, [110, 60]], ['table', -200, 40, [90, 50]], ['plant', 390, 120, [30, 30]], ['keeper', -110, -60, [30, 30]]]);
+room('green', 'THE GLASS ARK', '#58c858', '#c8f0b0', ['One dome, one forest. If the sky ever runs out of trees, these will start it again.'],
+  [['tree', -300, -140, [50, 40]], ['tree', -120, -180, [50, 40]], ['tree', 120, -180, [50, 40]], ['tree', 300, -140, [50, 40]], ['pond', 0, 0, [140, 80]], ['tree', -340, 100, [50, 40]], ['tree', 340, 100, [50, 40]], ['keeper', -220, 40, [30, 30]]]);
+room('tower', 'THE TOP OF THE FIRST TOWER', '#2868c8', '#dceeff', ['From up here you can see the whole deck. The paths were never planned: people simply walked them.', 'Plaza, avenues, boulevard, harbour. Press M and they are all yours.'],
+  [['telescope', -240, -130, [50, 40]], ['telescope', 240, -130, [50, 40]], ['globe', 0, -90, [80, 60]], ['plant', -390, 120, [30, 30]], ['plant', 390, 120, [30, 30]], ['keeper', 130, 40, [30, 30]]]);
+room('engine', 'THE ENGINE WINDOW', '#105898', '#90c8e8', ['This fan has turned since before anyone here condensed. We polish the glass so it can see us.'],
+  [['fan', 0, -110, [190, 110]], ['globe', -330, 60, [80, 60]], ['globe', 330, 60, [80, 60]], ['keeper', -230, -40, [30, 30]]]);
+room('grotto', 'BEHIND THE WATERFALL', '#185878', '#58a8b8', ['You found it! I have been hiding here since a game of hide and seek. Did they give up?'],
+  [['crystal', -290, -140, [60, 50]], ['crystal', 290, -140, [60, 50]], ['pond', 0, -80, [140, 80]], ['crystal', -330, 90, [60, 50]], ['crystal', 330, 90, [60, 50]], ['keeper', 210, 0, [30, 30]]]);
+export const roomAt = (x, y) => ROOMS.find(r => Math.abs(x - r.x) <= ROOM_W + 60 && Math.abs(y - r.y) <= ROOM_H + 80) ?? null;
+
+// ---- lay the city out ----
+/** A building with a door in its foot: walk up and press E. */
+const house = (x, y, style, key, w = 150) => {
+  const o = thing('bld', x, y, [w, 90], { style, key, w });
+  const r = ROOMS.find(q => q.key === key);
+  if (r) { r.door = o; o.room = r.k; }
+  return o;
+};
+// shops in a row along the cross avenue, doors to the street
+house(-1330, 20, 'tea', 'tea'); house(-880, 20, 'toy', 'toy'); house(880, 20, 'fish', 'fish'); house(1330, 20, 'post', 'post');
+// the First Tower at the head of the grand avenue
+house(0, -560, 'first', 'tower', 190);
+// homes round the top of the boulevard
+house(-1120, -940, 'pod0', 'home1'); house(-520, -1170, 'pod1', 'home2'); house(520, -1170, 'pod2'); house(1120, -940, 'pod0');
+// and the great houses round the bottom
+house(-1030, 830, 'engine', 'engine', 210); house(1030, 830, 'ark', 'green', 250);
+house(-1850, 640, 'pod1'); house(1850, -240, 'pod2');
+// tall glass towers for the skyline, set out in pairs
+for (const [x, y, h] of [[-420, -560, 0], [420, -560, 0], [-2040, -520, 1], [2040, -520, 1], [-470, 1480, 0], [470, 1480, 0]]) thing('spire', x, y, [70, 50], { h });
+thing('turbine', 2030, -900, [30, 30]); thing('turbine', 1820, -1180, [30, 30]); thing('turbine', -1960, -880, [30, 30]);
+thing('arch', 0, -1480, [0, 0]); thing('pillar', -330, -1480, [50, 40]); thing('pillar', 330, -1480, [50, 40]);
+thing('stage', 920, -500, [190, 80]);
+thing('fountain', 0, 130, [60, 40]);
+thing('falls', -2170, -230, [150, 50]);
+
+// ---- things to do: each a spot where you press E ----
+export const STOPS = [], SPOTS = [], MARKS = [];
 export const NAMES = {
   bounce: 'BOUNCE PAD', race: 'RING RACE', fish: 'SKY FISHING', pop: 'BUBBLE GARDEN', parcel: 'CLOUD POST', simon: 'CHIME PADS',
   wheel: 'BUBBLE WHEEL', garden: 'FLOWER BEDS', rush: 'LIGHT FLOOR', scope: 'FAR GLASS', feed: 'KOI POOL', stage: 'CLOUD CHOIR', tube: 'TUBE STOP',
 };
-const WHAT = ['bounce', 'race', 'fish', 'pop', 'parcel', 'simon', 'wheel', 'garden', 'rush', 'scope', 'feed', 'stage', 'bounce', 'fish', 'race', 'pop'];
-const SIGHTS = {
-  '10,7': ['first', 'THE FIRST TOWER', 'The first thing ever built up here. Everything else was bolted on round it, one plate at a time.'],
-  '4,3': ['cathedral', 'THE ENGINE CATHEDRAL', 'Through the great window: the biggest fan of all, turning since before anyone here condensed.'],
-  '15,3': ['ark', 'THE GLASS ARK', 'One dome, one forest. If the sky ever ran out of trees, these would start it again.'],
-  '4,10': ['mother', 'THE MOTHER POOL', 'All the canals are filled from here. The koi believe they own it, and nobody has argued well.'],
-  '15,10': ['arch', 'THE RAINBOW ARCH', 'Built to prove that a rainbow could be had on a dry day. It cost four towers.'],
-};
-
-// near a border a thing may come from either side of it, so the sectors run into each other
-const sectorOf = (x, y) => DISTRICTS[districtAt(x + (lot(x, y, 3) - 0.5) * 2600, y + (lot(y, x, 4) - 0.5) * 2600)].key;
-const thing = (c, kind, dx, dy, solid, extra) => { const o = { kind, x: c.cx + dx, y: c.cy + dy, d: sectorOf(c.cx + dx, c.cy + dy), solid, ...extra }; c.objs.push(o); return o; };
-const BLUES = ['#48a8f8', '#40c8e8', '#58d890'];
-const tower = (c, dx, dy, w, h, n) => thing(c, 'tower', dx, dy, [w * 2.2, w * 1.1], { w, h, c: BLUES[n % 3], v: n % 3 });
-const tree = (c, dx, dy, n) => thing(c, 'tree', dx, dy, [26, 24], { r: 11 + Math.floor(lot(c.i, c.j, n) * 6) });
-const lamp = (c, dx, dy) => thing(c, 'lamp', dx, dy, [22, 22]);
-const house = (c, dx, dy, n) => thing(c, 'house', dx, dy, [130, 80], { c: BLUES[n % 3], v: n % 3 });
-const decor = (c, dx, dy, kind, n) => thing(c, 'decor', dx, dy, { planter: [70, 40], bench: [70, 36], column: [30, 30], kiosk: [80, 60] }[kind], { style: kind, v: n % 3 });
-const lawn = (c, dx, dy, rx, ry) => c.lawns.push([c.cx + dx, c.cy + dy, rx, ry]);
-const pool = (c, dx, dy, rx, ry) => { const p = [c.cx + dx, c.cy + dy, rx, ry]; c.pools.push(p); return p; };
-const windowAt = (c, dx, dy, rx, ry) => c.windows.push([c.cx + dx, c.cy + dy, rx, ry]);
-const corners = (c, make, ax = 640, ay = 600) => [[-ax, -ay], [ax, -ay], [-ax, ay], [ax, ay]].forEach(([x, y], n) => make(x, y, n));
-
-const SCENES = {
-  towers(c) {
-    const a = tower(c, -420, -150, 34 + Math.floor(lot(c.i, c.j, 1) * 20), 90 + Math.floor(lot(c.i, c.j, 2) * 90), c.i);
-    const b = tower(c, 400, -300, 30 + Math.floor(lot(c.i, c.j, 3) * 16), 80 + Math.floor(lot(c.i, c.j, 4) * 90), c.j);
-    if (lot(c.i, c.j, 5) < 0.6) tower(c, 60, 420, 30, 76 + Math.floor(lot(c.i, c.j, 6) * 40), c.i + 1);
-    c.tube = [a, b, Math.min(a.h, b.h) - 30];
-    for (let n = 0; n < 4; n++) decor(c, -650 + n * 430, 700, 'planter', n);
-  },
-  garden(c) {
-    lawn(c, 0, 0, 740, 640);
-    thing(c, 'dome', 0, -100, [300, 110], { rx: 76, ry: 68, trees: 5 });
-    for (let n = 0; n < 9; n++) { const a = n * 0.7 + lot(c.i, c.j) * 6; tree(c, Math.round(Math.cos(a) * 560), Math.round(120 + Math.sin(a) * 430), n); }
-    decor(c, -260, 420, 'bench', c.i); decor(c, 260, 420, 'bench', c.j);
-  },
-  pool(c) {
-    pool(c, 0, 0, 460, 280);
-    corners(c, (x, y) => lamp(c, x, y), 600, 420);
-    for (let n = 0; n < 3; n++) { decor(c, -400 + n * 400, -500, 'planter', n); decor(c, -400 + n * 400, 520, 'bench', n + 1); }
-  },
-  terrace(c) {
-    corners(c, (x, y, n) => { house(c, x, y, n + c.i); tree(c, x + (x < 0 ? 220 : -220), y + 40, n); }, 470, 420);
-    lawn(c, 0, 40, 260, 230);
-    decor(c, 0, -560, 'column', c.i); decor(c, 0, 640, 'column', c.j);
-  },
-  court(c) {
-    windowAt(c, 0, 0, 440, 270);
-    corners(c, (x, y) => lamp(c, x, y), 560, 420);
-    corners(c, (x, y, n) => decor(c, x, y, 'column', n), 700, 700);
-    decor(c, 0, -520, 'kiosk', c.i);
-  },
-  mills(c) {
-    lawn(c, 0, 0, 760, 600);
-    for (const [x, y] of [[-480, -100], [40, -340], [500, 40]]) thing(c, 'turbine', x, y, [30, 30]);
-    for (let n = 0; n < 7; n++) tree(c, -640 + n * 210, 360 + (n % 2) * 160, n);
-  },
-  plaza(c) {
-    thing(c, 'fountain', 0, 40, [60, 40]);
-    pool(c, 0, 0, 300, 170);
-    corners(c, (x, y, n) => decor(c, x, y, n % 2 ? 'kiosk' : 'planter', n), 560, 460);
-    decor(c, -640, 0, 'column', c.i); decor(c, 640, 0, 'column', c.j);
-  },
-  spire(c) {
-    tower(c, 0, -200, 76, 250, c.i);
-    lawn(c, -520, 320, 250, 230); lawn(c, 520, 320, 250, 230);
-    for (const x of [-520, 520]) { tree(c, x - 80, 300, x); tree(c, x + 90, 420, x + 1); }
-    corners(c, (x, y) => lamp(c, x, y), 700, 700);
-  },
-  arrival(c) {
-    for (const x of [-560, 560]) { decor(c, x, -400, 'planter', x > 0 ? 1 : 0); lamp(c, x, 100); decor(c, x, 300, 'bench', 2); }
-    decor(c, -300, -560, 'kiosk', c.i);
-  },
-};
-
-/** Each thing to do sets out its own square. `s` is the spot where you press E. */
-const ACTIVITY = {
-  tube: (c, s) => { s.y = c.cy + 120; thing(c, 'station', 0, -60, [210, 90], { stop: s.stop }); corners(c, (x, y, n) => decor(c, x, y, 'planter', n), 560, 520); },
-  bounce: (c, s) => { s.y = c.cy; corners(c, (x, y) => lamp(c, x, y), 420, 360); },
-  race: (c, s) => {
-    s.y = c.cy + 560;
-    s.rings = [0, 1, 2, 3, 4, 5].map(n => { const a = Math.PI / 2 + (n + 1) * Math.PI / 3.4; return [Math.round(c.cx + Math.cos(a) * 720), Math.round(c.cy + Math.sin(a) * 620)]; });
-    lawn(c, 0, 0, 440, 360); thing(c, 'dome', 0, -20, [170, 90], { rx: 44, ry: 40, trees: 2 });
-  },
-  fish: (c, s) => { s.y = c.cy + 330; windowAt(c, 0, 0, 340, 220); s.hole = c.windows[c.windows.length - 1]; pool(c, 0, 0, 260, 160); c.windows.length = 0; decor(c, -520, 220, 'bench', 0); decor(c, 520, 220, 'bench', 1); },
-  pop: (c, s) => { s.y = c.cy + 80; lawn(c, 0, 0, 700, 560); s.at = Array.from({ length: 14 }, (_, n) => [Math.round(c.cx + (lot(c.i, c.j, n + 20) * 2 - 1) * 620), Math.round(c.cy + (lot(c.j, c.i, n + 50) * 2 - 1) * 500)]); },
-  parcel: (c, s) => { s.y = c.cy + 110; thing(c, 'post', 0, -30, [120, 70]); corners(c, (x, y, n) => house(c, x, y, n), 560, 520); },
-  simon: (c, s) => { s.y = c.cy - 380; s.pads = [[-190, -110], [190, -110], [-190, 180], [190, 180]].map(([x, y]) => [c.cx + x, c.cy + y]); corners(c, (x, y) => lamp(c, x, y), 620, 540); },
-  wheel: (c, s) => { s.y = c.cy + 420; s.hub = [c.cx, c.cy - 300]; thing(c, 'wheel', 0, 180, [330, 90], {}); corners(c, (x, y, n) => tree(c, x, y, n), 680, 620); },
-  garden: (c, s) => { s.y = c.cy + 40; s.beds = [[-360, -220], [0, -220], [360, -220], [-360, 260], [0, 260], [360, 260]].map(([x, y]) => [c.cx + x, c.cy + y]); corners(c, (x, y, n) => decor(c, x, y, 'column', n), 660, 560); },
-  rush: (c, s) => {
-    s.y = c.cy - 540;
-    s.tiles = Array.from({ length: 16 }, (_, n) => [c.cx - 360 + (n % 4) * 240, c.cy - 320 + Math.floor(n / 4) * 240]);
-    corners(c, (x, y) => lamp(c, x, y), 660, 600);
-  },
-  scope: (c, s) => { s.y = c.cy + 110; thing(c, 'telescope', 0, 0, [50, 40]); lawn(c, 0, 40, 420, 320); tree(c, -520, -200, 1); tree(c, 520, -200, 2); },
-  feed: (c, s) => { s.y = c.cy + 360; pool(c, 0, 0, 440, 260); s.pool = c.pools[0]; corners(c, (x, y, n) => decor(c, x, y, 'planter', n), 620, 480); },
-  stage: (c, s) => { s.y = c.cy + 260; thing(c, 'stage', 0, -80, [360, 150]); corners(c, (x, y) => lamp(c, x, y), 600, 440); decor(c, -240, 520, 'bench', 0); decor(c, 240, 520, 'bench', 2); },
-};
-
-// ---- lay the city out ----
-const FAVOUR = { // by sector
-  harbour: ['terrace', 'plaza', 'pool', 'garden', 'terrace'],
-  old: ['court', 'plaza', 'terrace', 'spire', 'terrace', 'court'],
-  works: ['mills', 'towers', 'court', 'mills', 'towers'],
-  glass: ['garden', 'garden', 'pool', 'mills'],
-  lagoon: ['pool', 'pool', 'garden', 'terrace'],
-  market: ['plaza', 'terrace', 'plaza', 'court', 'terrace'],
-  night: ['towers', 'spire', 'towers', 'court', 'plaza'],
-};
-let odd = 0;
-const acts = [];
-for (let j = 0; j < ROWS; j++) for (let i = 0; i < COLS; i++) {
-  const c = { i, j, cx: X0 + i * CELL + 1000, cy: Y0 + j * CELL + 1000, objs: [], lawns: [], pools: [], windows: [], spot: null };
-  c.d = DISTRICTS[districtAt(c.cx, c.cy)].key;
-  CELLS.push(c);
-  if (![[-800, -800], [800, -800], [-800, 800], [800, 800]].every(([x, y]) => onDeck(c.cx + x, c.cy + y))) continue;
-  c.built = true;
-  const sight = SIGHTS[`${i},${j}`];
-  if (j === ROWS - 1 && (i === 9 || i === 10)) SCENES.arrival(c);
-  else if (sight) c.sight = sight;
-  else if (i % 4 === 1 && j % 4 === 2) acts.push([c, 'tube']);
-  else if ((i + j * 2) % 2 === 0) acts.push([c, WHAT[odd++ % WHAT.length]]);
-  else SCENES[FAVOUR[c.d][Math.floor(lot(i, j, 9) * FAVOUR[c.d].length)]](c);
+const spot = (kind, x, y, more = {}) => { const s = { id: SPOTS.length, kind, x: rx(x), y: ry(y), ...more }; SPOTS.push(s); return s; };
+for (const [name, x, y] of [['HARBOUR', 820, 1450], ['WEST', -1900, 310], ['EAST', 1900, 330], ['NORTH', 260, -1350]]) {
+  thing('station', x, y - 170, [180, 70], { stop: STOPS.length });
+  STOPS.push(spot('tube', x, y, { stop: STOPS.length, name: `${name} STOP` }));
 }
-// the tube runs back and forth across the city, row by row
-const stops = acts.filter(a => a[1] === 'tube').sort((a, b) => a[0].j - b[0].j || (((a[0].j - 2) / 4) % 2 ? b[0].i - a[0].i : a[0].i - b[0].i));
-for (const [c, kind] of [...stops, ...acts.filter(a => a[1] !== 'tube')]) {
-  const s = { id: SPOTS.length, kind, x: c.cx, y: c.cy, cell: c };
-  if (kind === 'tube') { s.stop = STOPS.length; s.name = `${STOP_NAMES[s.stop % STOP_NAMES.length]} STOP`; STOPS.push(s); }
-  ACTIVITY[kind](c, s);
-  c.spot = s;
-  SPOTS.push(s);
-}
-for (const c of CELLS) {
-  if (!c.sight) continue;
-  const [key, name, text] = c.sight, m = { id: MARKS.length, key, name, text, x: c.cx, y: c.cy + 640, cx: c.cx, cy: c.cy };
-  MARKS.push(m);
-  if (key === 'first') { tower(c, 0, 80, 110, 320, 0); tower(c, -560, 300, 36, 130, 1); tower(c, 560, 300, 36, 130, 2); }
-  if (key === 'cathedral') { windowAt(c, 0, -40, 780, 540); corners(c, (x, y, n) => tower(c, x, y, 26, 100, n), 840, 560); m.y = c.cy + 680; }
-  if (key === 'ark') { thing(c, 'dome', 0, 260, [620, 160], { rx: 180, ry: 160, trees: 12 }); }
-  if (key === 'mother') { pool(c, 0, -80, 760, 520); thing(c, 'fountain', 0, -40, [60, 40]); m.y = c.cy + 620; }
-  if (key === 'arch') { thing(c, 'arch', 0, 200, [0, 0]); thing(c, 'pillar', -640, 200, [90, 70]); thing(c, 'pillar', 640, 200, [90, 70]); lawn(c, 0, 200, 800, 460); m.y = c.cy + 300; }
-}
-export const BOUNCE = new Map();
+spot('bounce', -520, -230); spot('bounce', 520, 460); spot('bounce', -1400, -520);
+{ const s = spot('race', 1330, -430); s.rings = [[1560, -640], [1950, -720], [1780, -940], [1420, -900], [1200, -640], [1380, -240]].map(p => at(...p)); }
+{ const s = spot('pop', -1150, -200); s.at = Array.from({ length: 40 }, (_, n) => at(Math.round(-1500 + lot(n, 1) * 900), Math.round(-700 + lot(n, 2) * 640))); }
+spot('fish', 1420, 1650, { hole: [rx(1420), ry(1420), 320, 170] });
+spot('feed', 1830, 960, { pool: [rx(2040), ry(720), 250, 200] });
+{ const s = spot('garden', -760, -700); s.beds = [[-880, -760], [-620, -800], [-500, -660], [-840, -600], [-1060, -680]].map(p => at(...p)); }
+{ const s = spot('simon', -620, 500); s.pads = [[-760, 560], [-500, 560], [-760, 760], [-500, 760]].map(p => at(...p)); }
+{ const s = spot('rush', 440, 430); s.tiles = Array.from({ length: 16 }, (_, n) => at(230 + (n % 4) * 140, 510 + Math.floor(n / 4) * 110)); }
+thing('wheel', 1560, -1100, [240, 70]); spot('wheel', 1560, -940, { hub: at(1560, -1580) });
+thing('telescope', -1560, 700, [40, 30]); spot('scope', -1560, 790);
+spot('stage', 920, -320);
+thing('post', -2000, 820, [90, 60]); spot('parcel', -2000, 920);
+thing('post', 900, -1420, [90, 60]); spot('parcel', 900, -1320);
 
-// nothing stands in a road or a canal
-for (const c of CELLS) {
-  if (c.sight) continue;
-  const clear = o => ['station', 'wheel', 'stage', 'post', 'telescope', 'fountain'].includes(o.kind) || [-1, 0, 1].every(k => roadFar(o.x + k * o.solid[0], o.y - 20) > ROAD + 30 && !CANALS.some(b => Math.abs(o.y - 20 - canalY(o.x + k * o.solid[0], b)) < CANAL + 30));
-  c.objs = c.objs.filter(clear);
-  if (c.tube && !(c.objs.includes(c.tube[0]) && c.objs.includes(c.tube[1]))) delete c.tube;
+for (const [key, name, text, x, y] of [
+  ['first', 'THE FIRST TOWER', 'The first thing ever built up here. Everything else was bolted on round it, one plate at a time.', 200, -420],
+  ['cathedral', 'THE ENGINE WINDOW', 'Behind the glass turns the biggest fan of all, older than anyone in the city.', -1030, 960],
+  ['ark', 'THE GLASS ARK', 'One dome, one forest. If the sky ever ran out of trees, these would start it again.', 1030, 960],
+  ['mother', 'THE MOTHER POOL', 'All the water in the city is filled from here. The koi believe they own it.', -640, -1310],
+  ['arch', 'THE RAINBOW ARCH', 'Built to prove that a rainbow could be had on a dry day.', 0, -1380],
+]) MARKS.push({ id: MARKS.length, key, name, text, x: rx(x), y: ry(y), cx: rx(x), cy: ry(y) });
+
+export const BOUNCE = new Map(SPOTS.filter(s => s.kind === 'bounce').map((s, n) => [s.id, [{ x: rx(-1250), y: ry(320) }, { x: rx(1400), y: ry(320) }, { x: rx(-300), y: ry(-1000) }][n]]));
+
+// ---- pearls: thirty of them, mostly behind something ----
+export const PEARLS = [
+  [0, -720], [-2180, -420], [-1330, -140], [-880, -140], [880, -140], [1330, -140], [-1880, 300], [1880, -180], [-1120, -1100], [-520, -1330],
+  [520, -1330], [1120, -1100], [-1030, 660], [1030, 640], [-2050, -700], [2050, -700], [-330, 660], [330, 660], [-640, -1680], [330, -1680],
+  [1750, -1320], [2230, 420], [1900, 1350], [-1900, 1250], [-850, 1500], [850, 1500], [-1300, -1250],
+].map(p => at(...p));
+for (const [k, x, y] of [[9, 0, -210], [6, -330, -200], [7, 330, -200]]) PEARLS.push([ROOMS[k].x + x, ROOMS[k].y + y]); // and three indoors
+
+// ---- the green: trees and lamps in rows down the avenues, and a scatter in the parks between ----
+const busy = [...SPOTS.flatMap(s => [[s.x, s.y, 170], ...[...(s.rings ?? []), ...(s.beds ?? []), ...(s.tiles ?? []), ...(s.pads ?? [])].map(([x, y]) => [x, y, 120])]),
+  ...MARKS.map(m => [m.x, m.y, 170]), ...PEARLS.map(([x, y]) => [x, y, 80]), [PORT.x, PORT.y, 320], [FALL.x, FALL.y + 90, 190]];
+const clearFor = (x, y, r) => [[0, 0], [r + 40, 0], [-r - 40, 0], [0, r + 40], [0, -r - 40]].every(([a, b]) => onDeck(x + a, y + b))
+  && roadFar(x, y) > ROAD + r && !POOLS.some(p => inOval(x, y, [p[0], p[1], p[2] + r + 30, p[3] + r + 30]))
+  && !busy.some(([a, b, d]) => Math.hypot(x - a, y - b) < d)
+  && !THINGS.some(o => Math.abs(x - o.x) < o.solid[0] + r + 30 && y > o.y - o.solid[1] - r - 30 && y < o.y + 120);
+const plant = (kind, x, y, solid, more) => { if (clearFor(rx(x), ry(y), 30)) thing(kind, x, y, solid, more); };
+for (let y = 620, n = 0; y < 1350; y += 190, n++) for (const x of [-160, 160]) plant(n % 2 ? 'lamp' : 'tree', x, y, n % 2 ? [22, 22] : [26, 24], { v: 0, r: 15 });
+for (let x = 620, n = 0; x < 1800; x += 210, n++) for (const s of [-1, 1]) plant(n % 2 ? 'lamp' : 'tree', s * x, 300, n % 2 ? [22, 22] : [26, 24], { v: 1, r: 14 });
+for (let k = 0; k < 16; k++) { const a = k / 16 * Math.PI * 2 + 0.2; plant(k % 2 ? 'bench' : 'planter', Math.round(Math.cos(a) * 580), Math.round(150 + Math.sin(a) * 420), [56, 30], { v: k % 3 }); }
+for (let v = 0; v < 15; v++) for (let u = 0; u < 19; u++) {
+  const x = Math.round(-2300 + u * 256 + (lot(u, v, 1) - 0.5) * 130), y = Math.round(-1800 + v * 258 + (lot(u, v, 2) - 0.5) * 130);
+  if (lot(u, v, 3) > 0.5 || !clearFor(rx(x), ry(y), 40) || Math.hypot(x / 640, (y - 150) / 470) < 1) continue;
+  const k = lot(u, v, 4);
+  if (k < 0.65) thing('tree', x, y, [26, 24], { v: Math.floor(lot(u, v, 7) * 3), r: 12 + Math.floor(lot(u, v, 5) * 6) });
+  else thing('bush', x, y, [46, 30], { v: Math.floor(lot(u, v, 6) * 3) });
 }
 
-// ---- street furniture: the gaps between the big things, filled in ----
-for (const c of CELLS) {
-  if (!c.built || c.sight?.[0] === 'cathedral') continue;
-  const s = c.spot, keep = [];
-  if (s) keep.push([s.x, s.y, 300], ...(s.rings ?? []).map(p => [...p, 220]), ...(s.at ?? []).map(p => [...p, 150]), ...(s.beds ?? []).map(p => [...p, 260]), ...(s.tiles ?? []).map(p => [...p, 240]), ...(s.pads ?? []).map(p => [...p, 260]));
-  if (c.sight) keep.push([c.cx, c.cy + 640, 300]);
-  for (let gy = 0; gy < 8; gy++) for (let gx = 0; gx < 8; gx++) {
-    const n = gy * 8 + gx;
-    if (lot(c.i * 7 + n, c.j, 21) > 0.85) continue;
-    const x = Math.round(c.cx - 850 + gx * 243 + (lot(n, c.i, 22) - 0.5) * 130), y = Math.round(c.cy - 850 + gy * 243 + (lot(n, c.j, 23) - 0.5) * 130);
-    if (roadFar(x, y) < 190 || CANALS.some(b => Math.abs(y - canalY(x, b)) < 160) || !onDeck(x, y + 120) || !onDeck(x, y - 120)) continue;
-    if (Math.hypot(x - PORT.x, y - PORT.y) < 420 || (y > PORT.y - 700 && Math.abs(x - PORT.x) < 200)) continue;
-    if (c.pools.some(p => inOval(x, y, [p[0], p[1], p[2] + 130, p[3] + 130])) || c.windows.some(p => inOval(x, y, [p[0], p[1], p[2] + 110, p[3] + 110]))) continue;
-    if (keep.some(([kx, ky, r]) => Math.hypot(x - kx, y - ky) < r)) continue;
-    if (c.objs.some(o => Math.abs(x - o.x) < o.solid[0] + 100 && Math.abs(y - o.y) < o.solid[1] + 100)) continue;
-    const kind = Math.floor(lot(c.i + n * 3, c.j, 24) * 9);
-    if (kind < 2) decor(c, x - c.cx, y - c.cy, 'planter', n + c.i);
-    else if (kind === 2) decor(c, x - c.cx, y - c.cy, 'bench', n + c.j);
-    else if (kind === 3) lamp(c, x - c.cx, y - c.cy);
-    else if (kind < 7) tree(c, x - c.cx, y - c.cy, n);
-    else if (kind === 7) decor(c, x - c.cx, y - c.cy, 'column', n);
-    else if (lot(n, c.i + c.j, 25) < 0.6) decor(c, x - c.cx, y - c.cy, 'kiosk', n);
-    else house(c, x - c.cx, y - c.cy, n);
+const buckets = new Map();
+for (const o of THINGS) for (let u = Math.floor((o.x - o.solid[0]) / GRID); u <= Math.floor((o.x + o.solid[0]) / GRID); u++)
+  for (let v = Math.floor((o.y - o.solid[1]) / GRID); v <= Math.floor((o.y + 14) / GRID); v++) {
+    const k = u * 4096 + v;
+    if (!buckets.has(k)) buckets.set(k, []);
+    buckets.get(k).push(o);
   }
-}
+const bumps = (list, x, y) => list?.some(o => Math.abs(x - o.x) < o.solid[0] && y > o.y - o.solid[1] && y < o.y + 14);
 
-export function cellAt(x, y) {
-  const i = Math.floor((x - X0) / CELL), j = Math.floor((y - Y0) / CELL);
-  return i >= 0 && i < COLS && j >= 0 && j < ROWS ? CELLS[j * COLS + i] : null;
-}
 /** May somebody walk here? */
 export function open(x, y) {
+  const r = y > CITY.y + 5000 && y < SKYLINE ? roomAt(x, y) : null;
+  if (r) return Math.abs(x - r.x) < ROOM_W - 30 && y > r.y - ROOM_H + 70 && y < r.y + ROOM_H - 20 && !bumps(r.things.filter(o => o.solid[0]), x, y);
   if (!onDeck(x, y) || !onDeck(x, y + 40) || !onDeck(x, y - 40) || !onDeck(x - 40, y) || !onDeck(x + 40, y)) return false;
-  if (inCanal(x, y)) return false;
-  const c = cellAt(x, y);
-  if (!c) return true;
-  if (c.pools.some(p => inOval(x, y, p))) return false;
-  return !c.objs.some(o => Math.abs(x - o.x) < o.solid[0] && y > o.y - o.solid[1] && y < o.y + 14);
+  if (wet(x, y)) return false;
+  return !bumps(buckets.get(Math.floor(x / GRID) * 4096 + Math.floor(y / GRID)), x, y);
 }
-// where each bounce pad throws you: the first clear landing two or three squares off
-for (const s of SPOTS) {
-  if (s.kind !== 'bounce') continue;
-  for (let n = 0; n < 12; n++) {
-    const a = (lot(s.id, 4) * 4 + n) * Math.PI / 2 + (n > 3 ? Math.PI / 4 : 0), far = 4400 - Math.floor(n / 4) * 1000, x = Math.round(s.x + Math.cos(a) * far), y = Math.round(s.y + Math.sin(a) * far);
-    const c = cellAt(x, y);
-    if (c?.built && [-60, 0, 60].every(d => open(x + d, y + 420))) { BOUNCE.set(s.id, { x, y: y + 420 }); break; }
-  }
-}
+/** On the deck, or indoors. */
+export const inCity = (x, y) => onDeck(x, y) || !!roomAt(x, y);
+const free = ([x, y]) => {
+  for (let r = 0; r < 500; r += 30) for (let k = 0; k < 12; k++) { const a = k * Math.PI / 6, px = Math.round(x + Math.cos(a) * r), py = Math.round(y + Math.sin(a) * r); if (open(px, py)) return [px, py]; }
+  return [x, y];
+};
+PEARLS.forEach((p, n) => { PEARLS[n] = free(p); });
+for (const s of SPOTS) if (s.kind === 'pop') s.at = s.at.filter(([x, y]) => open(x, y)).slice(0, 14);
+const doorOf = o => ({ x: o.x, y: o.y + 50 });
+const exitOf = r => ({ x: r.x, y: r.y + ROOM_H - 60 });
 
 // ---- the cloud people ----
 const clearLine = (a, b) => { for (let i = 0; i <= 24; i++) if (!open(a.x + (b.x - a.x) * i / 24, a.y + (b.y - a.y) * i / 24)) return false; return true; };
 export const WALKERS = [];
-for (const c of CELLS) {
-  if (!c.built || lot(c.i, c.j, 77) > 0.62) continue;
-  for (let n = 0; n < 24; n++) {
-    const a = { x: Math.round(c.cx + (lot(c.i, c.j, n + 100) * 2 - 1) * 800), y: Math.round(c.cy + (lot(c.j, c.i, n + 130) * 2 - 1) * 800) };
-    const ang = lot(c.i, n, 3) * Math.PI * 2, len = 260 + lot(c.j, n, 4) * 480, b = { x: Math.round(a.x + Math.cos(ang) * len), y: Math.round(a.y + Math.sin(ang) * len * 0.6) };
-    if (!clearLine(a, b)) continue;
-    const w = { a, b, n: WALKERS.length, period: 500 + Math.floor(lot(n, c.i, 8) * 500) };
-    WALKERS.push(w);
-    (c.folk ??= []).push(w);
-    break;
-  }
+for (let n = 0; n < 900 && WALKERS.length < 36; n++) {
+  const a = { x: Math.round(rx((lot(n, 1) * 2 - 1) * 2100)), y: Math.round(ry((lot(n, 2) * 2 - 1) * 1650)) };
+  const ang = lot(n, 3) * Math.PI * 2, len = 220 + lot(n, 4) * 420, b = { x: Math.round(a.x + Math.cos(ang) * len), y: Math.round(a.y + Math.sin(ang) * len * 0.6) };
+  if (clearLine(a, b)) WALKERS.push({ a, b, n: WALKERS.length, period: 500 + Math.floor(lot(n, 8) * 500) });
 }
 /** Where a cloud person is: to and fro along their own short way, pausing at the ends. */
 export function walkerAt(k, tick) {
@@ -275,24 +225,23 @@ export function walkerAt(k, tick) {
 }
 const SAYINGS = [
   'We do not walk, exactly. We drift with intent.',
-  'The deck hums all night. It is how we know we are still up.',
-  'Glide along the blue lanes. Why walk when the floor will do it?',
-  'Long ago there was nothing here but weather. So we built.',
-  'The tube goes from stop to stop, all round the city. Press M if you are lost.',
-  'Somewhere in the fishing holes swims a golden sky ray. I have only heard.',
-  'The glass gardens are warm. Trees like it, and so do I, though I rain a little.',
+  'There are thirty pearls about. Look behind things. Behind big things especially.',
+  'Every door here opens. It is considered rude to have one that does not.',
+  'The waterfall on the west edge sounds hollow. I have said nothing.',
+  'The streets are quicker than the grass. Why walk when the floor will help?',
+  'The tube goes from stop to stop. Press M if you are lost.',
+  'Somewhere in the lagoon swims a golden sky ray. I have only heard.',
   'The bounce pads are perfectly safe. For us. We weigh very little.',
-  'Some of us are pink in the morning. Do not remark on it.',
   'Have you seen the five great sights? Most of us have only seen three.',
   'The post is always short of hands. You have two! Marvellous.',
-  'Ride the big wheel. From the top you can see the edge of the world, or at least of the deck.',
-  'I came up in the bubble car three hundred years ago. The view has not changed. It is still very good.',
+  'Ride the big wheel. From the top you can see the edge of the deck.',
+  'I came up in the bubble car three hundred years ago. It is still very good.',
 ];
 export const FISH = ['PUFF MINNOW', 'BLUE SKIPPER', 'GLASS EEL', 'MINT GUPPY', 'RAIN CARP', 'HALO JELLY', 'PINK DRIFTER', 'THUNDER PIKE', 'PEARL SEAHORSE', 'MOON SUNFISH', 'RAINBOW TROUT', 'GOLDEN SKY RAY'];
 
 // ---- stars: what you get for doing things ----
 export const say = (p, text) => { p.notice = text; p.noticeId = (p.noticeId ?? 0) + 1; };
-export function grow(ws) { ws.stars ??= 0; ws.done ??= {}; ws.fish ??= []; ws.stops ??= []; ws.sights ??= []; ws.beds ??= {}; ws.sent ??= 0; ws.best ??= {}; }
+export function grow(ws) { ws.stars ??= 0; ws.done ??= {}; ws.fish ??= []; ws.stops ??= []; ws.sights ??= []; ws.beds ??= {}; ws.sent ??= 0; ws.best ??= {}; ws.pearls ??= []; }
 function star(ws, player, n, text) {
   const before = ws.stars;
   ws.stars += n;
@@ -325,24 +274,31 @@ export function reach(state, player) {
   if (player.ride) { const b = rideBubble(player.ride.t); return b?.near && !player.ride.popped?.includes(b.n) ? { kind: 'bubble', n: b.n, x: player.x + b.x, y: player.y + b.y - (player.lift ?? 0) } : null; }
   if (player.hop || player.peek || player.sky || player.layer || player.launch) return null;
   if (player.y > SKYLINE) return Math.hypot(player.x - DOCK.x, player.y - DOCK.y) < 190 ? { kind: 'ride', x: DOCK.x, y: DOCK.y - 40 } : null;
-  if (Math.hypot(player.x - PORT.x, player.y - PORT.y) < 190) return { kind: 'ride', down: true, x: PORT.x, y: PORT.y - 40 };
+  const room = player.y > CITY.y + 5000 ? roomAt(player.x, player.y) : null;
+  if (room) {
+    const e = exitOf(room), k = room.things.find(o => o.kind === 'keeper');
+    if (Math.hypot(player.x - e.x, player.y - e.y) < 110) return { kind: 'leave', r: room.k, x: e.x, y: e.y - 40 };
+    if (k && Math.hypot(player.x - k.x, player.y - k.y) < 170) return { kind: 'keeper', r: room.k, x: k.x, y: k.y - 80 };
+    return null;
+  }
+  if (Math.hypot(player.x - PORT.x, player.y - PORT.y) < 170) return { kind: 'ride', down: true, x: PORT.x, y: PORT.y - 40 };
   const g = player.game;
   if (g?.id !== undefined && g.kind === 'fish') return { kind: 'reel', x: SPOTS[g.id].x, y: SPOTS[g.id].y - 200 };
-  const c = cellAt(player.x, player.y);
-  if (!c) return null;
-  const s = c.spot;
-  if (s && !g) {
-    if (s.kind === 'garden') { const n = s.beds.findIndex(([x, y]) => Math.hypot(player.x - x, player.y - y) < 130); if (n >= 0) return { kind: 'water', s, n, x: s.beds[n][0], y: s.beds[n][1] - 60 }; }
-    else if (Math.hypot(player.x - s.x, player.y - s.y) < 170) return { kind: 'do', s, x: s.x, y: s.y - 60 };
+  for (const r of ROOMS) {
+    const d = r.door ? doorOf(r.door) : { x: FALL.x, y: FALL.y + 50 };
+    if (Math.hypot(player.x - d.x, player.y - d.y) < 80) return { kind: 'enter', r: r.k, x: d.x, y: d.y - 60 };
   }
-  const m = MARKS.find(m => Math.hypot(player.x - m.x, player.y - m.y) < 220);
+  if (!g) for (const s of SPOTS) {
+    if (s.kind === 'garden') { const n = s.beds.findIndex(([x, y]) => Math.hypot(player.x - x, player.y - y) < 120); if (n >= 0) return { kind: 'water', s, n, x: s.beds[n][0], y: s.beds[n][1] - 60 }; }
+    else if (Math.hypot(player.x - s.x, player.y - s.y) < 150) return { kind: 'do', s, x: s.x, y: s.y - 60 };
+  }
+  const m = MARKS.find(m => Math.hypot(player.x - m.x, player.y - m.y) < 170);
   if (m) return { kind: 'sight', m, x: m.x, y: m.y - 60 };
-  for (const w of c.folk ?? []) {
+  for (const w of WALKERS) {
     const f = walkerAt(w.n, state.tick);
-    if (Math.hypot(player.x - f.x, player.y - f.y) < 130) return { kind: 'chat', k: w.n, x: f.x, y: f.y - 60 };
+    if (Math.hypot(player.x - f.x, player.y - f.y) < 110) return { kind: 'chat', k: w.n, x: f.x, y: f.y - 60 };
   }
-  const w = c.windows.find(([x, y, rx, ry]) => inOval(player.x, player.y, [x, y, rx + 60, ry + 60]));
-  return w ? { kind: 'engine', x: w[0], y: w[1] - 60 } : null;
+  return null;
 }
 
 export function act(state, ws, player, t, tell) {
@@ -354,8 +310,17 @@ export function act(state, ws, player, t, tell) {
     player.ride.popped.push(t.n);
     if (player.ride.popped.length % 5 === 0) star(ws, player, 1, `${player.ride.popped.length} BUBBLES POPPED!`);
     else say(player, `POP!  ${player.ride.popped.length}`);
+  } else if (t.kind === 'enter') {
+    const r = ROOMS[t.r], e = exitOf(r);
+    player.x = e.x; player.y = e.y - 50;
+    say(player, r.name);
+  } else if (t.kind === 'leave') {
+    const r = ROOMS[t.r], d = r.door ? doorOf(r.door) : { x: FALL.x, y: FALL.y + 50 };
+    player.x = d.x; player.y = d.y + 20;
+  } else if (t.kind === 'keeper') {
+    const lines = ROOMS[t.r].lines;
+    tell(player, lines[(player.heard = (player.heard ?? 0) + 1) % lines.length]);
   } else if (t.kind === 'chat') tell(player, SAYINGS[t.k % SAYINGS.length]);
-  else if (t.kind === 'engine') tell(player, 'Through the glass the great fan turns, slow and blue.', 'A thousand fans like it hold up every tower, tree and pool on this deck.');
   else if (t.kind === 'sight') {
     tell(player, `${t.m.name}.`, t.m.text);
     if (!ws.sights.includes(t.m.id)) { ws.sights.push(t.m.id); star(ws, player, 5, `${t.m.name}  (SIGHT ${ws.sights.length} OF ${MARKS.length})`); }
@@ -410,7 +375,7 @@ function use(state, ws, player, s, tell) {
     say(player, 'UP YOU GO');
     if (!ws.done[s.id]) { ws.done[s.id] = true; star(ws, player, 1, 'THE BUBBLE WHEEL'); }
   } else if (s.kind === 'scope') {
-    const others = [...MARKS.map(m => [m.cx, m.cy, m.name]), ...STOPS.map(p => [p.x, p.y, p.name])].filter(([x, y]) => Math.hypot(x - s.x, y - s.y) > 6000);
+    const others = [...MARKS.map(m => [m.cx, m.cy, m.name]), ...STOPS.map(p => [p.x, p.y, p.name])].filter(([x, y]) => Math.hypot(x - s.x, y - s.y) > 1500);
     const [x, y, name] = others[Math.floor(lot(state.tick, s.id) * others.length)];
     player.peek = { t: 0, n: 500, x, y };
     say(player, `THE FAR GLASS FINDS ${name}`);
@@ -428,7 +393,7 @@ function use(state, ws, player, s, tell) {
     if (p?.to === s.id) { delete player.post; ws.sent++; star(ws, player, 3, `DELIVERED  (${ws.sent} PARCELS SO FAR)`); }
     else if (p) say(player, 'THAT PARCEL GOES TO ANOTHER POST. PRESS M TO SEE WHICH.');
     else {
-      const far = posts.filter(q => Math.hypot(q.x - s.x, q.y - s.y) > 7000), to = far[Math.floor(lot(state.tick, s.id) * far.length)];
+      const far = posts.filter(q => Math.hypot(q.x - s.x, q.y - s.y) > 2000), to = far[Math.floor(lot(state.tick, s.id) * far.length)];
       player.post = { to: to.id };
       say(player, 'A PARCEL FOR A FAR POST. IT IS MARKED ON YOUR MAP (M).');
     }
@@ -438,9 +403,13 @@ function use(state, ws, player, s, tell) {
 /** The games under way, a frame at a time. */
 export function play(state, ws, player) {
   if (player.fed && state.tick - player.fed.at > 500) delete player.fed;
+  grow(ws);
+  for (let n = 0; n < PEARLS.length; n++) if (!ws.pearls.includes(n) && Math.hypot(player.x - PEARLS[n][0], player.y - PEARLS[n][1]) < 70) { // walked into a pearl
+    ws.pearls.push(n);
+    star(ws, player, 1, ws.pearls.length === PEARLS.length ? 'THE LAST PEARL! EVERY ONE OF THEM' : `A PEARL!  ${ws.pearls.length} OF ${PEARLS.length}`);
+  }
   const g = player.game;
   if (!g) return;
-  grow(ws);
   const s = SPOTS[g.id];
   if (!s || Math.hypot(player.x - s.x, player.y - s.y) > (g.kind === 'fish' ? 420 : 2200)) { delete player.game; return say(player, 'YOU WANDERED OFF. THE GAME IS OVER.'); }
   if (g.kind === 'fish') { if (state.tick === g.bite) say(player, 'A BITE!  PRESS E!'); if (state.tick > g.bite + 60) { delete player.game; say(player, 'IT SLIPPED AWAY'); } return; }

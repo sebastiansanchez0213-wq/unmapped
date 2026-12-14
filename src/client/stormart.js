@@ -11,7 +11,6 @@ import * as Aero from '../sim/aero.js';
 import * as Works from '../sim/works.js';
 import { paintWorks, paintHatches, paintMarks, standingWorks, standingFight, shadeWorks, hudWorks, worksMap } from './worksart.js';
 import { heaven, paintCity, cable, standingCity, capsule, cityHud, cityChart } from './aeroart.js';
-import { DISTRICTS } from '../sim/aeroplan.js';
 
 const D = 6;        // one pixel of this world, the same chunk as the rest of the game's ground
 const U = 4 / 6;    // the sketches below are measured in 4s
@@ -747,7 +746,7 @@ export function hudStorm(g, ws) {
   }
   if (!open || !v) return;
   if (Works.below(v.y)) return worksMap(g, ws, v);
-  if (v.y < Aero.SKYLINE) return cityMap(g, v, ws);
+  if (v.y < Aero.SKYLINE) return cityMap(g, Aero.roomAt(v.x, v.y) ? { ...v, x: Aero.ROOMS[Aero.roomAt(v.x, v.y).k].door?.x ?? Aero.FALL.x, y: Aero.ROOMS[Aero.roomAt(v.x, v.y).k].door?.y ?? Aero.FALL.y } : v, ws);
   g.color(12, 8, 24, 244);
   g.fill(MX - 8, 4, MAPW + 16, MAPH + 50);
   const ctx = g.ctx, was = ctx.imageSmoothingEnabled;
@@ -778,11 +777,10 @@ export function hudStorm(g, ws) {
 const textWidthOf = s => s.length * 6;
 /** Up in the city, M shows the city: tube stops in yellow, things to do in pink, the great sights in white. */
 function cityMap(g, v, ws) {
-  const { picture, at } = cityChart(), k = 1.75, w = picture.width * k, h = picture.height * k, x = (W - w) / 2, y = 52;
+  const { picture, at } = cityChart(), k = 1, w = picture.width * k, h = picture.height * k, x = (W - w) / 2, y = 52;
   g.color(8, 48, 110, 246);
   g.fill(x - 14, 4, w + 28, h + 100);
   g.label('THE SKY CITY   (M CLOSES)', W / 2, 24, 2, '#ffffff');
-  for (const d of DISTRICTS) { const [px, py] = at(...d.at); g.color(8, 24, 56, 190); g.fill(x + px * k - d.name.length * 3 - 4, y + py * k - 8, d.name.length * 6 + 8, 16); g.label(d.name, x + px * k, y + py * k, 1, '#ffffff'); }
   const ctx = g.ctx, was = ctx.imageSmoothingEnabled;
   ctx.imageSmoothingEnabled = false;
   ctx.drawImage(picture, x, y, w, h);
@@ -790,8 +788,8 @@ function cityMap(g, v, ws) {
   const spot = (wx, wy, col, r = 3) => { const [i, j] = at(wx, wy); g.color(10, 30, 70); g.fill(x + i * k - r - 2, y + j * k - r - 2, r * 2 + 4, r * 2 + 4); g.color(...col); g.fill(x + i * k - r, y + j * k - r, r * 2, r * 2); };
   for (const s of Aero.SPOTS) if (s.kind !== 'tube') spot(s.x, s.y, ws.done?.[s.id] ? [150, 150, 170] : [255, 96, 176], 2);
   for (const h of Works.HATCHES) spot(h.x, h.y, [40, 40, 60], 4);
-  for (const s of Aero.STOPS) { spot(s.x, s.y, [255, 214, 64], 4); const [i, j] = at(s.x, s.y); g.label(s.name.replace(' STOP', ''), x + i * k, y + j * k + 12, 1, '#0c3878'); }
-  for (const m of Aero.MARKS) { spot(m.cx, m.cy, [255, 255, 255], 5); const [i, j] = at(m.cx, m.cy); g.label(m.name, x + i * k, y + j * k - 12, 1, '#0c3878'); }
+  for (const s of Aero.STOPS) spot(s.x, s.y, [255, 214, 64], 4);
+  for (const m of Aero.MARKS) spot(m.cx, m.cy, [255, 255, 255], 5);
   if (v.post) { const to = Aero.SPOTS[v.post.to]; spot(to.x, to.y, [255, 140, 40], 6); }
   spot(Aero.PORT.x, Aero.PORT.y, [96, 255, 200], 5);
   if (Math.floor(Date.now() / 350) % 2) spot(v.x, v.y, [230, 50, 50], 5);
@@ -802,6 +800,8 @@ export const ridingStorm = (ws, o) => !!o.sky || !!o.ride || !!o.hop;
 /** The view is held by the far glass, or by the middle of the big wheel. */
 export function cameraStorm(ws, o) {
   if (Works.inRing(o.x, o.y)) return { x: Works.RING.x, y: Works.RING.y + 10 }; // a fight in the ring holds still
+  const room = !ws.works?.scene && o.y < Aero.SKYLINE && !o.ride && Aero.roomAt(o.x, o.y);
+  if (room) return { x: room.x, y: room.y - 30 }; // indoors the view holds still too
   const scene = o.y < Aero.SKYLINE && !o.ride && ws.works?.scene;
   if (scene) { // a cutscene takes the view, gliding from shot to shot
     const steps = Works.SCENES[scene.id], spot = step => {

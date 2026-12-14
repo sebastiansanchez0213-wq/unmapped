@@ -431,7 +431,7 @@ export const stormloom = {
       if (p.y < Aero.SKYLINE) { // up in the city: the islands' rules do not apply
         delete p.sky; delete p.wing; delete p.layer; delete p.launch; delete p.fall; p.lift = 0;
         if (Works.below(p.y)) { if (!p.hover?.on && p.power?.kind !== 'float' && !Works.open(p.x, p.y)) [p.x, p.y] = Works.LADDERS[2]; continue; }
-        if (!p.hover?.on && !Aero.onDeck(p.x, p.y)) { p.x = Aero.PORT.x; p.y = Aero.PORT.y - 60; }
+        if (!p.hover?.on && !Aero.inCity(p.x, p.y)) { p.x = Aero.PORT.x; p.y = Aero.PORT.y - 60; }
         Aero.play(state, ws, p);
         continue;
       }
@@ -497,7 +497,7 @@ export const stormloom = {
     const t = inReach(state, ws, player);
     if (!t) return;
     if (t.kind.startsWith('w_')) return Works.act(state, ws, player, t, tell);
-    if (['ride', 'bubble', 'chat', 'engine', 'sight', 'water', 'reel', 'do'].includes(t.kind)) return Aero.act(state, ws, player, t, tell);
+    if (['ride', 'bubble', 'chat', 'keeper', 'enter', 'leave', 'sight', 'water', 'reel', 'do'].includes(t.kind)) return Aero.act(state, ws, player, t, tell);
     if (t.kind === 'watch') {
       const kind = FLIERS[t.k][0];
       ws.seen[kind] = true;
@@ -552,7 +552,7 @@ export const stormloom = {
     return [
       ...(ws.city && Works.goal(ws) ? [Works.goal(ws)] : []),
       [ws.city ? 'RIDE THE BUBBLE CAR TO THE SKY CITY: DONE' : 'RIDE THE BUBBLE CAR UP TO THE SKY CITY', !!ws.city],
-      ...(ws.city ? [[`EXTRA: SKY STARS ${ws.stars}/150`, ws.stars >= 150, true], [`EXTRA: THE FIVE GREAT SIGHTS (${ws.sights.length}/${Aero.MARKS.length})`, ws.sights.length >= Aero.MARKS.length, true],
+      ...(ws.city ? [[`EXTRA: SKY PEARLS ${ws.pearls.length}/${Aero.PEARLS.length}`, ws.pearls.length >= Aero.PEARLS.length, true], [`EXTRA: THE FIVE GREAT SIGHTS (${ws.sights.length}/${Aero.MARKS.length})`, ws.sights.length >= Aero.MARKS.length, true],
         [`EXTRA: TUBE STOPS VISITED (${ws.stops.length}/${Aero.STOPS.length})`, ws.stops.length >= Aero.STOPS.length, true], [`EXTRA: SKY FISH CAUGHT (${ws.fish.length}/${Aero.FISH.length})`, ws.fish.length >= Aero.FISH.length, true]] : []),
       [ws.tamed ? 'PICK SKYBERRIES: DONE' : `PICK SKYBERRIES (${Math.min(3, picked(ws))}/3)`, ws.tamed || picked(ws) >= 3],
       [ws.tamed ? 'BEFRIEND THE CLOUDWING: DONE' : 'TAKE THEM TO THE CLOUDWING ON THE EAST SIDE', ws.tamed],

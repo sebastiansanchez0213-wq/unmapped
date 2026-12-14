@@ -58,8 +58,8 @@ function clearNear(x, y) {
   return { x, y };
 }
 export const HATCHES = [
-  [Aero.PORT.x + 420, Aero.PORT.y - 260, 2], [Aero.CITY.x, Aero.CITY.y - 6000, 0], [Aero.CITY.x + 9000, Aero.CITY.y + 4500, 1],
-  [Aero.CITY.x - 9000, Aero.CITY.y + 4500, 3], [Aero.CITY.x + 5000, Aero.CITY.y + 9200, 2], [Aero.CITY.x - 5000, Aero.CITY.y + 9200, 2],
+  [Aero.PORT.x + 420, Aero.PORT.y - 160, 2], [Aero.CITY.x - 420, Aero.CITY.y - 1000, 0], [Aero.CITY.x + 2050, Aero.CITY.y + 140, 1],
+  [Aero.CITY.x - 2050, Aero.CITY.y + 380, 3], [Aero.CITY.x + 800, Aero.CITY.y + 1420, 2], [Aero.CITY.x - 800, Aero.CITY.y + 1420, 2],
 ].map(([x, y, ladder]) => ({ ...clearNear(x, y), ladder }));
 const UP = [1, 2, 0, 3]; // the hatch each ladder (north, east, south, west) comes up by
 
@@ -73,7 +73,7 @@ const floor = (x0, y0, x1, y1, back) => ({ x: O.x + (x0 + x1) / 2, y: O.y + (y0 
 export const ARENAS = {
   heart: floor(-800, 200, 800, 590, at(-520, 430)), north: floor(-510, -2480, 510, -2060, at(-450, -2180)), east: floor(2590, -100, 3410, 390, at(2650, 200)),
   south: floor(-510, 2060, 510, 2450, at(-450, 2220)), west: floor(-3410, -100, -2590, 390, at(-2650, 200)),
-  plaza: plaza(1000, 9000),
+  plaza: plaza(0, 450),
 };
 
 
