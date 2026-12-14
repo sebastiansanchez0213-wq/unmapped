@@ -11,6 +11,7 @@ import * as Aero from '../sim/aero.js';
 import * as Works from '../sim/works.js';
 import { paintWorks, paintHatches, paintMarks, standingWorks, standingFight, shadeWorks, hudWorks, worksMap } from './worksart.js';
 import { heaven, paintCity, cable, standingCity, capsule, cityHud, cityChart } from './aeroart.js';
+import { DISTRICTS } from '../sim/aeroplan.js';
 
 const D = 6;        // one pixel of this world, the same chunk as the rest of the game's ground
 const U = 4 / 6;    // the sketches below are measured in 4s
@@ -781,6 +782,7 @@ function cityMap(g, v, ws) {
   g.color(8, 48, 110, 246);
   g.fill(x - 14, 4, w + 28, h + 100);
   g.label('THE SKY CITY   (M CLOSES)', W / 2, 24, 2, '#ffffff');
+  for (const d of DISTRICTS) { const [px, py] = at(...d.at); g.color(8, 24, 56, 190); g.fill(x + px * k - d.name.length * 3 - 4, y + py * k - 8, d.name.length * 6 + 8, 16); g.label(d.name, x + px * k, y + py * k, 1, '#ffffff'); }
   const ctx = g.ctx, was = ctx.imageSmoothingEnabled;
   ctx.imageSmoothingEnabled = false;
   ctx.drawImage(picture, x, y, w, h);

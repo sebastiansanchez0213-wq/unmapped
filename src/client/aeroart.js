@@ -3,13 +3,16 @@
 
 import { VIEW_W as W, VIEW_H as H } from '../sim/space.js';
 import * as A from '../sim/aero.js';
+import { DISTRICTS, districtAt, roadAt, ROAD } from '../sim/aeroplan.js';
+import { LOOK, sectorArt, floorDot, roadDot, noise } from './aerosectors.js';
 
-const P = 4; // one art dot
+const P = 8; // one dot on screen: big and chunky
+const S = 4; // the sketches below are measured in 4s, and thinned out to P as they are painted
 const canvas = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h });
 const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
 const tone = (h, to, k) => '#' + hex(h).map((v, i) => Math.round(v + (hex(to)[i] - v) * k).toString(16).padStart(2, '0')).join('');
 const clear = (h, a) => `rgba(${hex(h).join(',')},${a})`;
-const lot = (a, b) => { const h = Math.imul((a | 0) * 374761393 + (b | 0) * 668265263, 1274126177); return ((h ^ (h >>> 15)) >>> 0) / 4294967296; };
+const lot = (a, b) => { let h = Math.imul((a | 0) * 374761393 + (b | 0) * 668265263, 1274126177); h = Math.imul(h ^ (h >>> 13), 1911520717); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 const wrap = (v, m) => ((v % m) + m) % m;
 const snap = v => Math.round(v / P) * P;
 
@@ -34,6 +37,34 @@ const orb = (cx, cy, rx, ry, c, g) => shine((a, b) => ((a - cx) / (rx + 0.3)) **
 const slab = (Q, c, g) => { const xs = Q.map(p => p[0]), ys = Q.map(p => p[1]); shine((x, y) => { let on = false; for (let i = 0, j = Q.length - 1; i < Q.length; j = i++) { const [a, b] = Q[i], [d, e] = Q[j]; if ((b > y) !== (e > y) && x < (d - a) * (y - b) / (e - b) + a) on = !on; } return on; }, [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)], c, g); };
 const leaf = (x, y, r) => { R(x - 1, y - r, 3, r + 1, '#a87048'); orb(x, y - r - r + 1, r, r, '#48c82c'); };
 
+/** Thins a sketch to the chunkier grid: each dot takes the commonest colour under it, then gets a dark rim. */
+function thin(src) {
+  const k = P / S, w = Math.ceil(src.width / k) + 2, h = Math.ceil(src.height / k) + 2, from = src.getContext('2d').getImageData(0, 0, src.width, src.height).data;
+  const c = canvas(w, h), g = c.getContext('2d'), img = g.createImageData(w, h), to = img.data;
+  for (let y = 0; y < h - 2; y++) for (let x = 0; x < w - 2; x++) {
+    const seen = new Map();
+    let empty = 0, best = -1, most = 0;
+    for (const fy of [0.25, 0.75]) for (const fx of [0.25, 0.75]) {
+      const u = Math.floor((x + fx) * k), v = Math.floor((y + fy) * k), o = (v * src.width + u) * 4;
+      if (u >= src.width || v >= src.height || from[o + 3] < 30) { empty++; continue; }
+      const key = (from[o] << 24 | from[o + 1] << 16 | from[o + 2] << 8 | from[o + 3]) >>> 0, n = (seen.get(key) ?? 0) + 1;
+      seen.set(key, n);
+      if (n > most) { most = n; best = o; }
+    }
+    if (empty > 2 || best < 0) continue;
+    to.set(from.subarray(best, best + 4), ((y + 1) * w + x + 1) * 4);
+  }
+  const solid = (x, y) => x >= 0 && y >= 0 && x < w && y < h && to[(y * w + x) * 4 + 3] > 200;
+  const rim = [];
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    if (to[(y * w + x) * 4 + 3]) continue;
+    const n = [[0, -1], [-1, 0], [1, 0], [0, 1]].find(([a, b]) => solid(x + a, y + b));
+    if (n) rim.push([(y * w + x) * 4, ((y + n[1]) * w + x + n[0]) * 4]);
+  }
+  for (const [o, n] of rim) { to[o] = to[n] * 0.45; to[o + 1] = to[n + 1] * 0.4; to[o + 2] = to[n + 2] * 0.45 + 30; to[o + 3] = 255; }
+  g.putImageData(img, 0, 0);
+  return c;
+}
 /** A picture painted once: `w` by `h` dots, with its foot (the spot it stands on) at (ax, ay). */
 const made = new Map();
 function art(key, w, h, ax, ay, draw) {
@@ -44,7 +75,7 @@ function art(key, w, h, ax, ay, draw) {
     pad = c.getContext('2d');
     draw();
     pad = was;
-    made.set(key, a = { c, ax, ay });
+    made.set(key, a = { c: thin(c), ax: ax * S / P + 1, ay: ay * S / P + 1 });
   }
   return a;
 }
@@ -65,8 +96,8 @@ const towerArt = o => art(`tower${o.w},${o.h},${o.c}`, o.w + 20, o.h + 14, (o.w 
 });
 const houseArt = o => art(`house${o.c}`, 76, 52, 38, 46, () => {
   pill(8, 12, 60, 36, 16, '#f4faff'); pill(14, 6, 48, 12, 6, o.c);
-  for (const x of [16, 27, 44, 55]) { R(x - 1, 23, 7, 11, '#2870b8'); R(x, 24, 5, 9, '#40c0f0'); R(x, 24, 5, 3, '#d8fcff'); }
-  R(32, 30, 12, 18, '#2870b8'); R(34, 32, 8, 16, '#1c98d8'); R(35, 33, 2, 13, '#b0f0ff');
+  for (const x of [19, 57]) { orb(x, 28, 6, 7, '#2870b8'); orb(x, 28, 4, 5, '#40c0f0'); }
+  orb(38, 36, 9, 10, '#2870b8'); orb(38, 38, 6, 8, '#1c98d8');
   pill(30, 45, 16, 5, 2, '#d8ecf8');
 });
 const treeArt = r => art(`tree${r}`, r * 2 + 10, r * 3 + 8, r + 5, r * 3 + 4, () => { R(r + 1, r * 3 + 3, 9, 1, 'rgba(10,60,120,0.3)'); leaf(r + 5, r * 3 + 3, r); });
@@ -100,27 +131,27 @@ const decorArt = o => art(`decor${o.style}${o.v}`, 56, 56, 28, 50, () => {
   if (o.style === 'planter') {
     for (let k = 0; k < 5; k++) orb(12 + k * 8, 40 - (k % 2) * 3, 5, 5, '#48c82c');
     for (let k = 0; k < 6; k++) R(11 + k * 7, 35 + (k * 3) % 5, 2, 2, ['#ffffff', '#ff88c8', '#ffe060'][(k + o.v) % 3]);
-    pill(6, 42, 44, 10, 4, '#f4faff'); R(9, 47, 38, 1, c);
+    orb(28, 46, 22, 6, '#f4faff'); orb(28, 49, 14, 2, c);
   } else if (o.style === 'bench') {
-    for (const x of [12, 40]) R(x, 40, 4, 11, '#80a8d0');
-    pill(8, 30, 40, 7, 3, c); pill(7, 40, 42, 7, 3, '#f4faff');
+    for (const x of [15, 41]) orb(x, 47, 3, 5, '#80a8d0');
+    orb(28, 32, 19, 4, c); orb(28, 41, 22, 5, '#f4faff');
   } else if (o.style === 'column') {
     pill(21, 12, 14, 36, 6, c); for (let k = 0; k < 5; k++) R(25 + (k * 5) % 7, 42 - k * 6, 2, 2, '#ffffff');
     pill(17, 46, 22, 7, 3, '#f4faff'); pill(17, 8, 22, 7, 3, '#f4faff');
   } else {
-    pill(10, 22, 36, 30, 8, '#f4faff'); orb(28, 20, 22, 9, c); R(16, 30, 24, 12, '#2870b8'); R(18, 32, 20, 8, '#60d0f8'); R(18, 32, 20, 2, '#e0ffff');
+    orb(28, 38, 18, 15, '#f4faff'); orb(28, 22, 23, 9, c); orb(28, 37, 12, 7, '#2870b8'); orb(28, 37, 10, 5, '#60d0f8');
     R(27, 4, 2, 8, '#e8f4ff'); orb(28, 5, 3, 3, '#a0f8e0');
   }
 });
 const stationArt = () => art('station', 120, 86, 60, 76, () => {
-  pill(8, 30, 104, 46, 20, '#f4faff'); orb(60, 30, 52, 20, '#40c8e8');
-  R(38, 44, 44, 32, '#1870b8'); R(41, 47, 38, 29, '#60d8f8'); R(44, 50, 6, 22, '#e0ffff'); R(59, 47, 2, 29, '#1870b8');
+  orb(60, 52, 52, 24, '#f4faff'); orb(60, 30, 52, 20, '#40c8e8');
+  orb(60, 62, 23, 19, '#1870b8'); orb(60, 63, 19, 16, '#60d8f8'); orb(52, 57, 4, 7, '#e0ffff');
   R(58, 0, 4, 12, '#e8f4ff'); orb(60, 6, 5, 5, '#ffe060');
   for (const x of [20, 100]) orb(x, 56, 6, 6, '#a0f8e0');
 });
 const kioskPostArt = () => art('cloudpost', 80, 76, 40, 68, () => {
-  pill(12, 26, 56, 42, 12, '#f4faff'); orb(40, 26, 34, 14, '#ff9840'); R(24, 40, 32, 18, '#2870b8'); R(26, 42, 28, 14, '#c8f4ff');
-  for (const x of [28, 44]) { R(x, 48, 10, 8, '#ffc870'); R(x, 51, 10, 1, '#b86820'); }
+  orb(40, 47, 28, 22, '#f4faff'); orb(40, 26, 34, 14, '#ff9840'); orb(40, 49, 17, 11, '#2870b8'); orb(40, 49, 14, 8, '#c8f4ff');
+  orb(33, 52, 6, 4, '#ffc870'); orb(48, 50, 6, 5, '#ffc870');
   R(38, 0, 3, 14, '#e8f4ff'); R(41, 1, 12, 7, '#ff9840');
 });
 const stageArt = () => art('stage', 190, 96, 95, 84, () => {
@@ -224,7 +255,7 @@ function scenery(ctx, cx, cy, clock) {
 }
 
 // ---- the deck itself, painted a square at a time ----
-const SIZE = 120, SPAN = SIZE * P, HULL = 46; // dots, units, and how deep the hull hangs below the deck
+const SIZE = 60, SPAN = SIZE * P, HULL = 23; // dots, units, and how deep the hull hangs below the deck
 const chunks = new Map();
 function dotColour(x, y, i, j) {
   if (!A.onDeck(x, y)) {
@@ -232,16 +263,17 @@ function dotColour(x, y, i, j) {
     while (d <= HULL && !A.onDeck(x, y - d * P)) d++;
     if (d > HULL) return null;
     if (d === 1 || d === HULL) return '#2c6cb0';
-    if (d < 5) return '#f4fcff';
-    if (d < 7) return '#80b4e0';
-    const u = ((i % 22) + 22) % 22;
-    if (d > 14 && d < 21 && u > 4 && u < 13) return d === 15 ? '#d0ffff' : u === 5 || u === 12 || d === 20 ? '#1c5c98' : '#40b8e8';
-    if (d === 27 || d === 28) return '#40f0f8';
-    if (u === 0) return '#8cacd0';
-    return d < 24 ? '#d4e6f6' : d < 36 ? '#b8d0ea' : '#98b4d8';
+    if (d < 4) return '#f4fcff';
+    if (d < 5) return '#80b4e0';
+    const port = Math.hypot(wrap(i, 12) - 6, d - 9);
+    if (port < 3) return port < 2 ? '#d0ffff' : '#1c5c98';
+    if (d === 15) return '#40f0f8';
+    return d < 12 ? '#d4e6f6' : d < 18 ? '#b8d0ea' : '#98b4d8';
   }
   if (!A.onDeck(x, y + 9) || !A.onDeck(x - 9, y) || !A.onDeck(x + 9, y) || !A.onDeck(x, y - 9)) return '#2c6cb0';
   if (!A.onDeck(x, y + 34) || !A.onDeck(x - 34, y) || !A.onDeck(x + 34, y) || !A.onDeck(x, y - 34)) return !A.onDeck(x, y + 20) ? '#c8e0f4' : '#ffffff';
+  const sector = DISTRICTS[districtAt(x + (noise(x, y, 420, 1) - 0.5) * 1900 + (noise(x, y, 90, 3) - 0.5) * 520 + (lot(i, j) - 0.5) * 120,
+    y + (noise(x, y, 420, 2) - 0.5) * 1900 + (noise(x, y, 90, 4) - 0.5) * 520 + (lot(j, i) - 0.5) * 120)].key, look = LOOK[sector];
   const cell = A.cellAt(x, y);
   if (cell) {
     for (const w of cell.windows) {
@@ -251,73 +283,38 @@ function dotColour(x, y, i, j) {
     }
     for (const p of cell.pools) {
       const d = ((x - p[0]) / p[2]) ** 2 + ((y - p[1]) / p[3]) ** 2;
-      if (d <= 1) return d > 0.84 ? '#f4faff' : d > 0.76 ? '#58a0d0' : lot(i >> 3, j) < 0.06 ? '#d8ffff' : y < p[1] - p[3] * 0.3 ? '#1898d8' : '#20b8ec';
+      if (d <= 1) return d > 0.84 ? look.lawn[0] : d > 0.76 ? look.water[2] : noise(x * 0.45, y * 1.6, 110, 6) > 0.8 ? look.water[0] : y < p[1] - p[3] * 0.3 ? look.water[2] : look.water[3];
       if (d <= 1.14) return '#88b8dc';
     }
   }
   for (const base of A.CANALS) {
-    if (Math.abs(y - base) > 240) continue;
+    if (Math.abs(y - base) > 700) continue;
     const bank = Math.abs(y - A.canalY(x, base)) - A.CANAL;
-    if (A.onBridge(x) && bank < 34) return bank > 24 ? '#2c6cb0' : ((j % 6) + 6) % 6 === 0 ? '#a8d0ec' : '#e8f8ff';
-    if (bank < 0) return bank > -12 ? '#e0ffff' : lot((i + j * 3) >> 3, j) < 0.07 ? '#c8fcff' : y < A.canalY(x, base) - 30 ? '#1494d0' : '#30c0f0';
+    if (A.onBridge(x, y) && bank < 34) {
+      const r = roadAt(x, y);
+      return bank > 22 ? look.water[2] : r.d < ROAD ? roadDot(sector, r.d, r.along, i, j) : floorDot(sector, x, y, i, j);
+    }
+    if (bank < 0) return bank > -12 ? look.water[0] : noise(x * 0.45, y * 1.6, 90, 5) > 0.74 ? look.water[1] : y < A.canalY(x, base) - 30 ? look.water[2] : look.water[3];
     if (bank < 24) return bank < 8 ? '#2c6cb0' : '#f4faff';
   }
-  const lane = Math.min(A.laneX(x), A.laneY(y));
-  if (lane < 110) {
-    if (lane > 92) return '#48b8e8';
-    if (lane > 80) return '#ffffff';
-    const along = A.laneX(x) < A.laneY(y) ? j : i;
-    return ((along + Math.floor(lane / 4)) % 24 + 24) % 24 < 3 ? '#e8ffff' : '#bcecfc';
-  }
+  const road = roadAt(x, y);
+  if (road.d < ROAD) return roadDot(sector, road.d, road.along, i, j);
   if (cell) {
     for (const l of cell.lawns) {
       const d = ((x - l[0]) / l[2]) ** 2 + ((y - l[1]) / l[3]) ** 2;
       if (d > 1.1) continue;
-      if (d > 1) return '#f4faff';
-      if (d > 0.93) return '#2c8c30';
-      const h = lot(i, j);
-      if (h < 0.004) return '#ffffff';
-      if (h < 0.007) return '#ffe870';
-      if (lot(i, j >> 1) < 0.05) return '#90ee48';
-      const band = Math.sin((x + y * 1.7) / 190);
-      return band > 0.55 ? '#74dc38' : band < -0.6 ? '#48bc28' : '#5cd02c';
+      const [kerb, edge, speck, fleck, tuft, high, low, mid] = look.lawn;
+      if (d > 1) return kerb;
+      if (d > 0.93) return edge;
+      return noise(x, y, 230, 7) > 0.56 ? high : mid;
     }
     for (const w of [...cell.pools, ...cell.windows]) {
       const d = Math.sqrt(((x - w[0]) / w[2]) ** 2 + ((y - w[1]) / w[3]) ** 2);
-      if (d > 1.2 && d < 1.27) return '#70d0f0';
-      if (d > 1.38 && d < 1.42) return '#a8e8c8';
+      if (d > 1.2 && d < 1.27) return look.chart[1];
+      if (d > 1.38 && d < 1.42) return look.lawn[0];
     }
   }
-  if (cell) {
-    // inlaid in the floor of each square: rings, a diamond or a many-petalled flower
-    const dx = x - cell.cx, dy = (y - cell.cy) * 1.25, d = Math.hypot(dx, dy), v = (cell.i * 3 + cell.j * 5) % 4;
-    const pale = ['#c4f0e4', '#d4e0ff', '#ffe4f0', '#fff0c8'][v], deep = ['#58d0b0', '#80a0f0', '#f098c0', '#f0c060'][v];
-    const edge = v === 0 ? d : v === 1 ? (Math.abs(dx) + Math.abs(dy)) * 0.8 : v === 2 ? d / (1 + 0.14 * Math.cos(Math.atan2(dy, dx) * 8)) : Math.max(Math.abs(dx), Math.abs(dy)) * 1.1;
-    if (edge < 800) {
-      if (edge > 776 || (edge > 560 && edge < 576)) return deep;
-      if (edge > 700) return pale;
-      if (edge < 560 && edge > 500) return ((i + j) >> 1) % 6 < 3 ? pale : '#ffffff';
-      if (edge < 220) return edge > 196 ? deep : edge > 150 ? '#ffffff' : pale;
-    }
-  }
-  // the polished floor: big pale tiles, each a little brighter at the top
-  const tx = ((i % 32) + 32) % 32, ty = ((j % 24) + 24) % 24;
-  if (tx === 0 || ty === 0) return '#b4d8f0';
-  // set into some tiles: a tuft of grass and flowers, a round floor light, or a grating over the engines
-  const what = lot(Math.floor(i / 32) + 911, Math.floor(j / 24) * 7 + 3), ux = tx - 16, uy = (ty - 12) * 1.4, far = Math.hypot(ux, uy);
-  if (what < 0.11) {
-    for (const [fx, fy, c] of [[-4, -2, '#ff88c8'], [3, 1, '#ffe060'], [0, -5, '#ffffff']]) if (Math.abs(ux - fx) + Math.abs(uy - fy) < 2.5) return c;
-    if (far < 8) return uy < -2 ? '#90ee48' : '#5cd02c';
-    if (far < 9.5) return '#2c8c30';
-    if (far < 11.5) return '#ffffff';
-  } else if (what < 0.19) {
-    if (far < 3) return '#ffffff';
-    if (far < 6) return '#68f0e0';
-    if (far < 7.5) return '#2c90c0';
-  } else if (what < 0.23 && Math.abs(ux) < 10 && Math.abs(ty - 12) < 6) return Math.abs(ux) > 8 || Math.abs(ty - 12) > 4 ? '#78a8d0' : tx % 3 === 0 ? '#2870b8' : '#a8d0ec';
-  if (tx === 1 || ty === 1) return '#ffffff';
-  if (tx + ty > 8 && tx + ty < 13 && ty < 10) return '#fafeff';
-  return ty < 9 ? '#eef8fe' : ty < 17 ? '#e2f2fc' : '#d8ecfa';
+  return floorDot(sector, x, y, i, j);
 }
 function chunk(cx, cy) {
   const key = `${cx},${cy}`;
@@ -358,11 +355,11 @@ for (let x = A.CITY.x - 17500; x <= A.CITY.x + 17500; x += 2500) THRUSTERS.push(
 /** Under the deck: the thrusters with their jets. */
 function engines(ctx, cx, cy, clock) {
   for (const { x, y, w } of THRUSTERS) {
-    const sx = x - cx, sy = y - cy + 120, long = w;
+    const sx = x - cx, sy = y - cy + 120, long = Math.round(w * S / P);
     if (sx < -200 || sx > W + 200 || sy < -500 || sy > H + 100) continue;
     for (let k = 0; k < long; k++) {
-      const half = Math.max(1, Math.round((w / 2 - 6) * (1 - k / long) + Math.sin(k * 0.5 - clock * 0.4) * 1.5));
-      fill(ctx, sx - half * P, sy + (30 + k) * P, half * 2 * P, P, k < long * 0.3 ? '#ffffff' : k < long * 0.65 ? 'rgba(130,250,255,0.85)' : 'rgba(60,190,255,0.55)');
+      const half = Math.max(1, Math.round((w / 2 - 6) * S / P * (1 - k / long) + Math.sin(k * 0.7 - clock * 0.4)));
+      fill(ctx, sx - half * P, sy + 30 * S + k * P, half * 2 * P, P, k < long * 0.3 ? '#ffffff' : k < long * 0.65 ? 'rgba(130,250,255,0.85)' : 'rgba(60,190,255,0.55)');
     }
     put(ctx, art(`thruster${w}`, w + 8, 40, (w >> 1) + 4, 2, () => { slab([[4, 4], [w + 4, 4], [w - 4, 30], [12, 30]], '#b8d0e8'); pill(2, 1, w + 4, 8, 3, '#eef6ff'); R(14, 20, w - 20, 3, '#40e0f8'); }), sx, sy);
   }
@@ -398,7 +395,7 @@ function floorOf(ctx, s, cx, cy, clock, ws, me) {
     const show = g ? Math.floor((clock - g.start - 60) / 45) : -1, lit = g && show >= 0 && show < g.order.length && (clock - g.start - 60) % 45 < 30 ? g.order[show] : g?.on ?? -1;
     s.pads.forEach(([px, py], k) => { spot(px - cx, py - cy, 120, 90, '#2c6cb0'); spot(px - cx, py - cy - 6, 106, 78, k === lit ? '#ffffff' : PADS[k]); spot(px - cx, py - cy - 14, 62, 40, k === lit ? PADS[k] : '#ffffff'); spot(px - cx, py - cy - 12, 52, 32, PADS[k]); });
   } else if (s.kind === 'rush') {
-    s.tiles.forEach(([px, py], n) => { const lit = g?.lit.includes(n); fill(ctx, px - cx - 112, py - cy - 112, 224, 224, '#2c6cb0'); fill(ctx, px - cx - 104, py - cy - 104, 208, 208, lit ? '#80ff90' : '#d8f4ff'); fill(ctx, px - cx - 96, py - cy - 96, 192, 40, lit ? '#d8ffd8' : '#ffffff'); });
+    s.tiles.forEach(([px, py], n) => { const lit = g?.lit.includes(n); spot(px - cx, py - cy, 114, 100, '#2c6cb0'); spot(px - cx, py - cy - 6, 102, 88, lit ? '#80ff90' : '#d8f4ff'); spot(px - cx - 18, py - cy - 30, 52, 34, lit ? '#d8ffd8' : '#ffffff'); });
   } else if (s.kind === 'garden') {
     s.beds.forEach(([px, py], n) => {
       spot(px - cx, py - cy, 120, 80, '#f4faff'); spot(px - cx, py - cy - 4, 106, 68, '#8a5c40');
@@ -452,7 +449,9 @@ export function paintCity(ctx, cx, cy, clock, ws, viewer) {
   ctx.imageSmoothingEnabled = smooth;
 }
 
+const theirs = sectorArt({ R, art, put, fill, P: S });
 function thingArt(ctx, o, x, y, clock) {
+  if (o.d !== 'harbour' && theirs(ctx, o, x, y, clock)) return;
   if (o.kind === 'tower') put(ctx, towerArt(o), x, y);
   else if (o.kind === 'house') put(ctx, houseArt(o), x, y);
   else if (o.kind === 'tree') put(ctx, treeArt(o.r), x, y);
@@ -488,9 +487,9 @@ function thingArt(ctx, o, x, y, clock) {
 function tube(ctx, cx, cy, [p, q, high]) {
   const x0 = Math.min(p.x, q.x) + p.w * 2, x1 = Math.max(p.x, q.x) - q.w * 2, a = p.x < q.x ? p : q, b = p.x < q.x ? q : p;
   for (let x = Math.max(x0, snap(cx - 8)); x < Math.min(x1, cx + W + 8); x += P) {
-    const u = (x - x0) / (x1 - x0), ty = a.y + (b.y - a.y) * u - high * P - cy, sx = x - cx, rib = Math.round(x / P) % 14 === 0;
+    const u = (x - x0) / (x1 - x0), ty = a.y + (b.y - a.y) * u - high * S + Math.sin(u * Math.PI) * 130 - cy, sx = x - cx;
     fill(ctx, sx, ty - P, P, P, '#1c78c8'); fill(ctx, sx, ty + 8 * P, P, P, '#1c78c8');
-    fill(ctx, sx, ty, P, 8 * P, rib ? '#e8f6ff' : 'rgba(160,236,255,0.5)');
+    fill(ctx, sx, ty, P, 8 * P, 'rgba(160,236,255,0.5)');
     fill(ctx, sx, ty + P, P, P, 'rgba(255,255,255,0.95)');
   }
 }
@@ -569,7 +568,13 @@ export function capsule(ctx, o, x, y) {
 }
 
 /** The words at the top of the screen while something is going on. */
+let inSector = null, since = 0;
 export function cityHud(g, ws, me, clock) {
+  if (me.y < A.SKYLINE && !me.ride) {
+    const now = districtAt(me.x, me.y);
+    if (now !== inSector) { inSector = now; since = clock; }
+    if (clock - since < 150 && !me.game && !me.post) g.label(DISTRICTS[now].name, W / 2, 96, 3, '#ffffff');
+  }
   const line = (text, y, c = '#ffffff') => { g.color(8, 40, 96, 210); g.fill(W / 2 - text.length * 6 - 10, y - 12, text.length * 12 + 20, 24); g.label(text, W / 2, y, 2, c); };
   const time = t => `${Math.floor(t / 3000)}:${String(Math.floor(t / 50) % 60).padStart(2, '0')}`;
   const game = me.game, s = game && A.SPOTS[game.id];
@@ -594,9 +599,9 @@ export function cityChart() {
   for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
     const x = B.x0 + i * s + 50, y = B.y0 + j * s + 50;
     if (!A.onDeck(x, y)) continue;
-    const cell = A.cellAt(x, y), inside = list => list.some(o => A.inOval(x, y, o));
-    R(i, j, 1, 1, A.CANALS.some(b => Math.abs(y - b) <= 50) ? '#30c0f0' : A.laneX(x) <= 50 || A.laneY(y) <= 50 ? '#98dcf8' : cell && inside(cell.pools) ? '#30c0f0' : cell && inside(cell.windows) ? '#0c4c98' : cell && inside(cell.lawns) ? '#74dc50' : '#e8f4fe');
+    const cell = A.cellAt(x, y), inside = list => list.some(o => A.inOval(x, y, o)), look = LOOK[DISTRICTS[districtAt(x, y)].key];
+    R(i, j, 1, 1, A.CANALS.some(b => Math.abs(y - A.canalY(x, b)) <= 70) ? '#30c0f0' : roadAt(x, y).d <= 90 ? look.chart[1] : cell && inside(cell.pools) ? '#30c0f0' : cell && inside(cell.windows) ? '#0c4c98' : cell && inside(cell.lawns) ? look.lawn[7] : look.chart[0]);
   }
-  for (const cell of A.CELLS) for (const o of cell.objs) if (o.kind === 'tower' || o.kind === 'dome') { const i = Math.round((o.x - B.x0) / s), j = Math.round((o.y - B.y0) / s), r = o.kind === 'dome' ? (o.rx > 100 ? 6 : 3) : o.w > 90 ? 4 : 1; R(i - r, j - r, r * 2 + 1, r * 2 + 1, o.c ?? '#80e0d0'); }
+  for (const cell of A.CELLS) for (const o of cell.objs) if (o.kind === 'tower' || o.kind === 'dome') { const i = Math.round((o.x - B.x0) / s), j = Math.round((o.y - B.y0) / s), r = o.kind === 'dome' ? (o.rx > 100 ? 6 : 3) : o.w > 90 ? 4 : 1; R(i - r, j - r, r * 2 + 1, r * 2 + 1, o.d !== 'harbour' && o.kind === 'tower' ? LOOK[o.d].chart[2] : o.c ?? '#80e0d0'); }
   return sheet = { picture: c, at: (x, y) => [(x - B.x0) / s, (y - B.y0) / s] };
 }

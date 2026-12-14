@@ -1,6 +1,8 @@
 // The sky city over Stormloom: one enormous man-made deck riding on its engines, a three minute ride up a cable from
 // the landing isles. The deck is laid out in squares 2000 across; each holds a garden, towers, a pool and so on, and
-// every other one holds something to do. No drawing, no input.
+// every other one holds something to do. Sectors and roads are in aeroplan.js. No drawing, no input.
+
+import { DISTRICTS, districtAt, roadFar, ROAD } from './aeroplan.js';
 
 export const CITY = { x: 16000, y: -20000 };
 export const HW = 20000, HH = 14000;     // half the deck's width and height
@@ -27,14 +29,13 @@ export function onDeck(x, y) {
 
 // ---- canals along three lines, glide lanes along others; both run on the edges of the squares ----
 export const CANALS = [CITY.y - 8000, CITY.y, CITY.y + 8000];
-export const canalY = (x, base) => base + Math.sin(x / 520) * 90;
+export const canalY = (x, base) => base + Math.sin(x / 520 + base) * 80 + Math.sin(x / 2300 + base / 3000) * 250 + Math.sin(x / 5100 + base / 1700) * 110;
 export const CANAL = 80;
-/** The aqua lanes you glide along: every 4000 units both ways. */
-export const laneX = x => Math.abs(mod(x - CITY.x + 2000, 4000) - 2000);
-export const laneY = y => Math.abs(mod(y - CITY.y, 4000) - 2000);
-export const onLane = (x, y) => laneX(x) < 110 || laneY(y) < 110;
-export const onBridge = x => Math.abs(mod(x - X0, CELL) - 1000) < 220 || laneX(x) < 220;
-export const inCanal = (x, y) => !onBridge(x) && CANALS.some(c => Math.abs(y - c) < 200 && Math.abs(y - canalY(x, c)) < CANAL);
+/** The roads you glide along (aeroplan.js). */
+export const onLane = (x, y) => roadFar(x, y) < ROAD;
+// little bridges, unevenly spaced, and wherever a road meets the water
+export const onBridge = (x, y) => { const i = Math.floor((x - X0) / CELL); return Math.abs(x - X0 - i * CELL - 500 - lot(i, 3) * 1000) < 200 || roadFar(x, y) < 210; };
+export const inCanal = (x, y) => !onBridge(x, y) && CANALS.some(c => Math.abs(y - canalY(x, c)) < CANAL);
 /** How fast your feet go up here: polished floors, and faster still along a lane. */
 export const glide = p => (onLane(p.x, p.y) ? 2.6 : 1.7);
 
@@ -57,12 +58,14 @@ const SIGHTS = {
   '15,10': ['arch', 'THE RAINBOW ARCH', 'Built to prove that a rainbow could be had on a dry day. It cost four towers.'],
 };
 
-const thing = (c, kind, dx, dy, solid, extra) => { const o = { kind, x: c.cx + dx, y: c.cy + dy, solid, ...extra }; c.objs.push(o); return o; };
+// near a border a thing may come from either side of it, so the sectors run into each other
+const sectorOf = (x, y) => DISTRICTS[districtAt(x + (lot(x, y, 3) - 0.5) * 2600, y + (lot(y, x, 4) - 0.5) * 2600)].key;
+const thing = (c, kind, dx, dy, solid, extra) => { const o = { kind, x: c.cx + dx, y: c.cy + dy, d: sectorOf(c.cx + dx, c.cy + dy), solid, ...extra }; c.objs.push(o); return o; };
 const BLUES = ['#48a8f8', '#40c8e8', '#58d890'];
-const tower = (c, dx, dy, w, h, n) => thing(c, 'tower', dx, dy, [w * 2.2, w * 1.1], { w, h, c: BLUES[n % 3] });
+const tower = (c, dx, dy, w, h, n) => thing(c, 'tower', dx, dy, [w * 2.2, w * 1.1], { w, h, c: BLUES[n % 3], v: n % 3 });
 const tree = (c, dx, dy, n) => thing(c, 'tree', dx, dy, [26, 24], { r: 11 + Math.floor(lot(c.i, c.j, n) * 6) });
 const lamp = (c, dx, dy) => thing(c, 'lamp', dx, dy, [22, 22]);
-const house = (c, dx, dy, n) => thing(c, 'house', dx, dy, [130, 80], { c: BLUES[n % 3] });
+const house = (c, dx, dy, n) => thing(c, 'house', dx, dy, [130, 80], { c: BLUES[n % 3], v: n % 3 });
 const decor = (c, dx, dy, kind, n) => thing(c, 'decor', dx, dy, { planter: [70, 40], bench: [70, 36], column: [30, 30], kiosk: [80, 60] }[kind], { style: kind, v: n % 3 });
 const lawn = (c, dx, dy, rx, ry) => c.lawns.push([c.cx + dx, c.cy + dy, rx, ry]);
 const pool = (c, dx, dy, rx, ry) => { const p = [c.cx + dx, c.cy + dy, rx, ry]; c.pools.push(p); return p; };
@@ -148,10 +151,20 @@ const ACTIVITY = {
 };
 
 // ---- lay the city out ----
+const FAVOUR = { // by sector
+  harbour: ['terrace', 'plaza', 'pool', 'garden', 'terrace'],
+  old: ['court', 'plaza', 'terrace', 'spire', 'terrace', 'court'],
+  works: ['mills', 'towers', 'court', 'mills', 'towers'],
+  glass: ['garden', 'garden', 'pool', 'mills'],
+  lagoon: ['pool', 'pool', 'garden', 'terrace'],
+  market: ['plaza', 'terrace', 'plaza', 'court', 'terrace'],
+  night: ['towers', 'spire', 'towers', 'court', 'plaza'],
+};
 let odd = 0;
 const acts = [];
 for (let j = 0; j < ROWS; j++) for (let i = 0; i < COLS; i++) {
   const c = { i, j, cx: X0 + i * CELL + 1000, cy: Y0 + j * CELL + 1000, objs: [], lawns: [], pools: [], windows: [], spot: null };
+  c.d = DISTRICTS[districtAt(c.cx, c.cy)].key;
   CELLS.push(c);
   if (![[-800, -800], [800, -800], [-800, 800], [800, 800]].every(([x, y]) => onDeck(c.cx + x, c.cy + y))) continue;
   c.built = true;
@@ -160,7 +173,7 @@ for (let j = 0; j < ROWS; j++) for (let i = 0; i < COLS; i++) {
   else if (sight) c.sight = sight;
   else if (i % 4 === 1 && j % 4 === 2) acts.push([c, 'tube']);
   else if ((i + j * 2) % 2 === 0) acts.push([c, WHAT[odd++ % WHAT.length]]);
-  else SCENES[['towers', 'garden', 'pool', 'terrace', 'court', 'mills', 'plaza', 'towers', 'spire'][Math.floor(lot(i, j, 9) * 9)]](c);
+  else SCENES[FAVOUR[c.d][Math.floor(lot(i, j, 9) * FAVOUR[c.d].length)]](c);
 }
 // the tube runs back and forth across the city, row by row
 const stops = acts.filter(a => a[1] === 'tube').sort((a, b) => a[0].j - b[0].j || (((a[0].j - 2) / 4) % 2 ? b[0].i - a[0].i : a[0].i - b[0].i));
@@ -183,6 +196,14 @@ for (const c of CELLS) {
 }
 export const BOUNCE = new Map();
 
+// nothing stands in a road or a canal
+for (const c of CELLS) {
+  if (c.sight) continue;
+  const clear = o => ['station', 'wheel', 'stage', 'post', 'telescope', 'fountain'].includes(o.kind) || [-1, 0, 1].every(k => roadFar(o.x + k * o.solid[0], o.y - 20) > ROAD + 30 && !CANALS.some(b => Math.abs(o.y - 20 - canalY(o.x + k * o.solid[0], b)) < CANAL + 30));
+  c.objs = c.objs.filter(clear);
+  if (c.tube && !(c.objs.includes(c.tube[0]) && c.objs.includes(c.tube[1]))) delete c.tube;
+}
+
 // ---- street furniture: the gaps between the big things, filled in ----
 for (const c of CELLS) {
   if (!c.built || c.sight?.[0] === 'cathedral') continue;
@@ -193,7 +214,7 @@ for (const c of CELLS) {
     const n = gy * 8 + gx;
     if (lot(c.i * 7 + n, c.j, 21) > 0.85) continue;
     const x = Math.round(c.cx - 850 + gx * 243 + (lot(n, c.i, 22) - 0.5) * 130), y = Math.round(c.cy - 850 + gy * 243 + (lot(n, c.j, 23) - 0.5) * 130);
-    if (laneX(x) < 180 || laneY(y) < 170 || CANALS.some(b => Math.abs(y - b) < 240) || !onDeck(x, y + 120) || !onDeck(x, y - 120)) continue;
+    if (roadFar(x, y) < 190 || CANALS.some(b => Math.abs(y - canalY(x, b)) < 160) || !onDeck(x, y + 120) || !onDeck(x, y - 120)) continue;
     if (Math.hypot(x - PORT.x, y - PORT.y) < 420 || (y > PORT.y - 700 && Math.abs(x - PORT.x) < 200)) continue;
     if (c.pools.some(p => inOval(x, y, [p[0], p[1], p[2] + 130, p[3] + 130])) || c.windows.some(p => inOval(x, y, [p[0], p[1], p[2] + 110, p[3] + 110]))) continue;
     if (keep.some(([kx, ky, r]) => Math.hypot(x - kx, y - ky) < r)) continue;
