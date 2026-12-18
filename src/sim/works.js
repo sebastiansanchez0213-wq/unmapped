@@ -103,11 +103,11 @@ export const BOSSES = {
 
 /** What each boss leaves for Cloud Shot, if you take it: [what it is, what it does]. Taken ones are in ws.cloudPowers. */
 export const CLOUD_POWERS = {
-  squall: ['THE WIND', 'YOUR CLOUD FLIES FASTER AND SHOVES WHAT IT HITS'],
-  haze: ['THE FOG', 'YOUR CLOUD COMES AS THREE SMALL PUFFS'],
-  cirra: ['THE FROST', 'YOUR CLOUD GOES ON THROUGH WHAT IT HITS'],
-  volta: ['THE LIGHTNING', 'YOUR CLOUD ARCS ON TO THE NEAREST FOE'],
-  vesper: ['THE CROWN', 'YOUR CLOUD BURSTS WIDE WHERE IT LANDS'],
+  squall: ['THE WIND', 'IT FLIES FASTER AND SHOVES WHAT IT HITS BACK'],
+  haze: ['THE FOG', 'YOU THROW THREE SMALL PUFFS AT ONCE, IN A FAN'],
+  cirra: ['THE FROST', 'IT FLIES ON THROUGH WHAT IT HITS, SO IT CAN HIT A LINE OF THEM'],
+  volta: ['THE LIGHTNING', 'WHEN IT HITS, A SPARK JUMPS TO THE NEAREST OTHER ENEMY AND HURTS THAT ONE TOO'],
+  vesper: ['THE CROWN', 'IT BURSTS WIDE WHERE IT LANDS AND HURTS EVERYTHING AROUND'],
 };
 
 /** The sewer under the sky city, and the ring it drags you into. */
@@ -660,7 +660,7 @@ export function tick(state, ws, crew) {
     const who = crew.find(p => !p.bot) ?? crew[0];
     if (who && !who.choice) {
       const id = w.pending[0], [what, does] = CLOUD_POWERS[id];
-      ask(who, 'absorb', `YOU BEAT ${BOSSES[id].name}. TAKE ${what} INTO YOUR CLOUD SHOT? ${does}.`, 'TAKE IT', 'LEAVE IT');
+      ask(who, 'absorb', `YOU BEAT ${BOSSES[id].name}. TAKE ${what} INTO YOUR CLOUD SHOT? ${does}. IT TAKES THE PLACE OF THE LAST POWER.`, 'TAKE IT', 'LEAVE IT');
     }
   }
   const s = step(w);

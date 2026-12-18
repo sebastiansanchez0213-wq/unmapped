@@ -428,8 +428,7 @@ export const stormloom = {
     player.choice = null;
     const w = Works.grow(ws), id = w.pending.shift();
     if (c.k === 0 && id) {
-      const got = (ws.cloudPowers ??= []);
-      if (!got.includes(id)) got.push(id);
+      ws.cloudPowers = [id]; // (only the newest power: it takes the place of the last)
       player.notice = 'CLOUD SHOT TAKES ' + Works.CLOUD_POWERS[id][0]; player.noticeId = (player.noticeId ?? 0) + 1;
     }
     return true;
