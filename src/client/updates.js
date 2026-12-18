@@ -3,6 +3,7 @@
 // `big` ones are what "BIG UPDATES ONLY" keeps. Keep it to releases worth reading.
 
 export const UPDATES = [
+  { big: true, title: 'VERSION 2.32: FIND THE SEWERS', text: 'Nothing happens by itself when you reach the sky city any more: the lights only go out once you find a hatch down to the sewers. Ask any cloud person (press E on them) and they will tell you which way the nearest hatch is.' },
   { big: true, title: 'VERSION 2.31: A SHORTER RIDE', text: 'The bubble car from Stormloom up to the sky city now takes about 40 seconds instead of three minutes, with the bubbles and the things the ride tells you coming along faster to match.' },
   { big: true, title: 'VERSION 2.30: FEWER FIGHTS, OWN SHOTS', text: 'The waves of Stillers are only before Squall now: after that the story is just the bosses. And each boss throws its own kind of shot: Squall a white spinning pinwheel of wind, Haze a grey ragged puff of fog, Cirra a pointed ice shard, Volta a jagged bolt of light, and Vesper a dripping poison orb.' },
   { big: true, title: 'VERSION 2.29: LOOK LIKE WHAT THEY ARE', text: 'Squall is white, Haze is grey, Cirra is baby blue, and Vesper is purple with a poison green, with poison puddles on the floor in their Eclipse and Crownfall. Their shots match. Squall is also a lot easier: slower, less often, with fewer and slower wind attacks and a wider gap in the cyclone.' },
@@ -61,4 +62,4 @@ export const UPDATES = [
   { big: true, title: 'VERSION 1.1: THE PUPPET MASTER', text: 'A FINAL BOSS, THE BIG BOSS REWORK, THE GODS, HOVER MODE, HEAVEN AND THE ARK.' },
   { big: true, title: 'VERSION 1.0: FIRST FLIGHT', text: 'THE SHIP, THE FIRST PLANETS AND PIP, IN YOUR BROWSER.' },
 ];
-export const VERSION = '2.31';
+export const VERSION = '2.32';

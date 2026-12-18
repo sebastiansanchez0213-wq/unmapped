@@ -167,7 +167,7 @@ export const SCENES = {
     line('player', 'NIMBUS', 'IS ANYBODY UP THERE? HELLO? THIS IS NIMBUS, KEEPER OF THE WORKS.'),
     line('player', 'NIMBUS', 'THE ENGINES UNDER YOUR FEET HOLD THIS CITY IN THE SKY. SOMEBODY HAS COME TO TAKE THEM.', { fx: 'flicker' }),
     line('player', 'NIMBUS', 'I AM ONE OLD CLOUD WITH A SORE BACK. I CANNOT BE EVERYWHERE AT ONCE.'),
-    line('hatch', 'NIMBUS', 'NO TIME TO GO LOOKING FOR THEM. THE FOG WILL COME AND FETCH YOU.'),
+    line('hatch', 'NIMBUS', 'YOU FOUND THE WAY DOWN. GOOD. NOW HURRY: THE FOG WILL COME AND FETCH YOU.'),
   ],
   below: [
     line(at(0, 0), 'NIMBUS', 'THERE YOU ARE. THIS IS THE HEART. EVERY LIGHT, TREE, POOL AND TOWER DRINKS FROM IT.', { actors: [nim] }),
@@ -673,7 +673,7 @@ export function tick(state, ws, crew) {
   if (battle && w.live && !crew.some(p => inRing(p.x, p.y))) restart(w); // (a fight saved somewhere else: it starts over)
   if (w.live) for (const p of crew) if (inRing(p.x, p.y) && !p.hover?.on) clamp(p, [RING.x - 440, RING.y - 180, RING.x + 440, RING.y + 260]); // (no legs or wings out of it)
   if (s.scene) {
-    if (s.scene === 'flicker' && ++w.wait <= 150) return;
+    if (s.scene === 'flicker' && !w.found && !crew.some(p => below(p.y))) return; // (it waits until somebody finds the way down)
     return play(w, s.scene);
   }
   if (s.hatch) return goTo(w, w.step + 1);
@@ -767,6 +767,7 @@ export function reach(state, ws, player) {
 export function act(state, ws, player, t, tell) {
   const w = grow(ws), s = step(w);
   if (t.kind === 'w_next') { if (w.scene && w.scene.t > 25) advance(w); }
+  else if (t.kind === 'w_down' && s.scene === 'flicker' && !w.found) { w.found = true; say(player, 'THE HATCH RATTLES UNDER YOUR HAND'); }
   else if (t.kind === 'w_down') {
     const [x, y] = LADDERS[HATCHES[t.k].ladder];
     Object.assign(player, { x, y: y + 60, climb: 40 });

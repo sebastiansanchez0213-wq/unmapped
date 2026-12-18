@@ -383,6 +383,15 @@ export function reach(state, player) {
   return null;
 }
 
+/** A cloud person's directions to the nearest hatch down to the sewers. */
+function lead(player) {
+  const [x, y] = LADDERS.map(q => [q[0], q[1]]).sort((a, b) => Math.hypot(a[0] - player.x, a[1] - player.y) - Math.hypot(b[0] - player.x, b[1] - player.y))[0];
+  const dx = x - player.x, dy = y - player.y, d = Math.hypot(dx, dy);
+  if (d < 220) return 'THE SEWERS? YOU ARE ALMOST STANDING ON THE WAY DOWN. LOOK FOR THE ROUND METAL HATCH IN THE FLOOR AND PRESS E.';
+  const dir = ['EAST', 'SOUTH-EAST', 'SOUTH', 'SOUTH-WEST', 'WEST', 'NORTH-WEST', 'NORTH', 'NORTH-EAST'][Math.round(Math.atan2(dy, dx) / (Math.PI / 4) + 8) % 8];
+  return `THE SEWERS? THERE IS A HATCH DOWN TO THEM ABOUT ${Math.round(d / 100) * 100} STEPS TO THE ${dir}. IT IS A ROUND METAL DOOR IN THE STREET. PRESS E ON IT.`;
+}
+
 export function act(state, ws, player, t, tell) {
   grow(ws);
   if (t.kind === 'ride') {
@@ -402,7 +411,11 @@ export function act(state, ws, player, t, tell) {
   } else if (t.kind === 'keeper') {
     const lines = ROOMS[t.r].lines;
     tell(player, lines[(player.heard = (player.heard ?? 0) + 1) % lines.length]);
-  } else if (t.kind === 'chat') tell(player, SAYINGS[t.k % SAYINGS.length]);
+  } else if (t.kind === 'chat') {
+    const w = ws.works;
+    if (w?.v === 4 && w.step === 0 && !w.found) tell(player, lead(player)); // (until you have found the sewers, they will lead you there)
+    else tell(player, SAYINGS[t.k % SAYINGS.length]);
+  }
   else if (t.kind === 'sight') {
     tell(player, `${t.m.name}.`, t.m.text);
     if (!ws.sights.includes(t.m.id)) { ws.sights.push(t.m.id); star(ws, player, 5, `${t.m.name}  (SIGHT ${ws.sights.length} OF ${MARKS.length})`); }
