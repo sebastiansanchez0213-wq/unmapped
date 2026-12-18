@@ -146,7 +146,11 @@ export function enemies(state) {
 }
 
 /** Everything that can be aimed at, hurt or hooked: the enemies, the harmless animals, things lying about and things that break. */
-export const targets = state => addProps(state, covers(state, alive(state)));
+export const targets = state => {
+  const foes = enemies(state);
+  if (foes.some(e => e.boss)) return foes; // in a boss fight, only the fight can be hit: no plants, animals, props or ships in the way
+  return addProps(state, covers(state, alive(state)));
+};
 /** An item with nothing to hide behind lies in the ground: strike the place where it glints. */
 function covers(state, list) {
   (state.hidden?.[state.landed] ?? []).forEach((s, i) => {
