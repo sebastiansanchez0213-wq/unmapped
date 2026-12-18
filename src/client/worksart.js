@@ -173,7 +173,7 @@ export function paintWorks(ctx, ws, cx, cy, clock) {
 }
 
 /** Each boss's own ground: the thunderhead's storm floor, Squall's wind, Haze's fog, Cirra's ice and Volta's live wires. */
-const THEMES = { east: 'storm', west: 'wind', plaza: 'fog', north: 'ice', south: 'wire' };
+const THEMES = { west: 'wind', plaza: 'fog', north: 'ice', south: 'wire' };
 function paintArenas(ctx, cx, cy, clock) {
   const px = snap(cx), py = snap(cy);
   for (const [name, kind] of Object.entries(THEMES)) {

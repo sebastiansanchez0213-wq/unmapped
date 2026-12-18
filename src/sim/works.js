@@ -93,12 +93,10 @@ export const HEARTS = 5;
 export const heartsOf = w => (w.bosses.some(b => BOSSES[b.id].big) ? 3 : HEARTS);
 const who = (name, title, look, hp, speed, every, moves, more = {}) => ({ name, title, look, hp, speed, every, moves, ...more });
 export const BOSSES = {
-  bulwark: who('BULWARK', 'THE THUNDERHEAD', 'bulwark', 220, 1.9, 110, ['slam', 'thunder', 'ring', 'thunder'], { armor: true }),
   squall: who('SQUALL', 'THE WIND', 'squall', 380, 2.8, 85, ['fan', 'charge', 'twister', 'gust', 'charge']),
   haze: who('HAZE', 'THE FOG', 'haze', 340, 2.4, 95, ['split', 'fan', 'blink', 'ring']),
   cirra: who('CIRRA', 'THE FROST', 'cirra', 400, 2.6, 80, ['frost', 'fan', 'spray', 'ring']),
   volta: who('VOLTA', 'THE LIGHTNING', 'volta', 420, 3, 75, ['bolt', 'fan', 'blink', 'bolt', 'ring']),
-  bulwark2: who('BULWARK', 'BACK AGAIN', 'bulwark', 170, 1.9, 130, ['slam', 'thunder', 'ring'], { armor: true }),
   squall2: who('SQUALL', 'BACK AGAIN', 'squall', 250, 2.6, 110, ['fan', 'twister', 'gust']),
   haze2: who('HAZE', 'BACK AGAIN', 'haze', 230, 2.3, 120, ['split', 'fan', 'blink']),
   cirra2: who('CIRRA', 'BACK AGAIN', 'cirra', 250, 2.4, 110, ['frost', 'spray', 'ring']),
@@ -119,8 +117,6 @@ export const STEPS = [
   mob(1, 'heart', 'BEAT THE STILLERS', [4, 0, 0, 0], [5, 0, 0, 0], [6, 1, 0, 0]),
   scene('puffs'),
   mob(1, 'east', 'CLEAR THE EAST HALL', [5, 0, 0, 0], [5, 1, 0, 0], [4, 2, 0, 0], [3, 2, 0, 1]),
-  scene('thud'),
-  boss(1, 'east', 'BEAT BULWARK', 'bulwark'),
   scene('valves'),
   mob(2, 'west', 'CLEAR THE RING TUNNELS', [5, 1, 0, 0], [4, 2, 1, 0], [4, 2, 2, 1]),
   scene('hiss'),
@@ -141,7 +137,7 @@ export const STEPS = [
   scene('truth'),
   mob(5, 'heart', 'DEFEND THE HEART', [6, 2, 2, 0], [4, 3, 3, 1], [5, 3, 2, 2]),
   scene('team'),
-  boss(5, 'heart', 'BEAT BULWARK AND SQUALL', 'bulwark2', 'squall2'),
+  boss(5, 'heart', 'BEAT SQUALL', 'squall2'),
   scene('team2'),
   boss(5, 'heart', 'BEAT HAZE AND CIRRA', 'haze2', 'cirra2'),
   scene('duel'),
@@ -194,17 +190,7 @@ export const SCENES = {
     line(NIMBUS, 'NIMBUS', 'YOU HAVE POWERS OF YOUR OWN. CLICK, SPACE, WHATEVER YOU CARRY. USE THEM.', { actors: [nim] }),
     line(NIMBUS, 'NIMBUS', 'FIVE KNOCKS AND YOU ARE DOWN, AND WE START THAT PART AGAIN. SO DO NOT STAND STILL.', { actors: [nim] }),
   ],
-  thud: [
-    line(at(3000, 0), '', 'THE FLOOR OF THE EAST HALL SHAKES. SOMETHING IS COMING THROUGH THE CEILING.', { fx: 'alarm' }),
-    line(at(3000, 0), 'VESPER', 'SEEN OFF MY LITTLE ONES, HAVE YOU? THEN MEET MY FRIENDS. THERE ARE FIVE.', { actors: [a('vesper', 3350, 150)] }),
-    line(at(3000, 0), 'VESPER', 'THIS IS BULWARK, THE THUNDERHEAD.', { actors: [a('vesper', 3350, 150), a('bulwark', 3000, -700, 3000, 40)] }),
-    line(at(3000, 0), 'BULWARK', 'YOU. OUT. NOW.', { fx: 'alarm', actors: [a('bulwark', 3000, 40)] }),
-    line(NIMBUS, 'NIMBUS', 'HIS CLOUD IS SO THICK THAT MOST OF WHAT YOU THROW JUST SINKS IN.', { actors: [nim] }),
-    line(NIMBUS, 'NIMBUS', 'WAIT FOR HIM TO SLAM. IT WINDS HIM. THEN GIVE HIM EVERYTHING, AND KEEP OUT OF THE RED RINGS.', { actors: [nim] }),
-  ],
   valves: [
-    line(at(3000, 0), 'BULWARK', 'OOF. SORRY, VESPER.', { actors: [a('bulwark', 3000, 40), a('vesper', 3300, 150)] }),
-    line(at(3000, 0), 'VESPER', 'NEVER BE SORRY. GO AND SIT DOWN. SQUALL HAS A BETTER IDEA.', { actors: [a('bulwark', 3000, 40, 3000, -700), a('vesper', 3300, 150)] }),
     line(NIMBUS, 'NIMBUS', 'HEAR THAT HISSING?', { actors: [nim] }),
     line(at(1800, -2400), 'NIMBUS', 'THEY HAVE POURED INTO THE RING TUNNELS, A WHOLE SWARM OF THEM.', { fx: 'alarm' }),
     line(at(1800, -2400), 'SQUALL', 'SHUT TIGHT, AND MY PUFFS ARE SITTING ON EVERY ONE. COME AND TRY!', { actors: [a('squall', 1800, -2900, 1800, -2400)] }),
@@ -258,7 +244,7 @@ export const SCENES = {
   volta: [
     line(at(0, 2400), '', 'EVERY PIPE IN THE WORKS CRACKLES.', { fx: 'flicker' }),
     line(at(0, 2400), 'VOLTA', 'EVERYONE ELSE IS SO SLOW. KEEP UP, IF YOU CAN!', { fx: 'alarm', actors: [a('volta', 0, 2900, 0, 2350)] }),
-    line(at(0, 2400), 'VOLTA', 'FIVE OF US, SAID VESPER. I AM THE FIFTH. I AM ALSO THE FASTEST. AND THE BEST.', { actors: [a('volta', 0, 2350)] }),
+    line(at(0, 2400), 'VOLTA', 'FOUR OF US, SAID VESPER. I AM THE FOURTH. I AM ALSO THE FASTEST. AND THE BEST.', { actors: [a('volta', 0, 2350)] }),
     line(NIMBUS, 'NIMBUS', 'LIGHTNING. YOU WILL SEE THE LINES BEFORE IT STRIKES. STAND BETWEEN THEM.', { actors: [nim] }),
   ],
   truth: [
@@ -273,10 +259,10 @@ export const SCENES = {
   ],
   team: [
     line(heart, 'VESPER', 'YOU HAVE BEATEN MY WHOLE CROWD. FINE. TEAM. UP YOU GET.', { actors: [a('vesper', 0, 200), nim] }),
-    line(heart, 'BULWARK', 'SAT DOWN. FEEL BETTER.', { actors: [a('vesper', 0, 200), ...team('bulwark', 'squall', 'haze', 'cirra', 'volta')] }),
-    line(heart, 'SQUALL', 'WE DO NOT LEAVE VESPER ON THEIR OWN. NOT EVER.', { actors: [a('vesper', 0, 200), ...team('bulwark', 'squall', 'haze', 'cirra', 'volta')] }),
-    line(heart, 'VOLTA', 'I AM TOO BURNT OUT TO FIGHT BUT I CAN CHEER VERY LOUDLY.', { actors: [a('vesper', 0, 200), ...team('bulwark', 'squall', 'haze', 'cirra', 'volta')] }),
-    line(heart, 'NIMBUS', 'TWO AT ONCE: BULWARK AND SQUALL. PICK ONE AND FINISH THEM, AND WATCH THE OTHER.', { fx: 'alarm', actors: [a('bulwark', -350, 420), a('squall', 350, 420), nim] }),
+    line(heart, 'HAZE', 'STILL A LITTLE FOGGY, DEAR. BUT HERE.', { actors: [a('vesper', 0, 200), ...team('squall', 'haze', 'cirra', 'volta')] }),
+    line(heart, 'SQUALL', 'WE DO NOT LEAVE VESPER ON THEIR OWN. NOT EVER.', { actors: [a('vesper', 0, 200), ...team('squall', 'haze', 'cirra', 'volta')] }),
+    line(heart, 'VOLTA', 'I AM TOO BURNT OUT TO FIGHT BUT I CAN CHEER VERY LOUDLY.', { actors: [a('vesper', 0, 200), ...team('squall', 'haze', 'cirra', 'volta')] }),
+    line(heart, 'NIMBUS', 'SQUALL FIRST, AND SHE IS BACK AND ANGRY. KEEP OFF THE GUST AND WATCH THE SPIRALS.', { fx: 'alarm', actors: [a('squall', 350, 420), nim] }),
   ],
   team2: [
     line(heart, 'HAZE', 'OUR TURN, DEAR.', { actors: [a('haze', -350, 420), a('cirra', 350, 420), nim] }),
@@ -284,7 +270,7 @@ export const SCENES = {
     line(NIMBUS, 'NIMBUS', 'SHADOWS FOR HAZE, FEET OFF THE BLUE FOR CIRRA. ALMOST THERE.', { actors: [nim] }),
   ],
   duel: [
-    line(heart, 'VESPER', 'ENOUGH. GET BACK, ALL OF YOU. I WILL NOT WATCH YOU GET HURT FOR ME AGAIN.', { actors: [a('vesper', 130, 420), ...team('bulwark', 'squall', 'haze', 'cirra', 'volta')] }),
+    line(heart, 'VESPER', 'ENOUGH. GET BACK, ALL OF YOU. I WILL NOT WATCH YOU GET HURT FOR ME AGAIN.', { actors: [a('vesper', 130, 420), ...team('squall', 'haze', 'cirra', 'volta')] }),
     line(heart, 'VESPER', 'NIMBUS TAUGHT ME THIS MACHINE. I TAUGHT MYSELF WHAT IT COSTS.', { actors: [a('vesper', 130, 420), nim] }),
     line(heart, 'NIMBUS', 'VESPER, PLEASE. I AM LISTENING NOW.', { actors: [a('vesper', 130, 420), nim] }),
     line(heart, 'VESPER', 'NOW IS TWELVE YEARS LATE. I WILL PULL THE HEART MYSELF. THROUGH YOU, STRANGER.', { fx: 'alarm', actors: [a('vesper', 130, 420, 0, 200), nim] }),
@@ -305,7 +291,7 @@ export const SCENES = {
     line(skyward, '', 'FOR THE FIRST TIME, THE SKY CITY HAS AN EVENING.'),
     line(skyward, '', 'AND FOR THE FIRST TIME IN TWELVE YEARS, A NEW CLOUD FORMS OVER THE DECK.', { fx: 'born' }),
     line(at(0, 420), 'WISP', 'IT IS SMALLER THAN ME. IT IS SO MUCH SMALLER THAN ME!', { actors: [a('vesper', 130, 420), a('wisp', 260, 470), nim] }),
-    line(heart, 'VESPER', 'THANK YOU. THE STILLERS WILL TAKE THE NIGHT SHIFT. SOMEBODY HAS TO.', { actors: [a('vesper', 130, 420), a('wisp', 260, 470), ...team('bulwark', 'squall', 'haze', 'cirra', 'volta')] }),
+    line(heart, 'VESPER', 'THANK YOU. THE STILLERS WILL TAKE THE NIGHT SHIFT. SOMEBODY HAS TO.', { actors: [a('vesper', 130, 420), a('wisp', 260, 470), ...team('squall', 'haze', 'cirra', 'volta')] }),
     line(NIMBUS, 'NIMBUS', 'AND SOMEBODY HAS TO CHECK THAT THEY DO. COME BACK ANY TIME, FRIEND.', { actors: [nim] }),
     line(NIMBUS, 'NIMBUS', 'NOW, MY CLOUD, IF YOU PLEASE. THANK YOU. IT IS THE ONLY BAG I HAVE. IF YOU WANT ONE OF YOUR OWN, ASK ME. THIRTY SKY STARS.', { actors: [nim], give: 'back' }),
   ],
@@ -323,6 +309,13 @@ export const fresh = () => ({ v: 4, rod: 'none', step: 0, sub: 0, live: false, p
 export function grow(ws) {
   const old = ws.works;
   if (old?.v === 4) {
+    if (!old.cut) { // the Thunderhead was taken out of the story: two steps fewer, and none of its fight left over
+      old.cut = 1;
+      const gone = STEPS.findIndex(s => s.scene === 'valves');
+      if (old.step > gone + 1) old.step -= 2;
+      else if (old.step >= gone) Object.assign(old, { step: gone, live: false, mobs: [], shots: [], marks: [], patches: [], scene: null, drag: null });
+      old.bosses = (old.bosses ?? []).filter(b => !/^bulwark/.test(b.id));
+    }
     if (!old.rod) { // saves from before the rod: lent to whoever is part way through the story
       const below = STEPS.findIndex(s => s.scene === 'below'), end = STEPS.findIndex(s => s.scene === 'share');
       old.rod = old.step > below && old.step < end ? 'loan' : 'none';
@@ -528,14 +521,6 @@ function bossTick(state, w, b, here, crew) {
         w.marks.push({ x: p.x, y: p.y, r: 170, t: 0 });
         if (angry) for (const k of [-1, 1]) w.marks.push({ x: p.x + k * 300, y: p.y + k * 90, r: 140, t: -18 });
         b.slam = 58;
-      } else if (move === 'thunder') { // thunder, not lightning: great booms land all round you, one after another, and the clap rolls out as a ring
-        const n = angry ? 5 : 3;
-        for (let k = 0; k < n; k++) {
-          const a = k * 2.4 + b.k + state.tick * 0.01, r = k ? 170 + (k % 3) * 80 : 0;
-          w.marks.push({ x: p.x + Math.cos(a) * r, y: p.y + Math.sin(a) * r * 0.7, r: 150, t: -65 + k * 16 });
-        }
-        for (let k = 0; k < 10; k++) shot(w, b.x, b.y, k * Math.PI / 5 + b.k * 0.3, 2.6, b.id);
-        b.hold = 50;
       } else if (move === 'twister') { // two arms of wind spinning out
         const n = angry ? 10 : 8;
         for (let k = 0; k < n; k++) { shot(w, b.x, b.y, k * Math.PI * 2 / n + b.k * 0.5, 3.2, b.id); shot(w, b.x, b.y, (k + 0.5) * Math.PI * 2 / n + b.k * 0.5, 4.8, b.id); }

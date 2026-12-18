@@ -42,7 +42,6 @@ export const SONGS = {
   'circuitra_online': 'System Online',
   'pause_boss': 'The Pause Button',
   'vesper_boss': 'The Storm Crown',
-  'bulwark_boss': 'The Thunderhead',
   'squall_boss': 'Windshear',
   'haze_boss': 'The Fog Bell',
   'cirra_boss': 'Hard Frost',
