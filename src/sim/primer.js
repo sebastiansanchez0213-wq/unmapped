@@ -8,6 +8,7 @@ import { grab, drag, drop, arm, holdTick, heldUp, asBefore, stow } from './longs
 import * as D from './deck.js';
 import { skip as skipScene } from './works.js';
 import { CINE } from './puppet.js';
+import { leaving as threadLeaving, arriving as threadArriving } from './thread.js';
 import { has as helperIs } from './helpers.js';
 import { hoverCommand, outside, SPEEDS } from './hover.js';
 import { goodTick } from './good.js';
@@ -126,6 +127,7 @@ function createPrimer() {
 /** The ship is down: the engines stop and the crew come out of their seats. */
 export function land(state, name) {
   state.landed = name;
+  threadArriving(state, name);
   state.airlock = null;
   state.hatch = false;
   state.target = null;
@@ -186,6 +188,7 @@ export function liftProblem(state) {
 
 export function liftOff(state) {
   if (!state.progress.done.includes(state.landed)) state.progress.done.push(state.landed);
+  threadLeaving(state, state.landed);
   state.landed = null;
   state.airlock = null;
   state.hatch = false;
