@@ -15,15 +15,15 @@ const onScreen = (x, y, m = 500) => x > -m && x < W + m && y > -m && y < H + m;
 // ---- the cloud people of the story: puffs, painted once ----
 const LOOKS = {
   nimbus: { tints: ['#ffffff', '#e4f0ff', '#bcd4f4', '#7898d0'], size: 1.15, hat: '#ffc030' },
-  vesper: { tints: ['#d8b8f8', '#a880e0', '#7850b8', '#482c80'], size: 1.35, scarf: '#ff5070' },
+  vesper: { tints: ['#d8a0ff', '#a050e8', '#6a2ca8', '#34145c'], size: 1.35, scarf: '#7cff40' },
   stiller: { tints: ['#b8c0d8', '#8890b0', '#606888', '#3c4260'], size: 1, lantern: '#ffc040' },
   wisp: { tints: ['#ffffff', '#f0fbff', '#d0ecff', '#90c0e8'], size: 0.6 },
   bulwark: { tints: ['#9cb0d0', '#687ca8', '#465884', '#28345c'], size: 2.1, lantern: '#ff5040' },
-  squall: { tints: ['#ffd8c0', '#ff9870', '#e0584c', '#982838'], size: 1.75, scarf: '#ffe060' },
-  haze: { tints: ['#eef0f8', '#cdd2e4', '#a6aec8', '#727a9c'], size: 1.6, scarf: '#90a0ff' },
-  cirra: { tints: ['#f0ffff', '#b0f0ff', '#68c8f0', '#2878b8'], size: 1.6, hat: '#d8f8ff' },
+  squall: { tints: ['#ffffff', '#f0f6ff', '#d6e4f6', '#a8bcd8'], size: 1.75, scarf: '#c8ecff' },
+  haze: { tints: ['#d4d6dc', '#a8acb6', '#7c808e', '#4c505e'], size: 1.6, scarf: '#9aa0b0' },
+  cirra: { tints: ['#eaf6ff', '#bfe0ff', '#8cc4f4', '#5a96d0'], size: 1.6, hat: '#eaf6ff' },
   volta: { tints: ['#fff8c8', '#ffe058', '#e8a818', '#905808'], size: 1.55, scarf: '#40e8ff' },
-  crown: { tints: ['#c8a0f0', '#8858c8', '#503088', '#281450'], size: 2.6, hat: '#ffe040', scarf: '#ff5070' },
+  crown: { tints: ['#d8a0ff', '#a050e8', '#6a2ca8', '#34145c'], size: 2.6, hat: '#7cff40', scarf: '#7cff40' },
   grunt: { tints: ['#b8c0d8', '#8890b0', '#606888', '#3c4260'], size: 0.65 },
   puff: { tints: ['#c8d0e4', '#98a0c0', '#6c7498', '#444a6c'], size: 0.65 },
   spitter: { tints: ['#c0e8e0', '#80c0b8', '#509090', '#285860'], size: 0.8 },
@@ -213,8 +213,8 @@ export function paintMarks(ctx, ws, cx, cy, clock) {
     const x = f.x - px, y = f.y - py;
     if (!onScreen(x, y, 250)) continue;
     const r = f.r * Math.min(1, (f.t + 40) / 40);
-    disc(ctx, x, y, r, r / 1.5, 'rgba(150,230,255,0.55)');
-    for (let k = 0; k < 14; k++) fill(ctx, x + Math.cos(k * 2.4) * r * (0.2 + (k % 5) * 0.16) - 4, y + Math.sin(k * 2.4) * r * 0.5 - 4, 8, 8, (k + Math.floor(clock / 10)) % 4 ? '#e8ffff' : '#60c8f0');
+    disc(ctx, x, y, r, r / 1.5, f.poison ? 'rgba(140,50,210,0.55)' : 'rgba(150,230,255,0.55)');
+    for (let k = 0; k < 14; k++) fill(ctx, x + Math.cos(k * 2.4) * r * (0.2 + (k % 5) * 0.16) - 4, y + Math.sin(k * 2.4) * r * 0.5 - 4, 8, 8, (k + Math.floor(clock / 10)) % 4 ? (f.poison ? '#c070ff' : '#e8ffff') : (f.poison ? '#7cff40' : '#60c8f0'));
   }
   for (const m of w.marks) {
     const x = m.x - px, y = m.y - py, k = Math.max(0, Math.min(1, m.t / 55)), edge = clock % 12 < 6 ? '#ff4050' : '#ffc0c0';
@@ -267,7 +267,7 @@ function ladder(ctx, g, x, y) {
 }
 
 const adder = (ctx, out, cx, cy) => (id, wx, wy, draw, m = 600) => { const x = wx - cx, y = wy - cy; if (onScreen(x, y, m)) out.push({ id, y: wy, draw: () => { const was = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false; draw(x, y); ctx.imageSmoothingEnabled = was; } }); };
-const SHOT = { mob: '#c0c8e0', bulwark: '#80b0ff', bulwark2: '#80b0ff', squall: '#ff9060', squall2: '#ff9060', haze: '#e8e8ff', haze2: '#e8e8ff', cirra: '#70f0ff', cirra2: '#70f0ff', volta: '#ffe040' };
+const SHOT = { mob: '#c0c8e0', bulwark: '#80b0ff', bulwark2: '#80b0ff', squall: '#ffffff', squall2: '#ffffff', haze: '#a0a4b0', haze2: '#a0a4b0', cirra: '#a8d8ff', cirra2: '#a8d8ff', volta: '#ffe040', vesper: '#b050ff' };
 function mist(ctx, x, y, t) { for (let k = 0; k < 12; k++) disc(ctx, x + Math.cos(k * 2.3) * t * (1 + k % 3), y - 50 + Math.sin(k * 1.7) * t * (1 + k % 2), Math.max(4, 22 - t * 0.4), Math.max(4, 18 - t * 0.3), 'rgba(170,180,210,0.7)'); }
 
 /** Who is standing about or fighting, wherever it is: in the Works or up in the city. */

@@ -94,7 +94,7 @@ export const HEARTS = 5;
 export const heartsOf = w => (w.bosses.some(b => BOSSES[b.id].big) ? 3 : HEARTS);
 const who = (name, title, look, hp, speed, every, moves, more = {}) => ({ name, title, look, hp, speed, every, moves, ...more });
 export const BOSSES = {
-  squall: who('SQUALL', 'THE WIND', 'squall', 380, 2.8, 85, ['crosswind', 'twister', 'charge', 'cyclone', 'gust', 'fan']),
+  squall: who('SQUALL', 'THE WIND', 'squall', 300, 2.1, 140, ['crosswind', 'twister', 'charge', 'cyclone', 'gust', 'fan']),
   haze: who('HAZE', 'THE FOG', 'haze', 340, 2.4, 95, ['split', 'mist', 'veil', 'blink', 'mist', 'ring']),
   cirra: who('CIRRA', 'THE FROST', 'cirra', 400, 2.6, 80, ['icicles', 'frost', 'blizzard', 'spray', 'icicles', 'ring']),
   volta: who('VOLTA', 'THE LIGHTNING', 'volta', 420, 3, 75, ['bolt', 'chain', 'storm', 'blink', 'bolt', 'chain']),
@@ -524,17 +524,19 @@ function bossTick(state, w, b, here, crew) {
       else if (move === 'eclipse') { // Vesper's own: the dark falls where you stand and all round you
         for (let k = 0; k < 6; k++) { const a = k * 1.047 + b.k * 0.5; w.marks.push({ x: p.x + Math.cos(a) * 340, y: p.y + Math.sin(a) * 240, r: 210, t: -75 + k * 6 }); }
         w.marks.push({ x: p.x, y: p.y, r: 190, t: -62 });
+        for (let k = 0; k < 3; k++) w.patches.push({ x: p.x + Math.cos(k * 2.1 + b.k) * 280, y: p.y + Math.sin(k * 2.1 + b.k) * 190, r: 140, t: -40, poison: true }); // (poison on the floor)
         everyone(crew, 'THE ECLIPSE FALLS: GET TO THE LIGHT BETWEEN');
         b.hold = 70;
       } else if (move === 'crownfall') { // Vesper's own: a crown of blows round them, then one on you
         for (let k = 0; k < 12; k++) { const a = k * Math.PI / 6 + b.k; w.marks.push({ x: b.x + Math.cos(a) * 430, y: b.y + Math.sin(a) * 300, r: 130, t: -60 + k * 6 }); }
         w.marks.push({ x: p.x, y: p.y, r: 300, t: -18 });
+        for (let k = 0; k < 4; k++) w.patches.push({ x: b.x + Math.cos(k * 1.57 + 0.8) * 300, y: b.y + Math.sin(k * 1.57 + 0.8) * 210, r: 130, t: -40, poison: true });
         b.hold = 90;
       } else if (move === 'crosswind') { // Squall: walls of wind sweep across the ring
-        for (let k = -2; k <= 2; k++) w.marks.push({ x: p.x, y: p.y + k * 170, dx: 1, dy: 0, line: true, w: 70, len: 1100, t: -55 + Math.abs(k) * 9 });
+        for (let k = s.big ? -2 : -1; k <= (s.big ? 2 : 1); k++) w.marks.push({ x: p.x, y: p.y + k * 190, dx: 1, dy: 0, line: true, w: 70, len: 1100, t: -70 + Math.abs(k) * 9 });
         w.gust = { x: p.x + (b.k % 2 ? -800 : 800), y: p.y, t: 50 };
       } else if (move === 'cyclone') { // Squall: a ring of wind with one way through
-        for (let k = 0; k < 26; k++) { const a = k * Math.PI * 2 / 26; if (Math.abs(Math.atan2(Math.sin(a - aim - b.k), Math.cos(a - aim - b.k))) > 0.42) shot(w, b.x, b.y, a, hard ? 4.2 : 3.4, b.id); }
+        for (let k = 0; k < 26; k++) { const a = k * Math.PI * 2 / 26; if (Math.abs(Math.atan2(Math.sin(a - aim - b.k), Math.cos(a - aim - b.k))) > (s.big ? 0.42 : 0.7)) shot(w, b.x, b.y, a, s.big ? (hard ? 4.2 : 3.4) : 2.6, b.id); }
       } else if (move === 'mist') { // Haze: fog on the floor, and slow shapes in it
         for (let k = 0; k < (hard ? 4 : 3); k++) w.patches.push({ x: p.x + Math.cos(k * 2.1 + b.k) * 240, y: p.y + Math.sin(k * 2.1 + b.k) * 160, r: 150, t: -40 });
         for (let k = 0; k < 10; k++) shot(w, b.x, b.y, k * 0.628 + b.k, 1.9, b.id);
@@ -560,8 +562,8 @@ function bossTick(state, w, b, here, crew) {
         if (angry) for (const k of [-1, 1]) w.marks.push({ x: p.x + k * 300, y: p.y + k * 90, r: 140, t: -18 });
         b.slam = 58;
       } else if (move === 'twister') { // two arms of wind spinning out
-        const n = angry ? 10 : 8;
-        for (let k = 0; k < n; k++) { shot(w, b.x, b.y, k * Math.PI * 2 / n + b.k * 0.5, 3.2, b.id); shot(w, b.x, b.y, (k + 0.5) * Math.PI * 2 / n + b.k * 0.5, 4.8, b.id); }
+        const n = s.big ? (angry ? 10 : 8) : 6, slow = s.big ? 1 : 0.7;
+        for (let k = 0; k < n; k++) { shot(w, b.x, b.y, k * Math.PI * 2 / n + b.k * 0.5, 3.2 * slow, b.id); shot(w, b.x, b.y, (k + 0.5) * Math.PI * 2 / n + b.k * 0.5, 4.8 * slow, b.id); }
         w.gust = { x: b.x, y: b.y, t: 60 };
       } else if (move === 'charge') b.dash = { wait: 45, go: 34, vx: dx / d * 12.5, vy: dy / d * 12.5 };
       else if (move === 'blink') { poof(w, b.x, b.y); hop(); }

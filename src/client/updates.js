@@ -3,6 +3,7 @@
 // `big` ones are what "BIG UPDATES ONLY" keeps. Keep it to releases worth reading.
 
 export const UPDATES = [
+  { big: true, title: 'VERSION 2.29: LOOK LIKE WHAT THEY ARE', text: 'Squall is white, Haze is grey, Cirra is baby blue, and Vesper is purple with a poison green, with poison puddles on the floor in their Eclipse and Crownfall. Their shots match. Squall is also a lot easier: slower, less often, with fewer and slower wind attacks and a wider gap in the cyclone.' },
   { big: true, title: 'VERSION 2.28: ONE POWER AT A TIME', text: 'The power you take from a boss now replaces the last one, so Cloud Shot has one power at a time, and the choice says what each one does in plain words.' },
   { big: true, title: 'VERSION 2.27: CLEAR ARENAS', text: 'In any boss fight, only the fight can be hit now: your attacks no longer land on plants, animals, ships or things lying about, so the boss is the only target.' },
   { big: true, title: 'VERSION 2.26: THE OVERLORD', text: 'Every boss is fought once now: no second round and no two bosses together. Each one has a bag of different attacks (Squall: crosswinds, a cyclone with one way through and twisters; Haze: fog patches, a wall of fog with a gap and her copies; Cirra: a row of falling icicles, a blizzard and ice underfoot; Volta: lightning that hops from place to place and three columns of it). Vesper is the overlord of them all and is far harder: they use every one of those attacks, with two of their own, the Eclipse and the Crownfall, and attack twice as fast when hurt. After you beat a boss you can take its power into your Cloud Shot (wind: faster and shoves; fog: three puffs; frost: goes through; lightning: arcs on; crown: bursts wide). And your Cloud Shot now stops what is thrown at you.' },
@@ -58,4 +59,4 @@ export const UPDATES = [
   { big: true, title: 'VERSION 1.1: THE PUPPET MASTER', text: 'A FINAL BOSS, THE BIG BOSS REWORK, THE GODS, HOVER MODE, HEAVEN AND THE ARK.' },
   { big: true, title: 'VERSION 1.0: FIRST FLIGHT', text: 'THE SHIP, THE FIRST PLANETS AND PIP, IN YOUR BROWSER.' },
 ];
-export const VERSION = '2.28';
+export const VERSION = '2.29';
