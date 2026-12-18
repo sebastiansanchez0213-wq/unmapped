@@ -172,8 +172,42 @@ export function paintWorks(ctx, ws, cx, cy, clock) {
   ctx.imageSmoothingEnabled = smooth;
 }
 
+/** Each boss's own ground: the thunderhead's storm floor, Squall's wind, Haze's fog, Cirra's ice and Volta's live wires. */
+const THEMES = { east: 'storm', west: 'wind', plaza: 'fog', north: 'ice', south: 'wire' };
+function paintArenas(ctx, cx, cy, clock) {
+  const px = snap(cx), py = snap(cy);
+  for (const [name, kind] of Object.entries(THEMES)) {
+    const [bx0, by0, bx1, by1] = K.ARENAS[name].box, x0 = Math.max(0, bx0 - px), y0 = Math.max(0, by0 - py), x1 = Math.min(W, bx1 - px), y1 = Math.min(H, by1 - py);
+    if (x1 <= x0 || y1 <= y0) continue;
+    ctx.save(); ctx.beginPath(); ctx.rect(x0, y0, x1 - x0, y1 - y0); ctx.clip();
+    const T = clock * 0.06, ox = bx0 - px, oy = by0 - py, w = bx1 - bx0, h = by1 - by0;
+    if (kind === 'storm') { // a dark floor of storm cloud, breathing, with cracks of light that come and go
+      fill(ctx, x0, y0, x1 - x0, y1 - y0, 'rgba(18,16,48,0.62)');
+      for (let k = 0; k < 26; k++) { const x = ox + ((k * 211 + clock * 0.4 * (1 + k % 3)) % w), y = oy + (k * 137) % h; fill(ctx, x - 44, y - 12, 88, 24, 'rgba(70,70,120,0.35)'); fill(ctx, x - 24, y - 24, 48, 16, 'rgba(90,90,140,0.3)'); }
+      const f = Math.floor(clock / 40);
+      for (let s = 0; s < 3; s++) { let x = ox + ((f * 389 + s * 331) % w), y = oy; if ((clock + s * 17) % 120 < 14) while (y < oy + h) { fill(ctx, x, y, 8, 20, '#fff8b0'); x += (((y * 7 + s * 13 + f) % 5) - 2) * 8; y += 20; } }
+    } else if (kind === 'wind') { // streaks of wind rushing across, and the odd whirl
+      fill(ctx, x0, y0, x1 - x0, y1 - y0, 'rgba(120,200,200,0.16)');
+      for (let k = 0; k < 40; k++) { const x = ox + ((k * 173 - clock * (5 + k % 5) * 1.2) % w + w) % w, y = oy + (k * 61) % h; fill(ctx, x, y, 90 + (k % 4) * 40, 4, k % 3 ? 'rgba(235,255,255,0.45)' : 'rgba(150,230,230,0.5)'); }
+      for (let k = 0; k < 4; k++) { const x = ox + ((k * 311 + clock * 2) % w), y = oy + 120 + k * (h - 200) / 4; for (let a = 0; a < 12; a++) fill(ctx, x + Math.cos(a * 0.9 + T * 3) * (10 + a * 3), y + Math.sin(a * 0.9 + T * 3) * (6 + a * 2), 8, 8, 'rgba(240,255,255,0.6)'); }
+    } else if (kind === 'fog') { // thick fog drifting through, thinner and thicker
+      for (let k = 0; k < 22; k++) { const x = ox + ((k * 257 + clock * (0.5 + k % 3 * 0.3)) % (w + 400)) - 200, y = oy + (k * 149) % h, s = 110 + (k % 4) * 40; fill(ctx, x - s, y - s / 4, s * 2, s / 2, 'rgba(235,235,245,0.11)'); fill(ctx, x - s / 2, y - s / 2.4, s, s / 1.2, 'rgba(245,245,255,0.08)'); }
+    } else if (kind === 'ice') { // a frozen floor of pale plates, with snow coming down
+      fill(ctx, x0, y0, x1 - x0, y1 - y0, 'rgba(150,215,245,0.35)');
+      for (let k = 0; k < 18; k++) { const x = ox + (k * 97) % w, y = oy + (k * 61 + k * k * 7) % h; fill(ctx, x, y, 120, 4, 'rgba(235,252,255,0.7)'); fill(ctx, x + 40, y - 40, 4, 80, 'rgba(235,252,255,0.55)'); }
+      for (let k = 0; k < 60; k++) fill(ctx, ox + (k * 83 + Math.sin(T + k) * 20 + w * 4) % w, oy + (k * 47 + clock * (1 + k % 3)) % h, 6, 6, 'rgba(255,255,255,0.8)');
+    } else { // wire: a grid of live cable, and sparks running along it
+      fill(ctx, x0, y0, x1 - x0, y1 - y0, 'rgba(40,30,0,0.35)');
+      for (let gx = 0; gx < w; gx += 120) fill(ctx, ox + gx, y0, 4, y1 - y0, 'rgba(255,220,60,0.4)');
+      for (let gy = 0; gy < h; gy += 120) fill(ctx, x0, oy + gy, x1 - x0, 4, 'rgba(255,220,60,0.4)');
+      for (let k = 0; k < 14; k++) { const along = (clock * (4 + k % 4) + k * 150) % (w + h), onRow = k % 2; if (onRow) fill(ctx, ox + along % w, oy + (k * 120) % h, 20, 8, '#fffbd0'); else fill(ctx, ox + (k * 120) % w, oy + along % h, 8, 20, '#fffbd0'); }
+    }
+    ctx.restore();
+  }
+}
 /** Frost on the floor, and the red rings and lines where a blow is about to land. */
 export function paintMarks(ctx, ws, cx, cy, clock) {
+  paintArenas(ctx, cx, cy, clock);
   const w = K.grow(ws), px = snap(cx), py = snap(cy);
   for (const f of w.patches) {
     const x = f.x - px, y = f.y - py;
