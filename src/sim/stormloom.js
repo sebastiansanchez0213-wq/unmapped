@@ -566,5 +566,5 @@ export const stormloom = {
       [`EXTRA: WATCH EVERY KIND OF FLIER (${KINDS.filter(k => ws.seen[k]).length}/${KINDS.length})`, KINDS.every(k => ws.seen[k]), true],
     ];
   },
-  music: ws => (ws.works?.drag?.who === 'VESPER' || (ws.works?.live && ws.works.bosses.some(b => b.id === 'vesper')) ? 'vesper_boss' : 'mellow_atmosphere'),
+  music: ws => (ws.works?.drag?.who === 'VESPER' || (ws.works?.live && ws.works.bosses.length) ? 'vesper_boss' : 'mellow_atmosphere'),
 };
