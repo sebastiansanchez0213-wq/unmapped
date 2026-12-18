@@ -95,7 +95,7 @@ export const heartsOf = w => (w.bosses.some(b => BOSSES[b.id].big) ? 3 : HEARTS)
 const who = (name, title, look, hp, speed, every, moves, more = {}) => ({ name, title, look, hp, speed, every, moves, ...more });
 export const BOSSES = {
   squall: who('SQUALL', 'THE WIND', 'squall', 300, 2.1, 140, ['crosswind', 'twister', 'charge', 'cyclone', 'gust', 'fan']),
-  haze: who('HAZE', 'THE FOG', 'haze', 340, 2.4, 95, ['split', 'mist', 'ambush', 'veil', 'mist', 'ring']),
+  haze: who('HAZE', 'THE FOG', 'haze', 360, 2, 100, ['mirage', 'drizzle', 'whiteout', 'ambush', 'drizzle', 'mirage']),
   cirra: who('CIRRA', 'THE FROST', 'cirra', 400, 2.6, 80, ['icicles', 'frost', 'blizzard', 'spray', 'icicles', 'ring']),
   volta: who('VOLTA', 'THE LIGHTNING', 'volta', 420, 3, 75, ['bolt', 'chain', 'zigzag', 'storm', 'zigzag', 'chain']),
   vesper: who('VESPER', 'THE STORM CROWN', 'crown', 560, 0.9, 100, ['ring', 'eclipse', 'twister', 'icicles', 'venom', 'chain', 'crownfall', 'cyclone', 'zigzag', 'storm', 'ambush', 'slam', 'crosswind', 'blizzard', 'venom', 'bolt'], { big: true }), // one great battle: huge and slow, and fair
@@ -214,7 +214,7 @@ export const SCENES = {
     line([ARENAS.plaza.x, ARENAS.plaza.y], '', 'A FOG ROLLS ACROSS THE PLAZA, AGAINST THE WIND.', { fx: 'flicker' }),
     line([ARENAS.plaza.x, ARENAS.plaza.y], 'HAZE', 'YOU HAVE BROKEN SOMETHING THAT WAS MINE. THAT WAS UNKIND.', { actors: [inCity('haze', 0, -300, 0, 0)] }),
     line([ARENAS.plaza.x, ARENAS.plaza.y], 'HAZE', 'DO YOU SEE ME? DO YOU SEE ME AGAIN? WHICH OF US WILL YOU HIT?', { actors: [inCity('haze', 0, 0), inCity('haze1', 0, 0, -280, 90), inCity('haze2', 0, 0, 280, 90)] }),
-    line([ARENAS.plaza.x, ARENAS.plaza.y], 'NIMBUS', 'HAZE MAKES COPIES. ONLY THE REAL ONE CASTS A SHADOW. WATCH THE GROUND.', { actors: [inCity('haze', 0, 0)] }),
+    line([ARENAS.plaza.x, ARENAS.plaza.y], 'NIMBUS', 'HAZE MAKES COPIES, AND THE COPIES FLICKER. HIT ONE AND IT BURSTS. WHEN THE WHITE COMES DOWN, JUST KEEP MOVING.', { actors: [inCity('haze', 0, 0)] }),
   ],
   taken: [
     line([ARENAS.plaza.x, ARENAS.plaza.y], 'HAZE', 'I ONLY HAD TO KEEP YOU BUSY, DEAR.', { actors: [inCity('haze', 0, 0, 0, -600)] }),
@@ -350,7 +350,7 @@ const say = (p, text) => { p.notice = text; p.noticeId = (p.noticeId ?? 0) + 1; 
 const everyone = (crew, text) => crew.forEach(p => say(p, text));
 function play(w, id) { w.scene = { id, i: 0, t: 0 }; }
 function clear(w) {
-  Object.assign(w, { live: false, power: 100, off: [false, false, false, false], foes: [], sent: 0, seen: 0, next: 180, mobs: [], bosses: [], shots: [], marks: [], patches: [], winds: [], poofs: [], gust: null, night: false, drag: null });
+  Object.assign(w, { live: false, power: 100, off: [false, false, false, false], foes: [], sent: 0, seen: 0, next: 180, mobs: [], bosses: [], shots: [], marks: [], patches: [], winds: [], whiteout: null, poofs: [], gust: null, night: false, drag: null });
 }
 function goTo(w, i) {
   clear(w);
@@ -493,7 +493,7 @@ function gruntTick(w, m, here, crew) {
 function bossTick(state, w, b, here, crew) {
   const s = BOSSES[b.id], [x0, y0, x1, y1] = b.box;
   if (b.hurt > 0) b.hurt--;
-  if (b.fake && --b.life <= 0) { b.hp = 0; return; }
+  if (b.fake && --b.life <= 0) { for (let k = 0; k < 8; k++) shot(w, b.x, b.y, k * 0.785, 2.4, b.id); poof(w, b.x, b.y); b.hp = 0; return; } // (a copy bursts when its time is up)
   if (!here.length) return;
   const p = nearestTo(here, b), dx = p.x - b.x, dy = p.y - b.y, d = Math.hypot(dx, dy) || 1, aim = Math.atan2(dy, dx), angry = !s.big && b.hp < b.max / 2;
   const hard = angry || (s.big && b.hp < b.max * 0.55); // (the overlord is not fair after half)
@@ -506,6 +506,11 @@ function bossTick(state, w, b, here, crew) {
       poof(w, b.x, b.y);
       b.zig--; b.zigT = 16;
     }
+    return;
+  }
+  if (b.veil > 0) { // Haze, with the white down: she drifts and fires from where you cannot see her
+    b.veil--; b.x += Math.cos(state.tick * 0.04 + b.k) * 1.5; b.y += Math.sin(state.tick * 0.05) * 1.2; clamp(b, b.box);
+    if (b.veil % 48 === 0) for (const k of [-1, 0, 1]) shot(w, b.x, b.y, aim + k * 0.3, 2.8, b.id);
     return;
   }
   if (b.fade > 0) { // Haze, gone into the fog: she comes out on the far side of you
@@ -545,7 +550,13 @@ function bossTick(state, w, b, here, crew) {
         else if (move === 'slam') { for (const k of [0, 1]) w.marks.push({ x: p.x + k * 380, y: p.y + k * 70, r: 160, t: -55 - k * 30 }); b.hold = 140; }
         else { w.marks.push({ x: p.x, y: p.y, dx: Math.cos((b.k % 4) * 0.785), dy: Math.sin((b.k % 4) * 0.785), line: true, w: 65, len: 1100, t: -55 }); b.hold = 115; }
       }
-      else if (move === 'ambush') { // Haze: gone into the fog, and out again behind you
+      else if (move === 'drizzle') { // Haze: cold rain, falling in a scatter round you
+        for (let k = 0; k < 11; k++) { const a2 = k * 2.4 + b.k, rr = 110 + (k % 4) * 120; w.marks.push({ x: p.x + Math.cos(a2) * rr, y: p.y + Math.sin(a2) * rr * 0.65, r: 85, t: -52 + k * 7 }); }
+        everyone(crew, 'COLD RAIN: STEP OUT OF THE RED');
+      } else if (move === 'whiteout') { // Haze: the fog comes down, and you can only see what is close
+        b.veil = 240; w.whiteout = { t: 240 }; poof(w, b.x, b.y);
+        everyone(crew, 'THE WHITEOUT. YOU CAN ONLY SEE CLOSE. KEEP MOVING');
+      } else if (move === 'ambush') { // Haze: gone into the fog, and out again behind you
         poof(w, b.x, b.y); b.fade = 110;
         everyone(crew, 'HAZE HAS GONE INTO THE FOG. SHE WILL COME OUT BEHIND YOU');
       } else if (move === 'zigzag') { // Volta: three hops, a blow at every stop
@@ -609,7 +620,7 @@ function bossTick(state, w, b, here, crew) {
         const tilt = (b.k % 3) * 0.55;
         for (const k of angry ? [-1, 0, 1] : [-1, 1]) w.marks.push({ x: p.x + Math.cos(tilt + 1.571) * k * 230 + (angry ? 0 : 115), y: p.y + Math.sin(tilt + 1.571) * k * 230, dx: Math.cos(tilt), dy: Math.sin(tilt), line: true, w: 70, len: 1100, t: k * 6 });
         w.marks.push({ x: p.x, y: p.y, dx: Math.cos(tilt + 1.571), dy: Math.sin(tilt + 1.571), line: true, w: 60, len: 900, t: -34 });
-      } else if (move === 'split') {
+      } else if (move === 'mirage') {
         w.bosses = w.bosses.filter(o => !(o.fake && o.of === b.n));
         const spots = [-360, 0, 360], mine = (state.tick >> 2) % 3, cx = Math.max(x0 + 380, Math.min(x1 - 380, p.x)), cy = p.y > (y0 + y1) / 2 ? p.y - 260 : p.y + 260;
         spots.forEach((o, i) => { if (i !== mine) w.bosses.push({ ...b, n: ++w.n, fake: true, of: b.n, life: 420, hp: 1, x: cx + o, y: cy, t: 0, dash: null }); });
@@ -649,6 +660,7 @@ function skirmish(state, w, crew) {
   }
   w.winds = w.winds.filter(q => q.t < 130);
   w.patches = w.patches.filter(f => f.t < 540);
+  if (w.whiteout && --w.whiteout.t <= 0) w.whiteout = null;
   if (w.gust) {
     for (const p of here) { const dx = p.x - w.gust.x, dy = p.y - w.gust.y, d = Math.hypot(dx, dy) || 1; const k = w.gust.pull ? -3 : 2.2; shove(p, dx / d * k, dy / d * k); }
     if (--w.gust.t <= 0) w.gust = null;
@@ -772,7 +784,7 @@ export function targetsIn(state, ws) {
     if (b.fade > 0) continue; // (Haze, gone into the fog)
     list.push({ x: b.x, y: b.y - (s.big ? 60 : 20), r: s.big ? 130 : 80, key: 'wb' + b.n, hp: b.hp, max: b.max, fight: true, own: true,
       hit: (p, out, dmg) => {
-        if (b.fake) { b.hp = 0; say(p, 'ONLY FOG!'); return; }
+        if (b.fake) { for (let k = 0; k < 8; k++) shot(w, b.x, b.y, k * 0.785, 2.4, b.id); b.hp = 0; say(p, 'ONLY FOG! IT BURSTS'); return; }
         if (s.armor && !b.open) { b.hp -= dmg * 0.2; say(p, 'HIS CLOUD IS TOO THICK. WAIT FOR THE SLAM!'); }
         else b.hp -= dmg;
         b.hurt = 10;

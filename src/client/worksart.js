@@ -20,7 +20,7 @@ const LOOKS = {
   wisp: { tints: ['#ffffff', '#f0fbff', '#d0ecff', '#90c0e8'], size: 0.6 },
   bulwark: { tints: ['#9cb0d0', '#687ca8', '#465884', '#28345c'], size: 2.1, lantern: '#ff5040' },
   squall: { tints: ['#ffffff', '#f0f6ff', '#d6e4f6', '#a8bcd8'], size: 1.75, scarf: '#c8ecff' },
-  haze: { tints: ['#d4d6dc', '#a8acb6', '#7c808e', '#4c505e'], size: 1.6, scarf: '#9aa0b0' },
+  haze: { tints: ['#b4b8c4', '#868a98', '#5c606e', '#383b48'], size: 1.9, lantern: '#e8ecf8' },
   cirra: { tints: ['#eaf6ff', '#bfe0ff', '#8cc4f4', '#5a96d0'], size: 1.6, hat: '#eaf6ff' },
   volta: { tints: ['#fff8c8', '#ffe058', '#e8a818', '#905808'], size: 1.55, scarf: '#40e8ff' },
   crown: { tints: ['#d8a0ff', '#a050e8', '#6a2ca8', '#34145c'], size: 2.6, hat: '#7cff40', scarf: '#7cff40' },
@@ -298,7 +298,7 @@ export function standingFight(g, ws, cx, cy, clock) {
   });
   for (const b of w.bosses) add(`boss${b.n}`, b.x, b.y, (x, y) => {
     if (b.dash?.wait > 0) for (let k = 1; k < 16; k++) fill(ctx, x + b.dash.vx * 34 * k / 16 - 8, y + b.dash.vy * 34 * k / 16 - 8, 16, 16, clock % 10 < 5 ? '#ff4050' : '#ffc0c0');
-    ctx.globalAlpha = b.fade > 0 ? 0.08 : b.hurt % 4 > 1 ? 0.35 : b.t < 0 ? 0.5 : 1;
+    ctx.globalAlpha = b.fade > 0 ? 0.08 : b.fake ? 0.5 + Math.sin(clock * 0.4) * 0.2 : b.hurt % 4 > 1 ? 0.35 : b.t < 0 ? 0.5 : 1;
     drawPerson(ctx, K.BOSSES[b.id].look, x + (b.dash?.wait > 0 ? (clock % 4 - 2) * 3 : 0), y, b.hold > 0 || b.open > 0 ? 0 : clock, 1, !b.fake);
     ctx.globalAlpha = 1;
     if (b.open > 0) { for (let k = 0; k < 4; k++) { const an = clock * 0.12 + k * 1.57; fill(ctx, x + Math.cos(an) * 90 - 8, y - 300 + Math.sin(an) * 24 - 8, 16, 16, '#ffe040'); } g.label('WINDED! HIT HIM NOW', x, y + 24, 1, '#ffe890'); }
@@ -410,6 +410,13 @@ export function hudWorks(g, ws, me, clock) {
     }
   }
   if (w.drag) paintDrag(g, w, me, clock);
+  if (w.whiteout) { // the whiteout: grey fog over everything but a small clearing round you
+    const t = w.whiteout.t, a = Math.min(1, (240 - t) / 30, t / 30), mx = W / 2, my = H / 2 - 20, R = 230 + Math.sin(clock * 0.1) * 10;
+    for (let y = 0; y < H; y += 16) for (let x = 0; x < W; x += 16) {
+      const f = Math.max(0, Math.min(1, (Math.hypot(x + 8 - mx, (y + 8 - my) * 1.3) - R * 0.6) / (R * 0.6)));
+      if (f > 0) { ctx.fillStyle = 'rgba(150,154,166,' + (f * 0.96 * a).toFixed(2) + ')'; ctx.fillRect(x, y, 16, 16); }
+    }
+  }
   const to = K.guide(ws, me);  if (to) {
     const dx = to.x - me.x, dy = to.y - me.y, d = Math.hypot(dx, dy);
     if (d > 420) {

@@ -3,6 +3,7 @@
 // `big` ones are what "BIG UPDATES ONLY" keeps. Keep it to releases worth reading.
 
 export const UPDATES = [
+  { big: true, title: 'VERSION 2.36: HAZE, REMADE', text: 'Haze is a whole new fight. She is a big dark-grey fogbank with a pale lantern. MIRAGE: copies of her that flicker, and burst into a ring when hit or when their time runs out. DRIZZLE: cold rain falls in a scatter round you, each drop marked in red first. WHITEOUT: the fog comes down so you can only see a small clearing round you while she drifts about and fires from the white. AMBUSH: she vanishes and comes out behind you.' },
   { big: true, title: 'VERSION 2.35: ONE ROUND OF STILLERS', text: 'There is only one round of Stillers now, right at the start. After it the story goes straight to Squall.' },
   { big: true, title: 'VERSION 2.34: NIMBUS HANDS YOU THE CLOUD', text: 'In the cutscene, Nimbus now visibly holds out a piece of cloud and names it: CLOUD SHOT, your second attack, a loan until the end.' },
   { big: true, title: 'VERSION 2.33: THEIR OWN MOVES', text: 'Every boss has a move that is truly theirs, not just a shot. Squall: lanes of white wind that carry you sideways into his charge, and a cyclone that drags you in. Haze: she vanishes into the fog and comes out behind you. Cirra: icicles that freeze you to the spot. Volta: three flashing hops, with a blow at every stop. Vesper: poison that keeps hurting after you leave it, and every one of the others. Squall\'s wind is white now, not yellow.' },
@@ -65,4 +66,4 @@ export const UPDATES = [
   { big: true, title: 'VERSION 1.1: THE PUPPET MASTER', text: 'A FINAL BOSS, THE BIG BOSS REWORK, THE GODS, HOVER MODE, HEAVEN AND THE ARK.' },
   { big: true, title: 'VERSION 1.0: FIRST FLIGHT', text: 'THE SHIP, THE FIRST PLANETS AND PIP, IN YOUR BROWSER.' },
 ];
-export const VERSION = '2.35';
+export const VERSION = '2.36';
