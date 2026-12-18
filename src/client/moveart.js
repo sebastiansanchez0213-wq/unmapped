@@ -132,7 +132,7 @@ const ICONS = {
   rewind: '..#..../.##..../#######/.##..#./..#..#./.....#./..###..', beam: '#...#../.#..#../..###../#######/..###../.#.#.../#...#..',
   veil: '..###../.#...#./#..#..#/#.###.#/#..#..#/.#...#./..###..', echo: '....#../..#..#./#..#..#/#..#..#/#..#..#/..#..#./....#..',
   halo: '..###../.#...#./..###../...#.../..###../..###../.#####.',
-  rod: '....###/...###./..##.../.##..../.#...../#....../#......',
+  rod: '..###../.#####./#######/#######/.#####./.......' + '/.......',
 };
 export function icon(ctx, id, x, y, s = 3) {
   ctx.fillStyle = rgb(MOVES[id][3]);
@@ -199,6 +199,15 @@ function bolt(ctx, f, x, y, cx, cy) {
   for (let i = 0; i < 3; i++) px(ctx, x + Math.cos(a + i * 2.09) * 13, y + Math.sin(a + i * 2.09) * 13, 3, '#d8ffe4');
 }
 
+/** A small piece of cloud: a white puff of square pixels with a pale blue underside, and a trail of smaller puffs. */
+function cloudshot(ctx, f, x, y, cx, cy) {
+  f.trail.forEach(([wx, wy], i) => { const k = (i + 1) / f.trail.length; px(ctx, wx - cx, wy - cy - f.lift, 4 + k * 8, `rgba(235,246,255,${k * 0.6})`); });
+  const w = Math.sin(f.t * 0.5) * 2;
+  px(ctx, x, y + 3, 18, '#a8cdf4');
+  px(ctx, x - 7, y + w, 14, '#e6f2ff'); px(ctx, x + 7, y - w, 14, '#e6f2ff');
+  px(ctx, x, y - 4, 16, '#ffffff'); px(ctx, x - 3, y - 6, 6, '#ffffff');
+}
+
 function hook(ctx, f, p, cx, cy) {
   const ax = p.x - cx, ay = p.y - cy - f.lift - 22, bx = f.hx - cx, by = f.hy - cy - f.lift;
   const d = Math.hypot(bx - ax, by - ay), n = Math.max(1, Math.round(d / 9)), nx = -(by - ay) / (d || 1), ny = (bx - ax) / (d || 1);
@@ -260,7 +269,7 @@ function burn(ctx, f, x, y, clock) {
   for (let i = 0; i < 7; i++) { const t = (clock * 1.4 + i * 23) % 60; px(ctx, x + (rnd(f.n, i) - 0.5) * 80 + Math.sin(t * 0.2 + i) * 5, y - t * 1.3, 3, `rgba(255,${200 - t * 2},80,${(1 - t / 60) * k})`); }
 }
 
-const HITS = { slash: ['255,255,255', '150,200,255'], bolt: ['224,255,232', '80,230,130'], hook: ['255,236,190', '220,160,80'], fire: ['255,240,170', '255,120,40'] };
+const HITS = { cloud: ['255,255,255', '170,215,250'], slash: ['255,255,255', '150,200,255'], bolt: ['224,255,232', '80,230,130'], hook: ['255,236,190', '220,160,80'], fire: ['255,240,170', '255,120,40'] };
 function impact(ctx, f, x, y) {
   const u = f.t / f.life, [a, b] = HITS[f.col] ?? HITS.slash;
   if (f.t < 5) disc(ctx, x, y, 17 - f.t * 2, `rgba(${a},0.95)`);
@@ -292,6 +301,7 @@ export function drawMoves(ctx, state, cx, cy, clock, where = state.landed, layer
     if (f.kind === 'slash') slash(ctx, f, x, y);
     else if (f.kind === 'dash') dashTrail(ctx, f, cx, cy, p?.outfit);
     else if (f.kind === 'bolt') bolt(ctx, f, x, y, cx, cy);
+    else if (f.kind === 'cloudshot') cloudshot(ctx, f, x, y, cx, cy);
     else if (f.kind === 'hook' && p) hook(ctx, f, p, cx, cy);
     else if (f.kind === 'fireball') fireball(ctx, f, x, y, cx, cy, clock);
     else if (f.kind === 'boom') boom(ctx, f, x, y);

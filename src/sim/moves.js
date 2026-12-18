@@ -30,7 +30,7 @@ export const MOVES = {
   echo: ['ECHO', 'Shout. It rings out wider and wider.', 40, [200, 235, 255], 'THE HOLLOW BELL'],
   fire: ['HELLFIRE', 'Lob fire. The ground burns on.', 90, [255, 130, 40], 'THE EMBER COAL'],
   halo: ['PILLAR OF LIGHT', 'Heaven strikes where you aim.', 75, [255, 244, 190], 'THE WHITE RING'],
-  rod: ['STORM ROD', 'Nimbus\'s own. A crack of storm where you aim, leaping on to the next two.', 30, [150, 235, 255], 'NIMBUS\'S ROD'], // (lent in the Works, and sold there afterwards)
+  rod: ['CLOUD SHOT', 'A little piece of cloud, thrown where you aim. It hurts what it hits.', 20, [196, 232, 255], 'NIMBUS\'S CLOUD'], // (lent in the Works, and sold there afterwards)
 };
 export const MOVE_IDS = Object.keys(MOVES);
 /** Pressed once they are on, pressed again they are off. Two of them run down a meter while on, which fills again. */
@@ -123,7 +123,7 @@ function add(state, o) {
 }
 
 /** What each kind of blow takes off a health bar. */
-const DAMAGE = { slash: 3, bolt: 2, hook: 2, fire: 4, spark: 5, blood: 3, bone: 4, soul: 2, light: 4 };
+const DAMAGE = { slash: 3, cloud: 3, bolt: 2, hook: 2, fire: 4, spark: 5, blood: 3, bone: 4, soul: 2, light: 4 };
 const crew = state => Object.values(state.players).filter(q => q.area === 'planet' && !q.deep);
 /** A blow on one creature: it is shoved away from (x, y), hurt, and a burst marks the spot. */
 function strike(state, p, t, x, y, push, col) {
@@ -205,7 +205,9 @@ function use(state, p, c) {
     at('blink', { sx, sy, tx: p.x, ty: p.y, life: 22 });
   } else if (id === 'blister') at('blister', { life: 600 });
   else if (id === 'pulse') at('pulse', { sx: p.x, sy: p.y, dx: a.dx, dy: a.dy, life: 46, hit: [] });
-  else if (id === 'thunder' || id === 'rod') at('thunder', { x: tx, y: ty, key: a.t?.key, life: 34, chain: [] });
+  else if (id === 'rod') { // a bit of cloud, thrown straight
+    add(state, { ...base, kind: 'cloudshot', y: p.y - 24, vx: a.dx * 11, vy: a.dy * 11, life: 70, trail: [], hits: {} });
+  } else if (id === 'thunder') at('thunder', { x: tx, y: ty, key: a.t?.key, life: 34, chain: [] });
   else if (id === 'lash') at('lash', { angle: Math.atan2(a.dy, a.dx), life: 26 });
   else if (id === 'spikes') at('spikes', { dx: a.dx, dy: a.dy, life: 70 });
   else if (id === 'stop') { if (!deck) at('stop', { life: 1e9, held: [] }); }
@@ -346,7 +348,19 @@ function step(state, f) {
       add(state, { kind: 'scorch', x: f.x, y: f.y + 14, life: 90, lift: f.lift, on: f.on, col: 'bolt' });
       bump(state, f, f.x, f.y + 14);
       f.life = f.t;
-    }  } else if (f.kind === 'blister') { // it waits; something comes near; it goes
+    }  } else if (f.kind === 'cloudshot') { // it flies straight, puffs out a little, and bursts on the first thing it hits
+    f.trail.push([f.x, f.y]);
+    if (f.trail.length > 8) f.trail.shift();
+    f.x += f.vx; f.y += f.vy;
+    if (p.area === 'planet') {
+      const q = targets(state).find(q => Math.hypot(q.x - f.x, q.y - 14 - f.y) <= q.r + 6);
+      if (q) {
+        strike(state, p, q, f.x, f.y + 14, 22, 'cloud');
+        add(state, { kind: 'impact', x: f.x, y: f.y, life: 16, col: 'cloud', lift: f.lift, on: f.on });
+        f.life = f.t;
+      }
+    }
+  } else if (f.kind === 'blister') { // it waits; something comes near; it goes
     if (f.t > 20 && f.t < f.life && targets(state).some(q => q.max && Math.hypot(q.x - f.x, q.y - f.y) < q.r + 55)) {
       blast(state, p, f.x, f.y, 100, 30, 'blood');
       add(state, { kind: 'pop', x: f.x, y: f.y, life: 18, lift: f.lift, on: f.on });

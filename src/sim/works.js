@@ -31,7 +31,7 @@ export const GENERATORS = [
 export const LADDERS = [at(-450, -2200), at(2700, 300), at(-450, 2200), at(-2700, 300)];
 export const CONSOLE = at(0, 500);
 export const NIMBUS = at(-620, 330);
-/** What Nimbus asks for the storm rod he lends you, once the city is safe. */
+/** What Nimbus asks for the cloud shot he lends you, once the city is safe. */
 export const ROD_PRICE = 30;
 
 const inBox = (x, y, [x0, y0, x1, y1]) => x >= x0 && x <= x1 && y >= y0 && y <= y1;
@@ -184,8 +184,8 @@ export const SCENES = {
     line(at(3000, -2300), 'VESPER', 'STRANGER, THIS IS NOT YOUR CITY. GO BACK UPSTAIRS. BUY SOMETHING SHINY. STAY OUT OF OUR WAY.', { actors: [a('vesper', 3000, -2350), a('stiller1', 2900, -2450, 1600, -2400), a('stiller2', 2850, -2350, 3000, -1100)] }),
     line(NIMBUS, 'NIMBUS', 'THEY WILL NOT FIGHT YOU HERE. THEY DRAG YOU INTO A RING OF STORM AND FIGHT YOU THERE.', { actors: [nim] }),
     line(NIMBUS, 'NIMBUS', 'BEAT EVERY ONE IN THE RING AND IT LETS YOU GO. M SHOWS YOU THE WHOLE OF THE WORKS.', { actors: [nim] }),
-    line(NIMBUS, 'NIMBUS', 'AND TAKE THIS. MY STORM ROD, FORTY YEARS OLD AND STILL CRACKS LIKE NEW. IT IS ONLY A LOAN, MIND.', { actors: [nim], give: 'rod' }),
-    line(NIMBUS, 'NIMBUS', 'AIM IT WITH THE MOUSE. IT FALLS LIKE LIGHTNING AND LEAPS ON TO THE NEXT TWO. I WANT IT BACK WHEN THIS IS OVER.', { actors: [nim] }),
+    line(NIMBUS, 'NIMBUS', 'AND TAKE THIS. A BAG OF MY OWN CLOUD. THROW A PIECE AT THEM AND IT HURTS. IT IS ONLY A LOAN, MIND.', { actors: [nim], give: 'rod' }),
+    line(NIMBUS, 'NIMBUS', 'AIM WITH THE MOUSE AND THROW. IT BURSTS ON THE FIRST THING IT HITS. I WANT IT BACK WHEN THIS IS OVER.', { actors: [nim] }),
   ],
   puffs: [
     line(NIMBUS, 'NIMBUS', 'THAT IS THE FIRST LOT SEEN OFF. NICELY DONE.', { actors: [nim] }),
@@ -307,7 +307,7 @@ export const SCENES = {
     line(at(0, 420), 'WISP', 'IT IS SMALLER THAN ME. IT IS SO MUCH SMALLER THAN ME!', { actors: [a('vesper', 130, 420), a('wisp', 260, 470), nim] }),
     line(heart, 'VESPER', 'THANK YOU. THE STILLERS WILL TAKE THE NIGHT SHIFT. SOMEBODY HAS TO.', { actors: [a('vesper', 130, 420), a('wisp', 260, 470), ...team('bulwark', 'squall', 'haze', 'cirra', 'volta')] }),
     line(NIMBUS, 'NIMBUS', 'AND SOMEBODY HAS TO CHECK THAT THEY DO. COME BACK ANY TIME, FRIEND.', { actors: [nim] }),
-    line(NIMBUS, 'NIMBUS', 'NOW, MY ROD, IF YOU PLEASE. THANK YOU. IT IS THE ONLY ONE I HAVE. IF YOU WANT ONE OF YOUR OWN, ASK ME. THIRTY SKY STARS.', { actors: [nim], give: 'back' }),
+    line(NIMBUS, 'NIMBUS', 'NOW, MY CLOUD, IF YOU PLEASE. THANK YOU. IT IS THE ONLY BAG I HAVE. IF YOU WANT ONE OF YOUR OWN, ASK ME. THIRTY SKY STARS.', { actors: [nim], give: 'back' }),
   ],
   blackout: [
     line('player', '', 'EVERY LIGHT DIES. THE DECK LURCHES.', { fx: 'dark' }),
@@ -599,10 +599,10 @@ export function rodSync(ws, players) {
     const k = (p.kit ??= { slots: ['slash', 'dash'], cool: [0, 0, 0], n: 0 }), at = k.slots.indexOf('rod');
     if (w.rod === 'loan' && !k.lent) {
       k.lent = true;
-      if (at < 0) { k.was = k.slots[1]; k.slots[1] = 'rod'; k.cool[1] = 0; say(p, 'NIMBUS LENDS YOU THE STORM ROD: YOUR SECOND ATTACK. IT IS ONLY A LOAN'); }
+      if (at < 0) { k.was = k.slots[1]; k.slots[1] = 'rod'; k.cool[1] = 0; say(p, 'NIMBUS LENDS YOU CLOUD SHOT: YOUR SECOND ATTACK. IT IS ONLY A LOAN'); }
     } else if (w.rod === 'none') {
       k.lent = false;
-      if (at >= 0) { k.slots[at] = k.was && k.was !== 'rod' ? k.was : at ? 'dash' : 'slash'; delete k.was; say(p, 'THE STORM ROD GOES BACK TO NIMBUS'); }
+      if (at >= 0) { k.slots[at] = k.was && k.was !== 'rod' ? k.was : at ? 'dash' : 'slash'; delete k.was; say(p, 'THE CLOUD SHOT GOES BACK TO NIMBUS'); }
     }
   }
 }
@@ -738,18 +738,18 @@ export function act(state, ws, player, t, tell) {
       s.done ? 'Fancy a night shift? The console in front of the Heart will call one.' :
       'When the fog comes for you, let it. Then win.';
     const k = (player.kit ??= { slots: ['slash', 'dash'], cool: [0, 0, 0], n: 0 }), stars = ws.stars ?? 0;
-    if (w.rod === 'loan') tell(player, 'KEEP THE ROD UNTIL THIS IS OVER. THEN I WANT IT BACK, MIND. ' + hint);
+    if (w.rod === 'loan') tell(player, 'KEEP THE CLOUD UNTIL THIS IS OVER. THEN I WANT IT BACK, MIND. ' + hint);
     else if (w.rod === 'owned') {
-      if (!k.slots.includes('rod')) { k.slots[1] = 'rod'; k.cool[1] = 0; tell(player, 'THERE, YOUR ROD AGAIN. LOOK AFTER IT.'); }
+      if (!k.slots.includes('rod')) { k.slots[1] = 'rod'; k.cool[1] = 0; tell(player, 'THERE, YOUR CLOUD SHOT AGAIN. LOOK AFTER IT.'); }
       else tell(player, hint);
     } else if (s.done) { // the city is safe: he will sell it
       if ((player.nimAsk ?? 0) > state.tick && stars >= ROD_PRICE) {
         ws.stars = stars - ROD_PRICE; w.rod = 'owned'; delete player.nimAsk;
         k.slots[1] = 'rod'; k.cool[1] = 0;
-        tell(player, 'IT IS YOURS. THE STORM ROD, ON YOUR SECOND ATTACK. DO NOT LOSE IT.');
+        tell(player, 'IT IS YOURS. CLOUD SHOT, ON YOUR SECOND ATTACK. DO NOT LOSE IT.');
       } else {
         player.nimAsk = state.tick + 600;
-        tell(player, stars >= ROD_PRICE ? `THE STORM ROD: ${ROD_PRICE} SKY STARS. YOU HAVE ${stars}. PRESS E AGAIN TO BUY IT.` : `I SELL THE STORM ROD FOR ${ROD_PRICE} SKY STARS. YOU HAVE ${stars}. THERE IS PLENTY TO DO UP IN THE CITY.`);
+        tell(player, stars >= ROD_PRICE ? `CLOUD SHOT: ${ROD_PRICE} SKY STARS. YOU HAVE ${stars}. PRESS E AGAIN TO BUY IT.` : `I SELL CLOUD SHOT FOR ${ROD_PRICE} SKY STARS. YOU HAVE ${stars}. THERE IS PLENTY TO DO UP IN THE CITY.`);
       }
     } else tell(player, hint);
   }
