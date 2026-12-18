@@ -3,6 +3,7 @@
 // `big` ones are what "BIG UPDATES ONLY" keeps. Keep it to releases worth reading.
 
 export const UPDATES = [
+  { big: true, title: 'VERSION 2.34: NIMBUS HANDS YOU THE CLOUD', text: 'In the cutscene, Nimbus now visibly holds out a piece of cloud and names it: CLOUD SHOT, your second attack, a loan until the end.' },
   { big: true, title: 'VERSION 2.33: THEIR OWN MOVES', text: 'Every boss has a move that is truly theirs, not just a shot. Squall: lanes of white wind that carry you sideways into his charge, and a cyclone that drags you in. Haze: she vanishes into the fog and comes out behind you. Cirra: icicles that freeze you to the spot. Volta: three flashing hops, with a blow at every stop. Vesper: poison that keeps hurting after you leave it, and every one of the others. Squall\'s wind is white now, not yellow.' },
   { big: true, title: 'VERSION 2.32: FIND THE SEWERS', text: 'Nothing happens by itself when you reach the sky city any more: the lights only go out once you find a hatch down to the sewers. Ask any cloud person (press E on them) and they will tell you which way the nearest hatch is.' },
   { big: true, title: 'VERSION 2.31: A SHORTER RIDE', text: 'The bubble car from Stormloom up to the sky city now takes about 40 seconds instead of three minutes, with the bubbles and the things the ride tells you coming along faster to match.' },
@@ -63,4 +64,4 @@ export const UPDATES = [
   { big: true, title: 'VERSION 1.1: THE PUPPET MASTER', text: 'A FINAL BOSS, THE BIG BOSS REWORK, THE GODS, HOVER MODE, HEAVEN AND THE ARK.' },
   { big: true, title: 'VERSION 1.0: FIRST FLIGHT', text: 'THE SHIP, THE FIRST PLANETS AND PIP, IN YOUR BROWSER.' },
 ];
-export const VERSION = '2.33';
+export const VERSION = '2.34';
