@@ -93,13 +93,13 @@ export const HEARTS = 5;
 export const heartsOf = w => (w.bosses.some(b => BOSSES[b.id].big) ? 3 : HEARTS);
 const who = (name, title, look, hp, speed, every, moves, more = {}) => ({ name, title, look, hp, speed, every, moves, ...more });
 export const BOSSES = {
-  bulwark: who('BULWARK', 'THE THUNDERHEAD', 'bulwark', 220, 1.9, 110, ['slam', 'ring', 'slam'], { armor: true }),
-  squall: who('SQUALL', 'THE WIND', 'squall', 380, 2.8, 85, ['fan', 'charge', 'gust', 'ring', 'charge']),
+  bulwark: who('BULWARK', 'THE THUNDERHEAD', 'bulwark', 220, 1.9, 110, ['slam', 'thunder', 'ring', 'thunder'], { armor: true }),
+  squall: who('SQUALL', 'THE WIND', 'squall', 380, 2.8, 85, ['fan', 'charge', 'twister', 'gust', 'charge']),
   haze: who('HAZE', 'THE FOG', 'haze', 340, 2.4, 95, ['split', 'fan', 'blink', 'ring']),
   cirra: who('CIRRA', 'THE FROST', 'cirra', 400, 2.6, 80, ['frost', 'fan', 'spray', 'ring']),
   volta: who('VOLTA', 'THE LIGHTNING', 'volta', 420, 3, 75, ['bolt', 'fan', 'blink', 'bolt', 'ring']),
-  bulwark2: who('BULWARK', 'BACK AGAIN', 'bulwark', 170, 1.9, 130, ['slam', 'slam', 'ring'], { armor: true }),
-  squall2: who('SQUALL', 'BACK AGAIN', 'squall', 250, 2.6, 110, ['fan', 'charge', 'gust']),
+  bulwark2: who('BULWARK', 'BACK AGAIN', 'bulwark', 170, 1.9, 130, ['slam', 'thunder', 'ring'], { armor: true }),
+  squall2: who('SQUALL', 'BACK AGAIN', 'squall', 250, 2.6, 110, ['fan', 'twister', 'gust']),
   haze2: who('HAZE', 'BACK AGAIN', 'haze', 230, 2.3, 120, ['split', 'fan', 'blink']),
   cirra2: who('CIRRA', 'BACK AGAIN', 'cirra', 250, 2.4, 110, ['frost', 'spray', 'ring']),
   vesper: who('VESPER', 'THE STORM CROWN', 'crown', 420, 0.5, 210, ['ring', 'fan', 'slam', 'bolt'], { big: true }), // one great battle: huge and slow, and fair
@@ -528,6 +528,18 @@ function bossTick(state, w, b, here, crew) {
         w.marks.push({ x: p.x, y: p.y, r: 170, t: 0 });
         if (angry) for (const k of [-1, 1]) w.marks.push({ x: p.x + k * 300, y: p.y + k * 90, r: 140, t: -18 });
         b.slam = 58;
+      } else if (move === 'thunder') { // lightning comes down all round you, one after another, each marked first
+        const n = angry ? 6 : 4;
+        for (let k = 0; k < n; k++) {
+          const a = k * 2.4 + b.k + state.tick * 0.01, r = k ? 150 + (k % 3) * 90 : 0;
+          w.marks.push({ x: p.x + Math.cos(a) * r, y: p.y + Math.sin(a) * r * 0.7, r: 105, t: -60 + k * 11 });
+        }
+        w.marks.push({ x: b.x, y: b.y, dx: dx / d, dy: dy / d, line: true, w: 60, len: 900, t: -40 }); // and a bolt straight from it
+        b.hold = 40;
+      } else if (move === 'twister') { // two arms of wind spinning out
+        const n = angry ? 10 : 8;
+        for (let k = 0; k < n; k++) { shot(w, b.x, b.y, k * Math.PI * 2 / n + b.k * 0.5, 3.2, b.id); shot(w, b.x, b.y, (k + 0.5) * Math.PI * 2 / n + b.k * 0.5, 4.8, b.id); }
+        w.gust = { x: b.x, y: b.y, t: 60 };
       } else if (move === 'charge') b.dash = { wait: 45, go: 34, vx: dx / d * 12.5, vy: dy / d * 12.5 };
       else if (move === 'blink') { poof(w, b.x, b.y); hop(); }
       else if (move === 'gust') { w.gust = { x: b.x, y: b.y, t: 80 }; for (let k = 0; k < 6; k++) shot(w, b.x, b.y, k * 1.047 + 0.5, 3.6, b.id); }

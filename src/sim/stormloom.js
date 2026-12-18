@@ -566,5 +566,11 @@ export const stormloom = {
       [`EXTRA: WATCH EVERY KIND OF FLIER (${KINDS.filter(k => ws.seen[k]).length}/${KINDS.length})`, KINDS.every(k => ws.seen[k]), true],
     ];
   },
-  music: ws => (ws.works?.drag?.who === 'VESPER' || (ws.works?.live && ws.works.bosses.length) ? 'vesper_boss' : 'mellow_atmosphere'),
+  music: ws => {
+    const w = ws.works;
+    if (w?.drag?.who === 'VESPER') return 'vesper_boss';
+    if (w?.live && w.bosses.length) return `${(w.bosses.find(b => !b.fake)?.id ?? 'vesper').replace(/2$/, '')}_boss`; // (each boss has a song of its own)
+    if (w?.live && w.mobs.length) return 'primer_boss'; // (and every other fight has one too)
+    return 'mellow_atmosphere';
+  },
 };

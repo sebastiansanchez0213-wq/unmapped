@@ -4,6 +4,17 @@
 
 const bars = (...b) => b.join(' | ');
 
+const HZ_A = bars('E5:8 G5:4 B5:4', 'C6:8 B5:4 G5:4', 'D6:8 B5:4 G5:4', 'F#5:8 A5:4 D6:4', 'E5:8 G5:4 B5:4', 'C6:6 B5:2 G5:8', 'A5:8 C6:4 E6:4', 'D#6:8 B5:8');
+const BULW_B = bars('G5:2 G5:2 G5:4 A#5:8', 'G#5:4 G5:4 F5:8', 'D#5:2 D#5:2 D#5:4 G5:8', 'F5:4 D5:4 B4:8', 'C6:4 A#5:4 G5:8', 'G#5:4 F5:4 C5:8', 'D#5:4 F5:4 G5:4 G#5:4', 'G5:12 r:4');
+const CR_B = bars('F6:6 E6:2 D6:8', 'D6:4 C6:2 A#5:2 D6:8', 'C6:6 A5:2 F5:8', 'G5:4 C6:4 E6:8', 'A6:4 F6:4 D6:8', 'F6:4 D6:4 A#5:8', 'G6:4 F6:4 D6:4 A#5:4', 'A5:12 r:4');
+const SQ_B = bars('E6:4 E6:2 D6:2 C6:8', 'A5:2 B5:2 C6:2 D6:2 E6:8', 'C6:4 C6:2 A5:2 F5:8', 'G#5:4 B5:4 E6:8', 'A6:4 G6:2 E6:2 C6:8', 'D6:4 F6:4 A5:8', 'C6:2 D6:2 E6:2 F6:2 E6:4 C6:4', 'E6:12 r:4');
+const BULW_A = bars('C5:4 C5:2 D#5:2 G5:8', 'G5:4 F5:2 D#5:2 C5:8', 'D#5:4 D#5:2 F5:2 G#5:8', 'G5:6 F5:2 D5:4 B4:4', 'C5:4 C5:2 D#5:2 G5:8', 'F5:4 G#5:4 C6:8', 'G#5:4 G5:4 D#5:4 F5:4', 'D5:8 G5:4 B4:4');
+const HZ_B = bars('B5:6 G5:2 E5:8', 'G5:4 C6:4 E6:8', 'D6:6 B5:2 G5:8', 'A5:4 F#5:4 D5:8', 'E6:8 B5:4 G5:4', 'E6:4 G5:4 C6:8', 'C6:6 A5:2 E5:8', 'B5:12 r:4');
+const VT_B = bars('D6:4 D6:2 D#6:2 F6:8', 'G6:4 F6:4 D6:8', 'D#6:4 D6:2 A#5:2 G5:8', 'A5:4 C6:4 F6:8', 'G6:2 G6:2 F6:2 D#6:2 D6:8', 'C6:4 D#6:4 G6:8', 'G6:4 F6:2 D#6:2 D6:4 A#5:4', 'G5:12 r:4');
+const CR_A = bars('D6:4 A5:4 F5:4 A5:4', 'D6:4 C6:4 A#5:8', 'C6:4 A5:4 F5:8', 'E6:4 C6:4 G5:8', 'D6:4 A5:4 F5:4 D6:4', 'F6:4 D6:4 A#5:8', 'G5:4 A#5:4 D6:4 G6:4', 'E6:4 C#6:4 A5:8');
+const SQ_A = bars('A5:2 C6:2 E6:2 C6:2 A5:2 C6:2 E6:4', 'E6:2 D6:2 C6:2 D6:2 E6:8', 'F5:2 A5:2 C6:2 A5:2 F5:2 A5:2 C6:4', 'G#5:2 B5:2 E6:2 B5:2 G#5:4 B5:4', 'A5:2 C6:2 E6:2 C6:2 A5:2 E5:2 A5:4', 'D6:4 C6:2 A5:2 F5:4 A5:4', 'F6:2 E6:2 D6:2 C6:2 A5:8', 'G#5:6 B5:2 E6:8');
+const VT_A = bars('G5:2 G5:2 A#5:2 D6:2 G5:2 A#5:2 D6:4', 'D6:2 C6:2 A#5:2 G5:2 D5:8', 'D#5:2 G5:2 A#5:2 G5:2 D#5:2 G5:2 A#5:4', 'F5:2 A5:2 C6:2 A5:2 F5:8', 'G5:2 A#5:2 D6:2 A#5:2 G5:2 D6:2 G6:4', 'C6:2 D#6:2 G6:4 D#6:2 C6:2 G5:2 r:2', 'D#6:4 D6:4 A#5:4 G5:4', 'F6:4 D6:4 A5:8');
+
 // ======================================================================= the title: Unmapped
 const TITLE_A = bars(
   'F#5:4 A5:6 G5:2 F#5:4', 'E5:4 C#5:4 E5:8', 'D5:4 F#5:6 B5:2 A5:4', 'G5:8 F#5:4 E5:4',
@@ -134,6 +145,71 @@ export const PIECES = {
     ],
   },
 
+  bulwark_boss: {
+    title: 'The Thunderhead', bpm: 146, hall: 0.22, loud: 0.19, pump: 0.4, fill: 'snare2', voices: { lead: 'brass', pad: 'organ', bass: 'moog', arp: 'pluck', counter: 'cello' },
+    drums: {
+      march: { kick2: 'x.......x.......', taiko: 'x..x..x.x.......', tick: 'x.x.x.x.x.x.x.x.' },
+      storm: { kick2: 'x.x.x.x.x.x.x.x.', snare2: '....x.......x..x', hat: 'oooooooooooooooo', taiko: 'x.......x.....x.' },
+    },
+    sections: [
+      { name: 'intro', prog: 'Cm Cm Ab G', pad: 'pulse', bass: 'gallop', drums: 'march', hit: 'boom', arp: 'up:1:0', vol: 0.95, riser: true },
+      { name: 'a', prog: 'Cm Cm Ab G Cm Fm Ab G', lead: BULW_A, double: { voice: 'brass', shift: -12, gain: 0.6 }, pad: 'pulse', bass: 'gallop', drums: 'storm', arp: 'up:1:0', hit: 'crash', fill: true, riser: true, vol: 1.08 },
+      { name: 'b', prog: 'Fm Cm Ab G Fm Cm Ab G', lead: BULW_B, v: { lead: 'violin' }, double: { voice: 'synth', shift: -12, gain: 0.5 }, pad: 'pulse', bass: 'gallop', drums: 'storm', hit: 'crash', fill: true, riser: true, vol: 1.12 },
+      { name: 'a2', prog: 'Cm Cm Ab G Cm Fm Ab G', lead: BULW_A, double: { voice: 'violin', shift: 12, gain: 0.6 }, pad: 'pulse', bass: 'gallop', drums: 'storm', arp: 'up:1:0', hit: 'crash', fill: true, vol: 1.2, ramp: 1.1 },
+    ],
+  },
+  squall_boss: {
+    title: 'Windshear', bpm: 176, hall: 0.22, loud: 0.19, pump: 0.4, fill: 'snare2', voices: { lead: 'synth', pad: 'strings', bass: 'moog', arp: 'pluck', counter: 'violin' },
+    drums: {
+      march: { kick2: 'x.......x.......', taiko: 'x..x..x.x.......', tick: 'x.x.x.x.x.x.x.x.' },
+      storm: { kick2: 'x.x.x.x.x.x.x.x.', snare2: '....x.......x..x', hat: 'oooooooooooooooo', taiko: 'x.......x.....x.' },
+    },
+    sections: [
+      { name: 'intro', prog: 'Am Am F E', pad: 'pulse', bass: 'gallop', drums: 'march', hit: 'boom', arp: 'up:1:0', vol: 0.95, riser: true },
+      { name: 'a', prog: 'Am Am F E Am Dm F E', lead: SQ_A, double: { voice: 'violin', shift: -12, gain: 0.6 }, pad: 'pulse', bass: 'gallop', drums: 'storm', arp: 'up:1:0', hit: 'crash', fill: true, riser: true, vol: 1.08 },
+      { name: 'b', prog: 'Dm Am F E Dm Am F E', lead: SQ_B, v: { lead: 'violin' }, double: { voice: 'synth', shift: -12, gain: 0.5 }, pad: 'pulse', bass: 'gallop', drums: 'storm', hit: 'crash', fill: true, riser: true, vol: 1.12 },
+      { name: 'a2', prog: 'Am Am F E Am Dm F E', lead: SQ_A, double: { voice: 'violin', shift: 12, gain: 0.6 }, pad: 'pulse', bass: 'gallop', drums: 'storm', arp: 'up:1:0', hit: 'crash', fill: true, vol: 1.2, ramp: 1.1 },
+    ],
+  },
+  haze_boss: {
+    title: 'The Fog Bell', bpm: 132, hall: 0.22, loud: 0.19, pump: 0.4, fill: 'snare2', voices: { lead: 'vibes', pad: 'strings', bass: 'moog', arp: 'marimba', counter: 'cello' },
+    drums: {
+      march: { kick2: 'x.......x.......', taiko: 'x..x..x.x.......', tick: 'x.x.x.x.x.x.x.x.' },
+      storm: { kick2: 'x.x.x.x.x.x.x.x.', snare2: '....x.......x..x', hat: 'oooooooooooooooo', taiko: 'x.......x.....x.' },
+    },
+    sections: [
+      { name: 'intro', prog: 'Em C G D', pad: 'pulse', bass: 'gallop', drums: 'march', hit: 'boom', arp: 'up:1:0', vol: 0.95, riser: true },
+      { name: 'a', prog: 'Em C G D Em C Am B', lead: HZ_A, double: { voice: 'strings', shift: -12, gain: 0.6 }, pad: 'pulse', bass: 'gallop', drums: 'storm', arp: 'up:1:0', hit: 'crash', fill: true, riser: true, vol: 1.08 },
+      { name: 'b', prog: 'C G D Em C G Am B', lead: HZ_B, v: { lead: 'violin' }, double: { voice: 'synth', shift: -12, gain: 0.5 }, pad: 'pulse', bass: 'gallop', drums: 'storm', hit: 'crash', fill: true, riser: true, vol: 1.12 },
+      { name: 'a2', prog: 'Em C G D Em C Am B', lead: HZ_A, double: { voice: 'violin', shift: 12, gain: 0.6 }, pad: 'pulse', bass: 'gallop', drums: 'storm', arp: 'up:1:0', hit: 'crash', fill: true, vol: 1.2, ramp: 1.1 },
+    ],
+  },
+  cirra_boss: {
+    title: 'Hard Frost', bpm: 140, hall: 0.22, loud: 0.19, pump: 0.4, fill: 'snare2', voices: { lead: 'epiano', pad: 'strings', bass: 'moog', arp: 'pluck', counter: 'cello' },
+    drums: {
+      march: { kick2: 'x.......x.......', taiko: 'x..x..x.x.......', tick: 'x.x.x.x.x.x.x.x.' },
+      storm: { kick2: 'x.x.x.x.x.x.x.x.', snare2: '....x.......x..x', hat: 'oooooooooooooooo', taiko: 'x.......x.....x.' },
+    },
+    sections: [
+      { name: 'intro', prog: 'Dm Bb F C', pad: 'pulse', bass: 'gallop', drums: 'march', hit: 'boom', arp: 'up:1:0', vol: 0.95, riser: true },
+      { name: 'a', prog: 'Dm Bb F C Dm Bb Gm A', lead: CR_A, double: { voice: 'vibes', shift: -12, gain: 0.6 }, pad: 'pulse', bass: 'gallop', drums: 'storm', arp: 'up:1:0', hit: 'crash', fill: true, riser: true, vol: 1.08 },
+      { name: 'b', prog: 'Bb F C Dm Bb Gm A A', lead: CR_B, v: { lead: 'violin' }, double: { voice: 'synth', shift: -12, gain: 0.5 }, pad: 'pulse', bass: 'gallop', drums: 'storm', hit: 'crash', fill: true, riser: true, vol: 1.12 },
+      { name: 'a2', prog: 'Dm Bb F C Dm Bb Gm A', lead: CR_A, double: { voice: 'violin', shift: 12, gain: 0.6 }, pad: 'pulse', bass: 'gallop', drums: 'storm', arp: 'up:1:0', hit: 'crash', fill: true, vol: 1.2, ramp: 1.1 },
+    ],
+  },
+  volta_boss: {
+    title: 'Live Wire', bpm: 184, hall: 0.22, loud: 0.19, pump: 0.4, fill: 'snare2', voices: { lead: 'synth', pad: 'super', bass: 'moog', arp: 'pluck', counter: 'epiano' },
+    drums: {
+      march: { kick2: 'x.......x.......', taiko: 'x..x..x.x.......', tick: 'x.x.x.x.x.x.x.x.' },
+      storm: { kick2: 'x.x.x.x.x.x.x.x.', snare2: '....x.......x..x', hat: 'oooooooooooooooo', taiko: 'x.......x.....x.' },
+    },
+    sections: [
+      { name: 'intro', prog: 'Gm Gm Eb F', pad: 'pulse', bass: 'gallop', drums: 'march', hit: 'boom', arp: 'up:1:0', vol: 0.95, riser: true },
+      { name: 'a', prog: 'Gm Gm Eb F Gm Cm Eb F', lead: VT_A, double: { voice: 'brass', shift: -12, gain: 0.6 }, pad: 'pulse', bass: 'gallop', drums: 'storm', arp: 'up:1:0', hit: 'crash', fill: true, riser: true, vol: 1.08 },
+      { name: 'b', prog: 'Cm Gm Eb F Cm Gm Eb F', lead: VT_B, v: { lead: 'violin' }, double: { voice: 'synth', shift: -12, gain: 0.5 }, pad: 'pulse', bass: 'gallop', drums: 'storm', hit: 'crash', fill: true, riser: true, vol: 1.12 },
+      { name: 'a2', prog: 'Gm Gm Eb F Gm Cm Eb F', lead: VT_A, double: { voice: 'violin', shift: 12, gain: 0.6 }, pad: 'pulse', bass: 'gallop', drums: 'storm', arp: 'up:1:0', hit: 'crash', fill: true, vol: 1.2, ramp: 1.1 },
+    ],
+  },
   vesper_boss: {
     title: 'The Storm Crown', bpm: 178, hall: 0.22, loud: 0.19, pump: 0.45, fill: 'snare2', voices: { lead: 'synth', pad: 'organ', bass: 'moog', arp: 'pluck', counter: 'cello' },
     drums: {
