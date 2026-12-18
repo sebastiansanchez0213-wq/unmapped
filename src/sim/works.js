@@ -95,10 +95,10 @@ export const heartsOf = w => (w.bosses.some(b => BOSSES[b.id].big) ? 3 : HEARTS)
 const who = (name, title, look, hp, speed, every, moves, more = {}) => ({ name, title, look, hp, speed, every, moves, ...more });
 export const BOSSES = {
   squall: who('SQUALL', 'THE WIND', 'squall', 300, 2.1, 140, ['crosswind', 'twister', 'charge', 'cyclone', 'gust', 'fan']),
-  haze: who('HAZE', 'THE FOG', 'haze', 340, 2.4, 95, ['split', 'mist', 'veil', 'blink', 'mist', 'ring']),
+  haze: who('HAZE', 'THE FOG', 'haze', 340, 2.4, 95, ['split', 'mist', 'ambush', 'veil', 'mist', 'ring']),
   cirra: who('CIRRA', 'THE FROST', 'cirra', 400, 2.6, 80, ['icicles', 'frost', 'blizzard', 'spray', 'icicles', 'ring']),
-  volta: who('VOLTA', 'THE LIGHTNING', 'volta', 420, 3, 75, ['bolt', 'chain', 'storm', 'blink', 'bolt', 'chain']),
-  vesper: who('VESPER', 'THE STORM CROWN', 'crown', 560, 0.9, 100, ['ring', 'eclipse', 'twister', 'icicles', 'chain', 'crownfall', 'cyclone', 'storm', 'veil', 'slam', 'crosswind', 'blizzard', 'fan', 'bolt'], { big: true }), // one great battle: huge and slow, and fair
+  volta: who('VOLTA', 'THE LIGHTNING', 'volta', 420, 3, 75, ['bolt', 'chain', 'zigzag', 'storm', 'zigzag', 'chain']),
+  vesper: who('VESPER', 'THE STORM CROWN', 'crown', 560, 0.9, 100, ['ring', 'eclipse', 'twister', 'icicles', 'venom', 'chain', 'crownfall', 'cyclone', 'zigzag', 'storm', 'ambush', 'slam', 'crosswind', 'blizzard', 'venom', 'bolt'], { big: true }), // one great battle: huge and slow, and fair
 };
 
 /** What each boss leaves for Cloud Shot, if you take it: [what it is, what it does]. Taken ones are in ws.cloudPowers. */
@@ -346,7 +346,7 @@ const say = (p, text) => { p.notice = text; p.noticeId = (p.noticeId ?? 0) + 1; 
 const everyone = (crew, text) => crew.forEach(p => say(p, text));
 function play(w, id) { w.scene = { id, i: 0, t: 0 }; }
 function clear(w) {
-  Object.assign(w, { live: false, power: 100, off: [false, false, false, false], foes: [], sent: 0, seen: 0, next: 180, mobs: [], bosses: [], shots: [], marks: [], patches: [], poofs: [], gust: null, night: false, drag: null });
+  Object.assign(w, { live: false, power: 100, off: [false, false, false, false], foes: [], sent: 0, seen: 0, next: 180, mobs: [], bosses: [], shots: [], marks: [], patches: [], winds: [], poofs: [], gust: null, night: false, drag: null });
 }
 function goTo(w, i) {
   clear(w);
@@ -493,6 +493,25 @@ function bossTick(state, w, b, here, crew) {
   if (!here.length) return;
   const p = nearestTo(here, b), dx = p.x - b.x, dy = p.y - b.y, d = Math.hypot(dx, dy) || 1, aim = Math.atan2(dy, dx), angry = !s.big && b.hp < b.max / 2;
   const hard = angry || (s.big && b.hp < b.max * 0.55); // (the overlord is not fair after half)
+  if (b.zig > 0) { // Volta, hopping about the ring with a blow left at every stop
+    if (--b.zigT <= 0) {
+      w.marks.push({ x: b.x, y: b.y, r: 130, t: -30 }, { x: p.x, y: p.y, r: 110, t: -34 });
+      poof(w, b.x, b.y);
+      const a2 = b.zig * 2.1 + state.tick;
+      b.x = p.x + Math.cos(a2) * 330; b.y = p.y + Math.sin(a2) * 210; clamp(b, b.box);
+      poof(w, b.x, b.y);
+      b.zig--; b.zigT = 16;
+    }
+    return;
+  }
+  if (b.fade > 0) { // Haze, gone into the fog: she comes out on the far side of you
+    if (--b.fade === 0) {
+      b.x = p.x + dx / d * -230; b.y = p.y + dy / d * -150; clamp(b, b.box);
+      poof(w, b.x, b.y);
+      w.marks.push({ x: p.x, y: p.y, r: 150, t: -22 });
+    }
+    return;
+  }
   if (s.big) {
     if (b.max !== s.hp) Object.assign(b, { max: s.hp, hp: s.hp }); // (a fight saved before this one)
     // two thirds gone, and one third: a crowd comes to her side
@@ -522,7 +541,17 @@ function bossTick(state, w, b, here, crew) {
         else if (move === 'slam') { for (const k of [0, 1]) w.marks.push({ x: p.x + k * 380, y: p.y + k * 70, r: 160, t: -55 - k * 30 }); b.hold = 140; }
         else { w.marks.push({ x: p.x, y: p.y, dx: Math.cos((b.k % 4) * 0.785), dy: Math.sin((b.k % 4) * 0.785), line: true, w: 65, len: 1100, t: -55 }); b.hold = 115; }
       }
-      else if (move === 'eclipse') { // Vesper's own: the dark falls where you stand and all round you
+      else if (move === 'ambush') { // Haze: gone into the fog, and out again behind you
+        poof(w, b.x, b.y); b.fade = 110;
+        everyone(crew, 'HAZE HAS GONE INTO THE FOG. SHE WILL COME OUT BEHIND YOU');
+      } else if (move === 'zigzag') { // Volta: three hops, a blow at every stop
+        b.zig = 3; b.zigT = 1;
+        everyone(crew, 'VOLTA FLASHES FROM PLACE TO PLACE');
+      } else if (move === 'venom') { // Vesper: poison, which keeps on hurting after you leave it
+        for (let k = 0; k < 6; k++) w.patches.push({ x: p.x + Math.cos(k * 1.047 + b.k) * 260, y: p.y + Math.sin(k * 1.047 + b.k) * 180, r: 120, t: -40, poison: true });
+        for (let k = 0; k < 8; k++) shot(w, b.x, b.y, k * 0.785 + b.k, 2.2, b.id);
+        everyone(crew, 'POISON ON THE FLOOR: IT KEEPS HURTING AFTER YOU LEAVE IT');
+      } else if (move === 'eclipse') { // Vesper's own: the dark falls where you stand and all round you
         for (let k = 0; k < 6; k++) { const a = k * 1.047 + b.k * 0.5; w.marks.push({ x: p.x + Math.cos(a) * 340, y: p.y + Math.sin(a) * 240, r: 210, t: -75 + k * 6 }); }
         w.marks.push({ x: p.x, y: p.y, r: 190, t: -62 });
         for (let k = 0; k < 3; k++) w.patches.push({ x: p.x + Math.cos(k * 2.1 + b.k) * 280, y: p.y + Math.sin(k * 2.1 + b.k) * 190, r: 140, t: -40, poison: true }); // (poison on the floor)
@@ -533,10 +562,12 @@ function bossTick(state, w, b, here, crew) {
         w.marks.push({ x: p.x, y: p.y, r: 300, t: -18 });
         for (let k = 0; k < 4; k++) w.patches.push({ x: b.x + Math.cos(k * 1.57 + 0.8) * 300, y: b.y + Math.sin(k * 1.57 + 0.8) * 210, r: 130, t: -40, poison: true });
         b.hold = 90;
-      } else if (move === 'crosswind') { // Squall: walls of wind sweep across the ring
-        for (let k = s.big ? -2 : -1; k <= (s.big ? 2 : 1); k++) w.marks.push({ x: p.x, y: p.y + k * 190, dx: 1, dy: 0, line: true, w: 70, len: 1100, t: -70 + Math.abs(k) * 9 });
-        w.gust = { x: p.x + (b.k % 2 ? -800 : 800), y: p.y, t: 50 };
-      } else if (move === 'cyclone') { // Squall: a ring of wind with one way through
+      } else if (move === 'crosswind') { // Squall: lanes of wind that carry you sideways, and then he charges
+        for (let k = -1; k <= 1; k++) (w.winds ??= []).push({ x: p.x, y: p.y + k * 230, dx: k % 2 ? -1 : 1, dy: 0, w: 110, len: 1100, t: -45 });
+        b.dash = { wait: 75, go: 34, vx: dx / d * 12.5, vy: dy / d * 12.5 };
+        everyone(crew, 'LANES OF WIND: YOU WILL BE CARRIED. GET OUT OF THE WAY OF THE CHARGE');
+      } else if (move === 'cyclone') { // Squall: a ring of wind with one way through, and the wind drags you in
+        w.gust = { x: b.x, y: b.y, t: 100, pull: true };
         for (let k = 0; k < 26; k++) { const a = k * Math.PI * 2 / 26; if (Math.abs(Math.atan2(Math.sin(a - aim - b.k), Math.cos(a - aim - b.k))) > (s.big ? 0.42 : 0.7)) shot(w, b.x, b.y, a, s.big ? (hard ? 4.2 : 3.4) : 2.6, b.id); }
       } else if (move === 'mist') { // Haze: fog on the floor, and slow shapes in it
         for (let k = 0; k < (hard ? 4 : 3); k++) w.patches.push({ x: p.x + Math.cos(k * 2.1 + b.k) * 240, y: p.y + Math.sin(k * 2.1 + b.k) * 160, r: 150, t: -40 });
@@ -545,7 +576,7 @@ function bossTick(state, w, b, here, crew) {
         const gap = b.k % 9, nx = -Math.sin(aim), ny = Math.cos(aim);
         for (let k = 0; k < 9; k++) if (Math.abs(k - gap) > 1) shot(w, b.x + nx * (k - 4) * 110, b.y + ny * (k - 4) * 110, aim, 3, b.id);
       } else if (move === 'icicles') { // Cirra: a row of icicles falls
-        for (let k = 0; k < 7; k++) w.marks.push({ x: p.x + (k - 3) * 160, y: p.y + Math.sin(k + b.k) * 70, r: 90, t: -50 + k * 6 });
+        for (let k = 0; k < 7; k++) w.marks.push({ x: p.x + (k - 3) * 160, y: p.y + Math.sin(k + b.k) * 70, r: 90, t: -50 + k * 6, freeze: true });
       } else if (move === 'blizzard') { // Cirra: a ring of cold, fast, and ice underfoot
         for (let k = 0; k < 16; k++) shot(w, b.x, b.y, k * Math.PI / 8 + b.k * 0.2, 5.4, b.id);
         for (let k = 0; k < 2; k++) w.patches.push({ x: p.x + (k ? 200 : -200), y: p.y, r: 140, t: -40 });
@@ -605,13 +636,17 @@ function skirmish(state, w, crew) {
   w.shots = w.shots.filter(s => s.t < 190);
   for (const m of w.marks) if (++m.t === 55) for (const p of crew) {
     const px = p.x - m.x, py = p.y - m.y;
-    if (m.line ? Math.abs(px * m.dy - py * m.dx) < m.w && Math.abs(px * m.dx + py * m.dy) < m.len : Math.hypot(px, py * 1.5) < m.r) hurt(w, p, crew);
+    if (m.line ? Math.abs(px * m.dy - py * m.dx) < m.w && Math.abs(px * m.dx + py * m.dy) < m.len : Math.hypot(px, py * 1.5) < m.r) { hurt(w, p, crew); if (m.freeze) p.rooted = 55; }
   }
   w.marks = w.marks.filter(m => m.t < 70);
-  for (const f of w.patches) if (++f.t > 0) for (const p of crew) if (Math.hypot(p.x - f.x, (p.y - f.y) * 1.5) < f.r) p.chill = 6;
+  for (const f of w.patches) if (++f.t > 0) for (const p of crew) if (Math.hypot(p.x - f.x, (p.y - f.y) * 1.5) < f.r) { if (f.poison) p.venom = 150; else p.chill = 6; }
+  for (const q of w.winds ??= []) { // lanes of wind that carry whoever stands in them
+    if (++q.t > 0) for (const p of here) { const px = p.x - q.x, py = p.y - q.y; if (Math.abs(px * q.dy - py * q.dx) < q.w && Math.abs(px * q.dx + py * q.dy) < q.len) shove(p, q.dx * 5, q.dy * 5); }
+  }
+  w.winds = w.winds.filter(q => q.t < 130);
   w.patches = w.patches.filter(f => f.t < 540);
   if (w.gust) {
-    for (const p of here) { const dx = p.x - w.gust.x, dy = p.y - w.gust.y, d = Math.hypot(dx, dy) || 1; shove(p, dx / d * 2.2, dy / d * 2.2); }
+    for (const p of here) { const dx = p.x - w.gust.x, dy = p.y - w.gust.y, d = Math.hypot(dx, dy) || 1; const k = w.gust.pull ? -3 : 2.2; shove(p, dx / d * k, dy / d * k); }
     if (--w.gust.t <= 0) w.gust = null;
   }
   for (const e of [...w.mobs, ...w.bosses]) if (e.hp <= 0) poof(w, e.x, e.y);
@@ -627,7 +662,7 @@ function win(ws, crew, stars, text) {
 
 /** Is the power at stake just now (and on the gauge)? */
 export const fighting = w => !w.scene && !!w.live;
-export const slowed = p => (p.chill > 0 ? 0.5 : 1);
+export const slowed = p => (p.rooted > 0 ? 0 : p.chill > 0 ? 0.5 : 1); // (frozen to the spot, or slowed by frost)
 
 /** One frame of the story, with `crew` the players up in the city or down in the Works. */
 /** The loaned storm rod goes into everybody's second attack, once, and out again when it is given back. */
@@ -649,6 +684,8 @@ export function tick(state, ws, crew) {
   for (const p of crew) {
     if (p.climb > 0) { p.climb--; p.frozen = 2; }
     if (p.chill > 0) p.chill--;
+    if (p.rooted > 0) p.rooted--;
+    if (p.venom > 0) { if (!w.live) p.venom = 0; else if (--p.venom % 45 === 0) hurt(w, p, crew); } // (Vesper's poison keeps hurting after you leave it)
     if (p.works?.inv > 0) p.works.inv--;
   }
   for (const f of w.poofs) f.t++;
@@ -728,6 +765,7 @@ export function targetsIn(state, ws) {
   if (!w || w.scene || w.v !== 4) return list;
   for (const b of w.bosses) {
     const s = BOSSES[b.id];
+    if (b.fade > 0) continue; // (Haze, gone into the fog)
     list.push({ x: b.x, y: b.y - (s.big ? 60 : 20), r: s.big ? 130 : 80, key: 'wb' + b.n, hp: b.hp, max: b.max, fight: true, own: true,
       hit: (p, out, dmg) => {
         if (b.fake) { b.hp = 0; say(p, 'ONLY FOG!'); return; }

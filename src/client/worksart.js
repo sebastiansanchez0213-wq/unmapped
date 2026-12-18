@@ -216,6 +216,15 @@ export function paintMarks(ctx, ws, cx, cy, clock) {
     disc(ctx, x, y, r, r / 1.5, f.poison ? 'rgba(140,50,210,0.55)' : 'rgba(150,230,255,0.55)');
     for (let k = 0; k < 14; k++) fill(ctx, x + Math.cos(k * 2.4) * r * (0.2 + (k % 5) * 0.16) - 4, y + Math.sin(k * 2.4) * r * 0.5 - 4, 8, 8, (k + Math.floor(clock / 10)) % 4 ? (f.poison ? '#c070ff' : '#e8ffff') : (f.poison ? '#7cff40' : '#60c8f0'));
   }
+  for (const q of w.winds ?? []) { // lanes of wind, white streaks racing along them
+    const x = q.x - px, y = q.y - py;
+    if (!onScreen(x, y, 1300)) continue;
+    for (let v = -q.w; v <= q.w; v += 36) for (let u = -q.len; u < q.len; u += 120) {
+      const o = q.t < 0 ? 0 : (u + clock * 18 + v * 3) % 120, bx = x + q.dx * (u + o) - q.dy * v, by = y + q.dy * (u + o) + q.dx * v;
+      if (onScreen(bx, by, 60)) fill(ctx, bx - 14, by - 4, 28, 8, q.t < 0 ? 'rgba(230,240,255,0.25)' : (v % 72 ? '#ffffff' : '#c8dcf4'));
+    }
+  }
+  if (w.gust) { const x = w.gust.x - px, y = w.gust.y - py; for (let r = 40; r <= 160; r += 40) for (let k = 0; k < 10; k++) { const a = clock * 0.2 * (w.gust.pull ? -1 : 1) + k * 0.628 + r * 0.02; fill(ctx, x + Math.cos(a) * r - 6, y + Math.sin(a) * r * 0.6 - 6, 12, 12, r % 80 ? '#ffffff' : '#c8dcf4'); } }
   for (const m of w.marks) {
     const x = m.x - px, y = m.y - py, k = Math.max(0, Math.min(1, m.t / 55)), edge = clock % 12 < 6 ? '#ff4050' : '#ffc0c0';
     if (m.line) {
@@ -289,7 +298,7 @@ export function standingFight(g, ws, cx, cy, clock) {
   });
   for (const b of w.bosses) add(`boss${b.n}`, b.x, b.y, (x, y) => {
     if (b.dash?.wait > 0) for (let k = 1; k < 16; k++) fill(ctx, x + b.dash.vx * 34 * k / 16 - 8, y + b.dash.vy * 34 * k / 16 - 8, 16, 16, clock % 10 < 5 ? '#ff4050' : '#ffc0c0');
-    ctx.globalAlpha = b.hurt % 4 > 1 ? 0.35 : b.t < 0 ? 0.5 : 1;
+    ctx.globalAlpha = b.fade > 0 ? 0.08 : b.hurt % 4 > 1 ? 0.35 : b.t < 0 ? 0.5 : 1;
     drawPerson(ctx, K.BOSSES[b.id].look, x + (b.dash?.wait > 0 ? (clock % 4 - 2) * 3 : 0), y, b.hold > 0 || b.open > 0 ? 0 : clock, 1, !b.fake);
     ctx.globalAlpha = 1;
     if (b.open > 0) { for (let k = 0; k < 4; k++) { const an = clock * 0.12 + k * 1.57; fill(ctx, x + Math.cos(an) * 90 - 8, y - 300 + Math.sin(an) * 24 - 8, 16, 16, '#ffe040'); } g.label('WINDED! HIT HIM NOW', x, y + 24, 1, '#ffe890'); }
@@ -373,7 +382,7 @@ export function hudWorks(g, ws, me, clock) {
     g.color(2, 4, 14); g.fill(0, 0, W, 64); g.fill(0, H - 150, W, 150);
     g.color(90, 220, 255); g.fill(0, 64, W, 4); g.fill(0, H - 154, W, 4);
     if (step.who) {
-      const c = { VESPER: '#d0a0ff', WISP: '#d0f0ff', BULWARK: '#90b0ff', SQUALL: '#ff9870', HAZE: '#d0d8f0', CIRRA: '#90f0ff', VOLTA: '#ffe060' }[step.who] ?? '#ffd860';
+      const c = { VESPER: '#d0a0ff', WISP: '#d0f0ff', BULWARK: '#90b0ff', SQUALL: '#ffffff', HAZE: '#b4b8c4', CIRRA: '#a8d8ff', VOLTA: '#ffe060' }[step.who] ?? '#ffd860';
       const face = person(step.who.toLowerCase());
       ctx.imageSmoothingEnabled = false;
       const cut = Math.ceil(face.height * 0.62), k = Math.min(3, 124 / face.width, 130 / cut);
