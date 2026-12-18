@@ -31,6 +31,8 @@ export const GENERATORS = [
 export const LADDERS = [at(-450, -2200), at(2700, 300), at(-450, 2200), at(-2700, 300)];
 export const CONSOLE = at(0, 500);
 export const NIMBUS = at(-620, 330);
+/** What Nimbus asks for the storm rod he lends you, once the city is safe. */
+export const ROD_PRICE = 30;
 
 const inBox = (x, y, [x0, y0, x1, y1]) => x >= x0 && x <= x1 && y >= y0 && y <= y1;
 const floorAt = (x, y) => FLOORS.some(r => inBox(x, y, r));
@@ -182,6 +184,8 @@ export const SCENES = {
     line(at(3000, -2300), 'VESPER', 'STRANGER, THIS IS NOT YOUR CITY. GO BACK UPSTAIRS. BUY SOMETHING SHINY. STAY OUT OF OUR WAY.', { actors: [a('vesper', 3000, -2350), a('stiller1', 2900, -2450, 1600, -2400), a('stiller2', 2850, -2350, 3000, -1100)] }),
     line(NIMBUS, 'NIMBUS', 'THEY WILL NOT FIGHT YOU HERE. THEY DRAG YOU INTO A RING OF STORM AND FIGHT YOU THERE.', { actors: [nim] }),
     line(NIMBUS, 'NIMBUS', 'BEAT EVERY ONE IN THE RING AND IT LETS YOU GO. M SHOWS YOU THE WHOLE OF THE WORKS.', { actors: [nim] }),
+    line(NIMBUS, 'NIMBUS', 'AND TAKE THIS. MY STORM ROD, FORTY YEARS OLD AND STILL CRACKS LIKE NEW. IT IS ONLY A LOAN, MIND.', { actors: [nim], give: 'rod' }),
+    line(NIMBUS, 'NIMBUS', 'AIM IT WITH THE MOUSE. IT FALLS LIKE LIGHTNING AND LEAPS ON TO THE NEXT TWO. I WANT IT BACK WHEN THIS IS OVER.', { actors: [nim] }),
   ],
   puffs: [
     line(NIMBUS, 'NIMBUS', 'THAT IS THE FIRST LOT SEEN OFF. NICELY DONE.', { actors: [nim] }),
@@ -303,6 +307,7 @@ export const SCENES = {
     line(at(0, 420), 'WISP', 'IT IS SMALLER THAN ME. IT IS SO MUCH SMALLER THAN ME!', { actors: [a('vesper', 130, 420), a('wisp', 260, 470), nim] }),
     line(heart, 'VESPER', 'THANK YOU. THE STILLERS WILL TAKE THE NIGHT SHIFT. SOMEBODY HAS TO.', { actors: [a('vesper', 130, 420), a('wisp', 260, 470), ...team('bulwark', 'squall', 'haze', 'cirra', 'volta')] }),
     line(NIMBUS, 'NIMBUS', 'AND SOMEBODY HAS TO CHECK THAT THEY DO. COME BACK ANY TIME, FRIEND.', { actors: [nim] }),
+    line(NIMBUS, 'NIMBUS', 'NOW, MY ROD, IF YOU PLEASE. THANK YOU. IT IS THE ONLY ONE I HAVE. IF YOU WANT ONE OF YOUR OWN, ASK ME. THIRTY SKY STARS.', { actors: [nim], give: 'back' }),
   ],
   blackout: [
     line('player', '', 'EVERY LIGHT DIES. THE DECK LURCHES.', { fx: 'dark' }),
@@ -312,19 +317,25 @@ export const SCENES = {
 export const stepTime = s => 150 + s.text.length * 5; // frames before a line moves on by itself
 
 // ---- the state ----
-export const fresh = () => ({ v: 4, step: 0, sub: 0, live: false, power: 100, off: [false, false, false, false], foes: [], sent: 0, seen: 0, next: 180,
+export const fresh = () => ({ v: 4, rod: 'none', step: 0, sub: 0, live: false, power: 100, off: [false, false, false, false], foes: [], sent: 0, seen: 0, next: 180,
   mobs: [], bosses: [], shots: [], marks: [], patches: [], poofs: [], gust: null, n: 0,
   scene: null, wait: 0, ending: null, night: false, drag: null, home: null });
 export function grow(ws) {
   const old = ws.works;
-  if (old?.v === 4) return old;
+  if (old?.v === 4) {
+    if (!old.rod) { // saves from before the rod: lent to whoever is part way through the story
+      const below = STEPS.findIndex(s => s.scene === 'below'), end = STEPS.findIndex(s => s.scene === 'share');
+      old.rod = old.step > below && old.step < end ? 'loan' : 'none';
+    }
+    return old;
+  }
   if (old?.v === 3) { // Vesper was fought in four parts then: that is one now
     const at = stepOf('vesper');
     if (old.step > at) {
       if (old.step <= at + 6) Object.assign(old, { step: at, live: false, bosses: [], mobs: [], shots: [], marks: [], patches: [], scene: null, drag: null });
       else old.step -= 6;
     }
-    return Object.assign(old, { v: 4 });
+    return Object.assign(old, { v: 4, rod: old.step > STEPS.findIndex(s => s.scene === 'below') && old.step < STEPS.findIndex(s => s.scene === 'share') ? 'loan' : 'none' });
   }
   const w = fresh();
   if (old?.act === 6) Object.assign(w, { step: LAST, ending: old.ending }); // (finished the short story)
@@ -341,10 +352,17 @@ function goTo(w, i) {
   clear(w);
   Object.assign(w, { step: Math.min(i, LAST), sub: 0 });
 }
+/** Some lines hand the storm rod over, or take it back. */
+function gift(w, ln) {
+  if (ln.give === 'rod' && w.rod === 'none') w.rod = 'loan';
+  else if (ln.give === 'back' && w.rod === 'loan') w.rod = 'none';
+}
 function advance(w) {
   const s = w.scene;
-  if (++s.i < SCENES[s.id].length) { s.t = 0; return; }
+  if (++s.i < SCENES[s.id].length) { s.t = 0; gift(w, SCENES[s.id][s.i]); return; }
   w.scene = null;
+  if (s.id === 'below' && w.rod === 'none') w.rod = 'loan'; // (even if the lines were skipped)
+  if (s.id === 'share' && w.rod === 'loan') w.rod = 'none';
   if (s.id === 'blackout') return restart(w);
   if (s.id === 'share') w.ending = s.id;
   goTo(w, w.step + 1);
@@ -574,6 +592,20 @@ export const fighting = w => !w.scene && !!w.live;
 export const slowed = p => (p.chill > 0 ? 0.5 : 1);
 
 /** One frame of the story, with `crew` the players up in the city or down in the Works. */
+/** The loaned storm rod goes into everybody's second attack, once, and out again when it is given back. */
+export function rodSync(ws, players) {
+  const w = grow(ws);
+  for (const p of players) {
+    const k = (p.kit ??= { slots: ['slash', 'dash'], cool: [0, 0, 0], n: 0 }), at = k.slots.indexOf('rod');
+    if (w.rod === 'loan' && !k.lent) {
+      k.lent = true;
+      if (at < 0) { k.was = k.slots[1]; k.slots[1] = 'rod'; k.cool[1] = 0; say(p, 'NIMBUS LENDS YOU THE STORM ROD: YOUR SECOND ATTACK. IT IS ONLY A LOAN'); }
+    } else if (w.rod === 'none') {
+      k.lent = false;
+      if (at >= 0) { k.slots[at] = k.was && k.was !== 'rod' ? k.was : at ? 'dash' : 'slash'; delete k.was; say(p, 'THE STORM ROD GOES BACK TO NIMBUS'); }
+    }
+  }
+}
 export function tick(state, ws, crew) {
   const w = grow(ws);
   for (const p of crew) {
@@ -705,7 +737,21 @@ export function act(state, ws, player, t, tell) {
       s.mob ? 'Keep moving, and pick off the spitters first.' :
       s.done ? 'Fancy a night shift? The console in front of the Heart will call one.' :
       'When the fog comes for you, let it. Then win.';
-    tell(player, hint);
+    const k = (player.kit ??= { slots: ['slash', 'dash'], cool: [0, 0, 0], n: 0 }), stars = ws.stars ?? 0;
+    if (w.rod === 'loan') tell(player, 'KEEP THE ROD UNTIL THIS IS OVER. THEN I WANT IT BACK, MIND. ' + hint);
+    else if (w.rod === 'owned') {
+      if (!k.slots.includes('rod')) { k.slots[1] = 'rod'; k.cool[1] = 0; tell(player, 'THERE, YOUR ROD AGAIN. LOOK AFTER IT.'); }
+      else tell(player, hint);
+    } else if (s.done) { // the city is safe: he will sell it
+      if ((player.nimAsk ?? 0) > state.tick && stars >= ROD_PRICE) {
+        ws.stars = stars - ROD_PRICE; w.rod = 'owned'; delete player.nimAsk;
+        k.slots[1] = 'rod'; k.cool[1] = 0;
+        tell(player, 'IT IS YOURS. THE STORM ROD, ON YOUR SECOND ATTACK. DO NOT LOSE IT.');
+      } else {
+        player.nimAsk = state.tick + 600;
+        tell(player, stars >= ROD_PRICE ? `THE STORM ROD: ${ROD_PRICE} SKY STARS. YOU HAVE ${stars}. PRESS E AGAIN TO BUY IT.` : `I SELL THE STORM ROD FOR ${ROD_PRICE} SKY STARS. YOU HAVE ${stars}. THERE IS PLENTY TO DO UP IN THE CITY.`);
+      }
+    } else tell(player, hint);
   }
 }
 

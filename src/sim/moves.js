@@ -30,6 +30,7 @@ export const MOVES = {
   echo: ['ECHO', 'Shout. It rings out wider and wider.', 40, [200, 235, 255], 'THE HOLLOW BELL'],
   fire: ['HELLFIRE', 'Lob fire. The ground burns on.', 90, [255, 130, 40], 'THE EMBER COAL'],
   halo: ['PILLAR OF LIGHT', 'Heaven strikes where you aim.', 75, [255, 244, 190], 'THE WHITE RING'],
+  rod: ['STORM ROD', 'Nimbus\'s own. A crack of storm where you aim, leaping on to the next two.', 30, [150, 235, 255], 'NIMBUS\'S ROD'], // (lent in the Works, and sold there afterwards)
 };
 export const MOVE_IDS = Object.keys(MOVES);
 /** Pressed once they are on, pressed again they are off. Two of them run down a meter while on, which fills again. */
@@ -204,7 +205,7 @@ function use(state, p, c) {
     at('blink', { sx, sy, tx: p.x, ty: p.y, life: 22 });
   } else if (id === 'blister') at('blister', { life: 600 });
   else if (id === 'pulse') at('pulse', { sx: p.x, sy: p.y, dx: a.dx, dy: a.dy, life: 46, hit: [] });
-  else if (id === 'thunder') at('thunder', { x: tx, y: ty, key: a.t?.key, life: 34, chain: [] });
+  else if (id === 'thunder' || id === 'rod') at('thunder', { x: tx, y: ty, key: a.t?.key, life: 34, chain: [] });
   else if (id === 'lash') at('lash', { angle: Math.atan2(a.dy, a.dx), life: 26 });
   else if (id === 'spikes') at('spikes', { dx: a.dx, dy: a.dy, life: 70 });
   else if (id === 'stop') { if (!deck) at('stop', { life: 1e9, held: [] }); }

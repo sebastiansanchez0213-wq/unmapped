@@ -99,13 +99,13 @@ room('tea', 'BOBA BUBBLE', '#48c8e8', '#d8f8ff', ['Welcome in! Every pearl in th
   [['counter', 0, -150, [200, 60]], ['cup', -300, -60, [60, 50]], ['cup', 300, -60, [60, 50]], ['table', -240, 130, [70, 40]], ['table', 240, 130, [70, 40]], ['plant', -390, -200, [30, 30]], ['plant', 390, -200, [30, 30]], ['keeper', 0, -200]]);
 room('fish', 'THE FISH LIBRARY', '#1878c8', '#b8e8f8', ['We lend fish. You may look at them as long as you like and return your eyes afterwards.', 'The pond to the south-east has eleven kinds, and a rumour of a golden one.'],
   [['tank', -230, -170, [150, 70]], ['tank', 230, -170, [150, 70]], ['tank', -300, 90, [110, 60]], ['tank', 300, 90, [110, 60]], ['keeper', 0, -100, [30, 30]]]);
-room('toy', 'PUFF AND SPIN', '#f878b0', '#ffe8f4', ['Kites, tops, pinwheels! Nothing here does anything useful, and that is the guarantee.', 'My blue kite blew over the boulevard. If you see pearls up there, they are not mine.'],
+room('toy', 'PUFF AND SPIN', '#58c8d8', '#e8fff8', ['Kites, tops, pinwheels! Nothing here does anything useful, and that is the guarantee.', 'My blue kite blew over the boulevard. If you see pearls up there, they are not mine.'],
   [['shelf', -260, -180, [120, 40]], ['shelf', 260, -180, [120, 40]], ['balloons', -320, 100, [40, 40]], ['balloons', 320, 100, [40, 40]], ['table', 0, -20, [90, 50]], ['keeper', 130, -120, [30, 30]]]);
-room('post', 'CLOUD POST', '#ff9840', '#fff0d8', ['The orange posts outside will hand you a parcel. Carry it to the other one and you get stars.', 'We also deliver to the sewers. Nobody asks us to. We simply do.'],
+room('post', 'CLOUD POST', '#68d098', '#eefaf0', ['The orange posts outside will hand you a parcel. Carry it to the other one and you get stars.', 'We also deliver to the sewers. Nobody asks us to. We simply do.'],
   [['counter', 0, -150, [200, 60]], ['parcels', -310, -40, [70, 50]], ['parcels', 310, 40, [70, 50]], ['plant', 390, -200, [30, 30]], ['keeper', 0, -200]]);
 room('home1', 'A PEARL HOUSE', '#78d8a0', '#eefff4', ['Come in, mind the floor, it is new. I polished it until I could see the engines.', 'When I was a small cloud there was a way behind the waterfall. I was not allowed to use it, so I used it often.'],
   [['bed', -270, -130, [110, 60]], ['table', 120, 20, [90, 50]], ['shelf', 260, -180, [120, 40]], ['plant', -390, 120, [30, 30]], ['keeper', 210, 60, [30, 30]]]);
-room('home2', 'A TIDY POD', '#a890f8', '#f2eeff', ['Shh. I am growing this crystal. It has been four years. It is nearly interesting.'],
+room('home2', 'A TIDY POD', '#58a8e8', '#eef6ff', ['Shh. I am growing this crystal. It has been four years. It is nearly interesting.'],
   [['crystal', 0, -120, [60, 50]], ['bed', 270, -130, [110, 60]], ['table', -200, 40, [90, 50]], ['plant', 390, 120, [30, 30]], ['keeper', -110, -60, [30, 30]]]);
 room('green', 'THE GLASS ARK', '#58c858', '#c8f0b0', ['One dome, one forest. If the sky ever runs out of trees, these will start it again.'],
   [['tree', -300, -140, [50, 40]], ['tree', -120, -180, [50, 40]], ['tree', 120, -180, [50, 40]], ['tree', 300, -140, [50, 40]], ['pond', 0, 0, [140, 80]], ['tree', -340, 100, [50, 40]], ['tree', 340, 100, [50, 40]], ['keeper', -220, 40, [30, 30]]]);
@@ -143,7 +143,7 @@ hold(FALL.x, FALL.y, 330, 440, 220);
 
 // ---- the buildings. Shapes are in sketch units (four to one of the world's), seen from above ----
 const WALL = 30;
-const ROOFS = ['#20b8e0', '#38c868', '#ff68a8', '#9878f8', '#3890f0', '#ff9830', '#28c0b0', '#ffc830'];
+const ROOFS = ['#20b8e0', '#38c868', '#3890f0', '#28c0b0', '#58d0a0', '#48a8f8', '#68d8f0'];
 const block = (hw, d, roof, c, cut, more) => ({ hw, d, layers: [{ r: [[-hw, -d, hw, 0, cut]], lift: 0, h: WALL, roof, c, door: true }], ...more });
 /** A shape made of two or three wings. */
 const wings = (rects, roof, c, more) => ({ hw: Math.max(...rects.map(r => Math.max(-r[0], r[2]))), d: -Math.min(...rects.map(r => r[1])), layers: [{ r: rects, lift: 0, h: WALL, roof, c, door: true }], ...more });
@@ -174,10 +174,10 @@ const named = (x, y, full, key) => {
 };
 const tier = (hw, y0, y1, lift, h, roof, c, door) => ({ r: [[-hw, y0, hw, y1, Math.round(hw * 0.55)]], lift, h, roof, c, door });
 named(-180, -1180, { hw: 52, d: 92, tall: 130, layers: [tier(52, -92, 0, 0, 40, 'deck', '#20b8e0', true), tier(38, -82, -10, 40, 54, 'deck', '#48b0f0'), tier(27, -74, -18, 94, 46, 'deck', '#30c8d0'), tier(17, -63, -29, 140, 34, 'oct', '#48d890')] }, 'tower');
-named(-1450, -520, block(40, 58, 'hip', '#ff68a8', 4, { mark: 'tea' }), 'tea');
-named(-880, -440, block(42, 54, 'deck', '#9878f8', 14, { mark: 'toy' }), 'toy');
+named(-1450, -520, block(40, 58, 'hip', '#28c0b0', 4, { mark: 'tea' }), 'tea');
+named(-880, -440, block(42, 54, 'deck', '#3890f0', 14, { mark: 'toy' }), 'toy');
 named(1420, 120, block(40, 60, 'oct', '#3890f0', 24, { mark: 'fish' }), 'fish');
-named(860, 620, block(44, 50, 'hip', '#ff9830', 0, { mark: 'post' }), 'post');
+named(860, 620, block(44, 50, 'hip', '#58d0a0', 0, { mark: 'post' }), 'post');
 named(-520, -620, SHAPES[5]('#38c868'), 'home1');
 named(720, -560, SHAPES[6]('#20b8e0'), 'home2');
 named(-1420, 1000, { hw: 54, d: 76, fan: true, layers: [{ r: [[-54, -76, 54, 0, 8]], lift: 0, h: 36, roof: 'hip', c: '#20b8e0', door: true }] }, 'engine');
@@ -217,7 +217,7 @@ for (const [key, name, text, tx, ty] of [
   ['cathedral', 'THE ENGINE WINDOW', 'Under the glass turns the biggest fan of all, older than anyone in the city.', ...beside('engine', 170, 100)],
   ['ark', 'THE GLASS ARK', 'One dome, one forest. If the sky ever ran out of trees, these would start it again.', ...beside('green', 190, 100)],
   ['mother', 'THE MOTHER POOL', 'All the water in the city is filled from here. The koi believe they own it.', -1580, -960],
-  ['arch', 'THE RAINBOW RING', 'Built to prove that a rainbow could be had on a dry day.', -880, 900],
+  ['arch', 'THE GLASS LOOKOUT', 'A floor of glass over nothing at all. On a clear day the whole gas giant turns slowly beneath your feet.', -880, 900],
 ]) {
   const [x, y] = key === 'arch' ? find(tx, ty, 270, 200, 200, false) : find(tx, ty, 80, 60, 60, false);
   MARKS.push({ id: MARKS.length, key, name, text, x: rx(x), y: ry(y), cx: rx(x), cy: ry(y) });
@@ -319,7 +319,7 @@ const SAYINGS = [
   'Ride the big wheel. From the top you can see the edge of the deck.',
   'I came up in the bubble car three hundred years ago. It is still very good.',
 ];
-export const FISH = ['PUFF MINNOW', 'BLUE SKIPPER', 'GLASS EEL', 'MINT GUPPY', 'RAIN CARP', 'HALO JELLY', 'PINK DRIFTER', 'THUNDER PIKE', 'PEARL SEAHORSE', 'MOON SUNFISH', 'RAINBOW TROUT', 'GOLDEN SKY RAY'];
+export const FISH = ['PUFF MINNOW', 'BLUE SKIPPER', 'GLASS EEL', 'MINT GUPPY', 'RAIN CARP', 'HALO JELLY', 'PALE DRIFTER', 'THUNDER PIKE', 'PEARL SEAHORSE', 'MOON SUNFISH', 'MINT TROUT', 'GOLDEN SKY RAY'];
 
 // ---- stars: what you get for doing things ----
 export const say = (p, text) => { p.notice = text; p.noticeId = (p.noticeId ?? 0) + 1; };

@@ -473,6 +473,7 @@ export const stormloom = {
       const c = ISLES[i][4];
       if (!ws.reached[c]) { ws.reached[c] = true; say(p, `YOU REACHED ${CHAINS[c]}  (${count(ws.reached)} OF ${CHAINS.length})`); }
     }
+    Works.rodSync(ws, out);
     Works.tick(state, ws, out.filter(p => p.y < Aero.SKYLINE && !p.ride));
     react(state, ws, out);
     // your Cloudwing comes after whoever is on foot, in big flapping hops

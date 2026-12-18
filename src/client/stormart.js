@@ -777,9 +777,9 @@ export function hudStorm(g, ws) {
 const textWidthOf = s => s.length * 6;
 /** Up in the city, M shows the city: tube stops in yellow, things to do in pink, the great sights in white. */
 function cityMap(g, v, ws) {
-  const { picture, at } = cityChart(), k = 1, w = picture.width * k, h = picture.height * k, x = (W - w) / 2, y = 52;
+  const { picture, at } = cityChart(), k = 1, w = picture.width * k, h = picture.height * k, x = (W - w) / 2, y = 40;
   g.color(8, 48, 110, 246);
-  g.fill(x - 14, 4, w + 28, h + 100);
+  g.fill(x - 14, 4, w + 28, h + 86);
   g.label('THE SKY CITY   (M CLOSES)', W / 2, 24, 2, '#ffffff');
   const ctx = g.ctx, was = ctx.imageSmoothingEnabled;
   ctx.imageSmoothingEnabled = false;
@@ -793,8 +793,8 @@ function cityMap(g, v, ws) {
   if (v.post) { const to = Aero.SPOTS[v.post.to]; spot(to.x, to.y, [255, 140, 40], 6); }
   spot(Aero.PORT.x, Aero.PORT.y, [96, 255, 200], 5);
   if (Math.floor(Date.now() / 350) % 2) spot(v.x, v.y, [230, 50, 50], 5);
-  g.label(`STARS ${ws.stars ?? 0}    YELLOW: TUBE STOPS   PINK: THINGS TO DO   GREEN: BUBBLE CAR   BLACK: HATCHES`, W / 2, y + h + 22, 1, '#ffffff');
-  g.label(Object.values(Aero.NAMES).slice(0, -1).join('  '), W / 2, y + h + 40, 1, '#a8e8ff');
+  g.label(`STARS ${ws.stars ?? 0}    YELLOW: TUBE STOPS   PINK: THINGS TO DO   GREEN: BUBBLE CAR   BLACK: HATCHES`, W / 2, y + h + 18, 1, '#ffffff');
+  g.label(Object.values(Aero.NAMES).slice(0, -1).join('  '), W / 2, y + h + 32, 1, '#a8e8ff');
 }
 export const ridingStorm = (ws, o) => !!o.sky || !!o.ride || !!o.hop;
 /** The view is held by the far glass, or by the middle of the big wheel. */
