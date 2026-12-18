@@ -206,7 +206,7 @@ function use(state, p, c) {
   } else if (id === 'blister') at('blister', { life: 600 });
   else if (id === 'pulse') at('pulse', { sx: p.x, sy: p.y, dx: a.dx, dy: a.dy, life: 46, hit: [] });
   else if (id === 'rod') { // a bit of cloud, thrown straight
-    const pw = state.worlds?.Stormloom?.cloudPowers ?? [], speed = pw.includes('squall') ? 16 : 11, small = pw.includes('haze');
+    const pw = [], speed = pw.includes('squall') ? 16 : 11, small = pw.includes('haze');
     const tint = { squall: '#a8f0d8', haze: '#d8d8f4', cirra: '#a8e8ff', volta: '#fff0a0', vesper: '#d0a0ff' }[pw[pw.length - 1]];
     for (const off of small ? [-0.22, 0, 0.22] : [0]) {
       const c = Math.cos(off), s = Math.sin(off);

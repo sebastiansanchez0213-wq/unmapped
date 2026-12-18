@@ -102,13 +102,7 @@ export const BOSSES = {
 };
 
 /** What each boss leaves for Cloud Shot, if you take it: [what it is, what it does]. Taken ones are in ws.cloudPowers. */
-export const CLOUD_POWERS = {
-  squall: ['THE WIND', 'IT FLIES FASTER AND SHOVES WHAT IT HITS BACK'],
-  haze: ['THE FOG', 'YOU THROW THREE SMALL PUFFS AT ONCE, IN A FAN'],
-  cirra: ['THE FROST', 'IT FLIES ON THROUGH WHAT IT HITS, SO IT CAN HIT A LINE OF THEM'],
-  volta: ['THE LIGHTNING', 'WHEN IT HITS, A SPARK JUMPS TO THE NEAREST OTHER ENEMY AND HURTS THAT ONE TOO'],
-  vesper: ['THE CROWN', 'IT BURSTS WIDE WHERE IT LANDS AND HURTS EVERYTHING AROUND'],
-};
+export const CLOUD_POWERS = {}; // (none for now: Cloud Shot stays a plain cloud until its powers are remade)
 
 /** The sewer under the sky city, and the ring it drags you into. */
 export const inSewer = (state, p) => state.landed === 'Stormloom' && (below(p.y) || inRing(p.x, p.y));
