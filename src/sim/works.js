@@ -768,6 +768,12 @@ export function goal(ws) {
 /** Nowhere to walk to: every fight comes and gets you. */
 export const guide = () => null;
 
+/** The song a story step is fought to (null for a step that is not a fight): a boss has its own, every other fight shares one. */
+export function fightSong(step) {
+  if (!step) return null;
+  if (step.boss) return `${step.boss[0].replace(/2$/, '')}_boss`;
+  return step.mob ? 'primer_boss' : null;
+}
 // ---- hover mode's and the admin's shortcuts ----
 export function finish(ws) { const w = grow(ws); w.scene = null; goTo(w, LAST); }
 /** Straight to a fight with Vesper: the first part, or the last. */

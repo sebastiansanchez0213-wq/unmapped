@@ -23,19 +23,42 @@ export const FIGHTS = [
   { id: 'inkbeard', name: 'CAPTAIN INKBEARD', planet: 'Osseon' },
   { id: 'pause', name: 'THE PAUSE', planet: 'Tempus' },
   { id: 'puppet', name: 'THE PUPPET MASTER', planet: 'Empyrean' },
+  { id: 'squall', name: 'SQUALL', planet: 'Stormloom' },
+  { id: 'haze', name: 'HAZE', planet: 'Stormloom' },
+  { id: 'cirra', name: 'CIRRA', planet: 'Stormloom' },
+  { id: 'volta', name: 'VOLTA', planet: 'Stormloom' },
+  { id: 'squall2', name: 'SQUALL AGAIN', planet: 'Stormloom' },
+  { id: 'haze2', name: 'HAZE AND CIRRA', planet: 'Stormloom' },
   { id: 'vesper', name: 'VESPER', planet: 'Stormloom' },
 ];
 
 const put = (out, x, y) => out.forEach((p, k) => Object.assign(p, { x: Math.round(x + k * 36), y: Math.round(y), frozen: 0 }));
 const note = (out, text) => { for (const p of out) { p.notice = text; p.noticeId = (p.noticeId ?? 0) + 1; } };
 
+/** Down to one of the Works fights. The team fights need the rod too, so it is lent as in the story. */
+function worksJump(ws, out, id, end) {
+  ws.city = true;
+  for (const p of out) { delete p.ride; delete p.works; }
+  Works.toFight(ws, out, id);
+  const w = ws.works;
+  if (w.rod === 'none') w.rod = 'loan';
+  if (end) w.end = true; // one blow from done
+}
+
 const JUMPS = {
   vesper(state, ws, out, me, end) {
     ws.city = true;
     for (const p of out) { delete p.ride; delete p.works; }
-    Works.toFight(ws, out, 'vesper');
+    Works.toFight(ws, out, 'vesper'); if (ws.works.rod === 'none') ws.works.rod = 'loan';
     if (end) ws.works.end = true; // one blow from done
   },
+  // the cloud bosses under the sky city: the fight itself, with the cutscene before it skipped
+  squall(state, ws, out, me, end) { worksJump(ws, out, 'squall', end); },
+  haze(state, ws, out, me, end) { worksJump(ws, out, 'haze', end); },
+  cirra(state, ws, out, me, end) { worksJump(ws, out, 'cirra', end); },
+  volta(state, ws, out, me, end) { worksJump(ws, out, 'volta', end); },
+  squall2(state, ws, out, me, end) { worksJump(ws, out, 'squall2', end); },
+  haze2(state, ws, out, me, end) { worksJump(ws, out, 'haze2', end); },
   shokking(state, ws, out, me, end) {
     const [x, y] = King.stakeOf(ws);
     ws.meat = Math.max(ws.meat ?? 0, 1);

@@ -569,8 +569,10 @@ export const stormloom = {
   music: ws => {
     const w = ws.works;
     if (w?.drag?.who === 'VESPER') return 'vesper_boss';
-    if (w?.live && w.bosses.length) return `${(w.bosses.find(b => !b.fake)?.id ?? 'vesper').replace(/2$/, '')}_boss`; // (each boss has a song of its own)
-    if (w?.live && w.mobs.length) return 'primer_boss'; // (and every other fight has one too)
+    if (w?.live && (w.bosses.length || w.mobs.length)) return (w.song =w.bosses.length ? `${(w.bosses.find(b => !b.fake)?.id ?? 'vesper').replace(/2$/, '')}_boss` : 'primer_boss');
+    // between two fights that share a song (a cutscene, a pause between waves), the song carries on
+    const next = w && !w.live ? Works.fightSong(w.scene || Works.STEPS[w.step]?.scene ? Works.STEPS[w.step + 1] : Works.STEPS[w.step]) : null;
+    if (w?.song && next === w.song) return w.song;
     return 'mellow_atmosphere';
   },
 };
