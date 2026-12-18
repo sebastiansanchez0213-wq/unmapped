@@ -6,6 +6,8 @@ import { below, inRing, RING } from './works.js';
 
 // In the sewer the shots, puffs and Stillers are drawn as things too, and are soon gone: only what is built there counts.
 const gone = (landed, id, y) => landed === 'Stormloom' && (below(y) || inRing(RING.x, y)) && !/^(reactor|gen\d|ladder\d|console)$/.test(id);
+/** What a story or a journey needs: it feels every blow and can be knocked about, but it is never broken away. */
+const ESSENTIAL = new RegExp('^(pip|sparkbot|friend|person|pacemaker|valve|the spire|stone|core|echo|kin|hushed|shrine|candle|bone|scrap|bell|mask|world star|record|great stage|gates|time switch|time ghost|clock|landmark|ruin|ray hall|exchange sign|terminal|jump pad|memory pad|tool|hoard|crate|flag|ring|cube|sign|reactor|gen\\d|ladder\\d|console|nimbus|dock|post|oddity|node|pickup|dropped|stall|house|city|lot|washing|street lamp|remains|listener|wrangler|shok|gambit .*(king|queen|map|knight|rook|bishop|table|chest|beacon|stable|cathedral|mansion|castle|board|guard|bell))\\b', 'i');
 const BACK = 1200, GONE = 1800, LIFE = 12; // ticks a moved thing stays put; ticks a broken one is away; what it takes to break
 
 /** [[id, footX, footY, width, height], ...] as seen on screen. */
@@ -39,12 +41,12 @@ export function addProps(state, list) {
       if (hides) hides.open = true; (((state.moved ??= {})[state.landed]) ??= {})[id] = { fx: o.x, fy: o.y, dx: Math.round(px - o.x), dy: Math.round(py - o.y), until: state.tick + BACK }; };
     list.push({
       x, y, r: Math.min(60, Math.max(12, Math.min(o.w, o.h) / 2)), key: 'p:' + id, tame: true, prop: true,
-      hp: LIFE - (o.pts ?? 0), max: LIFE,
+      hp: ESSENTIAL.test(id) ? LIFE : LIFE - (o.pts ?? 0), max: LIFE,
       pull: big ? undefined : put,
       push: big ? undefined : (dx, dy) => { const now = state.moved?.[state.landed]?.[id]; put((now ? now.fx + now.dx : o.x) + dx * 0.6, (now ? now.fy + now.dy : o.y) + dy * 0.6); },
       hit: (p, out, dmg) => {
         if (hides && ++hides.hits >= 3) hides.open = true;
-        if (big) return;
+        if (big || ESSENTIAL.test(id)) return; // (it shakes, and stays)
         o.pts = (o.pts ?? 0) + dmg;
         if (o.pts < LIFE) return;
         o.pts = 0;
