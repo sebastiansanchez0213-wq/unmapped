@@ -1,4 +1,4 @@
-// The sky city over Stormloom: a floating glass town five screens wide, a three minute ride up a cable from the
+// The sky city over Stormloom: a floating glass town five screens wide, a ride of about 35 seconds up a cable from the
 // landing isles. A plaza, avenues and a boulevard, buildings you can walk into, and pearls tucked away for
 // whoever looks behind things. No drawing, no input.
 
@@ -10,7 +10,7 @@ export const BOUNDS = { x0: X0 - 300, y0: Y0 - 300, x1: CITY.x + HW + 300, y1: C
 export const SKYLINE = 7000;
 export const DOCK = { x: 21000, y: 16150 };                 // the foot of the cable, on the landing isle
 export const PORT = { x: CITY.x, y: CITY.y + HH - 330 };    // its head, on the city's south edge
-export const RIDE = 9000;                                   // frames from one to the other: three minutes
+export const RIDE = 2100;                                   // frames from one to the other: about 35 seconds
 
 const lot = (a, b, c = 0) => { const v = Math.sin(a * 127.1 + b * 311.7 + c * 74.7 + 5.1) * 43758.5453; return v - Math.floor(v); };
 export const inOval = (x, y, o) => ((x - o[0]) / o[2]) ** 2 + ((y - o[1]) / o[3]) ** 2 <= 1;
@@ -337,18 +337,18 @@ function won(ws, player, s, text) {
 }
 
 // ---- the bubbles that drift past the car on the way up ----
-export const BUBBLE_EVERY = 190, BUBBLE_LIFE = 300;
+export const BUBBLE_EVERY = 60, BUBBLE_LIFE = 100;
 export function rideBubble(t) {
-  const n = Math.floor((t - 150) / BUBBLE_EVERY);
-  if (n < 0 || t > RIDE - 200) return null;
-  const u = (t - 150 - n * BUBBLE_EVERY) / BUBBLE_LIFE;
+  const n = Math.floor((t - 40) / BUBBLE_EVERY);
+  if (n < 0 || t > RIDE - 60) return null;
+  const u = (t - 40 - n * BUBBLE_EVERY) / BUBBLE_LIFE;
   if (u > 1) return null;
   const side = n % 2 ? 1 : -1;
   return { n, x: side * (440 - 880 * u), y: Math.round(-90 + Math.sin(u * 7 + n) * 50 + (lot(n, 5) - 0.5) * 220), near: Math.abs(u - 0.5) < 0.22 };
 }
 const RIDE_TALK = [
-  [600, 'THE ISLES ARE FALLING AWAY. POP THE BUBBLES AS THEY PASS (E).'], [1800, 'BELOW YOU: THE GAS GIANT, TURNING.'], [3000, 'A SKY WHALE! IT DOES NOT NOTICE YOU.'],
-  [4500, 'HALFWAY. THE AIR IS GETTING BLUER.'], [6200, 'YOU CAN HEAR THE CITY ENGINES FROM HERE.'], [7800, 'LOOK UP: THAT IS NOT A CLOUD.'],
+  [140, 'THE ISLES ARE FALLING AWAY. POP THE BUBBLES AS THEY PASS (E).'], [420, 'BELOW YOU: THE GAS GIANT, TURNING.'], [700, 'A SKY WHALE! IT DOES NOT NOTICE YOU.'],
+  [1050, 'HALFWAY. THE AIR IS GETTING BLUER.'], [1450, 'YOU CAN HEAR THE CITY ENGINES FROM HERE.'], [1820, 'LOOK UP: THAT IS NOT A CLOUD.'],
 ];
 
 /** What E would do just now. */
