@@ -295,8 +295,24 @@ export function standingFight(g, ws, cx, cy, clock) {
     if (b.open > 0) { for (let k = 0; k < 4; k++) { const an = clock * 0.12 + k * 1.57; fill(ctx, x + Math.cos(an) * 90 - 8, y - 300 + Math.sin(an) * 24 - 8, 16, 16, '#ffe040'); } g.label('WINDED! HIT HIM NOW', x, y + 24, 1, '#ffe890'); }
   });
   for (const [i, s] of w.shots.entries()) add(`shot${i}`, s.x, s.y + 30, (x, y) => {
-    const c = SHOT[s.c] ?? '#c080ff', r = s.c === 'mob' ? 16 : 22;
-    disc(ctx, x, y - 30, r + 4, r + 2, '#101830'); disc(ctx, x, y - 30, r - 2, r - 4, c); disc(ctx, x - 4, y - 34, 8, 8, '#ffffff');
+    const c = SHOT[s.c] ?? '#c080ff', r = s.c === 'mob' ? 16 : 22, cy0 = y - 30, ang = Math.atan2(s.vy, s.vx), ca = Math.cos(ang), sa = Math.sin(ang);
+    const along = (d, e, w, col) => fill(ctx, x + ca * d - sa * e - w / 2, cy0 + sa * d + ca * e - w / 2, w, w, col); // a square d ahead and e to the side
+    if (s.c === 'squall') { // a white pinwheel of wind, spinning
+      for (let k = 0; k < 4; k++) for (let d = 4; d < 26; d += 4) { const a = clock * 0.3 + k * 1.571 + d * 0.07; fill(ctx, x + Math.cos(a) * d - 4, cy0 + Math.sin(a) * d - 4, 8, 8, d < 14 ? '#ffffff' : '#c8dcf4'); }
+      fill(ctx, x - 6, cy0 - 6, 12, 12, '#ffffff');
+    } else if (s.c === 'haze') { // a grey puff of fog, ragged and breathing
+      for (let k = 0; k < 9; k++) { const a = k * 2.4 + clock * 0.05; fill(ctx, x + Math.cos(a) * (10 + (k % 3) * 5) - 6, cy0 + Math.sin(a * 1.3) * (8 + (k % 2) * 6) - 6, 12, 12, k % 3 ? '#8c909c' : '#b4b8c4'); }
+      fill(ctx, x - 8, cy0 - 8, 16, 16, '#5c606c');
+    } else if (s.c === 'cirra') { // an ice shard, point first
+      for (let d = -20; d <= 28; d += 4) { const h = d < 4 ? (d + 20) / 5 : (28 - d) / 4; for (let e = -h; e <= h; e += 4) along(d, e, 5, Math.abs(e) < 3 ? '#f4fbff' : '#8cc4f4'); }
+    } else if (s.c === 'volta') { // a jagged bolt of light
+      for (let d = -28; d <= 28; d += 4) { const e = (Math.floor((d + 28) / 8) % 2 ? 7 : -7); along(d, e, 7, '#ffe040'); along(d, e, 3, '#ffffff'); }
+    } else if (s.c === 'vesper') { // poison: a dark purple orb, green at the heart, dripping
+      disc(ctx, x, cy0, r + 4, r + 2, '#34145c'); disc(ctx, x, cy0, r - 3, r - 5, '#a050e8'); disc(ctx, x, cy0, 9, 9, '#7cff40');
+      for (let k = -1; k <= 1; k++) { const h = 6 + ((clock >> 2) + k * 3) % 4 * 4; fill(ctx, x + k * 12 - 3, cy0 + r - 2, 6, h, '#7cff40'); }
+    } else {
+      disc(ctx, x, cy0, r + 4, r + 2, '#101830'); disc(ctx, x, cy0, r - 2, r - 4, c); disc(ctx, x - 4, cy0 - 4, 8, 8, '#ffffff');
+    }
   });
   for (const [i, f] of w.poofs.entries()) add(`poof${i}`, f.x, f.y, (x, y) => mist(ctx, x, y, f.t));
   return out;
