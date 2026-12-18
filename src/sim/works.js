@@ -132,7 +132,6 @@ export const STEPS = [
   scene('truth'),
   scene('team'),
   scene('duel'),
-  boss(5, 'heart', 'FIGHT VESPER', 'vesper'),
   scene('beaten'),
   scene('share'),
   { ch: 5, done: true, goal: 'THE CITY IS SAFE' },
@@ -253,18 +252,18 @@ export const SCENES = {
     line(heart, 'HAZE', 'STILL A LITTLE FOGGY, DEAR. BUT HERE.', { actors: [a('vesper', 0, 200), ...team('squall', 'haze', 'cirra', 'volta')] }),
     line(heart, 'SQUALL', 'WE DO NOT LEAVE VESPER ON THEIR OWN. NOT EVER.', { actors: [a('vesper', 0, 200), ...team('squall', 'haze', 'cirra', 'volta')] }),
     line(heart, 'VOLTA', 'I AM TOO BURNT OUT TO FIGHT BUT I CAN CHEER VERY LOUDLY.', { actors: [a('vesper', 0, 200), ...team('squall', 'haze', 'cirra', 'volta')] }),
-    line(heart, 'NIMBUS', 'YOU HAVE BEATEN EVERY ONE OF THEM ONCE. NONE OF THEM WILL MAKE YOU DO IT TWICE. THAT LEAVES VESPER.', { actors: [a('vesper', 0, 200), nim] }),
+    line(heart, 'NIMBUS', 'YOU HAVE BEATEN EVERY ONE OF THEM ONCE. NONE OF THEM WILL MAKE YOU DO IT TWICE. AND NOW VESPER WANTS TO SPEAK.', { actors: [a('vesper', 0, 200), nim] }),
   ],
   duel: [
     line(heart, 'VESPER', 'ENOUGH. GET BACK, ALL OF YOU. I WILL NOT WATCH YOU GET HURT FOR ME AGAIN.', { actors: [a('vesper', 130, 420), ...team('squall', 'haze', 'cirra', 'volta')] }),
     line(heart, 'VESPER', 'NIMBUS TAUGHT ME THIS MACHINE. I TAUGHT MYSELF WHAT IT COSTS.', { actors: [a('vesper', 130, 420), nim] }),
     line(heart, 'NIMBUS', 'VESPER, PLEASE. I AM LISTENING NOW.', { actors: [a('vesper', 130, 420), nim] }),
-    line(heart, 'VESPER', 'NOW IS TWELVE YEARS LATE. I WILL PULL THE HEART MYSELF. THROUGH YOU, STRANGER.', { fx: 'alarm', actors: [a('vesper', 130, 420, 0, 200), nim] }),
-    line(heart, 'NIMBUS', 'THIS IS IT. IF YOU GO DOWN, GET UP AND GO AGAIN. THE CITY IS RIGHT BEHIND YOU.', { actors: [a('vesper', 0, 200), nim] }),
+    line(heart, 'VESPER', 'NOW IS TWELVE YEARS LATE. BUT LOOK AT YOU ALL, STANDING IN FRONT OF ME. I AM SO TIRED.', { actors: [a('vesper', 130, 420, 0, 200), nim] }),
+    line(heart, 'NIMBUS', 'THEN LET IT GO, VESPER. LET THE STORM GO OUT OF YOU.', { actors: [a('vesper', 0, 200), nim] }),
   ],
   beaten: [
-    line(heart, '', 'THE STORM BREAKS. WHAT IS LEFT IS SMALL, AND PURPLE, AND VERY TIRED.', { actors: [a('vesper', 130, 420), nim] }),
-    line(heart, 'VESPER', 'ENOUGH. ENOUGH. YOU WIN. KEEP YOUR LIGHTS.', { actors: [a('vesper', 130, 420), nim] }),
+    line(heart, '', 'THE STORM GOES OUT. WHAT IS LEFT IS SMALL, AND PURPLE, AND VERY TIRED.', { actors: [a('vesper', 130, 420), nim] }),
+    line(heart, 'VESPER', 'ENOUGH. ENOUGH. KEEP YOUR LIGHTS.', { actors: [a('vesper', 130, 420), nim] }),
     line(at(0, 420), 'WISP', 'VESPER? IS IT ALWAYS GOING TO BE THIS LOUD?', { actors: [a('vesper', 130, 420), a('wisp', 700, 500, 260, 470), nim] }),
     line(at(0, 420), 'VESPER', 'I DO NOT KNOW, LITTLE ONE. I DO NOT KNOW.', { actors: [a('vesper', 130, 420), a('wisp', 260, 470), nim] }),
     line(NIMBUS, 'NIMBUS', 'IT NEED NOT BE. THE HEART CAN RUN SOFT AT NIGHT AND DRINK HALF AS MUCH. I COULD BUILD THAT.', { actors: [a('vesper', 130, 420), a('wisp', 260, 470), nim] }),
@@ -289,12 +288,18 @@ export const SCENES = {
 export const stepTime = s => 150 + s.text.length * 5; // frames before a line moves on by itself
 
 // ---- the state ----
-export const fresh = () => ({ v: 4, cut: 4, rod: 'none', pending: [], asking: null, step: 0, sub: 0, live: false, power: 100, off: [false, false, false, false], foes: [], sent: 0, seen: 0, next: 180,
+export const fresh = () => ({ v: 4, cut: 5, rod: 'none', pending: [], asking: null, step: 0, sub: 0, live: false, power: 100, off: [false, false, false, false], foes: [], sent: 0, seen: 0, next: 180,
   mobs: [], bosses: [], shots: [], marks: [], patches: [], poofs: [], gust: null, n: 0,
   scene: null, wait: 0, ending: null, night: false, drag: null, home: null });
 export function grow(ws) {
   const old = ws.works;
   if (old?.v === 4) {
+    if (old.cut === 4) { // Vesper is a character for now, not a fight: that step went
+      old.cut = 5;
+      const at = STEPS.findIndex(s => s.scene === 'duel') + 1;
+      if (old.step > at) old.step--;
+      else if (old.step === at) Object.assign(old, { live: false, bosses: [], mobs: [], shots: [], marks: [], patches: [], scene: null, drag: null, sub: 0 });
+    }
     if (old.cut === 3) { // only one round of Stillers, before Squall: the east hall and the ring tunnels went
       old.cut = 4;
       const GONE = [5, 7], was = old.step;

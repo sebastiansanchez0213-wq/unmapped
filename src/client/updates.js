@@ -3,6 +3,7 @@
 // `big` ones are what "BIG UPDATES ONLY" keeps. Keep it to releases worth reading.
 
 export const UPDATES = [
+  { big: true, title: 'VERSION 2.38: VESPER, FOR NOW A CHARACTER', text: 'Vesper is a character for now and not a fight. After you have beaten Squall, Haze, Cirra and Volta, Vesper stands down and the story goes on to the end. Their fight is kept for later, and is no longer in the boss-jump list.' },
   { big: true, title: 'VERSION 2.37: A PLAIN CLOUD', text: 'Cloud Shot is a plain cloud again for now: beating a boss no longer offers a power, while its new moves are thought up. It still stops what is thrown at you.' },
   { big: true, title: 'VERSION 2.36: HAZE, REMADE', text: 'Haze is a whole new fight. She is a big dark-grey fogbank with a pale lantern. MIRAGE: copies of her that flicker, and burst into a ring when hit or when their time runs out. DRIZZLE: cold rain falls in a scatter round you, each drop marked in red first. WHITEOUT: the fog comes down so you can only see a small clearing round you while she drifts about and fires from the white. AMBUSH: she vanishes and comes out behind you.' },
   { big: true, title: 'VERSION 2.35: ONE ROUND OF STILLERS', text: 'There is only one round of Stillers now, right at the start. After it the story goes straight to Squall.' },
@@ -67,4 +68,4 @@ export const UPDATES = [
   { big: true, title: 'VERSION 1.1: THE PUPPET MASTER', text: 'A FINAL BOSS, THE BIG BOSS REWORK, THE GODS, HOVER MODE, HEAVEN AND THE ARK.' },
   { big: true, title: 'VERSION 1.0: FIRST FLIGHT', text: 'THE SHIP, THE FIRST PLANETS AND PIP, IN YOUR BROWSER.' },
 ];
-export const VERSION = '2.37';
+export const VERSION = '2.38';
