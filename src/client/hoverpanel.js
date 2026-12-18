@@ -34,11 +34,27 @@ const skyCity = r => ({ x: r.x + r.w - 372, y: r.y + 14, w: 156, h: 17 }); // on
 const EVERYTHING = { x: 664, y: 12, w: 248, h: 26 }; // skip to the Everything ending
 const SHORT = { soulmaw: 'SOULMAW', inkbeard: 'INKBEARD' }; // two bosses share a card there
 /** The boss buttons at the right of a planet's bar: each boss there, with where its START and END are. */
-const fights = (name, r) => FIGHTS.filter(f => f.planet === name).map((f, k, all) => {
-  const x = r.x + r.w - 372, y = r.y + (name === 'Stormloom' ? 40 : all.length > 1 ? 16 + k * 24 : 28); // (the sky city's button is above)
-  return { id: f.id, text: all.length > 1 ? SHORT[f.id] ?? f.name : f.name, x, y,
-    start: { x: x + 288, y, w: 42, h: 17 }, end: { x: x + 336, y, w: 28, h: 17 } };
-});
+const MANY = 3, ROW = 22; // a planet with more fights than this keeps them in a drop-down under one button
+const dropBtn = r => ({ x: r.x + r.w - 372, y: r.y + 40, w: 156, h: 17 }); // (the sky city's button is above)
+/** The drop-down: below the button (or lifted so that it stays on the screen). */
+const dropPanel = (name, r) => {
+  const n = FIGHTS.filter(f => f.planet === name).length, b = dropBtn(r), h = n * ROW + 10;
+  return { x: b.x - 6, y: Math.max(40, Math.min(b.y + b.h + 2, H - 8 - h)), w: 384, h };
+};
+const fights = (name, r) => {
+  const mine = FIGHTS.filter(f => f.planet === name), many = mine.length > MANY, p = many ? dropPanel(name, r) : null;
+  return mine.map((f, k, all) => {
+    const x = many ? p.x + 6 : r.x + r.w - 372, y = many ? p.y + 5 + k * ROW : r.y + (all.length > 1 ? 16 + k * 24 : 28);
+    return { id: f.id, text: all.length > 1 ? SHORT[f.id] ?? f.name : f.name, x, y,
+      start: { x: x + 288, y, w: 42, h: 17 }, end: { x: x + 336, y, w: 28, h: 17 } };
+  });
+};
+/** Which planet's drop-down is open: the mouse is on its button or on the list. */
+const dropOpen = (mouse, order, scroll) => order.find((name, i) => {
+  if (FIGHTS.filter(f => f.planet === name).length <= MANY) return false;
+  const r = card(i, scroll);
+  return (inRect(mouse, dropBtn(r)) && inRect(mouse, LIST)) || inRect(mouse, dropPanel(name, r));
+}) ?? null;
 // green for the easy ones through to red, and gold for the last
 const PIPS = [[110, 220, 110], [180, 220, 90], [240, 214, 80], [250, 158, 70], [240, 84, 70], [255, 232, 150]];
 const easiestFirst = () => [...PLANETS].sort((a, b) => level(a) - level(b));
@@ -153,7 +169,7 @@ export class HoverPanel {
         // 1 and 2: the start and end of the chosen planet's boss; 3 and 4: of its second
         const keyed = ['1', '2', '3', '4'].findIndex(k => pressed.has(k));
         const nth = order[this.row] === 'Stormloom' ? keyed - 1 : keyed; // (there, 1 is the sky city)
-        const chosen = nth < 0 ? null : fights(order[this.row], card(this.row))[nth >> 1];
+        const chosen = nth < 0 ? null : fights(order[this.row], card(this.row))[nth >> 1]; // (the first fights of a long list)
         if (pressed.has('v') || hit(EVERYTHING)) {
           commands.push({ type: 'hoverEverything' });
           this.menu = null;
@@ -163,8 +179,11 @@ export class HoverPanel {
         else if (pressed.has('enter') || pressed.has('e')) go(this.row);
         else if (pressed.has('c')) finish(this.row);
         else {
+          const open = dropOpen(input.mouse, order, this.scroll);
+          const hit = open && fights(open, card(order.indexOf(open), this.scroll)).find(f => press(f.start) || press(f.end));
+          if (hit) { const f = fights(open, card(order.indexOf(open), this.scroll)).find(q => q.id === hit.id); battle(f.id, press(f.start) ? 'start' : 'end'); return { input: { held: new Set(), pressed: new Set(), clicks: [], downs: [], mouse: { x: 0, y: 0, down: false, inside: false } }, commands }; }
           order.forEach((name, i) => {
-            const r = card(i, this.scroll), there = fights(name, r);
+            const r = card(i, this.scroll), there = FIGHTS.filter(f => f.planet === name).length > MANY ? [] : fights(name, r);
             const from = there.find(f => press(f.start)), to = there.find(f => press(f.end));
             if (from) battle(from.id, 'start');
             else if (to) battle(to.id, 'end');
@@ -315,6 +334,19 @@ export class HoverPanel {
       if (r.y + r.h > LIST.y && r.y < LIST.y + LIST.h) this.drawCard(g, button, state, name, r, i === this.row);
     });
     ctx.restore();
+    this.dropped = dropOpen(this.mouse, easiestFirst(), this.scroll);
+    if (this.dropped) { // the open drop-down, over everything
+      const name = this.dropped, r = card(easiestFirst().indexOf(name), this.scroll), p = dropPanel(name, r);
+      g.color(255, 232, 140); g.fill(p.x - 2, p.y - 2, p.w + 4, p.h + 4);
+      g.color(30, 24, 38); g.fill(p.x, p.y, p.w, p.h);
+      for (const f of fights(name, r)) {
+        g.text(f.text, f.x, f.y + 5, 1, rgb(255, 232, 140));
+        for (const [box, text, fill] of [[f.start, 'START', [74, 94, 66]], [f.end, 'END', [92, 40, 120]]]) {
+          if (inRect(this.mouse, box)) { g.color(255, 255, 255); g.fill(box.x - 2, box.y - 2, box.w + 4, box.h + 4); }
+          button(box, text, fill);
+        }
+      }
+    }
     const all = PLANETS.length * STEP + 2, thumb = Math.round(TRACK.h * Math.min(1, LIST.h / all));
     g.color(36, 32, 42); g.fill(TRACK.x, TRACK.y, TRACK.w, TRACK.h);
     g.color(255, 214, 90); g.fill(TRACK.x + 3, TRACK.y + Math.round((TRACK.h - thumb) * (this.scroll / (furthest(PLANETS.length) || 1))), TRACK.w - 6, thumb);
@@ -340,6 +372,12 @@ export class HoverPanel {
       const box = skyCity(r);
       if (inRect(this.mouse, box)) { g.color(255, 232, 140); g.fill(box.x - 2, box.y - 2, box.w + 4, box.h + 4); }
       button(box, 'GO TO SKY CITY  (1)', [40, 120, 190]);
+    }
+    if (FIGHTS.filter(f => f.planet === name).length > MANY) {
+      const box = dropBtn(r), open = this.dropped === name;
+      if (open || inRect(this.mouse, box)) { g.color(255, 232, 140); g.fill(box.x - 2, box.y - 2, box.w + 4, box.h + 4); }
+      button(box, 'BOSS FIGHTS  v', [150, 60, 60]);
+      return;
     }
     for (const f of fights(name, r)) {
       g.text(f.text, f.x, f.y + 5, 1, rgb(255, 232, 140));

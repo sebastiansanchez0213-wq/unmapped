@@ -3,6 +3,7 @@
 // `big` ones are what "BIG UPDATES ONLY" keeps. Keep it to releases worth reading.
 
 export const UPDATES = [
+  { big: true, title: 'VERSION 2.25: BOSS DROP-DOWN', text: 'In the hover mode planet list, Stormloom\'s many fights are tucked into one BOSS FIGHTS button: hover over it and the list drops down, each fight with its START and END.' },
   { big: true, title: 'VERSION 2.24: JUMP TO ANY FIGHT', text: 'The boss jump menu in hover mode now has every cloud fight under the sky city: Squall, Haze, Cirra, Volta, Squall again, Haze and Cirra together, and Vesper, each with the rod lent to you. And the music no longer starts over when a new fight begins: it only changes when the next fight has a different song.' },
   { big: true, title: 'VERSION 2.23: NO MORE THUNDERHEAD', text: 'Bulwark the Thunderhead is gone from the story, so there is only one storm boss with lightning now: Volta. Squall comes back alone in the team fights, and Vesper has four friends. Saved games carry on from the right place.' },
   { big: true, title: 'VERSION 2.22: ARENAS OF THEIR OWN', text: 'Each cloud boss now fights on ground made for them: the thunderhead on a dark storm floor with cracks of light, Squall in rushing wind, Haze in drifting fog, Cirra on a frozen floor with snow falling, and Volta on a grid of live wire with sparks running along it.' },
@@ -54,4 +55,4 @@ export const UPDATES = [
   { big: true, title: 'VERSION 1.1: THE PUPPET MASTER', text: 'A FINAL BOSS, THE BIG BOSS REWORK, THE GODS, HOVER MODE, HEAVEN AND THE ARK.' },
   { big: true, title: 'VERSION 1.0: FIRST FLIGHT', text: 'THE SHIP, THE FIRST PLANETS AND PIP, IN YOUR BROWSER.' },
 ];
-export const VERSION = '2.24';
+export const VERSION = '2.25';
