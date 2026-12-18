@@ -123,9 +123,7 @@ export const STEPS = [
   scene('below'),
   mob(1, 'heart', 'BEAT THE STILLERS', [4, 0, 0, 0], [5, 0, 0, 0], [6, 1, 0, 0]),
   scene('puffs'),
-  mob(1, 'east', 'CLEAR THE EAST HALL', [5, 0, 0, 0], [5, 1, 0, 0], [4, 2, 0, 0], [3, 2, 0, 1]),
   scene('valves'),
-  mob(2, 'west', 'CLEAR THE RING TUNNELS', [5, 1, 0, 0], [4, 2, 1, 0], [4, 2, 2, 1]),
   scene('hiss'),
   boss(2, 'west', 'BEAT SQUALL', 'squall'),
   scene('upstairs'),
@@ -185,13 +183,13 @@ export const SCENES = {
   puffs: [
     line(NIMBUS, 'NIMBUS', 'THAT IS THE FIRST LOT SEEN OFF. NICELY DONE.', { actors: [nim] }),
     line(at(3000, 0), 'VESPER', 'WE ASKED POLITELY. NOW WE TRY THE IMPOLITE WAY.', { actors: [a('vesper', 3300, 200), a('grunt1', 3000, -500, 2850, 40), a('grunt2', 3100, -500, 3050, 100), a('grunt3', 3200, -500, 3250, 30)] }),
-    line(NIMBUS, 'NIMBUS', 'PUFFS IN THE EAST HALL, A WHOLE SQUALL OF THEM. THESE ONES BITE.', { actors: [nim] }),
+    line(NIMBUS, 'NIMBUS', 'THERE WILL BE MORE OF THEM, AND SOMETHING MUCH BIGGER BEHIND THEM.', { actors: [nim] }),
     line(NIMBUS, 'NIMBUS', 'YOU HAVE POWERS OF YOUR OWN. CLICK, SPACE, WHATEVER YOU CARRY. USE THEM.', { actors: [nim] }),
     line(NIMBUS, 'NIMBUS', 'FIVE KNOCKS AND YOU ARE DOWN, AND WE START THAT PART AGAIN. SO DO NOT STAND STILL.', { actors: [nim] }),
   ],
   valves: [
     line(NIMBUS, 'NIMBUS', 'HEAR THAT HISSING?', { actors: [nim] }),
-    line(at(1800, -2400), 'NIMBUS', 'THEY HAVE POURED INTO THE RING TUNNELS, A WHOLE SWARM OF THEM.', { fx: 'alarm' }),
+    line(at(1800, -2400), 'NIMBUS', 'THE RING TUNNELS ARE SHUT TIGHT. SOMETHING IS WAITING IN THEM.', { fx: 'alarm' }),
     line(at(1800, -2400), 'SQUALL', 'SHUT TIGHT, AND MY PUFFS ARE SITTING ON EVERY ONE. COME AND TRY!', { actors: [a('squall', 1800, -2900, 1800, -2400)] }),
     line(at(0, 0), 'VESPER', 'LET HER SLEEP. WHY WILL NOBODY LET HER SLEEP?', { fx: 'flicker' }),
     line(NIMBUS, 'NIMBUS', 'THEY WILL PULL YOU INTO THEIR RING. BEAT EVERY LAST ONE.', { actors: [nim] }),
@@ -297,12 +295,18 @@ export const SCENES = {
 export const stepTime = s => 150 + s.text.length * 5; // frames before a line moves on by itself
 
 // ---- the state ----
-export const fresh = () => ({ v: 4, cut: 3, rod: 'none', pending: [], asking: null, step: 0, sub: 0, live: false, power: 100, off: [false, false, false, false], foes: [], sent: 0, seen: 0, next: 180,
+export const fresh = () => ({ v: 4, cut: 4, rod: 'none', pending: [], asking: null, step: 0, sub: 0, live: false, power: 100, off: [false, false, false, false], foes: [], sent: 0, seen: 0, next: 180,
   mobs: [], bosses: [], shots: [], marks: [], patches: [], poofs: [], gust: null, n: 0,
   scene: null, wait: 0, ending: null, night: false, drag: null, home: null });
 export function grow(ws) {
   const old = ws.works;
   if (old?.v === 4) {
+    if (old.cut === 3) { // only one round of Stillers, before Squall: the east hall and the ring tunnels went
+      old.cut = 4;
+      const GONE = [5, 7], was = old.step;
+      old.step -= GONE.filter(i => i < was).length;
+      if (GONE.includes(was)) Object.assign(old, { live: false, mobs: [], shots: [], marks: [], patches: [], scene: null, drag: null, sub: 0 });
+    }
     if (old.cut === 2) { // after Squall the story is bosses only: the five waves of Stillers between them went
       old.cut = 3;
       const GONE = [11, 15, 16, 20, 24], was = old.step;
