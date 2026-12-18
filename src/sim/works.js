@@ -528,14 +528,14 @@ function bossTick(state, w, b, here, crew) {
         w.marks.push({ x: p.x, y: p.y, r: 170, t: 0 });
         if (angry) for (const k of [-1, 1]) w.marks.push({ x: p.x + k * 300, y: p.y + k * 90, r: 140, t: -18 });
         b.slam = 58;
-      } else if (move === 'thunder') { // lightning comes down all round you, one after another, each marked first
-        const n = angry ? 6 : 4;
+      } else if (move === 'thunder') { // thunder, not lightning: great booms land all round you, one after another, and the clap rolls out as a ring
+        const n = angry ? 5 : 3;
         for (let k = 0; k < n; k++) {
-          const a = k * 2.4 + b.k + state.tick * 0.01, r = k ? 150 + (k % 3) * 90 : 0;
-          w.marks.push({ x: p.x + Math.cos(a) * r, y: p.y + Math.sin(a) * r * 0.7, r: 105, t: -60 + k * 11 });
+          const a = k * 2.4 + b.k + state.tick * 0.01, r = k ? 170 + (k % 3) * 80 : 0;
+          w.marks.push({ x: p.x + Math.cos(a) * r, y: p.y + Math.sin(a) * r * 0.7, r: 150, t: -65 + k * 16 });
         }
-        w.marks.push({ x: b.x, y: b.y, dx: dx / d, dy: dy / d, line: true, w: 60, len: 900, t: -40 }); // and a bolt straight from it
-        b.hold = 40;
+        for (let k = 0; k < 10; k++) shot(w, b.x, b.y, k * Math.PI / 5 + b.k * 0.3, 2.6, b.id);
+        b.hold = 50;
       } else if (move === 'twister') { // two arms of wind spinning out
         const n = angry ? 10 : 8;
         for (let k = 0; k < n; k++) { shot(w, b.x, b.y, k * Math.PI * 2 / n + b.k * 0.5, 3.2, b.id); shot(w, b.x, b.y, (k + 0.5) * Math.PI * 2 / n + b.k * 0.5, 4.8, b.id); }
