@@ -422,6 +422,18 @@ export const stormloom = {
       'North-east of your rocket a bubble car hangs on a cable. It goes up to a city that someone built in the sky.');
   },
   walked() {},
+  /** The choice after a boss: take its power into Cloud Shot, or not. */
+  command(state, ws, player, c) {
+    if (c.type !== 'choose' || player.choice?.id !== 'absorb') return false;
+    player.choice = null;
+    const w = Works.grow(ws), id = w.pending.shift();
+    if (c.k === 0 && id) {
+      const got = (ws.cloudPowers ??= []);
+      if (!got.includes(id)) got.push(id);
+      player.notice = 'CLOUD SHOT TAKES ' + Works.CLOUD_POWERS[id][0]; player.noticeId = (player.noticeId ?? 0) + 1;
+    }
+    return true;
+  },
 
   tick(state, ws, out) {
     grown(ws);

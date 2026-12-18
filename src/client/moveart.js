@@ -203,7 +203,7 @@ function bolt(ctx, f, x, y, cx, cy) {
 function cloudshot(ctx, f, x, y, cx, cy) {
   f.trail.forEach(([wx, wy], i) => { const k = (i + 1) / f.trail.length; px(ctx, wx - cx, wy - cy - f.lift, 4 + k * 8, `rgba(235,246,255,${k * 0.6})`); });
   const w = Math.sin(f.t * 0.5) * 2;
-  px(ctx, x, y + 3, 18, '#a8cdf4');
+  px(ctx, x, y + 3, 18, f.tint ?? '#a8cdf4');
   px(ctx, x - 7, y + w, 14, '#e6f2ff'); px(ctx, x + 7, y - w, 14, '#e6f2ff');
   px(ctx, x, y - 4, 16, '#ffffff'); px(ctx, x - 3, y - 6, 6, '#ffffff');
 }

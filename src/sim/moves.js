@@ -123,7 +123,7 @@ function add(state, o) {
 }
 
 /** What each kind of blow takes off a health bar. */
-const DAMAGE = { slash: 3, cloud: 3, bolt: 2, hook: 2, fire: 4, spark: 5, blood: 3, bone: 4, soul: 2, light: 4 };
+const DAMAGE = { slash: 3, cloud: 3, fog: 1, arc: 2, bolt: 2, hook: 2, fire: 4, spark: 5, blood: 3, bone: 4, soul: 2, light: 4 };
 const crew = state => Object.values(state.players).filter(q => q.area === 'planet' && !q.deep);
 /** A blow on one creature: it is shoved away from (x, y), hurt, and a burst marks the spot. */
 function strike(state, p, t, x, y, push, col) {
@@ -206,7 +206,12 @@ function use(state, p, c) {
   } else if (id === 'blister') at('blister', { life: 600 });
   else if (id === 'pulse') at('pulse', { sx: p.x, sy: p.y, dx: a.dx, dy: a.dy, life: 46, hit: [] });
   else if (id === 'rod') { // a bit of cloud, thrown straight
-    add(state, { ...base, kind: 'cloudshot', y: p.y - 24, vx: a.dx * 11, vy: a.dy * 11, life: 70, trail: [], hits: {} });
+    const pw = state.worlds?.Stormloom?.cloudPowers ?? [], speed = pw.includes('squall') ? 16 : 11, small = pw.includes('haze');
+    const tint = { squall: '#a8f0d8', haze: '#d8d8f4', cirra: '#a8e8ff', volta: '#fff0a0', vesper: '#d0a0ff' }[pw[pw.length - 1]];
+    for (const off of small ? [-0.22, 0, 0.22] : [0]) {
+      const c = Math.cos(off), s = Math.sin(off);
+      add(state, { ...base, kind: 'cloudshot', y: p.y - 24, vx: (a.dx * c - a.dy * s) * speed, vy: (a.dx * s + a.dy * c) * speed, life: pw.includes('squall') ? 90 : 70, trail: [], hits: {}, pw, small, tint });
+    }
   } else if (id === 'thunder') at('thunder', { x: tx, y: ty, key: a.t?.key, life: 34, chain: [] });
   else if (id === 'lash') at('lash', { angle: Math.atan2(a.dy, a.dx), life: 26 });
   else if (id === 'spikes') at('spikes', { dx: a.dx, dy: a.dy, life: 70 });
@@ -352,12 +357,28 @@ function step(state, f) {
     f.trail.push([f.x, f.y]);
     if (f.trail.length > 8) f.trail.shift();
     f.x += f.vx; f.y += f.vy;
-    if (p.area === 'planet') {
-      const q = targets(state).find(q => Math.hypot(q.x - f.x, q.y - 14 - f.y) <= q.r + 6);
+    const works = state.worlds?.Stormloom?.works;
+    for (const sh of works?.shots ?? []) { // a cloud stops what is thrown at you
+      if (sh.t < 190 && Math.hypot(sh.x - f.x, sh.y - f.y) < 40) {
+        sh.t = 999;
+        add(state, { kind: 'impact', x: sh.x, y: sh.y, life: 16, col: 'cloud', lift: f.lift, on: f.on });
+        if (!f.pw.includes('cirra')) f.life = f.t;
+        break;
+      }
+    }
+    if (p.area === 'planet' && f.life > f.t) {
+      const q = targets(state).find(q => state.tick >= (f.hits[q.key] ?? 0) && Math.hypot(q.x - f.x, q.y - 14 - f.y) <= q.r + 6);
       if (q) {
-        strike(state, p, q, f.x, f.y + 14, 22, 'cloud');
+        const col = f.small ? 'fog' : 'cloud';
+        f.hits[q.key] = state.tick + 20;
+        strike(state, p, q, f.x, f.y + 14, f.pw.includes('squall') ? 44 : 22, col);
+        if (f.pw.includes('volta')) { // it arcs on
+          const next = targets(state).filter(o => o.key !== q.key && Math.hypot(o.x - q.x, o.y - q.y) < 300).sort((m, n) => Math.hypot(m.x - q.x, m.y - q.y) - Math.hypot(n.x - q.x, n.y - q.y))[0];
+          if (next) { strike(state, p, next, q.x, q.y, 14, 'arc'); add(state, { kind: 'impact', x: next.x, y: next.y, life: 16, col: 'bolt', lift: f.lift, on: f.on }); }
+        }
+        if (f.pw.includes('vesper')) blast(state, p, f.x, f.y, 80, 26, 'cloud');
         add(state, { kind: 'impact', x: f.x, y: f.y, life: 16, col: 'cloud', lift: f.lift, on: f.on });
-        f.life = f.t;
+        if (!f.pw.includes('cirra')) f.life = f.t;
       }
     }
   } else if (f.kind === 'blister') { // it waits; something comes near; it goes

@@ -4,6 +4,7 @@
 // themself in four parts. Each step is its own checkpoint. No drawing, no input.
 
 import * as Aero from './aero.js';
+import { ask } from './choice.js';
 
 export const O = { x: 16000, y: -60000 };   // the middle of the Heart hall
 export const LINE = -45000;                 // anything north of this is down in the Works
@@ -93,14 +94,20 @@ export const HEARTS = 5;
 export const heartsOf = w => (w.bosses.some(b => BOSSES[b.id].big) ? 3 : HEARTS);
 const who = (name, title, look, hp, speed, every, moves, more = {}) => ({ name, title, look, hp, speed, every, moves, ...more });
 export const BOSSES = {
-  squall: who('SQUALL', 'THE WIND', 'squall', 380, 2.8, 85, ['fan', 'charge', 'twister', 'gust', 'charge']),
-  haze: who('HAZE', 'THE FOG', 'haze', 340, 2.4, 95, ['split', 'fan', 'blink', 'ring']),
-  cirra: who('CIRRA', 'THE FROST', 'cirra', 400, 2.6, 80, ['frost', 'fan', 'spray', 'ring']),
-  volta: who('VOLTA', 'THE LIGHTNING', 'volta', 420, 3, 75, ['bolt', 'fan', 'blink', 'bolt', 'ring']),
-  squall2: who('SQUALL', 'BACK AGAIN', 'squall', 250, 2.6, 110, ['fan', 'twister', 'gust']),
-  haze2: who('HAZE', 'BACK AGAIN', 'haze', 230, 2.3, 120, ['split', 'fan', 'blink']),
-  cirra2: who('CIRRA', 'BACK AGAIN', 'cirra', 250, 2.4, 110, ['frost', 'spray', 'ring']),
-  vesper: who('VESPER', 'THE STORM CROWN', 'crown', 420, 0.5, 210, ['ring', 'fan', 'slam', 'bolt'], { big: true }), // one great battle: huge and slow, and fair
+  squall: who('SQUALL', 'THE WIND', 'squall', 380, 2.8, 85, ['crosswind', 'twister', 'charge', 'cyclone', 'gust', 'fan']),
+  haze: who('HAZE', 'THE FOG', 'haze', 340, 2.4, 95, ['split', 'mist', 'veil', 'blink', 'mist', 'ring']),
+  cirra: who('CIRRA', 'THE FROST', 'cirra', 400, 2.6, 80, ['icicles', 'frost', 'blizzard', 'spray', 'icicles', 'ring']),
+  volta: who('VOLTA', 'THE LIGHTNING', 'volta', 420, 3, 75, ['bolt', 'chain', 'storm', 'blink', 'bolt', 'chain']),
+  vesper: who('VESPER', 'THE STORM CROWN', 'crown', 560, 0.9, 100, ['ring', 'eclipse', 'twister', 'icicles', 'chain', 'crownfall', 'cyclone', 'storm', 'veil', 'slam', 'crosswind', 'blizzard', 'fan', 'bolt'], { big: true }), // one great battle: huge and slow, and fair
+};
+
+/** What each boss leaves for Cloud Shot, if you take it: [what it is, what it does]. Taken ones are in ws.cloudPowers. */
+export const CLOUD_POWERS = {
+  squall: ['THE WIND', 'YOUR CLOUD FLIES FASTER AND SHOVES WHAT IT HITS'],
+  haze: ['THE FOG', 'YOUR CLOUD COMES AS THREE SMALL PUFFS'],
+  cirra: ['THE FROST', 'YOUR CLOUD GOES ON THROUGH WHAT IT HITS'],
+  volta: ['THE LIGHTNING', 'YOUR CLOUD ARCS ON TO THE NEAREST FOE'],
+  vesper: ['THE CROWN', 'YOUR CLOUD BURSTS WIDE WHERE IT LANDS'],
 };
 
 /** The sewer under the sky city, and the ring it drags you into. */
@@ -137,9 +144,6 @@ export const STEPS = [
   scene('truth'),
   mob(5, 'heart', 'DEFEND THE HEART', [6, 2, 2, 0], [4, 3, 3, 1], [5, 3, 2, 2]),
   scene('team'),
-  boss(5, 'heart', 'BEAT SQUALL', 'squall2'),
-  scene('team2'),
-  boss(5, 'heart', 'BEAT HAZE AND CIRRA', 'haze2', 'cirra2'),
   scene('duel'),
   boss(5, 'heart', 'FIGHT VESPER', 'vesper'),
   scene('beaten'),
@@ -262,12 +266,7 @@ export const SCENES = {
     line(heart, 'HAZE', 'STILL A LITTLE FOGGY, DEAR. BUT HERE.', { actors: [a('vesper', 0, 200), ...team('squall', 'haze', 'cirra', 'volta')] }),
     line(heart, 'SQUALL', 'WE DO NOT LEAVE VESPER ON THEIR OWN. NOT EVER.', { actors: [a('vesper', 0, 200), ...team('squall', 'haze', 'cirra', 'volta')] }),
     line(heart, 'VOLTA', 'I AM TOO BURNT OUT TO FIGHT BUT I CAN CHEER VERY LOUDLY.', { actors: [a('vesper', 0, 200), ...team('squall', 'haze', 'cirra', 'volta')] }),
-    line(heart, 'NIMBUS', 'SQUALL FIRST, AND SHE IS BACK AND ANGRY. KEEP OFF THE GUST AND WATCH THE SPIRALS.', { fx: 'alarm', actors: [a('squall', 350, 420), nim] }),
-  ],
-  team2: [
-    line(heart, 'HAZE', 'OUR TURN, DEAR.', { actors: [a('haze', -350, 420), a('cirra', 350, 420), nim] }),
-    line(heart, 'CIRRA', 'THE COLD AND THE FOG. YOU WILL NOT SEE IT COMING, AND YOU WILL NOT RUN FROM IT.', { fx: 'flicker', actors: [a('haze', -350, 420), a('cirra', 350, 420), nim] }),
-    line(NIMBUS, 'NIMBUS', 'SHADOWS FOR HAZE, FEET OFF THE BLUE FOR CIRRA. ALMOST THERE.', { actors: [nim] }),
+    line(heart, 'NIMBUS', 'YOU HAVE BEATEN EVERY ONE OF THEM ONCE. NONE OF THEM WILL MAKE YOU DO IT TWICE. THAT LEAVES VESPER.', { actors: [a('vesper', 0, 200), nim] }),
   ],
   duel: [
     line(heart, 'VESPER', 'ENOUGH. GET BACK, ALL OF YOU. I WILL NOT WATCH YOU GET HURT FOR ME AGAIN.', { actors: [a('vesper', 130, 420), ...team('squall', 'haze', 'cirra', 'volta')] }),
@@ -303,12 +302,19 @@ export const SCENES = {
 export const stepTime = s => 150 + s.text.length * 5; // frames before a line moves on by itself
 
 // ---- the state ----
-export const fresh = () => ({ v: 4, rod: 'none', step: 0, sub: 0, live: false, power: 100, off: [false, false, false, false], foes: [], sent: 0, seen: 0, next: 180,
+export const fresh = () => ({ v: 4, cut: 2, rod: 'none', pending: [], asking: null, step: 0, sub: 0, live: false, power: 100, off: [false, false, false, false], foes: [], sent: 0, seen: 0, next: 180,
   mobs: [], bosses: [], shots: [], marks: [], patches: [], poofs: [], gust: null, n: 0,
   scene: null, wait: 0, ending: null, night: false, drag: null, home: null });
 export function grow(ws) {
   const old = ws.works;
   if (old?.v === 4) {
+    if (old.cut === 1) { // the second helping of Squall, Haze and Cirra went too: every boss is fought once
+      old.cut = 2;
+      const team = STEPS.findIndex(s => s.scene === 'team');
+      if (old.step > team + 3) old.step -= 3;
+      else if (old.step > team) Object.assign(old, { step: team + 1, live: false, mobs: [], shots: [], marks: [], patches: [], scene: null, drag: null });
+      old.bosses = (old.bosses ?? []).filter(b => !/2$/.test(b.id));
+    }
     if (!old.cut) { // the Thunderhead was taken out of the story: two steps fewer, and none of its fight left over
       old.cut = 1;
       const gone = STEPS.findIndex(s => s.scene === 'valves');
@@ -485,6 +491,7 @@ function bossTick(state, w, b, here, crew) {
   if (b.fake && --b.life <= 0) { b.hp = 0; return; }
   if (!here.length) return;
   const p = nearestTo(here, b), dx = p.x - b.x, dy = p.y - b.y, d = Math.hypot(dx, dy) || 1, aim = Math.atan2(dy, dx), angry = !s.big && b.hp < b.max / 2;
+  const hard = angry || (s.big && b.hp < b.max * 0.55); // (the overlord is not fair after half)
   if (s.big) {
     if (b.max !== s.hp) Object.assign(b, { max: s.hp, hp: s.hp }); // (a fight saved before this one)
     // two thirds gone, and one third: a crowd comes to her side
@@ -505,14 +512,45 @@ function bossTick(state, w, b, here, crew) {
     const want = d > 320 ? 1 : d < 210 && !s.big ? -0.5 : 0; // (the great one does not back away from you)
     b.x += dx / d * s.speed * want; b.y += dy / d * s.speed * want;
     if (++b.t >= (angry ? s.every * 0.75 : s.every)) {
-      b.t = 0;
+      b.t = s.big && hard ? Math.floor(s.every * 0.45) : 0; // (the overlord's next blow is already on its way)
       const move = b.fake ? 'none' : s.moves[b.k++ % s.moves.length];
       const hop = () => { b.x = x0 + (w.n + b.k * 373 + state.tick) % Math.max(1, x1 - x0); b.y = p.y > (y0 + y1) / 2 ? y0 + 90 : y1 - 90; };
-      if (s.big) { // huge, slow to come, and there is room to get out of the way of it
-        if (move === 'ring') for (let k = 0; k < 12; k++) shot(w, b.x, b.y, k * Math.PI / 6 + b.k * 0.26, 1.6, b.id, -150);
-        else if (move === 'fan') for (let k = -2; k <= 2; k++) shot(w, b.x, b.y, aim + k * 0.3, 2.1, b.id, -100);
+      if (s.big && ['ring', 'fan', 'slam', 'bolt'].includes(move)) { // huge, slow to come, and there is room to get out of the way of it
+        if (move === 'ring') for (let k = 0; k < (hard ? 18 : 14); k++) shot(w, b.x, b.y, k * Math.PI * 2 / (hard ? 18 : 14) + b.k * 0.26, 2.5, b.id, -150);
+        else if (move === 'fan') for (let k = -3; k <= 3; k++) shot(w, b.x, b.y, aim + k * 0.22, 3, b.id, -100);
         else if (move === 'slam') { for (const k of [0, 1]) w.marks.push({ x: p.x + k * 380, y: p.y + k * 70, r: 160, t: -55 - k * 30 }); b.hold = 140; }
         else { w.marks.push({ x: p.x, y: p.y, dx: Math.cos((b.k % 4) * 0.785), dy: Math.sin((b.k % 4) * 0.785), line: true, w: 65, len: 1100, t: -55 }); b.hold = 115; }
+      }
+      else if (move === 'eclipse') { // Vesper's own: the dark falls where you stand and all round you
+        for (let k = 0; k < 6; k++) { const a = k * 1.047 + b.k * 0.5; w.marks.push({ x: p.x + Math.cos(a) * 340, y: p.y + Math.sin(a) * 240, r: 210, t: -75 + k * 6 }); }
+        w.marks.push({ x: p.x, y: p.y, r: 190, t: -62 });
+        everyone(crew, 'THE ECLIPSE FALLS: GET TO THE LIGHT BETWEEN');
+        b.hold = 70;
+      } else if (move === 'crownfall') { // Vesper's own: a crown of blows round them, then one on you
+        for (let k = 0; k < 12; k++) { const a = k * Math.PI / 6 + b.k; w.marks.push({ x: b.x + Math.cos(a) * 430, y: b.y + Math.sin(a) * 300, r: 130, t: -60 + k * 6 }); }
+        w.marks.push({ x: p.x, y: p.y, r: 300, t: -18 });
+        b.hold = 90;
+      } else if (move === 'crosswind') { // Squall: walls of wind sweep across the ring
+        for (let k = -2; k <= 2; k++) w.marks.push({ x: p.x, y: p.y + k * 170, dx: 1, dy: 0, line: true, w: 70, len: 1100, t: -55 + Math.abs(k) * 9 });
+        w.gust = { x: p.x + (b.k % 2 ? -800 : 800), y: p.y, t: 50 };
+      } else if (move === 'cyclone') { // Squall: a ring of wind with one way through
+        for (let k = 0; k < 26; k++) { const a = k * Math.PI * 2 / 26; if (Math.abs(Math.atan2(Math.sin(a - aim - b.k), Math.cos(a - aim - b.k))) > 0.42) shot(w, b.x, b.y, a, hard ? 4.2 : 3.4, b.id); }
+      } else if (move === 'mist') { // Haze: fog on the floor, and slow shapes in it
+        for (let k = 0; k < (hard ? 4 : 3); k++) w.patches.push({ x: p.x + Math.cos(k * 2.1 + b.k) * 240, y: p.y + Math.sin(k * 2.1 + b.k) * 160, r: 150, t: -40 });
+        for (let k = 0; k < 10; k++) shot(w, b.x, b.y, k * 0.628 + b.k, 1.9, b.id);
+      } else if (move === 'veil') { // Haze: a wall of slow fog, with a gap
+        const gap = b.k % 9, nx = -Math.sin(aim), ny = Math.cos(aim);
+        for (let k = 0; k < 9; k++) if (Math.abs(k - gap) > 1) shot(w, b.x + nx * (k - 4) * 110, b.y + ny * (k - 4) * 110, aim, 3, b.id);
+      } else if (move === 'icicles') { // Cirra: a row of icicles falls
+        for (let k = 0; k < 7; k++) w.marks.push({ x: p.x + (k - 3) * 160, y: p.y + Math.sin(k + b.k) * 70, r: 90, t: -50 + k * 6 });
+      } else if (move === 'blizzard') { // Cirra: a ring of cold, fast, and ice underfoot
+        for (let k = 0; k < 16; k++) shot(w, b.x, b.y, k * Math.PI / 8 + b.k * 0.2, 5.4, b.id);
+        for (let k = 0; k < 2; k++) w.patches.push({ x: p.x + (k ? 200 : -200), y: p.y, r: 140, t: -40 });
+      } else if (move === 'chain') { // Volta: lightning hops from place to place, each marked as it comes
+        let x = p.x, y = p.y;
+        for (let k = 0; k < (hard ? 6 : 5); k++) { w.marks.push({ x, y, r: 105, t: -58 + k * 13 }); const a = k * 2.3 + b.k * 1.7; x += Math.cos(a) * 260; y += Math.sin(a) * 180; }
+      } else if (move === 'storm') { // Volta: three columns of lightning
+        for (let k = -1; k <= 1; k++) w.marks.push({ x: p.x + k * 320, y: p.y, dx: 0, dy: 1, line: true, w: 60, len: 1100, t: -52 + (k + 1) * 12 });
       }
       else if (move === 'ring') { const n = angry ? 15 : 11; for (let k = 0; k < n; k++) shot(w, b.x, b.y, k * Math.PI * 2 / n + b.k * 0.3, 4.4, b.id); }
       else if (move === 'fan') for (let k = -2; k <= 2; k++) shot(w, b.x, b.y, aim + k * 0.24, angry ? 6 : 5.2, b.id);
@@ -618,6 +656,13 @@ export function tick(state, ws, crew) {
     if (++w.scene.t >= stepTime(SCENES[w.scene.id][w.scene.i])) advance(w);
     return;
   }
+  if (!w.live && w.pending?.length) { // a boss beaten, and a power on offer
+    const who = crew.find(p => !p.bot) ?? crew[0];
+    if (who && !who.choice) {
+      const id = w.pending[0], [what, does] = CLOUD_POWERS[id];
+      ask(who, 'absorb', `YOU BEAT ${BOSSES[id].name}. TAKE ${what} INTO YOUR CLOUD SHOT? ${does}.`, 'TAKE IT', 'LEAVE IT');
+    }
+  }
   const s = step(w);
   const waves = s.mob ? s.waves : s.done && w.night ? NIGHT : null;
   const battle = !!(s.boss || waves);
@@ -666,6 +711,7 @@ export function tick(state, ws, crew) {
     if (!w.live) return; // (knocked out: the whole fight again)
     if (!w.bosses.length) {
       win(ws, crew, 20, `${who} BEATEN`);
+      if (CLOUD_POWERS[s.boss[0]]) (w.pending ??= []).push(s.boss[0]); // (a power to take, once the cutscene is over)
       heal(crew);
       return goTo(w, w.step + 1);
     }

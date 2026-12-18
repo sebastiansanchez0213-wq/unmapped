@@ -27,8 +27,6 @@ export const FIGHTS = [
   { id: 'haze', name: 'HAZE', planet: 'Stormloom' },
   { id: 'cirra', name: 'CIRRA', planet: 'Stormloom' },
   { id: 'volta', name: 'VOLTA', planet: 'Stormloom' },
-  { id: 'squall2', name: 'SQUALL AGAIN', planet: 'Stormloom' },
-  { id: 'haze2', name: 'HAZE AND CIRRA', planet: 'Stormloom' },
   { id: 'vesper', name: 'VESPER', planet: 'Stormloom' },
 ];
 
@@ -57,8 +55,6 @@ const JUMPS = {
   haze(state, ws, out, me, end) { worksJump(ws, out, 'haze', end); },
   cirra(state, ws, out, me, end) { worksJump(ws, out, 'cirra', end); },
   volta(state, ws, out, me, end) { worksJump(ws, out, 'volta', end); },
-  squall2(state, ws, out, me, end) { worksJump(ws, out, 'squall2', end); },
-  haze2(state, ws, out, me, end) { worksJump(ws, out, 'haze2', end); },
   shokking(state, ws, out, me, end) {
     const [x, y] = King.stakeOf(ws);
     ws.meat = Math.max(ws.meat ?? 0, 1);
