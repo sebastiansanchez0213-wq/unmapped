@@ -3,6 +3,7 @@
 // `big` ones are what "BIG UPDATES ONLY" keeps. Keep it to releases worth reading.
 
 export const UPDATES = [
+  { big: true, title: 'VERSION 2.44: TEST MODE', text: 'A TEST MODE button on the title screen starts a game straight in the fight being worked on (right now: Squall). It is kept pointed at whatever is being tested.' },
   { big: true, title: 'VERSION 2.43: SQUALL, TWO NEW ATTACKS', text: 'Squall has only two attacks for now. TWIN TWISTERS: two small twisters walk after you, shoot a small one to break it, and if they meet they join into one big twister that has to be worn down. BREATH IN: he breathes in and drags you toward him, then blows a wall of wind in two waves, and your own Cloud Shot stops the wind.' },
   { big: true, title: 'VERSION 2.42: EVERY KEY, AND NO TONGUES', text: 'SETTINGS, then CONTROLS, now lists every key (bag, map, notepad, mask, strings, view, ship readouts, choose attacks, freeze) next to what it does, and you can change any of them. Pip tells you them all in the tutorial. The book of tongues (L) and its alien languages are gone.' },
   { big: true, title: 'VERSION 2.41: NO MORE CLICK-TO-BAG', text: 'Clicking yourself no longer opens your inventory. Press F for it.' },
@@ -73,4 +74,4 @@ export const UPDATES = [
   { big: true, title: 'VERSION 1.1: THE PUPPET MASTER', text: 'A FINAL BOSS, THE BIG BOSS REWORK, THE GODS, HOVER MODE, HEAVEN AND THE ARK.' },
   { big: true, title: 'VERSION 1.0: FIRST FLIGHT', text: 'THE SHIP, THE FIRST PLANETS AND PIP, IN YOUR BROWSER.' },
 ];
-export const VERSION = '2.43';
+export const VERSION = '2.44';

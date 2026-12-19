@@ -12,11 +12,12 @@ import { UPDATES, VERSION } from './updates.js';
 import { pixelButton } from './buttons.js';
 import { visit } from './visit.js';
 import { AdminMenu } from './titleadmin.js';
+import { TEST_MODE } from './testmode.js';
 
 const NAME = 'UNMAPPED';
-const BUTTON = ['PLAY', 'SETTINGS', 'TUTORIAL', 'UPDATES']; // everything else is in the settings
-const TONE = ['gold', 'blue', 'teal', 'green'];
-const ICON = ['play', 'gear', 'book', 'star'];
+const BUTTON = ['PLAY', 'SETTINGS', 'TUTORIAL', 'UPDATES', 'TEST MODE']; // everything else is in the settings
+const TONE = ['gold', 'blue', 'teal', 'green', 'gold'];
+const ICON = ['play', 'gear', 'book', 'star', 'play'];
 const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
 
 const button = i => {
@@ -163,6 +164,7 @@ export class TitleScreen {
       else if (name === 'SETTINGS') this.actions.settings();
       else if (name === 'TUTORIAL') { this.actions.tutorial(); sfx('select'); }
       else if (name === 'UPDATES') this.showUpdates();
+      else if (name === 'TEST MODE') { this.go = TEST_MODE.go; this.start(); } // (straight into what is being tested)
       else if (planet >= 0) {
         const [ox, oy] = this.orbit(planet);
         for (let k = 0; k < 40; k++) {
@@ -238,6 +240,7 @@ export class TitleScreen {
     }
     this.honours(ctx);
     BUTTON.forEach((text, i) => pixelButton(ctx, button(i), text, { tone: TONE[i], icon: ICON[i], over: !this.board && inside(this.x, this.y, button(i)), scale: 3 }));
+    { const [bx, by, bw, bh] = button(BUTTON.indexOf('TEST MODE')); drawText(ctx, TEST_MODE.label, bx + bw / 2 - textWidth(TEST_MODE.label, 1) / 2, by + bh + 8, 1, 'rgb(255,214,90)'); }
     const foot = 'POINT AT THE PLANETS.  CLICK THE SKY.';
     drawText(ctx, foot, W / 2 - Math.trunc(textWidth(foot, 1) / 2), H - 12, 1, 'rgb(160,175,220)');
     if (this.board) this.drawBoard(ctx);
