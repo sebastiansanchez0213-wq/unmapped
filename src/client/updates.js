@@ -3,6 +3,7 @@
 // `big` ones are what "BIG UPDATES ONLY" keeps. Keep it to releases worth reading.
 
 export const UPDATES = [
+  { big: true, title: 'VERSION 2.40: ONE CLOUD, THE WIND', text: 'For now the sewer story is one fight: the Stillers, then Squall, the wind cloud, with no cutscenes in between and a short goodbye from Nimbus after. Haze, Cirra, Volta and Vesper wait for later. Squall is all wind: lanes of wind that carry you, a cyclone that drags you in with one gap, twisters, a rush that leaves a wake throwing you sideways, and a tempest of four lanes turning like a windmill with the calm in the middle.' },
   { big: true, title: 'VERSION 2.39: NOTHING ESSENTIAL BREAKS', text: 'You can still hit Pip, terminals, people, shrines, clocks, reactors, chests, signs, quest items and the like, and they shake, but they can no longer be broken away. Rocks, bushes and loose clutter still break.' },
   { big: true, title: 'VERSION 2.38: VESPER, FOR NOW A CHARACTER', text: 'Vesper is a character for now and not a fight. After you have beaten Squall, Haze, Cirra and Volta, Vesper stands down and the story goes on to the end. Their fight is kept for later, and is no longer in the boss-jump list.' },
   { big: true, title: 'VERSION 2.37: A PLAIN CLOUD', text: 'Cloud Shot is a plain cloud again for now: beating a boss no longer offers a power, while its new moves are thought up. It still stops what is thrown at you.' },
@@ -69,4 +70,4 @@ export const UPDATES = [
   { big: true, title: 'VERSION 1.1: THE PUPPET MASTER', text: 'A FINAL BOSS, THE BIG BOSS REWORK, THE GODS, HOVER MODE, HEAVEN AND THE ARK.' },
   { big: true, title: 'VERSION 1.0: FIRST FLIGHT', text: 'THE SHIP, THE FIRST PLANETS AND PIP, IN YOUR BROWSER.' },
 ];
-export const VERSION = '2.39';
+export const VERSION = '2.40';

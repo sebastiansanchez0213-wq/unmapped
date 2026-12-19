@@ -94,7 +94,7 @@ export const HEARTS = 5;
 export const heartsOf = w => (w.bosses.some(b => BOSSES[b.id].big) ? 3 : HEARTS);
 const who = (name, title, look, hp, speed, every, moves, more = {}) => ({ name, title, look, hp, speed, every, moves, ...more });
 export const BOSSES = {
-  squall: who('SQUALL', 'THE WIND', 'squall', 300, 2.1, 140, ['crosswind', 'twister', 'charge', 'cyclone', 'gust', 'fan']),
+  squall: who('SQUALL', 'THE WIND', 'squall', 340, 2.1, 125, ['crosswind', 'twister', 'slipstream', 'cyclone', 'gust', 'tempest', 'slipstream']),
   haze: who('HAZE', 'THE FOG', 'haze', 360, 2, 100, ['mirage', 'drizzle', 'whiteout', 'ambush', 'drizzle', 'mirage']),
   cirra: who('CIRRA', 'THE FROST', 'cirra', 400, 2.6, 80, ['icicles', 'frost', 'blizzard', 'spray', 'icicles', 'ring']),
   volta: who('VOLTA', 'THE LIGHTNING', 'volta', 420, 3, 75, ['bolt', 'chain', 'zigzag', 'storm', 'zigzag', 'chain']),
@@ -116,23 +116,7 @@ export const STEPS = [
   { ch: 1, hatch: true, goal: 'BEAT THE STILLERS' }, // (nothing to find: it passes straight on)
   scene('below'),
   mob(1, 'heart', 'BEAT THE STILLERS', [4, 0, 0, 0], [5, 0, 0, 0], [6, 1, 0, 0]),
-  scene('puffs'),
-  scene('valves'),
-  scene('hiss'),
-  boss(2, 'west', 'BEAT SQUALL', 'squall'),
-  scene('upstairs'),
-  scene('haze'),
-  boss(3, 'plaza', 'BEAT HAZE', 'haze'),
-  scene('taken'),
-  scene('cirra'),
-  boss(4, 'north', 'BEAT CIRRA AND FREE NIMBUS', 'cirra'),
-  scene('freed'),
-  scene('volta'),
-  boss(5, 'south', 'BEAT VOLTA', 'volta'),
-  scene('truth'),
-  scene('team'),
-  scene('duel'),
-  scene('beaten'),
+  boss(2, 'west', 'BEAT SQUALL', 'squall'), // (one cloud for now: the rest of the story waits)
   scene('share'),
   { ch: 5, done: true, goal: 'THE CITY IS SAFE' },
 ];
@@ -272,13 +256,8 @@ export const SCENES = {
     line(at(0, 420), 'NIMBUS', 'AND YOU, FRIEND, HAVE DONE ENOUGH FIGHTING FOR ONE LIFETIME. STAY, AND WATCH.', { actors: [a('vesper', 130, 420), a('wisp', 260, 470), nim] }),
   ],
   share: [
-    line(at(0, 0), '', 'THE ENGINES SOFTEN TO A PURR. THE CITY DIMS TO A WARM GLOW.', { actors: [a('vesper', 130, 420), a('wisp', 260, 470), nim] }),
-    line(skyward, '', 'FOR THE FIRST TIME, THE SKY CITY HAS AN EVENING.'),
-    line(skyward, '', 'AND FOR THE FIRST TIME IN TWELVE YEARS, A NEW CLOUD FORMS OVER THE DECK.', { fx: 'born' }),
-    line(at(0, 420), 'WISP', 'IT IS SMALLER THAN ME. IT IS SO MUCH SMALLER THAN ME!', { actors: [a('vesper', 130, 420), a('wisp', 260, 470), nim] }),
-    line(heart, 'VESPER', 'THANK YOU. THE STILLERS WILL TAKE THE NIGHT SHIFT. SOMEBODY HAS TO.', { actors: [a('vesper', 130, 420), a('wisp', 260, 470), ...team('squall', 'haze', 'cirra', 'volta')] }),
-    line(NIMBUS, 'NIMBUS', 'AND SOMEBODY HAS TO CHECK THAT THEY DO. COME BACK ANY TIME, FRIEND.', { actors: [nim] }),
-    line(NIMBUS, 'NIMBUS', 'NOW, MY CLOUD, IF YOU PLEASE. THANK YOU. IT IS THE ONLY BAG I HAVE. IF YOU WANT ONE OF YOUR OWN, ASK ME. THIRTY SKY STARS.', { actors: [nim], give: 'back' }),
+    line(NIMBUS, 'NIMBUS', 'THE WIND IS SPENT. WELL FOUGHT, FRIEND. THE REST OF THE WORKS CAN WAIT FOR ANOTHER DAY.', { actors: [nim] }),
+    line(NIMBUS, 'NIMBUS', 'NOW, MY CLOUD, IF YOU PLEASE. IF YOU WANT ONE OF YOUR OWN, ASK ME. THIRTY SKY STARS.', { actors: [nim], give: 'back' }),
   ],
   blackout: [
     line('player', '', 'EVERY LIGHT DIES. THE DECK LURCHES.', { fx: 'dark' }),
@@ -288,12 +267,17 @@ export const SCENES = {
 export const stepTime = s => 150 + s.text.length * 5; // frames before a line moves on by itself
 
 // ---- the state ----
-export const fresh = () => ({ v: 4, cut: 5, rod: 'none', pending: [], asking: null, step: 0, sub: 0, live: false, power: 100, off: [false, false, false, false], foes: [], sent: 0, seen: 0, next: 180,
+export const fresh = () => ({ v: 4, cut: 6, rod: 'none', pending: [], asking: null, step: 0, sub: 0, live: false, power: 100, off: [false, false, false, false], foes: [], sent: 0, seen: 0, next: 180,
   mobs: [], bosses: [], shots: [], marks: [], patches: [], poofs: [], gust: null, n: 0,
   scene: null, wait: 0, ending: null, night: false, drag: null, home: null });
 export function grow(ws) {
   const old = ws.works;
   if (old?.v === 4) {
+    if (old.cut === 5) { // one cloud for now: the story is the Stillers, Squall and the end
+      old.cut = 6;
+      const was = old.step, to = was <= 3 ? was : was <= 7 ? (was === 7 ? 4 : 4) : was <= 21 ? 5 : 6;
+      if (to !== was) Object.assign(old, { step: to, live: false, bosses: [], mobs: [], shots: [], marks: [], patches: [], winds: [], scene: null, drag: null, sub: 0 });
+    }
     if (old.cut === 4) { // Vesper is a character for now, not a fight: that step went
       old.cut = 5;
       const at = STEPS.findIndex(s => s.scene === 'duel') + 1;
@@ -555,6 +539,14 @@ function bossTick(state, w, b, here, crew) {
       } else if (move === 'whiteout') { // Haze: the fog comes down, and you can only see what is close
         b.veil = 240; w.whiteout = { t: 240 }; poof(w, b.x, b.y);
         everyone(crew, 'THE WHITEOUT. YOU CAN ONLY SEE CLOSE. KEEP MOVING');
+      } else if (move === 'slipstream') { // Squall: he rushes, and the wind he drags behind him throws you sideways
+        b.dash = { wait: 55, go: 34, vx: dx / d * 13, vy: dy / d * 13 };
+        for (let k = 1; k <= 3; k++) (w.winds ??= []).push({ x: b.x + dx / d * k * 230, y: b.y + dy / d * k * 230, dx: -dy / d * (b.k % 2 ? 1 : -1), dy: dx / d * (b.k % 2 ? 1 : -1), w: 150, len: 150, t: -35 });
+        everyone(crew, 'HE RUSHES, AND THE WIND IN HIS WAKE THROWS YOU SIDEWAYS');
+      } else if (move === 'tempest') { // Squall: four lanes of wind, turning like the arms of a windmill, with the calm in the middle
+        for (let k = 0; k < 4; k++) { const an = b.k * 0.6 + k * 1.571; (w.winds ??= []).push({ x: p.x + Math.cos(an) * 330, y: p.y + Math.sin(an) * 330, dx: -Math.sin(an), dy: Math.cos(an), w: 120, len: 330, t: -45 }); }
+        for (let k = 0; k < 8; k++) shot(w, b.x, b.y, aim + (k - 3.5) * 0.18, 3.4, b.id);
+        everyone(crew, 'THE TEMPEST: THE CALM IS IN THE MIDDLE');
       } else if (move === 'ambush') { // Haze: gone into the fog, and out again behind you
         poof(w, b.x, b.y); b.fade = 110;
         everyone(crew, 'HAZE HAS GONE INTO THE FOG. SHE WILL COME OUT BEHIND YOU');

@@ -24,9 +24,6 @@ export const FIGHTS = [
   { id: 'pause', name: 'THE PAUSE', planet: 'Tempus' },
   { id: 'puppet', name: 'THE PUPPET MASTER', planet: 'Empyrean' },
   { id: 'squall', name: 'SQUALL', planet: 'Stormloom' },
-  { id: 'haze', name: 'HAZE', planet: 'Stormloom' },
-  { id: 'cirra', name: 'CIRRA', planet: 'Stormloom' },
-  { id: 'volta', name: 'VOLTA', planet: 'Stormloom' },
 ];
 
 const put = (out, x, y) => out.forEach((p, k) => Object.assign(p, { x: Math.round(x + k * 36), y: Math.round(y), frozen: 0 }));
@@ -45,9 +42,6 @@ function worksJump(ws, out, id, end) {
 const JUMPS = {
   // the cloud bosses under the sky city: the fight itself, with the cutscene before it skipped
   squall(state, ws, out, me, end) { worksJump(ws, out, 'squall', end); },
-  haze(state, ws, out, me, end) { worksJump(ws, out, 'haze', end); },
-  cirra(state, ws, out, me, end) { worksJump(ws, out, 'cirra', end); },
-  volta(state, ws, out, me, end) { worksJump(ws, out, 'volta', end); },
   shokking(state, ws, out, me, end) {
     const [x, y] = King.stakeOf(ws);
     ws.meat = Math.max(ws.meat ?? 0, 1);
