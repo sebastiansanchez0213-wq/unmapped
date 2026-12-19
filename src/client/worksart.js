@@ -24,7 +24,36 @@ const pix = (ctx, cx, cy, rx, ry, T, ol, lump = 0.11, seed = 0) => {
     if (lump > 0.05) k = Math.max(0, Math.min(3, k + (r < 0.16 ? 1 : r > 0.88 ? -1 : 0)));
     fill(ctx, x0 + i, y0 + j, C, C, T[k]);
   }
-};const pring = (ctx, x, y, r, c) => { for (let a = 0; a < Math.PI * 2; a += Math.max(0.1, P / r)) fill(ctx, x + Math.cos(a) * r - 2, y + Math.sin(a) * r * 0.9 - 2, P, P, c); }; // a ring of square pixels
+};/** The twister: a grid of big square pixels (26 wide), in the style of a classic pixel tornado: a flat wide top, bands of light and dark going down, narrowing to a tail that kicks to the right, with dust on the ground. Four pictures that shift the bands, so it churns. */
+const TWISTERS = new Map();
+const TWIST_PAL = ['#e9edf6', '#c3cfe8', '#8fa2c8', '#6376a6', '#475890']; // pale, light, mid, dark, darkest
+const TWIST_W = 26, TWIST_H = 26, TWIST_TIP = 16;
+function twisterSprite(cell, fr) {
+  const key = cell + ':' + fr; if (TWISTERS.has(key)) return TWISTERS.get(key);
+  const cv = document.createElement('canvas'); cv.width = TWIST_W * cell; cv.height = TWIST_H * cell; const c = cv.getContext('2d');
+  const px = (i, j, k) => { c.fillStyle = TWIST_PAL[k]; c.fillRect(i * cell, j * cell, cell, cell); };
+  const hs = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7 + fr * 9.7) * 43758.5453; return v - Math.floor(v); };
+  for (let j = 0; j < 23; j++) {
+    const u = j / 22, left = Math.round(2 + u * 11.5 + Math.sin(u * 5 + fr * 0.8) * 0.8), right = Math.round(23 - u * 6.5 + Math.sin(u * 4 + fr) * 0.6 + (u > 0.75 ? (u - 0.75) * 10 : 0));
+    const bias = (j * 7 + fr * 3) % 5; // this row's mood: 0 dark ... 4 pale
+    for (let i = left; i <= right; i++) {
+      const nx = (i - left) / Math.max(1, right - left); // 0 at the left edge, 1 at the right
+      let k = nx < 0.28 ? 3 : nx < 0.42 ? 2 : nx < 0.68 ? 1 : nx < 0.85 ? 2 : 3; // dark sides, pale middle
+      k += bias < 1 ? 1 : bias > 3 ? -1 : 0;
+      if (bias === 2 && nx > 0.4 && nx < 0.6) k = 0;
+      if (hs(i, j) < 0.1) k += hs(j, i) < 0.5 ? 1 : -1;
+      k = Math.max(0, Math.min(4, k));
+      if (i === left || i === right || j === 0) k = Math.max(k, 3) + (j === 0 && i > left && i < right && nx > 0.3 && nx < 0.7 ? -1 : 0); // a darker edge all round
+      if (j === 0 && nx > 0.3 && nx < 0.7) k = 1;
+      px(i, j, Math.max(0, Math.min(4, k)));
+    }
+  }
+  for (const [i, j, k] of [[13 + (fr % 2), 23, 3], [14 + (fr % 2), 23, 2], [15, 24, 3]]) px(i, j, k); // the tail's end, kicking out
+  const dust = [[[1, 25, 3], [2, 25, 3], [8, 25, 3], [9, 25, 3], [10, 25, 3], [20, 25, 3], [21, 25, 3], [22, 25, 3]], [[0, 25, 3], [1, 25, 3], [9, 25, 3], [10, 25, 3], [11, 25, 3], [21, 25, 3], [22, 25, 3], [23, 25, 3]], [[2, 25, 3], [3, 25, 3], [7, 25, 3], [8, 25, 3], [9, 25, 3], [19, 25, 3], [20, 25, 3], [21, 25, 3]], [[1, 25, 3], [2, 25, 3], [8, 25, 3], [9, 25, 3], [10, 25, 3], [22, 25, 3], [23, 25, 3], [24, 25, 3]]][fr % 4];
+  for (const [i, j, k] of dust) px(i, j, k);
+  for (const [i, j] of [[18 + fr % 3, 21 - fr % 2], [21 - fr % 2, 19 + fr % 3], [11 - fr % 3, 24 - fr % 2]]) px(i, j, 3); // flying bits
+  TWISTERS.set(key, cv); return cv;
+}const pring = (ctx, x, y, r, c) => { for (let a = 0; a < Math.PI * 2; a += Math.max(0.1, P / r)) fill(ctx, x + Math.cos(a) * r - 2, y + Math.sin(a) * r * 0.9 - 2, P, P, c); }; // a ring of square pixels
 const onScreen = (x, y, m = 500) => x > -m && x < W + m && y > -m && y < H + m;
 
 // ---- the cloud people of the story: puffs, painted once ----
@@ -315,15 +344,15 @@ export function standingFight(g, ws, cx, cy, clock) {
     const up = y - 40, sway = Math.round(Math.sin(clock * 0.07 + i) * 2) * P;
     const TUBE = ['#ffffff', '#e8f4ff', '#b8d4f4', '#88a8d8'], GOLD = ['#fff6c0', '#ffe890', '#e8c060', '#b08838'];
     fill(ctx, snap(x - 2), up - 76, P, 28, '#8e949f');
-    pix(ctx, x, up - 44, 48, 6, TUBE, '#33508c', 0);
+    pix(ctx, x, up - 44, 48, 6, TUBE, '#7a9ccc', 0);
     [40, 58, 48, 66, 44].forEach((len, j) => {
       const tx = x - 40 + j * 20 + Math.round(Math.sin(clock * 0.12 + j * 1.1 + i) * 1) * P;
-      pix(ctx, tx, up - 30 + len / 2, 10, len / 2, TUBE, '#33508c', 0);
+      pix(ctx, tx, up - 30 + len / 2, 10, len / 2, TUBE, '#7a9ccc', 0);
     });
-    pix(ctx, x + sway, up + 30, 8, 8, GOLD, '#7a5a20', 0);
+    pix(ctx, x + sway, up + 30, 8, 8, GOLD, '#b08838', 0);
     if (c.bub > 0) { // the glass: baby blue and see-through, a bright rim, a shine, and cracks that grow
       const rr = 80, hit = c.flash > 0;
-      pix(ctx, x, up, rr, rr * 0.9, hit ? ['rgba(255,255,255,0.7)', 'rgba(255,255,255,0.6)', 'rgba(255,255,255,0.55)', 'rgba(255,255,255,0.5)'] : ['rgba(214,238,255,0.1)', 'rgba(190,226,255,0.16)', 'rgba(170,214,252,0.22)', 'rgba(150,200,248,0.32)'], hit ? '#ffffff' : 'rgba(120,184,244,0.95)', 0.03);
+      pix(ctx, x, up, rr, rr * 0.9, hit ? ['rgba(255,255,255,0.7)', 'rgba(255,255,255,0.6)', 'rgba(255,255,255,0.55)', 'rgba(255,255,255,0.5)'] : ['rgba(214,238,255,0.1)', 'rgba(190,226,255,0.16)', 'rgba(170,214,252,0.22)', 'rgba(150,200,248,0.32)'], hit ? '#ffffff' : 'rgba(86,150,222,0.95)', 0.03);
       for (let k = 0; k < 5; k++) fill(ctx, snap(x - 52 + k * P), snap(up - 52 - k * 0 + (k > 2 ? P * (k - 2) : 0)), P, P, 'rgba(255,255,255,0.9)'); // the shine
       for (let k = 0; k < 3; k++) fill(ctx, snap(x - 60), snap(up - 40 + k * P), P, P, 'rgba(255,255,255,0.9)');
       const cracks = 3 - c.bub; // 0, 1 or 2 cracks showing: zigzags of square pixels from the rim in
@@ -334,15 +363,11 @@ export function standingFight(g, ws, cx, cy, clock) {
       g.label('RING IT', x, up + 82, 1, '#ffe890');
     }
   });
-  for (const [i, q] of (w.twisters ?? []).entries()) add(`twister${i}`, q.x, q.y + 20, (x, y) => { // a grey funnel built of stacked puffs of cloud: thin at the foot, wide and ragged at the top
-    const form = Math.min(1, q.t / 40), R = q.r, GREY = ['#eceef3', '#c4c9d4', '#9298a6', '#6a7080'];
-    pix(ctx, x, y, R * 1.1, R * 0.55, q.t < 40 ? ['rgba(255,90,100,0.3)', 'rgba(255,90,100,0.3)', 'rgba(255,90,100,0.3)', 'rgba(255,90,100,0.3)'] : ['rgba(40,44,56,0.16)', 'rgba(40,44,56,0.16)', 'rgba(40,44,56,0.16)', 'rgba(40,44,56,0.16)'], null);
-    for (let h = 14; h >= 0; h--) {
-      const u = h / 14, rx = R * (0.14 + Math.pow(u, 1.5) * 0.95) * form, cx = x + Math.sin(clock * 0.28 + h * 0.7) * R * (0.1 + u * 0.28), cy = y - h * R * 0.24 * form;
-      pix(ctx, cx, cy, Math.max(P, rx), R * 0.16, GREY, '#2e323c', 0.12, h);
-      fill(ctx, snap(cx - rx * 0.5 + (clock * 4 + h * 23) % Math.max(P, rx)), snap(cy), 3 * P, P, '#5c6270'); // a streak of wind turning round it
-    }
-    for (let k = 0; k < 9; k++) { const a = clock * (0.2 + (k % 3) * 0.05) + k * 0.7, hh = (k * 37 + clock * 2) % 15, ww = R * (0.4 + hh / 14 * 1.1); fill(ctx, snap(x + Math.cos(a) * ww), snap(y - hh * R * 0.24 * form + Math.sin(a) * 8), 2 * P, 2 * P, k % 2 ? '#2e323c' : '#6a5a48'); }
+  for (const [i, q] of (w.twisters ?? []).entries()) add(`twister${i}`, q.x, q.y + 20, (x, y) => { // a grey twister: four little pictures playing in turn
+    const form = Math.min(1, q.t / 40), R = q.r, cell = P * Math.max(2, Math.round(R / 50)), spr = twisterSprite(cell, Math.floor(clock / 5 + i) % 4), dh = spr.height * form;
+    pix(ctx, x, y, R * 1.0, R * 0.45, q.t < 40 ? ['rgba(255,90,100,0.22)', 'rgba(255,90,100,0.22)', 'rgba(255,90,100,0.22)', 'rgba(255,90,100,0.22)'] : ['rgba(40,44,56,0.14)', 'rgba(40,44,56,0.14)', 'rgba(40,44,56,0.14)', 'rgba(40,44,56,0.14)'], null);
+    ctx.drawImage(spr, snap(x - TWIST_TIP * cell), snap(y + cell - dh), spr.width, dh);
+    for (let k = 0; k < 6; k++) { const a = clock * (0.2 + (k % 3) * 0.05) + k * 1.0, hh = (k * 37 + clock * 2) % 15, ww = R * (0.4 + hh / 14 * 0.8); fill(ctx, snap(x + Math.cos(a) * ww), snap(y - hh * R * 0.2 * form + Math.sin(a) * 8), P, P, k % 2 ? '#6c7490' : '#8a7a62'); }
     if (q.big) g.label('BIG TWISTER', x, y + 16, 1, '#ffffff');
   });
   for (const m of w.mobs) add(`mob${m.id}`, m.x, m.y, (x, y) => {
