@@ -555,9 +555,9 @@ function bossTick(state, w, b, here, crew) {
       } else if (move === 'chimes') { // Squall: wind chimes hang in the ring. Strike one and it rings, and he reels
         if (w.chimes?.length) { b.exh = 60; w.gust = { x: b.x, y: b.y, t: 60, pull: true }; everyone(crew, 'SQUALL BREATHES IN. SHOOT THE WIND BACK, OR SLIP BETWEEN IT'); }
         else {
-          for (let k = 0; k < 3; k++) (w.chimes ??= []).push({ id: ++w.n, x: x0 + (x1 - x0) * (0.2 + 0.3 * k), y: y0 + (y1 - y0) * (0.3 + 0.35 * ((k + b.k) % 2)), t: 0, life: 900, bub: 3, cool: 0, flash: 0 });
+          for (const k of [0, 1]) (w.chimes ??= []).push({ id: ++w.n, x: x0 + (x1 - x0) * (0.28 + 0.44 * k), y: y0 + (y1 - y0) * 0.22, t: 0, life: 1100, bub: 3, cool: 0, flash: 0 }); // two, up at the top of the ring
           w.whirl = { x: (x0 + x1) / 2, y: (y0 + y1) / 2 };
-          everyone(crew, 'WIND CHIMES, IN BUBBLES! CRACK A BUBBLE THREE TIMES, THEN RING THE CHIME. THE WHIRLPOOL KEEPS YOU MOVING');
+          everyone(crew, 'TWO WIND CHIMES, UP TOP, IN BUBBLES! CRACK A BUBBLE THREE TIMES, THEN RING THE CHIME FOR A SIXTH OF HIS HEALTH');
         }
       } else if (move === 'inhale') { // Squall: he breathes in and drags you toward him, then blows a wall of wind that your own shots can stop
         b.exh = 60; w.gust = { x: b.x, y: b.y, t: 60, pull: true };
@@ -818,21 +818,21 @@ export function targetsIn(state, ws) {
       hit: (p, out, dmg) => {
         if (b.fake) { for (let k = 0; k < 8; k++) shot(w, b.x, b.y, k * 0.785, 2.4, b.id); b.hp = 0; say(p, 'ONLY FOG! IT BURSTS'); return; }
         if (s.armor && !b.open) { b.hp -= dmg * 0.2; say(p, 'HIS CLOUD IS TOO THICK. WAIT FOR THE SLAM!'); }
-        else b.hp -= dmg * (b.reel > 0 ? 3 : 1); // (reeling from a chime: every blow counts more)
+        else b.hp -= dmg; // (reeling from a chime: every blow counts more)
         b.hurt = 10;
       },
       hold: n => { b.hold = Math.max(b.hold, Math.min(45, n)); } });
   }
-  for (const c of w.chimes ?? []) list.push({ x: c.x, y: c.y - 40, r: c.bub > 0 ? 64 : 46, key: 'wc' + c.id, hp: c.bub > 0 ? c.bub : 1, max: c.bub > 0 ? 3 : 1, fight: true, own: true,
+  for (const c of w.chimes ?? []) list.push({ x: c.x, y: c.y - 40, r: c.bub > 0 ? 110 : 60, key: 'wc' + c.id, hp: c.bub > 0 ? c.bub : 1, max: c.bub > 0 ? 3 : 1, fight: true, own: true,
     hit: p => {
       if (c.cool > 0) return;
       c.cool = 14; c.flash = 12;
       if (c.bub > 0) { c.bub--; say(p, c.bub ? 'THE BUBBLE CRACKS' : 'THE BUBBLE BURSTS! NOW RING THE CHIME'); return; }
       c.t = 99999; // it rings: whoever fights here is stunned, and the small twisters go out
-      for (const b of w.bosses) Object.assign(b, { hold: Math.max(b.hold ?? 0, 170), reel: 170, dash: null, exh: 0, exh2: 0, hurt: 10 });
+      for (const b of w.bosses) { Object.assign(b, { hold: Math.max(b.hold ?? 0, 80), reel: 80, dash: null, exh: 0, exh2: 0, hurt: 10 }); b.hp -= Math.ceil(b.max / 6); } // (each chime is a sixth of his health)
       w.twisters = (w.twisters ?? []).filter(q => q.big);
       poof(w, c.x, c.y);
-      say(p, 'THE CHIME RINGS! SQUALL REELS: HIT HIM NOW');
+      say(p, 'THE CHIME RINGS! A SIXTH OF HIS HEALTH GONE');
     } });
   for (const m of w.mobs) if (m.t >= 0) list.push({ x: m.x, y: m.y - 20, r: m.k === 'brute' ? 70 : 40, key: 'wm' + m.id, hp: m.hp, max: m.max, fight: true, own: true,
     hit: (p, out, dmg) => { m.hp -= dmg; m.hurt = 10; },

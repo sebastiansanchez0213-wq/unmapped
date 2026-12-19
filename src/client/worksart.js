@@ -55,7 +55,48 @@ function twisterSprite(cell, fr) {
   for (const [i, j, k] of dust) px(i, j, k);
   for (const [i, j] of [[18 + fr % 3, 21 - fr % 2], [21 - fr % 2, 19 + fr % 3], [11 - fr % 3, 24 - fr % 2]]) px(i, j, 3); // flying bits
   TWISTERS.set(key, cv); return cv;
-}const pring = (ctx, x, y, r, c) => { for (let a = 0; a < Math.PI * 2; a += Math.max(0.1, P / r)) fill(ctx, x + Math.cos(a) * r - 2, y + Math.sin(a) * r * 0.9 - 2, P, P, c); }; // a ring of square pixels
+}/** The wind chime and its glass bubble, as grids of big square pixels with a dark grey outline. */
+const CHIMES = new Map();
+function chimeSprite(cell, fr) { // a plain tubular wind chime: a hook, a ring on top, four tubes, a cord down the middle to a round sail with a spiral on it
+  const key = 'c' + cell + ':' + fr; if (CHIMES.has(key)) return CHIMES.get(key);
+  const W = 21, H = 24, cv = document.createElement('canvas'); cv.width = W * cell; cv.height = H * cell; const c = cv.getContext('2d'), body = new Set();
+  const COL = { w: '#f2f6fc', l: '#cfdcf0', m: '#97abd0', d: '#6a82b4', r: '#8e949f' };
+  const px = (i, j, k) => { c.fillStyle = COL[k]; c.fillRect((i + 1) * cell, (j + 1) * cell, cell, cell); body.add((i + 1) + ',' + (j + 1)); };
+  for (const [i, j] of [[9, 0], [10, 0], [11, 0], [11, 1], [9, 1], [10, 2]]) px(i, j, 'r'); // the hook
+  px(9, 3, 'r');
+  for (let i = 0; i < 19; i++) { px(i, 3 + (i > 0 && i < 18 ? 0 : 1), 'l'); px(i, 4, i % 3 === 0 ? 'm' : 'd'); } // the ring the tubes hang from
+
+
+  const disc = [[2, 0], [3, 0], [4, 0], [1, 1], [2, 1], [3, 1], [4, 1], [5, 1], [0, 2], [1, 2], [2, 2], [3, 2], [4, 2], [5, 2], [6, 2], [0, 3], [1, 3], [2, 3], [3, 3], [4, 3], [5, 3], [6, 3], [0, 4], [1, 4], [2, 4], [3, 4], [4, 4], [5, 4], [6, 4], [1, 5], [2, 5], [3, 5], [4, 5], [5, 5], [2, 6], [3, 6], [4, 6]];
+  const spiral = new Set(['3,3', '4,3', '4,4', '3,5', '2,5', '1,4', '1,3', '2,2', '3,2', '4,2', '5,3']);
+
+  c.fillStyle = '#3a3e48';
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) if (!body.has(i + ',' + j) && (body.has((i + 1) + ',' + j) || body.has((i - 1) + ',' + j) || body.has(i + ',' + (j + 1)) || body.has(i + ',' + (j - 1)))) c.fillRect(i * cell, j * cell, cell, cell);
+  [14, 18, 16, 12].forEach((len, n) => { // four thin tubes of different lengths, pale with a darker blue edge, swinging a cell either way
+    const L = [2, 6, 12, 16][n] + [0, 1, 0, -1][fr] * (n % 2 ? 1 : -1), put = (i, j, k) => { c.fillStyle = COL[k]; c.fillRect((i + 1) * cell, (j + 1) * cell, cell, cell); };
+    for (let j = 5; j < 5 + len; j++) { put(L, j, j === 7 || j === 10 ? 'm' : 'w'); put(L + 1, j, j === 7 || j === 10 ? 'd' : 'm'); }
+    put(L, 4 + len, 'm'); put(L + 1, 4 + len, 'd');
+  });
+  CHIMES.set(key, cv); return cv;
+}
+function bubbleSprite(cell, left, flash) { // the glass: baby blue and see-through, a lighter rim, a shine, and cracks for each hit it has taken (3 left = whole)
+  const key = 'b' + cell + ':' + left + flash; if (CHIMES.has(key)) return CHIMES.get(key);
+  const D = 45, cv = document.createElement('canvas'); cv.width = D * cell; cv.height = D * cell; const c = cv.getContext('2d'), mid = (D - 1) / 2;
+  const put = (i, j, col) => { c.fillStyle = col; c.fillRect(i * cell, j * cell, cell, cell); };
+  for (let j = 0; j < D; j++) for (let i = 0; i < D; i++) {
+    const d = Math.hypot(i - mid, j - mid); if (d > D / 2) continue;
+    if (d > D / 2 - 1.1) put(i, j, flash ? '#ffffff' : '#5a98d8'); // the edge, a deeper baby blue
+    else if (d > D / 2 - 2.2) put(i, j, flash ? 'rgba(255,255,255,0.7)' : 'rgba(214,238,255,0.5)'); // the lighter rim just inside
+    else put(i, j, flash ? 'rgba(255,255,255,0.55)' : (i + j > D + 6 ? 'rgba(150,200,248,0.3)' : 'rgba(196,228,255,0.2)'));
+  }
+  for (const [i, j] of [[8, 13], [9, 11], [10, 10], [11, 9], [13, 8], [8, 14], [14, 7], [10, 9]]) put(i, j, 'rgba(255,255,255,0.95)'); // the shine, up on the left
+  const crack = (pts, dk) => { for (const [i, j] of pts) { put(i + 1, j + 1, 'rgba(60,110,180,0.7)'); } for (const [i, j] of pts) put(i, j, '#ffffff'); };
+  const A = [[36, 10], [35, 11], [34, 11], [34, 12], [33, 13], [32, 13], [32, 14], [31, 15], [30, 15], [30, 16], [29, 17]];
+  const B = [[8, 36], [9, 35], [9, 34], [10, 33], [11, 33], [11, 32], [12, 31], [13, 31], [13, 30]];
+  if (left <= 2) crack(A); if (left <= 1) crack(B);
+  CHIMES.set(key, cv); return cv;
+}
+const pring = (ctx, x, y, r, c) => { for (let a = 0; a < Math.PI * 2; a += Math.max(0.1, P / r)) fill(ctx, x + Math.cos(a) * r - 2, y + Math.sin(a) * r * 0.9 - 2, P, P, c); }; // a ring of square pixels
 const onScreen = (x, y, m = 500) => x > -m && x < W + m && y > -m && y < H + m;
 
 // ---- the cloud people of the story: puffs, painted once ----
@@ -342,27 +383,17 @@ export function standingFight(g, ws, cx, cy, clock) {
     const u = Math.min(1, w.scene.t / 120), x = x0 + (x1 - x0) * u, y = y0 + (y1 - y0) * u;
     add(`actor${i}`, x, y, (sx, sy) => drawPerson(ctx, name, sx, sy, clock, name.length + i));
   });
-  for (const [i, c] of (w.chimes ?? []).entries()) add(`chime${i}`, c.x, c.y, (x, y) => { // a bar on a chain with five tubes, in a glass bubble that cracks
-    const up = y - 40, sway = Math.round(Math.sin(clock * 0.07 + i) * 2) * P;
-    const TUBE = ['#ffffff', '#e8f4ff', '#b8d4f4', '#88a8d8'], GOLD = ['#fff6c0', '#ffe890', '#e8c060', '#b08838'];
-    fill(ctx, snap(x - 2), up - 76, P, 28, '#8e949f');
-    pix(ctx, x, up - 44, 48, 6, TUBE, '#7a9ccc', 0);
-    [40, 58, 48, 66, 44].forEach((len, j) => {
-      const tx = x - 40 + j * 20 + Math.round(Math.sin(clock * 0.12 + j * 1.1 + i) * 1) * P;
-      pix(ctx, tx, up - 30 + len / 2, 10, len / 2, TUBE, '#7a9ccc', 0);
-    });
-    pix(ctx, x + sway, up + 30, 8, 8, GOLD, '#b08838', 0);
-    if (c.bub > 0) { // the glass: baby blue and see-through, a bright rim, a shine, and cracks that grow
-      const rr = 80, hit = c.flash > 0;
-      pix(ctx, x, up, rr, rr * 0.9, hit ? ['rgba(255,255,255,0.7)', 'rgba(255,255,255,0.6)', 'rgba(255,255,255,0.55)', 'rgba(255,255,255,0.5)'] : ['rgba(214,238,255,0.1)', 'rgba(190,226,255,0.16)', 'rgba(170,214,252,0.22)', 'rgba(150,200,248,0.32)'], hit ? '#ffffff' : 'rgba(86,150,222,0.95)', 0.03);
-      for (let k = 0; k < 5; k++) fill(ctx, snap(x - 52 + k * P), snap(up - 52 - k * 0 + (k > 2 ? P * (k - 2) : 0)), P, P, 'rgba(255,255,255,0.9)'); // the shine
-      for (let k = 0; k < 3; k++) fill(ctx, snap(x - 60), snap(up - 40 + k * P), P, P, 'rgba(255,255,255,0.9)');
-      const cracks = 3 - c.bub; // 0, 1 or 2 cracks showing: zigzags of square pixels from the rim in
-      for (let n = 0; n < cracks; n++) { let cx = x + (n ? -50 : 40), cy = up + (n ? -30 : -44); for (let k = 0; k < 11; k++) { fill(ctx, snap(cx), snap(cy), P, P, 'rgba(255,255,255,0.95)'); fill(ctx, snap(cx) + P, snap(cy) + P, P, P, 'rgba(70,120,190,0.7)'); cx += (k % 3 === 1 ? -1 : 1) * P * (n ? 1 : -1); cy += P; } }
-      g.label(c.bub === 1 ? 'ONE MORE' : 'HIT THE BUBBLE', x, up + rr + 8, 1, '#ffffff');
+  for (const [i, c] of (w.chimes ?? []).entries()) add(`chime${i}`, c.x, c.y, (x, y) => { // a wind chime, in a glass bubble until it has taken three hits
+    const cell = 5, up = y - 40, spr = chimeSprite(8, Math.floor(clock / 14 + i) % 4);
+    ctx.drawImage(spr, snap(x - spr.width / 2), snap(up - spr.height / 2 + (c.bub > 0 ? 0 : Math.round(Math.sin(clock * 0.1) * 2) * P)));
+    if (c.bub > 0) {
+      const bs = bubbleSprite(cell, c.bub, c.flash > 0 ? 1 : 0);
+      const amp = c.flash > 0 ? 0.13 : 0.045, wob = Math.sin(clock * 0.13 + i * 2) * amp, bob = Math.round(Math.sin(clock * 0.06 + i) * 2) * 2, dw = Math.round(bs.width * (1 + wob)), dh = Math.round(bs.height * (1 - wob)); // the bubble wobbles like jelly, and a lot more when it is hit
+      ctx.drawImage(bs, snap(x - dw / 2), snap(up - dh / 2 + bob), dw, dh);
+      g.label(c.bub === 1 ? 'ONE MORE' : 'HIT THE BUBBLE', x, up + bs.height / 2 + 8, 1, '#ffffff');
     } else {
-      for (let k = 0; k < 3; k++) { const ph = (clock * 0.05 + k * 0.33) % 1; pring(ctx, x, up, 26 + ph * 40, 'rgba(255,240,160,' + (1 - ph).toFixed(2) + ')'); }
-      g.label('RING IT', x, up + 82, 1, '#ffe890');
+      for (let k = 0; k < 3; k++) { const ph = (clock * 0.05 + k * 0.33) % 1; pring(ctx, x, up, 60 + ph * 50, 'rgba(255,240,160,' + (1 - ph).toFixed(2) + ')'); }
+      g.label('RING IT', x, up + 100, 1, '#ffe890');
     }
   });
   for (const [i, q] of (w.twisters ?? []).entries()) add(`twister${i}`, q.x, q.y + 20, (x, y) => { // a grey twister: four little pictures playing in turn
