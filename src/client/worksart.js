@@ -288,6 +288,12 @@ export function standingFight(g, ws, cx, cy, clock) {
     const u = Math.min(1, w.scene.t / 120), x = x0 + (x1 - x0) * u, y = y0 + (y1 - y0) * u;
     add(`actor${i}`, x, y, (sx, sy) => drawPerson(ctx, name, sx, sy, clock, name.length + i));
   });
+  for (const [i, c] of (w.chimes ?? []).entries()) add(`chime${i}`, c.x, c.y, (x, y) => { // a bar with four tubes hanging from it, swinging, and a glow that says: hit me
+    const glow = 20 + Math.sin(clock * 0.15) * 6;
+    disc(ctx, x, y - 30, glow + 18, glow + 12, 'rgba(255,250,200,0.22)');
+    fill(ctx, x - 40, y - 96, 80, 8, '#c8dcf4'); fill(ctx, x - 4, y - 112, 8, 16, '#c8dcf4');
+    [34, 52, 44, 62].forEach((len, j) => { const sw = Math.sin(clock * 0.1 + j * 1.3) * 3; fill(ctx, x - 34 + j * 22 + sw - 5, y - 88, 10, len, j % 2 ? '#ffffff' : '#a8c8ec'); fill(ctx, x - 34 + j * 22 + sw - 2, y - 88 + len, 4, 8, '#ffe890'); });
+  });
   for (const [i, q] of (w.twisters ?? []).entries()) add(`twister${i}`, q.x, q.y + 20, (x, y) => { // a spinning column of wind, wide at the top
     for (let h = 0; h < 11; h++) {
       const wd = q.r * (0.5 + h * 0.13), cx = x + Math.sin(clock * 0.3 + h * 0.8) * q.r * 0.18, cy = y - h * q.r * 0.3;
@@ -309,6 +315,7 @@ export function standingFight(g, ws, cx, cy, clock) {
     ctx.globalAlpha = b.fade > 0 ? 0.08 : b.fake ? 0.5 + Math.sin(clock * 0.4) * 0.2 : b.hurt % 4 > 1 ? 0.35 : b.t < 0 ? 0.5 : 1;
     drawPerson(ctx, K.BOSSES[b.id].look, x + (b.dash?.wait > 0 ? (clock % 4 - 2) * 3 : 0), y, b.hold > 0 || b.open > 0 ? 0 : clock, 1, !b.fake);
     ctx.globalAlpha = 1;
+    if (b.reel > 0) { for (let k = 0; k < 4; k++) { const an = clock * 0.18 + k * 1.57; fill(ctx, x + Math.cos(an) * 80 - 8, y - 300 + Math.sin(an) * 22 - 8, 16, 16, '#ffffff'); } g.label('REELING! HIT HIM NOW', x, y + 24, 1, '#ffffff'); }
     if (b.open > 0) { for (let k = 0; k < 4; k++) { const an = clock * 0.12 + k * 1.57; fill(ctx, x + Math.cos(an) * 90 - 8, y - 300 + Math.sin(an) * 24 - 8, 16, 16, '#ffe040'); } g.label('WINDED! HIT HIM NOW', x, y + 24, 1, '#ffe890'); }
   });
   for (const [i, s] of w.shots.entries()) add(`shot${i}`, s.x, s.y + 30, (x, y) => {

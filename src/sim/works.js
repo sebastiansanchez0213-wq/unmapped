@@ -94,7 +94,7 @@ export const HEARTS = 5;
 export const heartsOf = w => (w.bosses.some(b => BOSSES[b.id].big) ? 3 : HEARTS);
 const who = (name, title, look, hp, speed, every, moves, more = {}) => ({ name, title, look, hp, speed, every, moves, ...more });
 export const BOSSES = {
-  squall: who('SQUALL', 'THE WIND', 'squall', 340, 2.1, 125, ['inhale', 'twins', 'inhale', 'twins', 'inhale']),
+  squall: who('SQUALL', 'THE WIND', 'squall', 340, 2.1, 125, ['inhale', 'twins', 'chimes', 'inhale', 'twins', 'chimes']),
   haze: who('HAZE', 'THE FOG', 'haze', 360, 2, 100, ['mirage', 'drizzle', 'whiteout', 'ambush', 'drizzle', 'mirage']),
   cirra: who('CIRRA', 'THE FROST', 'cirra', 400, 2.6, 80, ['icicles', 'frost', 'blizzard', 'spray', 'icicles', 'ring']),
   volta: who('VOLTA', 'THE LIGHTNING', 'volta', 420, 3, 75, ['bolt', 'chain', 'zigzag', 'storm', 'zigzag', 'chain']),
@@ -333,7 +333,7 @@ const say = (p, text) => { p.notice = text; p.noticeId = (p.noticeId ?? 0) + 1; 
 const everyone = (crew, text) => crew.forEach(p => say(p, text));
 function play(w, id) { w.scene = { id, i: 0, t: 0 }; }
 function clear(w) {
-  Object.assign(w, { live: false, power: 100, off: [false, false, false, false], foes: [], sent: 0, seen: 0, next: 180, mobs: [], bosses: [], shots: [], marks: [], patches: [], winds: [], twisters: [], whiteout: null, poofs: [], gust: null, night: false, drag: null });
+  Object.assign(w, { live: false, power: 100, off: [false, false, false, false], foes: [], sent: 0, seen: 0, next: 180, mobs: [], bosses: [], shots: [], marks: [], patches: [], winds: [], twisters: [], chimes: [], whiteout: null, poofs: [], gust: null, night: false, drag: null });
 }
 function goTo(w, i) {
   clear(w);
@@ -476,6 +476,7 @@ function gruntTick(w, m, here, crew) {
 function bossTick(state, w, b, here, crew) {
   const s = BOSSES[b.id], [x0, y0, x1, y1] = b.box;
   if (b.hurt > 0) b.hurt--;
+  if (b.reel > 0) b.reel--;
   if (b.fake && --b.life <= 0) { for (let k = 0; k < 8; k++) shot(w, b.x, b.y, k * 0.785, 2.4, b.id); poof(w, b.x, b.y); b.hp = 0; return; } // (a copy bursts when its time is up)
   if (!here.length) return;
   const p = nearestTo(here, b), dx = p.x - b.x, dy = p.y - b.y, d = Math.hypot(dx, dy) || 1, aim = Math.atan2(dy, dx), angry = !s.big && b.hp < b.max / 2;
@@ -551,6 +552,12 @@ function bossTick(state, w, b, here, crew) {
       } else if (move === 'twins') { // Squall: two small twisters come after you, and join into one big one if they meet
         if (w.twisters?.length) { b.exh = 60; w.gust = { x: b.x, y: b.y, t: 60, pull: true }; everyone(crew, 'SQUALL BREATHES IN. SHOOT THE WIND BACK, OR SLIP BETWEEN IT'); }
         else { for (const k of [-1, 1]) (w.twisters ??= []).push({ x: b.x + k * 260, y: b.y + 80, t: 0, life: 700, r: 70, big: false }); everyone(crew, 'TWO TWISTERS! SHOOT THEM, AND KEEP THEM APART OR THEY JOIN INTO ONE'); }
+      } else if (move === 'chimes') { // Squall: wind chimes hang in the ring. Strike one and it rings, and he reels
+        if (w.chimes?.length) { b.exh = 60; w.gust = { x: b.x, y: b.y, t: 60, pull: true }; everyone(crew, 'SQUALL BREATHES IN. SHOOT THE WIND BACK, OR SLIP BETWEEN IT'); }
+        else {
+          for (let k = 0; k < 3; k++) (w.chimes ??= []).push({ id: ++w.n, x: x0 + (x1 - x0) * (0.2 + 0.3 * k), y: y0 + (y1 - y0) * (0.3 + 0.35 * ((k + b.k) % 2)), t: 0, life: 800 });
+          everyone(crew, 'WIND CHIMES! STRIKE ONE AND SQUALL REELS');
+        }
       } else if (move === 'inhale') { // Squall: he breathes in and drags you toward him, then blows a wall of wind that your own shots can stop
         b.exh = 60; w.gust = { x: b.x, y: b.y, t: 60, pull: true };
         everyone(crew, 'SQUALL BREATHES IN. SHOOT THE WIND BACK, OR SLIP BETWEEN IT');
@@ -665,6 +672,8 @@ function skirmish(state, w, crew) {
     if (++q.t > 0) for (const p of here) { const px = p.x - q.x, py = p.y - q.y; if (Math.abs(px * q.dy - py * q.dx) < q.w && Math.abs(px * q.dx + py * q.dy) < q.len) shove(p, q.dx * 5, q.dy * 5); }
   }
   w.winds = w.winds.filter(q => q.t < 130);
+  for (const c of w.chimes ??= []) c.t++;
+  w.chimes = w.chimes.filter(c => c.t < c.life);
   for (const q of w.twisters ??= []) { // the twisters walk at whoever is nearest, hurt on touch, and drag at you when near
     const p = nearestTo(here, q);
     q.t++;
@@ -803,11 +812,19 @@ export function targetsIn(state, ws) {
       hit: (p, out, dmg) => {
         if (b.fake) { for (let k = 0; k < 8; k++) shot(w, b.x, b.y, k * 0.785, 2.4, b.id); b.hp = 0; say(p, 'ONLY FOG! IT BURSTS'); return; }
         if (s.armor && !b.open) { b.hp -= dmg * 0.2; say(p, 'HIS CLOUD IS TOO THICK. WAIT FOR THE SLAM!'); }
-        else b.hp -= dmg;
+        else b.hp -= dmg * (b.reel > 0 ? 2.5 : 1); // (reeling from a chime: every blow counts more)
         b.hurt = 10;
       },
       hold: n => { b.hold = Math.max(b.hold, Math.min(45, n)); } });
   }
+  for (const c of w.chimes ?? []) list.push({ x: c.x, y: c.y - 30, r: 46, key: 'wc' + c.id, hp: 1, max: 1, fight: true, own: true,
+    hit: p => { // it rings: whoever fights here is stunned, the wind drops, and the small twisters go out
+      c.t = 99999;
+      for (const b of w.bosses) Object.assign(b, { hold: Math.max(b.hold ?? 0, 170), reel: 170, dash: null, exh: 0, exh2: 0, hurt: 10 });
+      w.twisters = (w.twisters ?? []).filter(q => q.big);
+      poof(w, c.x, c.y);
+      say(p, 'THE CHIME RINGS! SQUALL REELS: HIT HIM NOW');
+    } });
   for (const m of w.mobs) if (m.t >= 0) list.push({ x: m.x, y: m.y - 20, r: m.k === 'brute' ? 70 : 40, key: 'wm' + m.id, hp: m.hp, max: m.max, fight: true, own: true,
     hit: (p, out, dmg) => { m.hp -= dmg; m.hurt = 10; },
     push: (dx, dy) => { if (m.k !== 'brute') { m.x += dx * 3; m.y += dy * 3; clamp(m, m.box); } },
