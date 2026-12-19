@@ -84,7 +84,7 @@ export class Inventory {
     this.page = 0;
   }
 
-  /** F, or a click on yourself. */
+  /** F. */
   toggle(commands) {
     if (this.panel === 'inv' || this.panel === 'bag') { sfx('close'); this.open(null, commands); return; }
     if (this.panel === 'view' || this.panel === 'console' || this.panel === 'cargo') return;

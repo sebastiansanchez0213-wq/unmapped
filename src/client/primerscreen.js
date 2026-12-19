@@ -46,7 +46,7 @@ const SAY = [
   ["PIP: That's the console! Click CARGO & ANALYSIS. Then the CARGO tab: your rocket came packed with tools.", 'Select the ROCKET DETECTOR and press TAKE OUT. Then do the same for the ANALYSIS TOOL. (You can carry 3 tools: the bag is one.)'],
   ["PIP: Kitted out! See the notepad in the top left? It tells you what each planet wants from you.", 'Press J to hide it, then J again to bring it back. I lose mine all the time.'],
   ['PIP: Now hold SHIFT to SPRINT. Race me to the flag!', 'Sprinting tires you out, but your breath comes back when you stop.'],
-  ["PIP: Whoosh! We're far from the rocket now. Planets are BIG: it's easy to get lost.", 'Press F (or click yourself) to see your tools, and click the ROCKET DETECTOR. It points the way home and says how far.'],
+  ["PIP: Whoosh! We're far from the rocket now. Planets are BIG: it's easy to get lost.", 'Press F to see your tools, and click the ROCKET DETECTOR. It points the way home and says how far.'],
   ['PIP: Never lost again! Planets are full of things to collect. See that glowing cube? I polished it myself.', 'Walk up to it, and when the little arrow points at it, press E to pick it up.'],
   ["PIP: Got it! It's in your BAG now. Press F, then click the BAG to look inside.", 'Everything you pick up goes in there.'],
   ['PIP: Now the clever bit: your ANALYSIS TOOL. In the bag, select the cube and press ANALYZE.', "It works on in the background while you play, and tells you when it's done. Analysed things go in your DISCOVERIES (NOTES)."],
@@ -296,7 +296,7 @@ export class PrimerScreen {
     // what you took from him: Q puts it on or off (R, the mask's view, is above; long strings are below)
     if (took(state) && player.area === 'planet' && pressed.has('q')) { commands.push({ type: 'wear' }); sfx('select', 60); }
 
-    // a click on yourself opens your things; a click on the rocket opens its console, as in the game
+    // a click on the rocket opens its console, as in the game (a click on yourself does nothing: F opens your things)
     const { console } = P.shipPlace(state);
     const zoom = this.zoom ?? 1, unzoom = c => ({ x: (c.x - W / 2) / zoom + W / 2, y: (c.y - H / 2) / zoom + H / 2 });
     const rx = console.x - this.camera.x, ry = console.y - this.camera.y;
@@ -305,8 +305,7 @@ export class PrimerScreen {
       let c = unzoom(click);
       if (this.turnAng != null && player.area === 'planet') c = { x: W / 2 - (c.y - H / 2), y: H / 2 + (c.x - W / 2) }; // back into the world's own direction
       if (inv.panel || ART[state.landed]?.captures?.()) break;
-      if (inRect(c, { x: px - 30, y: py - 30, w: 60, h: 60 })) inv.toggle(commands);
-      else if (inRect(c, { x: rx - 32, y: ry - 92, w: 64, h: 98 })) { sfx('open', 70); inv.open('console', commands); }
+      if (inRect(c, { x: rx - 32, y: ry - 92, w: 64, h: 98 })) { sfx('open', 70); inv.open('console', commands); }
     }
 
     if (player.area === 'planet') {

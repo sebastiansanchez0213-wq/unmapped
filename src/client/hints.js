@@ -6,7 +6,7 @@ const RULES = {
     [['TAKE OUT'], "Click the rocket, then CARGO & ANALYSIS, then the CARGO tab. Click the rocket detector, press TAKE OUT. Then click the analysis tool and TAKE OUT again."],
     [['NOTEPAD'], "Press J once (the notepad disappears), then J again (it comes back)."],
     [['SPRINT'], "Hold SHIFT (or SPACE) while you walk east along the path, all the way to the red flag."],
-    [['DETECTOR'], "Press F (or click yourself): your tools show. Click the rocket detector's picture. If it isn't there, it's still in the rocket's cargo."],
+    [['DETECTOR'], "Press F: your tools show. Click the rocket detector's picture. If it isn't there, it's still in the rocket's cargo."],
     [['PICK UP'], "Walk to the glowing cube east of the flag. When the arrow points at it, press E."],
     [['OPEN YOUR BAG'], "Press F, then click the BAG. Close it again with F or ESC."],
     [['ANALYSE'], "Press F, open the BAG, click the cube's slot, then the ANALYZE button at the bottom left. You need the analysis tool out of the rocket first."],
