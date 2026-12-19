@@ -3,6 +3,7 @@
 // `big` ones are what "BIG UPDATES ONLY" keeps. Keep it to releases worth reading.
 
 export const UPDATES = [
+  { title: 'VERSION 2.51', text: 'The twisters have a dark grey outline. The chime whirlpool is a gentler drift that only reaches part of the ring, so you can walk out of it.' },
   { big: true, title: 'VERSION 2.50: PIXEL TWISTERS', text: 'The twisters are redrawn as big-pixel sprites: a wide flat top, bands of light and dark, a narrowing tail, dust on the ground, in four pictures that churn. Outlines on the chime bubbles and tubes are darker shades of their own colour.' },
   { title: 'VERSION 2.49: CLOUD-PERSON PIXELS', text: 'Twisters, wind-chime bubbles and chimes are drawn like the cloud people: finer pixels, lumpy outlines, speckled shading and a dark edge.' },
   { big: true, title: 'VERSION 2.48: CHIMES IN BUBBLES, WHIRLPOOL, GREY TWISTERS', text: 'Wind Chimes now hang inside glass bubbles (baby blue, see-through) that take three hits to crack and burst, and only then can the chime be rung. A chime that rings makes Squall reel and take triple damage. While chimes hang, a whirlpool of wind keeps carrying you round the ring. The twisters are grey funnels of stacked puffs, and they no longer vanish when they touch you. Everything is drawn in chunky pixels like the cloud people.' },
@@ -80,4 +81,4 @@ export const UPDATES = [
   { big: true, title: 'VERSION 1.1: THE PUPPET MASTER', text: 'A FINAL BOSS, THE BIG BOSS REWORK, THE GODS, HOVER MODE, HEAVEN AND THE ARK.' },
   { big: true, title: 'VERSION 1.0: FIRST FLIGHT', text: 'THE SHIP, THE FIRST PLANETS AND PIP, IN YOUR BROWSER.' },
 ];
-export const VERSION = '2.50';
+export const VERSION = '2.51';

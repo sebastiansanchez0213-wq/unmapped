@@ -30,8 +30,8 @@ const TWIST_PAL = ['#e9edf6', '#c3cfe8', '#8fa2c8', '#6376a6', '#475890']; // pa
 const TWIST_W = 26, TWIST_H = 26, TWIST_TIP = 16;
 function twisterSprite(cell, fr) {
   const key = cell + ':' + fr; if (TWISTERS.has(key)) return TWISTERS.get(key);
-  const cv = document.createElement('canvas'); cv.width = TWIST_W * cell; cv.height = TWIST_H * cell; const c = cv.getContext('2d');
-  const px = (i, j, k) => { c.fillStyle = TWIST_PAL[k]; c.fillRect(i * cell, j * cell, cell, cell); };
+  const cv = document.createElement('canvas'); cv.width = TWIST_W * cell; cv.height = (TWIST_H + 1) * cell; const c = cv.getContext('2d'), body = new Set(); let rec = true;
+  const px = (i, j, k) => { c.fillStyle = TWIST_PAL[k]; c.fillRect(i * cell, (j + 1) * cell, cell, cell); if (rec) body.add(i + ',' + j); };
   const hs = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7 + fr * 9.7) * 43758.5453; return v - Math.floor(v); };
   for (let j = 0; j < 23; j++) {
     const u = j / 22, left = Math.round(2 + u * 11.5 + Math.sin(u * 5 + fr * 0.8) * 0.8), right = Math.round(23 - u * 6.5 + Math.sin(u * 4 + fr) * 0.6 + (u > 0.75 ? (u - 0.75) * 10 : 0));
@@ -49,6 +49,8 @@ function twisterSprite(cell, fr) {
     }
   }
   for (const [i, j, k] of [[13 + (fr % 2), 23, 3], [14 + (fr % 2), 23, 2], [15, 24, 3]]) px(i, j, k); // the tail's end, kicking out
+  rec = false; // a dark grey outline all the way round the twister (not round the dust)
+  for (let j = -1; j <= 24; j++) for (let i = -1; i <= TWIST_W; i++) if (!body.has(i + ',' + j) && (body.has((i + 1) + ',' + j) || body.has((i - 1) + ',' + j) || body.has(i + ',' + (j + 1)) || body.has(i + ',' + (j - 1)))) { c.fillStyle = '#3a3e48'; c.fillRect(i * cell, (j + 1) * cell, cell, cell); }
   const dust = [[[1, 25, 3], [2, 25, 3], [8, 25, 3], [9, 25, 3], [10, 25, 3], [20, 25, 3], [21, 25, 3], [22, 25, 3]], [[0, 25, 3], [1, 25, 3], [9, 25, 3], [10, 25, 3], [11, 25, 3], [21, 25, 3], [22, 25, 3], [23, 25, 3]], [[2, 25, 3], [3, 25, 3], [7, 25, 3], [8, 25, 3], [9, 25, 3], [19, 25, 3], [20, 25, 3], [21, 25, 3]], [[1, 25, 3], [2, 25, 3], [8, 25, 3], [9, 25, 3], [10, 25, 3], [22, 25, 3], [23, 25, 3], [24, 25, 3]]][fr % 4];
   for (const [i, j, k] of dust) px(i, j, k);
   for (const [i, j] of [[18 + fr % 3, 21 - fr % 2], [21 - fr % 2, 19 + fr % 3], [11 - fr % 3, 24 - fr % 2]]) px(i, j, 3); // flying bits

@@ -678,7 +678,7 @@ function skirmish(state, w, crew) {
   if (!w.chimes.length) w.whirl = null;
   if (w.whirl) for (const p of here) { // a whirlpool of wind: round and round you go, a little inward all the time
     const dx = p.x - w.whirl.x, dy = p.y - w.whirl.y, d = Math.hypot(dx, dy) || 1;
-    if (d < 800) shove(p, -dy / d * 2.4 - dx / d * 0.8, dx / d * 2.4 - dy / d * 0.8);
+    if (d < 560) shove(p, -dy / d * 1.1 - dx / d * 0.15, dx / d * 1.1 - dy / d * 0.15); // (a steady drift you can walk out of, not a trap)
   }
   for (const q of w.twisters ??= []) { // the twisters walk at whoever is nearest, hurt on touch, and drag at you when near
     const p = nearestTo(here, q);
