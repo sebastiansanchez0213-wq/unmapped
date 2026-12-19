@@ -3,6 +3,7 @@
 // `big` ones are what "BIG UPDATES ONLY" keeps. Keep it to releases worth reading.
 
 export const UPDATES = [
+  { title: 'VERSION 2.49: CLOUD-PERSON PIXELS', text: 'Twisters, wind-chime bubbles and chimes are drawn like the cloud people: finer pixels, lumpy outlines, speckled shading and a dark edge.' },
   { big: true, title: 'VERSION 2.48: CHIMES IN BUBBLES, WHIRLPOOL, GREY TWISTERS', text: 'Wind Chimes now hang inside glass bubbles (baby blue, see-through) that take three hits to crack and burst, and only then can the chime be rung. A chime that rings makes Squall reel and take triple damage. While chimes hang, a whirlpool of wind keeps carrying you round the ring. The twisters are grey funnels of stacked puffs, and they no longer vanish when they touch you. Everything is drawn in chunky pixels like the cloud people.' },
   { title: 'VERSION 2.47: TWISTERS YOU CAN SEE', text: 'The twisters and wind lanes were white on a pale floor and nearly invisible. They are dark-edged now, a red ring on the floor warns where a new twister is forming, and a twister cannot hurt you for its first moments.' },
   { big: true, title: 'VERSION 2.46: SQUALL\'S WIND CHIMES', text: 'Squall has a third attack: three wind chimes hang in the ring. Strike one with anything (a Cloud Shot is easiest) and it rings: Squall reels for three seconds and takes two and a half times the damage, and the small twisters go out. The chimes fade after a while if you leave them.' },
@@ -78,4 +79,4 @@ export const UPDATES = [
   { big: true, title: 'VERSION 1.1: THE PUPPET MASTER', text: 'A FINAL BOSS, THE BIG BOSS REWORK, THE GODS, HOVER MODE, HEAVEN AND THE ARK.' },
   { big: true, title: 'VERSION 1.0: FIRST FLIGHT', text: 'THE SHIP, THE FIRST PLANETS AND PIP, IN YOUR BROWSER.' },
 ];
-export const VERSION = '2.48';
+export const VERSION = '2.49';

@@ -10,17 +10,21 @@ const snap = v => Math.round(v / P) * P;
 const fill = (ctx, x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(snap(x), snap(y), snap(w), snap(h)); };
 const lot = (a, b) => { const h = Math.imul((a | 0) * 374761393 + (b | 0) * 668265263, 1274126177); return ((h ^ (h >>> 15)) >>> 0) / 4294967296; };
 const disc = (ctx, x, y, rx, ry, c) => { for (let v = -ry; v < ry; v += P) { const half = rx * Math.sqrt(Math.max(0, 1 - ((v + P / 2) / ry) ** 2)); if (half >= P) fill(ctx, x - half, y + v, half * 2, P, c); } };
-/** A chunky pixel blob like the cloud people: an ellipse in square cells, shaded light to dark from the top left, with an outline. T = four tones, ol = outline colour (or null). */
-const pix = (ctx, cx, cy, rx, ry, T, ol, tint) => {
-  const inside = (i, j) => (i / rx) ** 2 + (j / ry) ** 2 <= 1;
-  for (let j = -Math.ceil(ry / P) * P; j <= ry + P; j += P) for (let i = -Math.ceil(rx / P) * P; i <= rx + P; i += P) {
+/** A pixel blob like the cloud people: a lumpy ellipse in fine square cells, shaded light to dark from the top left, speckled, with a dark outline. T = four tones, ol = outline, lump = how ragged (0 for smooth). */
+const pix = (ctx, cx, cy, rx, ry, T, ol, lump = 0.11, seed = 0) => {
+  const C = P / 2, x0 = snap(cx), y0 = snap(cy), sd = seed + rx * 0.37 + ry * 0.11;
+  const hs = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7 + sd) * 43758.5453; return v - Math.floor(v); };
+  const inside = (i, j) => { const nx = i / rx, ny = j / ry, an = Math.atan2(ny, nx), l = 1 + lump * Math.sin(3 * an + sd) + lump * 0.7 * Math.sin(7 * an + sd * 2) + (lump ? (hs(Math.round(i / (2 * C)), Math.round(j / (2 * C))) - 0.5) * lump * 0.9 : 0); return nx * nx + ny * ny <= l * l; };
+  for (let j = -Math.ceil(ry * 1.3 / C) * C; j <= ry * 1.3; j += C) for (let i = -Math.ceil(rx * 1.3 / C) * C; i <= rx * 1.3; i += C) {
     if (!inside(i, j)) continue;
-    const edge = !inside(i + P, j) || !inside(i - P, j) || !inside(i, j + P) || !inside(i, j - P);
-    const nx = i / rx, ny = j / ry, d = (nx + 0.25) ** 2 + (ny + 0.3) ** 2;
-    fill(ctx, snap(cx + i), snap(cy + j), P, P, edge && ol ? ol : T[ny > 0.45 && d > 0.8 ? 3 : d < 0.25 ? 0 : d < 0.8 ? 1 : 2]);
+    const edge = !inside(i + C, j) || !inside(i - C, j) || !inside(i, j + C) || !inside(i, j - C);
+    if (edge && ol) { fill(ctx, x0 + i, y0 + j, C, C, ol); continue; }
+    const nx = i / rx, ny = j / ry, d = (nx + 0.25) ** 2 + (ny + 0.3) ** 2, r = hs(i / C, j / C);
+    let k = ny > 0.45 && d > 0.8 ? 3 : d < 0.25 ? 0 : d < 0.8 ? 1 : 2;
+    if (lump > 0.05) k = Math.max(0, Math.min(3, k + (r < 0.16 ? 1 : r > 0.88 ? -1 : 0)));
+    fill(ctx, x0 + i, y0 + j, C, C, T[k]);
   }
-};
-const pring = (ctx, x, y, r, c) => { for (let a = 0; a < Math.PI * 2; a += Math.max(0.1, P / r)) fill(ctx, x + Math.cos(a) * r - 2, y + Math.sin(a) * r * 0.9 - 2, P, P, c); }; // a ring of square pixels
+};const pring = (ctx, x, y, r, c) => { for (let a = 0; a < Math.PI * 2; a += Math.max(0.1, P / r)) fill(ctx, x + Math.cos(a) * r - 2, y + Math.sin(a) * r * 0.9 - 2, P, P, c); }; // a ring of square pixels
 const onScreen = (x, y, m = 500) => x > -m && x < W + m && y > -m && y < H + m;
 
 // ---- the cloud people of the story: puffs, painted once ----
@@ -311,15 +315,15 @@ export function standingFight(g, ws, cx, cy, clock) {
     const up = y - 40, sway = Math.round(Math.sin(clock * 0.07 + i) * 2) * P;
     const TUBE = ['#ffffff', '#e8f4ff', '#b8d4f4', '#88a8d8'], GOLD = ['#fff6c0', '#ffe890', '#e8c060', '#b08838'];
     fill(ctx, snap(x - 2), up - 76, P, 28, '#8e949f');
-    pix(ctx, x, up - 44, 48, 6, TUBE, '#33508c');
+    pix(ctx, x, up - 44, 48, 6, TUBE, '#33508c', 0);
     [40, 58, 48, 66, 44].forEach((len, j) => {
       const tx = x - 40 + j * 20 + Math.round(Math.sin(clock * 0.12 + j * 1.1 + i) * 1) * P;
-      pix(ctx, tx, up - 30 + len / 2, 10, len / 2, TUBE, '#33508c');
+      pix(ctx, tx, up - 30 + len / 2, 10, len / 2, TUBE, '#33508c', 0);
     });
-    pix(ctx, x + sway, up + 30, 8, 8, GOLD, '#7a5a20');
+    pix(ctx, x + sway, up + 30, 8, 8, GOLD, '#7a5a20', 0);
     if (c.bub > 0) { // the glass: baby blue and see-through, a bright rim, a shine, and cracks that grow
       const rr = 80, hit = c.flash > 0;
-      pix(ctx, x, up, rr, rr * 0.9, hit ? ['rgba(255,255,255,0.7)', 'rgba(255,255,255,0.6)', 'rgba(255,255,255,0.55)', 'rgba(255,255,255,0.5)'] : ['rgba(214,238,255,0.1)', 'rgba(190,226,255,0.16)', 'rgba(170,214,252,0.22)', 'rgba(150,200,248,0.32)'], hit ? '#ffffff' : 'rgba(150,204,250,0.9)');
+      pix(ctx, x, up, rr, rr * 0.9, hit ? ['rgba(255,255,255,0.7)', 'rgba(255,255,255,0.6)', 'rgba(255,255,255,0.55)', 'rgba(255,255,255,0.5)'] : ['rgba(214,238,255,0.1)', 'rgba(190,226,255,0.16)', 'rgba(170,214,252,0.22)', 'rgba(150,200,248,0.32)'], hit ? '#ffffff' : 'rgba(120,184,244,0.95)', 0.03);
       for (let k = 0; k < 5; k++) fill(ctx, snap(x - 52 + k * P), snap(up - 52 - k * 0 + (k > 2 ? P * (k - 2) : 0)), P, P, 'rgba(255,255,255,0.9)'); // the shine
       for (let k = 0; k < 3; k++) fill(ctx, snap(x - 60), snap(up - 40 + k * P), P, P, 'rgba(255,255,255,0.9)');
       const cracks = 3 - c.bub; // 0, 1 or 2 cracks showing: zigzags of square pixels from the rim in
@@ -332,10 +336,10 @@ export function standingFight(g, ws, cx, cy, clock) {
   });
   for (const [i, q] of (w.twisters ?? []).entries()) add(`twister${i}`, q.x, q.y + 20, (x, y) => { // a grey funnel built of stacked puffs of cloud: thin at the foot, wide and ragged at the top
     const form = Math.min(1, q.t / 40), R = q.r, GREY = ['#eceef3', '#c4c9d4', '#9298a6', '#6a7080'];
-    pix(ctx, x, y, R * 1.1, R * 0.55, q.t < 40 ? ['rgba(255,90,100,0.3)', 'rgba(255,90,100,0.3)', 'rgba(255,90,100,0.3)', 'rgba(255,90,100,0.3)'] : ['rgba(40,44,56,0.3)', 'rgba(40,44,56,0.3)', 'rgba(40,44,56,0.3)', 'rgba(40,44,56,0.3)'], null);
+    pix(ctx, x, y, R * 1.1, R * 0.55, q.t < 40 ? ['rgba(255,90,100,0.3)', 'rgba(255,90,100,0.3)', 'rgba(255,90,100,0.3)', 'rgba(255,90,100,0.3)'] : ['rgba(40,44,56,0.16)', 'rgba(40,44,56,0.16)', 'rgba(40,44,56,0.16)', 'rgba(40,44,56,0.16)'], null);
     for (let h = 14; h >= 0; h--) {
       const u = h / 14, rx = R * (0.14 + Math.pow(u, 1.5) * 0.95) * form, cx = x + Math.sin(clock * 0.28 + h * 0.7) * R * (0.1 + u * 0.28), cy = y - h * R * 0.24 * form;
-      pix(ctx, cx, cy, Math.max(P, rx), R * 0.16, GREY, '#2e323c');
+      pix(ctx, cx, cy, Math.max(P, rx), R * 0.16, GREY, '#2e323c', 0.12, h);
       fill(ctx, snap(cx - rx * 0.5 + (clock * 4 + h * 23) % Math.max(P, rx)), snap(cy), 3 * P, P, '#5c6270'); // a streak of wind turning round it
     }
     for (let k = 0; k < 9; k++) { const a = clock * (0.2 + (k % 3) * 0.05) + k * 0.7, hh = (k * 37 + clock * 2) % 15, ww = R * (0.4 + hh / 14 * 1.1); fill(ctx, snap(x + Math.cos(a) * ww), snap(y - hh * R * 0.24 * form + Math.sin(a) * 8), 2 * P, 2 * P, k % 2 ? '#2e323c' : '#6a5a48'); }
