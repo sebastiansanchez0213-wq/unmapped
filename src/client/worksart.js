@@ -89,6 +89,7 @@ function bubbleSprite(cell, left, flash) { // the glass: baby blue and see-throu
     else if (d > D / 2 - 2.2) put(i, j, flash ? 'rgba(255,255,255,0.7)' : 'rgba(214,238,255,0.5)'); // the lighter rim just inside
     else put(i, j, flash ? 'rgba(255,255,255,0.55)' : (i + j > D + 6 ? 'rgba(150,200,248,0.3)' : 'rgba(196,228,255,0.2)'));
   }
+  for (let k = 0; k < 26; k++) { const an = 0.4 + k * 0.045, r = D / 2 - 2.6; put(Math.round(mid + Math.cos(an) * r), Math.round(mid + Math.sin(an) * r), 'rgba(255,190,225,0.5)'); put(Math.round(mid + Math.cos(an + 2.6) * r), Math.round(mid + Math.sin(an + 2.6) * r), 'rgba(190,255,215,0.45)'); } // soap-bubble colours: pink and green at the rim
   for (const [i, j] of [[8, 13], [9, 11], [10, 10], [11, 9], [13, 8], [8, 14], [14, 7], [10, 9]]) put(i, j, 'rgba(255,255,255,0.95)'); // the shine, up on the left
   const crack = (pts, dk) => { for (const [i, j] of pts) { put(i + 1, j + 1, 'rgba(60,110,180,0.7)'); } for (const [i, j] of pts) put(i, j, '#ffffff'); };
   const A = [[36, 10], [35, 11], [34, 11], [34, 12], [33, 13], [32, 13], [32, 14], [31, 15], [30, 15], [30, 16], [29, 17]];
@@ -388,8 +389,11 @@ export function standingFight(g, ws, cx, cy, clock) {
     ctx.drawImage(spr, snap(x - spr.width / 2), snap(up - spr.height / 2 + (c.bub > 0 ? 0 : Math.round(Math.sin(clock * 0.1) * 2) * P)));
     if (c.bub > 0) {
       const bs = bubbleSprite(cell, c.bub, c.flash > 0 ? 1 : 0);
-      const amp = c.flash > 0 ? 0.13 : 0.045, wob = Math.sin(clock * 0.13 + i * 2) * amp, bob = Math.round(Math.sin(clock * 0.06 + i) * 2) * 2, dw = Math.round(bs.width * (1 + wob)), dh = Math.round(bs.height * (1 - wob)); // the bubble wobbles like jelly, and a lot more when it is hit
-      ctx.drawImage(bs, snap(x - dw / 2), snap(up - dh / 2 + bob), dw, dh);
+      const hit = c.flash > 0, bob = Math.round(Math.sin(clock * 0.05 + i) * 2) * 2, top = up - bs.height / 2 + bob; // a soap bubble: it stays round and breathes, the skin rippling slowly, and it shudders harder when hit
+      for (let r = 0; r < bs.height / cell; r++) {
+        const v = r / (bs.height / cell), k = hit ? 2.8 : 1, sl = Math.round((Math.sin(clock * 0.06 + v * 3.2 + i * 2) * 1.6 + Math.sin(clock * 0.04 - v * 5) * 1) * k), sw = 1 + (Math.sin(clock * 0.05 + v * 4 + i) * 0.03 + Math.sin(clock * 0.08 + i) * 0.015) * k, dw = Math.round(bs.width * sw);
+        ctx.drawImage(bs, 0, r * cell, bs.width, cell, snap(x - dw / 2 + sl), top + r * cell, dw, cell);
+      }
       g.label(c.bub === 1 ? 'ONE MORE' : 'HIT THE BUBBLE', x, up + bs.height / 2 + 8, 1, '#ffffff');
     } else {
       for (let k = 0; k < 3; k++) { const ph = (clock * 0.05 + k * 0.33) % 1; pring(ctx, x, up, 60 + ph * 50, 'rgba(255,240,160,' + (1 - ph).toFixed(2) + ')'); }

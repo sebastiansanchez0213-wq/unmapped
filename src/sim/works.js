@@ -551,11 +551,11 @@ function bossTick(state, w, b, here, crew) {
         everyone(crew, 'THE WHITEOUT. YOU CAN ONLY SEE CLOSE. KEEP MOVING');
       } else if (move === 'twins') { // Squall: two small twisters come after you, and join into one big one if they meet
         if (w.twisters?.length) { b.exh = 60; w.gust = { x: b.x, y: b.y, t: 60, pull: true }; everyone(crew, 'SQUALL BREATHES IN. SHOOT THE WIND BACK, OR SLIP BETWEEN IT'); }
-        else { for (const k of [-1, 1]) (w.twisters ??= []).push({ x: b.x + k * 260, y: b.y + 80, t: 0, life: 700, r: 70, big: false }); everyone(crew, 'TWO TWISTERS! SHOOT THEM, AND KEEP THEM APART OR THEY JOIN INTO ONE'); }
+        else { const far = p.x < (x0 + x1) / 2 ? 1 : -1; /* they start in the half of the arena you are not in */ for (const k of [0.3, 0.72]) (w.twisters ??= []).push({ x: (x0 + x1) / 2 + far * (x1 - x0) * 0.3, y: y0 + (y1 - y0) * k, t: 0, life: 700, r: 70, big: false }); everyone(crew, 'TWO TWISTERS! SHOOT THEM, AND KEEP THEM APART OR THEY JOIN INTO ONE'); }
       } else if (move === 'chimes') { // Squall: wind chimes hang in the ring. Strike one and it rings, and he reels
         if (w.chimes?.length) { b.exh = 60; w.gust = { x: b.x, y: b.y, t: 60, pull: true }; everyone(crew, 'SQUALL BREATHES IN. SHOOT THE WIND BACK, OR SLIP BETWEEN IT'); }
         else {
-          for (const k of [0, 1]) (w.chimes ??= []).push({ id: ++w.n, x: x0 + (x1 - x0) * (0.28 + 0.44 * k), y: y0 + (y1 - y0) * 0.22, t: 0, life: 1100, bub: 3, cool: 0, flash: 0 }); // two, up at the top of the ring
+          for (const k of [0, 1]) (w.chimes ??= []).push({ id: ++w.n, x: Math.max(x0 + 120, Math.min(x1 - 120, p.x + (k ? 230 : -230))), y: Math.max(y0 + 60, Math.min(y1 - 60, p.y - 98)), t: 0, life: 1100, bub: 3, cool: 0, flash: 0 }); // two, up at the top of the ring
           w.whirl = { x: (x0 + x1) / 2, y: (y0 + y1) / 2 };
           everyone(crew, 'TWO WIND CHIMES, UP TOP, IN BUBBLES! CRACK A BUBBLE THREE TIMES, THEN RING THE CHIME FOR A SIXTH OF HIS HEALTH');
         }
@@ -689,7 +689,7 @@ function skirmish(state, w, crew) {
     if (q.t < 40) continue; if (d < q.r + 30) hurt(w, p, crew); else if (d < q.r * 2.4) shove(p, -dx / d * 1.6, -dy / d * 1.6);
   }
   const small = w.twisters.filter(q => !q.big);
-  if (small.length === 2 && Math.hypot(small[0].x - small[1].x, small[0].y - small[1].y) < 170) w.twisters = [{ x: (small[0].x + small[1].x) / 2, y: (small[0].y + small[1].y) / 2, t: 0, life: 520, r: 130, big: true }];
+  if (small.length === 2 && small.every(q => q.t > 150) && Math.hypot(small[0].x - small[1].x, small[0].y - small[1].y) < 170) w.twisters = [{ x: (small[0].x + small[1].x) / 2, y: (small[0].y + small[1].y) / 2, t: 0, life: 520, r: 130, big: true }];
   w.twisters = w.twisters.filter(q => q.t < q.life);
   w.patches = w.patches.filter(f => f.t < 540);
   if (w.whiteout && --w.whiteout.t <= 0) w.whiteout = null;
