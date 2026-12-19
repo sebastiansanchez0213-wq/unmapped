@@ -16,9 +16,9 @@ function sprite(key, w, h, draw) {
   const line = (x0, y0, x1, y1, c) => { const n = Math.ceil(Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0))) * 2 + 1; for (let i = 0; i <= n; i++) put(x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n, c); };
   const rect = (x, y, rw, rh, c) => { for (let j = 0; j < rh; j++) for (let i = 0; i < rw; i++) put(x + i, y + j, c); };
   /** A heap of blunt rounded-square lumps [x, y, across, down] (later ones lie on top), in tones T (light to dark) and an outline `ol`. */
-  const heap = (puffs, T, ol, seed = 1) => {
+  const heap = (puffs, T, ol, seed = 1, ex = 3.2) => {
     const L = puffs.map(([x, y, a, b], n) => [x + (lot(seed, n) - 0.5) * 0.8, y + (lot(n, seed) - 0.5) * 0.8, a, b]);
-    const sq = (x, y, a, b) => (Math.abs(x / a) ** 3.2) + (Math.abs(y / b) ** 3.2);
+    const sq = (x, y, a, b) => (Math.abs(x / a) ** ex) + (Math.abs(y / b) ** ex);
     const at = (x, y) => { for (let n = L.length - 1; n >= 0; n--) { const [px, py, a, b] = L[n]; if (sq(x - px, y - py, a, b) <= 1) return n; } return -1; };
     for (let j = -1; j <= h; j++) for (let i = -1; i <= w; i++) {
       const n = at(i, j);
@@ -62,8 +62,7 @@ function drakeFront(step, blink) {
     heap([[4, 27, 3.6, 3.6]], PINK[0], PINK[1], 8); put(2, 25, '#ffffff'); put(3, 25, '#ffe4f0'); // a round pink tail
     // the fleece: one big blunt heap with a few bumps along the top
     heap([[26, 22, 18, 13], [11, 20, 6, 7], [41, 20, 6, 7], [26, 9, 9, 4.4], [17, 10, 5, 4], [35, 10, 5, 4], [26, 32, 13, 4]], WOOL[0], WOOL[1], 11);
-    // the face: a small blunt cream head low on the front, big dark eyes, pink cheeks, a tiny nose and two little gold horns
-    heap([[38, 15, 2.4, 2.6]], GOLD[0], GOLD[1], 3); heap([[47, 15, 2.4, 2.6]], GOLD[0], GOLD[1], 4);
+    // the face: a small blunt cream head low on the front, big dark eyes, pink cheeks and a tiny nose
     heap([[42, 26, 8, 7]], SKIN[0], SKIN[1], 9);
     if (blink) { line(38, 25, 40, 25, DARK); line(44, 25, 46, 25, DARK); } else { eye(put, 38, 23); eye(put, 45, 23); }
     rect(36, 28, 3, 2, PINK[0][1]); rect(46, 28, 3, 2, PINK[0][1]); put(41, 28, '#7c4c4c'); put(42, 28, '#7c4c4c'); line(41, 30, 43, 30, '#7c4c4c');
@@ -123,44 +122,46 @@ export function cloudwing(ctx, x, y, t, flip, flying, part = 'all') {
 // ---------------------------------------------------------------- the Parade Dragon
 // body ring: four tones light to dark, an outline, and a bright spine tuft
 const RING = [
-  [[['#fff0f6', '#ffc4da', '#f294ba', '#c05c8c'], '#7c3860'], '#ffe28c'], [[['#fff4e6', '#ffd6aa', '#f4a874', '#c47040'], '#7c4424'], '#ff9cc4'],
-  [[['#fffce4', '#fff2a4', '#ecd05c', '#b0942c'], '#6c5a18'], '#bce8ff'], [[['#f2ffee', '#c4f4bc', '#86cc86', '#4c8860'], '#245238'], '#ffc4e0'],
-  [[['#f2fdff', '#acecfa', '#70bee0', '#3c78a4'], '#1e4668'], '#fff0a0'], [[['#f8f4ff', '#d0c4ff', '#9c8cec', '#6450ac'], '#342874'], '#aef0d0'],
+  [[['#fff0f6', '#ffc8dc', '#f6a0c4', '#cc6c9c'], '#843c68'], '#fff0a8'], [[['#f8f2ff', '#dcceff', '#b8a4f0', '#8468c4'], '#483488'], '#ffd0e4'],
 ];
 const BELLY = ['#ffffff', '#fff6ec', '#f8e6d8', '#dcc4b0'];
-function ring(k, size) { // one blunt lump of body: a pale belly, three spine nubs, and sometimes a stubby leg
-  const [[T, ol], tuft] = RING[k % RING.length], sz = [1, 0.86, 0.72, 0.58][size];
-  return sprite(`pd-seg${k % RING.length}${size}${k % 4 === 2}`, 20, 24, ({ put, rect, heap }) => {
-    const cx = 10, cy = 14;
-    if (size < 3 && k % 4 === 2) { heap([[cx - 3, cy + 8 * sz, 2.4, 3]], T, ol, k); rect(cx - 5, cy + 10 * sz, 5, 1, '#4c3458'); }
-    for (const dx of [-3, 0, 3]) { rect(cx + dx - 1, cy - 9 * sz - 2, 3, 3, tuft); rect(cx + dx - 1, cy - 9 * sz + 1, 3, 1, ol); }
-    heap([[cx, cy, 8.6 * sz, 8 * sz]], T, ol, k + 2);
-    heap([[cx + 1, cy + 5.6 * sz, 5.6 * sz, 1.8 * sz]], BELLY, null, 1);
-    put(cx - 3 * sz, cy - 2 * sz, T[3]); put(cx + 2 * sz, cy - 3 * sz, T[3]);
+function ring(k, sz) { // one blunt long lump of body: a pale belly, a row of spine nubs, little scale marks, and sometimes a stubby leg
+  const [[T, ol], tuft] = RING[k % RING.length], leg = sz > 0.7 && k % 4 === 2;
+  return sprite(`pd-seg${k % RING.length}${Math.round(sz * 50)}${leg}`, 40, 36, ({ put, rect, heap }) => {
+    const cx = 20, cy = 22;
+    if (leg) { heap([[cx - 3, cy + 8 * sz, 2.6 * sz, 3 * sz]], T, ol, k); rect(cx - 5, cy + 10 * sz, 6, 1, '#4c3458'); }
+    for (const dx of [-4, 0, 4]) { rect(cx + dx - 1, cy - 8 * sz - 3, 3, 3, tuft); rect(cx + dx - 1, cy - 8 * sz, 3, 1, ol); }
+    heap([[cx, cy, 11 * sz, 7.4 * sz], [cx - 5 * sz, cy - 1 * sz, 5 * sz, 6 * sz], [cx + 5 * sz, cy + 1 * sz, 5 * sz, 6.4 * sz]], T, ol, k + 2, 4);
+    heap([[cx + 1, cy + 5 * sz, 8 * sz, 1.8 * sz]], BELLY, null, 1, 4);
+    for (const dx of [-5, 0, 5]) { put(cx + dx * sz, cy - 2 * sz, T[3]); put(cx + dx * sz - 1, cy - 3 * sz, T[2]); put(cx + dx * sz + 1, cy - 3 * sz, T[2]); }
   });
 }
-const HW = 42, HH = 36;
+const HW = 40, HH = 40;
 const PK = RING[0][0];
-function headSprite(blink) {
+function headSprite(blink) { // a round head with two long antennae that end in beads, like the people of Stormloom
   return sprite('pd-head' + blink, HW, HH, ({ put, line, rect, heap }) => {
-    RING.slice(0, 5).forEach(([[T, ol]], i) => heap([[7 - Math.sin(i / 4 * Math.PI) * 2, 11 + i * 4, 4.6, 3.2]], T, ol, i)); // the mane behind: a fan of blunt blocks in the festival colours
-    heap([[16, 11, 2.6, 4]], GOLD[0], GOLD[1], 3); heap([[24, 10, 2.6, 4.2]], GOLD[0], GOLD[1], 4); // two stubby horns
-    heap([[19, 21, 11, 9.4], [29, 24, 7, 6]], PK[0], PK[1], 4); // the head: a blunt block with a blunt snout
-    if (blink) { line(17, 19, 20, 19, DARK); line(24, 19, 27, 19, DARK); } else { eye(put, 17, 17); eye(put, 25, 17); }
-    rect(13, 23, 3, 2, '#ff9cc0'); rect(29, 24, 3, 2, '#ff9cc0'); // pink cheeks
-    put(34, 22, '#7c3860'); put(35, 22, '#7c3860'); line(25, 27, 33, 27, '#7c3860'); // a nostril and a smile
+    for (const sx of [-1, 1]) {
+      const pts = [[0, 0], [1, -2], [2, -4], [3, -6], [5, -8], [7, -9], [9, -9]];
+      pts.forEach(([a, b]) => { put(20 + sx * (3 + a), 12 + b, PK[1]); put(20 + sx * (3 + a), 13 + b, PK[0][3]); });
+      heap([[20 + sx * 12, 3, 2.2, 2.2]], RING[1][0][0], RING[1][0][1], 3 + sx, 2);
+    }
+    heap([[20, 24, 14, 13]], PK[0], PK[1], 4, 2.3); // the head: a round one
+    heap([[30, 29, 4.4, 3.6]], PK[0], PK[1], 5, 2.6); // a little rounded snout
+    if (blink) { line(13, 23, 17, 23, DARK); line(23, 23, 27, 23, DARK); } else { eye(put, 13, 21); eye(put, 25, 21); }
+    rect(8, 28, 4, 2, '#ff9cc0'); rect(28, 28, 4, 2, '#ff9cc0'); // pink cheeks
+    put(30, 28, '#843c68'); put(31, 28, '#843c68'); line(18, 31, 22, 31, '#843c68'); // a nostril and a smile
   });
 }
 /** The Parade Dragon: `x, y` is the middle of its head, `flip` faces left. `flying` makes it ripple; `rider` is a dye or -1. */
 export function paradeDragon(ctx, x, y, clock, flip = false, flying = true, rider = -1) {
-  const f = flip ? -1 : 1, N = 17, seg = [];
-  for (let i = 0; i < N; i++) seg.push({ x: x - f * (i * 30 + 28), y: y + 6 + Math.sin(clock * 0.12 - i * 0.55) * (flying ? 15 : 3) * Math.min(1, 0.25 + i / 4) + i * 0.4, size: i < 4 ? 0 : i < 9 ? 1 : i < 14 ? 2 : 3 });
+  const f = flip ? -1 : 1, N = 20, seg = []; let back = 34;
+  for (let i = 0; i < N; i++) { const sz = Math.max(0.4, 1.5 - i * 0.058); if (i) back += 20 * sz + 8; seg.push({ x: x - f * back, y: y + 6 + Math.sin(clock * 0.12 - i * 0.5) * (flying ? 15 : 3) * Math.min(1, 0.25 + i / 4) + i * 0.3, sz }); }
   if (!flying) { ctx.fillStyle = 'rgba(30,20,50,0.25)'; ctx.fillRect(Math.round(x - 80), Math.round(y + 44), 160, 10); }
-  for (let i = N - 1; i >= 0; i--) stamp(ctx, ring(i, seg[i].size), seg[i].x, seg[i].y, 10, 14, flip); // tail first, head last
+  for (let i = N - 1; i >= 0; i--) stamp(ctx, ring(i, seg[i].sz), seg[i].x, seg[i].y, 20, 22, flip); // tail first, head last
   const tail = seg[N - 1]; // a puff of tuft at the very end
-  for (let k = 0; k < 3; k++) pixDisc(ctx, tail.x - f * (6 + k * 6), tail.y + Math.sin(clock * 0.2 + k) * 4, 6 - k, RING[(k + 1) % 6][0][0][1]);
+  for (let k = 0; k < 3; k++) pixDisc(ctx, tail.x - f * (6 + k * 6), tail.y + Math.sin(clock * 0.2 + k) * 4, 6 - k, RING[(k + 1) % 2][0][0][1]);
   if (rider >= 0) { const s = seg[2], img = picture(rider % DYE_COUNT, 1, 0, false, 1); ctx.save(); ctx.translate(Math.round(s.x / S) * S, Math.round((s.y - 10) / S) * S); if (flip) ctx.scale(-1, 1); ctx.drawImage(img, -16 * S, -31 * S - 6); ctx.restore(); }
-  stamp(ctx, headSprite(clock % 200 > 192 ? 1 : 0), x, y, 22, 23, flip);
+  stamp(ctx, headSprite(clock % 200 > 192 ? 1 : 0), x, y, 20, 24, flip);
   for (const k of [0, 1]) { // two long whiskers that trail and wave
     ctx.fillStyle = '#ffffff';
     for (let j = 0; j < 9; j++) ctx.fillRect(Math.round((x + f * (36 - j * 5)) / S) * S, Math.round((y + 9 + k * 7 + Math.sin(clock * 0.15 + j * 0.7 + k * 2) * 5 + j * 1.5) / S) * S, S, S);

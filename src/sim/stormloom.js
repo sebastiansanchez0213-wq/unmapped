@@ -128,7 +128,7 @@ export const BERRIES = [at0(-0.45, -0.35), at0(0.3, 0.55), at0(-0.5, 0.4), at0(0
 const [RX, RY] = at0(0.6, 0.12);
 export const ROOST = { x: RX, y: RY };
 /** The Parade Dragon's perch, a little way from the Cloudwing's. Take one, and the other is furious and leaves. */
-export const DRAGON_READY = false; // the Parade Dragon is off until its picture is approved
+export const DRAGON_READY = true; // the Parade Dragon is off until its picture is approved
 export const DROOST = { x: RX + 250, y: RY + 10 };
 const skyCityDone = ws => { const w = Works.grow(ws); return w.step >= Works.STEPS.length - 1; };
 const MOUNTS = { bird: ['THE CLOUDWING', 'dragon'], dragon: ['THE PARADE DRAGON', 'bird'] };

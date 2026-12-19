@@ -3,6 +3,7 @@
 // `big` ones are what "BIG UPDATES ONLY" keeps. Keep it to releases worth reading.
 
 export const UPDATES = [
+  { title: 'VERSION 4.2', text: 'The Parade Dragon is back as a second ride: a long pink and lilac pastel dragon with a round head and antennae, thick at the front and thin at the tail. Pick it or the Cloudwing at the roosts; the one you leave behind flies off angry and forgives you after Sky City. Some of the Mytochorpsis ride Wooldrakes, round puffs of cotton wool.' },
   { title: 'VERSION 4.1', text: 'A new Cloudwing: chunky, blunt and cute, with big eyes and cloud wings that flap. The Abilities menu (I) now scrolls with the mouse wheel or the arrow keys. Sky Walk lands again when you press its key, and nothing sends you back while you float. The Parade Dragon and the Wooldrake riders are tucked away until their pictures are right.' },
   { big: true, title: 'VERSION 4.0: MOUNTS', text: 'Two rides to choose from at the roosts: the Cloudwing (now with a cloud chest, banded flank and a crest) or the Parade Dragon, a long pastel festival dragon that ripples as it flies. Pick one and the other flies off angry; beat Sky City and it comes back and forgives you. Some of the Mytochorpsis now ride Wooldrakes, shy cotton-wool sheep-dragons. The Cloud Whale has been drawn too.' },
   { big: true, title: 'VERSION 3.0: NEW MOVES', text: 'Spring Dash (three bounces), Echo Dash (your echo runs the dash back), and Slash Dash and Gust Dash join the dashes. Three moves are now held and let go: Charge Dash, Slam and Greatsword all get bigger the longer you hold. Second Skin is gone. The sky jungle on the clouds is much denser. Each move is hidden on a planet: Spring Dash on Corona, Echo Dash on Tempus, Charge Dash on Circuitra, Slam on Derma, Greatsword on Empyrean, Slash Dash on Flesheng, Gust Dash on Stormloom.' },
@@ -88,4 +89,4 @@ export const UPDATES = [
   { big: true, title: 'VERSION 1.1: THE PUPPET MASTER', text: 'A FINAL BOSS, THE BIG BOSS REWORK, THE GODS, HOVER MODE, HEAVEN AND THE ARK.' },
   { big: true, title: 'VERSION 1.0: FIRST FLIGHT', text: 'THE SHIP, THE FIRST PLANETS AND PIP, IN YOUR BROWSER.' },
 ];
-export const VERSION = '4.1';
+export const VERSION = '4.2';
