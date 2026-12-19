@@ -555,7 +555,7 @@ function bossTick(state, w, b, here, crew) {
       } else if (move === 'chimes') { // Squall: wind chimes hang in the ring. Strike one and it rings, and he reels
         if (w.chimes?.length) { b.exh = 60; w.gust = { x: b.x, y: b.y, t: 60, pull: true }; everyone(crew, 'SQUALL BREATHES IN. SHOOT THE WIND BACK, OR SLIP BETWEEN IT'); }
         else {
-          for (const k of [0, 1]) (w.chimes ??= []).push({ id: ++w.n, x: Math.max(x0 + 120, Math.min(x1 - 120, p.x + (k ? 230 : -230))), y: p.y - 130, t: 0, life: 1100, bub: 3, cool: 0, flash: 0 }); // two, up at the top of the ring
+          for (const k of [0, 1]) (w.chimes ??= []).push({ id: ++w.n, x: RING.x + (k ? 260 : -260), y: RING.y - 170, t: 0, /* the view holds still on the ring: hung from its top edge */ life: 1100, bub: 3, cool: 0, flash: 0 }); // two, up at the top of the ring
           w.whirl = { x: (x0 + x1) / 2, y: (y0 + y1) / 2 };
           everyone(crew, 'TWO WIND CHIMES, UP TOP, IN BUBBLES! CRACK A BUBBLE THREE TIMES, THEN RING THE CHIME FOR A SIXTH OF HIS HEALTH');
         }
@@ -673,7 +673,7 @@ function skirmish(state, w, crew) {
     if (++q.t > 0) for (const p of here) { const px = p.x - q.x, py = p.y - q.y; if (Math.abs(px * q.dy - py * q.dx) < q.w && Math.abs(px * q.dx + py * q.dy) < q.len) shove(p, q.dx * 5, q.dy * 5); }
   }
   w.winds = w.winds.filter(q => q.t < 130);
-  for (const c of w.chimes ??= []) { const pc = nearestTo(here, c); if (pc) c.y = pc.y - 130; /* hanging from the top edge of the screen */ c.t++; if (c.cool > 0) c.cool--; if (c.flash > 0) c.flash--; }
+  for (const c of w.chimes ??= []) { c.t++; if (c.cool > 0) c.cool--; if (c.flash > 0) c.flash--; }
   w.chimes = w.chimes.filter(c => c.t < c.life);
   if (!w.chimes.length) w.whirl = null;
   if (w.whirl) for (const p of here) { // a whirlpool of wind: round and round you go, a little inward all the time

@@ -3,6 +3,7 @@
 // `big` ones are what "BIG UPDATES ONLY" keeps. Keep it to releases worth reading.
 
 export const UPDATES = [
+  { title: 'VERSION 2.55', text: 'The wind chimes now really hang from the top edge of the screen: the view holds still on the ring, so they are fixed to its top, one each side of the middle.' },
   { title: 'VERSION 2.54', text: 'The wind chimes hang from the very top edge of the screen, and stay there as you move up and down.' },
   { title: 'VERSION 2.53', text: 'The chime bubbles are round soap bubbles with a slow rippling skin and a pink and green sheen. The two chimes appear at the top of your screen, one each side of you. Twisters start in the half of the arena you are not in, and cannot join together until they have lived a few seconds.' },
   { big: true, title: 'VERSION 2.52: TWO WIND CHIMES', text: 'Squall\'s Wind Chimes are now two plain tube chimes at the top of the ring, each in a wobbling baby-blue glass bubble. Crack a bubble three times, then ring the chime: each one takes a sixth of his health and stuns him for a moment.' },
@@ -84,4 +85,4 @@ export const UPDATES = [
   { big: true, title: 'VERSION 1.1: THE PUPPET MASTER', text: 'A FINAL BOSS, THE BIG BOSS REWORK, THE GODS, HOVER MODE, HEAVEN AND THE ARK.' },
   { big: true, title: 'VERSION 1.0: FIRST FLIGHT', text: 'THE SHIP, THE FIRST PLANETS AND PIP, IN YOUR BROWSER.' },
 ];
-export const VERSION = '2.54';
+export const VERSION = '2.55';
