@@ -561,7 +561,7 @@ export function tickLanded(state) {
     }
     const flyers = out.filter(p => p.power?.kind === 'float').map(p => [p, p.x, p.y]);
     pulling(state, out, () => world.tick?.(state, state.worlds[state.landed], out.filter(p => p.area === 'planet' && !p.deep)));
-    for (const [p, x, y] of flyers) if (Math.hypot(p.x - x, p.y - y) < 60) { p.x = x; p.y = y; } // nothing on the ground shoves a flyer
+    for (const [p, x, y] of flyers) if (p.power?.kind === 'float' && p.area === 'planet' && !p.deep && !p.ride && !p.launch && !p.sky && (p.x !== x || p.y !== y)) { p.x = x; p.y = y; } // nothing on the ground shoves a flyer, and nothing sends one back
     holdTick(state, barred);
     return;
   }

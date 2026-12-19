@@ -171,7 +171,8 @@ function aim(state, p, c) {
 function use(state, p, c) {
   const k = kit(p), slot = c.slot === 2 ? 2 : c.slot ? 1 : 0, id = slot === 2 ? k.tog : k.slots[slot];
   if (!id) return;
-  if (CHARGED.has(id) && !c.release) return; // held ones go off when the key is let go  if (id === 'float' && p.power?.kind === 'float' && p.area === 'planet') return land(state, p); // the same key brings you down
+  if (CHARGED.has(id) && !c.release) return; // held ones go off when the key is let go
+  if (id === 'float' && p.power?.kind === 'float' && p.area === 'planet') return land(state, p); // the same key brings you down
   if (id === 'veil' && p.power?.kind === 'veil') { p.power.life = p.power.t + 1; return; }
   if (id === 'stop') { const on = state.moveFx?.find(f => f.kind === 'stop' && f.who === p.id && f.life > 1e8); if (on) { on.life = on.t + 24; return; } }
   const springOpen = id === 'springdash' && k.spring && k.spring.n > 0 && state.tick <= k.spring.until, bounceNo = springOpen ? 3 - k.spring.n : 0;
@@ -342,6 +343,7 @@ function wear(state, p) {
   if (p.area === 'planet' && !solid) w.safe = [p.x, p.y];
   if (w.kind === 'float') p.floatY = Math.round(Math.min(1, w.t / 20, (w.life - w.t) / 20) * 46 + Math.sin(w.t * 0.11) * 5);
   if (w.t < w.life && p.area === 'planet') return;
+  if (w.kind === 'float' && p.area === 'planet' && solid) { w.life = w.t + 2; return; } // over a wall or the sea: you keep flying until there is ground, never sent back
   if (p.area === 'planet' && solid) [p.x, p.y] = w.safe; // never left inside a wall, or over nothing
   if (w.kind === 'veil' && w.hid) delete p.untouched;
   delete p.power;

@@ -14,7 +14,12 @@ const P = 3;
 let admin = false, slot = 0, hover = null, heard = 0, sent = '', shown = null, cheered = '', saw = 0;
 const inside = (x, y, [bx, by, bw, bh]) => x >= bx && x < bx + bw && y >= by && y < by + bh;
 const SLOT = i => (i === 2 ? [W - 108, H - 128, 94, 56] : [W - 210 + i * 102, H - 66, 94, 56]); // (2: the on-and-off one, TAB, above the others)
-const CELL = i => [66 + (i % 3) * 278, 96 + Math.floor(i / 3) * 68, 270, 64];
+let adminScroll = 0; // how far down the list of abilities is scrolled, in pixels
+const LIST_TOP = 90, LIST_H = 482, ROW_H = 68;
+const scrollMax = () => Math.max(0, Math.ceil(MOVE_IDS.length / 3) * ROW_H + 8 - LIST_H);
+const scrollBy = d => { adminScroll = Math.max(0, Math.min(scrollMax(), adminScroll + d)); };
+if (typeof window !== 'undefined') window.addEventListener('wheel', e => { if (admin) scrollBy(Math.sign(e.deltaY) * ROW_H); }, { passive: true });
+const CELL = i => [66 + (i % 3) * 278, 96 + Math.floor(i / 3) * ROW_H - adminScroll, 270, 64];
 const SLOTPICK = i => [590 + i * 130, 52, 120, 30];
 const lift = player => (player.area === 'deck' ? 86 : 0); // aboard, the boxes sit above the prompt bar and the deck's plan
 const rgb = (c, a = 1) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
@@ -46,9 +51,11 @@ export function moveInput(input, state, player, view, seen = [], fire = false) {
   if ((player.area !== 'planet' && player.area !== 'deck') || player.mini?.id) { admin = false; shown = null; return out; }
   const k = kit(player), won = player.got ? player.got.id + !!player.got.learned : '';
   if (won !== cheered) { cheered = won; if (won) sfx('glint', 100); }
-  if (pressed.has('i')) { admin = !admin; sfx(admin ? 'open' : 'close', 60); }
+  if (pressed.has('i')) { admin = !admin; adminScroll = 0; sfx(admin ? 'open' : 'close', 60); }
   if (admin) {
     if (pressed.has('escape')) admin = false;
+    if (pressed.has('arrowdown') || pressed.has('s')) scrollBy(ROW_H);
+    if (pressed.has('arrowup') || pressed.has('w')) scrollBy(-ROW_H);
     for (const c of input.clicks) out.used.add(c);
   }
   if (admin) {
@@ -56,7 +63,7 @@ export function moveInput(input, state, player, view, seen = [], fire = false) {
     if (pressed.has('2')) slot = 1;
     for (const c of input.clicks) {
       for (const i of [0, 1]) if (inside(c.x, c.y, SLOTPICK(i))) slot = i;
-      const n = MOVE_IDS.findIndex((_, i) => inside(c.x, c.y, CELL(i)));
+      const n = c.y >= LIST_TOP && c.y <= LIST_TOP + LIST_H ? MOVE_IDS.findIndex((_, i) => inside(c.x, c.y, CELL(i))) : -1;
       if (n >= 0) { out.push({ type: 'moveAdmin', id: MOVE_IDS[n], slot }); sfx('select', 60); }
     }
     return out;
@@ -708,12 +715,21 @@ export function hudMoves(ctx, state, player) {
   drawText(ctx, 'ADMIN: ABILITIES  (I CLOSES)', 70, 58, 2, '#fff');
   for (const i of [0, 1]) { const r = SLOTPICK(i); box(ctx, r, slot === i ? '#ffd65a' : '#4a4670'); small(ctx, `${i + 1}: ${keyName(ACT[i])} SLOT`, r[0] + r[2] / 2, r[1] + 10); }
   const where = id => Object.keys(HIDDEN).find(p => HIDDEN[p].includes(id)) ?? 'START';
+  ctx.save(); ctx.beginPath(); ctx.rect(56, LIST_TOP, W - 112, LIST_H); ctx.clip();
   MOVE_IDS.forEach((id, i) => {
     const r = CELL(i), [name, about, , col] = MOVES[id], on = carried(k).indexOf(id);
+    if (r[1] + r[3] < LIST_TOP || r[1] > LIST_TOP + LIST_H) return;
     box(ctx, r, on >= 0 ? '#ffd65a' : rgb(col, 0.7));
     icon(ctx, id, r[0] + 26, r[1] + 34, 5);
     drawText(ctx, name, r[0] + 52, r[1] + 8, 2, '#fff');
     drawText(ctx, about.toUpperCase().slice(0, 36), r[0] + 52, r[1] + 34, 1, 'rgb(205,210,240)');
     drawText(ctx, `${where(id).toUpperCase()}${on >= 0 ? on === 2 ? `  -  ON ${keyName('act3')}` : `  -  IN SLOT ${on + 1}` : PASSIVE.has(id) ? '  -  WORKS BY ITSELF' : ''}`, r[0] + 52, r[1] + 52, 1, 'rgb(150,160,210)');
   });
+  ctx.restore();
+  if (scrollMax() > 0) { // a scroll bar down the right edge, and a hint
+    const tr = LIST_H - 8, bar = Math.max(30, Math.round(tr * LIST_H / (LIST_H + scrollMax())));
+    ctx.fillStyle = 'rgba(74,70,112,0.7)'; ctx.fillRect(W - 62, LIST_TOP + 4, 8, tr);
+    ctx.fillStyle = '#ffd65a'; ctx.fillRect(W - 62, LIST_TOP + 4 + Math.round((tr - bar) * adminScroll / scrollMax()), 8, bar);
+    small(ctx, 'SCROLL: WHEEL OR UP / DOWN', 500, 72, 'rgb(150,160,210)', 1);
+  }
 }

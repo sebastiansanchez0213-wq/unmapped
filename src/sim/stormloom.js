@@ -128,6 +128,7 @@ export const BERRIES = [at0(-0.45, -0.35), at0(0.3, 0.55), at0(-0.5, 0.4), at0(0
 const [RX, RY] = at0(0.6, 0.12);
 export const ROOST = { x: RX, y: RY };
 /** The Parade Dragon's perch, a little way from the Cloudwing's. Take one, and the other is furious and leaves. */
+export const DRAGON_READY = false; // the Parade Dragon is off until its picture is approved
 export const DROOST = { x: RX + 250, y: RY + 10 };
 const skyCityDone = ws => { const w = Works.grow(ws); return w.step >= Works.STEPS.length - 1; };
 const MOUNTS = { bird: ['THE CLOUDWING', 'dragon'], dragon: ['THE PARADE DRAGON', 'bird'] };
@@ -310,7 +311,7 @@ function inReach(state, ws, player) {
   }
 
   if (!ws.tamed && dist(player, ROOST.x, ROOST.y) < 130) return { kind: 'tame', which: 'bird', x: ROOST.x, y: ROOST.y };
-  if (!ws.tamed && dist(player, DROOST.x, DROOST.y) < 130) return { kind: 'tame', which: 'dragon', x: DROOST.x, y: DROOST.y };
+  if (DRAGON_READY && !ws.tamed && dist(player, DROOST.x, DROOST.y) < 130) return { kind: 'tame', which: 'dragon', x: DROOST.x, y: DROOST.y };
   if (ws.tamed && ws.lost && !ws.regained && skyCityDone(ws)) { const at = ws.lost === 'bird' ? ROOST : DROOST; if (dist(player, at.x, at.y) < 130) return { kind: 'regain', which: ws.lost, x: at.x, y: at.y }; }
 
   if (ws.tamed && dist(player, ws.bird.x, ws.bird.y) < 150) return { kind: 'mount', x: ws.bird.x, y: ws.bird.y };
@@ -541,10 +542,10 @@ export const stormloom = {
       say(player, `SKYBERRIES (${Math.min(3, picked(ws))} OF 3)`);
     } else if (t.kind === 'tame') {
       if (picked(ws) < 3) return say(player, `IT SNIFFS YOUR HANDS. BRING ${3 - picked(ws)} MORE SKYBERRIES.`);
-      ws.tamed = true; ws.mount = t.which ?? 'bird'; ws.lost = MOUNTS[ws.mount][1];
-      const [name] = MOUNTS[ws.mount], other = MOUNTS[ws.lost][0];
+      ws.tamed = true; ws.mount = t.which ?? 'bird'; ws.lost = DRAGON_READY ? MOUNTS[ws.mount][1] : null;
+      const [name] = MOUNTS[ws.mount], other = ws.lost ? MOUNTS[ws.lost][0] : '';
       say(player, name + ' IS YOUR FRIEND');
-      tell(player, ws.mount === 'bird' ? 'It eats all three, hums, and tucks its head under your arm.' : 'It eats all three, ripples from head to tail, and coils round you.', 'Stand by it and press E to climb on. It has its own ideas about turning, so steer early. Press E over an island to get down. ' + other + ' saw you choose, screams, and flies off for good. Perhaps, once the city in the clouds is dealt with, it will forgive you.');
+      tell(player, ws.mount === 'bird' ? 'It eats all three, hums, and tucks its head under your arm.' : 'It eats all three, ripples from head to tail, and coils round you.', 'Stand by it and press E to climb on. It has its own ideas about turning, so steer early. Press E over an island to get down.' + (other ? ' ' + other + ' saw you choose, screams, and flies off for good. Perhaps, once the city in the clouds is dealt with, it will forgive you.' : ''));
     } else if (t.kind === 'regain') {
       ws.regained = true; ws.mount = t.which;
       say(player, MOUNTS[t.which][0] + ' HAS FORGIVEN YOU');

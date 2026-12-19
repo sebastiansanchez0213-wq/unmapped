@@ -7,6 +7,7 @@ import { hash } from '../sim/smallplanet.js';
 import { sfx } from './audio.js';
 import { wooldrake } from './mountart.js';
 
+const WOOLDRAKES = false; // off until the Wooldrake's picture is approved
 const S = 3, GW = 33, GH = 33, MID = 16, CELL = 300;
 // [wing, wing light, markings, skin, outline]
 const DYES = [
@@ -99,7 +100,7 @@ export function mytochorpsis(g, cx, cy, W, H, clock, viewer) {
       const back = p.moving && p.dy < 0 && Math.abs(p.dy) > Math.abs(p.dx);
       const img = picture(seed % DYES.length, open, step, back, (seed >> 3) % 3);
       const x = Math.round((p.x - cx) / S) * S, y = Math.round((p.y - cy) / S) * S, hop = p.moving && step % 2 ? S : 0;
-      if (seed % 3 === 0) { // some of them ride a Wooldrake, a cotton sheep-dragon, instead of walking
+      if (WOOLDRAKES && seed % 3 === 0) { // some of them ride a Wooldrake, a cotton sheep-dragon, instead of walking
         wooldrake(ctx, x, y, clock + seed, p.moving ? p.dx < 0 : seed % 2 === 0, seed % DYES.length, p.moving);
         if (near && Math.hypot(viewer.x - p.x, viewer.y - p.y) < 80) g.label('MY WOOLDRAKE IS SHY. SHE LIKES YOU.', x, y - 100, 1, DYES[seed % DYES.length][1]);
         return;

@@ -2,8 +2,8 @@
 // rope bridges, cloud trees, the creatures that fly, and the Cloudwing you ride. All square pixels, four to a dot.
 
 import { VIEW_W as W, VIEW_H as H } from '../sim/space.js';
-import { paradeDragon, wooldrake } from './mountart.js';
-import { MARSH, GLASS, inMarsh, onGlass, GROUND_KINDS, marshWet, MW, MH, PAD, ISLES, onBridge, BRIDGES, BERRIES, CLOUD, CLOUD_H, GEYSERS, geyser, KINDS, POND, PATHS, SNODES, SAMPLE_NAMES, ROOST, DROOST, FLIERS, SPECIES, WONDERS, WONDER_KINDS, CHAINS, LOOKS, coast, isleAt, flierAt } from '../sim/stormloom.js';
+import { paradeDragon, wooldrake, cloudwing } from './mountart.js';
+import { MARSH, GLASS, inMarsh, onGlass, GROUND_KINDS, marshWet, MW, MH, PAD, ISLES, onBridge, BRIDGES, BERRIES, CLOUD, CLOUD_H, GEYSERS, geyser, KINDS, POND, PATHS, SNODES, SAMPLE_NAMES, ROOST, DROOST, DRAGON_READY, FLIERS, SPECIES, WONDERS, WONDER_KINDS, CHAINS, LOOKS, coast, isleAt, flierAt } from '../sim/stormloom.js';
 import { hash, fbm } from '../sim/smallplanet.js';
 import { drawCrewMember } from './outfitart.js';
 import { sfx } from './audio.js';
@@ -504,7 +504,7 @@ function vent(ctx, x, y, st, t, i) {
     s.oval(0, -2, 44 + st.u * 30, 12 + st.u * 6, `rgba(255,255,255,${0.35 * fade})`); // a ring of gas along the ground
   }
 }
-export function cloudwing(ctx, x, y, t, flip, flying, part = 'all') {
+function cloudwingOld(ctx, x, y, t, flip, flying, part = 'all') {
   const s0 = pen(ctx, x, y), f = flip ? -1 : 1, SC = 0.72; // the Cloudwing is drawn a bit smaller than it was
   const s = { R: (a, b, w, h, c) => s0.R(a * SC, b * SC, w * SC, h * SC, c), oval: (a, b, rx, ry, c) => s0.oval(a * SC, b * SC, rx * SC, ry * SC, c), puff: (a, b, r, d, m, l) => s0.puff(a * SC, b * SC, r * SC, d, m, l) };
   const beat = flying ? Math.sin(t * 0.18) : Math.sin(t * 0.04) * 0.25;
@@ -689,7 +689,7 @@ export function standingStorm(g, ws, cx, cy, clock, viewer) {
       cloudwing(ctx, ROOST.x - cx, ROOST.y - cy - 4, clock, true, false);
       g.label('CLOUDWING', ROOST.x - cx, ROOST.y - cy + 40, 1, '#d0e8ff');
     } });
-    if (seen(DROOST.x, DROOST.y)) out.push({ id: 'droost', y: DROOST.y, draw: () => {
+    if (DRAGON_READY && seen(DROOST.x, DROOST.y)) out.push({ id: 'droost', y: DROOST.y, draw: () => {
       const s = pen(ctx, DROOST.x - cx, DROOST.y - cy);
       s.oval(0, 1, 30, 10, '#7a5844'); s.oval(0, -1, 25, 7, '#a88060'); s.oval(0, -1, 18, 4, '#e8d8c0');
       paradeDragon(ctx, DROOST.x - cx - 40, DROOST.y - cy - 36, clock, false, false);
