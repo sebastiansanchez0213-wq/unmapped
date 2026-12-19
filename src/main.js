@@ -27,7 +27,6 @@ import { setMode, COWORKER, SPECTATOR, AUTO_SPEED } from './sim/autoplay.js';
 import { LobbyPanel } from './client/lobbypanel.js';
 import { HoverPanel } from './client/hoverpanel.js';
 import { UpdatesTab } from './client/updatestab.js';
-import { TonguePanel } from './client/tonguepanel.js';
 import { SongPanel } from './client/songpanel.js';
 import { ART } from './client/worldart.js';
 import { VERSION } from './client/updates.js';
@@ -90,7 +89,6 @@ async function start() {
   const messages = new Messages();
   const hover = new HoverPanel();
   const updates = new UpdatesTab(); // the UPDATES tab, top right
-  const tongue = new TonguePanel();
   const songs = new SongPanel();
   const hoverIsOn = () => session.me === HOST_ID && !!session.state?.players[session.me]?.hover?.on;
   const death = new DeathScreen();
@@ -341,7 +339,7 @@ function tabsFor(state) {
       // The one place player input meets the simulation.
       const state = session.state;
       const pausing = input.pressed.has('escape') && state && !state.dead && !panel.isOpen && !chat.typing && !cinema.up && tabsFor(state)
-        && !side.up && !songs.open && !tongue.open && !updates.open && !hover.menu && !hover.placing
+        && !side.up && !songs.open && !updates.open && !hover.menu && !hover.placing
         && !screens.planet.ark.up && !ART[state.landed]?.captures?.();
       let commands = [];
       if (wasDead && state && !state.dead) { // a new game, started from the death screen (or a save loaded there)
@@ -374,7 +372,7 @@ function tabsFor(state) {
         chat.busy = hover.typing() || !!(state.players[session.me]?.mini?.id || state.players[session.me]?.nearClock); // T is not the chat key there
         // hovermode (O) is yours when you are playing alone or hosting; its keys come before everything
         const typing = hover.typing(); // hovermode's search box takes the letters
-        const book = typing ? { input, commands: [] } : tongue.update(blocked ? noInput : updates.update(input), state, session.me); // the book of tongues (L) takes the keys while open
+        const book = typing ? { input, commands: [] } : { input: blocked ? noInput : updates.update(input), commands: [] };
         const raw = typing ? book.input : songs.update(book.input, hoverIsOn()); // admin mode's SOUNDTRACKS tab (K)
         const hovering = session.me === HOST_ID ? hover.update(raw, state, session.me) : { input: raw, commands: [] };
         const own = hovering.input;
@@ -504,7 +502,6 @@ function tabsFor(state) {
         if (tabsFor(session.state)) side.draw(ctx);
         if (session.me === HOST_ID) hover.draw(ctx, session.state, session.me);
         songs.draw(ctx, hoverIsOn());
-        tongue.draw(ctx, session.state, session.me);
         cinema.draw(ctx);
         drawRecall(ctx, session.state);
       }

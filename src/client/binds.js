@@ -5,7 +5,9 @@ import { prefs, savePrefs } from './prefs.js';
 
 /** [the name the game listens for, what it says, the key to begin with]. 'mouse' is a left click. */
 export const ACTIONS = [['act1', 'ABILITY 1', 'mouse'], ['act2', 'ABILITY 2', ' '], ['act3', 'TOGGLE POWER', 'tab'], ['shift', 'SPRINT', 'shift'], ['e', 'USE', 'e'],
-  ['w', 'UP', 'w'], ['s', 'DOWN', 's'], ['a', 'LEFT', 'a'], ['d', 'RIGHT', 'd']];
+  ['w', 'UP', 'w'], ['s', 'DOWN', 's'], ['a', 'LEFT', 'a'], ['d', 'RIGHT', 'd'],
+  ['f', 'BAG AND TOOLS', 'f'], ['m', 'MAP', 'm'], ['j', 'NOTEPAD ON / OFF', 'j'], ['q', 'MASK AND HAT', 'q'], ['g', 'STRINGS / PLANET CLUMP / FOLD DRIVE', 'g'],
+  ['r', 'VIEW / RESIGN CHESS', 'r'], ['h', 'SHIP READOUTS', 'h'], ['i', 'CHOOSE YOUR ATTACKS', 'i'], ['v', 'FREEZE THE ARK', 'v']];
 const ALWAYS = [' ', 'enter', 'escape', 'tab']; // these also stay themselves, for boxes and menus
 export const bound = id => prefs.binds?.[id] ?? ACTIONS.find(a => a[0] === id)[2];
 export const keyName = id => { const k = bound(id); return k === 'mouse' ? 'CLICK' : k === ' ' ? 'SPACE' : k.replace('arrow', '').toUpperCase(); };

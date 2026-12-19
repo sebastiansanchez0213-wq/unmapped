@@ -20,7 +20,6 @@ import { createAboard, resetSystems, tickShip, breakOut, die, sheltered, BREACH 
 import { BUILT, land, tickLanded, primerCommand } from './primer.js';
 import { EVENT, CLIENT_DOES, did, canSkip } from './school.js';
 import { hoverCommand } from './hover.js';
-import { tongueCommand, tickTongue } from './tongue.js';
 import { ignite, fix, doorsChanged, FIRE } from './shipsim.js';
 import { GREEN, STORE } from './deck.js';
 
@@ -179,7 +178,6 @@ export function step(state, commands = []) {
   tickSchool(state);
   storyTick(state);
   recallTick(state);
-  tickTongue(state);
 
   if (state.landed) { // standing on a planet: no flight, and the ship's systems rest
     state.moving = false;
@@ -294,7 +292,6 @@ function applyCommand(state, c, events) {
       dropEmptySeatQuestion(state);
       return;
   }
-  if (tongueCommand(state, player, c)) return;
   if (player.id === HOST_ID && hoverCommand(state, player, c)) return;
   if (player.area === 'deck' && movesCommand(state, player, c)) return;
   if (arkCommand(state, player, c)) return;

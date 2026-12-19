@@ -3,6 +3,7 @@
 // `big` ones are what "BIG UPDATES ONLY" keeps. Keep it to releases worth reading.
 
 export const UPDATES = [
+  { big: true, title: 'VERSION 2.42: EVERY KEY, AND NO TONGUES', text: 'SETTINGS, then CONTROLS, now lists every key (bag, map, notepad, mask, strings, view, ship readouts, choose attacks, freeze) next to what it does, and you can change any of them. Pip tells you them all in the tutorial. The book of tongues (L) and its alien languages are gone.' },
   { big: true, title: 'VERSION 2.41: NO MORE CLICK-TO-BAG', text: 'Clicking yourself no longer opens your inventory. Press F for it.' },
   { big: true, title: 'VERSION 2.40: ONE CLOUD, THE WIND', text: 'For now the sewer story is one fight: the Stillers, then Squall, the wind cloud, with no cutscenes in between and a short goodbye from Nimbus after. Haze, Cirra, Volta and Vesper wait for later. Squall is all wind: lanes of wind that carry you, a cyclone that drags you in with one gap, twisters, a rush that leaves a wake throwing you sideways, and a tempest of four lanes turning like a windmill with the calm in the middle.' },
   { big: true, title: 'VERSION 2.39: NOTHING ESSENTIAL BREAKS', text: 'You can still hit Pip, terminals, people, shrines, clocks, reactors, chests, signs, quest items and the like, and they shake, but they can no longer be broken away. Rocks, bushes and loose clutter still break.' },
@@ -71,4 +72,4 @@ export const UPDATES = [
   { big: true, title: 'VERSION 1.1: THE PUPPET MASTER', text: 'A FINAL BOSS, THE BIG BOSS REWORK, THE GODS, HOVER MODE, HEAVEN AND THE ARK.' },
   { big: true, title: 'VERSION 1.0: FIRST FLIGHT', text: 'THE SHIP, THE FIRST PLANETS AND PIP, IN YOUR BROWSER.' },
 ];
-export const VERSION = '2.41';
+export const VERSION = '2.42';
