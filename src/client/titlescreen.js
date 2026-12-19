@@ -21,7 +21,7 @@ const ICON = ['play', 'gear', 'book', 'star', 'play'];
 const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
 
 const button = i => {
-  const w = 200, gap = 22, x0 = W / 2 - Math.trunc((BUTTON.length * w + (BUTTON.length - 1) * gap) / 2);
+  const gap = 12, w = Math.trunc((W - 32 - gap * (BUTTON.length - 1)) / BUTTON.length), x0 = W / 2 - Math.trunc((BUTTON.length * w + (BUTTON.length - 1) * gap) / 2);
   return [x0 + i * (w + gap), H - 82, w, 52];
 };
 const inside = (x, y, [bx, by, bw, bh]) => x >= bx && x < bx + bw && y >= by && y < by + bh;
@@ -239,7 +239,7 @@ export class TitleScreen {
       drawText(ctx, b, mid - Math.trunc(textWidth(b, 1) / 2), top + 26, 1, 'rgb(200,210,240)');
     }
     this.honours(ctx);
-    BUTTON.forEach((text, i) => pixelButton(ctx, button(i), text, { tone: TONE[i], icon: ICON[i], over: !this.board && inside(this.x, this.y, button(i)), scale: 3 }));
+    BUTTON.forEach((text, i) => pixelButton(ctx, button(i), text, { tone: TONE[i], icon: ICON[i], over: !this.board && inside(this.x, this.y, button(i)), scale: 2 }));
     { const [bx, by, bw, bh] = button(BUTTON.indexOf('TEST MODE')); drawText(ctx, TEST_MODE.label, bx + bw / 2 - textWidth(TEST_MODE.label, 1) / 2, by + bh + 8, 1, 'rgb(255,214,90)'); }
     const foot = 'POINT AT THE PLANETS.  CLICK THE SKY.';
     drawText(ctx, foot, W / 2 - Math.trunc(textWidth(foot, 1) / 2), H - 12, 1, 'rgb(160,175,220)');
