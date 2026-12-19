@@ -238,9 +238,9 @@ function plantsOf(i) {
     }
     growth.set(i, list);
     return list;
-  }  for (let n = 0; n < rx * ry / (cl ? 1500 : chain === 2 ? 3600 : 11000) && list.length < (cl ? 260 : 110); n++) {
+  }  for (let n = 0; n < rx * ry / (cl ? 800 : chain === 2 ? 3600 : 11000) && list.length < (cl ? 520 : 110); n++) {
     const px = x + (hash(n, i, 70) * 2 - 1) * rx, py = y + (hash(i, n, 71) * 2 - 1) * ry;
-    if (cl) { if (((px - x) / rx) ** 2 + ((py - y) / ry) ** 2 > 0.62 || FLIERS.some(f => f[0] >= 12 && Math.hypot(px - f[1], py - f[2]) < 230) || GEYSERS.some(v => Math.hypot(px - v.to[0], py - v.to[1]) < 260) || list.some(p => Math.hypot(p.x - px, p.y - py) < 34)) continue; const hh = hash(n, i, 72); list.push({ x: Math.round(px), y: Math.round(py), kind: hh < 0.4 ? Math.floor(hh * 5) % 2 : hh < 0.5 ? 2 : hh < 0.62 ? 4 : hh < 0.82 ? 5 : 6, chain: 0, n, cloud: true, sc: 0.5 + hash(n, i, 73) * 0.85 }); continue; } // messy: lots of them, close together, all different sizes
+    if (cl) { if (((px - x) / rx) ** 2 + ((py - y) / ry) ** 2 > 0.8 || FLIERS.some(f => f[0] >= 12 && Math.hypot(px - f[1], py - f[2]) < 230) || GEYSERS.some(v => Math.hypot(px - v.to[0], py - v.to[1]) < 260) || list.some(p => Math.hypot(p.x - px, p.y - py) < 22)) continue; const hh = hash(n, i, 72); list.push({ x: Math.round(px), y: Math.round(py), kind: hh < 0.4 ? Math.floor(hh * 5) % 2 : hh < 0.5 ? 2 : hh < 0.62 ? 4 : hh < 0.82 ? 5 : 6, chain: 0, n, cloud: true, sc: 0.5 + hash(n, i, 73) * 0.85 }); continue; } // messy: lots of them, close together, all different sizes
     if (isleAt(px, py, 90) !== i || (Math.abs(px - PAD.x) < 560 && py > PAD.y - 400 && py < PAD.down + 400)) continue; // not under the ship
     if (WONDERS.some(w => Math.hypot(px - w.x, py - w.y) < 230)) continue;
     if (i === 0 && Math.hypot((px - POND.x) / POND.rx, (py - POND.y) / POND.ry) < 1.2) continue;

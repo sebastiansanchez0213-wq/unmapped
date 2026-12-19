@@ -26,13 +26,23 @@ export const MOVES = {
   rewind: ['REWIND', 'Go back to where you just were.', 90, [200, 160, 255], 'THE BENT HAND'],
   homing: ['SEEKERS', 'Three drones curve in on a target.', 50, [120, 255, 160], 'THE SEEKER CHIP'],
   beam: ['ARC BEAM', 'A hard line of current.', 55, [90, 230, 255], 'THE SPARK COIL'],
-  veil: ['SECOND SKIN', 'Nothing can touch you. Press: on or off.', 30, [224, 206, 255], 'THE SHED SKIN'],
   echo: ['ECHO', 'Shout. It rings out wider and wider.', 40, [200, 235, 255], 'THE HOLLOW BELL'],
   fire: ['HELLFIRE', 'Lob fire. The ground burns on.', 90, [255, 130, 40], 'THE EMBER COAL'],
   halo: ['PILLAR OF LIGHT', 'Heaven strikes where you aim.', 75, [255, 244, 190], 'THE WHITE RING'],
+  slashdash: ['SLASH DASH', 'Dash, and cut everything you pass through.', 28, [235, 244, 255], 'THE RAZOR WIND'],
+  gustdash: ['GUST DASH', 'Dash, and throw everything near you aside.', 30, [200, 235, 255], 'THE WINDCALLER'],
+  springdash: ['SPRING DASH', 'Bounce forward. Press again in the air: two more bounces, each one farther.', 30, [200, 255, 190], 'THE COILED STEM'],
+  echodash: ['ECHO DASH', 'Dash, and a moment later your echo dashes back along the same path.', 40, [200, 235, 255], 'THE REPEATING BELL'],
+  chargedash: ['CHARGE DASH', 'Hold, then let go: the longer you held, the longer and faster the dash.', 30, [170, 235, 255], 'THE WOUND SPRING'],
+  slam: ['SLAM', 'Hold, then let go: a shockwave that rings out wider the longer you held.', 45, [255, 200, 150], 'THE HEAVY STONE'],
+  greatsword: ['GREATSWORD', 'Hold, then let go: a huge sweep, wider the longer you held.', 40, [235, 244, 255], 'THE GREAT BLADE'],
   rod: ['CLOUD SHOT', 'A little piece of cloud, thrown where you aim. It hurts what it hits.', 20, [196, 232, 255], 'NIMBUS\'S CLOUD'], // (lent in the Works, and sold there afterwards)
 };
 export const MOVE_IDS = Object.keys(MOVES);
+/** A dash that does something more. They all burst forward like a dash first. */
+export const DASHES = new Set(['dash', 'slashdash', 'gustdash', 'springdash', 'echodash', 'chargedash']);
+/** These are held and let go: the longer the hold, the more of it. */
+export const CHARGED = new Set(['chargedash', 'slam', 'greatsword']);
 /** Pressed once they are on, pressed again they are off. Two of them run down a meter while on, which fills again. */
 export const TOGGLES = new Set(['float', 'veil', 'stop', 'wisps']);
 export const JUICE = 240, JUICE_MIN = 60; // (four seconds of it; this much before it will start again)
@@ -45,14 +55,14 @@ const tell = (p, text) => { p.notice = text; p.noticeId = (p.noticeId ?? 0) + 1;
 export const PASSIVE = new Set();
 /** Where the hidden ones lie: two to a planet. */
 export const HIDDEN = {
-  Primer: ['blink'], Stormloom: ['float', 'thunder'], Corona: ['pulse', 'blister'], Flesheng: ['grapple', 'lash'], Osseon: ['spikes', 'wisps'],
-  Tempus: ['stop', 'rewind'], Circuitra: ['homing', 'beam'], Derma: ['veil', 'echo'], Empyrean: ['fire', 'halo'],
+  Primer: ['blink'], Stormloom: ['float', 'thunder', 'gustdash'], Corona: ['pulse', 'blister', 'springdash'], Flesheng: ['grapple', 'lash', 'slashdash'], Osseon: ['spikes', 'wisps'],
+  Tempus: ['stop', 'rewind', 'echodash'], Circuitra: ['homing', 'beam', 'chargedash'], Derma: ['echo', 'slam'], Empyrean: ['fire', 'halo', 'greatsword'],
 };
 export const RANGE = 460;
 export function kit(player) {
   const k = (player.kit ??= { slots: ['slash', 'dash'], cool: [0, 0, 0], n: 0 });
   for (const i of [0, 1]) if (!MOVES[k.slots[i]]) k.slots[i] = i ? 'dash' : 'slash'; // (an ability that has since been taken out)
-  if (k.tog && !TOGGLES.has(k.tog)) delete k.tog;
+  if (k.tog && (!TOGGLES.has(k.tog) || !MOVES[k.tog])) delete k.tog; // (a power that has since been taken out)
   // the on-and-off ones have their own button (TAB), so that both attack buttons stay for attacking
   for (const i of [0, 1]) if (TOGGLES.has(k.slots[i])) {
     k.tog ??= k.slots[i];
@@ -123,7 +133,7 @@ function add(state, o) {
 }
 
 /** What each kind of blow takes off a health bar. */
-const DAMAGE = { slash: 3, cloud: 3, fog: 1, arc: 2, bolt: 2, hook: 2, fire: 4, spark: 5, blood: 3, bone: 4, soul: 2, light: 4 };
+const DAMAGE = { stone1: 3, stone2: 5, stone3: 8, slash: 3, cloud: 3, fog: 1, arc: 2, bolt: 2, hook: 2, fire: 4, spark: 5, blood: 3, bone: 4, soul: 2, light: 4 };
 const crew = state => Object.values(state.players).filter(q => q.area === 'planet' && !q.deep);
 /** A blow on one creature: it is shoved away from (x, y), hurt, and a burst marks the spot. */
 function strike(state, p, t, x, y, push, col) {
@@ -161,27 +171,40 @@ function aim(state, p, c) {
 function use(state, p, c) {
   const k = kit(p), slot = c.slot === 2 ? 2 : c.slot ? 1 : 0, id = slot === 2 ? k.tog : k.slots[slot];
   if (!id) return;
-  if (id === 'float' && p.power?.kind === 'float' && p.area === 'planet') return land(state, p); // the same key brings you down
+  if (CHARGED.has(id) && !c.release) return; // held ones go off when the key is let go  if (id === 'float' && p.power?.kind === 'float' && p.area === 'planet') return land(state, p); // the same key brings you down
   if (id === 'veil' && p.power?.kind === 'veil') { p.power.life = p.power.t + 1; return; }
   if (id === 'stop') { const on = state.moveFx?.find(f => f.kind === 'stop' && f.who === p.id && f.life > 1e8); if (on) { on.life = on.t + 24; return; } }
-  if (k.cool[slot] > 0 || (p.area !== 'planet' && p.area !== 'deck') || p.deep || p.mini?.id) return;  if (p.engrave) return;
+  const springOpen = id === 'springdash' && k.spring && k.spring.n > 0 && state.tick <= k.spring.until, bounceNo = springOpen ? 3 - k.spring.n : 0;
+  const q = CHARGED.has(id) ? Math.min(1, (k.charging?.slot === slot ? k.charging.t : 0) / 60) : 0;
+  if (CHARGED.has(id)) delete k.charging;
+  if ((k.cool[slot] > 0 && !springOpen) || (p.area !== 'planet' && p.area !== 'deck') || p.deep || p.mini?.id) return;  if (p.engrave) return;
   if (PASSIVE.has(id)) return; // (it works by itself)
   if ((id === 'veil' || id === 'stop') && juice(p, id) < JUICE_MIN) return tell(p, `${MOVES[id][0]} IS STILL FILLING UP`);
   if (id === 'veil' && p.power?.kind === 'float' && p.area === 'planet' && !footing(state, p)) return tell(p, 'LAND FIRST');
   if (p.puppet) { p.notice = 'THE PUPPET MASTER HAS YOUR POWERS'; p.noticeId = (p.noticeId ?? 0) + 1; return; }
-  k.cool[slot] = MOVES[id][2];
+  if (id === 'springdash') { // two more bounces within a moment, then the wait
+    if (springOpen) { k.spring.n--; k.spring.until = state.tick + 50; k.cool[slot] = k.spring.n > 0 ? 0 : MOVES[id][2]; if (k.spring.n <= 0) delete k.spring; }
+    else { k.spring = { n: 2, until: state.tick + 50 }; k.cool[slot] = 0; }
+  } else k.cool[slot] = MOVES[id][2];
   k.n++;
   const a = aim(state, p, c), deck = p.area === 'deck';
   const base = { x: p.x, y: p.y, who: p.id, lift: deck ? 0 : p.lift ?? 0, on: deck ? 'deck' : state.landed };
   const face = () => { p.face = Math.abs(a.dx) > Math.abs(a.dy) ? (a.dx < 0 ? 'left' : 'right') : a.dy < 0 ? 'up' : 'down'; };
-  if (id === 'dash') { // the way you are walking; standing still, toward the mouse
+  if (DASHES.has(id)) { // the way you are walking; standing still, toward the mouse (the better dashes do more on the way)
     const kx = p.keys?.x ?? 0, ky = p.keys?.y ?? 0, d = Math.hypot(kx, ky);
     const dx = d ? kx / d : a.dx, dy = d ? ky / d : a.dy;
-    add(state, { ...base, kind: 'dash', dx, dy, face: p.face, life: 26, trail: [[p.x, p.y]] });
+    add(state, { ...base, kind: 'dash', variant: id, m: id === 'chargedash' ? 1 + 2.2 * q : id === 'springdash' ? 1 + 0.3 * bounceNo : 1, cut: {}, dx, dy, face: p.face, life: 26, trail: [[p.x, p.y]] });
     if (deck) { p.vx = dx * 9; p.vy = dy * 9; }
     return;
   }
   face();
+  if (id === 'slingshot') { // a stone, lobbed as far as you held
+    const far = 150 + 430 * q, d = Math.hypot(a.x - p.x, a.y - p.y) || 1, reach = a.t || Number.isFinite(c.ax) ? Math.min(far, d) : far, tx = p.x + a.dx * reach, ty = p.y + a.dy * reach, dur = 14 + Math.round(reach / 30);
+    add(state, { ...base, kind: 'fireball', stone: q < 0.34 ? 'stone1' : q < 0.75 ? 'stone2' : 'stone3', q, sx: p.x, sy: p.y, tx, ty, z: 20, dur, life: dur, trail: [] });
+    return;
+  }
+  if (id === 'slam') { add(state, { ...base, kind: 'echo', sc: 0.6 + 1.8 * q, life: 30, done: [], slam: true }); blast(state, p, p.x, p.y, 60 + 60 * q, 50, q > 0.5 ? 'bone' : 'slash'); return; }
+  if (id === 'greatsword') { add(state, { ...base, kind: 'sweep', ang: Math.atan2(a.dy, a.dx), r: 90 + 130 * q, q, life: 16, hit: {} }); return; }
   const at = (kind, more) => add(state, { ...base, kind, ...more });
   const tx = a.x, ty = a.y, off = { who: p.id };
   if (id === 'float' || id === 'veil') { // powers you wear for a while
@@ -253,6 +276,7 @@ export function movesCommand(state, player, c) {
   if (player.area === 'planet' && (c.type === 'move' || c.type === 'moveLock' || c.type === 'moveSee') && c.things) { register(state, c.things); tuck(state, player); }
   if (c.type === 'moveSee') return true;
   if (c.type === 'move') { use(state, player, c); return true; }
+  if (c.type === 'moveHold') { const k = kit(player), s = c.slot ? 1 : 0; if (CHARGED.has(k.slots[s]) && k.cool[s] <= 0 && player.area === 'planet' && !player.puppet) k.charging = { slot: s, t: 0 }; return true; }
   if (c.type === 'moveAim') { if (Number.isFinite(c.ax) && Number.isFinite(c.ay)) kit(player).aim = [c.ax, c.ay]; return true; } // the mouse, while shots are out
   if (c.type === 'moveLock') { kit(player).lock = c.key ?? null; return true; }
   if (c.type === 'moveTake') { // put what lies here in place of one of your two; what comes out is left lying in its place
@@ -333,8 +357,17 @@ function step(state, f) {
   const found = () => (f.key && f.on === state.landed ? targets(state).find(t => t.key === f.key) : null);
   if (f.kind === 'dash') {
     if (f.t <= 12) {
-      if (p.area === 'planet') slide(state, p, f.dx, f.dy, 16);
-      f.trail.push([p.x, p.y]);
+      if (p.area === 'planet') slide(state, p, f.dx, f.dy, 16 * (f.m ?? 1));
+      f.trail.push([p.x, f.variant === 'springdash' ? p.y - Math.sin(f.t / 12 * Math.PI) * (40 + 16 * (f.m - 1) * 3) : p.y]);
+      const v = f.variant;
+      if (v === 'echodash') { if (f.t === 1) f.from = [f.x, f.y]; if (f.t === 12) add(state, { kind: 'echoghost', who: f.who, x: p.x, y: p.y, ex: p.x, ey: p.y, sx: f.from[0], sy: f.from[1], face: f.face, life: 46, cut: {}, lift: f.lift, on: f.on }); }
+      if (v === 'springdash' && f.t === 12) add(state, { kind: 'impact', x: p.x, y: p.y, life: 14, col: 'cloud', lift: f.lift, on: f.on });
+      if (p.area === 'planet' && v && v !== 'dash') {
+        if (v === 'slashdash') { for (const q of targets(state)) if (!f.cut[q.key] && Math.hypot(q.x - p.x, q.y - p.y) < q.r + 64) { f.cut[q.key] = 1; strike(state, p, q, p.x, p.y, 50, 'slash'); } } // cuts whatever you pass, once each
+        else if ((v === 'firedash' || v === 'frostdash') && f.t % 2 === 0) add(state, { kind: 'burn', x: p.x, y: p.y + 10, life: 120, s: 0.55, ice: v === 'frostdash', lift: f.lift, on: f.on, who: f.who }); // a trail that stays
+        else if (v === 'gustdash') blast(state, p, p.x, p.y, 96, 60, 'fog');
+        else if (v === 'thunderdash' && f.t === 12) { add(state, { kind: 'impact', x: p.x, y: p.y - 14, life: 18, col: 'bolt', lift: f.lift, on: f.on }); add(state, { kind: 'scorch', x: p.x, y: p.y + 14, life: 90, lift: f.lift, on: f.on, col: 'bolt' }); blast(state, p, p.x, p.y, 110, 60, 'bolt'); }
+      }
     }
   } else if (f.kind === 'bolt') {
     const lock = found(), [gx, gy] = lock ? [lock.x, lock.y - 14] : kit(p).aim ?? [f.x, f.y];
@@ -423,6 +456,18 @@ function step(state, f) {
       if (d <= 40) f.t = f.life;
       else { f.hx += (hx - f.hx) / d * 38; f.hy += (hy - f.hy) / d * 38; }
     }
+  } else if (f.kind === 'echoghost') { // the echo: after a beat, it runs the dash backwards and cuts what is in the way
+    if (f.t > 22) {
+      const u = Math.min(1, (f.t - 22) / 18); f.x = f.ex + (f.sx - f.ex) * u; f.y = f.ey + (f.sy - f.ey) * u;
+      if (p.area === 'planet') for (const q of targets(state)) if (!f.cut[q.key] && Math.hypot(q.x - f.x, q.y - f.y) < q.r + 56) { f.cut[q.key] = 1; strike(state, p, q, f.x, f.y, 50, 'slash'); }
+    }
+  } else if (f.kind === 'sweep') { // one wide cut, in an arc in front of you
+    f.x = p.x; f.y = p.y;
+    if (f.t === 3 && p.area === 'planet') for (const q of targets(state)) {
+      const dx = q.x - f.x, dy = q.y - f.y, d = Math.hypot(dx, dy); if (d > f.r + q.r) continue;
+      let da = Math.atan2(dy, dx) - f.ang; da = Math.atan2(Math.sin(da), Math.cos(da));
+      if (Math.abs(da) < 1.35) strike(state, p, q, f.x, f.y, 70 + 50 * f.q, f.q > 0.55 ? 'bone' : 'slash');
+    }
   } else if (f.kind === 'fireball') {
     const t = found();
     if (t) { f.tx = t.x; f.ty = t.y; }
@@ -432,14 +477,18 @@ function step(state, f) {
     f.x = f.sx + (f.tx - f.sx) * u;
     f.y = f.sy + (f.ty - f.sy) * u;
     f.z = 26 * (1 - u) + Math.sin(u * Math.PI) * 120;
-    if (f.t >= f.dur) {
+    if (f.t >= f.dur && f.stone) {
+      add(state, { kind: 'impact', x: f.tx, y: f.ty - 8, life: 16, col: 'slash', lift: f.lift, on: f.on });
+      blast(state, p, f.tx, f.ty, 34 + 30 * f.q, 40 + 40 * f.q, f.stone);
+      f.life = f.t;
+    } else if (f.t >= f.dur) {
       add(state, { kind: 'boom', x: f.tx, y: f.ty, life: 34, lift: f.lift, on: f.on });
       add(state, { kind: 'burn', x: f.tx, y: f.ty, life: 160, lift: f.lift, on: f.on, who: f.who });
       blast(state, p, f.tx, f.ty, 80, 70, 'fire');
       bump(state, f, f.tx - 30, f.ty); bump(state, f, f.tx + 30, f.ty - 20);
     }
   } else if (f.kind === 'burn') {
-    if (f.t % 36 === 0 && f.t < 100) blast(state, p, f.x, f.y, 62, 0, 'fire');
+    if (f.t % 36 === 0 && f.t < 100) blast(state, p, f.x, f.y, 62 * (f.s ?? 1), 0, f.ice ? 'fog' : 'fire');
   } else if (f.kind === 'thunder') {
     const t = found();
     if (t && f.t < 10) { f.x = t.x; f.y = t.y; }
@@ -520,8 +569,8 @@ function step(state, f) {
     f.x = p.x; f.y = p.y;
     if (f.t === 8 || f.t === 18) for (let d = 60; d <= RANGE; d += 80) { blast(state, p, f.x + f.dx * d, f.y + f.dy * d, 42, 24, 'spark'); if (f.t === 8) bump(state, f, f.x + f.dx * d, f.y + f.dy * d); }
   } else if (f.kind === 'echo') {
-    const r = 30 + f.t * 8;
-    if (p.area === 'planet') for (const t of targets(state)) if (!f.done.includes(t.key) && Math.abs(Math.hypot(t.x - f.x, t.y - f.y) - r) < 34) { f.done.push(t.key); strike(state, p, t, f.x, f.y, 64, 'bone'); }
+    const r = 30 + f.t * 8 * (f.sc ?? 1);
+    if (p.area === 'planet') for (const t of targets(state)) if (!f.done.includes(t.key) && Math.abs(Math.hypot(t.x - f.x, t.y - f.y) - r) < 34 * Math.max(1, f.sc ?? 1)) { f.done.push(t.key); strike(state, p, t, f.x, f.y, 64, 'bone'); }
     if (f.t % 7 === 0) for (let i = 0; i < 7; i++) bump(state, f, f.x + Math.cos(i * 0.9 + f.t) * r, f.y + Math.sin(i * 0.9 + f.t) * r * 0.6);
   } else if (f.kind === 'halo') {
     const t = found();
@@ -573,7 +622,9 @@ function strip(state, p) {
 
 /** Once a tick: cooldowns, and everything still in the air. */
 export function movesTick(state) {
-  for (const p of Object.values(state.players)) if (p.kit) { p.kit.cool = p.kit.cool.map(c => Math.max(0, c - 1)); if (p.puppet) strip(state, p); else companions(state, p); engraving(state, p); showing(p); wear(state, p);
+  for (const p of Object.values(state.players)) if (p.kit) { p.kit.cool = p.kit.cool.map(c => Math.max(0, c - 1));
+    if (p.kit.charging) { if (p.area !== 'planet') delete p.kit.charging; else p.kit.charging.t = Math.min(90, p.kit.charging.t + 1); }
+    if (p.kit.spring && state.tick > p.kit.spring.until) { const s = p.kit.slots.indexOf('springdash'); if (s >= 0) p.kit.cool[s] = Math.max(p.kit.cool[s], MOVES.springdash[2]); delete p.kit.spring; } if (p.puppet) strip(state, p); else companions(state, p); engraving(state, p); showing(p); wear(state, p);
     for (const id of ['veil', 'stop']) if (p.kit.juice?.[id] < JUICE && !toggledOn(state, p, id)) p.kit.juice[id] = Math.min(JUICE, p.kit.juice[id] + 0.34); }
   spots(state);
   propsTick(state);

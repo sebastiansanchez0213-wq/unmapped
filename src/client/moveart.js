@@ -3,7 +3,7 @@
 // boxes at the bottom (Z and C), the question beside a hidden item, and the admin's list (I).
 
 import { bound, keyName } from './binds.js';
-import { carried, TOGGLES, toggledOn, juice, JUICE, JUICE_MIN, MOVES, MOVE_IDS, HIDDEN, RANGE, PASSIVE, kit, nearSpot } from '../sim/moves.js';
+import { carried, CHARGED, TOGGLES, toggledOn, juice, JUICE, JUICE_MIN, MOVES, MOVE_IDS, HIDDEN, RANGE, PASSIVE, kit, nearSpot } from '../sim/moves.js';
 import { targets } from '../sim/movehits.js';
 import { VIEW_W as W, VIEW_H as H } from '../sim/space.js';
 import { drawCrewMember } from './outfitart.js';
@@ -112,7 +112,12 @@ export function moveInput(input, state, player, view, seen = [], fire = false) {
       out.push({ type: 'wispSend', things: things(), ...(at ? { ax: Math.round(at.x), ay: Math.round(at.y) } : {}) });
       continue;
     }
-    if (pressed.has(key) || click) out.push({ type: 'move', slot: i, things: things(), ...(at && !click ? { ax: Math.round(at.x), ay: Math.round(at.y) } : {}) });
+    if (i < 2 && CHARGED.has(k.slots[i]) && bound(key) !== 'mouse' && !click) { // hold to charge, let go to use
+      if (pressed.has(key)) out.push({ type: 'moveHold', slot: i });
+      else if (k.charging?.slot === i && !input.held.has(key)) out.push({ type: 'move', slot: i, release: true, things: things(), ...(at ? { ax: Math.round(at.x), ay: Math.round(at.y) } : {}) });
+      continue;
+    }
+    if (pressed.has(key) || click) out.push({ type: 'move', slot: i, things: things(), ...(at && !click ? { ax: Math.round(at.x), ay: Math.round(at.y) } : {}), ...(CHARGED.has(k.slots[i]) ? { release: true } : {}) });
   }
   return out;
 }export const moveMenuUp = () => admin;
@@ -122,6 +127,10 @@ const SOUND = { slash: ['tip', 70], dash: ['pop', 55], bolt: ['select', 45], hoo
 
 /** 7 by 7 pictures, one to an ability. */
 const ICONS = {
+  slashdash: '....###/...###./.#.###./.##.#../###..#./.#...../#......', gustdash: '.####../#...#../..###.#/...#..#/.###.#./#...#../.####..',
+  springdash: '..###../.#####./..###../...#.../..###../.#####./#######', echodash: '#..#..#/.#..#.#/..#.#.#/#######/..#.#.#/.#..#.#/#..#..#',
+  slingshot: '#.....#/#.....#/.#...#./..###../...#.../...#.../...#...', chargedash: '#..#..#/.#.#.#./..###../#######/..###../.#.#.#./#..#..#',
+  slam: '...#.../...#.../.#####./...#.../#######/.#...#./#.....#', greatsword: '......#/.....##/....##./...##../#.##.../.##..../#.#....',
   slash: '....###/...###./..###../.###.../###..../.#...../#......', dash: '#..#.../.#..#../..#..#./...#..#/..#..#./.#..#../#..#...',
   homing: '.##..../####.../.##..##/....####/..##.##/.####../..##...', grapple: '#...#../#...#../.###.../..#..../...#.../....#../.....##',
   fire: '...#.../..##.../..###../.#####./##.####/##..###/.#####.',
@@ -181,9 +190,16 @@ function dashTrail(ctx, f, cx, cy, outfit) {
   for (let j = 0; j < 9; j++) { // speed lines
     const k = Math.floor(rnd(f.n, j) * Math.max(1, n - 1)), [wx, wy] = f.trail[k], side = (rnd(f.n, j + 20) - 0.5) * 52, len = 20 + rnd(f.n, j + 40) * 40;
     const x = wx - cx - f.dy * side, y = wy - cy - f.lift - 22 + f.dx * side * 0.6;
-    line(ctx, x, y + P, x - f.dx * len * fade, y - f.dy * len * fade + P, P, `rgba(40,60,130,${0.6 * fade})`);
-    line(ctx, x, y, x - f.dx * len * fade, y - f.dy * len * fade, P, `rgba(225,248,255,${0.95 * fade})`);
+    const VT = { slashdash: ['255,255,255', '90,100,140'], firedash: ['255,200,80', '170,50,10'], frostdash: ['230,248,255', '70,120,180'], thunderdash: ['255,244,120', '130,110,0'], gustdash: ['240,252,255', '90,130,160'] }[f.variant] ?? ['225,248,255', '40,60,130'];
+    line(ctx, x, y + P, x - f.dx * len * fade, y - f.dy * len * fade + P, P, `rgba(${VT[1]},${0.6 * fade})`);
+    line(ctx, x, y, x - f.dx * len * fade, y - f.dy * len * fade, P, `rgba(${VT[0]},${0.95 * fade})`);
   }
+  if (f.variant === 'slashdash') for (let i = 1; i < n; i += 3) { const [wx, wy] = f.trail[i], x = wx - cx, y = wy - cy - f.lift - 20; line(ctx, x - 22, y + 20, x + 22, y - 20, P * 2, `rgba(255,255,255,${0.9 * fade})`); line(ctx, x - 22, y + 20 + P, x + 22, y - 20 + P, P, `rgba(120,150,210,${0.7 * fade})`); } // the cuts it leaves across the air
+  if (f.variant === 'thunderdash' && n > 1) { let px0 = f.trail[0][0] - cx, py0 = f.trail[0][1] - cy - f.lift - 20; for (let i = 1; i < n; i++) { const nx = f.trail[i][0] - cx + (rnd(f.n, i) - 0.5) * 30, ny = f.trail[i][1] - cy - f.lift - 20 + (rnd(f.n, i + 70) - 0.5) * 30; line(ctx, px0, py0, nx, ny, P, `rgba(255,244,110,${fade})`); px0 = nx; py0 = ny; } }
+  if (f.variant === 'gustdash') for (let k = 0; k < 6; k++) { const [wx, wy] = f.trail[Math.min(n - 1, Math.floor(k / 6 * n))], a = f.t * 0.4 + k; px(ctx, wx - cx + Math.cos(a) * 40, wy - cy - f.lift - 18 + Math.sin(a) * 26, P * 2, `rgba(240,252,255,${0.9 * fade})`); }
+  if (f.variant === 'slashdash') for (let i = 1; i < n; i += 3) { const [wx, wy] = f.trail[i], x = wx - cx, y = wy - cy - f.lift - 20; line(ctx, x - 22, y + 20, x + 22, y - 20, P * 2, `rgba(255,255,255,${0.9 * fade})`); line(ctx, x - 22, y + 20 + P, x + 22, y - 20 + P, P, `rgba(120,150,210,${0.7 * fade})`); } // the cuts it leaves across the air
+  if (f.variant === 'thunderdash' && n > 1) { let px0 = f.trail[0][0] - cx, py0 = f.trail[0][1] - cy - f.lift - 20; for (let i = 1; i < n; i++) { const nx = f.trail[i][0] - cx + (rnd(f.n, i) - 0.5) * 30, ny = f.trail[i][1] - cy - f.lift - 20 + (rnd(f.n, i + 70) - 0.5) * 30; line(ctx, px0, py0, nx, ny, P, `rgba(255,244,110,${fade})`); px0 = nx; py0 = ny; } }
+  if (f.variant === 'gustdash') for (let k = 0; k < 6; k++) { const [wx, wy] = f.trail[Math.min(n - 1, Math.floor(k / 6 * n))], a = f.t * 0.4 + k; px(ctx, wx - cx + Math.cos(a) * 40, wy - cy - f.lift - 18 + Math.sin(a) * 26, P * 2, `rgba(240,252,255,${0.9 * fade})`); }
   const [sx, sy] = f.trail[0]; // the kick of dust where you left from
   for (let j = 0; j < 8; j++) { const u = Math.min(1, f.t / 20), a = Math.PI + Math.atan2(f.dy, f.dx) + (rnd(f.n, j + 60) - 0.5) * 2; disc(ctx, sx - cx + Math.cos(a) * u * 46, sy - cy - f.lift + Math.sin(a) * u * 30 + 4, 8 * (1 - u) + 1, `rgba(236,230,214,${0.8 * (1 - u)})`); }
 }
@@ -239,11 +255,35 @@ function flame(ctx, x, y, h, clock, seed) {
 }
 
 function fireball(ctx, f, x, y, cx, cy, clock) {
+  if (f.stone) { // a stone: a small grey lump with a few specks following it
+    disc(ctx, x, y, 5 + 4 * (1 - f.z / 150), 'rgba(30,20,30,0.3)', 0.5);
+    const by = y - f.z, s = f.stone === 'stone3' ? 12 : f.stone === 'stone2' ? 10 : 8;
+    f.trail.forEach(([wx, wy], i) => px(ctx, wx - cx, wy - cy - f.lift, 4, `rgba(220,210,190,${(i + 1) / f.trail.length * 0.6})`));
+    ctx.fillStyle = '#4a4440'; ctx.fillRect(Math.round(x - s / 2 - 2), Math.round(by - s / 2 - 2), s + 4, s + 4);
+    ctx.fillStyle = '#b8aa94'; ctx.fillRect(Math.round(x - s / 2), Math.round(by - s / 2), s, s);
+    ctx.fillStyle = '#e8dcc4'; ctx.fillRect(Math.round(x - s / 2), Math.round(by - s / 2), s / 2, s / 2);
+    return;
+  }
   disc(ctx, x, y, 6 + 8 * (1 - f.z / 150), 'rgba(30,10,20,0.35)', 0.5); // its shadow on the ground
   const by = y - f.z;
   f.trail.forEach(([wx, wy], i) => { const k = (i + 1) / f.trail.length; disc(ctx, wx - cx + (rnd(f.n, i) - 0.5) * 8, wy - cy - f.lift + (rnd(f.n, i + 9) - 0.5) * 8, 3 + k * 9, k < 0.4 ? `rgba(90,70,80,${k})` : `rgba(240,${60 + k * 110 | 0},30,${k * 0.85})`); });
   disc(ctx, x, by, 17 + (clock % 4 < 2 ? 2 : 0), 'rgba(255,110,30,0.4)');
   disc(ctx, x, by, 13, 'rgb(236,86,28)'); disc(ctx, x, by, 9, 'rgb(255,170,40)'); disc(ctx, x - 2, by - 2, 5, 'rgb(255,244,190)');
+}
+
+/** The greatsword's cut: a wide arc of pale pixel blades that swings through and fades. */
+function sweep(ctx, f, x, y) {
+  const u = f.t / f.life, sw = Math.min(1, f.t / 5), fade = 1 - u * u, cy = y - 22;
+  for (let i = 0; i < 3; i++) for (let a = -1.35; a <= -1.35 + 2.7 * sw; a += 0.07) {
+    const r = f.r * (0.72 + i * 0.14), ang = f.ang + a;
+    px(ctx, x + Math.cos(ang) * r, cy + Math.sin(ang) * r * 0.78, 4 + (i === 1 ? 4 : 0), i === 1 ? `rgba(255,255,255,${fade})` : i === 0 ? `rgba(130,170,230,${fade * 0.7})` : `rgba(210,230,255,${fade * 0.8})`);
+  }
+}
+/** The echo of a dash: a pale ghost of you that waits, then runs back along the path. */
+function echoGhost(ctx, f, x, y, cx, cy, outfit) {
+  const wait = f.t <= 22, a = wait ? 0.28 + Math.sin(f.t * 0.6) * 0.1 : 0.6 * (1 - Math.max(0, f.t - 40) / 6);
+  ctx.save(); ctx.globalAlpha = Math.max(0, a); drawCrewMember(ctx, outfit, x, y, 60, f.face, false, 1); ctx.restore();
+  if (!wait) line(ctx, f.ex - cx, f.ey - cy - 20, x, y - 20, 4, 'rgba(190,225,255,0.5)');
 }
 
 function boom(ctx, f, x, y) {
@@ -262,11 +302,17 @@ function boom(ctx, f, x, y) {
 }
 
 function burn(ctx, f, x, y, clock) {
-  const k = Math.min(1, (f.life - f.t) / 40);
-  disc(ctx, x, y, 56, `rgba(52,24,24,${0.55 * k})`, 0.5);
-  disc(ctx, x, y, 40, `rgba(200,70,30,${0.3 * k})`, 0.5);
-  [[-38, 2, 30], [-14, -12, 44], [16, -8, 36], [38, 6, 28], [2, 12, 50], [-24, 16, 24], [26, 18, 26]].forEach(([dx, dy, h], i) => flame(ctx, x + dx, y + dy, h * k * (0.85 + 0.15 * Math.sin(clock * 0.3 + i * 2)), clock, i * 1.7 + f.n));
-  for (let i = 0; i < 7; i++) { const t = (clock * 1.4 + i * 23) % 60; px(ctx, x + (rnd(f.n, i) - 0.5) * 80 + Math.sin(t * 0.2 + i) * 5, y - t * 1.3, 3, `rgba(255,${200 - t * 2},80,${(1 - t / 60) * k})`); }
+  const k = Math.min(1, (f.life - f.t) / 40), S = f.s ?? 1;
+  if (f.ice) { // a patch of ice: a pale frozen ring with shards standing up out of it
+    disc(ctx, x, y, 56 * S, `rgba(140,190,235,${0.5 * k})`, 0.5);
+    disc(ctx, x, y, 40 * S, `rgba(226,246,255,${0.55 * k})`, 0.5);
+    for (let i = 0; i < 5; i++) { const sx = x + (rnd(f.n, i) - 0.5) * 70 * S, h = (10 + rnd(f.n, i + 9) * 22) * S * k; for (let j = 0; j < h; j += 4) px(ctx, sx, y - j, 4, j % 8 ? '#e6f6ff' : '#9cd0f4'); px(ctx, sx, y - h, 4, '#ffffff'); }
+    return;
+  }
+  disc(ctx, x, y, 56 * S, `rgba(52,24,24,${0.55 * k})`, 0.5);
+  disc(ctx, x, y, 40 * S, `rgba(200,70,30,${0.3 * k})`, 0.5);
+  [[-38, 2, 30], [-14, -12, 44], [16, -8, 36], [38, 6, 28], [2, 12, 50], [-24, 16, 24], [26, 18, 26]].forEach(([dx, dy, h], i) => flame(ctx, x + dx * S, y + dy * S, h * S * k * (0.85 + 0.15 * Math.sin(clock * 0.3 + i * 2)), clock, i * 1.7 + f.n));
+  for (let i = 0; i < 7; i++) { const t = (clock * 1.4 + i * 23) % 60; px(ctx, x + (rnd(f.n, i) - 0.5) * 80 * S + Math.sin(t * 0.2 + i) * 5, y - t * 1.3 * S, 3, `rgba(255,${200 - t * 2},80,${(1 - t / 60) * k})`); }
 }
 
 const HITS = { cloud: ['255,255,255', '170,215,250'], slash: ['255,255,255', '150,200,255'], bolt: ['224,255,232', '80,230,130'], hook: ['255,236,190', '220,160,80'], fire: ['255,240,170', '255,120,40'] };
@@ -305,11 +351,18 @@ export function drawMoves(ctx, state, cx, cy, clock, where = state.landed, layer
     else if (f.kind === 'hook' && p) hook(ctx, f, p, cx, cy);
     else if (f.kind === 'fireball') fireball(ctx, f, x, y, cx, cy, clock);
     else if (f.kind === 'boom') boom(ctx, f, x, y);
+    else if (f.kind === 'sweep') sweep(ctx, f, x, y);
+    else if (f.kind === 'echoghost') echoGhost(ctx, f, x, y, cx, cy, p?.outfit);
     else if (f.kind === 'impact') impact(ctx, f, x, y);
     else if (POWER[f.kind]) POWER[f.kind](ctx, f, x, y, clock, cx, cy, p);
     else if (f.kind === 'dust') for (let i = 0; i < 6; i++) { const u = f.t / f.life; disc(ctx, x + (rnd(f.n, i) - 0.5) * (20 + u * 50), y - u * 12 * rnd(f.n, i + 3), 7 * (1 - u) + 2, `rgba(226,216,196,${0.75 * (1 - u)})`); }
   }
   for (const s of me?.puppet ? [] : state.hidden?.[where] ?? []) relic(ctx, state, s, s.x - cx, s.y - cy, clock, me);
+  for (const p of Object.values(state.players)) if (p.area === 'planet' && where === state.landed && p.kit?.charging) { // the charge: a row of pixels that fills, and a flash when it is full
+    const q = Math.min(1, p.kit.charging.t / 60), x = p.x - cx, y = p.y - cy - (p.lift ?? 0) - 74;
+    for (let i = 0; i < 10; i++) px(ctx, x - 40 + i * 8, y, 6, i < q * 10 ? (q >= 1 && clock % 6 < 3 ? '#ffffff' : '#ffe060') : 'rgba(30,30,60,0.55)');
+    ring(ctx, x, y + 70, 20 + q * 26, 3, `rgba(255,224,96,${0.3 + q * 0.4})`, 0.5);
+  }
   for (const p of Object.values(state.players)) if (p.area === 'planet' && where === state.landed) {
     if (p.engrave) engraved(ctx, p, p.x - cx, p.y - cy - (p.lift ?? 0), clock);
   }
@@ -455,7 +508,7 @@ const POWER = {
   echo(ctx, f, x, y) { // your shout, going out in rings
     const k = 1 - f.t / f.life;
     for (let i = 0; i < 4; i++) {
-      const r = 30 + f.t * 8 - i * 34;
+      const r = 30 + f.t * 8 * (f.sc ?? 1) - i * 34;
       if (r < 12) continue;
       const a = k * (1 - i * 0.2);
       ring(ctx, x, y - 6, r, 9 - i * 2, `rgba(40,80,150,${a * 0.6})`, 0.62);
