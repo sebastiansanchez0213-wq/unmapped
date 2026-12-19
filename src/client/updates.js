@@ -3,6 +3,7 @@
 // `big` ones are what "BIG UPDATES ONLY" keeps. Keep it to releases worth reading.
 
 export const UPDATES = [
+  { big: true, title: 'VERSION 4.0: MOUNTS', text: 'Two rides to choose from at the roosts: the Cloudwing (now with a cloud chest, banded flank and a crest) or the Parade Dragon, a long pastel festival dragon that ripples as it flies. Pick one and the other flies off angry; beat Sky City and it comes back and forgives you. Some of the Mytochorpsis now ride Wooldrakes, shy cotton-wool sheep-dragons. The Cloud Whale has been drawn too.' },
   { big: true, title: 'VERSION 3.0: NEW MOVES', text: 'Spring Dash (three bounces), Echo Dash (your echo runs the dash back), and Slash Dash and Gust Dash join the dashes. Three moves are now held and let go: Charge Dash, Slam and Greatsword all get bigger the longer you hold. Second Skin is gone. The sky jungle on the clouds is much denser. Each move is hidden on a planet: Spring Dash on Corona, Echo Dash on Tempus, Charge Dash on Circuitra, Slam on Derma, Greatsword on Empyrean, Slash Dash on Flesheng, Gust Dash on Stormloom.' },
   { title: 'VERSION 2.55', text: 'The wind chimes now really hang from the top edge of the screen: the view holds still on the ring, so they are fixed to its top, one each side of the middle.' },
   { title: 'VERSION 2.54', text: 'The wind chimes hang from the very top edge of the screen, and stay there as you move up and down.' },
@@ -86,4 +87,4 @@ export const UPDATES = [
   { big: true, title: 'VERSION 1.1: THE PUPPET MASTER', text: 'A FINAL BOSS, THE BIG BOSS REWORK, THE GODS, HOVER MODE, HEAVEN AND THE ARK.' },
   { big: true, title: 'VERSION 1.0: FIRST FLIGHT', text: 'THE SHIP, THE FIRST PLANETS AND PIP, IN YOUR BROWSER.' },
 ];
-export const VERSION = '3.0';
+export const VERSION = '4.0';

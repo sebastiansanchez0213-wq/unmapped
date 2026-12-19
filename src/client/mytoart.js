@@ -5,6 +5,7 @@
 import { groundAt, POND } from '../sim/stormloom.js';
 import { hash } from '../sim/smallplanet.js';
 import { sfx } from './audio.js';
+import { wooldrake } from './mountart.js';
 
 const S = 3, GW = 33, GH = 33, MID = 16, CELL = 300;
 // [wing, wing light, markings, skin, outline]
@@ -17,7 +18,8 @@ const DYES = [
 
 const made = new Map();
 /** One picture of one of them: `dye`, `open` (0 to 2, how far the wings are spread), `step` (0 to 3), seen from behind or not. */
-function picture(dye, open, step, back, shape) {
+export const DYE_COUNT = 7;
+export function picture(dye, open, step, back, shape) {
   const key = `${dye}${open}${step}${back}${shape}`;
   if (made.has(key)) return made.get(key);
   const [wing, light, mark, skin, edge] = DYES[dye];
@@ -97,6 +99,11 @@ export function mytochorpsis(g, cx, cy, W, H, clock, viewer) {
       const back = p.moving && p.dy < 0 && Math.abs(p.dy) > Math.abs(p.dx);
       const img = picture(seed % DYES.length, open, step, back, (seed >> 3) % 3);
       const x = Math.round((p.x - cx) / S) * S, y = Math.round((p.y - cy) / S) * S, hop = p.moving && step % 2 ? S : 0;
+      if (seed % 3 === 0) { // some of them ride a Wooldrake, a cotton sheep-dragon, instead of walking
+        wooldrake(ctx, x, y, clock + seed, p.moving ? p.dx < 0 : seed % 2 === 0, seed % DYES.length, p.moving);
+        if (near && Math.hypot(viewer.x - p.x, viewer.y - p.y) < 80) g.label('MY WOOLDRAKE IS SHY. SHE LIKES YOU.', x, y - 100, 1, DYES[seed % DYES.length][1]);
+        return;
+      }
       ctx.fillStyle = 'rgba(40,26,60,0.25)'; ctx.fillRect(x - 15, y - 3, 30, 6); ctx.fillRect(x - 9, y - 6, 18, 12);
       ctx.drawImage(img, x - MID * S - 1, y - GH * S + 3 - hop);
       if (near && Math.hypot(viewer.x - p.x, viewer.y - p.y) < 80) {

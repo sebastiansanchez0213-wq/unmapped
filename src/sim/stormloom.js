@@ -127,6 +127,10 @@ export const walkable = (x, y, layer) => (layer === 'cloud' ? cloudAt(x, y, 18) 
 export const BERRIES = [at0(-0.45, -0.35), at0(0.3, 0.55), at0(-0.5, 0.4), at0(0.1, -0.62), at0(0.55, -0.3)];
 const [RX, RY] = at0(0.6, 0.12);
 export const ROOST = { x: RX, y: RY };
+/** The Parade Dragon's perch, a little way from the Cloudwing's. Take one, and the other is furious and leaves. */
+export const DROOST = { x: RX + 250, y: RY + 10 };
+const skyCityDone = ws => { const w = Works.grow(ws); return w.step >= Works.STEPS.length - 1; };
+const MOUNTS = { bird: ['THE CLOUDWING', 'dragon'], dragon: ['THE PARADE DRAGON', 'bird'] };
 // a pond with a sandy shore, and the paths worn between the ship, the berries and the roost
 export const POND = (([x, y]) => ({ x, y, rx: 430, ry: 270 }))(at0(-0.28, -0.02));
 export const PATHS = [[PAD.x, PAD.down], ...BERRIES, [ROOST.x, ROOST.y]].slice(1).map(p => [[PAD.x, PAD.down], p]);
@@ -305,7 +309,9 @@ function inReach(state, ws, player) {
     if (!ws.berry[i] && dist(player, ...BERRIES[i]) < 90) return { kind: 'berry', i, x: BERRIES[i][0], y: BERRIES[i][1] };
   }
 
-  if (!ws.tamed && dist(player, ROOST.x, ROOST.y) < 130) return { kind: 'tame', x: ROOST.x, y: ROOST.y };
+  if (!ws.tamed && dist(player, ROOST.x, ROOST.y) < 130) return { kind: 'tame', which: 'bird', x: ROOST.x, y: ROOST.y };
+  if (!ws.tamed && dist(player, DROOST.x, DROOST.y) < 130) return { kind: 'tame', which: 'dragon', x: DROOST.x, y: DROOST.y };
+  if (ws.tamed && ws.lost && !ws.regained && skyCityDone(ws)) { const at = ws.lost === 'bird' ? ROOST : DROOST; if (dist(player, at.x, at.y) < 130) return { kind: 'regain', which: ws.lost, x: at.x, y: at.y }; }
 
   if (ws.tamed && dist(player, ws.bird.x, ws.bird.y) < 150) return { kind: 'mount', x: ws.bird.x, y: ws.bird.y };
   return null;
@@ -350,7 +356,7 @@ function react(state, ws, out) {
 export function stormAuto(ws) {
   grown(ws);
   ws.berry = ws.berry.map(() => true);
-  ws.tamed = true;
+  ws.tamed = true; ws.mount ??= 'bird';
   ws.kinds = [true, true, true, true];
   ws.rode = ws.floated = ws.city = true;
   Aero.grow(ws);
@@ -535,11 +541,17 @@ export const stormloom = {
       say(player, `SKYBERRIES (${Math.min(3, picked(ws))} OF 3)`);
     } else if (t.kind === 'tame') {
       if (picked(ws) < 3) return say(player, `IT SNIFFS YOUR HANDS. BRING ${3 - picked(ws)} MORE SKYBERRIES.`);
-      ws.tamed = true;
-      say(player, 'THE CLOUDWING IS YOUR FRIEND');
-      tell(player, 'It eats all three, hums, and tucks its head under your arm.', 'Stand by it and press E to climb on. It has its own ideas about turning, so steer early. Press E over an island to get down.');
+      ws.tamed = true; ws.mount = t.which ?? 'bird'; ws.lost = MOUNTS[ws.mount][1];
+      const [name] = MOUNTS[ws.mount], other = MOUNTS[ws.lost][0];
+      say(player, name + ' IS YOUR FRIEND');
+      tell(player, ws.mount === 'bird' ? 'It eats all three, hums, and tucks its head under your arm.' : 'It eats all three, ripples from head to tail, and coils round you.', 'Stand by it and press E to climb on. It has its own ideas about turning, so steer early. Press E over an island to get down. ' + other + ' saw you choose, screams, and flies off for good. Perhaps, once the city in the clouds is dealt with, it will forgive you.');
+    } else if (t.kind === 'regain') {
+      ws.regained = true; ws.mount = t.which;
+      say(player, MOUNTS[t.which][0] + ' HAS FORGIVEN YOU');
+      tell(player, 'It comes back down, still sulking a little, and lets you scratch its chin.', 'You ride it from now on, since it is the one you waited for.');
     } else if (t.kind === 'mount') {
       player.sky = true;
+      player.mnt = ws.mount ?? 'bird';
       player.lift = 34;
       say(player, 'UP YOU GO. E OVER AN ISLAND TO GET DOWN.');
     } else if (cloudAt(player.x, player.y, 18)) { // the Cloudwing sets you down on a cloud

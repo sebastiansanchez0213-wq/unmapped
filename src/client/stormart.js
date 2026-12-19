@@ -2,7 +2,8 @@
 // rope bridges, cloud trees, the creatures that fly, and the Cloudwing you ride. All square pixels, four to a dot.
 
 import { VIEW_W as W, VIEW_H as H } from '../sim/space.js';
-import { MARSH, GLASS, inMarsh, onGlass, GROUND_KINDS, marshWet, MW, MH, PAD, ISLES, onBridge, BRIDGES, BERRIES, CLOUD, CLOUD_H, GEYSERS, geyser, KINDS, POND, PATHS, SNODES, SAMPLE_NAMES, ROOST, FLIERS, SPECIES, WONDERS, WONDER_KINDS, CHAINS, LOOKS, coast, isleAt, flierAt } from '../sim/stormloom.js';
+import { paradeDragon, wooldrake } from './mountart.js';
+import { MARSH, GLASS, inMarsh, onGlass, GROUND_KINDS, marshWet, MW, MH, PAD, ISLES, onBridge, BRIDGES, BERRIES, CLOUD, CLOUD_H, GEYSERS, geyser, KINDS, POND, PATHS, SNODES, SAMPLE_NAMES, ROOST, DROOST, FLIERS, SPECIES, WONDERS, WONDER_KINDS, CHAINS, LOOKS, coast, isleAt, flierAt } from '../sim/stormloom.js';
 import { hash, fbm } from '../sim/smallplanet.js';
 import { drawCrewMember } from './outfitart.js';
 import { sfx } from './audio.js';
@@ -503,7 +504,7 @@ function vent(ctx, x, y, st, t, i) {
     s.oval(0, -2, 44 + st.u * 30, 12 + st.u * 6, `rgba(255,255,255,${0.35 * fade})`); // a ring of gas along the ground
   }
 }
-function cloudwing(ctx, x, y, t, flip, flying, part = 'all') {
+export function cloudwing(ctx, x, y, t, flip, flying, part = 'all') {
   const s0 = pen(ctx, x, y), f = flip ? -1 : 1, SC = 0.72; // the Cloudwing is drawn a bit smaller than it was
   const s = { R: (a, b, w, h, c) => s0.R(a * SC, b * SC, w * SC, h * SC, c), oval: (a, b, rx, ry, c) => s0.oval(a * SC, b * SC, rx * SC, ry * SC, c), puff: (a, b, r, d, m, l) => s0.puff(a * SC, b * SC, r * SC, d, m, l) };
   const beat = flying ? Math.sin(t * 0.18) : Math.sin(t * 0.04) * 0.25;
@@ -519,6 +520,8 @@ function cloudwing(ctx, x, y, t, flip, flying, part = 'all') {
     for (const [dx, dy, r] of [[-15, -3, 5], [-20, -5, 4], [-17, 1, 4], [-23, -1, 3]]) P(dx, dy + lift + Math.sin(t * 0.07 + dx) * 0.8, r); // the cloud of a tail
     if (!flying) for (const dx of [-4, 5]) { R(dx, -3, 2, 5, '#d8a860'); R(dx - 1, 1, 5, 1, '#d8a860'); }
     O(0, -4 + lift, 12, 8, '#3c78c0'); O(-1, -5 + lift, 10.5, 6.5, '#6cb0ec'); O(-3, -8 + lift, 6, 2.5, '#a8dcff'); O(4, 0 + lift, 7, 3, '#f4f6ff');
+    for (const [dx, dy, r] of [[6, -1, 4.4], [10, -4, 3.6], [3, 2, 4], [-2, 3, 3.4]]) P(dx, dy + lift + Math.sin(t * 0.06 + dx) * 0.5, r); // a scalloped cloud chest
+    O(-7, -3 + lift, 3.4, 5.2, '#2c5ca0'); for (const yy of [-6, -3, 0]) R(-10, yy + lift, 5, 1, '#a8dcff'); // banded flank
   }
   if (part !== 'back') {
     for (let j = 0; j < 14; j++) { const nx = 8 + Math.sin(j / 14 * 2.1) * 6, ny = -7 + lift - j; R(nx - 2, ny, 5, 1, '#3c78c0'); R(nx - 1, ny, 3, 1, j % 6 === 0 ? '#a8dcff' : '#6cb0ec'); }
@@ -527,6 +530,7 @@ function cloudwing(ctx, x, y, t, flip, flying, part = 'all') {
     R(hx + 5, hy, 4, 2, '#f0f4ff'); R(hx + 8, hy + 1, 2, 1, '#c8d0e8');
     R(hx + 1, hy - 2, 2, 3, '#14203c'); R(hx + 1, hy - 2, 1, 1, '#ffffff'); R(hx - 1, hy + 1, 2, 1, '#ff9cb4');
     for (const [off, len] of [[0, 17], [3, 12]]) for (let j = 0; j < len; j++) R(hx - 3 - j, hy - 3 - off + Math.sin(j * 0.35 + t * 0.08 + off) * 2.2 - Math.min(j, 6) * 0.5, 3, j < len - 4 ? 2 : 1, j > len - 5 ? '#ffffff' : '#a8dcff');
+    for (const [dx, dy] of [[-1, -5], [1, -6], [3, -5.5]]) R(hx + dx - 1, hy + dy - 3 + Math.sin(t * 0.1 + dx) * 0.8, 1.6, 3.4, dx === 1 ? '#ffffff' : '#a8dcff'); // a feathered crest
     wing(true);
   }
 }
@@ -685,7 +689,19 @@ export function standingStorm(g, ws, cx, cy, clock, viewer) {
       cloudwing(ctx, ROOST.x - cx, ROOST.y - cy - 4, clock, true, false);
       g.label('CLOUDWING', ROOST.x - cx, ROOST.y - cy + 40, 1, '#d0e8ff');
     } });
-  } else if (!viewer?.sky && seen(ws.bird.x, ws.bird.y)) out.push({ id: 'mybird', y: ws.bird.y, draw: () => cloudwing(ctx, ws.bird.x - cx, ws.bird.y - cy - (ws.bird.up ?? 0), clock, ws.bird.flip, !!ws.bird.up) });
+    if (seen(DROOST.x, DROOST.y)) out.push({ id: 'droost', y: DROOST.y, draw: () => {
+      const s = pen(ctx, DROOST.x - cx, DROOST.y - cy);
+      s.oval(0, 1, 30, 10, '#7a5844'); s.oval(0, -1, 25, 7, '#a88060'); s.oval(0, -1, 18, 4, '#e8d8c0');
+      paradeDragon(ctx, DROOST.x - cx - 40, DROOST.y - cy - 36, clock, false, false);
+      g.label('PARADE DRAGON', DROOST.x - cx, DROOST.y - cy + 40, 1, '#ffd0e8');
+    } });
+  } else {
+    if (!viewer?.sky && seen(ws.bird.x, ws.bird.y)) out.push({ id: 'mybird', y: ws.bird.y, draw: () => ws.mount === 'dragon' ? paradeDragon(ctx, ws.bird.x - cx - 30, ws.bird.y - cy - 24 - (ws.bird.up ?? 0), clock, ws.bird.flip, !!ws.bird.up) : cloudwing(ctx, ws.bird.x - cx, ws.bird.y - cy - (ws.bird.up ?? 0), clock, ws.bird.flip, !!ws.bird.up) });
+    if (ws.lost && !ws.regained && Works.grow(ws).step >= Works.STEPS.length - 1) { // it has calmed down and is waiting by its perch
+      const at = ws.lost === 'bird' ? ROOST : DROOST;
+      if (seen(at.x, at.y)) out.push({ id: 'lostmount', y: at.y, draw: () => { if (ws.lost === 'bird') cloudwing(ctx, at.x - cx, at.y - cy - 4, clock, true, false); else paradeDragon(ctx, at.x - cx - 40, at.y - cy - 36, clock, false, false); g.label(ws.lost === 'bird' ? 'CLOUDWING' : 'PARADE DRAGON', at.x - cx, at.y - cy + 40, 1, '#ffe8b0'); } });
+    }
+  }
   out.push(...mytochorpsis(g, cx, cy, W, H, clock, viewer));
   out.push(...standingCity(g, ws, cx, cy, clock, viewer));
   return out;
@@ -823,7 +839,8 @@ export function underStorm(g, o, x, y) {
   if (!o.sky) return;
   g.ctx.fillStyle = 'rgba(30,20,50,0.2)';
   g.ctx.fillRect(Math.round(x - 40), Math.round(y + 52), 80, 12);
-  cloudwing(g.ctx, x, y + 22 - (o.lift ?? 0), clockNow(), o.face === 'left', true, 'back');
+  if (o.mnt === 'dragon') paradeDragon(g.ctx, x + (o.face === 'left' ? -50 : 50), y + 8 - (o.lift ?? 0), clockNow(), o.face === 'left', true);
+  else cloudwing(g.ctx, x, y + 22 - (o.lift ?? 0), clockNow(), o.face === 'left', true, 'back');
 }
 const wade = new Map(); // per person: where they were, whether they stood in water, the splashes in the air, when they last made a sound
 export function overStorm(g, o, x, y) {
@@ -871,7 +888,7 @@ export function overStorm(g, o, x, y) {
     for (const side of [-1, 1]) for (let j = 0; j < 8; j++) s.R(side * (10 - j) + sway * j / 8, 2 + j * 3, 1, 3, 'rgba(255,255,255,0.55)');
     s.oval(sway, 0, 22, 11, 'rgba(180,200,240,0.55)'); s.oval(sway - 1, -2, 18, 8, 'rgba(236,244,255,0.75)'); s.oval(sway - 3, -4, 8, 3, 'rgba(255,255,255,0.9)');
   }
-  if (o.sky) cloudwing(g.ctx, x, y + 22 - (o.lift ?? 0), clockNow(), o.face === 'left', true, 'front');
+  if (o.sky && o.mnt !== 'dragon') cloudwing(g.ctx, x, y + 22 - (o.lift ?? 0), clockNow(), o.face === 'left', true, 'front');
   capsule(g.ctx, o, x, y);
 }
 
