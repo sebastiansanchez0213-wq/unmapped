@@ -221,10 +221,10 @@ export function paintMarks(ctx, ws, cx, cy, clock) {
     if (!onScreen(x, y, 1300)) continue;
     for (let v = -q.w; v <= q.w; v += 36) for (let u = -q.len; u < q.len; u += 120) {
       const o = q.t < 0 ? 0 : (u + clock * 18 + v * 3) % 120, bx = x + q.dx * (u + o) - q.dy * v, by = y + q.dy * (u + o) + q.dx * v;
-      if (onScreen(bx, by, 60)) fill(ctx, bx - 14, by - 4, 28, 8, q.t < 0 ? 'rgba(230,240,255,0.25)' : (v % 72 ? '#ffffff' : '#c8dcf4'));
+      if (onScreen(bx, by, 60)) fill(ctx, bx - 14, by - 4, 28, 8, q.t < 0 ? 'rgba(230,240,255,0.25)' : (v % 72 ? '#6c86b0' : '#a8c0e0'));
     }
   }
-  if (w.gust) { const x = w.gust.x - px, y = w.gust.y - py; for (let r = 40; r <= 160; r += 40) for (let k = 0; k < 10; k++) { const a = clock * 0.2 * (w.gust.pull ? -1 : 1) + k * 0.628 + r * 0.02; fill(ctx, x + Math.cos(a) * r - 6, y + Math.sin(a) * r * 0.6 - 6, 12, 12, r % 80 ? '#ffffff' : '#c8dcf4'); } }
+  if (w.gust) { const x = w.gust.x - px, y = w.gust.y - py; for (let r = 40; r <= 160; r += 40) for (let k = 0; k < 10; k++) { const a = clock * 0.2 * (w.gust.pull ? -1 : 1) + k * 0.628 + r * 0.02; fill(ctx, x + Math.cos(a) * r - 6, y + Math.sin(a) * r * 0.6 - 6, 12, 12, r % 80 ? '#4c6a98' : '#9ab4d8'); } }
   for (const m of w.marks) {
     const x = m.x - px, y = m.y - py, k = Math.max(0, Math.min(1, m.t / 55)), edge = clock % 12 < 6 ? '#ff4050' : '#ffc0c0';
     if (m.line) {
@@ -294,15 +294,17 @@ export function standingFight(g, ws, cx, cy, clock) {
     fill(ctx, x - 40, y - 96, 80, 8, '#c8dcf4'); fill(ctx, x - 4, y - 112, 8, 16, '#c8dcf4');
     [34, 52, 44, 62].forEach((len, j) => { const sw = Math.sin(clock * 0.1 + j * 1.3) * 3; fill(ctx, x - 34 + j * 22 + sw - 5, y - 88, 10, len, j % 2 ? '#ffffff' : '#a8c8ec'); fill(ctx, x - 34 + j * 22 + sw - 2, y - 88 + len, 4, 8, '#ffe890'); });
   });
-  for (const [i, q] of (w.twisters ?? []).entries()) add(`twister${i}`, q.x, q.y + 20, (x, y) => { // a spinning column of wind, wide at the top
+  for (const [i, q] of (w.twisters ?? []).entries()) add(`twister${i}`, q.x, q.y + 20, (x, y) => { // a spinning column of wind, wide at the top, dark-edged so it shows on the pale floor
+    const form = Math.min(1, q.t / 40); // (it forms for the first moments, and cannot hurt yet)
+    disc(ctx, x, y, q.r * 1.1, q.r * 0.6, q.t < 40 ? 'rgba(255,60,70,0.28)' : 'rgba(40,60,100,0.28)');
     for (let h = 0; h < 11; h++) {
-      const wd = q.r * (0.5 + h * 0.13), cx = x + Math.sin(clock * 0.3 + h * 0.8) * q.r * 0.18, cy = y - h * q.r * 0.3;
-      fill(ctx, cx - wd / 2, cy - 5, wd, 10, h % 2 ? '#ffffff' : '#c8dcf4');
-      fill(ctx, cx - wd / 2 + (clock * 3 + h * 20) % wd, cy - 3, 12, 6, '#8aa8d0');
+      const wd = q.r * (0.5 + h * 0.13) * form, cx = x + Math.sin(clock * 0.3 + h * 0.8) * q.r * 0.18, cy = y - h * q.r * 0.3 * form;
+      fill(ctx, cx - wd / 2 - 4, cy - 7, wd + 8, 14, '#3a4c70');
+      fill(ctx, cx - wd / 2, cy - 5, wd, 10, h % 2 ? '#f4f8ff' : '#9ab4d8');
+      fill(ctx, cx - wd / 2 + (clock * 3 + h * 20) % Math.max(8, wd), cy - 3, 12, 6, '#5a76a8');
     }
-    ctx.fillStyle = 'rgba(20,30,60,0.25)'; ctx.fillRect(snap(x - q.r * 0.6), snap(y - 2), snap(q.r * 1.2), 8);
-  });
-  for (const m of w.mobs) add(`mob${m.id}`, m.x, m.y, (x, y) => {
+    if (q.big) g.label('BIG TWISTER', x, y + 16, 1, '#ffffff');
+  });  for (const m of w.mobs) add(`mob${m.id}`, m.x, m.y, (x, y) => {
     if (m.t < 0) return mist(ctx, x, y, -m.t * 0.6);
     if (m.dash?.wait > 0) for (let k = 1; k < 10; k++) fill(ctx, x + m.dash.vx * 24 * k / 10 - 4, y - 30 + m.dash.vy * 24 * k / 10 - 4, 8, 8, '#ff4050');
     ctx.globalAlpha = m.hurt % 4 > 1 ? 0.35 : 1;

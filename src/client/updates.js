@@ -3,6 +3,7 @@
 // `big` ones are what "BIG UPDATES ONLY" keeps. Keep it to releases worth reading.
 
 export const UPDATES = [
+  { title: 'VERSION 2.47: TWISTERS YOU CAN SEE', text: 'The twisters and wind lanes were white on a pale floor and nearly invisible. They are dark-edged now, a red ring on the floor warns where a new twister is forming, and a twister cannot hurt you for its first moments.' },
   { big: true, title: 'VERSION 2.46: SQUALL\'S WIND CHIMES', text: 'Squall has a third attack: three wind chimes hang in the ring. Strike one with anything (a Cloud Shot is easiest) and it rings: Squall reels for three seconds and takes two and a half times the damage, and the small twisters go out. The chimes fade after a while if you leave them.' },
   { title: 'VERSION 2.45', text: 'The five title buttons now fit across the screen.' },
   { big: true, title: 'VERSION 2.44: TEST MODE', text: 'A TEST MODE button on the title screen starts a game straight in the fight being worked on (right now: Squall). It is kept pointed at whatever is being tested.' },
@@ -76,4 +77,4 @@ export const UPDATES = [
   { big: true, title: 'VERSION 1.1: THE PUPPET MASTER', text: 'A FINAL BOSS, THE BIG BOSS REWORK, THE GODS, HOVER MODE, HEAVEN AND THE ARK.' },
   { big: true, title: 'VERSION 1.0: FIRST FLIGHT', text: 'THE SHIP, THE FIRST PLANETS AND PIP, IN YOUR BROWSER.' },
 ];
-export const VERSION = '2.46';
+export const VERSION = '2.47';

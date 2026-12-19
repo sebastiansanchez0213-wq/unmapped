@@ -680,7 +680,7 @@ function skirmish(state, w, crew) {
     if (!p) continue;
     const dx = p.x - q.x, dy = p.y - q.y, d = Math.hypot(dx, dy) || 1, sp = q.big ? 2.5 : 1.8;
     q.x += dx / d * sp; q.y += dy / d * sp;
-    if (d < q.r + 30) hurt(w, p, crew); else if (d < q.r * 2.4) shove(p, -dx / d * 1.6, -dy / d * 1.6);
+    if (q.t < 40) continue; if (d < q.r + 30) hurt(w, p, crew); else if (d < q.r * 2.4) shove(p, -dx / d * 1.6, -dy / d * 1.6);
   }
   const small = w.twisters.filter(q => !q.big);
   if (small.length === 2 && Math.hypot(small[0].x - small[1].x, small[0].y - small[1].y) < 170) w.twisters = [{ x: (small[0].x + small[1].x) / 2, y: (small[0].y + small[1].y) / 2, t: 0, life: 520, r: 130, big: true }];
