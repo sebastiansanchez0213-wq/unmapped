@@ -366,6 +366,14 @@ function step(state, f) {
         break;
       }
     }
+    for (const q of works?.twisters ?? []) { // a cloud can break a small twister, and wears a big one down
+      if (Math.hypot(q.x - f.x, q.y - f.y - 24) < q.r + 24) {
+        if (q.big) q.t += 120; else q.t = 99999;
+        add(state, { kind: 'impact', x: q.x, y: q.y - 20, life: 16, col: 'cloud', lift: f.lift, on: f.on });
+        f.life = f.t;
+        break;
+      }
+    }
     if (p.area === 'planet' && f.life > f.t) {
       const q = targets(state).find(q => state.tick >= (f.hits[q.key] ?? 0) && Math.hypot(q.x - f.x, q.y - 14 - f.y) <= q.r + 6);
       if (q) {

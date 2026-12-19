@@ -288,6 +288,14 @@ export function standingFight(g, ws, cx, cy, clock) {
     const u = Math.min(1, w.scene.t / 120), x = x0 + (x1 - x0) * u, y = y0 + (y1 - y0) * u;
     add(`actor${i}`, x, y, (sx, sy) => drawPerson(ctx, name, sx, sy, clock, name.length + i));
   });
+  for (const [i, q] of (w.twisters ?? []).entries()) add(`twister${i}`, q.x, q.y + 20, (x, y) => { // a spinning column of wind, wide at the top
+    for (let h = 0; h < 11; h++) {
+      const wd = q.r * (0.5 + h * 0.13), cx = x + Math.sin(clock * 0.3 + h * 0.8) * q.r * 0.18, cy = y - h * q.r * 0.3;
+      fill(ctx, cx - wd / 2, cy - 5, wd, 10, h % 2 ? '#ffffff' : '#c8dcf4');
+      fill(ctx, cx - wd / 2 + (clock * 3 + h * 20) % wd, cy - 3, 12, 6, '#8aa8d0');
+    }
+    ctx.fillStyle = 'rgba(20,30,60,0.25)'; ctx.fillRect(snap(x - q.r * 0.6), snap(y - 2), snap(q.r * 1.2), 8);
+  });
   for (const m of w.mobs) add(`mob${m.id}`, m.x, m.y, (x, y) => {
     if (m.t < 0) return mist(ctx, x, y, -m.t * 0.6);
     if (m.dash?.wait > 0) for (let k = 1; k < 10; k++) fill(ctx, x + m.dash.vx * 24 * k / 10 - 4, y - 30 + m.dash.vy * 24 * k / 10 - 4, 8, 8, '#ff4050');

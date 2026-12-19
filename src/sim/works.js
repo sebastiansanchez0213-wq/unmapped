@@ -94,7 +94,7 @@ export const HEARTS = 5;
 export const heartsOf = w => (w.bosses.some(b => BOSSES[b.id].big) ? 3 : HEARTS);
 const who = (name, title, look, hp, speed, every, moves, more = {}) => ({ name, title, look, hp, speed, every, moves, ...more });
 export const BOSSES = {
-  squall: who('SQUALL', 'THE WIND', 'squall', 340, 2.1, 125, ['crosswind', 'twister', 'slipstream', 'cyclone', 'gust', 'tempest', 'slipstream']),
+  squall: who('SQUALL', 'THE WIND', 'squall', 340, 2.1, 125, ['inhale', 'twins', 'inhale', 'twins', 'inhale']),
   haze: who('HAZE', 'THE FOG', 'haze', 360, 2, 100, ['mirage', 'drizzle', 'whiteout', 'ambush', 'drizzle', 'mirage']),
   cirra: who('CIRRA', 'THE FROST', 'cirra', 400, 2.6, 80, ['icicles', 'frost', 'blizzard', 'spray', 'icicles', 'ring']),
   volta: who('VOLTA', 'THE LIGHTNING', 'volta', 420, 3, 75, ['bolt', 'chain', 'zigzag', 'storm', 'zigzag', 'chain']),
@@ -333,7 +333,7 @@ const say = (p, text) => { p.notice = text; p.noticeId = (p.noticeId ?? 0) + 1; 
 const everyone = (crew, text) => crew.forEach(p => say(p, text));
 function play(w, id) { w.scene = { id, i: 0, t: 0 }; }
 function clear(w) {
-  Object.assign(w, { live: false, power: 100, off: [false, false, false, false], foes: [], sent: 0, seen: 0, next: 180, mobs: [], bosses: [], shots: [], marks: [], patches: [], winds: [], whiteout: null, poofs: [], gust: null, night: false, drag: null });
+  Object.assign(w, { live: false, power: 100, off: [false, false, false, false], foes: [], sent: 0, seen: 0, next: 180, mobs: [], bosses: [], shots: [], marks: [], patches: [], winds: [], twisters: [], whiteout: null, poofs: [], gust: null, night: false, drag: null });
 }
 function goTo(w, i) {
   clear(w);
@@ -491,6 +491,15 @@ function bossTick(state, w, b, here, crew) {
     }
     return;
   }
+  if (b.exh > 0) { // Squall, breathing in: he holds still, and then it all comes out at once
+    b.exh--;
+    if (b.exh === 0) { for (let k = -4; k <= 4; k++) shot(w, b.x, b.y, aim + k * 0.26, 3.4, b.id); b.exh2 = 26; }
+    return;
+  }
+  if (b.exh2 > 0) { // the second breath, in the gaps of the first
+    if (--b.exh2 === 0) for (let k = -4; k <= 3; k++) shot(w, b.x, b.y, aim + (k + 0.5) * 0.26, 3.4, b.id);
+    return;
+  }
   if (b.veil > 0) { // Haze, with the white down: she drifts and fires from where you cannot see her
     b.veil--; b.x += Math.cos(state.tick * 0.04 + b.k) * 1.5; b.y += Math.sin(state.tick * 0.05) * 1.2; clamp(b, b.box);
     if (b.veil % 48 === 0) for (const k of [-1, 0, 1]) shot(w, b.x, b.y, aim + k * 0.3, 2.8, b.id);
@@ -539,6 +548,12 @@ function bossTick(state, w, b, here, crew) {
       } else if (move === 'whiteout') { // Haze: the fog comes down, and you can only see what is close
         b.veil = 240; w.whiteout = { t: 240 }; poof(w, b.x, b.y);
         everyone(crew, 'THE WHITEOUT. YOU CAN ONLY SEE CLOSE. KEEP MOVING');
+      } else if (move === 'twins') { // Squall: two small twisters come after you, and join into one big one if they meet
+        if (w.twisters?.length) { b.exh = 60; w.gust = { x: b.x, y: b.y, t: 60, pull: true }; everyone(crew, 'SQUALL BREATHES IN. SHOOT THE WIND BACK, OR SLIP BETWEEN IT'); }
+        else { for (const k of [-1, 1]) (w.twisters ??= []).push({ x: b.x + k * 260, y: b.y + 80, t: 0, life: 700, r: 70, big: false }); everyone(crew, 'TWO TWISTERS! SHOOT THEM, AND KEEP THEM APART OR THEY JOIN INTO ONE'); }
+      } else if (move === 'inhale') { // Squall: he breathes in and drags you toward him, then blows a wall of wind that your own shots can stop
+        b.exh = 60; w.gust = { x: b.x, y: b.y, t: 60, pull: true };
+        everyone(crew, 'SQUALL BREATHES IN. SHOOT THE WIND BACK, OR SLIP BETWEEN IT');
       } else if (move === 'slipstream') { // Squall: he rushes, and the wind he drags behind him throws you sideways
         b.dash = { wait: 55, go: 34, vx: dx / d * 13, vy: dy / d * 13 };
         for (let k = 1; k <= 3; k++) (w.winds ??= []).push({ x: b.x + dx / d * k * 230, y: b.y + dy / d * k * 230, dx: -dy / d * (b.k % 2 ? 1 : -1), dy: dx / d * (b.k % 2 ? 1 : -1), w: 150, len: 150, t: -35 });
@@ -650,6 +665,17 @@ function skirmish(state, w, crew) {
     if (++q.t > 0) for (const p of here) { const px = p.x - q.x, py = p.y - q.y; if (Math.abs(px * q.dy - py * q.dx) < q.w && Math.abs(px * q.dx + py * q.dy) < q.len) shove(p, q.dx * 5, q.dy * 5); }
   }
   w.winds = w.winds.filter(q => q.t < 130);
+  for (const q of w.twisters ??= []) { // the twisters walk at whoever is nearest, hurt on touch, and drag at you when near
+    const p = nearestTo(here, q);
+    q.t++;
+    if (!p) continue;
+    const dx = p.x - q.x, dy = p.y - q.y, d = Math.hypot(dx, dy) || 1, sp = q.big ? 2.5 : 1.8;
+    q.x += dx / d * sp; q.y += dy / d * sp;
+    if (d < q.r + 30) hurt(w, p, crew); else if (d < q.r * 2.4) shove(p, -dx / d * 1.6, -dy / d * 1.6);
+  }
+  const small = w.twisters.filter(q => !q.big);
+  if (small.length === 2 && Math.hypot(small[0].x - small[1].x, small[0].y - small[1].y) < 170) w.twisters = [{ x: (small[0].x + small[1].x) / 2, y: (small[0].y + small[1].y) / 2, t: 0, life: 520, r: 130, big: true }];
+  w.twisters = w.twisters.filter(q => q.t < q.life);
   w.patches = w.patches.filter(f => f.t < 540);
   if (w.whiteout && --w.whiteout.t <= 0) w.whiteout = null;
   if (w.gust) {
