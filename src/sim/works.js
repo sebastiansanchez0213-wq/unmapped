@@ -333,7 +333,7 @@ const say = (p, text) => { p.notice = text; p.noticeId = (p.noticeId ?? 0) + 1; 
 const everyone = (crew, text) => crew.forEach(p => say(p, text));
 function play(w, id) { w.scene = { id, i: 0, t: 0 }; }
 function clear(w) {
-  Object.assign(w, { live: false, power: 100, off: [false, false, false, false], foes: [], sent: 0, seen: 0, next: 180, mobs: [], bosses: [], shots: [], marks: [], patches: [], winds: [], twisters: [], chimes: [], whiteout: null, poofs: [], gust: null, night: false, drag: null });
+  Object.assign(w, { live: false, power: 100, off: [false, false, false, false], foes: [], sent: 0, seen: 0, next: 180, mobs: [], bosses: [], shots: [], marks: [], patches: [], winds: [], twisters: [], chimes: [], whirl: null, whiteout: null, poofs: [], gust: null, night: false, drag: null });
 }
 function goTo(w, i) {
   clear(w);
@@ -555,8 +555,9 @@ function bossTick(state, w, b, here, crew) {
       } else if (move === 'chimes') { // Squall: wind chimes hang in the ring. Strike one and it rings, and he reels
         if (w.chimes?.length) { b.exh = 60; w.gust = { x: b.x, y: b.y, t: 60, pull: true }; everyone(crew, 'SQUALL BREATHES IN. SHOOT THE WIND BACK, OR SLIP BETWEEN IT'); }
         else {
-          for (let k = 0; k < 3; k++) (w.chimes ??= []).push({ id: ++w.n, x: x0 + (x1 - x0) * (0.2 + 0.3 * k), y: y0 + (y1 - y0) * (0.3 + 0.35 * ((k + b.k) % 2)), t: 0, life: 800 });
-          everyone(crew, 'WIND CHIMES! STRIKE ONE AND SQUALL REELS');
+          for (let k = 0; k < 3; k++) (w.chimes ??= []).push({ id: ++w.n, x: x0 + (x1 - x0) * (0.2 + 0.3 * k), y: y0 + (y1 - y0) * (0.3 + 0.35 * ((k + b.k) % 2)), t: 0, life: 900, bub: 3, cool: 0, flash: 0 });
+          w.whirl = { x: (x0 + x1) / 2, y: (y0 + y1) / 2 };
+          everyone(crew, 'WIND CHIMES, IN BUBBLES! CRACK A BUBBLE THREE TIMES, THEN RING THE CHIME. THE WHIRLPOOL KEEPS YOU MOVING');
         }
       } else if (move === 'inhale') { // Squall: he breathes in and drags you toward him, then blows a wall of wind that your own shots can stop
         b.exh = 60; w.gust = { x: b.x, y: b.y, t: 60, pull: true };
@@ -672,8 +673,13 @@ function skirmish(state, w, crew) {
     if (++q.t > 0) for (const p of here) { const px = p.x - q.x, py = p.y - q.y; if (Math.abs(px * q.dy - py * q.dx) < q.w && Math.abs(px * q.dx + py * q.dy) < q.len) shove(p, q.dx * 5, q.dy * 5); }
   }
   w.winds = w.winds.filter(q => q.t < 130);
-  for (const c of w.chimes ??= []) c.t++;
+  for (const c of w.chimes ??= []) { c.t++; if (c.cool > 0) c.cool--; if (c.flash > 0) c.flash--; }
   w.chimes = w.chimes.filter(c => c.t < c.life);
+  if (!w.chimes.length) w.whirl = null;
+  if (w.whirl) for (const p of here) { // a whirlpool of wind: round and round you go, a little inward all the time
+    const dx = p.x - w.whirl.x, dy = p.y - w.whirl.y, d = Math.hypot(dx, dy) || 1;
+    if (d < 800) shove(p, -dy / d * 2.4 - dx / d * 0.8, dx / d * 2.4 - dy / d * 0.8);
+  }
   for (const q of w.twisters ??= []) { // the twisters walk at whoever is nearest, hurt on touch, and drag at you when near
     const p = nearestTo(here, q);
     q.t++;
@@ -812,14 +818,17 @@ export function targetsIn(state, ws) {
       hit: (p, out, dmg) => {
         if (b.fake) { for (let k = 0; k < 8; k++) shot(w, b.x, b.y, k * 0.785, 2.4, b.id); b.hp = 0; say(p, 'ONLY FOG! IT BURSTS'); return; }
         if (s.armor && !b.open) { b.hp -= dmg * 0.2; say(p, 'HIS CLOUD IS TOO THICK. WAIT FOR THE SLAM!'); }
-        else b.hp -= dmg * (b.reel > 0 ? 2.5 : 1); // (reeling from a chime: every blow counts more)
+        else b.hp -= dmg * (b.reel > 0 ? 3 : 1); // (reeling from a chime: every blow counts more)
         b.hurt = 10;
       },
       hold: n => { b.hold = Math.max(b.hold, Math.min(45, n)); } });
   }
-  for (const c of w.chimes ?? []) list.push({ x: c.x, y: c.y - 30, r: 46, key: 'wc' + c.id, hp: 1, max: 1, fight: true, own: true,
-    hit: p => { // it rings: whoever fights here is stunned, the wind drops, and the small twisters go out
-      c.t = 99999;
+  for (const c of w.chimes ?? []) list.push({ x: c.x, y: c.y - 40, r: c.bub > 0 ? 64 : 46, key: 'wc' + c.id, hp: c.bub > 0 ? c.bub : 1, max: c.bub > 0 ? 3 : 1, fight: true, own: true,
+    hit: p => {
+      if (c.cool > 0) return;
+      c.cool = 14; c.flash = 12;
+      if (c.bub > 0) { c.bub--; say(p, c.bub ? 'THE BUBBLE CRACKS' : 'THE BUBBLE BURSTS! NOW RING THE CHIME'); return; }
+      c.t = 99999; // it rings: whoever fights here is stunned, and the small twisters go out
       for (const b of w.bosses) Object.assign(b, { hold: Math.max(b.hold ?? 0, 170), reel: 170, dash: null, exh: 0, exh2: 0, hurt: 10 });
       w.twisters = (w.twisters ?? []).filter(q => q.big);
       poof(w, c.x, c.y);

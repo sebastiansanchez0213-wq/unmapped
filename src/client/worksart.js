@@ -10,6 +10,17 @@ const snap = v => Math.round(v / P) * P;
 const fill = (ctx, x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(snap(x), snap(y), snap(w), snap(h)); };
 const lot = (a, b) => { const h = Math.imul((a | 0) * 374761393 + (b | 0) * 668265263, 1274126177); return ((h ^ (h >>> 15)) >>> 0) / 4294967296; };
 const disc = (ctx, x, y, rx, ry, c) => { for (let v = -ry; v < ry; v += P) { const half = rx * Math.sqrt(Math.max(0, 1 - ((v + P / 2) / ry) ** 2)); if (half >= P) fill(ctx, x - half, y + v, half * 2, P, c); } };
+/** A chunky pixel blob like the cloud people: an ellipse in square cells, shaded light to dark from the top left, with an outline. T = four tones, ol = outline colour (or null). */
+const pix = (ctx, cx, cy, rx, ry, T, ol, tint) => {
+  const inside = (i, j) => (i / rx) ** 2 + (j / ry) ** 2 <= 1;
+  for (let j = -Math.ceil(ry / P) * P; j <= ry + P; j += P) for (let i = -Math.ceil(rx / P) * P; i <= rx + P; i += P) {
+    if (!inside(i, j)) continue;
+    const edge = !inside(i + P, j) || !inside(i - P, j) || !inside(i, j + P) || !inside(i, j - P);
+    const nx = i / rx, ny = j / ry, d = (nx + 0.25) ** 2 + (ny + 0.3) ** 2;
+    fill(ctx, snap(cx + i), snap(cy + j), P, P, edge && ol ? ol : T[ny > 0.45 && d > 0.8 ? 3 : d < 0.25 ? 0 : d < 0.8 ? 1 : 2]);
+  }
+};
+const pring = (ctx, x, y, r, c) => { for (let a = 0; a < Math.PI * 2; a += Math.max(0.1, P / r)) fill(ctx, x + Math.cos(a) * r - 2, y + Math.sin(a) * r * 0.9 - 2, P, P, c); }; // a ring of square pixels
 const onScreen = (x, y, m = 500) => x > -m && x < W + m && y > -m && y < H + m;
 
 // ---- the cloud people of the story: puffs, painted once ----
@@ -216,6 +227,14 @@ export function paintMarks(ctx, ws, cx, cy, clock) {
     disc(ctx, x, y, r, r / 1.5, f.poison ? 'rgba(140,50,210,0.55)' : 'rgba(150,230,255,0.55)');
     for (let k = 0; k < 14; k++) fill(ctx, x + Math.cos(k * 2.4) * r * (0.2 + (k % 5) * 0.16) - 4, y + Math.sin(k * 2.4) * r * 0.5 - 4, 8, 8, (k + Math.floor(clock / 10)) % 4 ? (f.poison ? '#c070ff' : '#e8ffff') : (f.poison ? '#7cff40' : '#60c8f0'));
   }
+  if (w.whirl) { // the whirlpool of wind: arms of dark and pale squares turning round the middle of the ring
+    const x = w.whirl.x - px, y = w.whirl.y - py;
+    for (let arm = 0; arm < 4; arm++) for (let k = 0; k < 28; k++) {
+      const a = clock * 0.05 + arm * 1.571 + k * 0.17, r = 40 + k * 22;
+      fill(ctx, x + Math.cos(a) * r - 8, y + Math.sin(a) * r * 0.66 - 8, 16 - k * 0.3, 16 - k * 0.3, k % 3 ? 'rgba(70,96,140,0.55)' : 'rgba(210,226,248,0.7)');
+    }
+    disc(ctx, x, y, 34, 22, 'rgba(30,50,90,0.6)');
+  }
   for (const q of w.winds ?? []) { // lanes of wind, white streaks racing along them
     const x = q.x - px, y = q.y - py;
     if (!onScreen(x, y, 1300)) continue;
@@ -288,23 +307,41 @@ export function standingFight(g, ws, cx, cy, clock) {
     const u = Math.min(1, w.scene.t / 120), x = x0 + (x1 - x0) * u, y = y0 + (y1 - y0) * u;
     add(`actor${i}`, x, y, (sx, sy) => drawPerson(ctx, name, sx, sy, clock, name.length + i));
   });
-  for (const [i, c] of (w.chimes ?? []).entries()) add(`chime${i}`, c.x, c.y, (x, y) => { // a bar with four tubes hanging from it, swinging, and a glow that says: hit me
-    const glow = 20 + Math.sin(clock * 0.15) * 6;
-    disc(ctx, x, y - 30, glow + 18, glow + 12, 'rgba(255,250,200,0.22)');
-    fill(ctx, x - 40, y - 96, 80, 8, '#c8dcf4'); fill(ctx, x - 4, y - 112, 8, 16, '#c8dcf4');
-    [34, 52, 44, 62].forEach((len, j) => { const sw = Math.sin(clock * 0.1 + j * 1.3) * 3; fill(ctx, x - 34 + j * 22 + sw - 5, y - 88, 10, len, j % 2 ? '#ffffff' : '#a8c8ec'); fill(ctx, x - 34 + j * 22 + sw - 2, y - 88 + len, 4, 8, '#ffe890'); });
-  });
-  for (const [i, q] of (w.twisters ?? []).entries()) add(`twister${i}`, q.x, q.y + 20, (x, y) => { // a spinning column of wind, wide at the top, dark-edged so it shows on the pale floor
-    const form = Math.min(1, q.t / 40); // (it forms for the first moments, and cannot hurt yet)
-    disc(ctx, x, y, q.r * 1.1, q.r * 0.6, q.t < 40 ? 'rgba(255,60,70,0.28)' : 'rgba(40,60,100,0.28)');
-    for (let h = 0; h < 11; h++) {
-      const wd = q.r * (0.5 + h * 0.13) * form, cx = x + Math.sin(clock * 0.3 + h * 0.8) * q.r * 0.18, cy = y - h * q.r * 0.3 * form;
-      fill(ctx, cx - wd / 2 - 4, cy - 7, wd + 8, 14, '#3a4c70');
-      fill(ctx, cx - wd / 2, cy - 5, wd, 10, h % 2 ? '#f4f8ff' : '#9ab4d8');
-      fill(ctx, cx - wd / 2 + (clock * 3 + h * 20) % Math.max(8, wd), cy - 3, 12, 6, '#5a76a8');
+  for (const [i, c] of (w.chimes ?? []).entries()) add(`chime${i}`, c.x, c.y, (x, y) => { // a bar on a chain with five tubes, in a glass bubble that cracks
+    const up = y - 40, sway = Math.round(Math.sin(clock * 0.07 + i) * 2) * P;
+    const TUBE = ['#ffffff', '#e8f4ff', '#b8d4f4', '#88a8d8'], GOLD = ['#fff6c0', '#ffe890', '#e8c060', '#b08838'];
+    fill(ctx, snap(x - 2), up - 76, P, 28, '#8e949f');
+    pix(ctx, x, up - 44, 48, 6, TUBE, '#33508c');
+    [40, 58, 48, 66, 44].forEach((len, j) => {
+      const tx = x - 40 + j * 20 + Math.round(Math.sin(clock * 0.12 + j * 1.1 + i) * 1) * P;
+      pix(ctx, tx, up - 30 + len / 2, 10, len / 2, TUBE, '#33508c');
+    });
+    pix(ctx, x + sway, up + 30, 8, 8, GOLD, '#7a5a20');
+    if (c.bub > 0) { // the glass: baby blue and see-through, a bright rim, a shine, and cracks that grow
+      const rr = 80, hit = c.flash > 0;
+      pix(ctx, x, up, rr, rr * 0.9, hit ? ['rgba(255,255,255,0.7)', 'rgba(255,255,255,0.6)', 'rgba(255,255,255,0.55)', 'rgba(255,255,255,0.5)'] : ['rgba(214,238,255,0.1)', 'rgba(190,226,255,0.16)', 'rgba(170,214,252,0.22)', 'rgba(150,200,248,0.32)'], hit ? '#ffffff' : 'rgba(150,204,250,0.9)');
+      for (let k = 0; k < 5; k++) fill(ctx, snap(x - 52 + k * P), snap(up - 52 - k * 0 + (k > 2 ? P * (k - 2) : 0)), P, P, 'rgba(255,255,255,0.9)'); // the shine
+      for (let k = 0; k < 3; k++) fill(ctx, snap(x - 60), snap(up - 40 + k * P), P, P, 'rgba(255,255,255,0.9)');
+      const cracks = 3 - c.bub; // 0, 1 or 2 cracks showing: zigzags of square pixels from the rim in
+      for (let n = 0; n < cracks; n++) { let cx = x + (n ? -50 : 40), cy = up + (n ? -30 : -44); for (let k = 0; k < 11; k++) { fill(ctx, snap(cx), snap(cy), P, P, 'rgba(255,255,255,0.95)'); fill(ctx, snap(cx) + P, snap(cy) + P, P, P, 'rgba(70,120,190,0.7)'); cx += (k % 3 === 1 ? -1 : 1) * P * (n ? 1 : -1); cy += P; } }
+      g.label(c.bub === 1 ? 'ONE MORE' : 'HIT THE BUBBLE', x, up + rr + 8, 1, '#ffffff');
+    } else {
+      for (let k = 0; k < 3; k++) { const ph = (clock * 0.05 + k * 0.33) % 1; pring(ctx, x, up, 26 + ph * 40, 'rgba(255,240,160,' + (1 - ph).toFixed(2) + ')'); }
+      g.label('RING IT', x, up + 82, 1, '#ffe890');
     }
+  });
+  for (const [i, q] of (w.twisters ?? []).entries()) add(`twister${i}`, q.x, q.y + 20, (x, y) => { // a grey funnel built of stacked puffs of cloud: thin at the foot, wide and ragged at the top
+    const form = Math.min(1, q.t / 40), R = q.r, GREY = ['#eceef3', '#c4c9d4', '#9298a6', '#6a7080'];
+    pix(ctx, x, y, R * 1.1, R * 0.55, q.t < 40 ? ['rgba(255,90,100,0.3)', 'rgba(255,90,100,0.3)', 'rgba(255,90,100,0.3)', 'rgba(255,90,100,0.3)'] : ['rgba(40,44,56,0.3)', 'rgba(40,44,56,0.3)', 'rgba(40,44,56,0.3)', 'rgba(40,44,56,0.3)'], null);
+    for (let h = 14; h >= 0; h--) {
+      const u = h / 14, rx = R * (0.14 + Math.pow(u, 1.5) * 0.95) * form, cx = x + Math.sin(clock * 0.28 + h * 0.7) * R * (0.1 + u * 0.28), cy = y - h * R * 0.24 * form;
+      pix(ctx, cx, cy, Math.max(P, rx), R * 0.16, GREY, '#2e323c');
+      fill(ctx, snap(cx - rx * 0.5 + (clock * 4 + h * 23) % Math.max(P, rx)), snap(cy), 3 * P, P, '#5c6270'); // a streak of wind turning round it
+    }
+    for (let k = 0; k < 9; k++) { const a = clock * (0.2 + (k % 3) * 0.05) + k * 0.7, hh = (k * 37 + clock * 2) % 15, ww = R * (0.4 + hh / 14 * 1.1); fill(ctx, snap(x + Math.cos(a) * ww), snap(y - hh * R * 0.24 * form + Math.sin(a) * 8), 2 * P, 2 * P, k % 2 ? '#2e323c' : '#6a5a48'); }
     if (q.big) g.label('BIG TWISTER', x, y + 16, 1, '#ffffff');
-  });  for (const m of w.mobs) add(`mob${m.id}`, m.x, m.y, (x, y) => {
+  });
+  for (const m of w.mobs) add(`mob${m.id}`, m.x, m.y, (x, y) => {
     if (m.t < 0) return mist(ctx, x, y, -m.t * 0.6);
     if (m.dash?.wait > 0) for (let k = 1; k < 10; k++) fill(ctx, x + m.dash.vx * 24 * k / 10 - 4, y - 30 + m.dash.vy * 24 * k / 10 - 4, 8, 8, '#ff4050');
     ctx.globalAlpha = m.hurt % 4 > 1 ? 0.35 : 1;
