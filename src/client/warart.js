@@ -128,6 +128,29 @@ function paintHouse(b, L, side, n, own) {
   };
   (SHAPES[own.t] ?? SHAPES.hut)();
   if (r() < 0.25) { const x = r() < 0.5 ? 0 : w - 4; b.rect(x, h - 3, 4, 3, wood[1]); b.rect(x, h - 3, 4, 1, wood[0]); b.set(x + 1, h - 4, green[int(2, 3)]); b.set(x + 2, h - 5, green[1]); }
+  // no two the same outline: each one sways its own way (the door stays put) and grows its own odd parts
+  const amp = 1 + r() * 2, per = 4 + r() * 9, ph = r() * 6.3;
+  for (let y = 0; y < h - 9; y++) {
+    const dx = Math.round(Math.sin(y / per + ph) * amp * Math.min(1, (h - 9 - y) / 8));
+    if (!dx) continue;
+    const row = []; for (let x = 0; x < w; x++) row.push(b.get(x, y));
+    for (let x = 0; x < w; x++) b.set(x, y, row[x - dx] || null);
+  }
+  const skin = any(ROOF[side]), orb = up ? ['#fff', L.glow] : [L.glow, '#ff6040'];
+  const bulb = (cx, cy, q) => { for (let j = -q; j <= q; j++) for (let i = -q; i <= q; i++) if (i * i + j * j <= q * q + 1) b.set(cx + i, cy + j, i + j < -q * 0.6 ? skin[0] : i + j > q * 0.6 ? skin[2] : skin[1]); };
+  for (let k = int(2, 4); k > 0; k--) {
+    if (r() < 0.55) { // something sprouting from the roof
+      const x = int(2, w - 3); let y = 0; while (y < h && !b.get(x, y)) y++;
+      if (y >= h || y < 3) continue;
+      const tall = int(2, Math.min(9, y - 1)), lean = r() < 0.5 ? -1 : 1, kind = int(0, 2);
+      let tx = x; for (let j = 1; j <= tall; j++) { if (j % 3 === 0) tx += lean; b.set(tx, y - j, skin[2]); if (kind === 1) b.set(tx + 1, y - j, skin[1]); }
+      if (kind === 0) { bulb(tx, y - tall, 2); b.set(tx, y - tall, orb[0]); } else if (kind === 2) { b.set(tx - 1, y - tall - 1, orb[1]); b.set(tx + 1, y - tall - 1, orb[1]); b.set(tx, y - tall, orb[0]); }
+    } else { // a growth on one side
+      const s = r() < 0.5 ? -1 : 1, y = int(4, h - 9), q = int(2, 4); let x = s < 0 ? 0 : w - 1; while (x >= 0 && x < w && !b.get(x, y)) x -= s;
+      if (x < 0 || x >= w) continue;
+      bulb(Math.max(q, Math.min(w - 1 - q, x)), y, q); b.set(Math.max(q, Math.min(w - 1 - q, x)), y, orb[r() < 0.5 ? 0 : 1]);
+    }
+  }
 }
 const MAKE = {
   post: [10, 18, (b, L, side) => { plain(b, 0, 3, 10, 15, L.wall); teeth(b, side, 0, 1, 10, side === 'up' ? L.wall : L.trim); b.rect(0, 5, 10, 1, L.trim[1]); b.rect(0, 16, 10, 2, L.wall[2]); }], // the city wall, a stretch at a time
