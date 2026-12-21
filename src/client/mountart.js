@@ -154,18 +154,87 @@ function headSprite(blink) { // a round head with two long antennae that end in 
 }
 /** The Parade Dragon: `x, y` is the middle of its head, `flip` faces left. `flying` makes it ripple; `rider` is a dye or -1. */
 export function paradeDragon(ctx, x, y, clock, flip = false, flying = true, rider = -1) {
-  const f = flip ? -1 : 1, N = 20, seg = []; let back = 34;
-  for (let i = 0; i < N; i++) { const sz = Math.max(0.4, 1.5 - i * 0.058); if (i) back += 20 * sz + 8; seg.push({ x: x - f * back, y: y + 6 + Math.sin(clock * 0.12 - i * 0.5) * (flying ? 15 : 3) * Math.min(1, 0.25 + i / 4) + i * 0.3, sz }); }
-  if (!flying) { ctx.fillStyle = 'rgba(30,20,50,0.25)'; ctx.fillRect(Math.round(x - 80), Math.round(y + 44), 160, 10); }
+  const f = flip ? -1 : 1, N = flying ? 14 : 12, seg = [];
+  const sizeOf = i => Math.max(0.45, 1.5 - i * 0.075);
+  if (flying) { // it swims through the air: a travelling wave that grows toward the tail, every ring the same distance from the one before
+    let px = x - f * 34, py = y + 6;
+    for (let i = 0; i < N; i++) {
+      const sz = sizeOf(i), gap = 20 * sz + 10, d = Math.abs(px - x), amp = 3 + Math.min(1, d / 260) * 24;
+      const ty = y + 6 + Math.sin(clock * 0.085 - d * 0.02) * amp + Math.sin(clock * 0.04 - d * 0.007) * 8;
+      const ny = i ? ty : py, dx = i ? Math.sqrt(Math.max(36, gap * gap - (ny - py) ** 2)) : 0;
+      if (i) px -= f * dx;
+      seg.push({ x: px, y: ny, sz }); py = ny;
+    }
+  } else { // at rest: it lies coiled up on the ground behind its head, breathing slowly
+    const cx = x - f * 120, cy = y + 36, br = Math.sin(clock * 0.04) * 2;
+    for (let i = 0; i < N; i++) {
+      const sz = sizeOf(i);
+      if (i < 2) { seg.push({ x: x - f * (34 + i * 26), y: y + 10 + i * 6 + br, sz }); continue; }
+      const th = (i - 2) * 0.62 + 0.4, r = 74 - (i - 2) * 5.4;
+      seg.push({ x: cx - f * Math.cos(th) * r * 0.9, y: cy + Math.sin(th) * r * 0.42 + br, sz });
+    }
+  }
+  if (!flying) { ctx.fillStyle = 'rgba(30,20,50,0.25)'; ctx.fillRect(Math.round(x - f * 120 - 90), Math.round(y + 56), 180, 12); }
   for (let i = N - 1; i >= 0; i--) stamp(ctx, ring(i, seg[i].sz), seg[i].x, seg[i].y, 20, 22, flip); // tail first, head last
   const tail = seg[N - 1]; // a puff of tuft at the very end
-  for (let k = 0; k < 3; k++) pixDisc(ctx, tail.x - f * (6 + k * 6), tail.y + Math.sin(clock * 0.2 + k) * 4, 6 - k, RING[(k + 1) % 2][0][0][1]);
+  for (let k = 0; k < 3; k++) pixDisc(ctx, tail.x - f * (6 + k * 6), tail.y + (flying ? Math.sin(clock * 0.2 + k) * 4 : 0), 6 - k, RING[(k + 1) % 2][0][0][1]);
   if (rider >= 0) { const s = seg[2], img = picture(rider % DYE_COUNT, 1, 0, false, 1); ctx.save(); ctx.translate(Math.round(s.x / S) * S, Math.round((s.y - 10) / S) * S); if (flip) ctx.scale(-1, 1); ctx.drawImage(img, -16 * S, -31 * S - 6); ctx.restore(); }
   stamp(ctx, headSprite(clock % 200 > 192 ? 1 : 0), x, y, 20, 24, flip);
   for (const k of [0, 1]) { // two long whiskers that trail and wave
     ctx.fillStyle = '#ffffff';
     for (let j = 0; j < 9; j++) ctx.fillRect(Math.round((x + f * (36 - j * 5)) / S) * S, Math.round((y + 9 + k * 7 + Math.sin(clock * 0.15 + j * 0.7 + k * 2) * 5 + j * 1.5) / S) * S, S, S);
   }
+}
+
+// ---------------------------------------------------------------- turning to face where you are going
+/** Draws sprite `c` (anchor ox, oy in cells) at (x, y) turned to face `ang` (radians, any direction), and mirrored instead of upside down when it faces left. `pivot` lifts the turning point above the anchor, in px. */
+function turned(ctx, c, x, y, ox, oy, ang, pivot = 0) {
+  const left = Math.cos(ang) < 0, rot = left ? ang - Math.PI : ang;
+  ctx.save(); ctx.imageSmoothingEnabled = false;
+  ctx.translate(Math.round(x), Math.round(y)); ctx.translate(0, -pivot); ctx.rotate(rot); ctx.translate(0, pivot);
+  if (left) ctx.scale(-1, 1);
+  ctx.drawImage(c, -ox * S, -oy * S); ctx.restore();
+}
+/** The Cloudwing turned to face `ang`, whichever way that is; the rider stays put and the bird swings round under them. */
+export function cloudwingTurned(ctx, x, y, t, ang, flying, part = 'all') {
+  const frame = flying ? [0, 1, 2, 1][Math.floor(t / 5) % 4] : 3, bob = flying ? Math.round(Math.sin(t * 0.12) * 1.4) * S + 6 : 0;
+  if (part !== 'front') turned(ctx, birdPart('back', frame, flying), x, y - bob, BX, BY, ang, 42);
+  if (part !== 'back') turned(ctx, birdPart('front', frame, flying), x, y - bob, BX, BY, ang, 42);
+}
+/** The Parade Dragon with someone on its neck at (rx, ry): it faces `ang`, and its long body follows the path the rider has flown (`trail`: screen points, nearest first), curving as it goes. */
+export function dragonRide(ctx, rx, ry, trail, ang, clock, moving = true) {
+  const dir = [Math.cos(ang), Math.sin(ang)], N = 14, sizes = Array.from({ length: N }, (_, i) => Math.max(0.45, 1.5 - i * 0.075));
+  const gaps = sizes.map(sz => 20 * sz + 10), pts = [[rx, ry], ...trail];
+  const along = d => { // the point `d` px back along the trail, going straight back if the trail has run out
+    let left = d;
+    for (let i = 0; i + 1 < pts.length; i++) {
+      const [ax, ay] = pts[i], [bx, by] = pts[i + 1], l = Math.hypot(bx - ax, by - ay);
+      if (left <= l) { const u = l ? left / l : 0; return [ax + (bx - ax) * u, ay + (by - ay) * u]; }
+      left -= l;
+    }
+    const [ex, ey] = pts[pts.length - 1], pe = pts[Math.max(0, pts.length - 2)], l = Math.hypot(ex - pe[0], ey - pe[1]);
+    const ux = l > 1 ? (ex - pe[0]) / l : -dir[0], uy = l > 1 ? (ey - pe[1]) / l : -dir[1]; // (keep going the way the trail was going, away from the rider)
+    return [ex + ux * left, ey + uy * left];
+  };
+  const seg = []; // segment 2 is under the rider; 0 and 1 are in front of it, along the heading
+  let d = 0;
+  for (let i = 2; i < N; i++) { if (i > 2) d += gaps[i - 1]; const [bx, by] = along(d); seg[i] = [bx, by]; }
+  seg[1] = [rx + dir[0] * gaps[1], ry + dir[1] * gaps[1]]; seg[0] = [rx + dir[0] * (gaps[1] + gaps[0]), ry + dir[1] * (gaps[1] + gaps[0])];
+  for (let i = 3; i < N; i++) { // a gentle wave that grows toward the tail, sideways to the body
+    const dx = seg[i - 1][0] - seg[i][0], dy = seg[i - 1][1] - seg[i][1], l = Math.hypot(dx, dy) || 1, amp = Math.min(12, (i - 2) * 1.6) * (moving ? 1 : 0.5), w = Math.sin(clock * 0.1 - i * 0.7) * amp;
+    seg[i] = [seg[i][0] - dy / l * w, seg[i][1] + dx / l * w];
+  }
+  const tilt = i => { const a = seg[Math.max(0, i - 1)], b = seg[Math.min(N - 1, i + 1)]; return Math.atan2(a[1] - b[1], a[0] - b[0]); };
+  const tail = seg[N - 1];
+  for (let k = 0; k < 3; k++) pixDisc(ctx, tail[0] - Math.cos(tilt(N - 1)) * (6 + k * 6), tail[1] - Math.sin(tilt(N - 1)) * (6 + k * 6), 6 - k, RING[(k + 1) % 2][0][0][1]);
+  for (let i = N - 1; i >= 1; i--) turned(ctx, ring(i, sizes[i]), seg[i][0], seg[i][1], 20, 22, tilt(i), 3);
+  // the head, turned to face the way it is going, with two whiskers streaming back from it
+  turned(ctx, headSprite(clock % 200 > 192 ? 1 : 0), seg[0][0], seg[0][1], 20, 24, ang, 3);
+  const left = Math.cos(ang) < 0, rot = left ? ang - Math.PI : ang;
+  ctx.save(); ctx.translate(Math.round(seg[0][0]), Math.round(seg[0][1])); ctx.rotate(rot); if (left) ctx.scale(-1, 1);
+  ctx.fillStyle = '#ffffff';
+  for (const k of [0, 1]) for (let j = 0; j < 9; j++) ctx.fillRect(Math.round((36 - j * 5) / S) * S, Math.round((9 + k * 7 + Math.sin(clock * 0.15 + j * 0.7 + k * 2) * 5 + j * 1.5) / S) * S, S, S);
+  ctx.restore();
 }
 
 // ---------------------------------------------------------------- the Cloud Whale
