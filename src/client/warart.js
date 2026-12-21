@@ -4,7 +4,7 @@
 
 import { VIEW_W as W, VIEW_H as H } from '../sim/space.js';
 import * as War from '../sim/war.js';
-import { SIDES, CITIES, ENGINES, HALF, DEEP, SIZE, GATE, at, cityAt, ground, other, standingIn, town } from '../sim/warcity.js';
+import { SIDES, CITIES, ENGINES, HALF, DEEP, SIZE, BULK, GATE, at, cityAt, ground, other, standingIn, town } from '../sim/warcity.js';
 import { edge } from '../sim/empyrean.js';
 import { hash, noise } from '../sim/smallplanet.js';
 import { shadow, holdBar } from './planetdraw.js';
@@ -102,7 +102,7 @@ const TOP_NAMES = Object.keys(TOPS);
 function paintHouse(b, L, side, n, own) {
   let z = (n * 7 + 13) & 0x7fffffff;
   const r = () => { z = (Math.imul(z, 1103515245) + 12345) & 0x7fffffff; return (z >>> 8) / 8388608; }, any = a => a[Math.floor(r() * a.length)], int = (a, c) => a + Math.floor(r() * (c - a + 1));
-  const { w, h } = b, up = side === 'up', walls = any(TINT[side]), roof = any(ROOF[side]), trim = any(ROOF[side]), mid = w >> 1, half = (w - 1) >> 1;
+  const { w, h } = b, up = side === 'up', anyWall = any(TINT[side]), anyRoof = any(ROOF[side]), walls = own.tint === undefined || r() < 0.15 ? anyWall : TINT[side][own.tint], roof = own.roof === undefined || r() < 0.2 ? anyRoof : ROOF[side][own.roof], trim = any(ROOF[side]), mid = w >> 1, half = (w - 1) >> 1;
   const wood = up ? ['#c89868', '#a87848', '#7c5230', '#543418'] : ['#8c5040', '#66342c', '#44201e', '#281012'];
   const lit = () => (r() < 0.5 ? L.glow : L.glass[1]);
   const round = (x, y) => { b.rect(x, y - 1, 4, 5, walls[3]); b.rect(x + 1, y - 2, 2, 1, walls[3]); b.rect(x + 1, y - 1, 2, 4, lit()); b.rect(x, y, 4, 2, lit()); };
@@ -312,6 +312,20 @@ const MAKE = {
   tree: [15, 18, (b, L, side, n) => {
     if (side === 'up') { const t = [['#fff0a0', '#f4c840', '#d09428', '#94641c'], ['#ffe0ec', '#ff9cc4', '#d8689c', '#9c4470'], ['#d4f4b0', '#8ccc70', '#5c9c54', '#3c6c40']][n % 3]; b.rect(6, 11, 2, 7, '#a07a54'); for (const [x, y, r] of [[4, 10, 4], [10, 9, 4], [7, 6, 5], [7, 12, 4]]) b.dome(x, y, r, t, 1); } else { const t = L.trim; for (const [a, c, d, e] of [[7, 17, 7, 9], [7, 11, 2, 5], [7, 10, 12, 4], [4, 7, 1, 4], [7, 8, 7, 2]]) b.line(a, c, d, e, t[1]); b.line(8, 17, 8, 10, t[2]); for (const [x, y] of [[2, 4], [12, 3], [7, 1], [1, 3]]) b.set(x, y, L.glass[n % 3]); }
   }],
+  clutter: [14, 14, (b, L, side, n) => { // what people leave in the street
+    const up = side === 'up', wood = up ? ['#d8a86c', '#b07c48', '#7c5230', '#4c3018'] : ['#8c5040', '#66342c', '#44201e', '#281012'], leaf = up ? ['#8ccc70', '#5c9c54', '#ff9cc4'] : ['#9c5c40', '#5c3428', '#ffb030'];
+    const barrel = x => { b.rect(x, 7, 5, 7, wood[1]); b.rect(x, 7, 1, 7, wood[0]); b.rect(x + 4, 7, 1, 7, wood[2]); b.rect(x, 8, 5, 1, L.trim[2]); b.rect(x, 12, 5, 1, L.trim[2]); b.rect(x + 1, 6, 3, 1, wood[0]); };
+    const crate = (x, y, q) => { b.rect(x, y, q, q, wood[1]); b.rect(x, y, q, 1, wood[0]); b.rect(x, y + q - 1, q, 1, wood[2]); b.line(x, y, x + q - 1, y + q - 1, wood[2]); };
+    [() => { barrel(1); barrel(7); },
+      () => { crate(1, 8, 6); crate(7, 9, 5); crate(3, 3, 5); },
+      () => { b.rect(1, 9, 12, 2, wood[0]); b.rect(1, 6, 12, 2, wood[1]); b.rect(2, 11, 1, 3, wood[2]); b.rect(11, 11, 1, 3, wood[2]); },
+      () => { b.rect(2, 10, 10, 4, L.wall[2]); b.rect(2, 10, 10, 1, L.wall[0]); b.dome(7, 10, 5, [leaf[0], leaf[0], leaf[1], leaf[1]], 1); for (const [x, y] of [[5, 7], [9, 8], [7, 5]]) b.set(x, y, leaf[2]); },
+      () => { b.rect(3, 9, 8, 5, L.wall[1]); b.rect(3, 9, 8, 1, L.wall[0]); b.rect(4, 3, 1, 6, wood[2]); b.rect(9, 3, 1, 6, wood[2]); b.taper(6, 0, [1, 3, 5], ROOFS[side][0]); b.rect(5, 9, 4, 1, L.glass[1]); },
+      () => { b.rect(1, 7, 11, 4, wood[1]); b.rect(1, 7, 11, 1, wood[0]); for (const x of [3, 6, 9]) b.dome(x, 7, 1, ROOFS[side][3], 2); for (const x of [3, 9]) { b.rect(x - 1, 11, 3, 3, wood[3]); b.set(x, 12, wood[0]); } b.line(11, 8, 13, 5, wood[2]); },
+      () => { for (const [x, y] of [[4, 10], [9, 10], [7, 7]]) { b.dome(x, y + 4, 3, [L.wall[0], L.wall[1], L.wall[2], L.wall[3]], 1.3); b.set(x, y, wood[2]); } },
+      () => { b.rect(6, 5, 2, 9, wood[2]); b.rect(1, 2, 12, 6, wood[1]); b.rect(1, 2, 12, 1, wood[0]); b.rect(3, 4, 8, 1, L.trim[0]); b.rect(4, 6, 5, 1, L.trim[0]); },
+    ][n % 8]();
+  }],
   lamp: [5, 16, (b, L, side) => { b.rect(2, 5, 1, 11, L.trim[2]); b.rect(1, 15, 3, 1, L.trim[3]); b.rect(1, 2, 3, 3, L.glass[0]); b.rect(1, 1, 3, 1, side === 'up' ? L.trim[1] : L.glass[1]); if (side === 'down') { b.set(2, 0, L.glass[2]); b.rect(0, 5, 5, 1, L.wall[2]); } }],
   well: [11, 13, (b, L) => { plain(b, 1, 8, 9, 5, L.wall); b.rect(2, 7, 7, 1, L.dark); b.rect(1, 3, 1, 5, L.door[0]); b.rect(9, 3, 1, 5, L.door[1]); slope(b, 5, 0, 4, 1.2, L.roof, 1); }],
   butt: [7, 12, (b, L) => { b.rect(3, 6, 1, 6, L.door[0]); b.rect(1, 0, 5, 7, '#e8d8a8'); b.rect(0, 1, 7, 5, '#e8d8a8'); b.rect(2, 1, 3, 5, L.cloth[1]); b.rect(1, 2, 5, 3, L.cloth[1]); b.rect(3, 3, 1, 1, '#fff4d0'); }],
@@ -321,43 +335,62 @@ const MAKE = {
     for (const y of [7, 19]) b.rect(3, y, 14, 1, L.trim[2]);
   }],
 };
-const LOOKS = { skyisle: 4, barge: 4, tower: 2, barracks: 2, stall: 8, spire: 4, statue: 2, tree: 3, store: 4 }, pics = new Map();
-// ---- the finish: each drawing is redone three times finer so that its surfaces can be given a grain ----
+const LOOKS = { skyisle: 4, barge: 4, tower: 2, barracks: 2, stall: 8, clutter: 8, spire: 4, statue: 2, tree: 3, store: 4 }, pics = new Map();
+// ---- the finish: each drawing is redone four times finer so that it can be given real surfaces ----
 const FINE = 3; // world pixels to one pixel of a finished building
 const grain = (x, y, s) => { let n = Math.imul(x + 7919, 374761393) ^ Math.imul(y + 104729, 668265263) ^ Math.imul(s + 31, 1274126177); n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) >>> 0) / 4294967296; };
-/** Each square cut in nine, edges left as blocky as they were drawn: the grain goes inside them. */
-function blocky(src, w, h) {
-  const out = new Uint32Array(w * h * 9);
-  for (let y = 0; y < h * 3; y++) for (let x = 0; x < w * 3; x++) out[y * w * 3 + x] = src[(y / 3 | 0) * w + (x / 3 | 0)];
-  return out;
-}
-/** Brickwork, roof tiles, planks or rough stone, whichever falls to each colour of a building: its own mix every time. */
+const lum = c => (c & 255) * 0.3 + ((c >> 8) & 255) * 0.6 + ((c >> 16) & 255) * 0.1;
+/** How light each spot of a surface is, 1 being as it was painted. */
+const SURFACE = {
+  stone(x, y, s) { // blocks of different widths in mortar, each its own tone, lit along the top and left
+    const row = y / 8 | 0, shift = (row & 1) * 7 + (grain(row, 0, s) * 5 | 0), id = (x + shift) / 14 | 0, u = (x + shift) % 14, v = y % 8, tone = 0.9 + grain(id, row, s) * 0.18;
+    if (v === 7 || u === 13) return 0.7;
+    if (v === 0 || u === 0) return tone * 1.14;
+    if (v === 6 || u === 12) return tone * 0.87;
+    return grain(x, y, s) > 0.93 ? tone * 0.9 : tone;
+  },
+  tiles(x, y, s) { // rows of round-ended roof tiles, each row throwing a shadow on the one below
+    const row = y / 7 | 0, shift = (row & 1) * 5, id = (x + shift) / 10 | 0, u = (x + shift) % 10, v = y % 7, end = u === 0 || u === 9 ? 3 : u === 1 || u === 8 ? 5 : 6, tone = 0.92 + grain(id, row, s) * 0.16;
+    if (v > end) return 0.62;
+    if (v === end) return tone * 0.78;
+    if (v === 0) return tone * 0.82;
+    return u < 4 && v < 4 ? tone * 1.13 : u > 6 ? tone * 0.9 : tone;
+  },
+  wood(x, y, s) { // upright boards with a wavy grain, knots and nails
+    const id = x / 9 | 0, u = x % 9, len = 30 + (grain(id, 3, s) * 30 | 0), at = (y + (grain(id, 5, s) * len | 0)) % len, tone = 0.9 + grain(id, 1, s) * 0.2;
+    if (u === 0 || at === 0) return 0.64;
+    if (at === 3 && (u === 2 || u === 6)) return 1.35;
+    if (u === 1) return tone * 1.14;
+    return u === 3 + Math.round(Math.sin(y / 5 + id * 2)) || u === 6 + Math.round(Math.sin(y / 7 + id)) ? tone * 0.85 : tone;
+  },
+};
+/** Stonework, roof tiles or timber, going by each colour of a building and how high up it is. */
 function finish(small, seed) {
-  const w = small.width, h = small.height, d = small.getContext('2d').getImageData(0, 0, w, h), src = new Uint32Array(d.data.buffer), many = new Map();
-  for (const c of src) if (c >>> 24) many.set(c, (many.get(c) ?? 0) + 1);
+  const w = small.width, h = small.height, src = new Uint32Array(small.getContext('2d').getImageData(0, 0, w, h).data.buffer), many = new Map();
+  for (let i = 0; i < src.length; i++) { const c = src[i]; if (!(c >>> 24)) continue; const m = many.get(c) ?? many.set(c, { n: 0, y: 0 }).get(c); m.n++; m.y += i / w | 0; }
   const kind = new Map();
-  for (const [c, n] of many) {
-    const r = c & 255, g = (c >> 8) & 255, b = (c >> 16) & 255, light = r * 0.3 + g * 0.6 + b * 0.1;
-    if (n > 14 && light > 45 && c >>> 24 === 255) kind.set(c, Math.floor(grain(r + g, b, seed) * 4));
+  for (const [c, m] of many) {
+    const r = c & 255, g = (c >> 8) & 255, b = (c >> 16) & 255;
+    if (m.n <= 14 || lum(c) <= 45 || c >>> 24 !== 255) continue;
+    kind.set(c, r > g * 1.12 && g > b * 1.2 && r < 215 ? SURFACE.wood : m.y / m.n < h * 0.55 ? SURFACE.tiles : SURFACE.stone);
   }
-  const big = blocky(src, w, h), W3 = w * 3, H3 = h * 3, out = document.createElement('canvas');
-  out.width = W3; out.height = H3;
-  const img = out.getContext('2d').createImageData(W3, H3), px = new Uint32Array(img.data.buffer);
-  for (let y = 0; y < H3; y++) for (let x = 0; x < W3; x++) {
-    const c = big[y * W3 + x];
+  const K = 4, W = w * K, H = h * K, out = document.createElement('canvas');
+  out.width = W; out.height = H;
+  const img = out.getContext('2d').createImageData(W, H), px = new Uint32Array(img.data.buffer), at = (x, y) => (x < 0 || y < 0 || x >= w || y >= h ? 0 : src[y * w + x]);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const sx = x / K | 0, sy = y / K | 0, c = src[sy * w + sx];
     if (!(c >>> 24)) continue;
-    const t = kind.get(c);
+    const surface = kind.get(c);
     let k = 1;
-    if (t !== undefined) {
-      const row = y / 6 | 0;
-      if (t === 0) { k = y % 6 === 5 || (x + row * 6) % 12 === 0 ? 0.82 : y % 6 === 0 ? 1.08 : 0.95 + grain((x + row * 6) / 12 | 0, row, seed) * 0.1; } // bricks
-      else if (t === 1) { const u = (x + (row & 1) * 4) % 8, edge = y % 6 - (u === 0 || u === 7 ? 3 : u === 1 || u === 6 ? 4 : 5); k = edge === 0 ? 0.78 : edge === -1 ? 1.1 : 1; } // tiles
-      else if (t === 2) { const u = x % 7; k = u === 0 ? 0.82 : u === 1 ? 1.09 : (y + grain(x / 7 | 0, 0, seed) * 40 | 0) % 26 === 0 ? 0.85 : 1; } // planks
-      else { const a = grain(x / 4 | 0, y / 3 | 0, seed); k = a > 0.86 ? 0.84 : a < 0.14 ? 1.1 : 0.97 + grain(x, y, seed) * 0.06; } // rough stone
-      k *= 1.06 - 0.14 * y / H3; // the sky lights the top of a thing
-    }
+    if (surface) {
+      k = surface(x, y, seed) * (1.1 - 0.16 * y / H - 0.08 * x / W); // lit from the top left
+      const up = at(sx, sy - 1), up2 = at(sx, sy - 2);
+      if (up >>> 24 && up !== c && lum(up) < lum(c)) k *= 0.7; // the shade under an eave, a sill or a ledge
+      else if (up2 >>> 24 && up2 !== c && lum(up2) < lum(c)) k *= 0.85;
+      if (at(sx + 1, sy) !== c && x % K === K - 1) k *= 0.85;
+    } else if (y % K === 0 && x % K === 0 && lum(c) > 120) k = 1.18; // a glint on glass and metal
     const r = Math.min(255, (c & 255) * k), g = Math.min(255, ((c >> 8) & 255) * k), b = Math.min(255, ((c >> 16) & 255) * k);
-    px[y * W3 + x] = ((c & 0xff000000) | (b << 16) | (g << 8) | r) >>> 0;
+    px[y * W + x] = ((c & 0xff000000) | (b << 16) | (g << 8) | r) >>> 0;
   }
   out.getContext('2d').putImageData(img, 0, 0);
   return out;
@@ -366,7 +399,7 @@ function finish(small, seed) {
 export function pic(kind, side, n = 0, own = null) {
   const k = own ? `${side}${own.id}` : `${kind} ${side} ${n % (LOOKS[kind] ?? 1)}`;
   if (!pics.has(k)) {
-    if (pics.size > 500) pics.delete(pics.keys().next().value);
+    if (pics.size > 320) pics.delete(pics.keys().next().value);
     const [w, h, paint] = own ? [own.w, own.h, paintHouse] : MAKE[kind];
     pics.set(k, finish(sheet(w, h, own && side === 'down' ? '#160a12' : LOOK[side].ink, b => paint(b, LOOK[side], side, own ? n : n % (LOOKS[kind] ?? 1), own)), own ? own.n : n * 31 + kind.length));
   }
@@ -381,9 +414,9 @@ const stand = (g, image, x, y, wide = image.width * FINE, tall = image.height * 
 // ---- the ground ----
 const paint = list => list.map(c => rgb(...c));
 const FLOOR = {
-  up: { pave: paint([[236, 228, 206], [224, 214, 190], [208, 196, 168]]), road: paint([[190, 170, 140], [178, 158, 128], [146, 126, 100]]), kerb: paint([[240, 204, 104], [222, 180, 80], [196, 150, 60]]), plaza: paint([[206, 228, 248], [190, 216, 242], [160, 190, 224]]), star: paint([[255, 238, 170], [250, 224, 136], [226, 190, 96]]),
+  up: { pave: paint([[236, 228, 206], [224, 214, 190], [208, 196, 168]]), road: paint([[174, 157, 140], [166, 149, 133], [142, 126, 112]]), kerb: paint([[248, 242, 224], [232, 222, 196], [186, 170, 138]]), plaza: paint([[206, 228, 248], [190, 216, 242], [160, 190, 224]]), star: paint([[255, 238, 170], [250, 224, 136], [226, 190, 96]]),
     yard: paint([[232, 212, 160], [222, 200, 146], [206, 182, 126]]), garden: paint([[178, 220, 146], [164, 208, 134], [142, 188, 116]]), bank: paint([[236, 220, 170], [226, 208, 156], [206, 186, 134]]), pond: paint([[140, 206, 246], [122, 190, 238], [196, 234, 255]]), court: paint([[250, 246, 236], [232, 226, 212], [206, 196, 176]]), carpet: paint([[92, 148, 230], [80, 134, 218], [246, 214, 110]]), bridge: paint([[250, 240, 214], [236, 222, 188], [214, 192, 146]]), lane: paint([[224, 212, 188], [212, 198, 172], [192, 176, 148]]) },
-  down: { pave: paint([[62, 48, 58], [54, 40, 50], [40, 28, 38]]), road: paint([[140, 112, 104], [126, 100, 94], [92, 70, 70]]), kerb: paint([[214, 84, 34], [190, 66, 28], [130, 40, 22]]), plaza: paint([[92, 34, 34], [80, 28, 30], [56, 18, 22]]), star: paint([[196, 62, 32], [172, 48, 28], [110, 28, 22]]),
+  down: { pave: paint([[62, 48, 58], [54, 40, 50], [40, 28, 38]]), road: paint([[122, 98, 94], [110, 88, 86], [80, 62, 64]]), kerb: paint([[150, 82, 56], [128, 66, 46], [86, 40, 30]]), plaza: paint([[92, 34, 34], [80, 28, 30], [56, 18, 22]]), star: paint([[196, 62, 32], [172, 48, 28], [110, 28, 22]]),
     yard: paint([[92, 62, 48], [82, 54, 42], [66, 42, 34]]), garden: paint([[52, 44, 46], [44, 36, 40], [74, 62, 58]]), bank: paint([[112, 40, 24], [96, 32, 20], [70, 22, 16]]), pond: paint([[255, 136, 34], [240, 104, 24], [255, 214, 84]]), court: paint([[48, 34, 46], [40, 28, 38], [28, 18, 28]]), carpet: paint([[166, 30, 34], [146, 24, 30], [226, 170, 70]]), bridge: paint([[132, 112, 96], [118, 98, 84], [92, 74, 64]]), lane: paint([[72, 54, 60], [62, 46, 52], [46, 32, 40]]) },
 };
 const MUD = { up: paint([[206, 192, 160], [190, 174, 142], [168, 150, 120]]), down: paint([[78, 34, 24], [64, 28, 22], [48, 20, 18]]) };
@@ -394,10 +427,20 @@ export function warGround(i, j, x, y) {
     const k = ground(c.side, c.u, c.v), F = FLOOR[c.side][k];
     if (!F) return null;
     if (k === 'garden' || k === 'yard' || k === 'bank') { const n = noise(x / 60, y / 60, 662); return F[n > 0.66 ? 2 : n < 0.4 ? 1 : 0]; }
-    if (k === 'pond') return F[(i + j * 3) % 11 === 0 ? 2 : noise(x / 50, y / 30, 663) > 0.5 ? 1 : 0];
-    if (k === 'carpet') return Math.abs(c.u) > 58 ? F[2] : F[(j >> 2) % 2 ? 1 : 0];
-    if (k === 'bridge') return F[(j >> 1) % 4 === 0 ? 2 : (j >> 1) % 2];
-    if (k === 'star') return F[(Math.floor(c.u / 50) + Math.floor(c.v / 50)) % 2 ? 1 : 0];
+    const wet = (du, dy) => ground(c.side, c.u + du, c.v + dy * CITIES[c.side].dir) === 'pond'; // dy: up or down the screen
+    if (k === 'pond') {
+      if (!wet(0, -22)) return (i + (j >> 1) % 2 * 3) % 6 === 0 || j % 3 === 0 ? FLOOR[c.side].road[2] : FLOOR[c.side].road[hash(i >> 1, j >> 1, 668) > 0.5 ? 0 : 1]; // the quay wall on the far bank
+      if (!wet(0, -32)) return F[0];
+      const ripple = (j + Math.round(Math.sin(i / 3 + j / 11) * 1.6)) % 7 === 0 && hash(i >> 2, j, 669) > 0.55;
+      return F[ripple ? 2 : noise(x / 70, y / 40, 663) > 0.5 ? 1 : 0];
+    }    if (k === 'carpet') return Math.abs(c.u) > 58 ? F[2] : F[(j >> 2) % 2 ? 1 : 0];
+    if (k === 'bridge') { // stone setts, with a parapet and its posts along each side over the water
+      const R = FLOOR[c.side].road, K = FLOOR[c.side].kerb;
+      if (wet(14, 0) || wet(-14, 0) || wet(0, 14) || wet(0, -14)) return K[2]; // the parapet's face
+      if (wet(28, 0) || wet(-28, 0) || wet(0, 28) || wet(0, -28)) return (i + j * 2) % 6 === 0 ? K[2] : K[0]; // and its coping stones
+      const row = j >> 1, col = i + (row & 1) * 2;
+      return j % 2 === 0 || col % 4 === 0 ? R[hash(i, j, 667) > 0.45 ? 2 : 1] : R[hash(col >> 2, row, 664) > 0.7 ? 1 : 0];
+    }    if (k === 'star') return F[(Math.floor(c.u / 50) + Math.floor(c.v / 50)) % 2 ? 1 : 0];
     // cobbles in the roads and paths, laid slabs everywhere else
     const tall = k === 'road' || k === 'lane' || k === 'kerb' ? 2 : 4, row = Math.floor(j / tall), col = i + (row & 1) * tall;
     if (j % tall === 0 || col % (tall * 2) === 0) return F[hash(i, j, 667) > 0.45 ? 2 : 1];
@@ -509,10 +552,10 @@ export function standingWar(g, ws, cx, cy, clock, viewer) {
   for (const side of SIDES) {
     const c = CITIES[side], mid = c.gate + c.dir * DEEP * SIZE / 2;
     if (Math.abs(cx + W / 2 - c.x) > HALF * SIZE + W + 2900 || Math.abs(cy + H / 2 - mid) > DEEP * SIZE / 2 + H + 2900) continue;
-    for (const b of standingIn(side, cx - 310 * SIZE, cy - 200 * SIZE, cx + W + 310 * SIZE, cy + H + 610 * SIZE)) {
-      if (!near(b.x, b.y, 310 * SIZE, 610 * SIZE)) continue;
+    for (const b of standingIn(side, cx - 420 * SIZE, cy - 270 * SIZE, cx + W + 420 * SIZE, cy + H + 820 * SIZE)) {
+      if (!near(b.x, b.y, 420 * SIZE, 820 * SIZE)) continue;
       const x = b.x - cx, y = b.y - cy, wide = b.x1 - b.x0;
-      if (b.kind === 'skyisle') { add(`war ${side}${b.id}`, b.y + 220 * SIZE, () => { const bob = Math.round(Math.sin(b.id + performance.now() / 700) * 2) * B; put(g, x - 90 * SIZE, y - 12, 180 * SIZE, 24, 'rgba(20,8,20,0.24)'); g.ctx.globalAlpha = viewer && Math.abs(viewer.x - b.x) < 150 * SIZE && viewer.y < b.y + 20 && viewer.y > b.y - 520 * SIZE ? 0.4 : 1; stand(g, pic(b.kind, side, b.n), x, y - 36 * SIZE + bob); g.ctx.globalAlpha = 1; }); continue; }
+      if (b.kind === 'skyisle') { add(`war ${side}${b.id}`, b.y + 220 * SIZE, () => { const bob = Math.round(Math.sin(b.id + performance.now() / 700) * 2) * B; put(g, x - 90 * SIZE, y - 12, 180 * SIZE * BULK, 24, 'rgba(20,8,20,0.24)'); g.ctx.globalAlpha = viewer && Math.abs(viewer.x - b.x) < 150 * SIZE && viewer.y < b.y + 20 && viewer.y > b.y - 520 * SIZE ? 0.4 : 1; stand(g, pic(b.kind, side, b.n), x, y - 36 * SIZE + bob); g.ctx.globalAlpha = 1; }); continue; }
       if (b.kind === 'post' || b.kind === 'ipost') { add(`war ${side}${b.id}`, b.y, () => stand(g, pic(b.kind, side), x, y + B)); continue; }
       add(`war ${side}${b.id}`, b.y, () => {
         const im = pic(b.kind, side, b.n, b.kind === 'house' ? b : null);
@@ -521,16 +564,16 @@ export function standingWar(g, ws, cx, cy, clock, viewer) {
         if (hides) g.ctx.globalAlpha = 0.4;
         stand(g, im, x, y + B * SIZE);
         g.ctx.globalAlpha = 1;
-        if (b.kind === 'forge') for (let i = 0; i < 9; i++) { const q = (clock * 0.9 + i * 31) % 150, k = i % 3; put(g, x + [-138, 6, 126][k] * SIZE + Math.sin(q * 0.05 + i) * 9, y - [264, 282, 252][k] * SIZE - q, 12 + q / 12, 12 + q / 12, side === 'up' ? `rgba(255,255,255,${0.7 - q / 220})` : `rgba(60,44,52,${0.8 - q / 200})`); }
+        if (b.kind === 'house' && b.n % 5 === 0 && !hides) for (let i = 0; i < 5; i++) { const q = (clock * 0.5 + i * 24 + b.id * 17) % 120; put(g, x + wide * 0.22 + Math.sin(q * 0.06 + b.id) * 9, y + 18 - im.height * FINE * 0.82 - q * 1.1, 9 + q / 15, 9 + q / 15, side === 'up' ? `rgba(255,255,255,${0.6 - q / 210})` : `rgba(40,26,36,${0.7 - q / 180})`); } // somebody's chimney        if (b.kind === 'forge') for (let i = 0; i < 9; i++) { const q = (clock * 0.9 + i * 31) % 150, k = i % 3; put(g, x + [-138, 6, 126][k] * SIZE * BULK + Math.sin(q * 0.05 + i) * 9, y - [264, 282, 252][k] * SIZE - q, 12 + q / 12, 12 + q / 12, side === 'up' ? `rgba(255,255,255,${0.7 - q / 220})` : `rgba(60,44,52,${0.8 - q / 200})`); }
         if (b.kind === 'lamp') { g.color(...(side === 'up' ? [255, 246, 190, 40] : [255, 120, 40, 50 + Math.sin(clock * 0.2 + b.id) * 18])); g.fill(x - 27 * SIZE, y - 102 * SIZE, 54 * SIZE, 54 * SIZE); }
       });
     }
     // the gates, when they are shut
     const bars = War.shut(ws);
-    for (const [name, u, v, wide] of [['main', 0, GATE.main[2], 240 * SIZE], ['citadel', 0, GATE.citadel[2], 180 * SIZE]]) {
+    for (const [name, u, v, wide] of [['main', 0, GATE.main[2], 240 * SIZE * BULK], ['citadel', 0, GATE.citadel[2], 180 * SIZE * BULK]]) {
       const [x, y0] = at(side, u, v), y = Math.max(y0, at(side, u, v + 38)[1]);
       if (bars(side, name) && near(x, y, 200, 200)) add(`gate ${side}${name}`, y, () => {
-        const L = LOOK[side], a = x - cx - wide / 2, b = y - cy, tall = 108 * SIZE;
+        const L = LOOK[side], a = x - cx - wide / 2, b = y - cy, tall = 108 * SIZE * BULK;
         put(g, a, b - tall, wide, tall, L.ink); for (let i = 0; i < wide; i += 18) { put(g, a + i + 3, b - tall + 6, 12, tall - 6, L.trim[1]); put(g, a + i + 3, b - tall + 6, 3, tall - 6, L.trim[0]); put(g, a + i + 12, b - tall + 6, 3, tall - 6, L.trim[2]); }
         for (const k of [24, 66]) { put(g, a, b - tall + k, wide, 12, L.trim[2]); put(g, a, b - tall + k, wide, 3, L.trim[1]); }
       });

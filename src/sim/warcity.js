@@ -7,6 +7,8 @@
 
 export const HALF = 4800, DEEP = 8000; // as planned; on the ground everything is SIZE times that, so the buildings tower over whoever walks among them
 export const SIZE = 1.5;
+export const BULK = 4 / 3; // and the buildings themselves are bigger again than their streets
+const big = v => Math.round(v * BULK);
 export const CITIES = {
   up: { name: 'AURELIA', what: 'THE CITY OF LIGHT', x: 9800, gate: 13000, dir: -1 },
   down: { name: 'CINDERHOLD', what: 'THE CITY OF FIRE', x: 9800, gate: 17000, dir: 1 },
@@ -53,6 +55,7 @@ const WANTED = { // the five standards, and the great hall each stands before
 const OPEN = { up: [['garden', 3500, 2700], ['garden', -3400, 6000], ['market', 900, 2700], ['garden', 2600, 6200], ['market', -1500, 4300], ['square', 3600, 5400], ['market', 2700, 900]], down: [['garden', -3500, 2700], ['market', 1100, 4500], ['garden', 3500, 6100], ['garden', -2700, 6000], ['market', -1000, 2600], ['square', -1900, 4600], ['market', 3300, 3900]] };
 // the great halls: how wide and how tall their pictures are
 const HALLS = { hive: [504, 432], conch: [576, 444], mawhall: [516, 468], ringtower: [360, 528], library: [336, 228], temple: [384, 312], forge: [384, 276], arena: [420, 300], barracks: [270, 174], spire: [102, 372] };
+for (const k in HALLS) HALLS[k] = HALLS[k].map(big);
 
 // the small buildings: shape, how wide and how tall it may be (in squares of 6)
 const SHAPES = [['hut', 13, 21, 22, 30], ['long', 23, 33, 20, 24], ['tower', 11, 15, 36, 50], ['aframe', 17, 25, 24, 34], ['stack', 17, 23, 34, 46], ['court', 21, 29, 30, 36], ['glass', 19, 27, 24, 30], ['works', 23, 29, 28, 34], ['shell', 19, 25, 26, 32], ['steps', 21, 29, 28, 36], ['mushroom', 19, 27, 26, 34], ['arch', 23, 31, 24, 32], ['pods', 19, 27, 34, 44], ['crystal', 19, 27, 30, 46], ['barrel', 27, 35, 24, 28], ['pyramid', 21, 31, 24, 32], ['igloo', 23, 33, 22, 26], ['stilts', 21, 29, 30, 40], ['disks', 17, 27, 36, 48], ['horn', 19, 27, 32, 46], ['garden', 23, 35, 30, 34], ['mound', 23, 33, 22, 26], ['ribs', 23, 29, 26, 34], ['tilt', 21, 27, 30, 40], ['bell', 17, 25, 28, 36]];
@@ -87,8 +90,8 @@ function build(side) {
 
   // the rivers first: how many, where they come in, where they leave and how wide they run are all anybody's guess
   const water = [], rim = a => [Math.cos(a) * HALF * 1.05, DEEP / 2 + Math.sin(a) * DEEP / 2 * 1.05];
-  for (let n = Math.floor(roll(2, 4)); n > 0; n--) {
-    const from = roll(0, 6.3), wet = stray(rim(from), rim(from + roll(1.6, 4.7)), 0.4), wide = roll(130, 300);
+  for (let n = 2; n > 0; n--) {
+    const from = roll(0, 6.3), wet = stray(rim(from), rim(from + roll(1.6, 4.7)), 0.4), wide = roll(130, 210);
     stroke(dRiver, wet, wide);
     water.push(...wet);
   }
@@ -97,7 +100,7 @@ function build(side) {
 
   const way = curve(AVENUE[side].map(([u, v], k, all) => (k > 1 && k < all.length - 2 ? [u + roll(-520, 520), v + roll(-260, 260)] : [u, v])));
   const fountains = [way[48], way[144]].map(p => p.map(Math.round));
-  stroke(dRoad, way, 80);
+  stroke(dRoad, way, 95);
 
   const seeds = [], place = (kind, u, v, r) => { const [a, b] = dry(u, v), s = { kind, u: a, v: b, r }; seeds.push(s); return s; };
   const standards = WANTED[side].map(([u, v, name, hall]) => Object.assign(place(hall ? 'hall' : 'market', u + roll(-350, 350), v + roll(-350, 350), 330), { hall, name }));
@@ -105,14 +108,16 @@ function build(side) {
 
   // roads: from the avenue to every standard, from there on to the wall, and a ragged ring round the middle
   const nodes = way.filter((p, k) => k % 12 === 6 && p[1] > 300 && p[1] < 4700), roads = [way];
-  const road = (pts, half) => { stroke(dRoad, pts, half); roads.push(pts); for (let k = 8; k < pts.length; k += 10) if (inside('city', pts[k][0], pts[k][1], -200) && !inside('citadel', pts[k][0], pts[k][1], 100)) nodes.push(pts[k]); };
+  const dCross = new Float32Array(GW * GH).fill(999); // the roads that matter enough to be carried over a river
+  const road = (pts, half) => { stroke(dRoad, pts, half); if (half > 30) stroke(dCross, pts, half); roads.push(pts); for (let k = 8; k < pts.length; k += 10) if (inside('city', pts[k][0], pts[k][1], -200) && !inside('citadel', pts[k][0], pts[k][1], 100)) nodes.push(pts[k]); };
   const closest = p => nodes.reduce((best, q) => (Math.hypot(q[0] - p[0], q[1] - p[1]) < Math.hypot(best[0] - p[0], best[1] - p[1]) ? q : best));
-  for (const s of seeds) road(stray(closest([s.u, s.v]), [s.u, s.v]), s.name ? 48 : 34);
+  stroke(dCross, way, 95);
+  for (const s of seeds) road(stray(closest([s.u, s.v]), [s.u, s.v]), s.name ? 52 : 36);
   for (let k = 0; k < 9; k++) { const a = k * 0.7 + roll(-0.25, 0.25), end = [Math.cos(a) * HALF * 0.93, DEEP / 2 + Math.sin(a) * DEEP / 2 * 0.93]; if (!inside('citadel', end[0], end[1], 300) && !(end[1] < 500)) road(stray(closest(end), end), 42); }
   const ring = []; for (let k = 0; k < 11; k++) { const a = k / 11 * Math.PI * 2, q = roll(0.42, 0.74); ring.push([Math.cos(a) * HALF * q, 3000 + Math.sin(a) * 2300 * q]); }
-  road(curve([...ring, ring[0]]), 40);
+  road(curve([...ring, ring[0]]), 44);
   // and then everybody else's lanes, off whatever was there already
-  for (let k = 0, made = 0; k < 900 && made < 120; k++) { // each one sets off into whatever has no way through it yet
+  for (let k = 0, made = 0; k < 900 && made < 80; k++) { // each one sets off into whatever has no way through it yet
     const to = [roll(-HALF, HALF), roll(200, DEEP - 200)], at0 = v2 => dRoad[cell(v2[0], v2[1])];
     if (!inside('city', to[0], to[1], -200) || inside('citadel', to[0], to[1], 130) || at0(to) < 210) continue;
     let [u, v] = closest(to), a = Math.atan2(to[1] - v, to[0] - u);
@@ -138,12 +143,12 @@ function build(side) {
     }
     if (!inside('city', u, v, -120)) kind = 'lane';
     if (!keep && inside('citadel', u, v, 120)) kind = 'lane';
-    if (keep) kind = (u / 860) ** 2 + ((v - 5900) / 700) ** 2 < 1 || !inside('citadel', u, v, -80) || dr < 14 ? 'court' : 'pave';
+    if (keep) kind = (u / 860) ** 2 + ((v - 5900) / 700) ** 2 < 1 || !inside('citadel', u, v, -80) || dr < 18 ? 'court' : 'pave';
     if (!keep) {
       for (const f of fountains) { const d = Math.hypot(u - f[0], (v - f[1]) * 1.2) + Math.sin(Math.atan2(v - f[1], u - f[0]) * 5 + salt) * 24; if (d < 330) kind = d < 210 ? 'star' : 'plaza'; }
-      if (kind !== 'star') { if (dr < 0) kind = 'road'; else if (dr < 14 && kind !== 'plaza') kind = 'kerb'; }
+      if (kind !== 'star') { if (dr < 0) kind = 'road'; else if (dr < 18 && kind !== 'plaza') kind = 'kerb'; }
     }
-    if (keep) { /* no water inside the citadel */ } else if (wat < 0) kind = dr < 14 ? 'bridge' : 'pond'; else if (wat < 60 && kind !== 'road') kind = wat < 26 ? 'bank' : 'lane';
+    if (keep) { /* no water inside the citadel */ } else if (wat < 0) kind = dCross[k] < 18 ? 'bridge' : 'pond'; else if (wat < 60 && kind !== 'road') kind = wat < 26 ? 'bank' : 'lane';
     if (keep && Math.abs(u) < 70 && v < 6620) kind = 'carpet';
     floor[k] = CODE[kind];
     if (kind === 'pave') home[k] = 1;
@@ -175,7 +180,7 @@ function build(side) {
   const shrink = ([a, b]) => [a + 6, b - 6];
   const raise = (kind, u, foot, w, h, n, more) => { const [v0, v1] = span(foot, h - 36); put(kind, u - w / 2, u + w / 2, v0, v1, n, more); mark(u - w / 2, u + w / 2, v0, v1); };
 
-  raise('keep', 0, c.dir < 0 ? 6610 : 7170, 600, 600, 0);
+  raise('keep', 0, c.dir < 0 ? 6610 : 7170, big(600), big(600), 0);
   for (const s of [-1, 1]) for (const v of [5620, 5860, 6100, 6340]) put('statue', s * (500 + (v % 480 ? 90 : 0)) - 27, s * (500 + (v % 480 ? 90 : 0)) + 27, v, v + 36, v % 480 ? 1 : 0);
   for (const f of fountains) put('fountain', f[0] - 72, f[0] + 72, f[1] - 36, f[1] + 36);
   const flags = standards.map(s => { // the hall at the back of its square, and the standard before it
@@ -196,7 +201,7 @@ function build(side) {
   for (let i = 0, made = 0; i < 6000 && made < 9; i++) {
     const u = roll(-HALF, HALF), foot = roll(0, DEEP), [a, b] = span(foot, 130);
     if (!free(u - 80, u + 80, a, b) || taken(u - 80, u + 80, a, b) || list.some(q => q.kind === 'hole' && Math.hypot((q.x - c.x) / SIZE - u, (q.y - c.gate) * c.dir / SIZE - foot) < 1500)) continue;
-    raise('hole', u, foot, 120, 96, 0, { air: true }); front.push([u - 70, u + 70, c.dir * foot]); made++;
+    raise('hole', u, foot, big(120), big(96), 0, { air: true }); front.push([u - 70, u + 70, c.dir * foot]); made++;
   }
   const kinds = ['barracks', 'temple', 'library', 'barracks', 'forge', 'arena', 'library', 'temple'];
   seeds.filter(s => s.kind === 'homes' && inside('city', s.u, s.v, -200) && rnd(s.u, s.v, 3) < 0.42).forEach((s, i) => { // a hall in the middle of some blocks, with houses all round it
@@ -215,30 +220,44 @@ function build(side) {
   }
   for (const s of seeds) if (s.kind === 'square') put('fountain', s.u - 72, s.u + 72, s.v - 36, s.v + 36);
 
-  // the houses: put down wherever there turns out to be room, not in rows, and never the same shape as its neighbours
-  const near = new Map(); // shapes already put up, by patches of 160
-  for (const gaps of [false, true]) for (let t0 = 0; t0 < (gaps ? 520000 : 150000); t0++) { // the big shapes first, the little ones into what is left
-    const u = Math.round(roll(-HALF + 40, HALF - 100)), foot = Math.round(roll(40, DEEP - 40));
-    if (!free(u + 12, u + 54, ...shrink(span(foot, 48))) || taken(u + 12, u + 54, ...span(foot, 48))) continue;
-    const n = Math.floor(rnd(u, foot, salt) * 1e6), pi = Math.floor(u / 160), pj = Math.floor(foot / 160), by = {};
-    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const q of near.get(key(pi + i + 50, pj + j + 5)) ?? []) if (Math.hypot(q[0] - u, q[1] - foot) < 260) by[q[2]] = (by[q[2]] ?? 0) + 1;
-    const wants = gaps
-      ? [['hut', 11, 22], ['aframe', 11, 20], ['stack', 11, 28], ['mushroom', 15, 24], ['shell', 15, 22], ['pods', 13, 26], ['crystal', 13, 26], ['pyramid', 15, 18], ['igloo', 15, 18], ['disks', 13, 30], ['horn', 13, 28], ['bell', 13, 22], ['mound', 17, 18]].map(([t, w, h], k) => ({ t, w, h, rank: (by[t] ?? 0) + rnd(n, k, 62) * 3 })).sort((a, b) => a.rank - b.rank)
-      : SHAPES.map(([t, w0, w1, h0, h1], k) => ({ t, w: w0 + ((n >> k) % (w1 - w0 + 1)), h: h0 + ((n >> (k + 3)) % (h1 - h0 + 1)), rank: (by[t] ?? 0) * 10 + rnd(n, k, 61) })).sort((a, b) => a.rank - b.rank).slice(0, 5);
-    for (const { t, w, h } of wants) {
-      if (t === 'tower' && by.tower > 1) continue;
-      const wide = w * 6, [a, b] = span(foot, 48), [p, q] = span(foot, 48 + (n >> 3) % 20); // every plot is as deep as every other: height goes up, not back
-      // no roof may hide a road or the river behind it
-      if (blocks(u, u + wide, foot, h * 6)) continue;
-      if (!free(u + 12, u + wide - 12, ...shrink(span(foot, Math.min(h * 6 - 36, 72)))) || taken(u + 12, u + wide - 12, p, q)) continue;
-      put('house', u, u + wide, a, b, n, { w, h, t });
-      (near.get(key(pi + 50, pj + 5)) ?? near.set(key(pi + 50, pj + 5), []).get(key(pi + 50, pj + 5))).push([u, foot, t]);
-      mark(u + 12, u + wide - 12, p, q);
-      break;
+  // the houses: terraces that face the streets, row behind row, with an alley every few doors. Each quarter of the
+  // city has its own stone, its own roofs and its own way of building, so it reads as a town and not a heap
+  const QUARTERS = [['hut', 'long', 'shop', 'aframe'], ['stack', 'tower', 'long', 'steps'], ['court', 'gatehouse', 'shop', 'long'], ['works', 'barrel', 'long', 'mill'], ['glass', 'bell', 'stack', 'shop'], ['hut', 'mound', 'garden', 'aframe']];
+  const ODDITIES = ['mushroom', 'shell', 'pods', 'crystal', 'pyramid', 'igloo', 'disks', 'horn', 'arch', 'stilts', 'ribs', 'tent', 'tilt'];
+  const quarter = (u, v) => { const qu = Math.floor((u + HALF + Math.sin(v / 380) * 260) / 1150), qv = Math.floor((v + Math.sin(u / 330) * 240) / 1150), q = k => rnd(qu + 40, qv + 40, salt + k);
+    return { kinds: QUARTERS[Math.floor(q(1) * QUARTERS.length)], tint: Math.floor(q(2) * 5), roof: Math.floor(q(3) * 5) }; };
+  const size = Object.fromEntries(SHAPES.map(s => [s[0], s]));
+  const house = (u, foot, tries = 4) => {
+    if (u < -HALF + 40 || u > HALF - 130 || foot < 40 || foot > DEEP - 40 || !free(u + 16, u + 72, ...shrink(span(foot, 56))) || taken(u + 16, u + 72, ...span(foot, 56))) return 0;
+    const n = Math.floor(rnd(u, foot, salt) * 1e6), q = quarter(u, foot);
+    for (let k = 0; k < tries; k++) {
+      const odd = rnd(n, k, 62) < 0.12, t = odd ? ODDITIES[(n + k) % ODDITIES.length] : q.kinds[(n + k) % q.kinds.length];
+      const [, w0, w1, h0, h1] = size[t] ?? [t, 15, 21, 22, 30];
+      const w = k > 1 ? 11 + (n % 5) : w0 + (n >> k) % (w1 - w0 + 1), h = Math.min(t === 'tower' ? 38 : 30, k > 1 ? 20 + (n % 8) : h0 + (n >> (k + 3)) % (h1 - h0 + 1));
+      const wide = big(w * 6), tall = big(h * 6), [a, b] = span(foot, 56), [p, r] = span(foot, 60);
+      if (blocks(u, u + wide, foot, tall)) continue;
+      if (!free(u + 16, u + wide - 16, ...shrink(span(foot, Math.min(tall - 48, 96)))) || taken(u + 16, u + wide - 16, p, r)) continue;
+      put('house', u, u + wide, a, b, n, { w, h, t, tint: q.tint, roof: q.roof });
+      mark(u + 16, u + wide - 16, p, r);
+      return wide;
+    }
+    return 0;
+  };
+  const street = new Set([CODE.road, CODE.kerb, CODE.plaza, CODE.star, CODE.yard]), below = (u, v) => floor[cell(u, v + c.dir * -24)];
+  for (let v = 40; v < DEEP - 40; v += 20) for (let u = -HALF + 40; u < HALF - 130;) { // first the fronts, right along the pavements
+    if (floor[cell(u + 40, v)] === CODE.pave && street.has(below(u + 40, v))) { const w = house(u, v); if (w) { u += w + 2; continue; } }
+    u += 30;
+  }
+  for (let row = 70, k = 0; row < DEEP - 40; row += 132, k++) { // then the rows behind them
+    for (let u = -HALF + 40 + (k % 3) * 30, run = 0; u < HALF - 130;) {
+      const foot = row + Math.round(Math.sin(u / 520 + k * 1.7) * 3) * 12, w = house(u, foot);
+      if (!w) { u += 26; run = 0; continue; }
+      u += w + 2;
+      if (++run > 2 + (rnd(u, row, 63) * 4 | 0)) { u += 58; run = 0; }
     }
   }
-  for (let v = 30; v < DEEP; v += 40) for (let u = -HALF; u < HALF; u += 40) if (rnd(u, v, 14) < 0.7 && free(u - 20, u + 20, v - 20, v + 20) && !taken(u - 20, u + 20, v - 20, v + 20)) { put('tree', u - 15, u + 15, v - 12, v + 12, Math.floor(rnd(u, v, 15) * 3)); mark(u - 20, u + 20, v - 20, v + 20); } // whatever is left over is somebody's garden
-
+  for (let t0 = 0; t0 < 260000; t0++) house(Math.round(roll(-HALF + 40, HALF - 130)), Math.round(roll(40, DEEP - 40)), 3); // and whatever room is left
+  for (let v = 30; v < DEEP; v += 40) for (let u = -HALF; u < HALF; u += 40) if (rnd(u, v, 14) < 0.22 && free(u - 20, u + 20, v - 20, v + 20) && !taken(u - 20, u + 20, v - 20, v + 20)) { put('tree', u - 15, u + 15, v - 12, v + 12, Math.floor(rnd(u, v, 15) * 3)); mark(u - 20, u + 20, v - 20, v + 20); }
   for (let i = 0, made = 0; side === 'up' && i < 3000 && made < 40; i++) { // only over the city of light: homes on rocks that hang over the empty land outside its walls
     const u = roll(-HALF - 1300, HALF + 1300), v = roll(700, DEEP + 300);
     if (within('city', side, u, v, 500) || list.some(b => b.kind === 'skyisle' && Math.hypot((b.x - c.x) / SIZE - u, (b.y - c.gate) * c.dir / SIZE - v) < 520)) continue;
@@ -254,10 +273,16 @@ function build(side) {
   list.forEach(index);
   const shutOut = (u, v, pad = 0) => { const [x, y] = at(side, u, v); return hit(squares, x, y, pad * SIZE) || u < -HALF || u >= HALF || v < 0 || v >= DEEP || floor[cell(u, v)] === CODE.pond; };
   // lamps along the kerbs
-  for (let v = 90; v < DEEP - 60; v += 130) for (let u = -HALF + 90; u < HALF - 90; u += 130) for (let t = 0; t < 6; t++) {
+  for (let v = 90; v < DEEP - 60; v += 290) for (let u = -HALF + 90; u < HALF - 90; u += 290) for (let t = 0; t < 6; t++) {
     const a = u + (rnd(u, v, 20 + t) - 0.5) * 110, b = v + (rnd(u, v, 30 + t) - 0.5) * 110, k = KINDS[floor[cell(a, b)]];
-    if ((k !== 'kerb' && k !== 'lane' && k !== 'court') || shutOut(a, b, 12) || shutOut(a + 60, b, 6) && shutOut(a - 60, b, 6)) continue;
+    if ((k !== 'kerb' && k !== 'court') || shutOut(a, b, 12) || shutOut(a + 60, b, 6) && shutOut(a - 60, b, 6)) continue;
     put('lamp', a - 9, a + 9, b - 7, b + 7); index(list.at(-1)); break;
+  }
+  // barrels, crates, benches and barrows along the pavements (nobody is stopped by them)
+  for (let v = 60; v < DEEP - 60; v += 76) for (let u = -HALF + 60; u < HALF - 60; u += 76) {
+    const a = u + (rnd(u, v, 51) - 0.5) * 50, b = v + (rnd(u, v, 52) - 0.5) * 50, k = KINDS[floor[cell(a, b)]];
+    if ((k !== 'kerb' && k !== 'pave') || rnd(u, v, 53) > (k === 'kerb' ? 0.3 : 0.16) || shutOut(a, b, 10) || !inside('city', a, b, -100)) continue;
+    put('clutter', a - 24, a + 24, b - 9, b + 9, Math.floor(rnd(u, v, 54) * 8), { air: true }); index(list.at(-1));
   }
   // the ways people walk, to and fro, and the corners soldiers come round
   const walks = [], streets = [];
