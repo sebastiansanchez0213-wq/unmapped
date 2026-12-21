@@ -12,7 +12,7 @@ import { alien } from './natives.js';
 import { sprite, shadow } from './planetdraw.js';
 import { rgb } from './g.js';
 import { textWidth } from './pixeltext.js';
-import { cityAt, CITIES } from '../sim/warcity.js';
+import { cityAt, CITIES, town } from '../sim/warcity.js';
 import { standingWar } from './warart.js';
 
 const shades = list => list.map(c => rgb(...c));
@@ -75,8 +75,14 @@ export function landAt(ws, x, y) {
   return n < 0.44 ? 'ash' : n > 0.6 ? 'obsidian' : 'ember';
 }
 
+// the land under the floating homes is dead: bare cracked earth, nothing growing and nothing living
+const BARREN = shades([[196, 180, 164], [178, 162, 148], [210, 196, 180], [134, 118, 110]]);
+let isles = null;
+const barren = (x, y, r) => (isles ??= town('up').list.filter(b => b.kind === 'skyisle')).some(b => Math.abs(x - b.x) < r && Math.abs(y - b.y) < r && Math.hypot(x - b.x, y - b.y) < r);
+
 /** The ground colour there (a square of the ground picture), with ragged borders between lands. */
 export function groundOf(ws, i, j, x, y) {
+  if (barren(x + (hash(i, j, 647) - 0.5) * 160, y + (hash(i, j, 648) - 0.5) * 160, 520)) return BARREN[hash(i, j, 646) > 0.93 ? 3 : noise(x / 90, y / 90, 649) > 0.6 ? 2 : noise(x / 130, y / 130, 645) < 0.4 ? 1 : 0];
   const land = LANDS[landAt(ws, x + (hash(i, j, 643) - 0.5) * 120, y + (hash(i, j, 644) - 0.5) * 120)];
   const n = noise(x / 130, y / 130, 645), speck = hash(i, j, 646);
   return land.ground[speck > 0.985 ? 3 : n > 0.62 ? 2 : n < 0.36 ? 1 : 0];
@@ -93,7 +99,7 @@ export function standingEmpyrean(g, ws, cx, cy, clock, viewer) {
   looking = { ws, viewer };
   if (Boss.fighting(ws) && viewer?.puppet) return [];
   const out = [], busy = kept(), records = E.DEEDS.map((_, i) => E.spot(ws, i));
-  const free = (x, y) => !E.cleared(x, y) && y > E.top(ws) + 40 && y < E.bottom(ws) - 20 && !busy.some(([a, b, r]) => Math.abs(x - a) < r && Math.abs(y - b) < r)
+  const free = (x, y) => !E.cleared(x, y) && !barren(x, y, 540) && y > E.top(ws) + 40 && y < E.bottom(ws) - 20 && !busy.some(([a, b, r]) => Math.abs(x - a) < r && Math.abs(y - b) < r)
     && !records.some(([a, b]) => Math.abs(x - a) < 140 && Math.abs(y - b) < 140);
   const each = (cell, pad, f) => {
     for (let j = Math.floor((cy - 40) / cell); j <= Math.floor((cy + H + pad) / cell); j++) {
