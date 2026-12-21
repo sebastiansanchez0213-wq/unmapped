@@ -28,9 +28,8 @@ export const MOVES = {
   echodash: ['ECHO DASH', 'Dash, and a moment later your purple echo dashes back along the same path.', 40, [196, 140, 255], 'THE REPEATING BELL'],
   slashdash: ['SLASH DASH', 'Dash in a red blur, and cut everything you pass through.', 28, [255, 110, 120], 'THE RAZOR WIND'],
   whip: ['ARTERY WHIP', 'A long red whip. It cracks hardest at the tip.', 30, [255, 110, 130], 'THE ARTERY'],
-  jaws: ['JAW SNAP', 'A huge pair of jaws bites twice in front of you.', 36, [230, 150, 120], 'THE HUNGRY MAW'],
-  pendulum: ['PENDULUM', 'A heavy brass weight swings round you and hits whatever it touches.', 70, [190, 160, 255], 'THE BRASS BOB'],
-  sand: ['SAND TRAP', 'Drop an hourglass of sand. Things caught in it are held and slowly hurt.', 80, [255, 214, 130], 'THE LAST GRAIN'],
+  jaws: ['SHOK PAIR', 'Two little shoks leap out and bite where they land.', 36, [230, 150, 120], 'THE HUNGRY MAW'],
+  pendulum: ['PENDULUM', 'A heavy brass weight swings in a half circle across the front of you and hits whatever it touches.', 40, [190, 160, 255], 'THE BRASS BOB'],
   gustdash: ['GUST DASH', 'Dash, and throw everything near you aside.', 30, [200, 235, 255], 'THE WINDCALLER'],
   springdash: ['SPRING DASH', 'Bounce forward. Press again in the air: two more bounces, each one farther.', 30, [200, 255, 190], 'THE COILED STEM'],
   rod: ['CLOUD SHOT', 'A little piece of cloud, thrown where you aim. It hurts what it hits.', 20, [196, 232, 255], 'NIMBUS\'S CLOUD'], // (lent in the Works, and sold there afterwards)
@@ -56,7 +55,7 @@ export const PASSIVE = new Set();
 /** Where the hidden ones lie: two to a planet. */
 export const HIDDEN = {
   Primer: ['blink'], Stormloom: ['float', 'thunder', 'gustdash'], Corona: ['pulse', 'springdash'], Flesheng: ['grapple', 'slashdash'], Osseon: ['spikes', 'wisps'],
-  Tempus: ['pendulum', 'sand', 'echodash'], Circuitra: ['homing', 'beam'], Derma: ['echo'], Empyrean: ['fire', 'halo'],
+  Tempus: ['pendulum', 'echodash'], Circuitra: ['homing', 'beam'], Derma: ['echo'], Empyrean: ['fire', 'halo'],
 };
 export const RANGE = 460;
 export function kit(player) {
@@ -223,7 +222,7 @@ function use(state, p, c) {
     at('blink', { sx, sy, tx: p.x, ty: p.y, life: 22 });
   } else if (id === 'whip') at('whip', { angle: Math.atan2(a.dy, a.dx), dx: a.dx, dy: a.dy, life: 20, hit: {} });
   else if (id === 'jaws') at('jaws', { angle: Math.atan2(a.dy, a.dx), dx: a.dx, dy: a.dy, life: 24, hit: {} });
-  else if (id === 'pendulum') at('pendulum', { life: 200, hits: {} });
+  else if (id === 'pendulum') at('pendulum', { life: 44, ang0: Math.atan2(a.dy, a.dx) - Math.PI / 2, hits: {} }); // one half turn (pi radians) across the front of you
   else if (id === 'sand') at('sand', { x: tx, y: ty, life: 260 });
   else if (id === 'pulse') at('pulse', { sx: p.x, sy: p.y, dx: a.dx, dy: a.dy, life: 46, hit: [] });
   else if (id === 'rod') { // a bit of cloud, thrown straight
@@ -515,15 +514,16 @@ function step(state, f) {
       const rx = q.x - p.x, ry = q.y - p.y, u = rx * f.dx + ry * f.dy, side = Math.abs(-rx * f.dy + ry * f.dx);
       if (u > 10 && u < 330 + q.r && side < 34 + q.r) strike(state, p, q, p.x, p.y, 50, 'blood', u > 210 ? 7 : 3);
     }
-  } else if (f.kind === 'jaws') { // two bites
+  } else if (f.kind === 'jaws') { // two little shoks leap out and each bites where it lands
     f.x = p.x; f.y = p.y;
-    if ((f.t === 8 || f.t === 16) && p.area === 'planet') for (const q of targets(state)) {
-      const d = Math.hypot(q.x - p.x, q.y - p.y);
-      if (d <= 125 + q.r && (d < 50 || ((q.x - p.x) * f.dx + (q.y - p.y) * f.dy) / d > 0.3)) strike(state, p, q, p.x, p.y, 40, 'bone', 5);
+    const base = Math.atan2(f.dy, f.dx);
+    for (const k of [0, 1]) if (f.t === 8 + k * 4 && p.area === 'planet') {
+      const a = base + (k ? 0.3 : -0.3), ex = p.x + Math.cos(a) * 176, ey = p.y + Math.sin(a) * 176 * 0.8;
+      for (const q of targets(state)) if (Math.hypot(q.x - ex, q.y - ey) <= 66 + q.r) strike(state, p, q, p.x, p.y, 40, 'bone', 5);
     }
   } else if (f.kind === 'pendulum') { // the bob goes round you, and hurts what it passes
     f.x = p.x; f.y = p.y;
-    const a = f.t * 0.22, bx = p.x + Math.cos(a) * 120, by = p.y - 22 + Math.sin(a) * 76;
+    const a = f.ang0 + Math.PI * f.t / f.life, bx = p.x + Math.cos(a) * 120, by = p.y - 22 + Math.sin(a) * 76;
     if (p.area !== 'planet') { f.life = f.t; return; }
     for (const q of targets(state)) if (state.tick >= (f.hits[q.key] ?? 0) && Math.hypot(q.x - bx, q.y - 14 - by) <= q.r + 34) { f.hits[q.key] = state.tick + 20; strike(state, p, q, p.x, p.y, 60, 'bone', 4); }
   } else if (f.kind === 'sand') { // an hourglass on the ground: what is in the sand is held, and wears down

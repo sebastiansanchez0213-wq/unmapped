@@ -3,6 +3,7 @@
 // `big` ones are what "BIG UPDATES ONLY" keeps. Keep it to releases worth reading.
 
 export const UPDATES = [
+  { title: 'VERSION 5.0.1', text: 'The Pendulum now swings one half turn across the front of you instead of going round and round. The Sand Trap is gone.' },
   { title: 'VERSION 5.0', text: 'New moves: the Pendulum (a brass weight that swings round you) and the Sand Trap (an hourglass that holds and slowly hurts what is inside), both on Tempus. Spring Dash is light green, Arc Beam is green, and Gust Dash only shoves now (it barely hurts). Rewind, Still Time, Blood Blister and Sinew Lash are gone.' },
   { title: 'VERSION 4.9.1', text: 'You can click to move any dialogue on, including the cutscenes in the Works (before, only E or Enter worked, and only a click at the very bottom of the screen).' },
   { title: 'VERSION 4.9', text: 'The Greatsword is gone. Before every fight in the Works, Nimbus asks which kind of cloud shot you want (use this one, or go to the next kind). Vesper has all-new attack pictures: rune circles that burst into violet flowers, beams of violet light with thorns, bigger storm beads, and poison pools with bubbles and flowers.' },
@@ -98,4 +99,4 @@ export const UPDATES = [
   { big: true, title: 'VERSION 1.1: THE PUPPET MASTER', text: 'A FINAL BOSS, THE BIG BOSS REWORK, THE GODS, HOVER MODE, HEAVEN AND THE ARK.' },
   { big: true, title: 'VERSION 1.0: FIRST FLIGHT', text: 'THE SHIP, THE FIRST PLANETS AND PIP, IN YOUR BROWSER.' },
 ];
-export const VERSION = '5.0';
+export const VERSION = '5.0.1';

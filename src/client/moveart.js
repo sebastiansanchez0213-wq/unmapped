@@ -425,6 +425,31 @@ function jag(ctx, ax, ay, bx, by, seed, wide) {
 /** Four-point star. */
 const star = (ctx, x, y, r, col) => { ctx.fillStyle = col; ctx.fillRect(snap(x - r), snap(y) - 1, snap(r * 2), P); ctx.fillRect(snap(x) - 1, snap(y - r), P, snap(r * 2)); px(ctx, x, y, 6, '#fff'); };
 
+/** A little shok, in 3 px squares: a plated red worm with a ridge of bone down its back and a head that opens in toothed jaws. `left`: which way it faces. `open` 0 to 1. */
+function miniShok(ctx, cx, cy, left, open, wave, fade, biting) {
+  const cells = new Map(), put = (c, j, col) => cells.set(c + ',' + j, col);
+  const HIDEC = ['#ff6a66', '#e22b3c', '#b3132f', '#830c27'], BONEC = '#fbe9cf', DARK = '#43050f', EDGE = '#14030a';
+  const g = Math.round(open * 2.4);
+  for (let c = 0; c <= 17; c++) {
+    const mid = Math.round(Math.sin(c * 0.55 + wave) * 1.4 * Math.min(1, c / 8)), th = c < 5 ? 3 : Math.max(0.8, 3.6 - (c - 5) * 0.22);
+    for (let j = -5; j <= 5; j++) {
+      const dj = j - mid;
+      if (Math.abs(dj) > th) continue;
+      put(c, j, dj < -1.5 ? HIDEC[0] : dj < 0.6 ? HIDEC[1] : dj < 2 ? HIDEC[2] : HIDEC[3]);
+    }
+    if (c > 5 && c % 3 === 2) put(c, Math.round(-th) + mid - 1, BONEC); // the ridge of bone hooks
+  }
+  for (let c = 0; c <= 4; c++) for (let j = -g; j <= g; j++) if (g > 0 || (c === 0 && j === 0)) put(c, j, c < 2 ? DARK : '#7a0c1c'); // the gullet
+  if (g > 0) for (let c = 0; c <= 4; c += 2) { put(c, -g - 1, BONEC); put(c, g + 1, BONEC); put(c, -g, c === 0 ? BONEC : DARK); put(c, g, c === 0 ? BONEC : DARK); } // the teeth
+  else { put(0, 0, BONEC); put(1, -1, BONEC); put(1, 1, BONEC); }
+  const edge = [];
+  for (const k of cells.keys()) { const [c, j] = k.split(',').map(Number); for (const [dc, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (!cells.has((c + dc) + ',' + (j + dj))) edge.push([c + dc, j + dj]); }
+  for (const [c, j] of edge) if (!cells.has(c + ',' + j)) cells.set(c + ',' + j, EDGE);
+  ctx.save(); ctx.globalAlpha = fade;
+  for (const [k, col] of cells) { const [c, j] = k.split(',').map(Number); ctx.fillStyle = col; ctx.fillRect(snap(cx + (left ? c - 6 : -c + 6) * P - (left ? 0 : P)), snap(cy + j * P), P, P); }
+  if (biting) { ctx.fillStyle = 'rgba(255,255,255,0.55)'; ctx.fillRect(snap(cx - 6 * P), snap(cy - 6 * P), 12 * P, 12 * P); }
+  ctx.restore();
+}
 const POWER = {
   aura(ctx, f, x, y, clock, cx, cy, p) {
     if (!p) return;
@@ -519,7 +544,22 @@ const POWER = {
       for (let i = 0; i < 8; i++) { const a = i * 0.785 + 0.3; px(ctx, tx + Math.cos(a) * (12 + u * 40), ty + Math.sin(a) * (12 + u * 40) * 0.8, 6 - u * 3, `rgba(255,130,150,${1 - u})`); }
     }
   },
-  jaws(ctx, f, x, y) { // a real mouth: dark inside, a tongue, pink gums and big white teeth, snapping shut twice
+  jaws(ctx, f, x, y) { // two little shoks leap out, jaws wide, and snap shut where they land
+    const hy = y - 22, a = f.angle;
+    for (const k of [0, 1]) {
+      const d = k * 4, u = Math.max(0, Math.min(1, (f.t - d) / 10)), e = u * u * (3 - 2 * u);
+      if (f.t < d) continue;
+      const ang = a + (k ? 0.3 : -0.3), reach = 26 + 150 * e, arch = Math.sin(u * Math.PI);
+      const sx = x + Math.cos(ang) * reach, sy = hy + Math.sin(ang) * reach * 0.8, fade = Math.max(0, Math.min(1, 1 - (f.t - d - 14) / 8));
+      if (fade <= 0) continue;
+      const gx = sx, gy = sy + 14; // the ground under it
+      disc(ctx, gx, gy + 6, 16 - arch * 4, `rgba(20,6,12,${0.3 * fade})`, 0.4);
+      const open = u < 0.72 ? 0.5 + 0.5 * Math.sin(Math.min(1, u * 3) * 1.57) : 0, left = Math.cos(ang) < 0;
+      miniShok(ctx, sx, sy - arch * 30, left, open, f.t * 0.45 + k * 2, fade, u >= 0.72);
+      if (u >= 0.72 && u < 0.95) { ring(ctx, sx + (left ? -18 : 18), sy - 4, 12 + (u - 0.72) * 90, 4, `rgba(255,250,230,${(1 - (u - 0.72) * 4) * fade})`, 0.8); star(ctx, sx + (left ? -18 : 18), sy - 4, 12, `rgba(255,255,255,${(1 - (u - 0.72) * 4) * fade})`); }
+    }
+  },
+  jawsMouth(ctx, f, x, y) { // (second draft) a real mouth: dark inside, a tongue, pink gums and big white teeth, snapping shut twice
     const hy = y - 22, bx = x + f.dx * 26, by = hy + f.dy * 20, a = f.angle, fade = Math.max(0, Math.min(1, (f.life - f.t) / 6));
     const gap = f.t < 8 ? 1.0 - 0.9 * (f.t / 8) ** 2 : f.t < 12 ? 0.1 : f.t < 15 ? 0.1 + 0.8 * (f.t - 12) / 3 : f.t < 17 ? 0.9 - 0.8 * (f.t - 15) / 2 : 0.1;
     const R = 120, at = (ang, d) => [bx + Math.cos(ang) * d, by + Math.sin(ang) * d * 0.8];
@@ -557,7 +597,7 @@ const POWER = {
   pendulum(ctx, f, x, y) { // a brass weight on a chain, circling you
     const fade = Math.max(0, Math.min(1, Math.min(f.t / 8, (f.life - f.t) / 12))), hy = y - 22;
     const pos = k => [x + Math.cos(k) * 120, hy + Math.sin(k) * 76];
-    const a = f.t * 0.22;
+    const a = f.ang0 + Math.PI * f.t / f.life; // half a turn, once
     for (let g = 5; g >= 1; g--) { const [gx, gy] = pos(a - g * 0.16); disc(ctx, gx, gy, 14 - g, `rgba(200,170,255,${fade * 0.1 * (6 - g)})`); } // its ghosts
     const [bx, by] = pos(a);
     for (let i = 1; i <= 8; i++) { const s = i / 8; px(ctx, x + (bx - x) * s, hy + (by - hy) * s, 6, `rgba(${i % 2 ? '150,110,50' : '236,200,110'},${fade})`); }
