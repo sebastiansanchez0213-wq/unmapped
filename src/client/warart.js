@@ -163,7 +163,8 @@ function paintHouse(b, L, side, n, own) {
       if (extra < 0.2) { b.rect(x - 1, y, 1, 5, shutter); b.rect(x + 4, y, 1, 5, shutter); } else if (extra < 0.32) { b.rect(x, y + 5, 4, 1, wood[1]); for (let i = 0; i < 4; i++) b.set(x + i, y + 4, green[i % 2 ? 2 : 1]); }
     }
   }
-  // the plainer builds sway and grow odd parts; the odd ones are left as they are  if (ODD[own.t]) return;
+  // the plainer builds sway and grow odd parts; the odd ones are left as they are
+      if (ODD[own.t]) return;
   const amp = 1 + r() * 2, per = 4 + r() * 9, ph = r() * 6.3;
   for (let y = 0; y < h - 9; y++) {
     const dx = Math.round(Math.sin(y / per + ph) * amp * Math.min(1, (h - 9 - y) / 8));
@@ -353,7 +354,7 @@ const MAKE = {
     for (const y of [7, 19]) b.rect(3, y, 14, 1, L.trim[2]);
   }],
 };
-const LOOKS = { skyisle: 4, barge: 4, tower: 2, barracks: 2, stall: 8, clutter: 8, bunting: 4, spire: 4, statue: 2, tree: 3, store: 4 }, pics = new Map();
+const LOOKS = { skyisle: 4, barge: 4, tower: 2, barracks: 2, mawhall: 4, conch: 4, hive: 4, ringtower: 4, stall: 8, clutter: 8, bunting: 4, spire: 4, statue: 2, tree: 3, store: 4 }, pics = new Map();
 // ---- the finish: each drawing is redone four times finer so that it can be given real surfaces ----
 const FINE = 3; // world pixels to one pixel of a finished building
 const grain = (x, y, s) => { let n = Math.imul(x + 7919, 374761393) ^ Math.imul(y + 104729, 668265263) ^ Math.imul(s + 31, 1274126177); n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) >>> 0) / 4294967296; };
@@ -392,6 +393,8 @@ function finish(small, seed) {
     if (m.n <= 14 || lum(c) <= 45 || c >>> 24 !== 255) continue;
     kind.set(c, r > g * 1.12 && g > b * 1.2 && r < 215 ? SURFACE.wood : m.y / m.n < h * 0.55 ? SURFACE.tiles : SURFACE.stone);
   }
+  let sum = 0, all = 0; for (const [c, m] of many) { sum += lum(c) * m.n; all += m.n; }
+  const gain = sum / (all || 1) < 105 ? 1.14 : 1; // the fire city's stone catches its own light
   const K = 4, W = w * K, H = h * K, out = document.createElement('canvas');
   out.width = W; out.height = H;
   const img = out.getContext('2d').createImageData(W, H), px = new Uint32Array(img.data.buffer), at = (x, y) => (x < 0 || y < 0 || x >= w || y >= h ? 0 : src[y * w + x]);
@@ -407,6 +410,7 @@ function finish(small, seed) {
       else if (up2 >>> 24 && up2 !== c && lum(up2) < lum(c)) k *= 0.85;
       if (at(sx + 1, sy) !== c && x % K === K - 1) k *= 0.85;
     } else if (y % K === 0 && x % K === 0 && lum(c) > 120) k = 1.18; // a glint on glass and metal
+    k *= gain;
     const r = Math.min(255, (c & 255) * k), g = Math.min(255, ((c >> 8) & 255) * k), b = Math.min(255, ((c >> 16) & 255) * k);
     px[y * W + x] = ((c & 0xff000000) | (b << 16) | (g << 8) | r) >>> 0;
   }
@@ -419,10 +423,18 @@ export function pic(kind, side, n = 0, own = null) {
   if (!pics.has(k)) {
     if (pics.size > 320) pics.delete(pics.keys().next().value);
     const [w, h, paint] = own ? [own.w, own.h, paintHouse] : MAKE[kind];
-    pics.set(k, finish(sheet(w, h, own && side === 'down' ? '#160a12' : LOOK[side].ink, b => paint(b, LOOK[side], side, own ? n : n % (LOOKS[kind] ?? 1), own)), own ? own.n : n * 31 + kind.length));
+    const made = finish(sheet(w, h, own && side === 'down' ? '#160a12' : LOOK[side].ink, b => paint(b, LOOK[side], side, own ? n : n % (LOOKS[kind] ?? 1), own)), own ? own.n : n * 31 + kind.length), turn = ['mawhall', 'conch', 'hive', 'ringtower'].includes(kind) ? (n % 4) * (side === 'up' ? 85 : -8) : 0;
+    pics.set(k, turn ? dyed(made, turn) : made);
   }
   return pics.get(k);
 }
+/** The same great hall in another colouring, so no two near each other match. */
+function dyed(im, turn) {
+  const out = Object.assign(document.createElement('canvas'), { width: im.width, height: im.height }), c = out.getContext('2d');
+  c.filter = `hue-rotate(${turn}deg)`; c.drawImage(im, 0, 0);
+  return out;
+}
+const SMALL = { stall: 0.72, clutter: 0.8, lamp: 0.85 }; // street things are drawn smaller than the houses
 const stand = (g, image, x, y, wide = image.width * FINE, tall = image.height * FINE, flip = false) => {
   const ctx = g.ctx;
   ctx.imageSmoothingEnabled = false;
@@ -459,6 +471,11 @@ export function warGround(i, j, x, y) {
       const row = j >> 1, col = i + (row & 1) * 2;
       return j % 2 === 0 || col % 4 === 0 ? R[hash(i, j, 667) > 0.45 ? 2 : 1] : R[hash(col >> 2, row, 664) > 0.7 ? 1 : 0];
     }    if (k === 'star') return F[(Math.floor(c.u / 50) + Math.floor(c.v / 50)) % 2 ? 1 : 0];
+    if (k === 'pave') { // what has pushed up between the slabs: little gardens in the light, fire in the dark
+      const n = noise(x / 170, y / 130, 672);
+      if (c.side === 'up' && n > 0.7) { const G = FLOOR.up.garden, h = hash(i, j, 673); return h > 0.965 ? [[255, 150, 196], [255, 240, 130], [255, 255, 255]].map(q => rgb(...q))[(i + j) % 3] : G[n > 0.76 ? (h > 0.7 ? 2 : 1) : 0]; }
+      if (c.side === 'down' && n > 0.66 && Math.abs(noise(x / 28, y / 22, 674) - 0.5) < 0.035) return FLOOR.down.pond[n > 0.74 ? 2 : 1];
+    }
     // cobbles in the roads and paths, laid slabs everywhere else
     const tall = k === 'road' || k === 'lane' || k === 'kerb' ? 2 : 4, row = Math.floor(j / tall), col = i + (row & 1) * tall;
     if (j % tall === 0 || col % (tall * 2) === 0) return F[hash(i, j, 667) > 0.45 ? 2 : 1];
@@ -579,15 +596,32 @@ export function standingWar(g, ws, cx, cy, clock, viewer) {
         const im = pic(b.kind, side, b.n, b.kind === 'house' ? b : null);
         put(g, x - wide / 2 + 6, y - 9, wide + 9, 18, 'rgba(20,8,20,0.22)'); put(g, x - wide / 2 + 18, y + 9, wide - 21, 6, 'rgba(20,8,20,0.16)');
         const hides = viewer && viewer.y < b.y0 + 10 && viewer.y > b.y - im.height * FINE + 20 && Math.abs(viewer.x - b.x) < im.width * FINE / 2; // you are behind it: see through
-        if (hides) g.ctx.globalAlpha = 0.4;
-        stand(g, im, x, y + B * SIZE);
+        if (hides) g.ctx.globalAlpha = 0.55;
+        const q = SMALL[b.kind] ?? 1;
+        stand(g, im, x, y + B * SIZE, im.width * FINE * q, im.height * FINE * q);
         g.ctx.globalAlpha = 1;
-        if (b.kind === 'house' && b.n % 5 === 0 && !hides) for (let i = 0; i < 5; i++) { const q = (clock * 0.5 + i * 24 + b.id * 17) % 120; put(g, x + wide * 0.22 + Math.sin(q * 0.06 + b.id) * 9, y + 18 - im.height * FINE * 0.82 - q * 1.1, 9 + q / 15, 9 + q / 15, side === 'up' ? `rgba(255,255,255,${0.6 - q / 210})` : `rgba(40,26,36,${0.7 - q / 180})`); } // somebody's chimney        if (b.kind === 'forge') for (let i = 0; i < 9; i++) { const q = (clock * 0.9 + i * 31) % 150, k = i % 3; put(g, x + [-138, 6, 126][k] * SIZE * BULK + Math.sin(q * 0.05 + i) * 9, y - [264, 282, 252][k] * SIZE - q, 12 + q / 12, 12 + q / 12, side === 'up' ? `rgba(255,255,255,${0.7 - q / 220})` : `rgba(60,44,52,${0.8 - q / 200})`); }
+        if (b.kind === 'house' && b.n % 5 === 0 && !hides) for (let i = 0; i < 5; i++) { const q = (clock * 0.5 + i * 24 + b.id * 17) % 120; put(g, x + wide * 0.22 + Math.sin(q * 0.06 + b.id) * 9, y + 18 - im.height * FINE * 0.82 - q * 1.1, 9 + q / 15, 9 + q / 15, side === 'up' ? `rgba(255,255,255,${0.6 - q / 210})` : `rgba(40,26,36,${0.7 - q / 180})`); } // somebody's chimney
+      if (b.kind === 'forge') for (let i = 0; i < 9; i++) { const q = (clock * 0.9 + i * 31) % 150, k = i % 3; put(g, x + [-138, 6, 126][k] * SIZE * BULK + Math.sin(q * 0.05 + i) * 9, y - [264, 282, 252][k] * SIZE - q, 12 + q / 12, 12 + q / 12, side === 'up' ? `rgba(255,255,255,${0.7 - q / 220})` : `rgba(60,44,52,${0.8 - q / 200})`); }
         if (b.kind === 'lamp') { g.color(...(side === 'up' ? [255, 246, 190, 40] : [255, 120, 40, 50 + Math.sin(clock * 0.2 + b.id) * 18])); g.fill(x - 27 * SIZE, y - 102 * SIZE, 54 * SIZE, 54 * SIZE); }
       });
     }
+    // doves wheel over the light; embers climb out of the fire
+    if (cityAt(cx + W / 2, cy + H / 2)?.side === side) add(`air ${side}`, 1e9, () => {
+      for (let i = 0; i < (side === 'up' ? 9 : 46); i++) {
+        const seed = i * 977 + (side === 'up' ? 3 : 7), px = (((seed * 53 - cx * 0.9 + clock * (side === 'up' ? 1.6 + (i % 3) * 0.5 : 0.3)) % (W + 120)) + W + 120) % (W + 120) - 60;
+        const py = ((((seed * 31 - cy * 0.9 - (side === 'up' ? Math.sin(clock * 0.02 + i) * 40 : clock * (0.7 + (i % 4) * 0.3))) % (H + 120)) + H + 120) % (H + 120)) - 60;
+        if (side === 'up') { // a dove: a body, a head, and two wings that beat
+          const up = Math.floor(clock / 8 + i) % 2, wing = up ? [-3, -2, -1] : [1, 1, 0], bits = [[-1, 0], [0, 0], [1, 0], [2, -0.5], ...wing.flatMap((q, j) => [[-4 + j, q], [4 - j, q]])];
+          if (i > 5) continue;
+          for (const [a, d] of bits) put(g, px + a * 5 - 3, py + d * 5 - 3, 11, 11, '#4a3a48');
+          for (const [a, d] of bits) put(g, px + a * 5, py + d * 5, 5, 5, '#ffffff');
+          put(g, px + 15, py - 2, 5, 3, '#f0a020'); put(g, px - 6, py + 92, 18, 6, 'rgba(60,40,40,0.18)');
+        }
+        else put(g, px + Math.sin(clock * 0.05 + i) * 12, py, i % 5 ? 3 : 6, i % 5 ? 3 : 6, i % 3 ? 'rgba(255,150,40,0.85)' : 'rgba(255,224,110,0.9)');
+      }
+    });
     // the gates, when they are shut
-    const bars = War.shut(ws);
+      const bars = War.shut(ws);
     for (const [name, u, v, wide] of [['main', 0, GATE.main[2], 240 * SIZE * BULK], ['citadel', 0, GATE.citadel[2], 180 * SIZE * BULK]]) {
       const [x, y0] = at(side, u, v), y = Math.max(y0, at(side, u, v + 38)[1]);
       if (bars(side, name) && near(x, y, 200, 200)) add(`gate ${side}${name}`, y, () => {

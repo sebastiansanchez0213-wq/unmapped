@@ -195,7 +195,7 @@ function build(side) {
   const GREAT = ['mawhall', 'conch', 'hive', 'ringtower'];
   for (let i = 0, made = 0; i < 60000 && made < 16; i++) {
     const kind = GREAT[made % 4], [w, h] = HALLS[kind], u = roll(-HALF, HALF), foot = roll(0, DEEP), [a, b] = span(foot, Math.min(h - 36, 200));
-    if (free(u - w / 2, u + w / 2, a, b) && !taken(u - w / 2, u + w / 2, ...span(foot, h - 36))) { raise(kind, u, foot, w, h, 0); front.push([u - w / 2 + 40, u + w / 2 - 40, c.dir * foot]); mark(u - w * 0.4, u + w * 0.4, ...[...span(foot, -170)].sort((p, q) => p - q)); made++; }
+    if (free(u - w / 2, u + w / 2, a, b) && !taken(u - w / 2, u + w / 2, ...span(foot, h - 36))) { raise(kind, u, foot, w, h, Math.floor(made / 4)); front.push([u - w / 2 + 40, u + w / 2 - 40, c.dir * foot]); mark(u - w * 0.4, u + w * 0.4, ...[...span(foot, -170)].sort((p, q) => p - q)); made++; }
   }
   // stairs down: a few in every city, with nothing standing over them
   for (let i = 0, made = 0; i < 6000 && made < 9; i++) {
@@ -265,7 +265,7 @@ function build(side) {
   }
   for (let k = 8; k < water.length - 6; k += 5) { // and homes that float on the river
     const [u, v] = water[k];
-    if (inside('city', u, v, -200) && dRoad[cell(u, v)] > 90 && !list.some(b => b.kind === 'barge' && Math.hypot((b.x - c.x) / SIZE - u, (b.y - c.gate) * c.dir / SIZE - v) < 640)) put('barge', u - 120, u + 120, v - 20, v + 20, Math.floor(roll(0, 4)), { air: true });
+    if (inside('city', u, v, -200) && !inside('citadel', u, v, 320) && KINDS[floor[cell(u, v)]] === 'pond' && dRoad[cell(u, v)] > 90 && !list.some(b => b.kind === 'barge' && Math.hypot((b.x - c.x) / SIZE - u, (b.y - c.gate) * c.dir / SIZE - v) < 640)) put('barge', u - 120, u + 120, v - 20, v + 20, Math.floor(roll(0, 4)), { air: true });
   }
 
   const squares = new Map();
@@ -288,6 +288,10 @@ function build(side) {
     const [u, v] = way[k];
     if (v < 200 || inside('citadel', u, v, 200) || fountains.some(f => Math.hypot(u - f[0], v - f[1]) < 420)) continue;
     put('bunting', u - 134, u + 134, v - 6, v + 6, k % 4, { air: true }); index(list.at(-1));
+  }
+  for (let v = 5400; v <= 6420; v += 170) for (const u of [-690, -240, 240, 690]) { // the citadel's court is gardened: rows of trees and flower tubs
+    if (!inside('citadel', u, v, -160) || shutOut(u, v, 24)) continue;
+    put(Math.abs(u) > 500 ? 'tree' : 'clutter', u - 24, u + 24, v - 9, v + 9, Math.abs(u) > 500 ? (v / 170 | 0) % 3 : 3, { air: true }); index(list.at(-1));
   }
   // the ways people walk, to and fro, and the corners soldiers come round
   const walks = [], streets = [];
