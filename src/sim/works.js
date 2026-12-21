@@ -94,7 +94,7 @@ export const HEARTS = 5;
 export const heartsOf = w => (w.bosses.some(b => BOSSES[b.id].big) ? 3 : HEARTS);
 const who = (name, title, look, hp, speed, every, moves, more = {}) => ({ name, title, look, hp, speed, every, moves, ...more });
 export const BOSSES = {
-  squall: who('SQUALL', 'THE WIND', 'squall', 340, 2.1, 125, ['inhale', 'twins', 'chimes', 'inhale', 'twins', 'chimes']),
+  squall: who('SQUALL', 'THE WIND', 'squall', 340, 2.1, 125, ['inhale', 'twins', 'inhale', 'twins']),
   haze: who('HAZE', 'THE FOG', 'haze', 360, 2, 100, ['mirage', 'drizzle', 'whiteout', 'ambush', 'drizzle', 'mirage']),
   cirra: who('CIRRA', 'THE FROST', 'cirra', 400, 2.6, 80, ['icicles', 'frost', 'blizzard', 'spray', 'icicles', 'ring']),
   volta: who('VOLTA', 'THE LIGHTNING', 'volta', 420, 3, 75, ['bolt', 'chain', 'zigzag', 'storm', 'zigzag', 'chain']),

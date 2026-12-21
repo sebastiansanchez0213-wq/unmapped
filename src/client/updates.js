@@ -3,6 +3,7 @@
 // `big` ones are what "BIG UPDATES ONLY" keeps. Keep it to releases worth reading.
 
 export const UPDATES = [
+  { title: 'VERSION 4.5', text: 'Squall no longer has the wind chimes attack. He fights with his inhale and his twisters only.' },
   { title: 'VERSION 4.4', text: 'The Cloudwing, the Parade Dragon and the Wooldrakes have been taken out. There is no riding on Stormloom for now: the roosts are gone and so are the skyberry and Cloudwing goals. The bubble car, the rope bridges and Sky Walk all still work.' },
   { title: 'VERSION 4.3', text: 'Your Cloudwing and Parade Dragon now turn to face any direction you fly, swinging round in a wide arc and rolling over onto their other side instead of snapping. The dragon is shorter, no longer hides the bird, and its body follows the path you flew in snake-like curves.' },
   { title: 'VERSION 4.2', text: 'The Parade Dragon is back as a second ride: a long pink and lilac pastel dragon with a round head and antennae, thick at the front and thin at the tail. Pick it or the Cloudwing at the roosts; the one you leave behind flies off angry and forgives you after Sky City. Some of the Mytochorpsis ride Wooldrakes, round puffs of cotton wool.' },
@@ -91,4 +92,4 @@ export const UPDATES = [
   { big: true, title: 'VERSION 1.1: THE PUPPET MASTER', text: 'A FINAL BOSS, THE BIG BOSS REWORK, THE GODS, HOVER MODE, HEAVEN AND THE ARK.' },
   { big: true, title: 'VERSION 1.0: FIRST FLIGHT', text: 'THE SHIP, THE FIRST PLANETS AND PIP, IN YOUR BROWSER.' },
 ];
-export const VERSION = '4.4';
+export const VERSION = '4.5';
