@@ -6,9 +6,9 @@
 // ws.war: { side, stage: 'choose' | 'front' | 'gate' | 'streets' | 'marshal' | 'done', men, shots, marks, fronts, engines, standards, boss, hp }
 
 import { ask } from './choice.js';
-import { CITIES, GATE, COURT, ENGINES, STANDARDS, STREETS, at, cityAt, other, solid as built } from './warcity.js';
+import { CITIES, GATE, COURT, ENGINES, STANDARDS, STREETS, FOUNTAINS, at, cityAt, other, solid as built } from './warcity.js';
 
-export const FRONTS = [8700, 10400, 12100]; // where the banners stand along the line
+export const FRONTS = [8100, 9800, 11500]; // where the banners stand along the line
 export const HEARTS = 6, RAISE = 90, ENGINE_HP = 45, STANDARD_HP = 36, MARSHAL_HP = 260;
 const FAR = 1400; // how near you must be for a fight to be going on
 export const KINDS = { // the soldiers: health, speed, reach, ticks of warning before a blow, and what it does to another soldier
@@ -51,7 +51,11 @@ const place = (w, i) => at(other(w.side), ...i);
 /** Where you wake when you fall: at the nearest thing your side has won. */
 function camp(ws, edge) {
   const w = ws.war, d = CITIES[w.side].dir;
-  if (w.stage === 'streets' || w.stage === 'marshal') return place(w, [0, -110]);
+  if (w.stage === 'marshal') return place(w, [0, 5150]);
+  if (w.stage === 'streets') { // the last standard you took, or their broken gate
+    const last = (w.hits2 ?? []).reduce((a, t, i) => (w.standards[i] <= 0 && t > (w.hits2[a] ?? -1) ? i : a), -1);
+    return place(w, last < 0 ? [0, -110] : [STANDARDS[last][0], STANDARDS[last][1] + 70]);
+  }
   if (w.stage === 'gate') return [FRONTS[1], edge(FRONTS[1]) + d * 150];
   return at(w.side, 0, -130);
 }
@@ -90,7 +94,7 @@ export function choose(state, ws, p, k) {
     say(q, `YOU FIGHT FOR ${NAME(side)}`);
     tell(q, `You are a soldier of ${NAME(side)} now. There is no taking it back.`,
       'Three banners stand along the line. Beat the soldiers round each one, then hold E beside it to raise your own.',
-      `If you fall, your side carries you home. The fountain in the middle of ${NAME(side)} heals you.`);
+      `If you fall, your side carries you home. The great fountains of ${NAME(side)} heal you.`);
   }
   return true;
 }
@@ -184,9 +188,9 @@ const mark = (w, x, y, r, wait) => w.marks.push({ n: ++w.n, x: Math.round(x), y:
 
 // ---- the marshal ----
 function marshal(ws, out, blocked, edge) {
-  const w = ws.war, side = foe(ws), inside = out.filter(p => { const c = cityAt(p.x, p.y); return c && c.side === side && Math.abs(c.u) < COURT.u && c.v > COURT.v0; });
+  const w = ws.war, side = foe(ws), inside = out.filter(p => { const c = cityAt(p.x, p.y); return c && c.side === side && Math.abs(c.u) < COURT.u + 80 && c.v > COURT.v0 && c.v < COURT.v1 + 150; });
   if (!w.boss) {
-    const [x, y] = at(side, 0, 1420);
+    const [x, y] = at(side, 0, 5900);
     w.boss = { x, y, hp: MARSHAL_HP, max: MARSHAL_HP, s: 'wait', t: 0, n: 0, hurt: 0, dx: 0, dy: 1 };
   }
   const b = w.boss;
@@ -205,8 +209,8 @@ function marshal(ws, out, blocked, edge) {
   const p = inside.sort((a, c) => dist(b, a.x, a.y) - dist(b, c.x, c.y))[0], angry = b.hp < b.max / 2;
   if (!p) { if (b.s !== 'walk') Object.assign(b, { s: 'walk', t: 0 }); return; } // he does not leave his court
   const go = (s, more) => Object.assign(b, { s, t: 0, ...more }), d = dist(b, p.x, p.y) || 1;
-  const deep = side === 'down' ? 1540 : 1790, wall = blocked;
-  blocked = (x, y) => wall(x, y) || (cityAt(x, y)?.v ?? 0) > deep || (cityAt(x, y)?.v ?? 0) < COURT.v0 + 30; // (never behind his own keep, where nobody could see him)
+  const wall = blocked;
+  blocked = (x, y) => { const c = cityAt(x, y); return wall(x, y) || !c || c.v > COURT.v1 || c.v < COURT.v0 + 30 || Math.abs(c.u) > COURT.u; };
   const step = v => { if (!blocked(b.x + b.dx * v, b.y) && !blocked(b.x + b.dx * v * 1.5, b.y)) b.x += b.dx * v; else if (b.s === 'charge') b.t = 99; if (!blocked(b.x, b.y + b.dy * v)) b.y += b.dy * v; else if (b.s === 'charge') b.t = 99; };
   if (b.s === 'rise' && b.t > 70) go('walk');
   else if (b.s === 'walk') {
@@ -229,7 +233,7 @@ function marshal(ws, out, blocked, edge) {
     if (b.t % 12 === 6 && b.t < (angry ? 90 : 66)) for (const q of inside) { mark(w, q.x, q.y, 66, 44); mark(w, q.x + (dice(w.n, 1) - 0.5) * 420, q.y + (dice(w.n, 2) - 0.5) * 300, 66, 50); }
     if (b.t > (angry ? 96 : 74)) go('rest');
   } else if (b.s === 'rest' && b.t > (angry ? 34 : 52)) go('walk');
-  if (angry && b.n % 4 === 3 && b.s === 'walk' && b.t === 1 && w.men.filter(m => m.team === side).length < 2) for (const u of [-200, 200]) recruit(w, side, 'foot', ...at(side, u, 1420)); // two of his guard
+  if (angry && b.n % 4 === 3 && b.s === 'walk' && b.t === 1 && w.men.filter(m => m.team === side).length < 2) for (const u of [-200, 200]) recruit(w, side, 'foot', ...at(side, u, 6100)); // two of his guard
   b.x = r1(b.x); b.y = r1(b.y);
 }
 
@@ -294,8 +298,11 @@ export function tick(state, ws, out, edge, wall) {
     }
   }
   if (mine && w.stage === 'streets') {
-    const spots = STREETS.map(q => place(w, q)).filter(([x, y]) => out.every(p => dist(p, x, y) > 330) && out.some(p => dist(p, x, y) < 900));
-    if (out.some(p => cityAt(p.x, p.y, 200)?.side === other(mine))) reinforce(w, other(mine), 5 + out.length, 60, spots, blocked);
+    const spots = w.t % 60 ? [] : STREETS.map(q => place(w, q)).filter(([x, y]) => out.every(p => dist(p, x, y) > 330) && out.some(p => dist(p, x, y) < 900));
+    if (out.some(p => cityAt(p.x, p.y, 200)?.side === other(mine))) { // a few on patrol, and more of them round a standard
+      const guarded = STANDARDS.some((q, i) => w.standards[i] > 0 && out.some(p => dist(p, ...place(w, q)) < 800));
+      reinforce(w, other(mine), (guarded ? 4 : 1) + out.length, guarded ? 60 : 180, spots, blocked);
+    }
   }
   if (mine && w.stage === 'marshal') marshal(ws, out, blocked, edge);
   if (w.stage === 'done') return;
@@ -325,14 +332,14 @@ export function targets(ws) {
       for (const o of out) say(o, left ? 'ONE ENGINE DOWN' : 'THE GATE IS OPEN');
       if (left) return;
       w.stage = 'streets';
-      for (const o of out) tell(o, `${NAME(them)} is open. Three standards fly inside: in the market, by the temple and by the foundry.`, 'Cut all three down and the citadel will have nothing left to hold its doors.');
+      for (const o of out) tell(o, `${NAME(them)} is open. It is a big city. Five standards fly inside: at the great market, the library, the temple, the foundry and the arena.`, 'Follow the arrow. Cut all five down and the citadel will have nothing left to hold its doors.');
     });
   });
   if (w.stage === 'streets') STANDARDS.forEach(([u, v, where], i) => {
     if (w.standards[i] <= 0) return;
     add(...place(w, [u, v]), 34, `ws${i}`, w.standards[i], STANDARD_HP, (p, out, dmg) => {
       w.standards[i] -= dmg;
-      (w.hits2 ??= [0, 0, 0])[i] = w.t;
+      (w.hits2 ??= [0, 0, 0, 0, 0])[i] = w.t;
       if (w.standards[i] > 0) return;
       const left = w.standards.filter(h => h > 0).length;
       for (const o of out) say(o, left ? `${where}: TAKEN. ${left} LEFT` : 'THE CITADEL DOORS BREAK OPEN');
@@ -352,8 +359,8 @@ export function target(ws, p, edge) {
     return null;
   }
   if (w.stage === 'front') for (const [i, x] of FRONTS.entries()) { const y = edge(x), d = dist(p, x, y); if (w.fronts[i].clear && !w.fronts[i].own && d < 110) return { banner: i, d, x, y }; }
-  const [x, y] = at(w.side, 0, 800), d = dist(p, x, y);
-  return d < 150 && (w.hp[p.id]?.hp ?? HEARTS) < HEARTS ? { fountain: true, d, x, y } : null;
+  if ((w.hp[p.id]?.hp ?? HEARTS) < HEARTS) for (const q of FOUNTAINS) { const [x, y] = at(w.side, ...q), d = dist(p, x, y); if (d < 150) return { fountain: true, d, x, y }; }
+  return null;
 }
 /** True if E did something here. */
 export function use(ws, p, edge) {
@@ -370,7 +377,7 @@ export function objectives(ws) {
   const held = w.fronts.filter(f => f.own).length, order = ['front', 'gate', 'streets', 'marshal', 'done'], now = order.indexOf(w.stage), them = NAME(foe(ws));
   const rows = [[`FIGHTING FOR ${NAME(w.side)}`, true], [now > 0 ? 'THE FRONT IS YOURS' : `TAKE THE BANNERS ON THE LINE (${held}/3)`, now > 0]];
   if (now >= 1) rows.push([now > 1 ? `${them}: THE GATE IS BROKEN` : `BREAK THE WARD ENGINES (${w.engines.filter(h => h <= 0).length}/2)`, now > 1]);
-  if (now >= 2) rows.push([now > 2 ? 'THE STANDARDS ARE DOWN' : `CUT DOWN THE STANDARDS (${w.standards.filter(h => h <= 0).length}/3)`, now > 2]);
+  if (now >= 2) rows.push([now > 2 ? 'THE STANDARDS ARE DOWN' : `CUT DOWN THE STANDARDS (${w.standards.filter(h => h <= 0).length}/5)`, now > 2]);
   if (now >= 3) rows.push([now > 3 ? `${them} HAS FALLEN` : 'BEAT THE MARSHAL IN THE CITADEL', now > 3]);
   return rows;
 }
@@ -381,6 +388,6 @@ export function next(ws, edge, from) {
   if (w.stage === 'front') return near(FRONTS.filter((x, i) => !w.fronts[i].own).map(x => [x, edge(x)]));
   if (w.stage === 'gate') return near(ENGINES.filter((q, i) => w.engines[i] > 0).map(q => place(w, q)));
   if (w.stage === 'streets') return near(STANDARDS.filter((q, i) => w.standards[i] > 0).map(([u, v]) => place(w, [u, v])));
-  if (w.stage === 'marshal') return place(w, [0, 1400]);
+  if (w.stage === 'marshal') return place(w, [0, 5800]);
   return null;
 }

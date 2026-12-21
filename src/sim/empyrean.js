@@ -10,10 +10,10 @@ import * as Boss from './puppet.js';
 import * as Sky from './heaven.js';
 import * as Story from './story.js';
 import * as War from './war.js';
-import { cityAt } from './warcity.js';
+import { cityAt, CITIES, HALF } from './warcity.js';
 
 // the line is always at LINE (under the rocket); how far the land reaches above and below it comes from your deeds
-const LINE = 15000, DEEP = 18000;
+const LINE = 15000, DEEP = 25000;
 export const MW = 24000, MH = 30000;
 export const WX = Boss.CURTAIN.x; // the great stage stands here
 export const PAD = { x: 7000, y: LINE, down: LINE };
@@ -40,7 +40,7 @@ function readDeeds(state, ws) {
   if (ws.won) return;
   ws.deed = DEEDS.map(([id]) => (state.deeds?.[id] === 'helped' ? HELPED : state.deeds?.[id] === 'hurt' ? HURT : NONE));
   const h = ws.deed.filter(d => d === HELPED).length, b = ws.deed.filter(d => d === HURT).length;
-  ws.share = 0.22 + 0.56 * (h + b === 0 ? 0.5 : h / (h + b)); // how much of the land is light
+  ws.share = 0.42 + 0.16 * (h + b === 0 ? 0.5 : h / (h + b)); // how much of the land is light
 }
 
 export const top = ws => LINE - DEEP * ws.share;
@@ -53,7 +53,7 @@ export const unfaced = ws => ws.deed.filter((d, i) => d === HURT && !ws.faced[i]
 /** The stage stays shut until the war is won: he is the last soldier of the side that lost. */
 export const locked = ws => !War.won(ws);
 /** No fire vents, pillars or trees here: the cities, and the ground they fight over. */
-export const cleared = (x, y) => !!cityAt(x, y, 150) || (Math.abs(x - 10400) < 620 && y > 13000 && y < 17000) || (Math.abs(x - 7420) < 230 && Math.abs(y - edge(x)) < 330) || (x > 8000 && x < 12800 && y > 13000 && y < 17000 && Math.abs(y - edge(x)) < 520);
+export const cleared = (x, y) => !!cityAt(x, y, 150) || (Math.abs(x - CITIES.up.x) < 620 && y > 13000 && y < 17000) || (Math.abs(x - 7420) < 230 && Math.abs(y - edge(x)) < 330) || (x > 7700 && x < 12000 && y > 13000 && y < 17000 && Math.abs(y - edge(x)) < 520);
 const nearStage = (x, y) => Math.abs(x - WX) < 750 && Math.abs(y - LINE) < 800;
 
 const mod = (a, n) => ((a % n) + n) % n;
@@ -64,7 +64,7 @@ export function spot(ws, i) {
   let y = up ? base - 900 - (i % 3) * 1100 : base + 900 + (i % 3) * 1100;
   y = Math.max(top(ws) + 900, Math.min(bottom(ws) - 900, y));
   const town = cityAt(x, y, 120); // nor inside a city's walls: it stands to the west of them
-  if (town) return [8900 - i * 60, y];
+  if (town) return [CITIES.up.x - HALF - 260 - i * 90, y];
   const ship = ws.ship; // a record under the parked ship could never be reached: it stands clear of the hull instead
   if (ship && x > ship.x0 - 100 && x < ship.x1 + 100 && y > ship.y0 - 100 && y < ship.y1 + 100) return [x, up ? ship.y0 - 150 : ship.y1 + 150];
   return [x, y];

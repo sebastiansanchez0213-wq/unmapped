@@ -141,7 +141,7 @@ export const CITY_LIST = [
   { id: 'sky', name: 'THE SKY CITY', planet: 'Stormloom' },
   { id: 'aurelia', name: 'AURELIA', planet: 'Empyrean', at: () => cityPlace('up', 0, 330) },
   { id: 'cinderhold', name: 'CINDERHOLD', planet: 'Empyrean', at: () => cityPlace('down', 0, 330) },
-  { id: 'front', name: 'THE FRONT', planet: 'Empyrean', at: () => [10400, edge(10400) - 170] },
+  { id: 'front', name: 'THE FRONT', planet: 'Empyrean', at: () => [9800, edge(9800) - 170] },
   { id: 'gloamhold', name: 'GLOAMHOLD', planet: 'Osseon', at: () => doorstep(TOWNS[0]) },
   { id: 'tealmere', name: 'TEALMERE', planet: 'Osseon', at: () => doorstep(TOWNS[1]) },
   { id: 'ysmere', name: 'YSMERE', planet: 'Tempus', at: () => [GATE_X - 40, GATE_Y] },
