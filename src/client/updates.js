@@ -3,6 +3,7 @@
 // `big` ones are what "BIG UPDATES ONLY" keeps. Keep it to releases worth reading.
 
 export const UPDATES = [
+  { title: 'VERSION 5.2.1', text: 'Fixed a crash in the Works when a boss was beaten. The Shok Pair are now living shoks with minds of their own: they go for what you point at, then hunt whatever is nearest. The Pendulum is a little slower.' },
   { title: 'VERSION 5.2', text: 'The Pendulum is fast again, and clicking while it swings stacks it: faster, harder, and it keeps going round. The Shok Pair are now the real Shok, slower but they bite much harder. Gust Dash shoves things aside again (still barely hurts). Nimbus has a practice dummy so you can try every kind of cloud shot.' },
   { title: 'VERSION 5.1', text: 'Two new moves: the Shok Pair (two little shoks leap out and bite, hidden on Flesheng) and the Cog Toss (a brass cog flies out and comes back, cutting both ways, hidden on Tempus).' },
   { title: 'VERSION 5.0.1', text: 'The Pendulum now swings one half turn across the front of you instead of going round and round. The Sand Trap is gone.' },
@@ -101,4 +102,4 @@ export const UPDATES = [
   { big: true, title: 'VERSION 1.1: THE PUPPET MASTER', text: 'A FINAL BOSS, THE BIG BOSS REWORK, THE GODS, HOVER MODE, HEAVEN AND THE ARK.' },
   { big: true, title: 'VERSION 1.0: FIRST FLIGHT', text: 'THE SHIP, THE FIRST PLANETS AND PIP, IN YOUR BROWSER.' },
 ];
-export const VERSION = '5.2';
+export const VERSION = '5.2.1';

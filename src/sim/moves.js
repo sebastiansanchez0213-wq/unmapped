@@ -28,7 +28,7 @@ export const MOVES = {
   echodash: ['ECHO DASH', 'Dash, and a moment later your purple echo dashes back along the same path.', 40, [196, 140, 255], 'THE REPEATING BELL'],
   slashdash: ['SLASH DASH', 'Dash in a red blur, and cut everything you pass through.', 28, [255, 110, 120], 'THE RAZOR WIND'],
   whip: ['ARTERY WHIP', 'A long red whip. It cracks hardest at the tip.', 30, [255, 110, 130], 'THE ARTERY'],
-  jaws: ['SHOK PAIR', 'Two shoks rise from the ground, leap one after the other and bite down hard where they land.', 60, [230, 150, 120], 'THE HUNGRY MAW'],
+  jaws: ['SHOK PAIR', 'Two living shoks rise from the ground with minds of their own. They go for what you point at, then hunt whatever is nearest, and bite hard.', 60, [230, 150, 120], 'THE HUNGRY MAW'],
   pendulum: ['PENDULUM', 'A brass weight swings a half circle across the front of you. Click again while it swings to stack: it goes faster, hits harder and keeps going round.', 8, [190, 160, 255], 'THE BRASS BOB'],
   cog: ['COG TOSS', 'Throw a brass cog out in front of you. It spins, cuts what it passes, and comes back to you, cutting on the way home too.', 44, [236, 200, 110], 'THE LOOSE COG'],
   gustdash: ['GUST DASH', 'Dash, and throw everything near you aside.', 30, [200, 235, 255], 'THE WINDCALLER'],
@@ -222,7 +222,10 @@ function use(state, p, c) {
     }
     at('blink', { sx, sy, tx: p.x, ty: p.y, life: 22 });
   } else if (id === 'whip') at('whip', { angle: Math.atan2(a.dy, a.dx), dx: a.dx, dy: a.dy, life: 20, hit: {} });
-  else if (id === 'jaws') at('jaws', { angle: Math.atan2(a.dy, a.dx), dx: a.dx, dy: a.dy, life: 54, hit: {} });
+  else if (id === 'jaws') { // two living shoks, sent at what you point at; after that they hunt for themselves
+    for (const o of state.moveFx) if (o.kind === 'shokpet' && o.who === p.id) o.life = o.t; // (the last pair go home)
+    for (const k of [0, 1]) at('shokpet', { px: p.x + (k ? 46 : -46) * -a.dy, py: p.y + (k ? 46 : -46) * a.dx, life: 520, key: a.t?.key ?? null, gx: tx, gy: ty, s: 'rise', w: 0, face: a.dx >= 0 ? 1 : -1, wait: k * 14 });
+  }
   else if (id === 'pendulum') { // one half turn (pi radians) across the front of you; click again while it swings and it stacks: faster, harder, and it keeps going round
     const ex = state.moveFx.find(o => o.kind === 'pendulum' && o.who === p.id && o.left > 0);
     if (ex) { ex.left += Math.PI; ex.stack = Math.min(5, ex.stack + 1); }
@@ -519,6 +522,26 @@ function step(state, f) {
       const rx = q.x - p.x, ry = q.y - p.y, u = rx * f.dx + ry * f.dy, side = Math.abs(-rx * f.dy + ry * f.dx);
       if (u > 10 && u < 330 + q.r && side < 34 + q.r) strike(state, p, q, p.x, p.y, 50, 'blood', u > 210 ? 7 : 3);
     }
+  } else if (f.kind === 'shokpet') { // a shok with a mind of its own: it goes for what you aimed at, then whatever is nearest; it rears, bites, rests, and goes again
+    f.x = p.x; f.y = p.y;
+    if (p.area !== 'planet') { f.life = f.t; return; }
+    if (f.wait > 0) { f.wait--; return; }
+    const all = targets(state);
+    let q = f.key ? all.find(o => o.key === f.key) : null;
+    if (!q) { f.key = null; let best = 760; for (const o of all) { const d = Math.hypot(o.x - f.px, o.y - f.py); if (d < best) { best = d; q = o; } } }
+    f.w++;
+    if (f.s === 'rise') { if (f.w > 14) { f.s = 'hunt'; f.w = 0; } }
+    else if (f.s === 'hunt') {
+      const gx = q ? q.x : (Math.hypot(p.x - f.px, p.y - f.py) > 150 ? p.x : f.px), gy = q ? q.y : (Math.hypot(p.x - f.px, p.y - f.py) > 150 ? p.y : f.py);
+      const dx = gx - f.px, dy = gy - f.py, d = Math.hypot(dx, dy) || 1, sp = q ? 7.5 : 5;
+      if (Math.abs(dx) > 8) f.face = dx > 0 ? 1 : -1;
+      if (q && d <= 74 + q.r * 0.5) { f.s = 'wind'; f.w = 0; }
+      else if (d > 12) { f.px += dx / d * sp; f.py += dy / d * sp; f.moving = 1; }
+      else f.moving = 0;
+    } else if (f.s === 'wind') { if (f.w >= 16) { // the bite
+      f.s = 'rest'; f.w = 0;
+      if (q && Math.hypot(q.x - f.px, q.y - f.py) <= 120 + q.r) strike(state, p, q, f.px, f.py, 90, 'bone', 8); f.bit = state.tick;
+    } } else if (f.s === 'rest' && f.w >= 26) { f.s = 'hunt'; f.w = 0; }
   } else if (f.kind === 'jaws') { // two little shoks leap out and each bites where it lands
     f.x = p.x; f.y = p.y;
     const base = Math.atan2(f.dy, f.dx);
@@ -528,7 +551,7 @@ function step(state, f) {
     }
   } else if (f.kind === 'pendulum') { // the bob goes round you, and hurts what it passes
     f.x = p.x; f.y = p.y;
-    const adv = Math.min(f.left, 0.22 * (1 + 0.4 * (f.stack - 1))); f.ang += adv; f.left -= adv; // each click adds a half turn, and speed
+    const adv = Math.min(f.left, 0.15 * (1 + 0.4 * (f.stack - 1))); f.ang += adv; f.left -= adv; // each click adds a half turn, and speed
     const a = f.ang, bx = p.x + Math.cos(a) * 120, by = p.y - 22 + Math.sin(a) * 76;
     if (p.area !== 'planet' || f.left <= 0) { f.life = f.t; return; }
     for (const q of targets(state)) if (state.tick >= (f.hits[q.key] ?? 0) && Math.hypot(q.x - bx, q.y - 14 - by) <= q.r + 34) { f.hits[q.key] = state.tick + Math.max(6, 20 - f.stack * 3); strike(state, p, q, p.x, p.y, 60 + f.stack * 10, 'bone', 3 + f.stack * 2); }

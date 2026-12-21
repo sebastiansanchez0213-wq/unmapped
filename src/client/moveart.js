@@ -545,7 +545,22 @@ const POWER = {
       for (let i = 0; i < 8; i++) { const a = i * 0.785 + 0.3; px(ctx, tx + Math.cos(a) * (12 + u * 40), ty + Math.sin(a) * (12 + u * 40) * 0.8, 6 - u * 3, `rgba(255,130,150,${1 - u})`); }
     }
   },
-  jaws(ctx, f, x, y) { // two real shoks (the plated blood worm), one after the other: each rears up, leaps, lands with its four jaws wide and snaps shut
+  shokpet(ctx, f, x, y) { // a living shok: it rises out of the ground, lopes after its prey, rears with its jaws wide, snaps, and rests
+    if (f.wait > 0) return;
+    const sx = x + (f.px - f.x), sy = y + (f.py - f.y), S = 0.6, left = f.face < 0;
+    const rise = f.s === 'rise' ? Math.min(1, f.w / 14) : 1, out = Math.max(0, Math.min(1, (f.life - f.t) / 20));
+    const loping = f.s === 'hunt' && f.moving ? Math.abs(Math.sin(f.t * 0.28)) : 0;
+    const arch = f.s === 'wind' ? 0.6 + 0.4 * Math.min(1, f.w / 14) : f.s === 'rise' ? 0.2 : loping * 0.7;
+    const gape = f.s === 'wind' ? 0.6 + 0.4 * Math.min(1, f.w / 12) : f.s === 'rest' ? (f.w < 5 ? 0.05 : 0.3) : f.s === 'rise' ? 0.2 : 0.35 + loping * 0.3;
+    const img = shokFrame({ arch, gape, phase: f.t * 0.04, wave: f.s === 'hunt' ? 0.5 : 0.25 }), w = img.width * S, h = img.height * S, lift = arch * 22;
+    disc(ctx, sx, sy + 10, 40 - arch * 10, `rgba(20,6,12,${0.3 * out * rise})`, 0.3);
+    ctx.save(); ctx.globalAlpha = out * rise; ctx.imageSmoothingEnabled = false;
+    ctx.translate(Math.round(sx), Math.round(sy - lift - h * 0.45 + (1 - rise) * 30)); if (!left) ctx.scale(-1, 1); // the picture faces left
+    ctx.drawImage(img, Math.round(-w * 0.3), 0, Math.round(w), Math.round(h)); ctx.restore();
+    if (f.s === 'rest' && f.w < 8) { const bx = sx + (left ? -36 : 36), v = f.w / 8; ring(ctx, bx, sy - 8, 10 + v * 40, 6, `rgba(255,248,224,${(1 - v) * out})`, 0.8); star(ctx, bx, sy - 8, 20 * (1 - v * 0.4), `rgba(255,255,255,${(1 - v) * out})`); }
+    if (f.s === 'rise' && f.w < 12) for (let i = 0; i < 6; i++) px(ctx, sx + (i - 2.5) * 12, sy + 8 - f.w * (1 + i % 3), 6, 'rgba(120,80,60,0.8)'); // dirt flung up
+  },
+  jaws(ctx, f, x, y) { // (second draft) two real shoks (the plated blood worm), one after the other: each rears up, leaps, lands with its four jaws wide and snaps shut
     const hy = y - 22, a = f.angle, S = 0.6;
     for (const k of [0, 1]) {
       const u = f.t - k * 10;

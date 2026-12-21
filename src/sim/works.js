@@ -103,6 +103,7 @@ export const BOSSES = {
 };
 
 /** What each boss leaves for Cloud Shot, if you take it: [what it is, what it does]. Taken ones are in ws.cloudPowers. */
+export const CLOUD_POWERS = {}; // (none: Cloud Shot's powers now come from Nimbus's kinds, below; the boss-power offer is never made)
 /** The kinds of Cloud Shot Nimbus can give you, each: [the power it uses, its name, what it does]. Press E on Nimbus to go through them. */
 export const CLOUD_KINDS = [
   [null, 'PLAIN CLOUD', 'A bit of cloud, thrown straight.'],
