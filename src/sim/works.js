@@ -102,7 +102,16 @@ export const BOSSES = {
 };
 
 /** What each boss leaves for Cloud Shot, if you take it: [what it is, what it does]. Taken ones are in ws.cloudPowers. */
-export const CLOUD_POWERS = {}; // (none for now: Cloud Shot stays a plain cloud until its powers are remade)
+/** The kinds of Cloud Shot Nimbus can give you, each: [the power it uses, its name, what it does]. Press E on Nimbus to go through them. */
+export const CLOUD_KINDS = [
+  [null, 'PLAIN CLOUD', 'A bit of cloud, thrown straight.'],
+  ['squall', 'GALE CLOUD', 'Faster, flies further and hits twice as hard.'],
+  ['haze', 'FOG CLOUD', 'Three small puffs thrown in a spread.'],
+  ['cirra', 'FROST CLOUD', 'Passes through everything it hits.'],
+  ['volta', 'SPARK CLOUD', 'Arcs on to the nearest foe.'],
+  ['vesper', 'BURST CLOUD', 'Bursts in a ring where it lands.'],
+];
+ // (none for now: Cloud Shot stays a plain cloud until its powers are remade)
 
 /** The sewer under the sky city, and the ring it drags you into. */
 export const inSewer = (state, p) => state.landed === 'Stormloom' && (below(p.y) || inRing(p.x, p.y));
@@ -934,10 +943,11 @@ export function act(state, ws, player, t, tell) {
       s.done ? 'Fancy a night shift? The console in front of the Heart will call one.' :
       'When the fog comes for you, let it. Then win.';
     const k = (player.kit ??= { slots: ['slash', 'dash'], cool: [0, 0, 0], n: 0 }), stars = ws.stars ?? 0;
-    if (w.rod === 'loan') tell(player, 'KEEP THE CLOUD UNTIL THIS IS OVER. THEN I WANT IT BACK, MIND. ' + hint);
+    const cycle = () => { const i = Math.max(0, CLOUD_KINDS.findIndex(q => q[0] === (k.cloud ?? null))), q = CLOUD_KINDS[(i + 1) % CLOUD_KINDS.length]; k.cloud = q[0]; return `CLOUD SHOT: ${q[1]}. ${q[2]} PRESS E AGAIN FOR THE NEXT KIND (${CLOUD_KINDS.indexOf(q) + 1} OF ${CLOUD_KINDS.length}).`; };
+    if (w.rod === 'loan') { if (k.slots.includes('rod')) tell(player, cycle(), 'KEEP THE CLOUD UNTIL THIS IS OVER. THEN I WANT IT BACK, MIND. ' + hint); else tell(player, 'KEEP THE CLOUD UNTIL THIS IS OVER. THEN I WANT IT BACK, MIND. ' + hint); }
     else if (w.rod === 'owned') {
       if (!k.slots.includes('rod')) { k.slots[1] = 'rod'; k.cool[1] = 0; tell(player, 'THERE, YOUR CLOUD SHOT AGAIN. LOOK AFTER IT.'); }
-      else tell(player, hint);
+      else tell(player, cycle(), hint);
     } else if (s.done) { // the city is safe: he will sell it
       if ((player.nimAsk ?? 0) > state.tick && stars >= ROD_PRICE) {
         ws.stars = stars - ROD_PRICE; w.rod = 'owned'; delete player.nimAsk;

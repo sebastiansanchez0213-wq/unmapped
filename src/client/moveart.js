@@ -197,14 +197,14 @@ function dashTrail(ctx, f, cx, cy, outfit) {
   for (let j = 0; j < 9; j++) { // speed lines
     const k = Math.floor(rnd(f.n, j) * Math.max(1, n - 1)), [wx, wy] = f.trail[k], side = (rnd(f.n, j + 20) - 0.5) * 52, len = 20 + rnd(f.n, j + 40) * 40;
     const x = wx - cx - f.dy * side, y = wy - cy - f.lift - 22 + f.dx * side * 0.6;
-    const VT = { slashdash: ['255,255,255', '90,100,140'], firedash: ['255,200,80', '170,50,10'], frostdash: ['230,248,255', '70,120,180'], thunderdash: ['255,244,120', '130,110,0'], gustdash: ['240,252,255', '90,130,160'] }[f.variant] ?? ['225,248,255', '40,60,130'];
+    const VT = { slashdash: ['255,110,120', '140,20,40'], echodash: ['215,170,255', '80,36,150'], firedash: ['255,200,80', '170,50,10'], frostdash: ['230,248,255', '70,120,180'], thunderdash: ['255,244,120', '130,110,0'], gustdash: ['240,252,255', '90,130,160'] }[f.variant] ?? ['225,248,255', '40,60,130'];
     line(ctx, x, y + P, x - f.dx * len * fade, y - f.dy * len * fade + P, P, `rgba(${VT[1]},${0.6 * fade})`);
     line(ctx, x, y, x - f.dx * len * fade, y - f.dy * len * fade, P, `rgba(${VT[0]},${0.95 * fade})`);
   }
-  if (f.variant === 'slashdash') for (let i = 1; i < n; i += 3) { const [wx, wy] = f.trail[i], x = wx - cx, y = wy - cy - f.lift - 20; line(ctx, x - 22, y + 20, x + 22, y - 20, P * 2, `rgba(255,255,255,${0.9 * fade})`); line(ctx, x - 22, y + 20 + P, x + 22, y - 20 + P, P, `rgba(120,150,210,${0.7 * fade})`); } // the cuts it leaves across the air
+  if (f.variant === 'slashdash') for (let i = 1; i < n; i += 3) { const [wx, wy] = f.trail[i], x = wx - cx, y = wy - cy - f.lift - 20; line(ctx, x - 22, y + 20, x + 22, y - 20, P * 2, `rgba(255,70,85,${0.95 * fade})`); line(ctx, x - 22, y + 20 + P, x + 22, y - 20 + P, P, `rgba(130,16,36,${0.85 * fade})`); line(ctx, x - 10, y + 8, x + 10, y - 8, P, `rgba(255,220,220,${0.9 * fade})`); } // the cuts it leaves across the air
   if (f.variant === 'thunderdash' && n > 1) { let px0 = f.trail[0][0] - cx, py0 = f.trail[0][1] - cy - f.lift - 20; for (let i = 1; i < n; i++) { const nx = f.trail[i][0] - cx + (rnd(f.n, i) - 0.5) * 30, ny = f.trail[i][1] - cy - f.lift - 20 + (rnd(f.n, i + 70) - 0.5) * 30; line(ctx, px0, py0, nx, ny, P, `rgba(255,244,110,${fade})`); px0 = nx; py0 = ny; } }
   if (f.variant === 'gustdash') for (let k = 0; k < 6; k++) { const [wx, wy] = f.trail[Math.min(n - 1, Math.floor(k / 6 * n))], a = f.t * 0.4 + k; px(ctx, wx - cx + Math.cos(a) * 40, wy - cy - f.lift - 18 + Math.sin(a) * 26, P * 2, `rgba(240,252,255,${0.9 * fade})`); }
-  if (f.variant === 'slashdash') for (let i = 1; i < n; i += 3) { const [wx, wy] = f.trail[i], x = wx - cx, y = wy - cy - f.lift - 20; line(ctx, x - 22, y + 20, x + 22, y - 20, P * 2, `rgba(255,255,255,${0.9 * fade})`); line(ctx, x - 22, y + 20 + P, x + 22, y - 20 + P, P, `rgba(120,150,210,${0.7 * fade})`); } // the cuts it leaves across the air
+  if (f.variant === 'slashdash') for (let i = 1; i < n; i += 3) { const [wx, wy] = f.trail[i], x = wx - cx, y = wy - cy - f.lift - 20; line(ctx, x - 22, y + 20, x + 22, y - 20, P * 2, `rgba(255,70,85,${0.95 * fade})`); line(ctx, x - 22, y + 20 + P, x + 22, y - 20 + P, P, `rgba(130,16,36,${0.85 * fade})`); line(ctx, x - 10, y + 8, x + 10, y - 8, P, `rgba(255,220,220,${0.9 * fade})`); } // the cuts it leaves across the air
   if (f.variant === 'thunderdash' && n > 1) { let px0 = f.trail[0][0] - cx, py0 = f.trail[0][1] - cy - f.lift - 20; for (let i = 1; i < n; i++) { const nx = f.trail[i][0] - cx + (rnd(f.n, i) - 0.5) * 30, ny = f.trail[i][1] - cy - f.lift - 20 + (rnd(f.n, i + 70) - 0.5) * 30; line(ctx, px0, py0, nx, ny, P, `rgba(255,244,110,${fade})`); px0 = nx; py0 = ny; } }
   if (f.variant === 'gustdash') for (let k = 0; k < 6; k++) { const [wx, wy] = f.trail[Math.min(n - 1, Math.floor(k / 6 * n))], a = f.t * 0.4 + k; px(ctx, wx - cx + Math.cos(a) * 40, wy - cy - f.lift - 18 + Math.sin(a) * 26, P * 2, `rgba(240,252,255,${0.9 * fade})`); }
   const [sx, sy] = f.trail[0]; // the kick of dust where you left from
@@ -278,19 +278,31 @@ function fireball(ctx, f, x, y, cx, cy, clock) {
   disc(ctx, x, by, 13, 'rgb(236,86,28)'); disc(ctx, x, by, 9, 'rgb(255,170,40)'); disc(ctx, x - 2, by - 2, 5, 'rgb(255,244,190)');
 }
 
-/** The greatsword's cut: a wide arc of pale pixel blades that swings through and fades. */
+/** The greatsword: a broad steel blade that swings through its arc, with a trail of pale light behind it. The last swing of the combo is a full circle with a ring of light. */
 function sweep(ctx, f, x, y) {
-  const u = f.t / f.life, sw = Math.min(1, f.t / 5), fade = 1 - u * u, cy = y - 22;
-  for (let i = 0; i < 3; i++) for (let a = -1.35; a <= -1.35 + 2.7 * sw; a += 0.07) {
-    const r = f.r * (0.72 + i * 0.14), ang = f.ang + a;
-    px(ctx, x + Math.cos(ang) * r, cy + Math.sin(ang) * r * 0.78, 4 + (i === 1 ? 4 : 0), i === 1 ? `rgba(255,255,255,${fade})` : i === 0 ? `rgba(130,170,230,${fade * 0.7})` : `rgba(210,230,255,${fade * 0.8})`);
+  const u = f.t / f.life, sw = Math.min(1, f.t / (f.life * 0.55)), fade = Math.max(0, 1 - u * u), cy = y - 22, arc = f.arc ?? 1.35, dir = f.flip ?? 1;
+  const at = s => f.ang + dir * (-arc + 2 * arc * s); // the angle of the blade once it is s of the way through
+  for (let i = 0; i < 3; i++) for (let s = 0; s <= sw; s += 0.025) { // the trail: three bands of pixel light
+    const r = f.r * (0.62 + i * 0.16), ang = at(s), tail = Math.max(0, 1 - (sw - s) * 2.4);
+    if (tail <= 0.05) continue;
+    px(ctx, x + Math.cos(ang) * r, cy + Math.sin(ang) * r * 0.78, 4 + (i === 1 ? 4 : 0), i === 1 ? `rgba(255,255,255,${fade * tail})` : i === 0 ? `rgba(120,160,230,${fade * tail * 0.75})` : `rgba(215,232,255,${fade * tail * 0.85})`);
   }
-}
-/** The echo of a dash: a pale ghost of you that waits, then runs back along the path. */
+  if (u < 0.88) { // the blade itself: a grip, a gold guard, and a broad steel blade with a dark outline, a bright edge and a point
+    const ang = at(sw), ca = Math.cos(ang), sa = Math.sin(ang) * 0.78, L = f.r * 0.92;
+    const at2 = d => [x + ca * d, cy + sa * d];
+    const seg = (d0, d1, w, col) => { const [x0, y0] = at2(d0), [x1, y1] = at2(d1); line(ctx, x0, y0, x1, y1, w, col); };
+    seg(4, 30, 10, '#2a1a0c'); seg(4, 30, 6, '#8a5a30'); // the grip
+    seg(30, L, 18, '#18243c'); seg(30, L - 6, 12, '#aebfdc'); seg(34, L - 10, 5, '#ffffff'); seg(L - 6, L + 8, 8, '#ffffff'); // the blade, its edge and its point
+    const [gx, gy] = at2(30); line(ctx, gx - sa / 0.78 * 14, gy + ca * 14 * 0.78, gx + sa / 0.78 * 14, gy - ca * 14 * 0.78, 8, '#ffd860'); // the guard
+  }  if (f.big) { // the finisher: a ring of light goes out where the blade passed
+    const rr = f.r * Math.min(1, f.t / 8);
+    for (let a = 0; a < Math.PI * 2; a += 0.12) px(ctx, x + Math.cos(a) * rr, cy + Math.sin(a) * rr * 0.78, 6, `rgba(255,236,170,${fade * 0.9})`);
+  }
+}/** The echo of a dash: a pale ghost of you that waits, then runs back along the path. */
 function echoGhost(ctx, f, x, y, cx, cy, outfit) {
   const wait = f.t <= 22, a = wait ? 0.28 + Math.sin(f.t * 0.6) * 0.1 : 0.6 * (1 - Math.max(0, f.t - 40) / 6);
-  ctx.save(); ctx.globalAlpha = Math.max(0, a); drawCrewMember(ctx, outfit, x, y, 60, f.face, false, 1); ctx.restore();
-  if (!wait) line(ctx, f.ex - cx, f.ey - cy - 20, x, y - 20, 4, 'rgba(190,225,255,0.5)');
+  ctx.save(); ctx.globalAlpha = Math.max(0, a); ctx.filter = 'sepia(1) hue-rotate(235deg) saturate(3.2) brightness(1.05)'; drawCrewMember(ctx, outfit, x, y, 60, f.face, false, 1); ctx.restore(); // (a purple ghost)
+  if (!wait) line(ctx, f.ex - cx, f.ey - cy - 20, x, y - 20, 4, 'rgba(190,130,255,0.6)');
 }
 
 function boom(ctx, f, x, y) {

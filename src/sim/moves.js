@@ -29,20 +29,18 @@ export const MOVES = {
   echo: ['ECHO', 'Shout. It rings out wider and wider.', 40, [200, 235, 255], 'THE HOLLOW BELL'],
   fire: ['HELLFIRE', 'Lob fire. The ground burns on.', 90, [255, 130, 40], 'THE EMBER COAL'],
   halo: ['PILLAR OF LIGHT', 'Heaven strikes where you aim.', 75, [255, 244, 190], 'THE WHITE RING'],
-  slashdash: ['SLASH DASH', 'Dash, and cut everything you pass through.', 28, [235, 244, 255], 'THE RAZOR WIND'],
+  echodash: ['ECHO DASH', 'Dash, and a moment later your purple echo dashes back along the same path.', 40, [196, 140, 255], 'THE REPEATING BELL'],
+  slashdash: ['SLASH DASH', 'Dash in a red blur, and cut everything you pass through.', 28, [255, 110, 120], 'THE RAZOR WIND'],
   gustdash: ['GUST DASH', 'Dash, and throw everything near you aside.', 30, [200, 235, 255], 'THE WINDCALLER'],
   springdash: ['SPRING DASH', 'Bounce forward. Press again in the air: two more bounces, each one farther.', 30, [200, 255, 190], 'THE COILED STEM'],
-  echodash: ['ECHO DASH', 'Dash, and a moment later your echo dashes back along the same path.', 40, [200, 235, 255], 'THE REPEATING BELL'],
-  chargedash: ['CHARGE DASH', 'Hold, then let go: the longer you held, the longer and faster the dash.', 30, [170, 235, 255], 'THE WOUND SPRING'],
-  slam: ['SLAM', 'Hold, then let go: a shockwave that rings out wider the longer you held.', 45, [255, 200, 150], 'THE HEAVY STONE'],
-  greatsword: ['GREATSWORD', 'Hold, then let go: a huge sweep, wider the longer you held.', 40, [235, 244, 255], 'THE GREAT BLADE'],
+  greatsword: ['GREATSWORD', 'A great blade. Press again and again: swing, backswing, then a full circle. Far stronger than SLASH.', 16, [235, 244, 255], 'THE GREAT BLADE'],
   rod: ['CLOUD SHOT', 'A little piece of cloud, thrown where you aim. It hurts what it hits.', 20, [196, 232, 255], 'NIMBUS\'S CLOUD'], // (lent in the Works, and sold there afterwards)
 };
 export const MOVE_IDS = Object.keys(MOVES);
 /** A dash that does something more. They all burst forward like a dash first. */
-export const DASHES = new Set(['dash', 'slashdash', 'gustdash', 'springdash', 'echodash', 'chargedash']);
+export const DASHES = new Set(['dash', 'slashdash', 'gustdash', 'springdash', 'echodash']);
 /** These are held and let go: the longer the hold, the more of it. */
-export const CHARGED = new Set(['chargedash', 'slam', 'greatsword']);
+export const CHARGED = new Set(); // (none for now: the charge dash, the slam and the old held greatsword were taken out; the echo dash stayed)
 /** Pressed once they are on, pressed again they are off. Two of them run down a meter while on, which fills again. */
 export const TOGGLES = new Set(['float', 'veil', 'stop', 'wisps']);
 export const JUICE = 240, JUICE_MIN = 60; // (four seconds of it; this much before it will start again)
@@ -56,7 +54,7 @@ export const PASSIVE = new Set();
 /** Where the hidden ones lie: two to a planet. */
 export const HIDDEN = {
   Primer: ['blink'], Stormloom: ['float', 'thunder', 'gustdash'], Corona: ['pulse', 'blister', 'springdash'], Flesheng: ['grapple', 'lash', 'slashdash'], Osseon: ['spikes', 'wisps'],
-  Tempus: ['stop', 'rewind', 'echodash'], Circuitra: ['homing', 'beam', 'chargedash'], Derma: ['echo', 'slam'], Empyrean: ['fire', 'halo', 'greatsword'],
+  Tempus: ['stop', 'rewind', 'echodash'], Circuitra: ['homing', 'beam'], Derma: ['echo'], Empyrean: ['fire', 'halo', 'greatsword'],
 };
 export const RANGE = 460;
 export function kit(player) {
@@ -136,10 +134,10 @@ function add(state, o) {
 const DAMAGE = { stone1: 3, stone2: 5, stone3: 8, slash: 3, cloud: 3, fog: 1, arc: 2, bolt: 2, hook: 2, fire: 4, spark: 5, blood: 3, bone: 4, soul: 2, light: 4 };
 const crew = state => Object.values(state.players).filter(q => q.area === 'planet' && !q.deep);
 /** A blow on one creature: it is shoved away from (x, y), hurt, and a burst marks the spot. */
-function strike(state, p, t, x, y, push, col) {
+function strike(state, p, t, x, y, push, col, dmg) {
   const d = Math.hypot(t.x - x, t.y - y) || 1;
   t.push?.((t.x - x) / d * push * 0.4, (t.y - y) / d * push * 0.4);
-  t.hit?.(p, crew(state), DAMAGE[col] ?? 3);
+  t.hit?.(p, crew(state), dmg ?? DAMAGE[col] ?? 3);
   add(state, { kind: 'impact', x: t.x, y: t.y - 14, life: 16, col, lift: p.lift ?? 0, on: state.landed });
 }
 /** Everything within r of (x, y). */
@@ -175,6 +173,7 @@ function use(state, p, c) {
   if (id === 'float' && p.power?.kind === 'float' && p.area === 'planet') return land(state, p); // the same key brings you down
   if (id === 'veil' && p.power?.kind === 'veil') { p.power.life = p.power.t + 1; return; }
   if (id === 'stop') { const on = state.moveFx?.find(f => f.kind === 'stop' && f.who === p.id && f.life > 1e8); if (on) { on.life = on.t + 24; return; } }
+  const gsStep = id === 'greatsword' && k.gs && state.tick <= k.gs.until ? k.gs.n % 3 : 0;
   const springOpen = id === 'springdash' && k.spring && k.spring.n > 0 && state.tick <= k.spring.until, bounceNo = springOpen ? 3 - k.spring.n : 0;
   const q = CHARGED.has(id) ? Math.min(1, (k.charging?.slot === slot ? k.charging.t : 0) / 60) : 0;
   if (CHARGED.has(id)) delete k.charging;
@@ -186,7 +185,7 @@ function use(state, p, c) {
   if (id === 'springdash') { // two more bounces within a moment, then the wait
     if (springOpen) { k.spring.n--; k.spring.until = state.tick + 50; k.cool[slot] = k.spring.n > 0 ? 0 : MOVES[id][2]; if (k.spring.n <= 0) delete k.spring; }
     else { k.spring = { n: 2, until: state.tick + 50 }; k.cool[slot] = 0; }
-  } else k.cool[slot] = MOVES[id][2];
+  } else k.cool[slot] = id === 'greatsword' ? [16, 16, 46][gsStep] : MOVES[id][2];
   k.n++;
   const a = aim(state, p, c), deck = p.area === 'deck';
   const base = { x: p.x, y: p.y, who: p.id, lift: deck ? 0 : p.lift ?? 0, on: deck ? 'deck' : state.landed };
@@ -204,8 +203,14 @@ function use(state, p, c) {
     add(state, { ...base, kind: 'fireball', stone: q < 0.34 ? 'stone1' : q < 0.75 ? 'stone2' : 'stone3', q, sx: p.x, sy: p.y, tx, ty, z: 20, dur, life: dur, trail: [] });
     return;
   }
-  if (id === 'slam') { add(state, { ...base, kind: 'echo', sc: 0.6 + 1.8 * q, life: 30, done: [], slam: true }); blast(state, p, p.x, p.y, 60 + 60 * q, 50, q > 0.5 ? 'bone' : 'slash'); return; }
-  if (id === 'greatsword') { add(state, { ...base, kind: 'sweep', ang: Math.atan2(a.dy, a.dx), r: 90 + 130 * q, q, life: 16, hit: {} }); return; }
+  if (id === 'greatsword') { // three swings in a row, each heavier: a swing, a backswing, and a full circle
+    const st = gsStep;
+    k.gs = { n: st + 1, until: state.tick + 46 };
+    const big = st === 2, ang = Math.atan2(a.dy, a.dx);
+    slide(state, p, a.dx, a.dy, big ? 10 : 22);
+    add(state, { ...base, kind: 'sweep', ang, r: big ? 215 : 165 + st * 15, arc: big ? Math.PI : 1.25 + st * 0.1, flip: st === 1 ? -1 : 1, dmg: [8, 9, 20][st], push: [80, 90, 170][st], col: big ? 'bone' : 'slash', big, life: big ? 22 : 16, hit: {} });
+    return;
+  }
   const at = (kind, more) => add(state, { ...base, kind, ...more });
   const tx = a.x, ty = a.y, off = { who: p.id };
   if (id === 'float' || id === 'veil') { // powers you wear for a while
@@ -230,7 +235,7 @@ function use(state, p, c) {
   } else if (id === 'blister') at('blister', { life: 600 });
   else if (id === 'pulse') at('pulse', { sx: p.x, sy: p.y, dx: a.dx, dy: a.dy, life: 46, hit: [] });
   else if (id === 'rod') { // a bit of cloud, thrown straight
-    const pw = [], speed = pw.includes('squall') ? 16 : 11, small = pw.includes('haze');
+    const pw = p.kit?.cloud ? [p.kit.cloud] : [], speed = pw.includes('squall') ? 16 : 11, small = pw.includes('haze');
     const tint = { squall: '#a8f0d8', haze: '#d8d8f4', cirra: '#a8e8ff', volta: '#fff0a0', vesper: '#d0a0ff' }[pw[pw.length - 1]];
     for (const off of small ? [-0.22, 0, 0.22] : [0]) {
       const c = Math.cos(off), s = Math.sin(off);
@@ -468,7 +473,7 @@ function step(state, f) {
     if (f.t === 3 && p.area === 'planet') for (const q of targets(state)) {
       const dx = q.x - f.x, dy = q.y - f.y, d = Math.hypot(dx, dy); if (d > f.r + q.r) continue;
       let da = Math.atan2(dy, dx) - f.ang; da = Math.atan2(Math.sin(da), Math.cos(da));
-      if (Math.abs(da) < 1.35) strike(state, p, q, f.x, f.y, 70 + 50 * f.q, f.q > 0.55 ? 'bone' : 'slash');
+      if (Math.abs(da) < (f.arc ?? 1.35)) strike(state, p, q, f.x, f.y, f.push ?? 70, f.col ?? 'slash', f.dmg);
     }
   } else if (f.kind === 'fireball') {
     const t = found();
