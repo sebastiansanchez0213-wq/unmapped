@@ -2,7 +2,7 @@
 // down to caverns under its streets. A room stands far off the east edge of the map, at a place worked out from the
 // building's number, so nothing has to be saved: where you are says which room you are in. No drawing, no input.
 
-import { town, standingIn, SIDES } from './warcity.js';
+import { town, standingIn, SIDES, SIZE as BIG } from './warcity.js';
 
 export const ROOMX = 40000;
 const STEP_X = 2000, STEP_Y = 1300, ACROSS = 40, FIRE = 400000;
@@ -76,7 +76,7 @@ export function solidIn(x, y) {
   return r.furniture.some(([, p, q, fw, fh]) => a > p - 12 && a < p + fw + 12 && c > q - 4 && c < q + fh + 10);
 }
 
-const door = b => (b.kind === 'barge' ? [b.x, b.y, 380] : b.kind === 'skyisle' ? [b.x, b.y, 90] : [b.x, b.y + 10, b.kind === 'house' || b.kind === 'spire' || b.kind === 'hole' ? 52 : 80]);
+const door = b => (b.kind === 'barge' ? [b.x, b.y, 380 * BIG] : b.kind === 'skyisle' ? [b.x, b.y, 90 * BIG] : [b.x, b.y + 10, (b.kind === 'house' || b.kind === 'spire' || b.kind === 'hole' ? 52 : 80) * BIG]);
 
 /** What E would do about a door here: go in, or come back out. */
 export function doorAt(p) {
@@ -87,7 +87,7 @@ export function doorAt(p) {
     return d < 70 ? { leave: true, r, d, x, y } : null;
   }
   let best = null;
-  for (const side of SIDES) for (const b of standingIn(side, p.x - 220, p.y - 220, p.x + 220, p.y + 220)) {
+  for (const side of SIDES) for (const b of standingIn(side, p.x - 330, p.y - 330, p.x + 330, p.y + 330)) {
     if (!SIZE[b.kind]) continue;
     let [x, y, reach] = door(b), d = Math.hypot(p.x - x, (p.y - y) * 1.3);
     if (d >= reach && b.kind === 'house' && Math.hypot(Math.max(b.x0 - p.x, 0, p.x - b.x1), Math.max(b.y0 - p.y, 0, p.y - b.y1)) < 34) d = reach - 1; // wedged in: any side of it will do
@@ -108,7 +108,7 @@ export function useDoor(p) {
     Object.assign(p, { x: r.x + r.w / 2, y: r.y + r.h - 40 });
   } else {
     const [x, y] = door(t.r.b);
-    const [bx, by] = p.back && Math.hypot(p.back[0] - x, p.back[1] - y) < 240 ? p.back : [x, y + 20];
+    const [bx, by] = p.back && Math.hypot(p.back[0] - x, p.back[1] - y) < 600 ? p.back : [x, y + 20];
     Object.assign(p, { x: bx, y: by });
     delete p.back;
   }

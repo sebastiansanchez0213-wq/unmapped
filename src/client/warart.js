@@ -4,7 +4,7 @@
 
 import { VIEW_W as W, VIEW_H as H } from '../sim/space.js';
 import * as War from '../sim/war.js';
-import { SIDES, CITIES, ENGINES, HALF, DEEP, GATE, at, cityAt, ground, other, standingIn, town } from '../sim/warcity.js';
+import { SIDES, CITIES, ENGINES, HALF, DEEP, SIZE, GATE, at, cityAt, ground, other, standingIn, town } from '../sim/warcity.js';
 import { edge } from '../sim/empyrean.js';
 import { hash, noise } from '../sim/smallplanet.js';
 import { shadow, holdBar } from './planetdraw.js';
@@ -322,17 +322,57 @@ const MAKE = {
   }],
 };
 const LOOKS = { skyisle: 4, barge: 4, tower: 2, barracks: 2, stall: 8, spire: 4, statue: 2, tree: 3, store: 4 }, pics = new Map();
+// ---- the finish: each drawing is redone three times finer so that its surfaces can be given a grain ----
+const FINE = 3; // world pixels to one pixel of a finished building
+const grain = (x, y, s) => { let n = Math.imul(x + 7919, 374761393) ^ Math.imul(y + 104729, 668265263) ^ Math.imul(s + 31, 1274126177); n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) >>> 0) / 4294967296; };
+/** Each square cut in nine, edges left as blocky as they were drawn: the grain goes inside them. */
+function blocky(src, w, h) {
+  const out = new Uint32Array(w * h * 9);
+  for (let y = 0; y < h * 3; y++) for (let x = 0; x < w * 3; x++) out[y * w * 3 + x] = src[(y / 3 | 0) * w + (x / 3 | 0)];
+  return out;
+}
+/** Brickwork, roof tiles, planks or rough stone, whichever falls to each colour of a building: its own mix every time. */
+function finish(small, seed) {
+  const w = small.width, h = small.height, d = small.getContext('2d').getImageData(0, 0, w, h), src = new Uint32Array(d.data.buffer), many = new Map();
+  for (const c of src) if (c >>> 24) many.set(c, (many.get(c) ?? 0) + 1);
+  const kind = new Map();
+  for (const [c, n] of many) {
+    const r = c & 255, g = (c >> 8) & 255, b = (c >> 16) & 255, light = r * 0.3 + g * 0.6 + b * 0.1;
+    if (n > 14 && light > 45 && c >>> 24 === 255) kind.set(c, Math.floor(grain(r + g, b, seed) * 4));
+  }
+  const big = blocky(src, w, h), W3 = w * 3, H3 = h * 3, out = document.createElement('canvas');
+  out.width = W3; out.height = H3;
+  const img = out.getContext('2d').createImageData(W3, H3), px = new Uint32Array(img.data.buffer);
+  for (let y = 0; y < H3; y++) for (let x = 0; x < W3; x++) {
+    const c = big[y * W3 + x];
+    if (!(c >>> 24)) continue;
+    const t = kind.get(c);
+    let k = 1;
+    if (t !== undefined) {
+      const row = y / 6 | 0;
+      if (t === 0) { k = y % 6 === 5 || (x + row * 6) % 12 === 0 ? 0.82 : y % 6 === 0 ? 1.08 : 0.95 + grain((x + row * 6) / 12 | 0, row, seed) * 0.1; } // bricks
+      else if (t === 1) { const u = (x + (row & 1) * 4) % 8, edge = y % 6 - (u === 0 || u === 7 ? 3 : u === 1 || u === 6 ? 4 : 5); k = edge === 0 ? 0.78 : edge === -1 ? 1.1 : 1; } // tiles
+      else if (t === 2) { const u = x % 7; k = u === 0 ? 0.82 : u === 1 ? 1.09 : (y + grain(x / 7 | 0, 0, seed) * 40 | 0) % 26 === 0 ? 0.85 : 1; } // planks
+      else { const a = grain(x / 4 | 0, y / 3 | 0, seed); k = a > 0.86 ? 0.84 : a < 0.14 ? 1.1 : 0.97 + grain(x, y, seed) * 0.06; } // rough stone
+      k *= 1.06 - 0.14 * y / H3; // the sky lights the top of a thing
+    }
+    const r = Math.min(255, (c & 255) * k), g = Math.min(255, ((c >> 8) & 255) * k), b = Math.min(255, ((c >> 16) & 255) * k);
+    px[y * W3 + x] = ((c & 0xff000000) | (b << 16) | (g << 8) | r) >>> 0;
+  }
+  out.getContext('2d').putImageData(img, 0, 0);
+  return out;
+}
 /** A building's picture, painted the first time it is wanted. Every house has one of its own. */
 export function pic(kind, side, n = 0, own = null) {
   const k = own ? `${side}${own.id}` : `${kind} ${side} ${n % (LOOKS[kind] ?? 1)}`;
   if (!pics.has(k)) {
-    if (pics.size > 1400) pics.clear();
+    if (pics.size > 500) pics.delete(pics.keys().next().value);
     const [w, h, paint] = own ? [own.w, own.h, paintHouse] : MAKE[kind];
-    pics.set(k, sheet(w, h, own && side === 'down' ? '#160a12' : LOOK[side].ink, b => paint(b, LOOK[side], side, own ? n : n % (LOOKS[kind] ?? 1), own)));
+    pics.set(k, finish(sheet(w, h, own && side === 'down' ? '#160a12' : LOOK[side].ink, b => paint(b, LOOK[side], side, own ? n : n % (LOOKS[kind] ?? 1), own)), own ? own.n : n * 31 + kind.length));
   }
   return pics.get(k);
 }
-const stand = (g, image, x, y, wide = image.width * B, tall = image.height * B, flip = false) => {
+const stand = (g, image, x, y, wide = image.width * FINE, tall = image.height * FINE, flip = false) => {
   const ctx = g.ctx;
   ctx.imageSmoothingEnabled = false;
   if (flip) { ctx.save(); ctx.translate(Math.round(x), 0); ctx.scale(-1, 1); ctx.drawImage(image, -Math.round(wide / 2), Math.round(y - tall), Math.round(wide), Math.round(tall)); ctx.restore(); } else ctx.drawImage(image, Math.round(x - wide / 2), Math.round(y - tall), Math.round(wide), Math.round(tall));
@@ -358,8 +398,11 @@ export function warGround(i, j, x, y) {
     if (k === 'carpet') return Math.abs(c.u) > 58 ? F[2] : F[(j >> 2) % 2 ? 1 : 0];
     if (k === 'bridge') return F[(j >> 1) % 4 === 0 ? 2 : (j >> 1) % 2];
     if (k === 'star') return F[(Math.floor(c.u / 50) + Math.floor(c.v / 50)) % 2 ? 1 : 0];
-    const slab = hash(Math.floor(i / 6), Math.floor(j / 4), 664); // big flagstones, near enough one colour
-    return F[slab > 0.97 ? 2 : slab > 0.7 ? 1 : 0];
+    // cobbles in the roads and paths, laid slabs everywhere else
+    const tall = k === 'road' || k === 'lane' || k === 'kerb' ? 2 : 4, row = Math.floor(j / tall), col = i + (row & 1) * tall;
+    if (j % tall === 0 || col % (tall * 2) === 0) return F[hash(i, j, 667) > 0.45 ? 2 : 1];
+    const slab = hash(Math.floor(col / (tall * 2)), row, 664);
+    return F[slab > 0.95 ? 2 : slab > 0.65 ? 1 : 0];
   }
   if (x < CITIES.up.x - 2400 || x > CITIES.up.x + 2400) return null;
   const e = edge(x), far = Math.abs(y - e), side = y < e ? 'up' : 'down';
@@ -456,7 +499,7 @@ function folk(g, ws, side, cx, cy, clock, out) {
   for (const q of town(side).walks) { // to and fro along their own bit of street
     const i = q.n, s = (clock * (0.6 + (i % 4) * 0.16) + i * 733) % (q.long * 2), k = (s < q.long ? s : q.long * 2 - s) / q.long, x = q.x0 + (q.x1 - q.x0) * k, y = q.y0 + (q.y1 - q.y0) * k;
     if (x < cx - 60 || x > cx + W + 60 || y < cy - 60 || y > cy + H + 90) continue;
-    out.push({ id: `citizen ${side}${i}`, y, draw: () => { shadow(g, x - cx, y - cy, 18); const own = citizen(side, i), im = own ?? troop(side, i % 3 ? 'bow' : 'foot'), k = own ? 1 : i % 4 ? 2 : 3; stand(g, im, x - cx, y - cy + Math.round(Math.sin(clock * 0.14 + i)) * (own ? 1 : 3), im.width * k, im.height * k, i % 2 > 0); } });
+    out.push({ id: `citizen ${side}${i}`, y, draw: () => { shadow(g, x - cx, y - cy, 18); const own = citizen(side, i, Math.floor(clock / 5) + i), im = own ?? troop(side, i % 3 ? 'bow' : 'foot'), k = own ? 1 : i % 4 ? 2 : 3; stand(g, im, x - cx, y - cy + (own ? 0 : Math.round(Math.sin(clock * 0.14 + i)) * 3), im.width * k, im.height * k, i % 2 > 0); } });
   }
 }
 /** Everything of the war that stands on the ground near the view. */
@@ -464,30 +507,30 @@ export function standingWar(g, ws, cx, cy, clock, viewer) {
   const w = War.war(ws), out = [], near = (x, y, a, b) => x + a > cx && x - a < cx + W && y > cy - 20 && y - b < cy + H;
   const add = (id, y, draw) => out.push({ id, y, draw });
   for (const side of SIDES) {
-    const c = CITIES[side], mid = c.gate + c.dir * DEEP / 2;
-    if (Math.abs(cx + W / 2 - c.x) > HALF + W + 1900 || Math.abs(cy + H / 2 - mid) > DEEP / 2 + H + 1900) continue;
-    for (const b of standingIn(side, cx - 310, cy - 200, cx + W + 310, cy + H + 610)) {
-      if (!near(b.x, b.y, 310, 610)) continue;
+    const c = CITIES[side], mid = c.gate + c.dir * DEEP * SIZE / 2;
+    if (Math.abs(cx + W / 2 - c.x) > HALF * SIZE + W + 2900 || Math.abs(cy + H / 2 - mid) > DEEP * SIZE / 2 + H + 2900) continue;
+    for (const b of standingIn(side, cx - 310 * SIZE, cy - 200 * SIZE, cx + W + 310 * SIZE, cy + H + 610 * SIZE)) {
+      if (!near(b.x, b.y, 310 * SIZE, 610 * SIZE)) continue;
       const x = b.x - cx, y = b.y - cy, wide = b.x1 - b.x0;
-      if (b.kind === 'skyisle') { add(`war ${side}${b.id}`, b.y + 220, () => { const bob = Math.round(Math.sin(b.id + performance.now() / 700) * 2) * B; put(g, x - 90, y - 12, 180, 24, 'rgba(20,8,20,0.24)'); g.ctx.globalAlpha = viewer && Math.abs(viewer.x - b.x) < 150 && viewer.y < b.y + 20 && viewer.y > b.y - 520 ? 0.4 : 1; stand(g, pic(b.kind, side, b.n), x, y - 36 + bob); g.ctx.globalAlpha = 1; }); continue; }
+      if (b.kind === 'skyisle') { add(`war ${side}${b.id}`, b.y + 220 * SIZE, () => { const bob = Math.round(Math.sin(b.id + performance.now() / 700) * 2) * B; put(g, x - 90 * SIZE, y - 12, 180 * SIZE, 24, 'rgba(20,8,20,0.24)'); g.ctx.globalAlpha = viewer && Math.abs(viewer.x - b.x) < 150 * SIZE && viewer.y < b.y + 20 && viewer.y > b.y - 520 * SIZE ? 0.4 : 1; stand(g, pic(b.kind, side, b.n), x, y - 36 * SIZE + bob); g.ctx.globalAlpha = 1; }); continue; }
       if (b.kind === 'post' || b.kind === 'ipost') { add(`war ${side}${b.id}`, b.y, () => stand(g, pic(b.kind, side), x, y + B)); continue; }
       add(`war ${side}${b.id}`, b.y, () => {
         const im = pic(b.kind, side, b.n, b.kind === 'house' ? b : null);
         put(g, x - wide / 2 + 6, y - 9, wide + 9, 18, 'rgba(20,8,20,0.22)'); put(g, x - wide / 2 + 18, y + 9, wide - 21, 6, 'rgba(20,8,20,0.16)');
-        const hides = viewer && viewer.y < b.y0 + 10 && viewer.y > b.y - im.height * B + 20 && Math.abs(viewer.x - b.x) < im.width * B / 2; // you are behind it: see through
+        const hides = viewer && viewer.y < b.y0 + 10 && viewer.y > b.y - im.height * FINE + 20 && Math.abs(viewer.x - b.x) < im.width * FINE / 2; // you are behind it: see through
         if (hides) g.ctx.globalAlpha = 0.4;
-        stand(g, im, x, y + B);
+        stand(g, im, x, y + B * SIZE);
         g.ctx.globalAlpha = 1;
-        if (b.kind === 'forge') for (let i = 0; i < 9; i++) { const q = (clock * 0.9 + i * 31) % 150, k = i % 3; put(g, x + [-138, 6, 126][k] + Math.sin(q * 0.05 + i) * 9, y - [264, 282, 252][k] - q, 12 + q / 12, 12 + q / 12, side === 'up' ? `rgba(255,255,255,${0.7 - q / 220})` : `rgba(60,44,52,${0.8 - q / 200})`); }
-        if (b.kind === 'lamp') { g.color(...(side === 'up' ? [255, 246, 190, 40] : [255, 120, 40, 50 + Math.sin(clock * 0.2 + b.id) * 18])); g.fill(x - 27, y - 102, 54, 54); }
+        if (b.kind === 'forge') for (let i = 0; i < 9; i++) { const q = (clock * 0.9 + i * 31) % 150, k = i % 3; put(g, x + [-138, 6, 126][k] * SIZE + Math.sin(q * 0.05 + i) * 9, y - [264, 282, 252][k] * SIZE - q, 12 + q / 12, 12 + q / 12, side === 'up' ? `rgba(255,255,255,${0.7 - q / 220})` : `rgba(60,44,52,${0.8 - q / 200})`); }
+        if (b.kind === 'lamp') { g.color(...(side === 'up' ? [255, 246, 190, 40] : [255, 120, 40, 50 + Math.sin(clock * 0.2 + b.id) * 18])); g.fill(x - 27 * SIZE, y - 102 * SIZE, 54 * SIZE, 54 * SIZE); }
       });
     }
     // the gates, when they are shut
     const bars = War.shut(ws);
-    for (const [name, u, v, wide] of [['main', 0, GATE.main[2], 240], ['citadel', 0, GATE.citadel[2], 180]]) {
+    for (const [name, u, v, wide] of [['main', 0, GATE.main[2], 240 * SIZE], ['citadel', 0, GATE.citadel[2], 180 * SIZE]]) {
       const [x, y0] = at(side, u, v), y = Math.max(y0, at(side, u, v + 38)[1]);
       if (bars(side, name) && near(x, y, 200, 200)) add(`gate ${side}${name}`, y, () => {
-        const L = LOOK[side], a = x - cx - wide / 2, b = y - cy, tall = 108;
+        const L = LOOK[side], a = x - cx - wide / 2, b = y - cy, tall = 108 * SIZE;
         put(g, a, b - tall, wide, tall, L.ink); for (let i = 0; i < wide; i += 18) { put(g, a + i + 3, b - tall + 6, 12, tall - 6, L.trim[1]); put(g, a + i + 3, b - tall + 6, 3, tall - 6, L.trim[0]); put(g, a + i + 12, b - tall + 6, 3, tall - 6, L.trim[2]); }
         for (const k of [24, 66]) { put(g, a, b - tall + k, wide, 12, L.trim[2]); put(g, a, b - tall + k, wide, 3, L.trim[1]); }
       });
@@ -503,7 +546,7 @@ export function standingWar(g, ws, cx, cy, clock, viewer) {
     ENGINES.forEach((q, i) => {
       const [x, y] = at(side, ...q), theirs = w.side && side !== w.side;
       if (!near(x, y, 90, 240) || (theirs && (w.engines[i] <= 0 || !['front', 'gate'].includes(w.stage)))) return;
-      add(`engine ${side}${i}`, y, () => { shadow(g, x - cx, y - cy, 130); stand(g, pic('engine', side), x - cx, y - cy); const p = 0.5 + Math.sin(clock * 0.12 + i) * 0.5; g.color(...(side === 'up' ? [160, 220, 255, 30 + p * 50] : [255, 70, 40, 30 + p * 50])); g.fill(x - cx - 36, y - cy - 174, 72, 84); if (theirs && w.hits && w.t - w.hits[i] < 6) { g.color(255, 255, 255, 130); g.fill(x - cx - 48, y - cy - 180, 96, 180); } });
+      add(`engine ${side}${i}`, y, () => { shadow(g, x - cx, y - cy, 130); stand(g, pic('engine', side), x - cx, y - cy); const p = 0.5 + Math.sin(clock * 0.12 + i) * 0.5; g.color(...(side === 'up' ? [160, 220, 255, 30 + p * 50] : [255, 70, 40, 30 + p * 50])); g.fill(x - cx - 54, y - cy - 261, 108, 126); if (theirs && w.hits && w.t - w.hits[i] < 6) { g.color(255, 255, 255, 130); g.fill(x - cx - 72, y - cy - 270, 144, 270); } });
     });
   }
   // the banners on the line

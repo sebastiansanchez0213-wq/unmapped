@@ -11,7 +11,7 @@ import * as Sky from './heaven.js';
 import * as Story from './story.js';
 import * as War from './war.js';
 import { indoors, solidIn, doorAt, useDoor, roomAt } from './warrooms.js';
-import { cityAt, CITIES, HALF } from './warcity.js';
+import { cityAt, CITIES, HALF, SIZE } from './warcity.js';
 
 // the line is always at LINE (under the rocket); how far the land reaches above and below it comes from your deeds
 const LINE = 15000, DEEP = 25000;
@@ -65,7 +65,7 @@ export function spot(ws, i) {
   let y = up ? base - 900 - (i % 3) * 1100 : base + 900 + (i % 3) * 1100;
   y = Math.max(top(ws) + 900, Math.min(bottom(ws) - 900, y));
   const town = cityAt(x, y, 120); // nor inside a city's walls: it stands to the west of them
-  if (town) return [CITIES.up.x - HALF - 260 - i * 90, y];
+  if (town) return [CITIES.up.x - HALF * SIZE - 260 - i * 60, y];
   const ship = ws.ship; // a record under the parked ship could never be reached: it stands clear of the hull instead
   if (ship && x > ship.x0 - 100 && x < ship.x1 + 100 && y > ship.y0 - 100 && y < ship.y1 + 100) return [x, up ? ship.y0 - 150 : ship.y1 + 150];
   return [x, y];

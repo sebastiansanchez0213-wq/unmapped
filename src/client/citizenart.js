@@ -6,7 +6,7 @@
     wax: ['#fffdf2', '#f4e8cc', '#dcc8a0', '#8a6c48'], gold: ['#fff2a8', '#f6cc50', '#d09830', '#7c5420'], sky: ['#d4f0ff', '#90c8f4', '#5e98d8', '#30508c'], rose: ['#ffe4ea', '#f8b0c4', '#d47c9c', '#80405c'], leaf: ['#d8f4b8', '#98d080', '#64a45c', '#345c38'], lilac: ['#f0e4ff', '#ccb4f0', '#9c80cc', '#544080'], bread: ['#ffe4a8', '#e8b468', '#c08440', '#6c4420'],
     coal: ['#786478', '#4c3c50', '#34283a', '#140c18'], fire: ['#ffe880', '#ff9c30', '#e05020', '#701810'], blood: ['#ff8c68', '#d44034', '#981c28', '#480c18'], bone: ['#fff8e0', '#e4d4ac', '#b89c70', '#5c4430'], plum: ['#c490d8', '#8c54a4', '#5c3074', '#2c1440'], rust: ['#e8a060', '#b06838', '#784020', '#38180c'],
   };
-  function being(paint) {
+  function being(paint, warp, p = 0) {
     const c = new Array(N * N).fill(null), set = (x, y, k) => { x = Math.round(x); y = Math.round(y); if (x >= 0 && y >= 0 && x < N && y < N) c[y * N + x] = k; };
     const shape = (inside, t, band = 2) => { const m = (x, y) => inside(x, y); for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { if (m(x, y)) set(x, y, !m(x - band, y - band) ? t[0] : !m(x + band, y + band) ? t[2] : t[1]); else if (m(x - 1, y) || m(x + 1, y) || m(x, y - 1) || m(x, y + 1)) set(x, y, t[3]); } };
     const b = { set, shape,
@@ -16,9 +16,13 @@
       eye: (x, y, r, iris, lid) => { b.ell(x, y, r + 0.3, r + 0.3, ['#ffffff', '#ffffff', '#d8dcec', '#3c3050'], 1); const q = Math.max(1, Math.round(r * 0.5)); b.rect(x - (q >> 1), y - (q >> 1) + 1, q + 1, q, iris); set(x, y + 1, '#181028'); if (lid) for (let i = -r; i <= r; i++) set(x + i, y - r + 1, lid); },
       grin: (x, y, w, h, up = 0) => { for (let i = 0; i < w; i++) { const lift = Math.round(up * (2 * i / (w - 1) - 1) ** 2); for (let j = 0; j < h; j++) set(x + i, y + j - lift, j === 0 && i % 3 !== 2 || j === h - 1 && i % 3 !== 0 ? '#fff4d4' : '#200810'); } },
     };
-    paint(b);
-    const v = Object.assign(document.createElement('canvas'), { width: N, height: N }), g = v.getContext('2d');
-    c.forEach((k, i) => { if (k) { g.fillStyle = k; g.fillRect(i % N, Math.floor(i / N), 1, 1); } });
+    paint(b, p);
+    // the walk: every square of the frame says which square of the drawing it shows (with room round it to move in)
+    const v = Object.assign(document.createElement('canvas'), { width: N + 8, height: N + 8 }), g = v.getContext('2d');
+    for (let y = -8; y < N; y++) for (let x = -4; x < N + 4; x++) {
+      const [a, d] = warp ? warp(x, y, p) : [x, y], sx = Math.round(a), sy = Math.round(d), k = sx >= 0 && sy >= 0 && sx < N && sy < N ? c[sy * N + sx] : null;
+      if (k) { g.fillStyle = k; g.fillRect(x + 4, y + 8, 1, 1); }
+    }
     return v;
   }
   const DARK = ['#3c0818', '#2c0410', '#200208', '#140c18'];
@@ -31,10 +35,13 @@
         b.tube([[20, 17], [22, 16]], 0.6, T.coal); b.tube([[26, 16], [28, 17]], 0.6, T.coal); b.ell(24, 29, 5, 3, ['#ffe880', '#ffd050', '#f0a830', '#8a6c48'], 1); }],
     ]],
     ['CINDERHOLD', [
-      ['ORBITAL', 'ONE MOUTH AND ITS MOONS', b => {
+      ['ORBITAL', 'ONE MOUTH AND ITS MOONS', (b, p) => {
+        const moons = [[0, 3.6], [1.7, 4.4], [3.1, 3], [4.6, 2.6]].map(([a, q]) => [24 + Math.cos(a + p) * 19, 23 + Math.sin(a + p) * 11, q, Math.sin(a + p)]);
+        const moon = ([x, y, q]) => { b.ell(x, y, q, q, T.blood, 2); orb(b, x, y); };
         b.shape((x, y) => { const d = ((x - 24) / 21) ** 2 + ((y - 23) / 9) ** 2; return d <= 1 && d > 0.78; }, T.bone, 1);
+        moons.filter(m => m[3] < 0).forEach(moon);
         b.ell(24, 23, 10, 10, T.plum, 3); b.ell(24, 25, 7, 5, DARK, 1); for (let x = 18; x < 31; x += 3) { b.rect(x, 21, 2, 2, '#fff4d4'); b.rect(x + 1, 28, 1, 2, '#fff4d4'); }
-        for (const [x, y, q] of [[4, 22, 3.6], [40, 30, 4.4], [34, 9, 3], [13, 37, 2.6]]) { b.ell(x, y, q, q, T.blood, 2); orb(b, x, y); } }],
+        moons.filter(m => m[3] >= 0).forEach(moon); }],
     ]],
   ];
   const FOLK = {
@@ -61,11 +68,27 @@
   }]);
   FOLK.down.push(...NEW[1][1]);
 
+/** How each of them gets about: (x, y) of a frame to (x, y) of the drawing, p going once round in a stride. */
+const WALKS = {
+  PEEPER: (x, y, p) => { // a scuttle: every other leg lifts and reaches while the rest push
+    if (y <= 27) return [x, y - Math.sin(2 * p)];
+    const s = Math.floor(x / 6) % 2 ? 1 : -1, low = (y - 27) / 16;
+    return [x - s * Math.cos(p) * 2.5 * low, y + Math.max(0, s * Math.sin(p)) * 4 * low];
+  },
+  PLEAT: (x, y, p) => { const out = Math.max(0, Math.abs(x - 24) - 9) / 12; return [x, y + 2 + Math.sin(p) * 2 + Math.sin(p + 1.2) * 6 * out]; }, // it floats, and beats its folds
+  COILKIN: (x, y, p) => { // it springs: squashed down, then up off the ground, wings following
+    const hop = Math.max(0, Math.sin(p)) * 6, tall = 1 + 0.16 * Math.sin(p), flap = y < 34 ? Math.max(0, Math.abs(x - 24) - 9) / 12 : 0;
+    return [x, 43 - (43 - y - hop) / tall + Math.sin(p + 1.6) * 4 * flap];
+  },
+  SOOTWING: (x, y, p) => { const u = x - 24, m = 1 - 0.45 * (0.5 - 0.5 * Math.cos(2 * p)); return [Math.abs(u) > 5 ? 24 + Math.sign(u) * (5 + (Math.abs(u) - 5) / m) : x, y + 3 + Math.sin(p) * 3]; }, // a fluttering, wavering flight
+  POTWORM: (x, y, p) => { const hop = Math.abs(Math.sin(p)) * 3; return [y < 29 ? x - Math.sin(p + y * 0.2) * 4 * (29 - y) / 24 : x - (y > 40 ? Math.sin(p) * 2 : 0), y + hop]; }, // the pot hops, the worm sways
+  ORBITAL: (x, y, p) => [x, y + 2 + Math.sin(p) * 2], // it drifts, and its moons go round
+};
+export const FRAMES = 8;
 const made = new Map();
-/** A city's townsperson number i. */
-export function citizen(side, i) {
-  const folk = FOLK[side], k = Math.abs(i) % folk.length;
-  const name = folk[k][0];
-  if (!made.has(name)) made.set(name, being(folk[k][2]));
-  return made.get(name);
+/** A city's townsperson number i, at frame f of its walk. */
+export function citizen(side, i, f = 0) {
+  const folk = FOLK[side], [name, , draw] = folk[Math.abs(i) % folk.length], k = name + (f % FRAMES);
+  if (!made.has(k)) made.set(k, being(draw, WALKS[name], (f % FRAMES) / FRAMES * Math.PI * 2));
+  return made.get(k);
 }

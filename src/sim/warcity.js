@@ -5,14 +5,15 @@
 // build, a river goes where it likes, and houses fill what is between them shoulder to shoulder and back to back.
 // Each city has a plan of its own, worked out from a fixed seed the first time anybody comes near (so it is the same for everybody).
 
-export const HALF = 4800, DEEP = 8000;
+export const HALF = 4800, DEEP = 8000; // as planned; on the ground everything is SIZE times that, so the buildings tower over whoever walks among them
+export const SIZE = 1.5;
 export const CITIES = {
   up: { name: 'AURELIA', what: 'THE CITY OF LIGHT', x: 9800, gate: 13000, dir: -1 },
   down: { name: 'CINDERHOLD', what: 'THE CITY OF FIRE', x: 9800, gate: 17000, dir: 1 },
 };
 export const SIDES = ['up', 'down'];
 export const other = side => (side === 'up' ? 'down' : 'up');
-export const at = (side, u, v) => { const c = CITIES[side]; return [c.x + u, c.gate + c.dir * v]; };
+export const at = (side, u, v) => { const c = CITIES[side]; return [c.x + u * SIZE, c.gate + c.dir * v * SIZE]; };
 
 // ---- the outlines ----
 const PHASE = { up: [0.6, 2.1, 4.4, 1.2], down: [3.9, 0.4, 1.7, 5.0] };
@@ -27,8 +28,9 @@ const within = (ring, side, u, v, pad = 0) => { const R = RING[ring], a = u / R.
 
 /** The city round (x, y), and where in it: { side, u, v }, or null. `pad`: how far outside the wall still counts. */
 export function cityAt(x, y, pad = 0) {
+  pad /= SIZE;
   for (const side of SIDES) {
-    const c = CITIES[side], u = x - c.x, v = (y - c.gate) * c.dir;
+    const c = CITIES[side], u = (x - c.x) / SIZE, v = (y - c.gate) * c.dir / SIZE;
     if (Math.abs(u) <= HALF + pad && v >= -pad && v <= DEEP + pad && within('city', side, u, v, pad)) return { side, u, v };
   }
   return null;
@@ -58,7 +60,7 @@ const SHAPES = [['hut', 13, 21, 22, 30], ['long', 23, 33, 20, 24], ['tower', 11,
 function build(side) {
   const c = CITIES[side], salt = side === 'up' ? 11 : 47, floor = new Uint8Array(GW * GH), home = new Uint8Array(GW * GH), took = new Uint8Array(GW * GH), list = [], inside = (r, u, v, pad) => within(r, side, u, v, pad);
   const cell = (u, v) => Math.floor(v / 10) * GW + Math.floor((u + HALF) / 10);
-  const put = (kind, u0, u1, v0, v1, n = 0, more) => { const x0 = c.x + u0, x1 = c.x + u1, a = c.gate + c.dir * v0, b = c.gate + c.dir * v1; list.push({ id: list.length, side, kind, n, x0, x1, y0: Math.min(a, b), y1: Math.max(a, b), x: (x0 + x1) / 2, y: Math.max(a, b), ...more }); };
+  const put = (kind, u0, u1, v0, v1, n = 0, more) => { const [x0, a] = at(side, u0, v0), [x1, b] = at(side, u1, v1); list.push({ id: list.length, side, kind, n, x0, x1, y0: Math.min(a, b), y1: Math.max(a, b), x: (x0 + x1) / 2, y: Math.max(a, b), ...more }); };
   const span = (foot, tall) => (c.dir < 0 ? [foot, foot + tall] : [foot - tall, foot]); // the stretch of v a thing with its foot here covers on the screen
 
   // the plan, grown the way Gloamhold was drawn: a few roads that wander, lanes wherever people happened to build,
@@ -193,7 +195,7 @@ function build(side) {
   // stairs down: a few in every city, with nothing standing over them
   for (let i = 0, made = 0; i < 6000 && made < 9; i++) {
     const u = roll(-HALF, HALF), foot = roll(0, DEEP), [a, b] = span(foot, 130);
-    if (!free(u - 80, u + 80, a, b) || taken(u - 80, u + 80, a, b) || list.some(q => q.kind === 'hole' && Math.hypot(q.x - c.x - u, q.y - c.gate - c.dir * foot) < 1500)) continue;
+    if (!free(u - 80, u + 80, a, b) || taken(u - 80, u + 80, a, b) || list.some(q => q.kind === 'hole' && Math.hypot((q.x - c.x) / SIZE - u, (q.y - c.gate) * c.dir / SIZE - foot) < 1500)) continue;
     raise('hole', u, foot, 120, 96, 0, { air: true }); front.push([u - 70, u + 70, c.dir * foot]); made++;
   }
   const kinds = ['barracks', 'temple', 'library', 'barracks', 'forge', 'arena', 'library', 'temple'];
@@ -237,9 +239,9 @@ function build(side) {
   }
   for (let v = 30; v < DEEP; v += 40) for (let u = -HALF; u < HALF; u += 40) if (rnd(u, v, 14) < 0.7 && free(u - 20, u + 20, v - 20, v + 20) && !taken(u - 20, u + 20, v - 20, v + 20)) { put('tree', u - 15, u + 15, v - 12, v + 12, Math.floor(rnd(u, v, 15) * 3)); mark(u - 20, u + 20, v - 20, v + 20); } // whatever is left over is somebody's garden
 
-  for (let i = 0, made = 0; side === 'up' && i < 2000 && made < 40; i++) { // only over the city of light: homes on rocks that hang over the empty land outside its walls
-    const u = roll(-HALF - 1700, HALF + 1700), v = roll(900, DEEP + 1500);
-    if (within('city', side, u, v, 500) || list.some(b => b.kind === 'skyisle' && Math.hypot(b.x - c.x - u, b.y - c.gate - c.dir * v) < 520)) continue;
+  for (let i = 0, made = 0; side === 'up' && i < 3000 && made < 40; i++) { // only over the city of light: homes on rocks that hang over the empty land outside its walls
+    const u = roll(-HALF - 1300, HALF + 1300), v = roll(700, DEEP + 300);
+    if (within('city', side, u, v, 500) || list.some(b => b.kind === 'skyisle' && Math.hypot((b.x - c.x) / SIZE - u, (b.y - c.gate) * c.dir / SIZE - v) < 520)) continue;
     put('skyisle', u - 150, u + 150, v - 20, v + 20, Math.floor(roll(0, 4)), { air: true }); made++;
   }
   for (let k = 8; k < water.length - 6; k += 5) { // and homes that float on the river
@@ -250,7 +252,7 @@ function build(side) {
   const squares = new Map();
   const index = b => { for (let i = Math.floor((b.x0 - 10) / SQ); i <= Math.floor((b.x1 + 10) / SQ); i++) for (let j = Math.floor((b.y0 - 10) / SQ); j <= Math.floor((b.y1 + 10) / SQ); j++) (squares.get(key(i, j)) ?? squares.set(key(i, j), []).get(key(i, j))).push(b); };
   list.forEach(index);
-  const shutOut = (u, v, pad = 0) => { const [x, y] = [c.x + u, c.gate + c.dir * v]; return hit(squares, x, y, pad) || u < -HALF || u >= HALF || v < 0 || v >= DEEP || floor[cell(u, v)] === CODE.pond; };
+  const shutOut = (u, v, pad = 0) => { const [x, y] = at(side, u, v); return hit(squares, x, y, pad * SIZE) || u < -HALF || u >= HALF || v < 0 || v >= DEEP || floor[cell(u, v)] === CODE.pond; };
   // lamps along the kerbs
   for (let v = 90; v < DEEP - 60; v += 130) for (let u = -HALF + 90; u < HALF - 90; u += 130) for (let t = 0; t < 6; t++) {
     const a = u + (rnd(u, v, 20 + t) - 0.5) * 110, b = v + (rnd(u, v, 30 + t) - 0.5) * 110, k = KINDS[floor[cell(a, b)]];
@@ -265,7 +267,7 @@ function build(side) {
     if (rnd(u, v, 43) < 0.3 && !inside('citadel', a, b, 60) && !shutOut(a - 24, b, 6) && !shutOut(a + 24, b, 6)) streets.push([Math.round(a), Math.round(b)]);
     let long = 0, dir = 0;
     for (let k = 0; k < 8; k++) { let q = 0; while (q < 420 && !shutOut(a + Math.cos(k * 0.785) * (q + 20), b + Math.sin(k * 0.785) * (q + 20), 12)) q += 20; if (q > long) { long = q; dir = k * 0.785; } }
-    if (long > 90) { const [x0, y0] = at(side, a, b), [x1, y1] = at(side, a + Math.cos(dir) * long, b + Math.sin(dir) * long); walks.push({ n: walks.length, x0, y0, x1, y1, long }); }
+    if (long > 90) { const [x0, y0] = at(side, a, b), [x1, y1] = at(side, a + Math.cos(dir) * long, b + Math.sin(dir) * long); walks.push({ n: walks.length, x0, y0, x1, y1, long: long * SIZE }); }
   }
   return { list, floor, squares, standards: flags, fountains, streets, walks };
 }
