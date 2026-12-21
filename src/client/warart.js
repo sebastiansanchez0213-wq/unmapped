@@ -153,7 +153,51 @@ function paintHouse(b, L, side, n, own) {
   }
 }
 const MAKE = {
-  post: [10, 18, (b, L, side) => { plain(b, 0, 3, 10, 15, L.wall); teeth(b, side, 0, 1, 10, side === 'up' ? L.wall : L.trim); b.rect(0, 5, 10, 1, L.trim[1]); b.rect(0, 16, 10, 2, L.wall[2]); }], // the city wall, a stretch at a time
+  skyisle: [50, 84, (b, L, side, n) => { // a lump of ground that left, with its house still on it
+    const rock = side === 'up' ? ['#f0e4d0', '#c8b498', '#94806c', '#5c4a40'] : ['#8c6468', '#5c3c44', '#40282e', '#1c0c12'];
+    for (let y = 36; y < 62; y++) { const q = Math.round(24 * (1 - ((y - 36) / 27) ** 0.8) + Math.sin(y * 1.3 + n) * 2); for (let i = -q; i <= q; i++) b.set(25 + i, y, y < 39 ? (side === 'up' ? '#8ccc70' : '#e05020') : i < -q * 0.4 ? rock[0] : i > q * 0.4 ? rock[2] : rock[1]); }
+    for (const [x, y] of [[9, 62], [34, 66], [22, 70]]) { b.rect(x, y, 4, 3, rock[1]); b.rect(x, y, 4, 1, rock[0]); }
+    plain(b, 13, 20, 22, 17, TINT[side][(n + 1) % 5]); b.dome(24, 21, 13 - (n % 2) * 3, ROOF[side][n % ROOF[side].length], 1.1 + (n % 3) * 0.35);
+    b.rect(24, 0, 1, 8, L.trim[1]); hang(b, L, 25, 1, 7, 5); pane(b, L, 16, 25, 5); pane(b, L, 30, 25, 5); gate(b, L, side, 21, 37, 6, 9);
+    b.line(8, 40, 3, 58, L.trim[2]); b.rect(1, 58, 5, 5, L.glow);
+  }],
+  barge: [42, 36, (b, L, side, n) => { // a round boat with somebody's home in it
+    const hull = side === 'up' ? ['#e8b468', '#c08440', '#8c5c2c', '#54361a'] : ['#786478', '#4c3c50', '#34283a', '#140c18'];
+    for (let y = 24; y < 34; y++) { const q = Math.round(20 - (y - 24) ** 2 * 0.09); for (let i = -q; i <= q; i++) b.set(21 + i, y, y < 26 ? hull[0] : y % 3 === 0 ? hull[2] : hull[1]); }
+    plain(b, 10, 13, 20, 11, TINT[side][n % 5]); b.dome(20, 14, 12, ROOF[side][(n + 2) % ROOF[side].length], 0.95); pane(b, L, 13, 17, 4); gate(b, L, side, 20, 24, 6, 8);
+    b.rect(35, 3, 1, 21, L.trim[2]); for (let j = 0; j < 12; j++) b.rect(36, 4 + j, Math.max(1, 6 - Math.abs(j - 6)), 1, j % 4 < 2 ? L.cloth[1] : L.cloth[0]);
+    for (const x of [2, 8, 32, 38]) b.rect(x, 34, 4, 1, side === 'up' ? '#ffffff' : '#ffd050');
+  }],  // ---- the great odd ones ----
+  hive: [84, 72, (b, L, side) => { // a comb of bulging cells, a door in every one at the bottom
+    const t = side === 'up' ? ['#fff2a8', '#f6cc50', '#d09830', '#7c5420'] : ['#c08cd0', '#84509c', '#543064', '#341e40'];
+    for (const [x, y, r] of [[42, 30, 22], [22, 42, 17], [62, 42, 17], [13, 62, 12], [33, 60, 15], [56, 62, 14], [73, 63, 11], [42, 14, 11]]) {
+      for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) if (i * i + j * j <= r * r && y + j < 72) b.set(x + i, y + j, i + j < -r * 0.6 ? t[0] : i + j > r * 0.6 ? t[2] : t[1]);
+      for (let a = 0; a < 6.3; a += 0.08) b.set(Math.round(x + Math.cos(a) * r), Math.min(71, Math.round(y + Math.sin(a) * r)), t[3]);
+      const q = Math.round(r * 0.45); for (let j = -q; j <= q; j++) for (let i = -q; i <= q; i++) if (Math.abs(i) + Math.abs(j) * 1.4 <= q * 1.4) b.set(x + i, y + j, j < -q * 0.3 ? L.glass[1] : L.glow);
+    }
+    for (const x of [13, 33, 56, 73]) gate(b, L, side, x - 3, 72, 6, 10);
+  }],
+  conch: [96, 74, (b, L, side) => { // one enormous shell, lived in
+    const t = side === 'up' ? ['#ffe4ea', '#f8b0c4', '#d47c9c', '#80405c'] : ['#fff8e0', '#e4d4ac', '#b89c70', '#5c4430'];
+    for (let y = 0; y < 74; y++) for (let x = 0; x < 96; x++) { const dx = x - 44, dy = (y - 42) * 1.25, d = Math.hypot(dx, dy); if (d > 40) continue; const turn = (d / 9 + Math.atan2(dy, dx) / 6.283 + 8) % 1; b.set(x, y, turn < 0.14 ? t[3] : turn < 0.3 ? t[0] : dx + dy > 18 ? t[2] : t[1]); }
+    for (let k = 0; k < 22; k++) { const q = Math.round(14 - k * 0.6); b.rect(70 + k, 70 - q - (k >> 2), 2, q, k % 5 ? t[1] : t[2]); }
+    plain(b, 14, 58, 60, 16, L.wall); b.rect(13, 57, 62, 2, t[3]); for (const x of [20, 32, 56, 66]) pane(b, L, x, 61, 6); gate(b, L, side, 40, 74, 11, 15);
+    for (const [x, y] of [[30, 28], [52, 20], [62, 38]]) { b.rect(x, y, 5, 6, t[3]); b.rect(x + 1, y + 1, 3, 4, L.glow); }
+  }],
+  mawhall: [86, 78, (b, L, side) => { // a head so big that the town goes in at its mouth
+    const t = side === 'up' ? ['#d4f4dc', '#8cd0ac', '#589c80', '#386858'] : ['#ff8c68', '#d44034', '#981c28', '#480c18'];
+    b.taper(43, 14, Array.from({ length: 64 }, (_, j) => Math.round(Math.min(41, 41 * Math.sqrt(1 - Math.max(0, 1 - (j + 1) / 40) ** 2)))), t, 4);
+    for (const s of [-1, 1]) { for (let k = 0; k < 16; k++) b.rect(43 + s * (20 + k) - 2, 18 - k, 5 - (k >> 2), 2, L.trim[k > 11 ? 0 : 1]); for (let j = -8; j <= 8; j++) for (let i = -8; i <= 8; i++) if (i * i + j * j <= 64) b.set(43 + s * 19 + i, 36 + j, i * i + j * j > 45 ? t[3] : '#fff8e0'); b.rect(43 + s * 19 - 2, 34, 5, 7, '#1c1030'); b.rect(43 + s * 19 - 2, 34, 2, 2, '#ffffff'); }
+    b.rect(16, 50, 55, 28, L.dark); for (let x = 17; x < 70; x += 7) for (let j = 0; j < 7; j++) { b.rect(x + (j >> 1), 50 + j, Math.max(1, 6 - j), 1, '#fff4d4'); if (x < 30 || x > 52) b.rect(x + (j >> 1), 77 - j, Math.max(1, 6 - j), 1, '#fff4d4'); }
+    gate(b, L, side, 36, 78, 14, 18);
+  }],
+  ringtower: [60, 88, (b, L, side) => { // a stalk with a ring about it that touches nothing
+    const t = side === 'up' ? ['#d4f0ff', '#90c8f4', '#5e98d8', '#30508c'] : ['#e8a060', '#b06838', '#784020', '#38180c'];
+    for (let y = 16; y < 88; y++) { const q = Math.round(5 + ((y - 16) / 72) ** 3 * 12); for (let i = -q; i <= q; i++) b.set(30 + i, y, i < -q * 0.5 ? L.wall[0] : i > q * 0.4 ? L.wall[2] : L.wall[1]); }
+    b.dome(30, 20, 13, t, 1.1); b.rect(29, 0, 3, 8, L.trim[1]);
+    for (let a = 0; a < 6.3; a += 0.015) { const x = Math.round(30 + Math.cos(a) * 28), y = Math.round(38 + Math.sin(a) * 8); b.rect(x, y, 2, 4, Math.sin(a) > 0 ? t[1] : t[2]); b.set(x, y, t[0]); if (Math.sin(a) > 0 && x % 6 === 0) b.rect(x, y + 1, 2, 2, L.glow); }
+    for (let y = 48; y < 70; y += 9) pane(b, L, 29, y, 5); gate(b, L, side, 25, 88, 10, 13);
+  }],  post: [10, 18, (b, L, side) => { plain(b, 0, 3, 10, 15, L.wall); teeth(b, side, 0, 1, 10, side === 'up' ? L.wall : L.trim); b.rect(0, 5, 10, 1, L.trim[1]); b.rect(0, 16, 10, 2, L.wall[2]); }], // the city wall, a stretch at a time
   ipost: [10, 21, (b, L, side) => { plain(b, 0, 3, 10, 18, side === 'up' ? L.wall : L.alt); teeth(b, side, 0, 1, 10, L.roof); b.rect(0, 5, 10, 1, L.trim[1]); hang(b, L, 3, 9, 4, 6); }],
   tower: [17, 38, (b, L, side, n) => {
     plain(b, 2, 15, 13, 23, L.wall); b.rect(1, 14, 15, 1, L.trim[1]); b.rect(1, 36, 15, 2, L.wall[2]);
@@ -246,7 +290,7 @@ const MAKE = {
     for (const y of [7, 19]) b.rect(3, y, 14, 1, L.trim[2]);
   }],
 };
-const LOOKS = { tower: 2, barracks: 2, stall: 8, spire: 4, statue: 2, tree: 3, store: 4 }, pics = new Map();
+const LOOKS = { skyisle: 4, barge: 4, tower: 2, barracks: 2, stall: 8, spire: 4, statue: 2, tree: 3, store: 4 }, pics = new Map();
 /** A building's picture, painted the first time it is wanted. Every house has one of its own. */
 export function pic(kind, side, n = 0, own = null) {
   const k = own ? `${side}${own.id}` : `${kind} ${side} ${n % (LOOKS[kind] ?? 1)}`;
@@ -394,6 +438,7 @@ export function standingWar(g, ws, cx, cy, clock, viewer) {
     for (const b of standingIn(side, cx - 310, cy - 200, cx + W + 310, cy + H + 610)) {
       if (!near(b.x, b.y, 310, 610)) continue;
       const x = b.x - cx, y = b.y - cy, wide = b.x1 - b.x0;
+      if (b.kind === 'skyisle') { add(`war ${side}${b.id}`, b.y + 220, () => { const bob = Math.round(Math.sin(b.id + performance.now() / 700) * 2) * B; put(g, x - 90, y - 12, 180, 24, 'rgba(20,8,20,0.24)'); g.ctx.globalAlpha = viewer && Math.abs(viewer.x - b.x) < 150 && viewer.y < b.y + 20 && viewer.y > b.y - 520 ? 0.4 : 1; stand(g, pic(b.kind, side, b.n), x, y - 36 + bob); g.ctx.globalAlpha = 1; }); continue; }
       if (b.kind === 'post' || b.kind === 'ipost') { add(`war ${side}${b.id}`, b.y, () => stand(g, pic(b.kind, side), x, y + B)); continue; }
       add(`war ${side}${b.id}`, b.y, () => {
         const im = pic(b.kind, side, b.n, b.kind === 'house' ? b : null);

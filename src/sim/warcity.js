@@ -50,7 +50,7 @@ const WANTED = { // the five standards, and the great hall each stands before
 };
 const OPEN = { up: [['garden', 3500, 2700], ['garden', -3400, 6000], ['market', 900, 2700], ['garden', 2600, 6200], ['market', -1500, 4300], ['square', 3600, 5400], ['market', 2700, 900]], down: [['garden', -3500, 2700], ['market', 1100, 4500], ['garden', 3500, 6100], ['garden', -2700, 6000], ['market', -1000, 2600], ['square', -1900, 4600], ['market', 3300, 3900]] };
 // the great halls: how wide and how tall their pictures are
-const HALLS = { library: [336, 228], temple: [384, 312], forge: [384, 276], arena: [420, 300], barracks: [270, 174], spire: [102, 372] };
+const HALLS = { hive: [504, 432], conch: [576, 444], mawhall: [516, 468], ringtower: [360, 528], library: [336, 228], temple: [384, 312], forge: [384, 276], arena: [420, 300], barracks: [270, 174], spire: [102, 372] };
 
 // the small buildings: shape, how wide and how tall it may be (in squares of 6)
 const SHAPES = [['hut', 13, 21, 22, 30], ['long', 23, 33, 20, 24], ['tower', 11, 15, 36, 50], ['shop', 17, 23, 26, 30], ['tent', 19, 27, 22, 28], ['aframe', 17, 25, 24, 34], ['stack', 17, 23, 34, 46], ['court', 21, 29, 30, 36], ['glass', 19, 27, 24, 30], ['mill', 19, 23, 32, 40], ['works', 23, 29, 28, 34], ['shell', 19, 25, 26, 32], ['steps', 21, 29, 28, 36], ['gatehouse', 23, 29, 30, 34], ['mushroom', 19, 27, 26, 34]];
@@ -180,11 +180,19 @@ function build(side) {
     raise(s.hall, s.u, foot, w, h, 0);
     return [Math.round(s.u), Math.round(foot + c.dir * 100), s.name];
   });
+  // the great odd buildings, wherever a block is big enough to take one
+  const front = []; // the great ones, so nothing is put where it would stand over their faces
+  const blocks = (u0, u1, foot, tall) => front.some(([a, b, y]) => u1 > a && u0 < b && c.dir * foot > y && c.dir * foot - tall < y - 40);
+  const GREAT = ['mawhall', 'conch', 'hive', 'ringtower'];
+  for (let i = 0, made = 0; i < 60000 && made < 40; i++) {
+    const kind = GREAT[made % 4], [w, h] = HALLS[kind], u = roll(-HALF, HALF), foot = roll(0, DEEP), [a, b] = span(foot, Math.min(h - 36, 200));
+    if (free(u - w / 2, u + w / 2, a, b) && !taken(u - w / 2, u + w / 2, ...span(foot, h - 36))) { raise(kind, u, foot, w, h, 0); front.push([u - w / 2 + 40, u + w / 2 - 40, c.dir * foot]); mark(u - w * 0.4, u + w * 0.4, ...[...span(foot, -170)].sort((p, q) => p - q)); made++; }
+  }
   const kinds = ['barracks', 'temple', 'library', 'barracks', 'forge', 'arena', 'library', 'temple'];
   seeds.filter(s => s.kind === 'homes' && inside('city', s.u, s.v, -200) && rnd(s.u, s.v, 3) < 0.42).forEach((s, i) => { // a hall in the middle of some blocks, with houses all round it
-    for (const kind of [kinds[i % kinds.length], 'barracks']) { const [w, h] = HALLS[kind]; for (let t = 0; t < 40; t++) { const u = s.u + (rnd(i, t, 5) - 0.5) * 260, foot = s.v + (rnd(i, t, 6) - 0.5) * 360, [a, b] = span(foot, h - 36); if (free(u - w / 2, u + w / 2, a, b) && !taken(u - w / 2, u + w / 2, a, b)) { raise(kind, u, foot, w, h, i % 2); return; } } }
+    for (const kind of [kinds[i % kinds.length], 'barracks']) { const [w, h] = HALLS[kind]; for (let t = 0; t < 40; t++) { const u = s.u + (rnd(i, t, 5) - 0.5) * 260, foot = s.v + (rnd(i, t, 6) - 0.5) * 360, [a, b] = span(foot, h - 36); if (!blocks(u - w / 2, u + w / 2, foot, h) && free(u - w / 2, u + w / 2, a, b) && !taken(u - w / 2, u + w / 2, a, b)) { raise(kind, u, foot, w, h, i % 2); return; } } }
   });
-  for (let i = 0; i < 420; i++) { const u = (rnd(i, 1, salt) - 0.5) * HALF * 2, foot = rnd(i, 2, salt) * DEEP, [a, b] = span(foot, 336); if (free(u - 51, u + 51, a, b) && !taken(u - 51, u + 51, a, b)) raise('spire', u, foot, 102, 372, i % 4); }
+  for (let i = 0; i < 420; i++) { const u = (rnd(i, 1, salt) - 0.5) * HALF * 2, foot = rnd(i, 2, salt) * DEEP, [a, b] = span(foot, 336); if (!blocks(u - 51, u + 51, foot, 372) && free(u - 51, u + 51, a, b) && !taken(u - 51, u + 51, a, b)) raise('spire', u, foot, 102, 372, i % 4); }
 
   // market stalls, park trees and the plazas' furniture
   for (let v = 40; v < DEEP - 40; v += 84) for (let u = -HALF + 60; u < HALF - 60; u += 104) {
@@ -211,6 +219,7 @@ function build(side) {
       if (t === 'tower' && by.tower > 1) continue;
       const wide = w * 6, [a, b] = span(foot, 48), [p, q] = span(foot, 48 + (n >> 3) % 20); // every plot is as deep as every other: height goes up, not back
       // no roof may hide a road or the river behind it
+      if (blocks(u, u + wide, foot, h * 6)) continue;
       if (!free(u + 12, u + wide - 12, ...shrink(span(foot, Math.min(h * 6 - 36, 72)))) || taken(u + 12, u + wide - 12, p, q)) continue;
       put('house', u, u + wide, a, b, n, { w, h, t });
       (near.get(key(pi + 50, pj + 5)) ?? near.set(key(pi + 50, pj + 5), []).get(key(pi + 50, pj + 5))).push([u, foot, t]);
@@ -219,6 +228,16 @@ function build(side) {
     }
   }
   for (let v = 30; v < DEEP; v += 40) for (let u = -HALF; u < HALF; u += 40) if (rnd(u, v, 14) < 0.7 && free(u - 20, u + 20, v - 20, v + 20) && !taken(u - 20, u + 20, v - 20, v + 20)) { put('tree', u - 15, u + 15, v - 12, v + 12, Math.floor(rnd(u, v, 15) * 3)); mark(u - 20, u + 20, v - 20, v + 20); } // whatever is left over is somebody's garden
+
+  for (let i = 0, made = 0; i < 400 && made < 45; i++) { // homes on rocks that hang in the air
+    const u = roll(-HALF, HALF), v = roll(200, DEEP - 200);
+    if (!inside('city', u, v, -250) || inside('citadel', u, v, 250)) continue;
+    put('skyisle', u - 150, u + 150, v - 20, v + 20, Math.floor(roll(0, 4)), { air: true }); made++;
+  }
+  for (let k = 14; k < water.length - 6; k += 9) { // and homes that float on the river
+    const [u, v] = water[k];
+    if (inside('city', u, v, -200) && dRoad[cell(u, v)] > 90) put('barge', u - 120, u + 120, v - 20, v + 20, Math.floor(roll(0, 4)), { air: true });
+  }
 
   const squares = new Map();
   const index = b => { for (let i = Math.floor((b.x0 - 10) / SQ); i <= Math.floor((b.x1 + 10) / SQ); i++) for (let j = Math.floor((b.y0 - 10) / SQ); j <= Math.floor((b.y1 + 10) / SQ); j++) (squares.get(key(i, j)) ?? squares.set(key(i, j), []).get(key(i, j))).push(b); };
@@ -243,7 +262,7 @@ function build(side) {
   return { list, floor, squares, standards: flags, fountains, streets, walks };
 }
 function hit(squares, x, y, pad = 0) {
-  for (const b of squares.get(key(Math.floor(x / SQ), Math.floor(y / SQ))) ?? []) if (x > b.x0 - 8 - pad && x < b.x1 + 8 + pad && y > b.y0 - 4 - pad && y < b.y1 + 6 + pad) return true;
+  for (const b of squares.get(key(Math.floor(x / SQ), Math.floor(y / SQ))) ?? []) if (!b.air && x > b.x0 - 8 - pad && x < b.x1 + 8 + pad && y > b.y0 - 4 - pad && y < b.y1 + 6 + pad) return true;
   return false;
 }
 
