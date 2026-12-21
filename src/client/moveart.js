@@ -126,12 +126,13 @@ export function moveInput(input, state, player, view, seen = [], fire = false) {
 }export const moveMenuUp = () => admin;
 
 // ---- the pictures ----
-const SOUND = { slash: ['tip', 70], dash: ['pop', 55], bolt: ['select', 45], hook: ['tip', 50], fireball: ['pop', 70], boom: ['splash', 100], impact: ['glass', 45], thunder: ['splash', 90], lash: ['tip', 90], pulse: ['tip', 100], spikes: ['tip', 90], halo: ['glint', 90], stop: ['glass', 90], rewind: ['glint', 70], beam: ['select', 90], echo: ['glass', 80], aura: ['glint', 80], wisp: ['open', 40], blister: ['pop', 50], blink: ['glint', 90], pop: ['splash', 90] };
+const SOUND = { slash: ['tip', 70], dash: ['pop', 55], bolt: ['select', 45], hook: ['tip', 50], fireball: ['pop', 70], boom: ['splash', 100], impact: ['glass', 45], thunder: ['splash', 90], whip: ['tip', 100], jaws: ['pop', 90], pendulum: ['select', 60], sand: ['glass', 70], pulse: ['tip', 100], spikes: ['tip', 90], halo: ['glint', 90], stop: ['glass', 90], rewind: ['glint', 70], beam: ['select', 90], echo: ['glass', 80], aura: ['glint', 80], wisp: ['open', 40], blister: ['pop', 50], blink: ['glint', 90], pop: ['splash', 90] };
 
 /** 7 by 7 pictures, one to an ability. */
 const ICONS = {
   slashdash: '....###/...###./.#.###./.##.#../###..#./.#...../#......', gustdash: '.####../#...#../..###.#/...#..#/.###.#./#...#../.####..',
   springdash: '..###../.#####./..###../...#.../..###../.#####./#######', echodash: '#..#..#/.#..#.#/..#.#.#/#######/..#.#.#/.#..#.#/#..#..#',
+  whip: '.....#./....#../...#.../#.##.../.##..../#....../.......', jaws: '#######/#.#.#.#/......./......./#.#.#.#/#######/.......', pendulum: '...#.../...#.../...#.../...#.../..###../.#####./..###..', sand: '#######/.#...#./..#.#../...#.../..#.#../.#####./#######',
   slingshot: '#.....#/#.....#/.#...#./..###../...#.../...#.../...#...', chargedash: '#..#..#/.#.#.#./..###../#######/..###../.#.#.#./#..#..#',
   slam: '...#.../...#.../.#####./...#.../#######/.#...#./#.....#', greatsword: '......#/.....##/....##./...##../#.##.../.##..../#.#....',
   slash: '....###/...###./..###../.###.../###..../.#...../#......', dash: '#..#.../.#..#../..#..#./...#..#/..#..#./.#..#../#..#...',
@@ -193,7 +194,7 @@ function dashTrail(ctx, f, cx, cy, outfit) {
   for (let j = 0; j < 9; j++) { // speed lines
     const k = Math.floor(rnd(f.n, j) * Math.max(1, n - 1)), [wx, wy] = f.trail[k], side = (rnd(f.n, j + 20) - 0.5) * 52, len = 20 + rnd(f.n, j + 40) * 40;
     const x = wx - cx - f.dy * side, y = wy - cy - f.lift - 22 + f.dx * side * 0.6;
-    const VT = { slashdash: ['255,110,120', '140,20,40'], echodash: ['215,170,255', '80,36,150'], firedash: ['255,200,80', '170,50,10'], frostdash: ['230,248,255', '70,120,180'], thunderdash: ['255,244,120', '130,110,0'], gustdash: ['240,252,255', '90,130,160'] }[f.variant] ?? ['225,248,255', '40,60,130'];
+    const VT = { slashdash: ['255,110,120', '140,20,40'], echodash: ['215,170,255', '80,36,150'], firedash: ['255,200,80', '170,50,10'], frostdash: ['230,248,255', '70,120,180'], thunderdash: ['255,244,120', '130,110,0'], gustdash: ['240,252,255', '90,130,160'], springdash: ['190,255,170', '60,150,70'] }[f.variant] ?? ['225,248,255', '40,60,130'];
     line(ctx, x, y + P, x - f.dx * len * fade, y - f.dy * len * fade + P, P, `rgba(${VT[1]},${0.6 * fade})`);
     line(ctx, x, y, x - f.dx * len * fade, y - f.dy * len * fade, P, `rgba(${VT[0]},${0.95 * fade})`);
   }
@@ -464,7 +465,53 @@ const POWER = {
       }
     }
   },
-  lash(ctx, f, x, y) { // a knotted cord whipped all the way round you
+  whip(ctx, f, x, y) { // a long cord that snaps out and cracks at the tip
+    const ext = Math.min(1, f.t / 6), fade = Math.max(0, Math.min(1, (f.life - f.t) / 8)), hy = y - 22, L = 330 * ext;
+    const pts = [];
+    for (let i = 0; i <= 18; i++) { const s = i / 18, wave = Math.sin(s * 9 - f.t * 0.95) * 22 * (1 - ext * 0.45) * Math.sin(s * 3.14); pts.push([x + f.dx * L * s - f.dy * wave, hy + f.dy * L * s * 0.8 + f.dx * wave]); }
+    for (let i = 1; i < pts.length; i++) { const s = i / pts.length, w = 11 - s * 6; line(ctx, pts[i - 1][0], pts[i - 1][1], pts[i][0], pts[i][1], w + 3, `rgba(70,10,30,${fade})`); }
+    for (let i = 1; i < pts.length; i++) { const s = i / pts.length, w = 11 - s * 6; line(ctx, pts[i - 1][0], pts[i - 1][1], pts[i][0], pts[i][1], w, `rgba(${s > 0.8 ? '255,190,205' : '232,84,116'},${fade})`); line(ctx, pts[i - 1][0], pts[i - 1][1] - 3, pts[i][0], pts[i][1] - 3, 3, `rgba(255,170,190,${fade * 0.8})`); }
+    px(ctx, x + f.dx * 14, hy + f.dy * 11, 9, `rgba(90,30,40,${fade})`); // the grip
+    if (f.t >= 6 && f.t < 14) { // the crack: a ring and sparks where the tip was
+      const [tx, ty] = pts[pts.length - 1], u = (f.t - 6) / 8;
+      ring(ctx, tx, ty, 10 + u * 30, 6, `rgba(255,240,200,${1 - u})`, 0.8); star(ctx, tx, ty, 18 * (1 - u * 0.5), `rgba(255,255,255,${1 - u})`);
+      for (let i = 0; i < 8; i++) { const a = i * 0.785 + 0.3; px(ctx, tx + Math.cos(a) * (12 + u * 40), ty + Math.sin(a) * (12 + u * 40) * 0.8, 6 - u * 3, `rgba(255,130,150,${1 - u})`); }
+    }
+  },
+  jaws(ctx, f, x, y) { // a great mouth, open and then snapping shut, twice
+    const hy = y - 22, bx = x + f.dx * 22, by = hy + f.dy * 18, a = f.angle;
+    const gap = f.t < 8 ? 1.0 - 0.88 * (f.t / 8) ** 2 : f.t < 12 ? 0.12 : f.t < 15 ? 0.12 + 0.75 * (f.t - 12) / 3 : f.t < 17 ? 0.87 - 0.75 * (f.t - 15) / 2 : 0.12;
+    const fade = Math.max(0, Math.min(1, (f.life - f.t) / 6));
+    for (const side of [-1, 1]) {
+      const ang = a + side * gap, ex = Math.cos(ang), ey = Math.sin(ang) * 0.8;
+      for (let i = 1; i <= 8; i++) px(ctx, bx + ex * i * 15, by + ey * i * 15, 20 - i * 1.4, `rgba(60,16,26,${fade})`);
+      for (let i = 1; i <= 8; i++) px(ctx, bx + ex * i * 15, by + ey * i * 15, 16 - i * 1.4, `rgba(${i % 2 ? '214,112,100' : '236,140,120'},${fade})`);
+      for (let i = 2; i <= 8; i++) px(ctx, bx + ex * i * 15 - Math.sin(ang) * side * -9, by + ey * i * 15 + Math.cos(ang) * side * -7, 6, `rgba(255,248,232,${fade})`); // the teeth, on the inside
+    }
+    disc(ctx, bx, by, 15, `rgba(120,30,50,${fade})`, 0.8); // the hinge
+    if (f.t === 8 || f.t === 16) ring(ctx, bx + f.dx * 100, by + f.dy * 80, 34, 6, 'rgba(255,255,255,0.9)', 0.8);
+  },
+  pendulum(ctx, f, x, y) { // a brass weight on a chain, circling you
+    const fade = Math.max(0, Math.min(1, Math.min(f.t / 8, (f.life - f.t) / 12))), hy = y - 22;
+    const pos = k => [x + Math.cos(k) * 120, hy + Math.sin(k) * 76];
+    const a = f.t * 0.22;
+    for (let g = 5; g >= 1; g--) { const [gx, gy] = pos(a - g * 0.16); disc(ctx, gx, gy, 14 - g, `rgba(200,170,255,${fade * 0.1 * (6 - g)})`); } // its ghosts
+    const [bx, by] = pos(a);
+    for (let i = 1; i <= 8; i++) { const s = i / 8; px(ctx, x + (bx - x) * s, hy + (by - hy) * s, 6, `rgba(${i % 2 ? '150,110,50' : '236,200,110'},${fade})`); }
+    disc(ctx, bx, by, 19, `rgba(60,40,12,${fade})`); disc(ctx, bx, by, 16, `rgba(190,140,50,${fade})`); disc(ctx, bx - 3, by - 3, 10, `rgba(236,200,110,${fade})`); disc(ctx, bx - 6, by - 6, 4, `rgba(255,250,220,${fade})`);
+    ring(ctx, x, hy, 120, 3, `rgba(190,160,255,${fade * 0.2})`, 0.63);
+  },
+  sand(ctx, f, x, y, clock) { // a ring of sand with an hourglass at its heart
+    const grow = Math.min(1, f.t / 12), fade = Math.max(0, Math.min(1, (f.life - f.t) / 20)), r = 130 * grow;
+    disc(ctx, x, y, r, `rgba(240,208,130,${0.22 * fade})`, 0.72); ring(ctx, x, y, r, 6, `rgba(255,226,150,${0.9 * fade})`, 0.72); ring(ctx, x, y, r - 12, 3, `rgba(200,150,70,${0.7 * fade})`, 0.72);
+    for (let i = 0; i < 22; i++) { const a = i * 2.4 + clock * 0.012 * (i % 2 ? 1 : -1), d = r * (0.2 + (i % 7) * 0.11), u = (clock * 0.7 + i * 17) % 60 / 60; px(ctx, x + Math.cos(a) * d, y + Math.sin(a) * d * 0.72 - u * 28, 4, `rgba(255,236,170,${(1 - u) * fade})`); }
+    const hy = y - 46, f2 = (clock % 80) / 80; // the hourglass: the top empties into the bottom
+    for (let i = -2; i <= 2; i++) { px(ctx, x + i * 8, hy - 34, 8, `rgba(120,80,30,${fade})`); px(ctx, x + i * 8, hy + 34, 8, `rgba(120,80,30,${fade})`); }
+    for (let j = 0; j < 7; j++) { const w = Math.abs(3 - j) * 3 + 2; for (let i = -w; i <= w; i += 4) { const upper = j < 3; px(ctx, x + i, hy - 26 + j * 8, 4, `rgba(220,240,255,${fade * 0.6})`); if (upper ? j > 3 * f2 : j > 3 + 3 * (1 - f2)) px(ctx, x + i, hy - 26 + j * 8, 4, `rgba(255,214,120,${fade})`); } }
+    for (let j = 0; j < 4; j++) px(ctx, x, hy - 6 + j * 6, 3, `rgba(255,214,120,${fade * (1 - j * 0.2)})`);
+    px(ctx, x - 22, hy - 30, 6, `rgba(70,46,14,${fade})`); px(ctx, x + 22, hy - 30, 6, `rgba(70,46,14,${fade})`);
+  },
+  lash(ctx, f, x, y) { // (taken out) a knotted cord whipped all the way round you
     const u = Math.min(1, f.t / 18), fade = Math.min(1, (f.life - f.t) / 8), head = f.angle + u * 6.6;
     for (let k = 0; k < 16; k++) { // the sweep it leaves
       const a = head - k * 0.16;
@@ -514,11 +561,11 @@ const POWER = {
   },
   beam(ctx, f, x, y, clock) {
     const charge = Math.min(1, f.t / 7), hy = y - 22;
-    if (f.t < 7) { for (let i = 0; i < 8; i++) { const a = i * 0.785 + f.t * 0.4, r = 46 * (1 - charge) + 8; px(ctx, x + Math.cos(a) * r, hy + Math.sin(a) * r, 6, '#9ef2ff'); } return; }
+    if (f.t < 7) { for (let i = 0; i < 8; i++) { const a = i * 0.785 + f.t * 0.4, r = 46 * (1 - charge) + 8; px(ctx, x + Math.cos(a) * r, hy + Math.sin(a) * r, 6, '#9effb8'); } return; }
     const w = 30 * Math.min(1, (f.life - f.t) / 8);
-    for (const [wide, col] of [[w + 9, 'rgba(10,60,110,0.6)'], [w, 'rgb(40,200,240)'], [w * 0.55, 'rgb(170,246,255)'], [w * 0.25, '#fff']]) line(ctx, x + f.dx * 26, hy + f.dy * 26, x + f.dx * RANGE, hy + f.dy * RANGE, wide, col);
-    for (let i = 0; i < 14; i++) { const d = 30 + ((i * 37 + clock * 19) % (RANGE - 30)), o = (rnd(f.n + (clock >> 1), i) - 0.5) * 54; line(ctx, x + f.dx * d, hy + f.dy * d, x + f.dx * (d + 14) - f.dy * o, hy + f.dy * (d + 14) + f.dx * o, 3, '#d8fcff'); }
-    disc(ctx, x + f.dx * RANGE, hy + f.dy * RANGE, w * 0.8, 'rgba(170,246,255,0.85)'); disc(ctx, x + f.dx * 26, hy + f.dy * 26, w * 0.7, '#fff');
+    for (const [wide, col] of [[w + 9, 'rgba(8,80,40,0.6)'], [w, 'rgb(40,214,110)'], [w * 0.55, 'rgb(170,255,190)'], [w * 0.25, '#fff']]) line(ctx, x + f.dx * 26, hy + f.dy * 26, x + f.dx * RANGE, hy + f.dy * RANGE, wide, col);
+    for (let i = 0; i < 14; i++) { const d = 30 + ((i * 37 + clock * 19) % (RANGE - 30)), o = (rnd(f.n + (clock >> 1), i) - 0.5) * 54; line(ctx, x + f.dx * d, hy + f.dy * d, x + f.dx * (d + 14) - f.dy * o, hy + f.dy * (d + 14) + f.dx * o, 3, '#d8ffe0'); }
+    disc(ctx, x + f.dx * RANGE, hy + f.dy * RANGE, w * 0.8, 'rgba(170,255,190,0.85)'); disc(ctx, x + f.dx * 26, hy + f.dy * 26, w * 0.7, '#fff');
   },
   echo(ctx, f, x, y) { // your shout, going out in rings
     const k = 1 - f.t / f.life;
@@ -618,6 +665,10 @@ const ITEM_ART = {
   veil: ['..OO......', '.OBWOOO...', '.OAAABWOO.', 'OAAAAAAABO', 'OAACAAAAAO', '.OAAAACAAO', '.OCAAAAAO.', '..OCAAOCO.', '...OOCO.O.', '.....O....'],
   echo: ['....OO....', '...OCCO...', '..OBAAAO..', '.OBWAAAAO.', '.OBAAAAAO.', '.OBAAAAAO.', 'OBAAAAAAAO', 'OCCCCCCCCO', '.OOOWWOOO.', '....OO....'],
   fire: ['.....O....', '....OBO...', '...OBWO...', '..OOBBOO..', '.OCAAAACO.', 'OCAOCAOCCO', 'OCCAACCOCO', 'OCOCCOCAAO', '.OCCCCCCO.', '..OOOOOO..'],
+  whip: ['..OOOO....', '.OBAAAO...', 'OBO..OAO..', 'OA....OAO.', 'OAO...OBAO', '.OAOOOOBAO', '..OAAAAAO.', '.OAO.OOO..', 'OAO.......', 'OWO.......'],
+  jaws: ['OOOOOOOOOO', 'OWOWOWOWWO', 'OAWAWAWAAO', '.OAAAAAAO.', '..OCCCCO..', '..OAAAAO..', '.OAWAWAAO.', 'OAOWOWOAAO', 'OOOOOOOOOO', '..........'],
+  pendulum: ['....OO....', '....OW....', '....OW....', '....OA....', '...OAAO...', '..OBAAAO..', '.OBWAAACO.', '.OAAAAACO.', '..OCAACO..', '...OOOO...'],
+  sand: ['OOOOOOOOOO', 'OWWWWWWWWO', '.OBAAAABO.', '..OBAAAO..', '...OBAO...', '...OAAO...', '..OAWAAO..', '.OAAAAAAO.', 'OWWWWWWWWO', 'OOOOOOOOOO'],
   halo: ['..........', '..OOOOOO..', '.OBWWWBBO.', 'OBOOOOOOAO', 'OAO....OAO', 'OAO....OAO', 'OAAOOOOAAO', '.OAAAAAAO.', '..OOOOOO..', '..........'],
 };
 function item(ctx, id, x, y, s = 4) {

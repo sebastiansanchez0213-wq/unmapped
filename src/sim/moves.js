@@ -16,21 +16,21 @@ export const MOVES = {
   float: ['SKY WALK', 'Fly over anything, water and all. Press again to land.', 15, [180, 235, 255], 'THE SKY FEATHER'],
   thunder: ['THUNDER', 'Lightning falls, then leaps on.', 45, [255, 236, 90], 'THE STORM BOTTLE'],
   pulse: ['BOOMERANG', 'Throw a rib that cuts going out and coming back.', 45, [255, 92, 120], 'THE BENT RIB'], // (once the Heartbeat: the id is kept for old saves)
-  blister: ['BLOOD BLISTER', 'Leave one. It bursts when touched.', 30, [220, 40, 70], 'THE SWOLLEN SEED'],
   blink: ['BLINK', 'Vanish and appear where you aim.', 40, [190, 150, 255], 'THE SPLIT EYE'],
   grapple: ['SINEW GRAPPLE', 'Hook a creature and drag it to you.', 20, [235, 150, 130], 'THE LIVING CORD'],
-  lash: ['SINEW LASH', 'Whip a cord all the way round you.', 30, [200, 70, 110], 'THE SNAPPED TENDON'],
   spikes: ['BONE ROW', 'Ribs burst up in a line.', 35, [236, 224, 196], 'THE OLD KNUCKLE'],
   wisps: ['SOUL LIGHTS', 'Three ghost flames that fight for you. Press: on or off.', 15, [120, 255, 214], 'THE SOUL LANTERN'],
-  stop: ['STILL TIME', 'Everything near you stops. Press: on or off.', 30, [170, 200, 255], 'THE STOPPED WATCH'],
-  rewind: ['REWIND', 'Go back to where you just were.', 90, [200, 160, 255], 'THE BENT HAND'],
   homing: ['SEEKERS', 'Three drones curve in on a target.', 50, [120, 255, 160], 'THE SEEKER CHIP'],
-  beam: ['ARC BEAM', 'A hard line of current.', 55, [90, 230, 255], 'THE SPARK COIL'],
+  beam: ['ARC BEAM', 'A hard line of current.', 55, [90, 255, 150], 'THE SPARK COIL'],
   echo: ['ECHO', 'Shout. It rings out wider and wider.', 40, [200, 235, 255], 'THE HOLLOW BELL'],
   fire: ['HELLFIRE', 'Lob fire. The ground burns on.', 90, [255, 130, 40], 'THE EMBER COAL'],
   halo: ['PILLAR OF LIGHT', 'Heaven strikes where you aim.', 75, [255, 244, 190], 'THE WHITE RING'],
   echodash: ['ECHO DASH', 'Dash, and a moment later your purple echo dashes back along the same path.', 40, [196, 140, 255], 'THE REPEATING BELL'],
   slashdash: ['SLASH DASH', 'Dash in a red blur, and cut everything you pass through.', 28, [255, 110, 120], 'THE RAZOR WIND'],
+  whip: ['ARTERY WHIP', 'A long red whip. It cracks hardest at the tip.', 30, [255, 110, 130], 'THE ARTERY'],
+  jaws: ['JAW SNAP', 'A huge pair of jaws bites twice in front of you.', 36, [230, 150, 120], 'THE HUNGRY MAW'],
+  pendulum: ['PENDULUM', 'A heavy brass weight swings round you and hits whatever it touches.', 70, [190, 160, 255], 'THE BRASS BOB'],
+  sand: ['SAND TRAP', 'Drop an hourglass of sand. Things caught in it are held and slowly hurt.', 80, [255, 214, 130], 'THE LAST GRAIN'],
   gustdash: ['GUST DASH', 'Dash, and throw everything near you aside.', 30, [200, 235, 255], 'THE WINDCALLER'],
   springdash: ['SPRING DASH', 'Bounce forward. Press again in the air: two more bounces, each one farther.', 30, [200, 255, 190], 'THE COILED STEM'],
   rod: ['CLOUD SHOT', 'A little piece of cloud, thrown where you aim. It hurts what it hits.', 20, [196, 232, 255], 'NIMBUS\'S CLOUD'], // (lent in the Works, and sold there afterwards)
@@ -41,7 +41,7 @@ export const DASHES = new Set(['dash', 'slashdash', 'gustdash', 'springdash', 'e
 /** These are held and let go: the longer the hold, the more of it. */
 export const CHARGED = new Set(); // (none for now: the charge dash, the slam and the old held greatsword were taken out; the echo dash stayed)
 /** Pressed once they are on, pressed again they are off. Two of them run down a meter while on, which fills again. */
-export const TOGGLES = new Set(['float', 'veil', 'stop', 'wisps']);
+export const TOGGLES = new Set(['float', 'veil', 'wisps']);
 export const JUICE = 240, JUICE_MIN = 60; // (four seconds of it; this much before it will start again)
 export const juice = (player, id) => (player.kit?.juice?.[id] ?? JUICE);
 export const toggledOn = (state, p, id) => (id === 'float' || id === 'veil' ? p.power?.kind === id : id === 'wisps' ? p.kit?.ghosts !== false
@@ -52,8 +52,8 @@ const tell = (p, text) => { p.notice = text; p.noticeId = (p.noticeId ?? 0) + 1;
 export const PASSIVE = new Set();
 /** Where the hidden ones lie: two to a planet. */
 export const HIDDEN = {
-  Primer: ['blink'], Stormloom: ['float', 'thunder', 'gustdash'], Corona: ['pulse', 'blister', 'springdash'], Flesheng: ['grapple', 'lash', 'slashdash'], Osseon: ['spikes', 'wisps'],
-  Tempus: ['stop', 'rewind', 'echodash'], Circuitra: ['homing', 'beam'], Derma: ['echo'], Empyrean: ['fire', 'halo'],
+  Primer: ['blink'], Stormloom: ['float', 'thunder', 'gustdash'], Corona: ['pulse', 'whip', 'springdash'], Flesheng: ['grapple', 'jaws', 'slashdash'], Osseon: ['spikes', 'wisps'],
+  Tempus: ['pendulum', 'sand', 'echodash'], Circuitra: ['homing', 'beam'], Derma: ['echo'], Empyrean: ['fire', 'halo'],
 };
 export const RANGE = 460;
 export function kit(player) {
@@ -218,7 +218,10 @@ function use(state, p, c) {
       if (free(state, x, y, p)) { p.x = Math.round(x); p.y = Math.round(y); break; }
     }
     at('blink', { sx, sy, tx: p.x, ty: p.y, life: 22 });
-  } else if (id === 'blister') at('blister', { life: 600 });
+  } else if (id === 'whip') at('whip', { angle: Math.atan2(a.dy, a.dx), dx: a.dx, dy: a.dy, life: 20, hit: {} });
+  else if (id === 'jaws') at('jaws', { angle: Math.atan2(a.dy, a.dx), dx: a.dx, dy: a.dy, life: 24, hit: {} });
+  else if (id === 'pendulum') at('pendulum', { life: 200, hits: {} });
+  else if (id === 'sand') at('sand', { x: tx, y: ty, life: 260 });
   else if (id === 'pulse') at('pulse', { sx: p.x, sy: p.y, dx: a.dx, dy: a.dy, life: 46, hit: [] });
   else if (id === 'rod') { // a bit of cloud, thrown straight
     const pw = p.kit?.cloud ? [p.kit.cloud] : [], speed = pw.includes('squall') ? 16 : 11, small = pw.includes('haze');
@@ -228,13 +231,8 @@ function use(state, p, c) {
       add(state, { ...base, kind: 'cloudshot', y: p.y - 24, vx: (a.dx * c - a.dy * s) * speed, vy: (a.dx * s + a.dy * c) * speed, life: pw.includes('squall') ? 90 : 70, trail: [], hits: {}, pw, small, tint });
     }
   } else if (id === 'thunder') at('thunder', { x: tx, y: ty, key: a.t?.key, life: 34, chain: [] });
-  else if (id === 'lash') at('lash', { angle: Math.atan2(a.dy, a.dx), life: 26 });
   else if (id === 'spikes') at('spikes', { dx: a.dx, dy: a.dy, life: 70 });
-  else if (id === 'stop') { if (!deck) at('stop', { life: 1e9, held: [] }); }
-  else if (id === 'rewind') {
-    const [x, y] = p.past?.[0] ?? [p.x, p.y];
-    at('rewind', { sx: p.x, sy: p.y, tx: x, ty: y, face: p.face, life: 30 });
-  } else if (id === 'beam') at('beam', { dx: a.dx, dy: a.dy, life: 30 });
+  else if (id === 'beam') at('beam', { dx: a.dx, dy: a.dy, life: 30 });
   else if (id === 'echo') at('echo', { life: 40, done: [] });
   else if (id === 'halo') at('halo', { x: tx, y: ty, key: a.t?.key, life: 60 });
   else if (id === 'slash') {
@@ -357,7 +355,7 @@ function step(state, f) {
       if (p.area === 'planet' && v && v !== 'dash') {
         if (v === 'slashdash') { for (const q of targets(state)) if (!f.cut[q.key] && Math.hypot(q.x - p.x, q.y - p.y) < q.r + 64) { f.cut[q.key] = 1; strike(state, p, q, p.x, p.y, 50, 'slash'); } } // cuts whatever you pass, once each
         else if ((v === 'firedash' || v === 'frostdash') && f.t % 2 === 0) add(state, { kind: 'burn', x: p.x, y: p.y + 10, life: 120, s: 0.55, ice: v === 'frostdash', lift: f.lift, on: f.on, who: f.who }); // a trail that stays
-        else if (v === 'gustdash') blast(state, p, p.x, p.y, 96, 60, 'fog');
+        else if (v === 'gustdash') { for (const q of targets(state)) if (!f.cut[q.key] && Math.hypot(q.x - p.x, q.y - p.y) <= 96 + q.r) { f.cut[q.key] = 1; strike(state, p, q, p.x, p.y, 60, 'fog', 0.3); } } // a shove, hardly a hurt (once each)
         else if (v === 'thunderdash' && f.t === 12) { add(state, { kind: 'impact', x: p.x, y: p.y - 14, life: 18, col: 'bolt', lift: f.lift, on: f.on }); add(state, { kind: 'scorch', x: p.x, y: p.y + 14, life: 90, lift: f.lift, on: f.on, col: 'bolt' }); blast(state, p, p.x, p.y, 110, 60, 'bolt'); }
       }
     }
@@ -508,6 +506,26 @@ function step(state, f) {
   } else if (f.kind === 'lash') {
     f.x = p.x; f.y = p.y;
     if (f.t === 10) { blast(state, p, p.x, p.y, 130, 60, 'blood'); for (let i = 0; i < 6; i++) bump(state, f, p.x + Math.cos(i * 1.05) * 120, p.y + Math.sin(i * 1.05) * 76); }
+  } else if (f.kind === 'whip') { // the crack lands at the tip: the body of the cord hurts a little, the end a lot
+    f.x = p.x; f.y = p.y;
+    if (f.t === 6 && p.area === 'planet') for (const q of targets(state)) {
+      const rx = q.x - p.x, ry = q.y - p.y, u = rx * f.dx + ry * f.dy, side = Math.abs(-rx * f.dy + ry * f.dx);
+      if (u > 10 && u < 330 + q.r && side < 34 + q.r) strike(state, p, q, p.x, p.y, 50, 'blood', u > 210 ? 7 : 3);
+    }
+  } else if (f.kind === 'jaws') { // two bites
+    f.x = p.x; f.y = p.y;
+    if ((f.t === 8 || f.t === 16) && p.area === 'planet') for (const q of targets(state)) {
+      const d = Math.hypot(q.x - p.x, q.y - p.y);
+      if (d <= 125 + q.r && (d < 50 || ((q.x - p.x) * f.dx + (q.y - p.y) * f.dy) / d > 0.3)) strike(state, p, q, p.x, p.y, 40, 'bone', 5);
+    }
+  } else if (f.kind === 'pendulum') { // the bob goes round you, and hurts what it passes
+    f.x = p.x; f.y = p.y;
+    const a = f.t * 0.22, bx = p.x + Math.cos(a) * 120, by = p.y - 22 + Math.sin(a) * 76;
+    if (p.area !== 'planet') { f.life = f.t; return; }
+    for (const q of targets(state)) if (state.tick >= (f.hits[q.key] ?? 0) && Math.hypot(q.x - bx, q.y - 14 - by) <= q.r + 34) { f.hits[q.key] = state.tick + 20; strike(state, p, q, p.x, p.y, 60, 'bone', 4); }
+  } else if (f.kind === 'sand') { // an hourglass on the ground: what is in the sand is held, and wears down
+    const r = 130 * Math.min(1, f.t / 12);
+    if (p.area === 'planet') for (const q of targets(state)) if (!q.boss && Math.hypot(q.x - f.x, (q.y - f.y) * 1.4) <= r + q.r) { q.hold?.(6); if (f.t % 40 === 0) q.hit?.(p, crew(state), 1); }
   } else if (f.kind === 'spikes') {
     if (f.t % 4 === 0 && f.t <= 28) {
       const d = 30 + f.t / 4 * 58, x = f.x + f.dx * d, y = f.y + f.dy * d;
