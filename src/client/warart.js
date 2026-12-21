@@ -4,7 +4,7 @@
 
 import { VIEW_W as W, VIEW_H as H } from '../sim/space.js';
 import * as War from '../sim/war.js';
-import { BUILT, BLOCKS, SIDES, CITIES, ENGINES, STANDARDS, HALF, DEEP, GATE, at, cityAt, ground, other, standingIn } from '../sim/warcity.js';
+import { SIDES, CITIES, ENGINES, HALF, DEEP, GATE, at, cityAt, ground, other, standingIn, town } from '../sim/warcity.js';
 import { edge } from '../sim/empyrean.js';
 import { hash, noise } from '../sim/smallplanet.js';
 import { shadow, holdBar } from './planetdraw.js';
@@ -76,31 +76,77 @@ const horn = (b, L, x, y, r, tall) => { for (const s of [-1, 1]) for (let j = 0;
 const ring = (b, L, x, y, r) => { b.rect(x - r, y, r * 2 + 1, 1, L.trim[1]); b.set(x - r, y, L.trim[2]); b.set(x + r, y, L.trim[2]); };
 const hang = (b, L, x, y, w, h) => { b.rect(x, y, w, h, L.cloth[1]); b.rect(x, y, 1, h, L.cloth[0]); b.rect(x + w - 1, y, 1, h, L.cloth[2]); b.rect(x + (w >> 1), y + (h >> 1) - 1, 1, 2, L.trim[0]); };
 const slope = (b, x, y, n, grow, t, from = 0) => b.taper(x, y, steps(n, j => from + j * grow), t);
-const HOMES = [ // eight shapes of home over a body whose top is row 22: (b, L, r: its roof, side)
-  (b, L, r) => { slope(b, 9, 13, 10, 0.95, r); b.rect(13, 12, 2, 5, L.wall[2]); },
-  (b, L, r) => { b.rect(1, 21, 17, 1, L.trim[1]); b.dome(9, 21, 8, r, 1); b.rect(9, 11, 1, 2, L.trim[1]); },
-  (b, L, r, side) => { plain(b, 3, 12, 13, 11, L.wall); teeth(b, side, 3, 10, 13, L.wall); b.rect(2, 21, 15, 1, r[1]); pane(b, L, 5, 15); pane(b, L, 12, 15); },
-  (b, L, r) => { slope(b, 5, 16, 7, 0.75, r); slope(b, 13, 13, 10, 0.55, r); },
-  (b, L, r) => { plain(b, 5, 9, 9, 14, L.wall); slope(b, 9, 2, 8, 0.75, r); pane(b, L, 8, 12); pane(b, L, 8, 17); },
-  (b, L, r) => { b.taper(9, 17, [5, 6, 7, 8, 9, 9], r); b.rect(3, 13, 2, 5, L.wall[2]); },
-  (b, L, r) => { plain(b, 4, 17, 11, 6, L.wall); b.rect(3, 16, 13, 1, r[1]); plain(b, 6, 11, 7, 5, L.wall); b.rect(5, 10, 9, 1, r[1]); b.rect(5, 9, 9, 1, r[0]); b.rect(2, 21, 15, 1, r[2]); },
-  (b, L, r) => { for (let j = 0; j < 11; j++) for (let i = 2; i < 17; i++) if (i >= 9 - j && j > 2) b.set(i, 12 + j, i > 13 ? r[2] : j < 5 ? r[0] : r[1]); b.rect(14, 10, 2, 6, L.wall[2]); },
-];
+// ---- the houses: no two alike. Each is put together from its own number: wings, storeys, roofs and what people have hung on it ----
+const TINT = {
+  up: [LOOK.up.wall, ['#f4f8ff', '#d8e2f0', '#b4c2d8', '#8494b0'], ['#fff0e0', '#f4d4b8', '#d4ac8c', '#a47c60'], ['#fff6cc', '#ecdca0', '#ccb878', '#988450'], ['#f8f0ff', '#e0d4ec', '#beaed0', '#8c7ca0']],
+  down: [LOOK.down.wall, ['#806c98', '#584870', '#3e3254', '#281e38'], ['#a07058', '#744838', '#523026', '#341c18'], ['#807c78', '#585452', '#3e3a3a', '#262224'], ['#985058', '#6c343c', '#4c222c', '#30141c']],
+};
+const ROOF = {
+  up: [...ROOFS.up, ['#ecdcff', '#bca0e4', '#8c70bc', '#584484'], ['#ffd8a0', '#ec9c54', '#bc6c34', '#7c441c'], ['#c8f4f4', '#74c8cc', '#469a a4'.replace(' ', ''), '#2c646c']],
+  down: [...ROOFS.down, ['#8c8890', '#5c5862', '#403c46', '#28242e'], ['#e88858', '#b85030', '#803020', '#501a14'], ['#a8a070', '#747048', '#504c30', '#322e1c']],
+};
+const TOPS = { // a roof from (x, y), w wide and d deep
+  gable: (b, x, y, w, d, t) => b.taper(x + (w - 1) / 2, y, steps(d, j => j / (d - 1) * w / 2), t, 3),
+  hip: (b, x, y, w, d, t) => b.taper(x + (w - 1) / 2, y, steps(d, j => w * (0.26 + 0.24 * j / (d - 1))), t, 3),
+  dome: (b, x, y, w, d, t) => { b.taper(x + (w - 1) / 2, y + 2, steps(d - 2, j => w / 2 * Math.sqrt(1 - (1 - (j + 1) / (d - 2)) ** 2)), t, 4); b.rect(x + (w >> 1), y, 1, 3, t[0]); },
+  barn: (b, x, y, w, d, t) => b.taper(x + (w - 1) / 2, y, steps(d, j => { const u = j / (d - 1); return w / 2 * (u < 0.45 ? 0.15 + u * 1.3 : 0.735 + (u - 0.45) * 0.48); }), t, 3),
+  onion: (b, x, y, w, d, t) => b.taper(x + (w - 1) / 2, y, steps(d, j => { const u = j / (d - 1); return u < 0.3 ? u * 2 : w / 2 * Math.min(1, 0.12 + Math.sin((u - 0.3) / 0.7 * 2.3) * 0.92); }), t, 5),
+  stepped: (b, x, y, w, d, t) => { for (let k = 0; k < 3; k++) { const q = Math.round(w * (0.3 - k * 0.12)), a = y + Math.round(d * k / 3), e = Math.round(d / 3) + 1; b.rect(x + q, a, w - q * 2, e, t[1]); b.rect(x + q, a, w - q * 2, 1, t[0]); b.rect(x + w - q - 2, a + 1, 2, e - 1, t[2]); b.rect(x + q, a + e - 1, w - q * 2, 1, t[3]); } },
+  twin: (b, x, y, w, d, t) => { const q = (w - 1) / 4, k = Math.max(3, Math.round(d * 0.75)); b.taper(x + q, y + d - k, steps(k, j => j / (k - 1) * q), t, 3); b.taper(x + q * 3, y, steps(d, j => j / (d - 1) * q), t, 3); },
+  lean: (b, x, y, w, d, t, r, s) => { for (let j = 0; j < d; j++) { const q = Math.round((1 - j / (d - 1)) * w * 0.8); for (let i = 0; i < w - q; i++) b.set(s ? x + i : x + w - 1 - i, y + j, j % 3 === 2 ? t[2] : i > w - q - 3 ? t[0] : t[1]); } },
+  flat: (b, x, y, w, d, t, r, s, side, wall) => { plain(b, x + 1, y + 3, w - 2, d - 2, wall); teeth(b, side, x, y + 1, w, t); b.rect(x, y + 3, w, 1, t[2]); },
+  spike: (b, x, y, w, d, t) => { b.taper(x + (w - 1) / 2, y, steps(d, j => (j / (d - 1)) ** 1.8 * w / 2), t, 4); },
+};
+const TOP_NAMES = Object.keys(TOPS);
+function paintHouse(b, L, side, n) {
+  let z = (n * 7 + 13) & 0x7fffffff;
+  const r = () => { z = (Math.imul(z, 1103515245) + 12345) & 0x7fffffff; return (z >>> 8) / 8388608; }, any = a => a[Math.floor(r() * a.length)], { w, h } = b, walls = any(TINT[side]), tops = any(ROOF[side]);
+  const stack = (x, y, d) => { b.rect(x, y, 3, d, walls[2]); b.rect(x, y, 1, d, walls[1]); b.rect(x - 1, y, 5, 1, L.trim[1]); if (side === 'down') b.rect(x, y - 1, 3, 1, L.glass[1]); };
+  const part = (x, wide, tall, roof, wall, front) => {
+    const y = h - tall, kind = wide < 10 ? any(['gable', 'spike', 'dome', 'lean', 'onion']) : any(TOP_NAMES), most = kind === 'spike' ? 0.5 : kind === 'flat' || kind === 'stepped' ? 0.34 : 0.44;
+    const d = Math.max(5, Math.min(Math.round(tall * (most - r() * 0.14)), Math.round(wide * (kind === 'spike' ? 1.3 : 0.85)) + 2)), top = y + d;
+    if (r() < 0.55 && kind !== 'flat') stack(x + 2 + Math.floor(r() * Math.max(1, wide - 7)), Math.max(1, y + Math.floor(r() * d * 0.4)), d);
+    plain(b, x + 1, top - 1, wide - 2, h - top + 1, wall);
+    TOPS[kind](b, x, y, wide, d, roof, r, r() < 0.5, side, wall);
+    b.rect(x, top, wide, 1, roof[3]);
+    if (wide > 14 && d > 9 && ['gable', 'hip', 'barn'].includes(kind) && r() < 0.6) { const c = x + (wide >> 1) - 1; b.rect(c - 1, top - 5, 5, 5, wall[1]); b.taper(c + 1, top - 7, [1, 2, 3], roof); pane(b, L, c, top - 4, 3); } // a room in the roof
+    let floors = 0;
+    for (let f = h - 8; f - 7 >= top; f -= 8) { // the storeys above the street
+      floors++;
+      if (r() < 0.4) { b.rect(x, f, wide, 1, roof[1]); b.rect(x, f + 1, wide, 1, wall[3]); } // built out over the one below
+      const many = Math.max(1, Math.floor((wide - 3) / 5)), gap = (wide - 2) / many, style = Math.floor(r() * 4), porch = r() < 0.22;
+      for (let i = 0; i < many; i++) { const a = Math.round(x + 1 + gap * (i + 0.5) - 1); if (r() < 0.12) continue; if (style === 3) { b.rect(a - 1, f - 5, 4, 4, wall[3]); b.rect(a, f - 4, 2, 3, r() < 0.5 ? L.glow : L.glass[1]); } else pane(b, L, a, f - 5, style === 1 ? 4 : 3); if (style === 2) { b.rect(a - 1, f - 5, 1, 3, roof[1]); b.rect(a + 2, f - 5, 1, 3, roof[2]); } }
+      if (porch) { b.rect(x - (x > 0 ? 1 : 0), f - 1, wide + 1, 1, L.trim[1]); for (let i = 0; i < wide; i += 2) b.set(x + i, f - 2, L.trim[2]); }
+    }
+    if (front) {
+      const dw = wide > 16 ? 5 : 3, dx = x + 2 + Math.floor(r() * (wide - dw - 3)), k = r();
+      gate(b, L, side, dx, h, dw, 7);
+      for (const a of [dx - 4, dx + dw + 2]) if (a > x + 1 && a + 2 < x + wide - 1) pane(b, L, a, h - 6);
+      if (k < 0.28 && wide > 13) { const c = r() < 0.5 ? roof : L.cloth; for (let i = 1; i < wide - 1; i++) { b.rect(x + i, h - 10, 1, 3, (i >> 1) % 2 ? c[1] : L.trim[0]); b.set(x + i, h - 8, (i >> 1) % 2 ? c[2] : L.trim[1]); } } else if (k < 0.42) hang(b, L, x + (dx > x + wide / 2 ? 2 : wide - 5), h - 13, 3, 6);
+    }
+    return { y, top, floors, c: x + (wide >> 1) };
+  };
+  const roof2 = r() < 0.6 ? tops : any(ROOF[side]), wall2 = r() < 0.7 ? walls : any(TINT[side]), k = r();
+  let main;
+  if (w >= 23 && k < 0.75) { // a house and its wing, on one side or the other
+    const a = Math.round(w * (0.52 + r() * 0.14)), left = r() < 0.5, low = Math.round(h * (0.55 + r() * 0.25));
+    part(left ? a - 1 : 0, w - a + 1, low, roof2, wall2, r() < 0.5);
+    main = part(left ? 0 : w - a, a, h, tops, walls, true);
+  } else if (w >= 19 && k > 0.6) { // a tower built onto the corner
+    main = part(0, w, Math.round(h * 0.76), tops, walls, true);
+    part(r() < 0.5 ? 0 : w - 8, 8, h, roof2, wall2, false);
+  } else main = part(0, w, h, tops, walls, true);
+  if (side === 'down') { if (r() < 0.3 && w > 14) horn(b, L, main.c, main.top - 1, Math.min(w >> 2, 6), 7); } else if (r() < 0.16) ring(b, L, main.c, Math.max(0, main.y), 2);
+  if (r() < 0.14) { const y = Math.min(h - 14, main.top + 4); b.rect(main.c - 2, y, 5, 4, L.trim[1]); b.rect(main.c - 1, y + 1, 3, 2, side === 'up' ? '#ffffff' : L.glow); b.rect(main.c, y + 1, 1, 2, '#1c1430'); } // the house looks back
+  if (r() < 0.3) { const green = side === 'up' ? ['#7cc070', '#b4e8a0', '#ff9cc4'] : ['#6c4438', '#9c5c40', '#ffb030'], a = 1 + Math.floor(r() * (w - 6)); b.rect(a, h - 2, 4, 2, green[0]); b.rect(a, h - 2, 2, 1, green[1]); b.set(a + 1, h - 3, green[2]); }
+}
 const MAKE = {
-  wall: [20, 16, (b, L, side) => { plain(b, 0, 3, 20, 13, L.wall); teeth(b, side, 0, 1, 20, side === 'up' ? L.wall : L.trim); b.rect(0, 5, 20, 1, L.trim[1]); b.rect(0, 14, 20, 2, L.wall[2]); }],
-  inner: [20, 19, (b, L, side) => { plain(b, 0, 3, 20, 16, side === 'up' ? L.wall : L.alt); teeth(b, side, 0, 1, 20, L.roof); b.rect(0, 5, 20, 1, L.trim[1]); hang(b, L, 8, 8, 4, 7); b.rect(0, 17, 20, 2, L.wall[2]); }],
+  post: [10, 18, (b, L, side) => { plain(b, 0, 3, 10, 15, L.wall); teeth(b, side, 0, 1, 10, side === 'up' ? L.wall : L.trim); b.rect(0, 5, 10, 1, L.trim[1]); b.rect(0, 16, 10, 2, L.wall[2]); }], // the city wall, a stretch at a time
+  ipost: [10, 21, (b, L, side) => { plain(b, 0, 3, 10, 18, side === 'up' ? L.wall : L.alt); teeth(b, side, 0, 1, 10, L.roof); b.rect(0, 5, 10, 1, L.trim[1]); hang(b, L, 3, 9, 4, 6); }],
   tower: [17, 38, (b, L, side, n) => {
     plain(b, 2, 15, 13, 23, L.wall); b.rect(1, 14, 15, 1, L.trim[1]); b.rect(1, 36, 15, 2, L.wall[2]);
     if (side === 'up') { teeth(b, side, 1, 12, 15, L.wall); b.dome(8, 13, 6, n ? L.roof : L.alt, 1.2); b.rect(8, 3, 1, 3, L.trim[1]); ring(b, L, 8, 2, 2); } else { slope(b, 8, 2, 12, 0.55, n ? L.roof : L.alt); horn(b, L, 8, 13, 6, 8); }
     pane(b, L, 7, 19, 4); if (n) hang(b, L, 6, 26, 5, 7); else pane(b, L, 7, 28, 4);
-  }],
-  house: [19, 34, (b, L, side, n) => {
-    const k = n >> 2, r = ROOFS[side][n % 4];
-    plain(b, 2, 22, 15, 12, L.wall); b.rect(2, 33, 15, 1, L.wall[2]);
-    HOMES[k](b, L, r, side);
-    gate(b, L, side, 8, 34, 3, 7); pane(b, L, 4, 26); pane(b, L, 13, 26);
-    if (side === 'down' && n % 3 === 0) horn(b, L, 9, 21, 7, 6);
-    if (side === 'up' && n % 5 === 0) { b.rect(3, 31, 4, 2, '#7cc070'); b.set(4, 30, '#ff9cc4'); b.set(6, 30, '#ffffff'); } // flowers under the window
   }],
   store: [15, 18, (b, L, side, n) => { const r = ROOFS[side][n]; plain(b, 1, 8, 13, 10, L.wall); b.taper(7, 2, [3, 5, 6, 7, 7, 7], r); gate(b, L, side, 4, 18, 7, 7); if (side === 'down') teeth(b, side, 2, 2, 11, L.trim); }],
   barracks: [45, 29, (b, L, side, n) => {
@@ -188,11 +234,15 @@ const MAKE = {
     for (const y of [7, 19]) b.rect(3, y, 14, 1, L.trim[2]);
   }],
 };
-const LOOKS = { house: 32, tower: 2, barracks: 2, stall: 8, spire: 4, statue: 2, tree: 3, store: 4 }, pics = new Map();
-/** A building's picture, painted the first time it is wanted. */
-function pic(kind, side, n = 0) {
-  const looks = LOOKS[kind] ?? 1, k = `${kind} ${side} ${n % looks}`;
-  if (!pics.has(k)) { const [w, h, paint] = MAKE[kind]; pics.set(k, sheet(w, h, LOOK[side].ink, b => paint(b, LOOK[side], side, n % looks))); }
+const LOOKS = { tower: 2, barracks: 2, stall: 8, spire: 4, statue: 2, tree: 3, store: 4 }, pics = new Map();
+/** A building's picture, painted the first time it is wanted. Every house has one of its own. */
+function pic(kind, side, n = 0, own = null) {
+  const k = own ? `${side}${own.id}` : `${kind} ${side} ${n % (LOOKS[kind] ?? 1)}`;
+  if (!pics.has(k)) {
+    if (pics.size > 1400) pics.clear();
+    const [w, h, paint] = own ? [own.w, own.h, paintHouse] : MAKE[kind];
+    pics.set(k, sheet(w, h, own && side === 'down' ? '#160a12' : LOOK[side].ink, b => paint(b, LOOK[side], side, own ? n : n % (LOOKS[kind] ?? 1))));
+  }
   return pics.get(k);
 }
 const stand = (g, image, x, y, wide = image.width * B, tall = image.height * B, flip = false) => {
@@ -201,29 +251,20 @@ const stand = (g, image, x, y, wide = image.width * B, tall = image.height * B, 
   if (flip) { ctx.save(); ctx.translate(Math.round(x), 0); ctx.scale(-1, 1); ctx.drawImage(image, -Math.round(wide / 2), Math.round(y - tall), Math.round(wide), Math.round(tall)); ctx.restore(); } else ctx.drawImage(image, Math.round(x - wide / 2), Math.round(y - tall), Math.round(wide), Math.round(tall));
 };
 
-/** A piece of wall running up the screen: you see its top, and its face where it ends. */
-function sideWall(g, b, x, y, side, inner) {
-  const L = LOOK[side], t = inner && side === 'down' ? L.alt : L.wall, w = b.x1 - b.x0, d = b.y1 - b.y0, tall = inner ? 102 : 84, x0 = Math.round(x - w / 2), ctx = g.ctx, box = (a, c, e, f, col) => { ctx.fillStyle = col; ctx.fillRect(Math.round(x0 + a), Math.round(y + c), Math.round(e), Math.round(f)); };
-  box(-B, -d - tall, w + B * 2, d + tall, L.ink);
-  box(0, -d - tall, w, d, t[1]); box(0, -d - tall, 6, d, t[0]); box(w - 6, -d - tall, 6, d, t[2]);
-  for (let k = 0; k < d - 6; k += 24) { box(0, -d - tall + k, 12, 12, side === 'up' ? t[0] : L.trim[1]); box(w - 12, -d - tall + k, 12, 12, side === 'up' ? t[2] : L.trim[2]); }
-  box(0, -tall, w, tall, t[2]); box(0, -tall, 6, tall, t[1]); box(0, -tall + 12, w, 6, L.trim[2]);
-}
-
 // ---- the ground ----
 const paint = list => list.map(c => rgb(...c));
 const FLOOR = {
   up: { pave: paint([[236, 228, 206], [224, 214, 190], [208, 196, 168]]), road: paint([[252, 246, 226], [242, 232, 204], [218, 202, 164]]), kerb: paint([[240, 204, 104], [222, 180, 80], [196, 150, 60]]), plaza: paint([[206, 228, 248], [190, 216, 242], [160, 190, 224]]), star: paint([[255, 238, 170], [250, 224, 136], [226, 190, 96]]),
-    yard: paint([[232, 212, 160], [222, 200, 146], [206, 182, 126]]), garden: paint([[178, 220, 146], [164, 208, 134], [142, 188, 116]]), bank: paint([[236, 220, 170], [226, 208, 156], [206, 186, 134]]), pond: paint([[140, 206, 246], [122, 190, 238], [196, 234, 255]]), court: paint([[250, 246, 236], [232, 226, 212], [206, 196, 176]]), carpet: paint([[92, 148, 230], [80, 134, 218], [246, 214, 110]]), bridge: paint([[250, 240, 214], [236, 222, 188], [214, 192, 146]]), pave2: paint([[228, 230, 226], [216, 218, 214], [200, 202, 198]]), pave3: paint([[242, 222, 196], [232, 210, 182], [216, 192, 162]]) },
+    yard: paint([[232, 212, 160], [222, 200, 146], [206, 182, 126]]), garden: paint([[178, 220, 146], [164, 208, 134], [142, 188, 116]]), bank: paint([[236, 220, 170], [226, 208, 156], [206, 186, 134]]), pond: paint([[140, 206, 246], [122, 190, 238], [196, 234, 255]]), court: paint([[250, 246, 236], [232, 226, 212], [206, 196, 176]]), carpet: paint([[92, 148, 230], [80, 134, 218], [246, 214, 110]]), bridge: paint([[250, 240, 214], [236, 222, 188], [214, 192, 146]]), lane: paint([[224, 212, 188], [212, 198, 172], [192, 176, 148]]) },
   down: { pave: paint([[62, 48, 58], [54, 40, 50], [40, 28, 38]]), road: paint([[86, 66, 72], [76, 58, 64], [54, 38, 46]]), kerb: paint([[214, 84, 34], [190, 66, 28], [130, 40, 22]]), plaza: paint([[92, 34, 34], [80, 28, 30], [56, 18, 22]]), star: paint([[196, 62, 32], [172, 48, 28], [110, 28, 22]]),
-    yard: paint([[92, 62, 48], [82, 54, 42], [66, 42, 34]]), garden: paint([[52, 44, 46], [44, 36, 40], [74, 62, 58]]), bank: paint([[112, 40, 24], [96, 32, 20], [70, 22, 16]]), pond: paint([[255, 136, 34], [240, 104, 24], [255, 214, 84]]), court: paint([[48, 34, 46], [40, 28, 38], [28, 18, 28]]), carpet: paint([[166, 30, 34], [146, 24, 30], [226, 170, 70]]), bridge: paint([[132, 112, 96], [118, 98, 84], [92, 74, 64]]), pave2: paint([[56, 48, 66], [48, 40, 58], [36, 30, 46]]), pave3: paint([[74, 50, 46], [64, 42, 40], [48, 30, 30]]) },
+    yard: paint([[92, 62, 48], [82, 54, 42], [66, 42, 34]]), garden: paint([[52, 44, 46], [44, 36, 40], [74, 62, 58]]), bank: paint([[112, 40, 24], [96, 32, 20], [70, 22, 16]]), pond: paint([[255, 136, 34], [240, 104, 24], [255, 214, 84]]), court: paint([[48, 34, 46], [40, 28, 38], [28, 18, 28]]), carpet: paint([[166, 30, 34], [146, 24, 30], [226, 170, 70]]), bridge: paint([[132, 112, 96], [118, 98, 84], [92, 74, 64]]), lane: paint([[72, 54, 60], [62, 46, 52], [46, 32, 40]]) },
 };
 const MUD = { up: paint([[206, 192, 160], [190, 174, 142], [168, 150, 120]]), down: paint([[78, 34, 24], [64, 28, 22], [48, 20, 18]]) };
 /** The colour underfoot (one square of the ground, 10 across) where the war has a say in it, or null. */
 export function warGround(i, j, x, y) {
   const c = cityAt(x, y);
   if (c) {
-    const k = ground(c.u, c.v), F = FLOOR[c.side][k];
+    const k = ground(c.side, c.u, c.v), F = FLOOR[c.side][k];
     if (!F) return null;
     if (k === 'garden' || k === 'yard' || k === 'bank') { const n = noise(x / 60, y / 60, 662); return F[n > 0.66 ? 2 : n < 0.4 ? 1 : 0]; }
     if (k === 'pond') return F[(i + j * 3) % 11 === 0 ? 2 : noise(x / 50, y / 30, 663) > 0.5 ? 1 : 0];
@@ -325,16 +366,10 @@ const LITTER = [['..e..', '..e..', 'eeeee', '..e..', '..d..', '..d..'], ['.ddd.'
 function folk(g, ws, side, cx, cy, clock, out) {
   const w = ws.war;
   if (w?.side && w.side !== side && w.stage !== 'done') return;
-  for (const [n, q] of BLOCKS.entries()) { // round and round their own block
-    const wide = q.u1 - q.u0 + 60, long = q.v1 - q.v0 + 60, all = (wide + long) * 2, [x0, y0] = at(side, q.u, q.v);
-    if (Math.abs(x0 - cx - W / 2) > W / 2 + wide / 2 + 60 || Math.abs(y0 - cy - H / 2) > H / 2 + long / 2 + 90) continue;
-    const many = q.kind === 'market' || q.kind === 'standard' ? 7 : q.kind === 'square' ? 6 : 4;
-    for (let k = 0; k < many; k++) {
-      const i = n * 7 + k, s = (((clock * (0.6 + (i % 4) * 0.16) * (k % 2 ? 1 : -1) + i * 733) % all) + all) % all;
-      const [a, b] = s < wide ? [s, 0] : s < wide + long ? [wide, s - wide] : s < wide * 2 + long ? [wide * 2 + long - s, long] : [0, all - s], [x, y] = at(side, q.u0 - 30 + a, q.v0 - 30 + b);
-      if (x < cx - 60 || x > cx + W + 60 || y < cy - 60 || y > cy + H + 90 || ground(q.u0 - 30 + a, q.v0 - 30 + b) === 'pond') continue;
-      out.push({ id: `citizen ${side}${i}`, y, draw: () => { shadow(g, x - cx, y - cy, 30); const im = troop(side, i % 3 ? 'bow' : 'foot'); stand(g, im, x - cx, y - cy + Math.round(Math.sin(clock * 0.14 + i)) * 3, im.width * (i % 4 ? 2 : 3), im.height * (i % 4 ? 2 : 3), i % 2 > 0); } });
-    }
+  for (const q of town(side).walks) { // to and fro along their own bit of street
+    const i = q.n, s = (clock * (0.6 + (i % 4) * 0.16) + i * 733) % (q.long * 2), k = (s < q.long ? s : q.long * 2 - s) / q.long, x = q.x0 + (q.x1 - q.x0) * k, y = q.y0 + (q.y1 - q.y0) * k;
+    if (x < cx - 60 || x > cx + W + 60 || y < cy - 60 || y > cy + H + 90) continue;
+    out.push({ id: `citizen ${side}${i}`, y, draw: () => { shadow(g, x - cx, y - cy, 30); const im = troop(side, i % 3 ? 'bow' : 'foot'); stand(g, im, x - cx, y - cy + Math.round(Math.sin(clock * 0.14 + i)) * 3, im.width * (i % 4 ? 2 : 3), im.height * (i % 4 ? 2 : 3), i % 2 > 0); } });
   }
 }
 /** Everything of the war that stands on the ground near the view. */
@@ -344,13 +379,12 @@ export function standingWar(g, ws, cx, cy, clock, viewer) {
   for (const side of SIDES) {
     const c = CITIES[side], mid = c.gate + c.dir * DEEP / 2;
     if (Math.abs(cx + W / 2 - c.x) > HALF + W || Math.abs(cy + H / 2 - mid) > DEEP / 2 + H + 300) continue;
-    for (const b of standingIn(cx - 310, cy - 200, cx + W + 310, cy + H + 610)) {
-      if (b.side !== side || !near(b.x, b.y, 310, 610)) continue;
+    for (const b of standingIn(side, cx - 310, cy - 200, cx + W + 310, cy + H + 610)) {
+      if (!near(b.x, b.y, 310, 610)) continue;
       const x = b.x - cx, y = b.y - cy, wide = b.x1 - b.x0;
-      if (b.kind === 'side' || b.kind === 'innerside') { add(`war ${side}${b.id}`, b.y, () => sideWall(g, b, x, y, side, b.kind === 'innerside')); continue; }
-      if (b.kind === 'wall' || b.kind === 'inner') { add(`war ${side}${b.id}`, b.y, () => { const im = pic(b.kind, side); stand(g, im, x, y + B, wide + B, im.height * B); }); continue; }
+      if (b.kind === 'post' || b.kind === 'ipost') { add(`war ${side}${b.id}`, b.y, () => stand(g, pic(b.kind, side), x, y + B)); continue; }
       add(`war ${side}${b.id}`, b.y, () => {
-        const im = pic(b.kind, side, b.n);
+        const im = pic(b.kind, side, b.n, b.kind === 'house' ? b : null);
         put(g, x - wide / 2 + 6, y - 9, wide + 9, 18, 'rgba(20,8,20,0.22)'); put(g, x - wide / 2 + 18, y + 9, wide - 21, 6, 'rgba(20,8,20,0.16)');
         const hides = viewer && viewer.y < b.y0 + 10 && viewer.y > b.y - im.height * B + 20 && Math.abs(viewer.x - b.x) < im.width * B / 2; // you are behind it: see through
         if (hides) g.ctx.globalAlpha = 0.4;
@@ -362,7 +396,7 @@ export function standingWar(g, ws, cx, cy, clock, viewer) {
     }
     // the gates, when they are shut
     const bars = War.shut(ws);
-    for (const [name, u, v, wide] of [['main', 0, 0, 240], ['citadel', 0, GATE.citadel[2], 180]]) {
+    for (const [name, u, v, wide] of [['main', 0, GATE.main[2], 240], ['citadel', 0, GATE.citadel[2], 180]]) {
       const [x, y0] = at(side, u, v), y = Math.max(y0, at(side, u, v + 38)[1]);
       if (bars(side, name) && near(x, y, 200, 200)) add(`gate ${side}${name}`, y, () => {
         const L = LOOK[side], a = x - cx - wide / 2, b = y - cy, tall = 108;
@@ -370,13 +404,9 @@ export function standingWar(g, ws, cx, cy, clock, viewer) {
         for (const k of [24, 66]) { put(g, a, b - tall + k, wide, 12, L.trim[2]); put(g, a, b - tall + k, wide, 3, L.trim[1]); }
       });
     }
-    if (bars(side, 'left')) for (const s of [-1, 1]) { // the side gates: a barred door seen end on
-      const [x, y0] = at(side, s * (HALF - 20), 2100), y = Math.max(y0, at(side, 0, 2300)[1]);
-      if (near(x, y, 60, 320)) add(`gate ${side}${s}`, y, () => { const L = LOOK[side], a = x - cx - 12, b = y - cy; put(g, a - 6, b - 284, 36, 284, L.ink); for (let k = 0; k < 270; k += 18) { put(g, a, b - 278 + k, 24, 12, L.trim[1]); put(g, a, b - 278 + k, 6, 12, L.trim[0]); } });
-    }
     folk(g, ws, side, cx, cy, clock, out);
     // the standards inside: theirs while they stand, yours once they are down
-    STANDARDS.forEach(([u, v], i) => {
+    town(side).standards.forEach(([u, v], i) => {
       const [x, y] = at(side, u, v);
       if (!near(x, y, 90, 220)) return;
       const lost = w.side && side !== w.side && (w.standards[i] <= 0 || w.stage === 'done');
