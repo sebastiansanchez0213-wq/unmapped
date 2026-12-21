@@ -158,12 +158,12 @@ function build(side) {
       let step = 10;
       for (const { t, w, h } of wants) {
         if (t === 'tower' && by.tower) continue; // one spire to a neighbourhood
-        const wide = w * 6, [a, b] = span(foot, 72), [p, q] = span(foot, 72 + (n >> 3) % 36); // every plot is as deep as every other: height goes up, not back
-        if (!free(u + 12, u + wide - 12, a + 12, b - 12) || taken(u + 6, u + wide - 6, p, q)) continue;
+        const wide = w * 6, [a, b] = span(foot, 48), [p, q] = span(foot, 48 + (n >> 3) % 20); // every plot is as deep as every other: height goes up, not back
+        if (!free(u + 12, u + wide - 12, a + 12, b - 12) || taken(u + 12, u + wide - 12, p, q)) continue;
         put('house', u, u + wide, a, b, n, { w, h, t });
         (near.get(key(pi + 50, pj + 5)) ?? near.set(key(pi + 50, pj + 5), []).get(key(pi + 50, pj + 5))).push([u, foot, t]);
-        mark(u + 6, u + wide - 6, p, q);
-        step = wide - 6;
+        mark(u + 12, u + wide - 12, p, q);
+        step = Math.max(30, wide - 18);
         break;
       }
       u += step;
