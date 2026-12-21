@@ -53,9 +53,6 @@
         b.shape((x, y) => { const d = ((x - 24) / 21) ** 2 + ((y - 23) / 9) ** 2; return d <= 1 && d > 0.78; }, T.bone, 1);
         b.ell(24, 23, 10, 10, T.plum, 3); b.ell(24, 25, 7, 5, DARK, 1); for (let x = 18; x < 31; x += 3) { b.rect(x, 21, 2, 2, '#fff4d4'); b.rect(x + 1, 28, 1, 2, '#fff4d4'); }
         for (const [x, y, q] of [[4, 22, 3.6], [40, 30, 4.4], [34, 9, 3], [13, 37, 2.6]]) { b.ell(x, y, q, q, T.blood, 2); orb(b, x, y); } }],
-      ['COILKIN', 'SPRINGS FROM PLACE TO PLACE', b => {
-        b.ell(24, 43, 12, 2.4, T.rust, 1); for (let k = 0; k < 4; k++) { const y = 39 - k * 7; b.tube([[14 + k, y], [24, y + 3], [34 - k, y - 1], [24, y - 4], [15 + k, y - 6]], 1.6, T.rust); orb(b, 24, y + 3); }
-        b.ell(24, 9, 9, 7, T.rust, 2); b.grin(18, 10, 12, 4, 2); for (const s of [-1, 1]) { b.tube([[24 + s * 4, 4], [24 + s * 9, 1]], 0.8, T.rust); orb(b, 24 + s * 9, 2); } }],
     ]],
   ];
   const FOLK = {
@@ -73,6 +70,13 @@
         b.shape((x, y) => y > 29 && y < 42 && Math.abs(x - 24) < 12 - Math.max(0, y - 36) * 0.8 - (y < 32 ? 1 : 0), T.rust, 3); b.ell(24, 30, 13, 2, T.rust, 1); b.tube([[24, 30], [24, 26]], 4.4, T.plum); for (const [x, y] of [[29, 33], [28, 34], [29, 35], [28, 36], [27, 37], [30, 36]]) b.set(x, y, '#38180c'); for (const s of [-1, 1]) { b.tube([[24 + s * 12, 33], [24 + s * 17, 35], [24 + s * 14, 38]], 1, T.rust); } }]],
   };
   FOLK.up.push(...NEW[0][1]);
+  FOLK.up.push(['COILKIN', 'SPRINGS FROM PLACE TO PLACE', b => { // an angel on a spring: cream coils, pale blue wings, a ring of gold over its head
+    const cream = ['#fffdf2', '#f4e8c8', '#d0b890', '#7c6450'], pale = ['#f0fbff', '#c0e4fc', '#8cb8e8', '#3c5890'];
+    for (const s of [-1, 1]) for (const [y, far, drop] of [[17, 21, -6], [22, 20, 0], [27, 17, 5]]) b.tube([[24 + s * 7, 24], [24 + s * 14, y - 1], [24 + s * far, y + drop]], 2.6, pale, 0.8);
+    b.ell(24, 43, 11, 2.2, cream, 1); for (let n = 0; n < 4; n++) { const y = 39 - n * 6; b.tube([[15 + n, y], [24, y + 3], [33 - n, y - 1], [24, y - 4], [16 + n, y - 5]], 1.5, cream); b.rect(23, y + 2, 2, 2, '#f4cc4c'); }
+    b.ell(24, 13, 8, 7, cream, 2); b.ell(24, 13, 4, 4, ['#ffffff', '#f4f8ff', '#ccd8ee', '#44588c']); b.ell(24, 14, 2, 2.4, pale, 1); b.rect(23, 12, 2, 2, '#ffffff'); b.rect(21, 18, 6, 1, '#a47c60');
+    for (let a = 0; a < 6.3; a += 0.1) b.set(Math.round(24 + Math.cos(a) * 9), Math.round(3 + Math.sin(a) * 2.2), Math.sin(a) > 0 ? '#e8b428' : '#fff4a0');
+  }]);
   FOLK.down.push(['CLINKERS', 'LOOK FOR WORK', b => { // now one stacked on another, the top one holding the lamp
       for (const s of [-1, 1]) { b.tube([[24 + s * 7, 36], [24 + s * 14, 37], [24 + s * 16, 44]], 1.4, T.coal, 0.8); b.tube([[24 + s * 6, 38], [24 + s * 8, 44]], 1.4, T.coal, 1); }
       const rock = (x, y, rx, ry) => b.shape((p, q) => Math.max(Math.abs(p - x) / rx, Math.abs(q - y) / ry, (Math.abs(p - x) / rx + Math.abs(q - y) / ry) * 0.74) < 1, T.coal, 3);
