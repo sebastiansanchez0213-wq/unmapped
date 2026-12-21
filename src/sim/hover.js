@@ -16,7 +16,11 @@ import { FIGHTS, jump } from './bossjump.js';
 import { tubes } from './ark.js';
 import { HELPERS, tamedBy, whatItDoes } from './helpers.js';
 import { everythingNow } from './story.js';
-import { HEAVEN } from './empyrean.js';
+import { HEAVEN, edge } from './empyrean.js';
+import { at as cityPlace } from './warcity.js';
+import { TOWNS } from './towns.js';
+import { GATE_X, GATE_Y } from './ysmere.js';
+import { PLACES } from './villages.js';
 
 export const ZOOMS = [0.2, 0.25, 0.33, 0.5, 0.75, 1, 1.5, 2, 3, 4];
 export const SIZES = [0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4, 6];
@@ -131,6 +135,31 @@ function skyCity(state, player) {
   say(player, 'THE SKY CITY. PRESS M FOR THE MAP.');
 }
 
+/** Every city there is, for hovermode's list: where you are set down in it. */
+const doorstep = t => { const d = t.doors[0]; return [d.x, d.y + d.h / 2 + 60]; };
+export const CITY_LIST = [
+  { id: 'sky', name: 'THE SKY CITY', planet: 'Stormloom' },
+  { id: 'aurelia', name: 'AURELIA', planet: 'Empyrean', at: () => cityPlace('up', 0, 330) },
+  { id: 'cinderhold', name: 'CINDERHOLD', planet: 'Empyrean', at: () => cityPlace('down', 0, 330) },
+  { id: 'front', name: 'THE FRONT', planet: 'Empyrean', at: () => [10400, edge(10400) - 170] },
+  { id: 'gloamhold', name: 'GLOAMHOLD', planet: 'Osseon', at: () => doorstep(TOWNS[0]) },
+  { id: 'tealmere', name: 'TEALMERE', planet: 'Osseon', at: () => doorstep(TOWNS[1]) },
+  { id: 'ysmere', name: 'YSMERE', planet: 'Tempus', at: () => [GATE_X - 40, GATE_Y] },
+  { id: 'dermawest', name: 'WEST VILLAGE', planet: 'Derma', at: () => [PLACES.Derma.villages[0].x, PLACES.Derma.villages[0].y] },
+  { id: 'dermaeast', name: 'EAST VILLAGE', planet: 'Derma', at: () => [PLACES.Derma.villages[1].x, PLACES.Derma.villages[1].y] },
+];
+function toCity(state, player, id) {
+  const c = CITY_LIST.find(q => q.id === id);
+  if (!c) return;
+  if (c.id === 'sky') return skyCity(state, player);
+  visit(state, c.planet);
+  const out = Object.values(state.players).filter(p => p.area === 'planet');
+  if (!out.includes(player)) return say(player, 'COULD NOT GET THERE');
+  const [x, y] = c.at();
+  out.forEach((p, k) => { Object.assign(p, { x: Math.round(x + k * 36), y: Math.round(y), frozen: 0, talk: null }); delete p.puppet; settle(state, p); if (p.safe) p.safe = [p.x, p.y]; });
+  say(player, c.name);
+}
+
 /** Switched off inside a wall: put down at the nearest open ground. */
 function settle(state, player) {
   if (player.area !== 'planet' || !state.landed) return;
@@ -193,6 +222,7 @@ export function hoverCommand(state, player, c) {
   else if (c.type === 'hoverGive') give(state, player, c.item);
   else if (c.type === 'hoverVisit') visit(state, c.planet);
   else if (c.type === 'hoverSkyCity') skyCity(state, player);
+  else if (c.type === 'hoverCity') toCity(state, player, c.city);
   else if (c.type === 'hoverSpawn') spawn(state, player, c);
   else if (c.type === 'hoverSpawnClear') { delete state.spawned?.[state.landed]; delete state.good?.life?.[state.landed]; say(player, 'ALL ANIMALS REMOVED'); }
   else if (c.type === 'hoverBoss') boss(state, player, c.boss ?? 'puppet', c.at);

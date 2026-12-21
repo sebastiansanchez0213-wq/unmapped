@@ -6,7 +6,7 @@
 // ending (V) is at the top.
 
 import { VIEW_W as W, VIEW_H as H } from '../sim/space.js';
-import { ZOOMS, SIZES, SPEEDS, GIVE, giveName } from '../sim/hover.js';
+import { ZOOMS, SIZES, SPEEDS, GIVE, giveName, CITY_LIST } from '../sim/hover.js';
 import { FIGHTS } from '../sim/bossjump.js';
 import { PLANETS, isDone, level, label } from '../sim/starchart.js';
 import { CARDS, planetPicture } from './planetcards.js';
@@ -32,6 +32,8 @@ const visit = r => ({ x: r.x + 308, y: r.y + 28, w: 76, h: 17 });
 const complete = r => ({ x: r.x + 392, y: r.y + 28, w: 96, h: 17 });
 const skyCity = r => ({ x: r.x + r.w - 372, y: r.y + 14, w: 156, h: 17 }); // on Stormloom's bar
 const EVERYTHING = { x: 664, y: 12, w: 248, h: 26 }; // skip to the Everything ending
+const TOWNS = { x: 540, y: 12, w: 114, h: 26 }; // the drop-down of every city
+const townRow = i => ({ x: 414, y: 42 + i * 25, w: 240, h: 23 });
 const SHORT = { soulmaw: 'SOULMAW', inkbeard: 'INKBEARD' }; // two bosses share a card there
 /** The boss buttons at the right of a planet's bar: each boss there, with where its START and END are. */
 const MANY = 3, ROW = 22; // a planet with more fights than this keeps them in a drop-down under one button
@@ -83,6 +85,7 @@ export class HoverPanel {
     this.menu = null; // 'animals' | 'items' | 'planets'
     this.placing = null; // an animal picked, waiting for a click on the ground: { from, i, name, n }
     this.down = 0; // how far down the animals
+    this.towns = false; // is the list of cities down?
     this.query = ''; // what has been typed in the search box
     this.pick = 0; // 0: zoom, 1: size, 2: speed
     this.row = 0; // the chosen planet bar (easiest first)
@@ -139,7 +142,12 @@ export class HoverPanel {
       if (this.menu) this.show();
     }
     if (this.menu) {
-      if ((!searching && pressed.has('x')) || pressed.has('escape') || hit(CLOSE)) this.menu = null;
+      if (this.menu !== 'planets') this.towns = false;
+      if (this.towns && (pressed.has('escape') || clicks.length)) { // a click picks a city, or puts the list away
+        const c = CITY_LIST.find((q, i) => hit(townRow(i)));
+        this.towns = false;
+        if (c) { commands.push({ type: 'hoverCity', city: c.id }); this.menu = null; sfx('open', 70); }
+      } else if (this.menu === 'planets' && hit(TOWNS)) { this.towns = true; sfx('select', 60); } else if ((!searching && pressed.has('x')) || pressed.has('escape') || hit(CLOSE)) this.menu = null;
       else if (this.menu === 'animals') {
         const step = (pressed.has('arrowdown') ? TALL : 0) - (pressed.has('arrowup') ? TALL : 0), found = this.animals();
         this.down = Math.max(0, Math.min(lowest(found.length), this.down + step));
@@ -322,7 +330,7 @@ export class HoverPanel {
       g.text(name, W / 2 - textWidth(name, 2) / 2, H - 38, 2, gold);
       return;
     }
-    g.text('PLANETS   WHEEL SCROLL  ARROWS SELECT  ENTER VISIT  C COMPLETE  1/2 BOSS (3/4 SECOND)', 24, 22, 1, gold);
+    g.text('PLANETS   WHEEL SCROLL  ENTER VISIT  C COMPLETE  1/2 BOSS (3/4 SECOND)', 24, 22, 1, gold);
     if (inRect(this.mouse, EVERYTHING)) { g.color(255, 232, 140); g.fill(EVERYTHING.x - 3, EVERYTHING.y - 3, EVERYTHING.w + 6, EVERYTHING.h + 6); }
     button(EVERYTHING, 'SKIP TO EVERYTHING ENDING  (V)', [130, 100, 30]);
     ctx.save();
@@ -346,6 +354,14 @@ export class HoverPanel {
           button(box, text, fill);
         }
       }
+    }
+    if (inRect(this.mouse, TOWNS) || this.towns) { g.color(255, 232, 140); g.fill(TOWNS.x - 3, TOWNS.y - 3, TOWNS.w + 6, TOWNS.h + 6); }
+    button(TOWNS, `CITIES  ${this.towns ? '^' : 'v'}`, [40, 120, 190]);
+    if (this.towns) { // every city, over the bars
+      const a = townRow(0), z = townRow(CITY_LIST.length - 1);
+      g.color(255, 232, 140); g.fill(a.x - 6, a.y - 6, a.w + 12, z.y + z.h - a.y + 12);
+      g.color(30, 24, 38); g.fill(a.x - 4, a.y - 4, a.w + 8, z.y + z.h - a.y + 8);
+      CITY_LIST.forEach((c, i) => { const r = townRow(i), over = inRect(this.mouse, r); g.color(...(over ? [96, 78, 40] : [48, 40, 58])); g.fill(r.x, r.y, r.w, r.h); g.text(c.name, r.x + 8, r.y + 8, 1, over ? gold : '#fff'); g.text(c.planet.toUpperCase(), r.x + r.w - 8 - textWidth(c.planet), r.y + 8, 1, grey); });
     }
     const all = PLANETS.length * STEP + 2, thumb = Math.round(TRACK.h * Math.min(1, LIST.h / all));
     g.color(36, 32, 42); g.fill(TRACK.x, TRACK.y, TRACK.w, TRACK.h);

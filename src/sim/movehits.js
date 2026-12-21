@@ -6,6 +6,7 @@ import { SIZE, punch } from './proving.js';
 import { WORLDS } from './worlds.js';
 import { FLIERS, flierAt } from './stormloom.js';
 import { targetsIn } from './works.js';
+import { targets as warTargets } from './war.js';
 import { WILDS, wildsOf, beastAt, BREAK } from './wilds.js';
 import { CFG, TYPES } from './deep.js';
 import * as Tide from './tidemother.js';
@@ -38,6 +39,8 @@ export function enemies(state) {
   const add = (x, y, r, key, health, hit, more) => list.push({ x, y, r, key, ...health, hit, ...more });
 
   if (state.landed === 'Stormloom') list.push(...targetsIn(state, ws)); // the Stillers and their bosses, under the sky city
+
+  if (state.landed === 'Empyrean') list.push(...warTargets(ws)); // the soldiers of the side you are against
 
   // the test yard's punching bags
   if (state.landed === 'Proving') (ws.bags ?? []).forEach((b, k) => {

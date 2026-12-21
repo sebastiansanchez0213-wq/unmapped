@@ -12,6 +12,8 @@ import { alien } from './natives.js';
 import { sprite, shadow } from './planetdraw.js';
 import { rgb } from './g.js';
 import { textWidth } from './pixeltext.js';
+import { cityAt, CITIES } from '../sim/warcity.js';
+import { standingWar } from './warart.js';
 
 const shades = list => list.map(c => rgb(...c));
 
@@ -91,7 +93,7 @@ export function standingEmpyrean(g, ws, cx, cy, clock, viewer) {
   looking = { ws, viewer };
   if (Boss.fighting(ws) && viewer?.puppet) return [];
   const out = [], busy = kept(), records = E.DEEDS.map((_, i) => E.spot(ws, i));
-  const free = (x, y) => y > E.top(ws) + 40 && y < E.bottom(ws) - 20 && !busy.some(([a, b, r]) => Math.abs(x - a) < r && Math.abs(y - b) < r)
+  const free = (x, y) => !E.cleared(x, y) && y > E.top(ws) + 40 && y < E.bottom(ws) - 20 && !busy.some(([a, b, r]) => Math.abs(x - a) < r && Math.abs(y - b) < r)
     && !records.some(([a, b]) => Math.abs(x - a) < 140 && Math.abs(y - b) < 140);
   const each = (cell, pad, f) => {
     for (let j = Math.floor((cy - 40) / cell); j <= Math.floor((cy + H + pad) / cell); j++) {
@@ -116,13 +118,13 @@ export function standingEmpyrean(g, ws, cx, cy, clock, viewer) {
     const seed = Math.floor(hash(i, j, 657) * 1000);
     out.push({ id: `beast ${i},${j}`, y, draw: () => critter(g, animal, x, y, seed, 99, clock, cx, cy) });
   });
-  return out;
+  return [...out, ...standingWar(g, ws, cx, cy, clock, viewer)];
 }
 
 /** The name of the land you are in, at the top of the screen. */
 export function hudBiome(g) {
   const { ws, viewer } = looking ?? {};
   if (!viewer || (Boss.fighting(ws) && viewer.puppet)) return;
-  const name = LANDS[landAt(ws, viewer.x, viewer.y)].name;
+  const town = cityAt(viewer.x, viewer.y), name = town ? CITIES[town.side].name : E.cleared(viewer.x, viewer.y) ? 'THE FRONT' : LANDS[landAt(ws, viewer.x, viewer.y)].name;
   g.shadowed(name, W / 2 - textWidth(name) / 2, 30, 1, blessed(ws, viewer.x, viewer.y) ? '#fff2b8' : '#ffb090');
 }

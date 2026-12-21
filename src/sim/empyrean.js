@@ -9,6 +9,8 @@ import { shipPlace, inHull } from './primer.js';
 import * as Boss from './puppet.js';
 import * as Sky from './heaven.js';
 import * as Story from './story.js';
+import * as War from './war.js';
+import { cityAt } from './warcity.js';
 
 // the line is always at LINE (under the rocket); how far the land reaches above and below it comes from your deeds
 const LINE = 15000, DEEP = 18000;
@@ -48,8 +50,10 @@ export const heaven = (ws, x, y) => y < edge(x) || (ws.won && ws.after >= 1);
 export const unatoned = ws => ws.deed.filter((d, i) => d === HURT && !ws.atoned[i]).length;
 export const unread = ws => ws.deed.filter((d, i) => d === HELPED && !ws.met[i]).length;
 export const unfaced = ws => ws.deed.filter((d, i) => d === HURT && !ws.faced[i]).length;
-/** The stage stays shut until every record has been looked at. */
-export const locked = ws => unread(ws) + unfaced(ws) > 0;
+/** The stage stays shut until the war is won: he is the last soldier of the side that lost. */
+export const locked = ws => !War.won(ws);
+/** No fire vents, pillars or trees here: the cities, and the ground they fight over. */
+export const cleared = (x, y) => !!cityAt(x, y, 150) || (Math.abs(x - 10400) < 620 && y > 13000 && y < 17000) || (Math.abs(x - 7420) < 230 && Math.abs(y - edge(x)) < 330) || (x > 8000 && x < 12800 && y > 13000 && y < 17000 && Math.abs(y - edge(x)) < 520);
 const nearStage = (x, y) => Math.abs(x - WX) < 750 && Math.abs(y - LINE) < 800;
 
 const mod = (a, n) => ((a % n) + n) % n;
@@ -59,6 +63,8 @@ export function spot(ws, i) {
   const x = 2600 + mod(i * 5300 + 1800, 12400), base = edge(x);
   let y = up ? base - 900 - (i % 3) * 1100 : base + 900 + (i % 3) * 1100;
   y = Math.max(top(ws) + 900, Math.min(bottom(ws) - 900, y));
+  const town = cityAt(x, y, 120); // nor inside a city's walls: it stands to the west of them
+  if (town) return [8900 - i * 60, y];
   const ship = ws.ship; // a record under the parked ship could never be reached: it stands clear of the hull instead
   if (ship && x > ship.x0 - 100 && x < ship.x1 + 100 && y > ship.y0 - 100 && y < ship.y1 + 100) return [x, up ? ship.y0 - 150 : ship.y1 + 150];
   return [x, y];
@@ -82,6 +88,7 @@ export const vent = (h, clock) => Math.max(0, Math.sin(clock * 0.02 + h * 30));
 function solid(ws, x, y, player) {
   if (player?.puppet && Boss.walled(x, y, ws)) return true;
   if (x < 40 || y < top(ws) + 40 || x > MW - 40 || y > bottom(ws) - 40) return true;
+  if (War.solid(ws, x, y)) return true;
   return x > STAGE.x0 && x < STAGE.x1 && y > STAGE.top && y < STAGE.lip; // the back of the stage
 }
 
@@ -112,16 +119,25 @@ function inReach(ws, player) {
 
 /** He is beaten: the whole game is, too. Light floods down, and you are lifted to heaven's gates. */
 function finish(state, ws, out) {
+  const side = ws.war?.side;
   Object.assign(ws, { won: true, after: 0, wonT: 0, beatenOnce: true });
   for (const name of PLANETS) if (!state.progress.done.includes(name)) state.progress.done.push(name);
   state.progress.beaten = true;
   for (const p of out) {
     Object.assign(p, { x: HEAVEN.x, y: HEAVEN.y + 170, safe: [HEAVEN.x, HEAVEN.y + 170], frozen: 60 });
     say(p, 'YOU BEAT THE GAME');
-    tell(p, ...(p.talk?.lines ?? []), 'The fire goes out, field by field, and the light runs down to fill it.',
+    if (side) tell(p, ...(p.talk?.lines ?? []), side === 'up' ? 'The fire goes out, field by field, and the light runs down to fill it. Aurelia rings every bell it has.' : 'Cinderhold roars. The gold gates of heaven are thrown down, and the chair above them is empty. It is yours: you won it.',
+      'UNMAPPED+ is open too: press U. Freeze one of every item and every living thing, on every world, into the Ark.');
+    else tell(p, ...(p.talk?.lines ?? []), 'The fire goes out, field by field, and the light runs down to fill it.',
       'Gold gates stand open in front of you. This is heaven.',
       'Below the gates lie his mask and hat, and beside them a pair of wings. Take one. Which you take is how your story ends.',
       'UNMAPPED+ is open too: press U. Freeze one of every item and every living thing, on every world, into the Ark.');
+  }
+  if (side && out[0] && !ws.took) { // the side you fought for is your ending
+    out[0].choice = { id: side === 'up' ? 'take_wings' : 'take_mask' };
+    const words = out[0].talk?.lines ?? [];
+    Story.takeChoose(state, ws, out[0], 0);
+    tell(out[0], ...words, ...out[0].talk.lines);
   }
 }
 
@@ -142,7 +158,7 @@ export const empyrean = {
   solid,
 
   command(state, ws, player, c) {
-    if (c.type === 'choose') return Story.takeChoose(state, ws, player, c.k);
+    if (c.type === 'choose') return War.choose(state, ws, player, c.k) || Story.takeChoose(state, ws, player, c.k);
     if (c.type === 'miniDone' && player.mini?.id === 'bug' && player.puppet) { // the Bug's desktop, remembered
       player.mini = { n: player.mini.n, id: null };
       Boss.bugDone(ws, player, !!c.won, Object.values(state.players).filter(p => p.area === 'planet'));
@@ -164,9 +180,11 @@ export const empyrean = {
     player.safe = [PAD.x + 60, PAD.y - 24];
     const h = ws.deed.filter(d => d === HELPED).length, b = ws.deed.filter(d => d === HURT).length;
     if (ws.won) return tell(player, 'HEAVEN. The fire is out for good.', 'North of the great stage the gates stand open, and Pip is waiting there. There is still plenty to see.');
-    tell(player, 'EMPYREAN. Above you, gold light and soft white ground. Below, fire. The line between them runs right under your rocket.',
-      h + b === 0 ? 'Your choices left no records. Far to the east stands a great stage, its curtain waiting.'
-        : `${h} records of help are set in the light; ${b} records of harm are set in the fire. Far to the east stands a great stage.`);
+    if (ws.war?.side) return tell(player, 'EMPYREAN. The war is where you left it.');
+    tell(player, 'EMPYREAN. Above you, gold light and soft white ground. Below, fire. The line between them runs right under your rocket, and two armies are fighting over it.',
+      'North-east stands AURELIA, the city of light. South-east stands CINDERHOLD, the city of fire. A herald of each is waiting for you just east of here.',
+      h + b === 0 ? 'Far to the east stands a great stage, its curtain shut.'
+        : `${h} records of help are set in the light; ${b} records of harm are set in the fire. Far to the east stands a great stage, shut.`);
   },
 
   walked(state, ws, player) {
@@ -175,7 +193,7 @@ export const empyrean = {
     if (!heaven(ws, player.x, player.y)) {
       if (!ws.won) { // fire vents in hell
         const v = nearest(700, 611, 0.4, player.x, player.y);
-        if (v && v[3] < 60 && vent(v[2], ws.clock) > 0.6 && Math.hypot(v[0] - PAD.x, v[1] - PAD.y) > 500 && !nearStage(v[0], v[1])) sendBack(player, 'THE FIRE TAKES YOU BACK');
+        if (v && v[3] < 60 && vent(v[2], ws.clock) > 0.6 && Math.hypot(v[0] - PAD.x, v[1] - PAD.y) > 500 && !nearStage(v[0], v[1]) && !cleared(v[0], v[1])) ws.war?.side ? War.hurt(ws, player, edge) : sendBack(player, 'THE FIRE TAKES YOU BACK');
       }
     } else if (Math.hypot(player.x - player.safe[0], player.y - player.safe[1]) > 500) player.safe = [Math.round(player.x), Math.round(player.y)];
   },
@@ -199,6 +217,7 @@ export const empyrean = {
       if (ws.after < 1) ws.after = Math.min(1, ws.after + 0.004);
       return;
     }
+    if (!Boss.fighting(ws)) War.tick(state, ws, out.filter(p => !p.puppet), edge, (x, y) => solid(ws, x, y));
     // amending a record: hold E beside it
     let amending = null;
     for (const p of out) {
@@ -222,16 +241,17 @@ export const empyrean = {
   },
 
   target(state, ws, player) {
-    return Boss.puppetTarget(ws, player) ?? (Sky.open(ws) ? Story.takeTarget(ws, player) ?? Sky.target(ws, player, DEEDS) : inReach(ws, player));
+    return Boss.puppetTarget(ws, player) ?? (Sky.open(ws) ? Story.takeTarget(ws, player) ?? Sky.target(ws, player, DEEDS) : War.target(ws, player, edge) ?? inReach(ws, player));
   },
 
   use(state, ws, player) {
     const out = Object.values(state.players).filter(p => p.area === 'planet');
     if (Boss.puppetTarget(ws, player)?.curtain && !ws.won && locked(ws)) {
-      return tell(player, 'THE GREAT STAGE is shut.', unread(ws) ? 'Some records of help are still unread in the light.' : 'Some records of harm are still unread in the fire.');
+      return tell(player, 'THE GREAT STAGE is shut.', ws.war?.side ? 'Somebody behind the curtain is waiting to see who wins the war.' : 'Behind the curtain somebody is laughing. Nothing here opens until the war is over, and the war needs you to pick a side.');
     }
     if (Boss.puppetUse(state, ws, player, out)) return;
     if (Sky.open(ws)) return void (Story.takeUse(state, ws, player) || Sky.use(state, ws, player, DEEDS));
+    if (War.use(ws, player, edge)) return;
     const t = inReach(ws, player);
     if (t?.record === undefined) return;
     const i = t.record, name = DEEDS[i][1];
@@ -246,12 +266,10 @@ export const empyrean = {
   },
 
   /** The next thing to walk to, for the arrow. */
-  next(ws) {
+  next(ws, from) {
     if (Boss.fighting(ws)) return null;
     if (ws.won) return !ws.took ? [(Story.TAKES.mask[0] + Story.TAKES.wings[0]) / 2, Story.TAKES.mask[1]] : !ws.sky?.pip ? Sky.PIP : null;
-    for (let i = 0; i < N; i++) if (ws.deed[i] === HELPED && !ws.met[i]) return spot(ws, i);
-    for (let i = 0; i < N; i++) if (ws.deed[i] === HURT && !ws.faced[i]) return spot(ws, i);
-    return [Boss.CURTAIN.x, Boss.CURTAIN.y];
+    return War.next(ws, edge, from) ?? [Boss.CURTAIN.x, Boss.CURTAIN.y];
   },
 
 
@@ -264,10 +282,11 @@ export const empyrean = {
     }
     const h = unread(ws), b = unfaced(ws), left = unatoned(ws);
     return [
-      [h === 0 ? 'RECORDS OF HELP: READ' : `READ THE RECORDS OF HELP (${h} LEFT)`, h === 0],
-      [b === 0 ? 'RECORDS OF HARM: REVIEWED' : `REVIEW THE RECORDS OF HARM (${b} LEFT)`, b === 0],
+      ...War.objectives(ws),
       [Boss.beaten(ws) ? 'THE PUPPET MASTER: DEFEATED. YOU BEAT THE GAME'
-        : locked(ws) ? 'THEN: THE GREAT STAGE (EAST)' : 'ON THE GREAT STAGE (EAST), PRESS E', Boss.beaten(ws)],
+        : locked(ws) ? 'THEN: THE GREAT STAGE (EAST)' : 'THE LAST SOLDIER: THE GREAT STAGE (EAST), PRESS E', Boss.beaten(ws)],
+      [h === 0 ? 'RECORDS OF HELP: READ' : `READ THE RECORDS OF HELP (${h} LEFT)`, h === 0, true],
+      [b === 0 ? 'RECORDS OF HARM: REVIEWED' : `REVIEW THE RECORDS OF HARM (${b} LEFT)`, b === 0, true],
       [left === 0 ? 'NOTHING LEFT UNAMENDED' : `AMEND THE RECORDS (HOLD E): ${left} LEFT`, left === 0, true],
     ];
   },
