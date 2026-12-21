@@ -6,6 +6,7 @@ import { ITEMS } from './items.js';
 import { fbm } from './smallplanet.js';
 import * as Aero from './aero.js';
 import * as Works from './works.js';
+import { ask } from './choice.js';
 
 export const MW = 32000, MH = 26500; // the first four chains and their outlying isles; the far sky can be added back later (FAR_CHAINS)
 export const PAD = { x: 20400, y: 16700, down: 17700 };
@@ -432,6 +433,12 @@ export const stormloom = {
   walked() {},
   /** The choice after a boss: take its power into Cloud Shot, or not. */
   command(state, ws, player, c) {
+    if (c.type === 'choose' && player.choice?.id === 'cloudkind') { // which kind of cloud shot, before the battle
+      const w = Works.grow(ws), k = player.kit ??= { slots: ['slash', 'dash'], cool: [0, 0, 0], n: 0 };
+      if (c.k === 0) { player.choice = null; player.cloudStep = w.step; }
+      else { const i = Math.max(0, Works.CLOUD_KINDS.findIndex(q => q[0] === (k.cloud ?? null))); k.cloud = Works.CLOUD_KINDS[(i + 1) % Works.CLOUD_KINDS.length][0]; ask(player, 'cloudkind', Works.cloudKindText(player), 'USE THIS ONE', 'NEXT KIND'); }
+      return true;
+    }
     if (c.type !== 'choose' || player.choice?.id !== 'absorb') return false;
     player.choice = null;
     const w = Works.grow(ws), id = w.pending.shift();

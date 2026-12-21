@@ -33,7 +33,6 @@ export const MOVES = {
   slashdash: ['SLASH DASH', 'Dash in a red blur, and cut everything you pass through.', 28, [255, 110, 120], 'THE RAZOR WIND'],
   gustdash: ['GUST DASH', 'Dash, and throw everything near you aside.', 30, [200, 235, 255], 'THE WINDCALLER'],
   springdash: ['SPRING DASH', 'Bounce forward. Press again in the air: two more bounces, each one farther.', 30, [200, 255, 190], 'THE COILED STEM'],
-  greatsword: ['GREATSWORD', 'A great blade. Press again and again: swing, backswing, then a full circle. Far stronger than SLASH.', 16, [235, 244, 255], 'THE GREAT BLADE'],
   rod: ['CLOUD SHOT', 'A little piece of cloud, thrown where you aim. It hurts what it hits.', 20, [196, 232, 255], 'NIMBUS\'S CLOUD'], // (lent in the Works, and sold there afterwards)
 };
 export const MOVE_IDS = Object.keys(MOVES);
@@ -54,7 +53,7 @@ export const PASSIVE = new Set();
 /** Where the hidden ones lie: two to a planet. */
 export const HIDDEN = {
   Primer: ['blink'], Stormloom: ['float', 'thunder', 'gustdash'], Corona: ['pulse', 'blister', 'springdash'], Flesheng: ['grapple', 'lash', 'slashdash'], Osseon: ['spikes', 'wisps'],
-  Tempus: ['stop', 'rewind', 'echodash'], Circuitra: ['homing', 'beam'], Derma: ['echo'], Empyrean: ['fire', 'halo', 'greatsword'],
+  Tempus: ['stop', 'rewind', 'echodash'], Circuitra: ['homing', 'beam'], Derma: ['echo'], Empyrean: ['fire', 'halo'],
 };
 export const RANGE = 460;
 export function kit(player) {
@@ -169,7 +168,6 @@ function use(state, p, c) {
   if (id === 'float' && p.power?.kind === 'float' && p.area === 'planet') return land(state, p); // the same key brings you down
   if (id === 'veil' && p.power?.kind === 'veil') { p.power.life = p.power.t + 1; return; }
   if (id === 'stop') { const on = state.moveFx?.find(f => f.kind === 'stop' && f.who === p.id && f.life > 1e8); if (on) { on.life = on.t + 24; return; } }
-  const gsStep = id === 'greatsword' && k.gs && state.tick <= k.gs.until ? k.gs.n % 3 : 0;
   const springOpen = id === 'springdash' && k.spring && k.spring.n > 0 && state.tick <= k.spring.until, bounceNo = springOpen ? 3 - k.spring.n : 0;
   const q = CHARGED.has(id) ? Math.min(1, (k.charging?.slot === slot ? k.charging.t : 0) / 60) : 0;
   if (CHARGED.has(id)) delete k.charging;
@@ -181,7 +179,7 @@ function use(state, p, c) {
   if (id === 'springdash') { // two more bounces within a moment, then the wait
     if (springOpen) { k.spring.n--; k.spring.until = state.tick + 50; k.cool[slot] = k.spring.n > 0 ? 0 : MOVES[id][2]; if (k.spring.n <= 0) delete k.spring; }
     else { k.spring = { n: 2, until: state.tick + 50 }; k.cool[slot] = 0; }
-  } else k.cool[slot] = id === 'greatsword' ? [16, 16, 46][gsStep] : MOVES[id][2];
+  } else k.cool[slot] = MOVES[id][2];
   k.n++;
   const a = aim(state, p, c), deck = p.area === 'deck';
   const base = { x: p.x, y: p.y, who: p.id, lift: deck ? 0 : p.lift ?? 0, on: deck ? 'deck' : state.landed };
@@ -197,14 +195,6 @@ function use(state, p, c) {
   if (id === 'slingshot') { // a stone, lobbed as far as you held
     const far = 150 + 430 * q, d = Math.hypot(a.x - p.x, a.y - p.y) || 1, reach = a.t || Number.isFinite(c.ax) ? Math.min(far, d) : far, tx = p.x + a.dx * reach, ty = p.y + a.dy * reach, dur = 14 + Math.round(reach / 30);
     add(state, { ...base, kind: 'fireball', stone: q < 0.34 ? 'stone1' : q < 0.75 ? 'stone2' : 'stone3', q, sx: p.x, sy: p.y, tx, ty, z: 20, dur, life: dur, trail: [] });
-    return;
-  }
-  if (id === 'greatsword') { // three swings in a row, each heavier: a swing, a backswing, and a full circle
-    const st = gsStep;
-    k.gs = { n: st + 1, until: state.tick + 46 };
-    const big = st === 2, ang = Math.atan2(a.dy, a.dx);
-    slide(state, p, a.dx, a.dy, big ? 10 : 22);
-    add(state, { ...base, kind: 'sweep', ang, r: big ? 215 : 165 + st * 15, arc: big ? Math.PI : 1.25 + st * 0.1, flip: st === 1 ? -1 : 1, dmg: [8, 9, 20][st], push: [80, 90, 170][st], col: big ? 'bone' : 'slash', big, life: big ? 22 : 16, hit: {} });
     return;
   }
   const at = (kind, more) => add(state, { ...base, kind, ...more });

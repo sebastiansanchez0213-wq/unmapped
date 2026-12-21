@@ -602,8 +602,8 @@ function bossTick(state, w, b, here, crew) {
         everyone(crew, 'VOLTA FLASHES FROM PLACE TO PLACE');
       } else if (move === 'halo') { // Vesper: a ring of blasts closes in round you, then one in the middle
         const n = hard ? 14 : 11;
-        for (let k = 0; k < n; k++) { const a2 = k * Math.PI * 2 / n + b.k; w.marks.push({ x: p.x + Math.cos(a2) * 330, y: p.y + Math.sin(a2) * 230, r: 120, t: -72 + k * 4 }); }
-        w.marks.push({ x: p.x, y: p.y, r: 170, t: -24 });
+        for (let k = 0; k < n; k++) { const a2 = k * Math.PI * 2 / n + b.k; w.marks.push({ c: 'v', x: p.x + Math.cos(a2) * 330, y: p.y + Math.sin(a2) * 230, r: 120, t: -72 + k * 4 }); }
+        w.marks.push({ c: 'v', x: p.x, y: p.y, r: 170, t: -24 });
         everyone(crew, 'A HALO OF BLASTS: STEP THROUGH A GAP, THEN OUT OF THE MIDDLE');
         b.hold = 70;
       } else if (move === 'petals') { // Vesper: a flower of slow shots that opens round them and turns
@@ -612,12 +612,12 @@ function bossTick(state, w, b, here, crew) {
         b.hold = 40;
       } else if (move === 'lanes') { // Vesper: parallel beams, one after another, with one lane left clear
         const nx = -Math.sin(aim), ny = Math.cos(aim), gap = b.k % 5;
-        for (let k = 0; k < 5; k++) if (k !== gap) w.marks.push({ x: p.x + nx * (k - 2) * 170, y: p.y + ny * (k - 2) * 170, dx: Math.cos(aim), dy: Math.sin(aim), line: true, w: 74, len: 1300, t: -56 - k * 11 });
+        for (let k = 0; k < 5; k++) if (k !== gap) w.marks.push({ c: 'v', x: p.x + nx * (k - 2) * 170, y: p.y + ny * (k - 2) * 170, dx: Math.cos(aim), dy: Math.sin(aim), line: true, w: 74, len: 1300, t: -56 - k * 11 });
         everyone(crew, 'BEAMS IN LANES: ONE LANE IS CLEAR');
         b.hold = 90;
       } else if (move === 'veilfall') { // Vesper: a curtain of falling light, left to right, with one gap
         const gap = b.k % 5;
-        for (let k = 0; k < 5; k++) if (k !== gap) w.marks.push({ x: p.x + (k - 2) * 230, y: p.y, dx: 0, dy: 1, line: true, w: 74, len: 1100, t: -52 + k * 10 });
+        for (let k = 0; k < 5; k++) if (k !== gap) w.marks.push({ c: 'v', x: p.x + (k - 2) * 230, y: p.y, dx: 0, dy: 1, line: true, w: 74, len: 1100, t: -52 + k * 10 });
         b.hold = 60;
       } else if (move === 'mirror') { // Vesper: gone in a puff, and out somewhere else with a fan, three times over
         poof(w, b.x, b.y); hop(); poof(w, b.x, b.y);
@@ -629,16 +629,16 @@ function bossTick(state, w, b, here, crew) {
         for (let k = 0; k < 8; k++) if (Math.abs(k - gap) > 1) shot(w, p.x - side * 760, p.y + (k - 3.5) * 118, side > 0 ? 0 : Math.PI, 3.4, b.id, -50);
         everyone(crew, 'A WALL SWEEPS ACROSS: FIND THE GAP');
       } else if (move === 'rend') { // Vesper: a path of blasts to where you stand, then they rush down it
-        for (let k = 0; k < 6; k++) w.marks.push({ x: b.x + dx * k / 5, y: b.y + dy * k / 5, r: 95, t: -60 + k * 4 });
+        for (let k = 0; k < 6; k++) w.marks.push({ c: 'v', x: b.x + dx * k / 5, y: b.y + dy * k / 5, r: 95, t: -60 + k * 4 });
         b.dash = { wait: 62, go: 28, vx: dx / d * 14, vy: dy / d * 14 };
         for (let k = 0; k < 8; k++) shot(w, p.x, p.y, k * 0.785 + b.k, 3, b.id, -92);
       } else if (move === 'nightfall') { // Vesper: night comes down in squares, and three of them stay dark-free
         const safe = [(b.k * 2) % 12, (b.k * 5 + 3) % 12, (b.k * 7 + 6) % 12];
-        for (let i = 0; i < 12; i++) { if (safe.includes(i)) continue; w.marks.push({ x: p.x + (i % 4 - 1.5) * 230, y: p.y + (Math.floor(i / 4) - 1) * 190, r: 105, t: -70 + ((i * 5) % 9) * 5 }); }
+        for (let i = 0; i < 12; i++) { if (safe.includes(i)) continue; w.marks.push({ c: 'v', x: p.x + (i % 4 - 1.5) * 230, y: p.y + (Math.floor(i / 4) - 1) * 190, r: 105, t: -70 + ((i * 5) % 9) * 5 }); }
         everyone(crew, 'NIGHTFALL: FIND THE SQUARES THAT STAY LIGHT');
         b.hold = 70;
       } else if (move === 'bloom') { // Vesper: poison blooms in a ring round you
-        for (let k = 0; k < 5; k++) { const a2 = k * 1.2566 + b.k, bx = p.x + Math.cos(a2) * 230, by = p.y + Math.sin(a2) * 170; w.patches.push({ x: bx, y: by, r: 130, t: -40, poison: true }); w.marks.push({ x: bx, y: by, r: 100, t: -56 }); }
+        for (let k = 0; k < 5; k++) { const a2 = k * 1.2566 + b.k, bx = p.x + Math.cos(a2) * 230, by = p.y + Math.sin(a2) * 170; w.patches.push({ x: bx, y: by, r: 130, t: -40, poison: true }); w.marks.push({ c: 'v', x: bx, y: by, r: 100, t: -56 }); }
         for (let k = 0; k < 8; k++) shot(w, b.x, b.y, k * 0.785 + b.k, 2.4, b.id);
         everyone(crew, 'POISON BLOOMS ROUND YOU');
       } else if (move === 'chorus') { // Vesper: three rings in a row, each with the gap somewhere else
@@ -648,7 +648,7 @@ function bossTick(state, w, b, here, crew) {
       } else if (move === 'rift') { // Vesper: two beams cross where you stand, and poison waits at the ends
         const a4 = b.k * 0.4;
         for (const [o, t0] of [[0, -58], [Math.PI / 2, -72]]) {
-          w.marks.push({ x: p.x, y: p.y, dx: Math.cos(a4 + o), dy: Math.sin(a4 + o), line: true, w: 66, len: 1100, t: t0 });
+          w.marks.push({ c: 'v', x: p.x, y: p.y, dx: Math.cos(a4 + o), dy: Math.sin(a4 + o), line: true, w: 66, len: 1100, t: t0 });
           for (const sgn of [-1, 1]) w.patches.push({ x: p.x + Math.cos(a4 + o) * 380 * sgn, y: p.y + Math.sin(a4 + o) * 380 * sgn, r: 120, t: -40, poison: true });
         }
         b.hold = 85;
@@ -824,6 +824,7 @@ export function tick(state, ws, crew) {
   }
   if (s.hatch) return goTo(w, w.step + 1);
 
+  if (battle && !w.live && askCloud(w, crew)) return;
   if (waves) {
     const hall = ARENAS[s.mob ?? 'heart'];
     if (!w.live) { // (wherever you are, the fog comes and gets you)
@@ -986,6 +987,19 @@ export function fightSong(step) {
 // ---- hover mode's and the admin's shortcuts ----
 export function finish(ws) { const w = grow(ws); w.scene = null; goTo(w, LAST); }
 /** Straight to a fight with Vesper: the first part, or the last. */
+/** Before a battle: each player with the cloud shot is asked which kind they want (NEXT KIND goes round the list). */
+export function cloudKindText(p) { const q = CLOUD_KINDS.find(c => c[0] === (p.kit?.cloud ?? null)) ?? CLOUD_KINDS[0]; return `CLOUD SHOT BEFORE THE FIGHT: ${q[1]}. ${q[2]}`; }
+/** True while anybody has still to answer. */
+function askCloud(w, crew) {
+  let wait = false;
+  for (const p of crew) {
+    if (p.bot || !p.kit?.slots?.includes('rod')) { p.cloudStep = w.step; continue; }
+    if (p.cloudStep === w.step) continue;
+    wait = true;
+    if (!p.choice) ask(p, 'cloudkind', cloudKindText(p), 'USE THIS ONE', 'NEXT KIND');
+  }
+  return wait;
+}
 export function toFight(ws, crew, id) {
   const w = grow(ws);
   w.scene = null;

@@ -4,6 +4,7 @@
 import { VIEW_W as W, VIEW_H as H } from '../sim/space.js';
 import * as K from '../sim/works.js';
 import { SKYLINE } from '../sim/aero.js';
+import * as V from './vesperart.js';
 
 const P = 4;
 const snap = v => Math.round(v / P) * P;
@@ -300,6 +301,7 @@ export function paintMarks(ctx, ws, cx, cy, clock) {
   for (const f of w.patches) {
     const x = f.x - px, y = f.y - py;
     if (!onScreen(x, y, 250)) continue;
+    if (f.poison) { V.poisonPool(ctx, x, y, f.r, f.t, clock); continue; } // (Vesper's: vesperart.js)
     const r = f.r * Math.min(1, (f.t + 40) / 40);
     disc(ctx, x, y, r, r / 1.5, f.poison ? 'rgba(140,50,210,0.55)' : 'rgba(150,230,255,0.55)');
     for (let k = 0; k < 14; k++) fill(ctx, x + Math.cos(k * 2.4) * r * (0.2 + (k % 5) * 0.16) - 4, y + Math.sin(k * 2.4) * r * 0.5 - 4, 8, 8, (k + Math.floor(clock / 10)) % 4 ? (f.poison ? '#c070ff' : '#e8ffff') : (f.poison ? '#7cff40' : '#60c8f0'));
@@ -323,6 +325,11 @@ export function paintMarks(ctx, ws, cx, cy, clock) {
   if (w.gust) { const x = w.gust.x - px, y = w.gust.y - py; for (let r = 40; r <= 160; r += 40) for (let k = 0; k < 10; k++) { const a = clock * 0.2 * (w.gust.pull ? -1 : 1) + k * 0.628 + r * 0.02; fill(ctx, x + Math.cos(a) * r - 6, y + Math.sin(a) * r * 0.6 - 6, 12, 12, r % 80 ? '#4c6a98' : '#9ab4d8'); } }
   for (const m of w.marks) {
     const x = m.x - px, y = m.y - py, k = Math.max(0, Math.min(1, m.t / 55)), edge = clock % 12 < 6 ? '#ff4050' : '#ffc0c0';
+    if (m.c === 'v') { // Vesper's own: rune circles and beams of violet light (vesperart.js)
+      if (m.line) V.beam(ctx, x, y, m.dx, m.dy, m.len, m.w, m.t, clock, (bx, by) => onScreen(bx, by, 100));
+      else if (onScreen(x, y, 250)) V.runeBlast(ctx, x, y, m.r, m.t, clock);
+      continue;
+    }
     if (m.line) {
       for (let u = -m.len; u < m.len; u += 20) {
         const bx = x + m.dx * u, by = y + m.dy * u;
@@ -437,8 +444,7 @@ export function standingFight(g, ws, cx, cy, clock) {
     } else if (s.c === 'volta') { // a jagged bolt of light
       for (let d = -28; d <= 28; d += 4) { const e = (Math.floor((d + 28) / 8) % 2 ? 7 : -7); along(d, e, 7, '#ffe040'); along(d, e, 3, '#ffffff'); }
     } else if (s.c === 'vesper') { // poison: a dark purple orb, green at the heart, dripping
-      disc(ctx, x, cy0, r + 4, r + 2, '#34145c'); disc(ctx, x, cy0, r - 3, r - 5, '#a050e8'); disc(ctx, x, cy0, 9, 9, '#7cff40');
-      for (let k = -1; k <= 1; k++) { const h = 6 + ((clock >> 2) + k * 3) % 4 * 4; fill(ctx, x + k * 12 - 3, cy0 + r - 2, 6, h, '#7cff40'); }
+      ctx.save(); ctx.translate(x, cy0); ctx.scale(1.6, 1.6); V.stormBead(ctx, 0, 0, clock, Math.atan2(s.vy, s.vx)); ctx.restore(); // the storm bead, bigger (vesperart.js)
     } else {
       disc(ctx, x, cy0, r + 4, r + 2, '#101830'); disc(ctx, x, cy0, r - 2, r - 4, c); disc(ctx, x - 4, cy0 - 4, 8, 8, '#ffffff');
     }
