@@ -210,12 +210,17 @@ const MAKE = {
     plain(b, 14, 58, 60, 16, L.wall); b.rect(13, 57, 62, 2, t[3]); for (const x of [20, 32, 56, 66]) pane(b, L, x, 61, 6); gate(b, L, side, 40, 74, 11, 15);
     for (const [x, y] of [[30, 28], [52, 20], [62, 38]]) { b.rect(x, y, 5, 6, t[3]); b.rect(x + 1, y + 1, 3, 4, L.glow); }
   }],
-  mawhall: [86, 78, (b, L, side) => { // a head so big that the town goes in at its mouth
-    const t = side === 'up' ? ['#d4f4dc', '#8cd0ac', '#589c80', '#386858'] : ['#ff8c68', '#d44034', '#981c28', '#480c18'];
-    b.taper(43, 14, Array.from({ length: 64 }, (_, j) => Math.round(Math.min(41, 41 * Math.sqrt(1 - Math.max(0, 1 - (j + 1) / 40) ** 2)))), t, 4);
-    for (const s of [-1, 1]) { for (let k = 0; k < 16; k++) b.rect(43 + s * (20 + k) - 2, 18 - k, 5 - (k >> 2), 2, L.trim[k > 11 ? 0 : 1]); for (let j = -8; j <= 8; j++) for (let i = -8; i <= 8; i++) if (i * i + j * j <= 64) b.set(43 + s * 19 + i, 36 + j, i * i + j * j > 45 ? t[3] : '#fff8e0'); b.rect(43 + s * 19 - 2, 34, 5, 7, '#1c1030'); b.rect(43 + s * 19 - 2, 34, 2, 2, '#ffffff'); }
-    b.rect(16, 50, 55, 28, L.dark); for (let x = 17; x < 70; x += 7) for (let j = 0; j < 7; j++) { b.rect(x + (j >> 1), 50 + j, Math.max(1, 6 - j), 1, '#fff4d4'); if (x < 30 || x > 52) b.rect(x + (j >> 1), 77 - j, Math.max(1, 6 - j), 1, '#fff4d4'); }
-    gate(b, L, side, 36, 78, 14, 18);
+  mawhall: [86, 78, (b, L, side) => { // a bud as big as a hill, its petals shut over the halls inside
+    const t = side === 'up' ? ['#ffe4ea', '#f8b0c4', '#d47c9c', '#80405c'] : ['#c08cd0', '#84509c', '#543064', '#341e40'];
+    const petal = (tip, lean, wide, shade) => { for (let y = tip; y < 66; y++) { const u = (y - tip) / (66 - tip), q = Math.round(wide * Math.sin(Math.min(1, u * 1.15) * 2.2)), x = 43 + Math.round(lean * (1 - (1 - u) ** 2 * 0.4) - lean * (1 - u) * 0.3); for (let i = -q; i <= q; i++) b.set(x + i, y, i <= -q + 1 ? t[0] : i >= q - 1 ? t[3] : shade); } };
+    petal(20, -26, 14, t[2]); petal(20, 26, 14, t[2]); petal(9, -14, 17, t[1]); petal(9, 14, 17, t[1]); petal(2, 0, 19, t[1]);
+    for (const y of [26, 38]) for (const x of [30, 41, 52]) { b.rect(x, y + (x === 41 ? -6 : 0), 5, 8, t[3]); b.rect(x + 1, y + 1 + (x === 41 ? -6 : 0), 3, 6, L.glow); }
+    plain(b, 8, 64, 70, 14, L.wall); b.rect(6, 62, 74, 3, t[3]); for (const x of [15, 25, 58, 68]) pane(b, L, x, 67, 6); gate(b, L, side, 37, 78, 12, 15);
+  }],
+  hole: [20, 16, (b, L, side) => { // a stair going down under the street
+    b.rect(0, 4, 20, 12, L.wall[3]); b.rect(1, 5, 18, 10, L.dark);
+    for (let i = 0; i < 4; i++) b.rect(3 + i, 13 - i * 2, 14 - i * 2, 2, i % 2 ? L.wall[2] : L.wall[1]);
+    for (const x of [0, 18]) { b.rect(x, 0, 2, 16, L.wall[1]); b.rect(x, 0, 1, 16, L.wall[0]); b.rect(x, 0, 2, 2, L.glow); }
   }],
   ringtower: [60, 88, (b, L, side) => { // a stalk with a ring about it that touches nothing
     const t = side === 'up' ? ['#d4f0ff', '#90c8f4', '#5e98d8', '#30508c'] : ['#e8a060', '#b06838', '#784020', '#38180c'];
@@ -460,7 +465,7 @@ export function standingWar(g, ws, cx, cy, clock, viewer) {
   const add = (id, y, draw) => out.push({ id, y, draw });
   for (const side of SIDES) {
     const c = CITIES[side], mid = c.gate + c.dir * DEEP / 2;
-    if (Math.abs(cx + W / 2 - c.x) > HALF + W || Math.abs(cy + H / 2 - mid) > DEEP / 2 + H + 300) continue;
+    if (Math.abs(cx + W / 2 - c.x) > HALF + W + 1900 || Math.abs(cy + H / 2 - mid) > DEEP / 2 + H + 1900) continue;
     for (const b of standingIn(side, cx - 310, cy - 200, cx + W + 310, cy + H + 610)) {
       if (!near(b.x, b.y, 310, 610)) continue;
       const x = b.x - cx, y = b.y - cy, wide = b.x1 - b.x0;

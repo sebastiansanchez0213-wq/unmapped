@@ -452,7 +452,7 @@ function walk(state, player) {
   }
   // flying goes anywhere (indoors, past the map's edge, the room's own walls still hold)
   const aloft = worn === 'float' && !(world && player.x > world.mapW);
-  const blocked = hover || aloft ? (a, b) => outside(state.landed, a, b) : world
+  const blocked = (hover && !(world && player.x > world.mapW)) || aloft ? (a, b) => outside(state.landed, a, b) : world
     ? (a, b) => world.solid(state.worlds[state.landed], a, b, player) || inHull(state, place, a, b) || Math.hypot(a - place.console.x, (b - place.console.y) * 1.6) < 20
     : (a, b) => solid(p, a, b, place.console);
   const dxs = x - player.x, dys = y - player.y, parts = Math.max(1, Math.ceil(Math.max(Math.abs(dxs), Math.abs(dys)) / 8)); // nothing is stepped through

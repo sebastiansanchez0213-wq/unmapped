@@ -53,7 +53,7 @@ const OPEN = { up: [['garden', 3500, 2700], ['garden', -3400, 6000], ['market', 
 const HALLS = { hive: [504, 432], conch: [576, 444], mawhall: [516, 468], ringtower: [360, 528], library: [336, 228], temple: [384, 312], forge: [384, 276], arena: [420, 300], barracks: [270, 174], spire: [102, 372] };
 
 // the small buildings: shape, how wide and how tall it may be (in squares of 6)
-const SHAPES = [['hut', 13, 21, 22, 30], ['long', 23, 33, 20, 24], ['tower', 11, 15, 36, 50], ['shop', 17, 23, 26, 30], ['tent', 19, 27, 22, 28], ['aframe', 17, 25, 24, 34], ['stack', 17, 23, 34, 46], ['court', 21, 29, 30, 36], ['glass', 19, 27, 24, 30], ['mill', 19, 23, 32, 40], ['works', 23, 29, 28, 34], ['shell', 19, 25, 26, 32], ['steps', 21, 29, 28, 36], ['gatehouse', 23, 29, 30, 34], ['mushroom', 19, 27, 26, 34], ['arch', 23, 31, 24, 32], ['pods', 19, 27, 34, 44], ['crystal', 19, 27, 30, 46], ['barrel', 27, 35, 24, 28], ['pyramid', 21, 31, 24, 32], ['igloo', 23, 33, 22, 26], ['stilts', 21, 29, 30, 40], ['disks', 17, 27, 36, 48], ['horn', 19, 27, 32, 46], ['garden', 23, 35, 30, 34], ['mound', 23, 33, 22, 26], ['ribs', 23, 29, 26, 34], ['tilt', 21, 27, 30, 40], ['bell', 17, 25, 28, 36]];
+const SHAPES = [['hut', 13, 21, 22, 30], ['long', 23, 33, 20, 24], ['tower', 11, 15, 36, 50], ['aframe', 17, 25, 24, 34], ['stack', 17, 23, 34, 46], ['court', 21, 29, 30, 36], ['glass', 19, 27, 24, 30], ['works', 23, 29, 28, 34], ['shell', 19, 25, 26, 32], ['steps', 21, 29, 28, 36], ['mushroom', 19, 27, 26, 34], ['arch', 23, 31, 24, 32], ['pods', 19, 27, 34, 44], ['crystal', 19, 27, 30, 46], ['barrel', 27, 35, 24, 28], ['pyramid', 21, 31, 24, 32], ['igloo', 23, 33, 22, 26], ['stilts', 21, 29, 30, 40], ['disks', 17, 27, 36, 48], ['horn', 19, 27, 32, 46], ['garden', 23, 35, 30, 34], ['mound', 23, 33, 22, 26], ['ribs', 23, 29, 26, 34], ['tilt', 21, 27, 30, 40], ['bell', 17, 25, 28, 36]];
 
 function build(side) {
   const c = CITIES[side], salt = side === 'up' ? 11 : 47, floor = new Uint8Array(GW * GH), home = new Uint8Array(GW * GH), took = new Uint8Array(GW * GH), list = [], inside = (r, u, v, pad) => within(r, side, u, v, pad);
@@ -86,7 +86,7 @@ function build(side) {
   // the rivers first: how many, where they come in, where they leave and how wide they run are all anybody's guess
   const water = [], rim = a => [Math.cos(a) * HALF * 1.05, DEEP / 2 + Math.sin(a) * DEEP / 2 * 1.05];
   for (let n = Math.floor(roll(2, 4)); n > 0; n--) {
-    const from = roll(0, 6.3), wet = stray(rim(from), rim(from + roll(1.6, 4.7)), 0.4), wide = roll(55, 190);
+    const from = roll(0, 6.3), wet = stray(rim(from), rim(from + roll(1.6, 4.7)), 0.4), wide = roll(130, 300);
     stroke(dRiver, wet, wide);
     water.push(...wet);
   }
@@ -190,6 +190,12 @@ function build(side) {
     const kind = GREAT[made % 4], [w, h] = HALLS[kind], u = roll(-HALF, HALF), foot = roll(0, DEEP), [a, b] = span(foot, Math.min(h - 36, 200));
     if (free(u - w / 2, u + w / 2, a, b) && !taken(u - w / 2, u + w / 2, ...span(foot, h - 36))) { raise(kind, u, foot, w, h, 0); front.push([u - w / 2 + 40, u + w / 2 - 40, c.dir * foot]); mark(u - w * 0.4, u + w * 0.4, ...[...span(foot, -170)].sort((p, q) => p - q)); made++; }
   }
+  // stairs down: a few in every city, with nothing standing over them
+  for (let i = 0, made = 0; i < 6000 && made < 9; i++) {
+    const u = roll(-HALF, HALF), foot = roll(0, DEEP), [a, b] = span(foot, 130);
+    if (!free(u - 80, u + 80, a, b) || taken(u - 80, u + 80, a, b) || list.some(q => q.kind === 'hole' && Math.hypot(q.x - c.x - u, q.y - c.gate - c.dir * foot) < 1500)) continue;
+    raise('hole', u, foot, 120, 96, 0, { air: true }); front.push([u - 70, u + 70, c.dir * foot]); made++;
+  }
   const kinds = ['barracks', 'temple', 'library', 'barracks', 'forge', 'arena', 'library', 'temple'];
   seeds.filter(s => s.kind === 'homes' && inside('city', s.u, s.v, -200) && rnd(s.u, s.v, 3) < 0.42).forEach((s, i) => { // a hall in the middle of some blocks, with houses all round it
     for (const kind of [kinds[i % kinds.length], 'barracks']) { const [w, h] = HALLS[kind]; for (let t = 0; t < 40; t++) { const u = s.u + (rnd(i, t, 5) - 0.5) * 260, foot = s.v + (rnd(i, t, 6) - 0.5) * 360, [a, b] = span(foot, h - 36); if (!blocks(u - w / 2, u + w / 2, foot, h) && free(u - w / 2, u + w / 2, a, b) && !taken(u - w / 2, u + w / 2, a, b)) { raise(kind, u, foot, w, h, i % 2); return; } } }
@@ -215,7 +221,7 @@ function build(side) {
     const n = Math.floor(rnd(u, foot, salt) * 1e6), pi = Math.floor(u / 160), pj = Math.floor(foot / 160), by = {};
     for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const q of near.get(key(pi + i + 50, pj + j + 5)) ?? []) if (Math.hypot(q[0] - u, q[1] - foot) < 260) by[q[2]] = (by[q[2]] ?? 0) + 1;
     const wants = gaps
-      ? [['hut', 11, 22], ['aframe', 11, 20], ['tent', 15, 20], ['stack', 11, 28], ['mushroom', 15, 24], ['shell', 15, 22], ['pods', 13, 26], ['crystal', 13, 26], ['pyramid', 15, 18], ['igloo', 15, 18], ['disks', 13, 30], ['horn', 13, 28], ['bell', 13, 22], ['mound', 17, 18]].map(([t, w, h], k) => ({ t, w, h, rank: (by[t] ?? 0) + rnd(n, k, 62) * 3 })).sort((a, b) => a.rank - b.rank)
+      ? [['hut', 11, 22], ['aframe', 11, 20], ['stack', 11, 28], ['mushroom', 15, 24], ['shell', 15, 22], ['pods', 13, 26], ['crystal', 13, 26], ['pyramid', 15, 18], ['igloo', 15, 18], ['disks', 13, 30], ['horn', 13, 28], ['bell', 13, 22], ['mound', 17, 18]].map(([t, w, h], k) => ({ t, w, h, rank: (by[t] ?? 0) + rnd(n, k, 62) * 3 })).sort((a, b) => a.rank - b.rank)
       : SHAPES.map(([t, w0, w1, h0, h1], k) => ({ t, w: w0 + ((n >> k) % (w1 - w0 + 1)), h: h0 + ((n >> (k + 3)) % (h1 - h0 + 1)), rank: (by[t] ?? 0) * 10 + rnd(n, k, 61) })).sort((a, b) => a.rank - b.rank).slice(0, 5);
     for (const { t, w, h } of wants) {
       if (t === 'tower' && by.tower > 1) continue;
@@ -231,12 +237,12 @@ function build(side) {
   }
   for (let v = 30; v < DEEP; v += 40) for (let u = -HALF; u < HALF; u += 40) if (rnd(u, v, 14) < 0.7 && free(u - 20, u + 20, v - 20, v + 20) && !taken(u - 20, u + 20, v - 20, v + 20)) { put('tree', u - 15, u + 15, v - 12, v + 12, Math.floor(rnd(u, v, 15) * 3)); mark(u - 20, u + 20, v - 20, v + 20); } // whatever is left over is somebody's garden
 
-  for (let i = 0, made = 0; i < 400 && made < 45; i++) { // homes on rocks that hang in the air
-    const u = roll(-HALF, HALF), v = roll(200, DEEP - 200);
-    if (!inside('city', u, v, -250) || inside('citadel', u, v, 250)) continue;
+  for (let i = 0, made = 0; side === 'up' && i < 2000 && made < 40; i++) { // only over the city of light: homes on rocks that hang over the empty land outside its walls
+    const u = roll(-HALF - 1700, HALF + 1700), v = roll(900, DEEP + 1500);
+    if (within('city', side, u, v, 500) || list.some(b => b.kind === 'skyisle' && Math.hypot(b.x - c.x - u, b.y - c.gate - c.dir * v) < 520)) continue;
     put('skyisle', u - 150, u + 150, v - 20, v + 20, Math.floor(roll(0, 4)), { air: true }); made++;
   }
-  for (let k = 14; k < water.length - 6; k += 9) { // and homes that float on the river
+  for (let k = 8; k < water.length - 6; k += 5) { // and homes that float on the river
     const [u, v] = water[k];
     if (inside('city', u, v, -200) && dRoad[cell(u, v)] > 90) put('barge', u - 120, u + 120, v - 20, v + 20, Math.floor(roll(0, 4)), { air: true });
   }

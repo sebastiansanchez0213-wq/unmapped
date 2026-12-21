@@ -10,6 +10,7 @@ import * as Boss from './puppet.js';
 import * as Sky from './heaven.js';
 import * as Story from './story.js';
 import * as War from './war.js';
+import { indoors, solidIn, doorAt, useDoor, roomAt } from './warrooms.js';
 import { cityAt, CITIES, HALF } from './warcity.js';
 
 // the line is always at LINE (under the rocket); how far the land reaches above and below it comes from your deeds
@@ -86,6 +87,7 @@ function shipBox(state) {
 export const vent = (h, clock) => Math.max(0, Math.sin(clock * 0.02 + h * 30));
 
 function solid(ws, x, y, player) {
+  if (indoors(x)) return solidIn(x, y);
   if (player?.puppet && Boss.walled(x, y, ws)) return true;
   if (x < 40 || y < top(ws) + 40 || x > MW - 40 || y > bottom(ws) - 40) return true;
   if (War.solid(ws, x, y)) return true;
@@ -188,6 +190,7 @@ export const empyrean = {
   },
 
   walked(state, ws, player) {
+    if (indoors(player.x)) return;
     player.safe ??= [PAD.x + 60, PAD.y - 24];
     if (Boss.fighting(ws) && player.puppet) return;
     if (!heaven(ws, player.x, player.y)) {
@@ -217,7 +220,7 @@ export const empyrean = {
       if (ws.after < 1) ws.after = Math.min(1, ws.after + 0.004);
       return;
     }
-    if (!Boss.fighting(ws)) War.tick(state, ws, out.filter(p => !p.puppet), edge, (x, y) => solid(ws, x, y));
+    if (!Boss.fighting(ws)) War.tick(state, ws, out.filter(p => !p.puppet && !indoors(p.x)), edge, (x, y) => solid(ws, x, y));
     // amending a record: hold E beside it
     let amending = null;
     for (const p of out) {
@@ -241,17 +244,19 @@ export const empyrean = {
   },
 
   target(state, ws, player) {
-    return Boss.puppetTarget(ws, player) ?? (Sky.open(ws) ? Story.takeTarget(ws, player) ?? Sky.target(ws, player, DEEDS) : War.target(ws, player, edge) ?? inReach(ws, player));
+    if (indoors(player.x)) return doorAt(player);
+    return Boss.puppetTarget(ws, player) ?? (Sky.open(ws) ? Story.takeTarget(ws, player) ?? Sky.target(ws, player, DEEDS) : War.target(ws, player, edge) ?? doorAt(player) ?? inReach(ws, player));
   },
 
   use(state, ws, player) {
+    if (indoors(player.x)) return void useDoor(player);
     const out = Object.values(state.players).filter(p => p.area === 'planet');
     if (Boss.puppetTarget(ws, player)?.curtain && !ws.won && locked(ws)) {
       return tell(player, 'THE GREAT STAGE is shut.', ws.war?.side ? 'Somebody behind the curtain is waiting to see who wins the war.' : 'Behind the curtain somebody is laughing. Nothing here opens until the war is over, and the war needs you to pick a side.');
     }
     if (Boss.puppetUse(state, ws, player, out)) return;
     if (Sky.open(ws)) return void (Story.takeUse(state, ws, player) || Sky.use(state, ws, player, DEEDS));
-    if (War.use(ws, player, edge)) return;
+    if (War.use(ws, player, edge) || useDoor(player)) return;
     const t = inReach(ws, player);
     if (t?.record === undefined) return;
     const i = t.record, name = DEEDS[i][1];

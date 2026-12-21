@@ -12,7 +12,9 @@ import { textWidth } from './pixeltext.js';
 import { cachedPixels, scatter, sprite, shadow, holdBar } from './planetdraw.js';
 import { apart } from './apart.js';
 import { groundOf } from './empyreanwild.js';
-import { warGround, paintWarMarks, overWar, hudWar } from './warart.js';
+import { warGround, paintWarMarks, overWar, hudWar, pic } from './warart.js';
+import { indoors, roomAt } from '../sim/warrooms.js';
+import { paintRoom, doorPrompt } from './roomart.js';
 
 const CLOUD = [rgb(246, 240, 222), rgb(236, 228, 204), rgb(255, 250, 236), rgb(226, 214, 180), rgb(240, 214, 140)];
 const ROCK = [rgb(60, 18, 14), rgb(46, 12, 10), rgb(74, 26, 18), rgb(30, 8, 6), rgb(255, 120, 30), rgb(255, 200, 60)];
@@ -34,6 +36,7 @@ let last = { ws: null, viewer: null, camX: 0, camY: 0 };
 export function paintEmpyrean(g, ws, cx, cy, clock, viewer) {
   last = { ws, viewer, camX: cx, camY: cy };
   dress(ws);
+  if (viewer && indoors(viewer.x)) { const r = roomAt(viewer.x, viewer.y); if (r) return paintRoom(g, r, cx, cy, clock, (side, n) => pic('house', side, n, { id: `cave${n}`, w: 21 + (n % 7), h: 24 + (n % 5), t: ['igloo', 'mound', 'pyramid', 'bell', 'horn', 'barrel', 'crystal', 'hut', 'arch'][n % 9] })); }
   if (Boss.fighting(ws) && viewer?.puppet) return paintStage(g, ws, clock, viewer);
   const risen = ws.won && ws.after >= 1;
   const on = (x, y, pad) => x - cx > -pad && y - cy > -pad && x - cx < W + pad && y - cy < H + pad;
@@ -106,6 +109,8 @@ export function paintEmpyrean(g, ws, cx, cy, clock, viewer) {
 
 export function shadeEmpyrean(g, ws, x, y, clock, player) {
   if (Boss.fighting(ws) && player.puppet) return overStage(g, ws, player, clock);
+  if (indoors(player.x)) return doorPrompt(g, player, last.camX, last.camY, roomAt(player.x, player.y));
+  doorPrompt(g, player, last.camX, last.camY, null);
   overWar(g, ws, last.camX, last.camY, clock);
   const light = E.heaven(ws, player.x, player.y);
   g.color(...(light ? [255, 240, 200, 24] : [120, 20, 0, 40]));
