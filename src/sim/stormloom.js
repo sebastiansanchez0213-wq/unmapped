@@ -128,7 +128,8 @@ export const BERRIES = [at0(-0.45, -0.35), at0(0.3, 0.55), at0(-0.5, 0.4), at0(0
 const [RX, RY] = at0(0.6, 0.12);
 export const ROOST = { x: RX, y: RY };
 /** The Parade Dragon's perch, a little way from the Cloudwing's. Take one, and the other is furious and leaves. */
-export const DRAGON_READY = true; // the Parade Dragon is off until its picture is approved
+export const DRAGON_READY = true;
+export const MOUNTS_ON = false; // riding is switched off for now: no Cloudwing and no Parade Dragon to tame or climb on // the Parade Dragon is off until its picture is approved
 export const DROOST = { x: RX + 250, y: RY + 10 };
 const skyCityDone = ws => { const w = Works.grow(ws); return w.step >= Works.STEPS.length - 1; };
 const MOUNTS = { bird: ['THE CLOUDWING', 'dragon'], dragon: ['THE PARADE DRAGON', 'bird'] };
@@ -310,11 +311,11 @@ function inReach(state, ws, player) {
     if (!ws.berry[i] && dist(player, ...BERRIES[i]) < 90) return { kind: 'berry', i, x: BERRIES[i][0], y: BERRIES[i][1] };
   }
 
-  if (!ws.tamed && dist(player, ROOST.x, ROOST.y) < 130) return { kind: 'tame', which: 'bird', x: ROOST.x, y: ROOST.y };
-  if (DRAGON_READY && !ws.tamed && dist(player, DROOST.x, DROOST.y) < 130) return { kind: 'tame', which: 'dragon', x: DROOST.x, y: DROOST.y };
-  if (ws.tamed && ws.lost && !ws.regained && skyCityDone(ws)) { const at = ws.lost === 'bird' ? ROOST : DROOST; if (dist(player, at.x, at.y) < 130) return { kind: 'regain', which: ws.lost, x: at.x, y: at.y }; }
+  if (MOUNTS_ON && !ws.tamed && dist(player, ROOST.x, ROOST.y) < 130) return { kind: 'tame', which: 'bird', x: ROOST.x, y: ROOST.y };
+  if (MOUNTS_ON && DRAGON_READY && !ws.tamed && dist(player, DROOST.x, DROOST.y) < 130) return { kind: 'tame', which: 'dragon', x: DROOST.x, y: DROOST.y };
+  if (MOUNTS_ON && ws.tamed && ws.lost && !ws.regained && skyCityDone(ws)) { const at = ws.lost === 'bird' ? ROOST : DROOST; if (dist(player, at.x, at.y) < 130) return { kind: 'regain', which: ws.lost, x: at.x, y: at.y }; }
 
-  if (ws.tamed && dist(player, ws.bird.x, ws.bird.y) < 150) return { kind: 'mount', x: ws.bird.x, y: ws.bird.y };
+  if (MOUNTS_ON && ws.tamed && dist(player, ws.bird.x, ws.bird.y) < 150) return { kind: 'mount', x: ws.bird.x, y: ws.bird.y };
   return null;
 }
 
@@ -422,8 +423,8 @@ export const stormloom = {
     delete player.post;
     delete player.hop;
     tell(player, 'STORMLOOM: there is no ground here. Islands hang in the clouds, and everything that lives on them learned to fly.',
-      'Bridges join the islands of a chain. To cross to another chain you will need wings that are not yours.',
-      'A big blue Cloudwing roosts on the far eastern island. It is very fond of skyberries. Pick three and take them to it.',
+      'Bridges join the islands of a chain. Some chains lie out in the open sky, past the last bridge.',
+      
       'One island to start with: berries, a pond, and the gas vents. Rope bridges lead west to a lantern marsh and east to a big island of glass.',
       'Gas vents breathe out round the rim. Stand on one when it erupts and it will throw you up to the clouds. At the edge of a cloud, press E to jump off and float softly back down.',
       'North-east of your rocket a bubble car hangs on a cable. It goes up to a city that someone built in the sky.');
@@ -579,8 +580,8 @@ export const stormloom = {
       [ws.city ? 'RIDE THE BUBBLE CAR TO THE SKY CITY: DONE' : 'RIDE THE BUBBLE CAR UP TO THE SKY CITY', !!ws.city],
       ...(ws.city ? [[`EXTRA: SKY PEARLS ${ws.pearls.length}/${Aero.PEARLS.length}`, ws.pearls.length >= Aero.PEARLS.length, true], [`EXTRA: THE FIVE GREAT SIGHTS (${ws.sights.length}/${Aero.MARKS.length})`, ws.sights.length >= Aero.MARKS.length, true],
         [`EXTRA: TUBE STOPS VISITED (${ws.stops.length}/${Aero.STOPS.length})`, ws.stops.length >= Aero.STOPS.length, true], [`EXTRA: SKY FISH CAUGHT (${ws.fish.length}/${Aero.FISH.length})`, ws.fish.length >= Aero.FISH.length, true]] : []),
-      [ws.tamed ? 'PICK SKYBERRIES: DONE' : `PICK SKYBERRIES (${Math.min(3, picked(ws))}/3)`, ws.tamed || picked(ws) >= 3],
-      [ws.tamed ? 'BEFRIEND THE CLOUDWING: DONE' : 'TAKE THEM TO THE CLOUDWING ON THE EAST SIDE', ws.tamed],
+      ...(MOUNTS_ON ? [[ws.tamed ? 'PICK SKYBERRIES: DONE' : `PICK SKYBERRIES (${Math.min(3, picked(ws))}/3)`, ws.tamed || picked(ws) >= 3],
+      [ws.tamed ? 'BEFRIEND THE CLOUDWING: DONE' : 'TAKE THEM TO THE CLOUDWING ON THE EAST SIDE', ws.tamed]] : []),
       ...[1, 2].filter(c => c < CHAINS.length).map(c => ['CROSS THE ROPE BRIDGE TO ' + CHAINS[c] + ' (' + ['X', 'WEST', 'EAST'][c] + ')', !!ws.reached[c]]),
       [ws.floated ? 'RIDE A GAS VENT UP AND FLOAT BACK DOWN: DONE' : ws.rode ? 'JUMP OFF THE CLOUD AND FLOAT DOWN' : 'RIDE A GAS VENT UP TO THE CLOUDS', !!ws.floated],
       [`FIND THE LIFE OF THE CLOUDS (${CLOUD_KINDS.filter(k => ws.seen[k]).length}/${CLOUD_KINDS.length})`, CLOUD_KINDS.every(k => ws.seen[k])],

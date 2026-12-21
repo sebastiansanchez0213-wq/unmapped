@@ -3,7 +3,7 @@
 
 import { VIEW_W as W, VIEW_H as H } from '../sim/space.js';
 import { paradeDragon, wooldrake, cloudwing, cloudwingTurned, dragonRide, rollStep } from './mountart.js';
-import { MARSH, GLASS, inMarsh, onGlass, GROUND_KINDS, marshWet, MW, MH, PAD, ISLES, onBridge, BRIDGES, BERRIES, CLOUD, CLOUD_H, GEYSERS, geyser, KINDS, POND, PATHS, SNODES, SAMPLE_NAMES, ROOST, DROOST, DRAGON_READY, FLIERS, SPECIES, WONDERS, WONDER_KINDS, CHAINS, LOOKS, coast, isleAt, flierAt } from '../sim/stormloom.js';
+import { MARSH, GLASS, inMarsh, onGlass, GROUND_KINDS, marshWet, MW, MH, PAD, ISLES, onBridge, BRIDGES, BERRIES, CLOUD, CLOUD_H, GEYSERS, geyser, KINDS, POND, PATHS, SNODES, SAMPLE_NAMES, ROOST, DROOST, DRAGON_READY, MOUNTS_ON, FLIERS, SPECIES, WONDERS, WONDER_KINDS, CHAINS, LOOKS, coast, isleAt, flierAt } from '../sim/stormloom.js';
 import { hash, fbm } from '../sim/smallplanet.js';
 import { drawCrewMember } from './outfitart.js';
 import { sfx } from './audio.js';
@@ -682,7 +682,7 @@ export function standingStorm(g, ws, cx, cy, clock, viewer) {
     const hi = kind >= 12 && kind < 20 ? CLOUD_H : 0;
     if (seen(f.x, f.y)) out.push({ id: `flier${k}`, y: f.y + 60, draw: () => { flier(ctx, f.x - cx, f.y - cy - hi, kind, clock, !f.flip, mood); if (!ws.seen[kind]) g.label(SPECIES[kind][0], f.x - cx, f.y - cy - hi + 14, 1, '#fff0b0'); } });
   });
-  if (!ws.tamed) {
+  if (!MOUNTS_ON) { /* riding is switched off */ } else if (!ws.tamed) {
     if (seen(ROOST.x, ROOST.y)) out.push({ id: 'roost', y: ROOST.y, draw: () => {
       const s = pen(ctx, ROOST.x - cx, ROOST.y - cy);
       s.oval(0, 1, 26, 9, '#7a5844'); s.oval(0, -1, 22, 6, '#a88060'); s.oval(0, -1, 16, 4, '#e8d8c0');
@@ -780,12 +780,12 @@ export function hudStorm(g, ws) {
   BERRIES.forEach(([x, y], i) => { if (!ws.berry?.[i]) dot(x, y, [76, 140, 240]); });
   WONDERS.forEach((w, i) => { dot(w.x, w.y, ws.found?.includes(i) ? [150, 120, 60] : [255, 224, 110]); });
   SNODES.forEach((n, i) => { if (!ws.got?.[i]) dot(n.x, n.y, GOLD[n.kind], 0); });
-  dot(ROOST.x, ROOST.y, [150, 210, 255], 2);
+  if (MOUNTS_ON) dot(ROOST.x, ROOST.y, [150, 210, 255], 2);
   dot(PAD.x, PAD.y, [255, 214, 90], 2);
   dot(Aero.DOCK.x, Aero.DOCK.y, [128, 255, 208], 2);
   g.label('SKY CITY CAR', at(Aero.DOCK.x, Aero.DOCK.y)[0], at(Aero.DOCK.x, Aero.DOCK.y)[1] - 14, 1, '#80ffd0');
   const [rx, ry] = at(PAD.x, PAD.y); g.label('ROCKET', rx, ry + 8, 1, '#ffd65a');
-  const [bx, by] = at(ROOST.x, ROOST.y); g.label('CLOUDWING', bx, by + 8, 1, '#bfe4ff');
+  if (MOUNTS_ON) { const [bx, by] = at(ROOST.x, ROOST.y); g.label('CLOUDWING', bx, by + 8, 1, '#bfe4ff'); }
   if (Math.floor(Date.now() / 350) % 2) { const [px, py] = at(v.x, v.y); g.color(255, 255, 255); g.fill(px - 3, py - 3, 7, 7); g.color(230, 60, 60); g.fill(px - 2, py - 2, 5, 5); }
   const key = [[[255, 224, 110], 'WONDER'], [[76, 140, 240], 'SKYBERRIES'], [[255, 190, 70], 'SAMPLES'], [[230, 60, 60], 'YOU']];
   key.forEach(([col, name], i) => { const x = MX + 12 + i * 130, y = MY + 14 + MAPH + 10; g.color(...col); g.fill(x, y, 6, 6); g.label(name, x + 12 + textWidthOf(name) / 2, y, 1, '#e8e0f4'); });

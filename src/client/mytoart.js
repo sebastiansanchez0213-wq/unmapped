@@ -7,7 +7,7 @@ import { hash } from '../sim/smallplanet.js';
 import { sfx } from './audio.js';
 import { wooldrake } from './mountart.js';
 
-const WOOLDRAKES = true; // off until the Wooldrake's picture is approved
+const WOOLDRAKES = false; // off until the Wooldrake's picture is approved
 const S = 3, GW = 33, GH = 33, MID = 16, CELL = 300;
 // [wing, wing light, markings, skin, outline]
 const DYES = [
