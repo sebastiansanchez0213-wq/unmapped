@@ -2,7 +2,7 @@
 // rope bridges, cloud trees, the creatures that fly, and the Cloudwing you ride. All square pixels, four to a dot.
 
 import { VIEW_W as W, VIEW_H as H } from '../sim/space.js';
-import { paradeDragon, wooldrake, cloudwing, cloudwingTurned, dragonRide } from './mountart.js';
+import { paradeDragon, wooldrake, cloudwing, cloudwingTurned, dragonRide, rollStep } from './mountart.js';
 import { MARSH, GLASS, inMarsh, onGlass, GROUND_KINDS, marshWet, MW, MH, PAD, ISLES, onBridge, BRIDGES, BERRIES, CLOUD, CLOUD_H, GEYSERS, geyser, KINDS, POND, PATHS, SNODES, SAMPLE_NAMES, ROOST, DROOST, DRAGON_READY, FLIERS, SPECIES, WONDERS, WONDER_KINDS, CHAINS, LOOKS, coast, isleAt, flierAt } from '../sim/stormloom.js';
 import { hash, fbm } from '../sim/smallplanet.js';
 import { drawCrewMember } from './outfitart.js';
@@ -842,10 +842,10 @@ function heading(o) {
   rides.set(id, r);
   const dx = o.x - r.x, dy = o.y - r.y, d = Math.hypot(dx, dy);
   if (d > 300) { r.trail = []; r.ang = o.face === 'left' ? Math.PI : 0; } // (it was somewhere else a moment ago)
-  else if (d > 0.5) { let da = Math.atan2(dy, dx) - r.ang; da = Math.atan2(Math.sin(da), Math.cos(da)); r.ang += da * Math.min(1, 0.12 + d * 0.01); }
+  else if (d > 0.5) { let da = Math.atan2(dy, dx) - r.ang; da = Math.atan2(Math.sin(da), Math.cos(da)); r.ang += Math.max(-0.07, Math.min(0.07, da * 0.1)); } // (a limited turning rate, so it swings round like an animal)
   const last = r.trail[0];
   if (!last || Math.hypot(o.x - last[0], o.y - last[1]) >= 5) { r.trail.unshift([o.x, o.y]); if (r.trail.length > 80) r.trail.pop(); }
-  r.x = o.x; r.y = o.y; r.moving = d > 0.5;
+  r.x = o.x; r.y = o.y; r.moving = d > 0.5; r.roll = rollStep(r, r.ang);
   return r;
 }
 export function underStorm(g, o, x, y) {
@@ -853,8 +853,8 @@ export function underStorm(g, o, x, y) {
   g.ctx.fillStyle = 'rgba(30,20,50,0.2)';
   g.ctx.fillRect(Math.round(x - 40), Math.round(y + 52), 80, 12);
   const r = heading(o), lift = o.lift ?? 0;
-  if (o.mnt === 'dragon') { const sx = x, sy = y + 8 - lift; dragonRide(g.ctx, sx, sy, r.trail.slice(0, 60).map(([tx, ty]) => [tx - o.x + sx, ty - o.y + sy]), r.ang, clockNow(), r.moving); }
-  else cloudwingTurned(g.ctx, x, y + 22 - lift, clockNow(), r.ang, true, 'back');
+  if (o.mnt === 'dragon') { const sx = x, sy = y + 8 - lift; dragonRide(g.ctx, sx, sy, r.trail.slice(0, 60).map(([tx, ty]) => [tx - o.x + sx, ty - o.y + sy]), r.ang, clockNow(), r.moving, r.hist); }
+  else cloudwingTurned(g.ctx, x, y + 22 - lift, clockNow(), r.ang, true, 'back', r.roll);
 }
 const wade = new Map(); // per person: where they were, whether they stood in water, the splashes in the air, when they last made a sound
 export function overStorm(g, o, x, y) {
@@ -902,7 +902,7 @@ export function overStorm(g, o, x, y) {
     for (const side of [-1, 1]) for (let j = 0; j < 8; j++) s.R(side * (10 - j) + sway * j / 8, 2 + j * 3, 1, 3, 'rgba(255,255,255,0.55)');
     s.oval(sway, 0, 22, 11, 'rgba(180,200,240,0.55)'); s.oval(sway - 1, -2, 18, 8, 'rgba(236,244,255,0.75)'); s.oval(sway - 3, -4, 8, 3, 'rgba(255,255,255,0.9)');
   }
-  if (o.sky && o.mnt !== 'dragon') cloudwingTurned(g.ctx, x, y + 22 - (o.lift ?? 0), clockNow(), rides.get(o.id ?? 'me')?.ang ?? (o.face === 'left' ? Math.PI : 0), true, 'front');
+  if (o.sky && o.mnt !== 'dragon') cloudwingTurned(g.ctx, x, y + 22 - (o.lift ?? 0), clockNow(), rides.get(o.id ?? 'me')?.ang ?? (o.face === 'left' ? Math.PI : 0), true, 'front', rides.get(o.id ?? 'me')?.roll);
   capsule(g.ctx, o, x, y);
 }
 
