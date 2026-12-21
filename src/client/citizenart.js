@@ -34,10 +34,6 @@
         b.shape((x, y) => y > 4 && y < 38 && Math.abs(x - 24) < 14 - Math.max(0, 14 - y) * 0.9, T.wax, 3);
         b.shape((x, y) => y > 9 && y < 34 && Math.abs(x - 24) < 8 - Math.max(0, 16 - y) * 0.9, ['#141c4c', '#1c2868', '#2c3c8c', '#8a6c48'], 3);
         for (const [x, y] of [[20, 18], [27, 15], [29, 27], [19, 30], [24, 22]]) b.set(x, y, '#ffffff'); b.ell(27, 21, 2, 2, T.gold, 1); b.rect(20, 25, 2, 2, '#90c8f4'); b.rect(25, 25, 2, 2, '#90c8f4'); }],
-      ['SUNDRY', 'FIVE PIECES THAT NEVER TOUCH', b => {
-        b.shape((x, y) => y > 27 && y < 43 && Math.abs(x - 24) < (43 - y) * 0.75, T.sky, 3); b.ell(24, 19, 7, 7, T.wax, 3); b.eye(24, 19, 4, '#d4689c');
-        b.shape((x, y) => y > 2 && y < 10 && Math.abs(x - 24) + Math.abs(y - 6) * 2 < 8, T.gold, 2);
-        for (const s of [-1, 1]) { b.shape((x, y) => Math.abs(x - (24 + s * 16)) < 4 && Math.abs(y - (23 + s * 3)) < 4, T.rose, 2); orb(b, 24 + s * 16, 23 + s * 3); } }],
       ['PLEAT', 'UNFOLDS WHEN IT TALKS', b => {
         const tri = (pts, t) => b.shape((x, y) => { let n = 0; for (let i = 0; i < 3; i++) { const [x0, y0] = pts[i], [x1, y1] = pts[(i + 1) % 3]; n += (x1 - x0) * (y - y0) - (y1 - y0) * (x - x0) >= 0 ? 1 : -1; } return Math.abs(n) === 3; }, t, 2);
         tri([[24, 22], [3, 8], [10, 34]], T.sky); tri([[24, 22], [45, 8], [38, 34]], T.sky); tri([[24, 3], [13, 24], [35, 24]], T.wax); tri([[13, 24], [35, 24], [24, 44]], T.lilac);
