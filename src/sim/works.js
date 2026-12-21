@@ -98,7 +98,7 @@ export const BOSSES = {
   haze: who('HAZE', 'THE FOG', 'haze', 360, 2, 100, ['mirage', 'drizzle', 'whiteout', 'ambush', 'drizzle', 'mirage']),
   cirra: who('CIRRA', 'THE FROST', 'cirra', 400, 2.6, 80, ['icicles', 'frost', 'blizzard', 'spray', 'icicles', 'ring']),
   volta: who('VOLTA', 'THE LIGHTNING', 'volta', 420, 3, 75, ['bolt', 'chain', 'zigzag', 'storm', 'zigzag', 'chain']),
-  vesper: who('VESPER', 'THE STORM CROWN', 'crown', 780, 1.2, 84, ['ring', 'crossfire', 'eclipse', 'spiral', 'twister', 'pounce', 'venom', 'nova', 'icicles', 'pincer', 'chain', 'crownfall', 'downpour', 'cyclone', 'zigzag', 'crossfire', 'storm', 'spiral', 'ambush', 'slam', 'pounce', 'crosswind', 'nova', 'blizzard', 'pincer', 'bolt', 'downpour'], { big: true }), // one great battle: huge, and no longer slow or kind
+  vesper: who('VESPER', 'THE STORM CROWN', 'crown', 780, 1.2, 84, ['halo', 'petals', 'lanes', 'mirror', 'nightfall', 'tide', 'rend', 'bloom', 'chorus', 'veilfall', 'rift', 'petals', 'mirror', 'lanes', 'tide', 'nightfall', 'rend', 'chorus', 'halo', 'veilfall', 'bloom', 'rift'], { big: true }), // one great battle: huge, and no longer slow or kind
 };
 
 /** What each boss leaves for Cloud Shot, if you take it: [what it is, what it does]. Taken ones are in ws.cloudPowers. */
@@ -116,7 +116,6 @@ export const STEPS = [
   { ch: 1, hatch: true, goal: 'BEAT THE STILLERS' }, // (nothing to find: it passes straight on)
   scene('below'),
   mob(1, 'heart', 'BEAT THE STILLERS', [4, 0, 0, 0], [5, 0, 0, 0], [6, 1, 0, 0]),
-  boss(2, 'west', 'BEAT SQUALL', 'squall'),
   scene('truth'),
   mob(5, 'heart', "BEAT VESPER'S STILLERS", [5, 0, 0, 0], [6, 1, 0, 0]),
   scene('duel'),
@@ -241,10 +240,10 @@ export const SCENES = {
     line(heart, 'HAZE', 'STILL A LITTLE FOGGY, DEAR. BUT HERE.', { actors: [a('vesper', 0, 200), ...team('squall', 'haze', 'cirra', 'volta')] }),
     line(heart, 'SQUALL', 'WE DO NOT LEAVE VESPER ON THEIR OWN. NOT EVER.', { actors: [a('vesper', 0, 200), ...team('squall', 'haze', 'cirra', 'volta')] }),
     line(heart, 'VOLTA', 'I AM TOO BURNT OUT TO FIGHT BUT I CAN CHEER VERY LOUDLY.', { actors: [a('vesper', 0, 200), ...team('squall', 'haze', 'cirra', 'volta')] }),
-    line(heart, 'NIMBUS', 'YOU HAVE BEATEN EVERY ONE OF THEM ONCE. NONE OF THEM WILL MAKE YOU DO IT TWICE. THAT LEAVES VESPER.', { actors: [a('vesper', 0, 200), nim] }),
+    line(heart, 'NIMBUS', 'YOU HAVE BEATEN THEIR WHOLE CROWD. THAT LEAVES VESPER.', { actors: [a('vesper', 0, 200), nim] }),
   ],
   duel: [
-    line(heart, 'VESPER', 'ENOUGH. GET BACK, ALL OF YOU. I WILL NOT WATCH YOU GET HURT FOR ME AGAIN.', { actors: [a('vesper', 130, 420), ...team('squall')] }),
+    line(heart, 'VESPER', 'ENOUGH. GET BACK, ALL OF YOU. I WILL NOT WATCH YOU GET HURT FOR ME AGAIN.', { actors: [a('vesper', 130, 420), ...team('squall', 'haze')] }),
     line(heart, 'VESPER', 'NIMBUS TAUGHT ME THIS MACHINE. I TAUGHT MYSELF WHAT IT COSTS.', { actors: [a('vesper', 130, 420), nim] }),
     line(heart, 'NIMBUS', 'VESPER, PLEASE. I AM LISTENING NOW.', { actors: [a('vesper', 130, 420), nim] }),
     line(heart, 'VESPER', 'NOW IS TWELVE YEARS LATE. I WILL PULL THE HEART MYSELF. THROUGH YOU, STRANGER.', { fx: 'alarm', actors: [a('vesper', 130, 420, 0, 200), nim] }),
@@ -272,7 +271,7 @@ export const SCENES = {
 export const stepTime = s => 150 + s.text.length * 5; // frames before a line moves on by itself
 
 // ---- the state ----
-export const fresh = () => ({ v: 4, cut: 7, rod: 'none', pending: [], asking: null, step: 0, sub: 0, live: false, power: 100, off: [false, false, false, false], foes: [], sent: 0, seen: 0, next: 180,
+export const fresh = () => ({ v: 4, cut: 8, rod: 'none', pending: [], asking: null, step: 0, sub: 0, live: false, power: 100, off: [false, false, false, false], foes: [], sent: 0, seen: 0, next: 180,
   mobs: [], bosses: [], shots: [], marks: [], patches: [], poofs: [], gust: null, n: 0,
   scene: null, wait: 0, ending: null, night: false, drag: null, home: null });
 export function grow(ws) {
@@ -282,6 +281,12 @@ export function grow(ws) {
       old.cut = 7;
       if (old.step === 5) Object.assign(old, { step: 5, live: false, bosses: [], mobs: [], shots: [], marks: [], patches: [], winds: [], scene: null, drag: null, sub: 0 }); // (the old ending: now the truth scene)
       else if (old.step >= 6) old.step = STEPS.length - 1; // (already finished: still finished)
+    }
+    if (old.cut === 7) { // Squall left the story: Vesper takes his place, and the steps after him move up one
+      old.cut = 8;
+      if (old.step > 4) old.step--;
+      else if (old.step === 4) Object.assign(old, { step: 4, live: false, mobs: [], shots: [], marks: [], patches: [], winds: [], scene: null, drag: null, sub: 0 });
+      old.bosses = (old.bosses ?? []).filter(b => !/^squall/.test(b.id));
     }
     if (old.cut === 5) { // one cloud for now: the story is the Stillers, Squall and the end
       old.cut = 6;
@@ -586,45 +591,59 @@ function bossTick(state, w, b, here, crew) {
       } else if (move === 'zigzag') { // Volta: three hops, a blow at every stop
         b.zig = 3; b.zigT = 1;
         everyone(crew, 'VOLTA FLASHES FROM PLACE TO PLACE');
-      } else if (move === 'venom') { // Vesper: poison, which keeps on hurting after you leave it
-        for (let k = 0; k < 6; k++) w.patches.push({ x: p.x + Math.cos(k * 1.047 + b.k) * 260, y: p.y + Math.sin(k * 1.047 + b.k) * 180, r: 120, t: -40, poison: true });
-        for (let k = 0; k < 8; k++) shot(w, b.x, b.y, k * 0.785 + b.k, 2.2, b.id);
-        everyone(crew, 'POISON ON THE FLOOR: IT KEEPS HURTING AFTER YOU LEAVE IT');
-      } else if (move === 'eclipse') { // Vesper's own: the dark falls where you stand and all round you
-        for (let k = 0; k < 6; k++) { const a = k * 1.047 + b.k * 0.5; w.marks.push({ x: p.x + Math.cos(a) * 340, y: p.y + Math.sin(a) * 240, r: 210, t: -75 + k * 6 }); }
-        w.marks.push({ x: p.x, y: p.y, r: 190, t: -62 });
-        for (let k = 0; k < 3; k++) w.patches.push({ x: p.x + Math.cos(k * 2.1 + b.k) * 280, y: p.y + Math.sin(k * 2.1 + b.k) * 190, r: 140, t: -40, poison: true }); // (poison on the floor)
-        everyone(crew, 'THE ECLIPSE FALLS: GET TO THE LIGHT BETWEEN');
+      } else if (move === 'halo') { // Vesper: a ring of blasts closes in round you, then one in the middle
+        const n = hard ? 14 : 11;
+        for (let k = 0; k < n; k++) { const a2 = k * Math.PI * 2 / n + b.k; w.marks.push({ x: p.x + Math.cos(a2) * 330, y: p.y + Math.sin(a2) * 230, r: 120, t: -72 + k * 4 }); }
+        w.marks.push({ x: p.x, y: p.y, r: 170, t: -24 });
+        everyone(crew, 'A HALO OF BLASTS: STEP THROUGH A GAP, THEN OUT OF THE MIDDLE');
         b.hold = 70;
-      } else if (move === 'crownfall') { // Vesper's own: a crown of blows round them, then one on you
-        for (let k = 0; k < 12; k++) { const a = k * Math.PI / 6 + b.k; w.marks.push({ x: b.x + Math.cos(a) * 430, y: b.y + Math.sin(a) * 300, r: 130, t: -60 + k * 6 }); }
-        w.marks.push({ x: p.x, y: p.y, r: 300, t: -18 });
-        for (let k = 0; k < 4; k++) w.patches.push({ x: b.x + Math.cos(k * 1.57 + 0.8) * 300, y: b.y + Math.sin(k * 1.57 + 0.8) * 210, r: 130, t: -40, poison: true });
+      } else if (move === 'petals') { // Vesper: a flower of slow shots that opens round them and turns
+        const arms = hard ? 6 : 5;
+        for (let k = 0; k < arms; k++) for (let j = -1; j <= 1; j++) shot(w, b.x, b.y, k * Math.PI * 2 / arms + b.k * 0.3 + j * 0.13, 2.8 + Math.abs(j) * 0.6, b.id, -50);
+        b.hold = 40;
+      } else if (move === 'lanes') { // Vesper: parallel beams, one after another, with one lane left clear
+        const nx = -Math.sin(aim), ny = Math.cos(aim), gap = b.k % 5;
+        for (let k = 0; k < 5; k++) if (k !== gap) w.marks.push({ x: p.x + nx * (k - 2) * 170, y: p.y + ny * (k - 2) * 170, dx: Math.cos(aim), dy: Math.sin(aim), line: true, w: 74, len: 1300, t: -56 - k * 11 });
+        everyone(crew, 'BEAMS IN LANES: ONE LANE IS CLEAR');
         b.hold = 90;
-      } else if (move === 'nova') { // Vesper's own: two rings of poison, the second through the gaps of the first
-        const n = hard ? 20 : 16;
-        for (let k = 0; k < n; k++) { shot(w, b.x, b.y, k * Math.PI * 2 / n + b.k * 0.2, 3.1, b.id, -60); shot(w, b.x, b.y, (k + 0.5) * Math.PI * 2 / n + b.k * 0.2, 3.1, b.id, -105); }
-        everyone(crew, 'TWO RINGS: THE SECOND COMES THROUGH THE GAPS OF THE FIRST');
-        b.hold = 50;
-      } else if (move === 'spiral') { // Vesper's own: a long spiral arm that sweeps round the ring
-        const n = hard ? 34 : 26, turn = b.k % 2 ? 1 : -1;
-        for (let k = 0; k < n; k++) shot(w, b.x, b.y, aim + turn * k * 0.3, 3.4, b.id, -40 - k * 4);
+      } else if (move === 'veilfall') { // Vesper: a curtain of falling light, left to right, with one gap
+        const gap = b.k % 5;
+        for (let k = 0; k < 5; k++) if (k !== gap) w.marks.push({ x: p.x + (k - 2) * 230, y: p.y, dx: 0, dy: 1, line: true, w: 74, len: 1100, t: -52 + k * 10 });
         b.hold = 60;
-      } else if (move === 'crossfire') { // Vesper's own: four beams through where you stand, one after another
-        for (let k = 0; k < 4; k++) { const a2 = k * 0.785 + b.k * 0.3; w.marks.push({ x: p.x, y: p.y, dx: Math.cos(a2), dy: Math.sin(a2), line: true, w: 58, len: 1100, t: -60 - k * 16 }); }
-        everyone(crew, 'FOUR BEAMS CROSS WHERE YOU STAND: KEEP MOVING');
-        b.hold = 80;
-      } else if (move === 'pounce') { // Vesper's own: the whole storm comes at you, and bursts where it stops
-        w.marks.push({ x: p.x, y: p.y, r: 230, t: -70 });
-        b.dash = { wait: 50, go: 26, vx: dx / d * Math.min(15, d / 26), vy: dy / d * Math.min(15, d / 26) };
-        for (let k = 0; k < 10; k++) shot(w, p.x, p.y, k * 0.628 + b.k, 3, b.id, -78);
-        everyone(crew, 'VESPER COMES FOR YOU: GET OUT FROM UNDER');
-      } else if (move === 'pincer') { // Vesper's own: two walls of poison close from either side, each with one gap
-        const gapA = b.k % 7, gapB = (b.k * 3 + 2) % 7;
-        for (let k = 0; k < 7; k++) { if (k !== gapA) shot(w, p.x - 620, p.y + (k - 3) * 105, 0, 3.3, b.id, -45); if (k !== gapB) shot(w, p.x + 620, p.y + (k - 3) * 105, Math.PI, 3.3, b.id, -45); }
-        everyone(crew, 'TWO WALLS CLOSE IN: FIND THE GAP IN EACH');
-      } else if (move === 'downpour') { // Vesper's own: poison rain, a long scatter of blows that walks after you
-        for (let k = 0; k < (hard ? 14 : 10); k++) { const a2 = k * 2.4 + b.k; w.marks.push({ x: p.x + Math.cos(a2) * (60 + k * 26), y: p.y + Math.sin(a2) * (40 + k * 18), r: 95, t: -50 - k * 9 }); if (k % 3 === 0) w.patches.push({ x: p.x + Math.cos(a2) * (60 + k * 26), y: p.y + Math.sin(a2) * (40 + k * 18), r: 100, t: -40, poison: true }); } // Squall: lanes of wind that carry you sideways, and then he charges
+      } else if (move === 'mirror') { // Vesper: gone in a puff, and out somewhere else with a fan, three times over
+        poof(w, b.x, b.y); hop(); poof(w, b.x, b.y);
+        const a3 = Math.atan2(p.y - b.y, p.x - b.x);
+        for (let j = 0; j < 3; j++) for (let k = -2; k <= 2; k++) shot(w, b.x, b.y, a3 + k * 0.2, 2.6 + j * 0.7, b.id, -45 - j * 30);
+        b.hold = 50;
+      } else if (move === 'tide') { // Vesper: a wall of shots sweeps across the whole ring, with a gap
+        const gap = (b.k * 2 + 1) % 8, side = b.k % 2 ? 1 : -1;
+        for (let k = 0; k < 8; k++) if (Math.abs(k - gap) > 1) shot(w, p.x - side * 760, p.y + (k - 3.5) * 118, side > 0 ? 0 : Math.PI, 3.4, b.id, -50);
+        everyone(crew, 'A WALL SWEEPS ACROSS: FIND THE GAP');
+      } else if (move === 'rend') { // Vesper: a path of blasts to where you stand, then they rush down it
+        for (let k = 0; k < 6; k++) w.marks.push({ x: b.x + dx * k / 5, y: b.y + dy * k / 5, r: 95, t: -60 + k * 4 });
+        b.dash = { wait: 62, go: 28, vx: dx / d * 14, vy: dy / d * 14 };
+        for (let k = 0; k < 8; k++) shot(w, p.x, p.y, k * 0.785 + b.k, 3, b.id, -92);
+      } else if (move === 'nightfall') { // Vesper: night comes down in squares, and three of them stay dark-free
+        const safe = [(b.k * 2) % 12, (b.k * 5 + 3) % 12, (b.k * 7 + 6) % 12];
+        for (let i = 0; i < 12; i++) { if (safe.includes(i)) continue; w.marks.push({ x: p.x + (i % 4 - 1.5) * 230, y: p.y + (Math.floor(i / 4) - 1) * 190, r: 105, t: -70 + ((i * 5) % 9) * 5 }); }
+        everyone(crew, 'NIGHTFALL: FIND THE SQUARES THAT STAY LIGHT');
+        b.hold = 70;
+      } else if (move === 'bloom') { // Vesper: poison blooms in a ring round you
+        for (let k = 0; k < 5; k++) { const a2 = k * 1.2566 + b.k, bx = p.x + Math.cos(a2) * 230, by = p.y + Math.sin(a2) * 170; w.patches.push({ x: bx, y: by, r: 130, t: -40, poison: true }); w.marks.push({ x: bx, y: by, r: 100, t: -56 }); }
+        for (let k = 0; k < 8; k++) shot(w, b.x, b.y, k * 0.785 + b.k, 2.4, b.id);
+        everyone(crew, 'POISON BLOOMS ROUND YOU');
+      } else if (move === 'chorus') { // Vesper: three rings in a row, each with the gap somewhere else
+        for (let r = 0; r < 3; r++) for (let k = 0; k < 24; k++) { const a2 = k * Math.PI / 12 + r * 0.13, off = Math.atan2(Math.sin(a2 - aim - r * 0.9), Math.cos(a2 - aim - r * 0.9)); if (Math.abs(off) > 0.42) shot(w, b.x, b.y, a2, 3.1 + r * 0.4, b.id, -40 - r * 38); }
+        everyone(crew, 'THREE RINGS: EACH GAP IS SOMEWHERE ELSE');
+        b.hold = 60;
+      } else if (move === 'rift') { // Vesper: two beams cross where you stand, and poison waits at the ends
+        const a4 = b.k * 0.4;
+        for (const [o, t0] of [[0, -58], [Math.PI / 2, -72]]) {
+          w.marks.push({ x: p.x, y: p.y, dx: Math.cos(a4 + o), dy: Math.sin(a4 + o), line: true, w: 66, len: 1100, t: t0 });
+          for (const sgn of [-1, 1]) w.patches.push({ x: p.x + Math.cos(a4 + o) * 380 * sgn, y: p.y + Math.sin(a4 + o) * 380 * sgn, r: 120, t: -40, poison: true });
+        }
+        b.hold = 85;
+      } else if (move === 'crosswind') { // Squall: lanes of wind that carry you sideways, and then he charges
         for (let k = -1; k <= 1; k++) (w.winds ??= []).push({ x: p.x, y: p.y + k * 230, dx: k % 2 ? -1 : 1, dy: 0, w: 110, len: 1100, t: -45 });
         b.dash = { wait: 75, go: 34, vx: dx / d * 12.5, vy: dy / d * 12.5 };
         everyone(crew, 'LANES OF WIND: YOU WILL BE CARRIED. GET OUT OF THE WAY OF THE CHARGE');

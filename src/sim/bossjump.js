@@ -23,7 +23,6 @@ export const FIGHTS = [
   { id: 'inkbeard', name: 'CAPTAIN INKBEARD', planet: 'Osseon' },
   { id: 'pause', name: 'THE PAUSE', planet: 'Tempus' },
   { id: 'puppet', name: 'THE PUPPET MASTER', planet: 'Empyrean' },
-  { id: 'squall', name: 'SQUALL', planet: 'Stormloom' },
   { id: 'vesper', name: 'VESPER', planet: 'Stormloom' },
 ];
 

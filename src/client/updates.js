@@ -3,6 +3,7 @@
 // `big` ones are what "BIG UPDATES ONLY" keeps. Keep it to releases worth reading.
 
 export const UPDATES = [
+  { big: true, title: 'VERSION 4.7: A NEW VESPER', text: 'Squall is out of the story and Vesper is the boss now: after the first crowd of Stillers comes the truth about the engines, a second crowd, the duel, and Vesper. All of Vesper''s old attacks are gone and eleven new ones take their place: Halo, Petals, Lanes, Mirror, Nightfall, Tide, Rend, Bloom, Chorus, Veilfall and Rift. Beams, walls with gaps, rings with moving gaps, blasts in squares, poison blooms, and Vesper vanishing to fire from somewhere else.' },
   { big: true, title: 'VERSION 4.6: VESPER RETURNS', text: 'Vesper is a fight again, with the cutscenes back: after Squall comes the truth about the engines, one more crowd of Stillers, the duel, Vesper, and the ending. Vesper is harder: more health, quicker on their feet, attacks closer together. Six new attacks: Nova (two rings, the second through the gaps of the first), Spiral, Crossfire (four beams through where you stand), Pounce, Pincer (two walls with one gap each) and Downpour. TEST MODE on the title screen starts at Vesper.' },
   { title: 'VERSION 4.5', text: 'Squall no longer has the wind chimes attack. He fights with his inhale and his twisters only.' },
   { title: 'VERSION 4.4', text: 'The Cloudwing, the Parade Dragon and the Wooldrakes have been taken out. There is no riding on Stormloom for now: the roosts are gone and so are the skyberry and Cloudwing goals. The bubble car, the rope bridges and Sky Walk all still work.' },
@@ -93,4 +94,4 @@ export const UPDATES = [
   { big: true, title: 'VERSION 1.1: THE PUPPET MASTER', text: 'A FINAL BOSS, THE BIG BOSS REWORK, THE GODS, HOVER MODE, HEAVEN AND THE ARK.' },
   { big: true, title: 'VERSION 1.0: FIRST FLIGHT', text: 'THE SHIP, THE FIRST PLANETS AND PIP, IN YOUR BROWSER.' },
 ];
-export const VERSION = '4.6';
+export const VERSION = '4.7';
