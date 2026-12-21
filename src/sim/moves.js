@@ -30,13 +30,14 @@ export const MOVES = {
   whip: ['ARTERY WHIP', 'A long red whip. It cracks hardest at the tip.', 30, [255, 110, 130], 'THE ARTERY'],
   jaws: ['SHOK PAIR', 'Two little shoks leap out and bite where they land.', 36, [230, 150, 120], 'THE HUNGRY MAW'],
   pendulum: ['PENDULUM', 'A heavy brass weight swings in a half circle across the front of you and hits whatever it touches.', 40, [190, 160, 255], 'THE BRASS BOB'],
+  cog: ['COG TOSS', 'Throw a brass cog out in front of you. It spins, cuts what it passes, and comes back to you, cutting on the way home too.', 44, [236, 200, 110], 'THE LOOSE COG'],
   gustdash: ['GUST DASH', 'Dash, and throw everything near you aside.', 30, [200, 235, 255], 'THE WINDCALLER'],
   springdash: ['SPRING DASH', 'Bounce forward. Press again in the air: two more bounces, each one farther.', 30, [200, 255, 190], 'THE COILED STEM'],
   rod: ['CLOUD SHOT', 'A little piece of cloud, thrown where you aim. It hurts what it hits.', 20, [196, 232, 255], 'NIMBUS\'S CLOUD'], // (lent in the Works, and sold there afterwards)
 };
 /** Still being worked on: kept out of the game (and its hidden spots) until the pictures are right. */
 export const HELD_BACK = {};
-for (const id of ['whip', 'jaws']) { HELD_BACK[id] = MOVES[id]; delete MOVES[id]; }
+for (const id of ['whip']) { HELD_BACK[id] = MOVES[id]; delete MOVES[id]; }
 export const MOVE_IDS = Object.keys(MOVES);
 /** A dash that does something more. They all burst forward like a dash first. */
 export const DASHES = new Set(['dash', 'slashdash', 'gustdash', 'springdash', 'echodash']);
@@ -54,8 +55,8 @@ const tell = (p, text) => { p.notice = text; p.noticeId = (p.noticeId ?? 0) + 1;
 export const PASSIVE = new Set();
 /** Where the hidden ones lie: two to a planet. */
 export const HIDDEN = {
-  Primer: ['blink'], Stormloom: ['float', 'thunder', 'gustdash'], Corona: ['pulse', 'springdash'], Flesheng: ['grapple', 'slashdash'], Osseon: ['spikes', 'wisps'],
-  Tempus: ['pendulum', 'echodash'], Circuitra: ['homing', 'beam'], Derma: ['echo'], Empyrean: ['fire', 'halo'],
+  Primer: ['blink'], Stormloom: ['float', 'thunder', 'gustdash'], Corona: ['pulse', 'springdash'], Flesheng: ['grapple', 'jaws', 'slashdash'], Osseon: ['spikes', 'wisps'],
+  Tempus: ['pendulum', 'cog', 'echodash'], Circuitra: ['homing', 'beam'], Derma: ['echo'], Empyrean: ['fire', 'halo'],
 };
 export const RANGE = 460;
 export function kit(player) {
@@ -223,7 +224,7 @@ function use(state, p, c) {
   } else if (id === 'whip') at('whip', { angle: Math.atan2(a.dy, a.dx), dx: a.dx, dy: a.dy, life: 20, hit: {} });
   else if (id === 'jaws') at('jaws', { angle: Math.atan2(a.dy, a.dx), dx: a.dx, dy: a.dy, life: 24, hit: {} });
   else if (id === 'pendulum') at('pendulum', { life: 44, ang0: Math.atan2(a.dy, a.dx) - Math.PI / 2, hits: {} }); // one half turn (pi radians) across the front of you
-  else if (id === 'sand') at('sand', { x: tx, y: ty, life: 260 });
+  else if (id === 'cog') at('cog', { dx: a.dx, dy: a.dy, life: 64, hits: {} }); // out and back
   else if (id === 'pulse') at('pulse', { sx: p.x, sy: p.y, dx: a.dx, dy: a.dy, life: 46, hit: [] });
   else if (id === 'rod') { // a bit of cloud, thrown straight
     const pw = p.kit?.cloud ? [p.kit.cloud] : [], speed = pw.includes('squall') ? 16 : 11, small = pw.includes('haze');
@@ -526,6 +527,11 @@ function step(state, f) {
     const a = f.ang0 + Math.PI * f.t / f.life, bx = p.x + Math.cos(a) * 120, by = p.y - 22 + Math.sin(a) * 76;
     if (p.area !== 'planet') { f.life = f.t; return; }
     for (const q of targets(state)) if (state.tick >= (f.hits[q.key] ?? 0) && Math.hypot(q.x - bx, q.y - 14 - by) <= q.r + 34) { f.hits[q.key] = state.tick + 20; strike(state, p, q, p.x, p.y, 60, 'bone', 4); }
+  } else if (f.kind === 'cog') { // the cog flies out and comes home, and cuts what it passes on the way each way
+    f.x = p.x; f.y = p.y;
+    if (p.area !== 'planet') { f.life = f.t; return; }
+    const d = 330 * Math.sin(Math.PI * f.t / f.life), bx = p.x + f.dx * d, by = p.y - 22 + f.dy * d * 0.8, leg = f.t < f.life / 2 ? 'o' : 'r';
+    for (const q of targets(state)) if (!f.hits[q.key + leg] && Math.hypot(q.x - bx, q.y - 14 - by) <= q.r + 38) { f.hits[q.key + leg] = 1; strike(state, p, q, bx, by, 50, 'bone', 4); }
   } else if (f.kind === 'sand') { // an hourglass on the ground: what is in the sand is held, and wears down
     const r = 130 * Math.min(1, f.t / 12);
     if (p.area === 'planet') for (const q of targets(state)) if (!q.boss && Math.hypot(q.x - f.x, (q.y - f.y) * 1.4) <= r + q.r) { q.hold?.(6); if (f.t % 40 === 0) q.hit?.(p, crew(state), 1); }

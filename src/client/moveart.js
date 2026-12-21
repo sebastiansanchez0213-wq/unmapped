@@ -126,13 +126,13 @@ export function moveInput(input, state, player, view, seen = [], fire = false) {
 }export const moveMenuUp = () => admin;
 
 // ---- the pictures ----
-const SOUND = { slash: ['tip', 70], dash: ['pop', 55], bolt: ['select', 45], hook: ['tip', 50], fireball: ['pop', 70], boom: ['splash', 100], impact: ['glass', 45], thunder: ['splash', 90], whip: ['tip', 100], jaws: ['pop', 90], pendulum: ['select', 60], sand: ['glass', 70], pulse: ['tip', 100], spikes: ['tip', 90], halo: ['glint', 90], stop: ['glass', 90], rewind: ['glint', 70], beam: ['select', 90], echo: ['glass', 80], aura: ['glint', 80], wisp: ['open', 40], blister: ['pop', 50], blink: ['glint', 90], pop: ['splash', 90] };
+const SOUND = { slash: ['tip', 70], dash: ['pop', 55], bolt: ['select', 45], hook: ['tip', 50], fireball: ['pop', 70], boom: ['splash', 100], impact: ['glass', 45], thunder: ['splash', 90], whip: ['tip', 100], jaws: ['pop', 90], pendulum: ['select', 60], cog: ['tip', 80], pulse: ['tip', 100], spikes: ['tip', 90], halo: ['glint', 90], stop: ['glass', 90], rewind: ['glint', 70], beam: ['select', 90], echo: ['glass', 80], aura: ['glint', 80], wisp: ['open', 40], blister: ['pop', 50], blink: ['glint', 90], pop: ['splash', 90] };
 
 /** 7 by 7 pictures, one to an ability. */
 const ICONS = {
   slashdash: '....###/...###./.#.###./.##.#../###..#./.#...../#......', gustdash: '.####../#...#../..###.#/...#..#/.###.#./#...#../.####..',
   springdash: '..###../.#####./..###../...#.../..###../.#####./#######', echodash: '#..#..#/.#..#.#/..#.#.#/#######/..#.#.#/.#..#.#/#..#..#',
-  whip: '.....#./....#../...#.../#.##.../.##..../#....../.......', jaws: '#######/#.#.#.#/......./......./#.#.#.#/#######/.......', pendulum: '...#.../...#.../...#.../...#.../..###../.#####./..###..', sand: '#######/.#...#./..#.#../...#.../..#.#../.#####./#######',
+  whip: '.....#./....#../...#.../#.##.../.##..../#....../.......', jaws: '#######/#.#.#.#/......./......./#.#.#.#/#######/.......', pendulum: '...#.../...#.../...#.../...#.../..###../.#####./..###..', cog: '.#.#.#./#######/.##.##./#######/.##.##./#######/.#.#.#.',
   slingshot: '#.....#/#.....#/.#...#./..###../...#.../...#.../...#...', chargedash: '#..#..#/.#.#.#./..###../#######/..###../.#.#.#./#..#..#',
   slam: '...#.../...#.../.#####./...#.../#######/.#...#./#.....#', greatsword: '......#/.....##/....##./...##../#.##.../.##..../#.#....',
   slash: '....###/...###./..###../.###.../###..../.#...../#......', dash: '#..#.../.#..#../..#..#./...#..#/..#..#./.#..#../#..#...',
@@ -604,6 +604,15 @@ const POWER = {
     disc(ctx, bx, by, 19, `rgba(60,40,12,${fade})`); disc(ctx, bx, by, 16, `rgba(190,140,50,${fade})`); disc(ctx, bx - 3, by - 3, 10, `rgba(236,200,110,${fade})`); disc(ctx, bx - 6, by - 6, 4, `rgba(255,250,220,${fade})`);
     ring(ctx, x, hy, 120, 3, `rgba(190,160,255,${fade * 0.2})`, 0.63);
   },
+  cog(ctx, f, x, y) { // a brass cog flung out, spinning, that comes back to you
+    const hy = y - 22, fade = Math.max(0, Math.min(1, Math.min(f.t / 4, (f.life - f.t) / 6))), at = t => { const d = 330 * Math.sin(Math.PI * Math.max(0, Math.min(f.life, t)) / f.life); return [x + f.dx * d, hy + f.dy * d * 0.8]; };
+    for (let g = 6; g >= 1; g--) { const [gx, gy] = at(f.t - g * 1.5); disc(ctx, gx, gy, 20 - g, `rgba(236,200,110,${fade * 0.07 * (7 - g)})`); } // its trail
+    const [cx, cy] = at(f.t), spin = f.t * 0.5, R = 27;
+    for (let i = 0; i < 8; i++) { const a = spin + i * Math.PI / 4; px(ctx, cx + Math.cos(a) * (R + 4), cy + Math.sin(a) * (R + 4) * 0.85, 12, `rgba(60,40,12,${fade})`); px(ctx, cx + Math.cos(a) * (R + 4), cy + Math.sin(a) * (R + 4) * 0.85, 9, `rgba(214,164,64,${fade})`); } // the teeth
+    disc(ctx, cx, cy, R + 2, `rgba(60,40,12,${fade})`, 0.85); disc(ctx, cx, cy, R - 1, `rgba(190,140,50,${fade})`, 0.85); disc(ctx, cx - 4, cy - 4, R - 9, `rgba(236,200,110,${fade})`, 0.85);
+    for (let i = 0; i < 4; i++) { const a = spin * 1.0 + i * Math.PI / 2 + 0.4; px(ctx, cx + Math.cos(a) * 15, cy + Math.sin(a) * 13, 6, `rgba(120,80,30,${fade})`); } // four spokes' rivets
+    disc(ctx, cx, cy, 8, `rgba(40,26,8,${fade})`, 0.85); px(ctx, cx - 6, cy - 8, 3, `rgba(255,250,220,${fade})`);
+  },
   sand(ctx, f, x, y, clock) { // a ring of sand with an hourglass at its heart
     const grow = Math.min(1, f.t / 12), fade = Math.max(0, Math.min(1, (f.life - f.t) / 20)), r = 130 * grow;
     disc(ctx, x, y, r, `rgba(240,208,130,${0.22 * fade})`, 0.72); ring(ctx, x, y, r, 6, `rgba(255,226,150,${0.9 * fade})`, 0.72); ring(ctx, x, y, r - 12, 3, `rgba(200,150,70,${0.7 * fade})`, 0.72);
@@ -771,7 +780,7 @@ const ITEM_ART = {
   whip: ['..OOOO....', '.OBAAAO...', 'OBO..OAO..', 'OA....OAO.', 'OAO...OBAO', '.OAOOOOBAO', '..OAAAAAO.', '.OAO.OOO..', 'OAO.......', 'OWO.......'],
   jaws: ['OOOOOOOOOO', 'OWOWOWOWWO', 'OAWAWAWAAO', '.OAAAAAAO.', '..OCCCCO..', '..OAAAAO..', '.OAWAWAAO.', 'OAOWOWOAAO', 'OOOOOOOOOO', '..........'],
   pendulum: ['....OO....', '....OW....', '....OW....', '....OA....', '...OAAO...', '..OBAAAO..', '.OBWAAACO.', '.OAAAAACO.', '..OCAACO..', '...OOOO...'],
-  sand: ['OOOOOOOOOO', 'OWWWWWWWWO', '.OBAAAABO.', '..OBAAAO..', '...OBAO...', '...OAAO...', '..OAWAAO..', '.OAAAAAAO.', 'OWWWWWWWWO', 'OOOOOOOOOO'],
+  cog: ['..O.OO.O..', '.OAOBBOAO.', 'OBABBBBABO', '.OBBOOBBO.', 'OBBOWWOBBO', 'OCBOWWOBCO', '.OCCOOCCO.', 'OCACCCCACO', '.OCOAAOCO.', '..O.OO.O..'],
   halo: ['..........', '..OOOOOO..', '.OBWWWBBO.', 'OBOOOOOOAO', 'OAO....OAO', 'OAO....OAO', 'OAAOOOOAAO', '.OAAAAAAO.', '..OOOOOO..', '..........'],
 };
 function item(ctx, id, x, y, s = 4) {
