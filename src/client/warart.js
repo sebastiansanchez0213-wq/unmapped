@@ -345,6 +345,31 @@ const MAKE = {
       else if (x % 4 === 3) { const c = ROOFS[side][(x + n >> 2) % 4][1]; b.rect(x - 1, y + 1, 3, 2, c); b.set(x, y + 3, c); }
     }
   }],
+  washing: [18, 12, (b, L, side, n) => { // a line of washing
+    for (let x = 0; x < 18; x++) b.set(x, 1 + Math.round(Math.sin(x / 17 * Math.PI) * 2), L.dark);
+    for (let i = 0; i < 3; i++) { const x = 2 + i * 5, y = 2 + Math.round(Math.sin((x + 1) / 17 * Math.PI) * 2), t = ROOFS[side][(i + n) % 4]; b.rect(x, y, 4, 4 + (i + n) % 3, t[1]); b.rect(x, y, 4, 1, t[0]); b.rect(x + 3, y + 1, 1, 3, t[2]); }
+  }],
+  landmark: [40, 76, (b, L, side, n) => {
+    const up = side === 'up', roof = ROOFS[side][n % 4], roof2 = ROOFS[side][(n + 1) % 4], wall = TINT[side][n % 3];
+    const course = y => { b.rect(3, y, 34, 2, L.trim[1]); b.rect(3, y + 2, 34, 1, L.trim[3]); };
+    const lancet = (x, y, w, h) => { b.rect(x, y, w, h, L.dark); b.rect(x + 1, y - 1, w - 2, 1, L.dark); b.rect(x + 1, y, w - 2, h - 1, L.glass[1]); b.rect(x + 1, y, 1, h - 2, L.glass[0]); };
+    const spire = (cx, y, q, tall, t) => { b.taper(cx, y - tall, steps(tall, j => (j / (tall - 1)) ** 1.3 * q), t, 4); b.rect(cx, y - tall - 4, 1, 4, L.trim[1]); b.rect(cx - 1, y - tall - 3, 3, 1, L.trim[1]); };
+    if (n % 3 === 0) { // the clock tower
+      plain(b, 11, 22, 18, 54, wall); plain(b, 5, 54, 30, 22, wall); spire(19.5, 22, 11, 16, roof); course(52);
+      b.rect(9, 20, 22, 3, L.trim[1]);
+      for (let j = -7; j <= 7; j++) for (let i = -7; i <= 7; i++) { const d = i * i + j * j; if (d <= 56) b.set(20 + i, 31 + j, d > 40 ? L.trim[2] : '#fffdf0'); }
+      for (const [x, y] of [[20, 26], [25, 31], [20, 36], [15, 31]]) b.rect(x, y, 1, 1, L.dark); b.line(20, 31, 20, 27, L.dark); b.line(20, 31, 23, 33, L.dark);
+      for (const x of [15, 22]) { lancet(x, 42, 4, 8); lancet(x - 7, 60, 4, 8); lancet(x + 7, 60, 4, 8); }
+    } else if (n % 3 === 1) { // the domed house
+      plain(b, 3, 46, 34, 30, wall); plain(b, 10, 32, 20, 15, wall); b.dome(20, 33, 12, roof, 1.25); b.rect(19, 12, 3, 7, L.trim[1]); b.rect(20, 6, 1, 6, L.trim[2]);
+      for (const x of [3, 32]) { plain(b, x, 30, 5, 17, wall); b.dome(x + 2, 31, 3, roof2, 2); b.rect(x + 2, 20, 1, 5, L.trim[1]); }
+      course(44); for (let x = 6; x < 34; x += 6) lancet(x, 51, 4, 11); for (let x = 12; x < 28; x += 5) lancet(x, 36, 3, 7);
+    } else { // the belfry, two towers and a bridge between
+      for (const x of [3, 25]) { plain(b, x, 24, 12, 52, wall); spire(x + 5.5, 24, 8, 18, roof); lancet(x + 3, 30, 6, 10); lancet(x + 4, 48, 4, 8); lancet(x + 4, 62, 4, 8); b.rect(x + 5, 35, 2, 4, L.trim[1]); }
+      plain(b, 15, 44, 10, 32, TINT[side][(n + 2) % 5]); spire(19.5, 44, 6, 8, roof2); lancet(17, 50, 6, 9); course(72);
+    }
+    gate(b, L, side, 16, 76, 8, 11);
+  }],
   lamp: [5, 16, (b, L, side) => { b.rect(2, 5, 1, 11, L.trim[2]); b.rect(1, 15, 3, 1, L.trim[3]); b.rect(1, 2, 3, 3, L.glass[0]); b.rect(1, 1, 3, 1, side === 'up' ? L.trim[1] : L.glass[1]); if (side === 'down') { b.set(2, 0, L.glass[2]); b.rect(0, 5, 5, 1, L.wall[2]); } }],
   well: [11, 13, (b, L) => { plain(b, 1, 8, 9, 5, L.wall); b.rect(2, 7, 7, 1, L.dark); b.rect(1, 3, 1, 5, L.door[0]); b.rect(9, 3, 1, 5, L.door[1]); slope(b, 5, 0, 4, 1.2, L.roof, 1); }],
   butt: [7, 12, (b, L) => { b.rect(3, 6, 1, 6, L.door[0]); b.rect(1, 0, 5, 7, '#e8d8a8'); b.rect(0, 1, 7, 5, '#e8d8a8'); b.rect(2, 1, 3, 5, L.cloth[1]); b.rect(1, 2, 5, 3, L.cloth[1]); b.rect(3, 3, 1, 1, '#fff4d0'); }],
@@ -354,7 +379,7 @@ const MAKE = {
     for (const y of [7, 19]) b.rect(3, y, 14, 1, L.trim[2]);
   }],
 };
-const LOOKS = { skyisle: 4, barge: 4, tower: 2, barracks: 2, mawhall: 4, conch: 4, hive: 4, ringtower: 4, stall: 8, clutter: 8, bunting: 4, spire: 4, statue: 2, tree: 3, store: 4 }, pics = new Map();
+const LOOKS = { skyisle: 4, barge: 4, tower: 2, barracks: 2, landmark: 3, washing: 4, mawhall: 4, conch: 4, hive: 4, ringtower: 4, stall: 8, clutter: 8, bunting: 4, spire: 4, statue: 2, tree: 3, store: 4 }, pics = new Map();
 // ---- the finish: each drawing is redone four times finer so that it can be given real surfaces ----
 const FINE = 3; // world pixels to one pixel of a finished building
 const grain = (x, y, s) => { let n = Math.imul(x + 7919, 374761393) ^ Math.imul(y + 104729, 668265263) ^ Math.imul(s + 31, 1274126177); n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) >>> 0) / 4294967296; };

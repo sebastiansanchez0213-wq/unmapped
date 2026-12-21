@@ -11,7 +11,7 @@ const STEP_X = 2000, STEP_Y = 1300, ACROSS = 40, FIRE = 400000;
 const SIZE = {
   house: [600, 400], skyisle: [560, 380], barge: [560, 360], spire: [480, 420],
   barracks: [880, 520], library: [880, 560], temple: [960, 600], forge: [920, 560], arena: [1100, 700],
-  hive: [1000, 640], conch: [1000, 660], mawhall: [1040, 660], ringtower: [720, 620], hole: [1500, 900],
+  hive: [1000, 640], conch: [1000, 660], mawhall: [1040, 660], ringtower: [720, 620], landmark: [960, 640], hole: [1500, 900],
 };
 const rnd = (a, b) => { let n = Math.imul((a | 0) + 7919, 374761393) ^ Math.imul((b | 0) + 104729, 668265263); n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) >>> 0) / 4294967296; };
 
@@ -63,7 +63,7 @@ function furnish(b, w, h) {
     arena: [['rock', 70, 46], ['rack', 120, 36]], hive: [['cell', 90, 70], ['pot', 44, 44], ['bed', 80, 110]], conch: [['pool', 170, 90], ['table', 110, 56], ['glowcap', 44, 34]],
     mawhall: [['table', 160, 62], ['stool', 34, 28], ['stool', 34, 28], ['pot', 50, 50]], ringtower: [['orrery', 90, 70], ['shelf', 110, 44], ['crystal', 50, 40]],
   };
-  scatter(BY[b.kind] ?? HOMELY, Math.round(w * h / 36000) + 1);
+  scatter(BY[b.kind === 'landmark' ? 'temple' : b.kind] ?? HOMELY, Math.round(w * h / 36000) + 1);
   return out;
 }
 

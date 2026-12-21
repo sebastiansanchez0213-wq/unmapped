@@ -88,7 +88,7 @@ export function doorPrompt(g, p, cx, cy, r) {
     g.shadowed(words, Math.round(t.x - cx - textWidth(words) / 2), Math.round(t.y - cy - (t.leave ? 40 : 4)), 1, rgb(255, 236, 140));
   }
   if (r) {
-    const NAMES = { house: 'A HOME', skyisle: 'A HOME IN THE AIR', barge: 'A BOAT HOME', spire: 'A WATCHTOWER', barracks: 'THE BARRACKS', library: 'THE LIBRARY', temple: 'THE TEMPLE', forge: 'THE FOUNDRY', arena: 'THE ARENA', hive: 'THE COMB', conch: 'THE SHELL HALL', mawhall: 'THE GREAT BUD', ringtower: 'THE RING TOWER', hole: 'THE UNDERSTREET' };
+    const NAMES = { house: 'A HOME', skyisle: 'A HOME IN THE AIR', barge: 'A BOAT HOME', spire: 'A WATCHTOWER', barracks: 'THE BARRACKS', library: 'THE LIBRARY', temple: 'THE TEMPLE', forge: 'THE FOUNDRY', arena: 'THE ARENA', hive: 'THE COMB', conch: 'THE SHELL HALL', mawhall: 'THE GREAT BUD', ringtower: 'THE RING TOWER', landmark: 'THE GREAT TOWER', hole: 'THE UNDERSTREET' };
     const words = NAMES[r.b.kind];
     g.shadowed(words, Math.round(W / 2 - textWidth(words)), 20, 2, rgb(255, 240, 200));
   }

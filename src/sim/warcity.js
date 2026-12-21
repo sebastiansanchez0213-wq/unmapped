@@ -54,7 +54,7 @@ const WANTED = { // the five standards, and the great hall each stands before
 };
 const OPEN = { up: [['garden', 3500, 2700], ['garden', -3400, 6000], ['market', 900, 2700], ['garden', 2600, 6200], ['market', -1500, 4300], ['square', 3600, 5400], ['market', 2700, 900]], down: [['garden', -3500, 2700], ['market', 1100, 4500], ['garden', 3500, 6100], ['garden', -2700, 6000], ['market', -1000, 2600], ['square', -1900, 4600], ['market', 3300, 3900]] };
 // the great halls: how wide and how tall their pictures are
-const HALLS = { hive: [504, 432], conch: [576, 444], mawhall: [516, 468], ringtower: [360, 528], library: [336, 228], temple: [384, 312], forge: [384, 276], arena: [420, 300], barracks: [270, 174], spire: [102, 372] };
+const HALLS = { hive: [504, 432], conch: [576, 444], mawhall: [516, 468], ringtower: [360, 528], library: [336, 228], temple: [384, 312], forge: [384, 276], arena: [420, 300], barracks: [270, 174], spire: [102, 372], landmark: [258, 440] };
 for (const k in HALLS) HALLS[k] = HALLS[k].map(big);
 
 // the small buildings: shape, how wide and how tall it may be (in squares of 6)
@@ -191,7 +191,13 @@ function build(side) {
   });
   // the great odd buildings, wherever a block is big enough to take one
   const front = []; // the great ones, so nothing is put where it would stand over their faces
+  const tallest = [];
   const blocks = (u0, u1, foot, tall) => front.some(([a, b, y]) => u1 > a && u0 < b && c.dir * foot > y && c.dir * foot - tall < y - 40);
+  for (let i = 0, made = 0; i < 60000 && made < 9; i++) { // the landmarks: clock towers, domes and belfries, well apart, to steer by
+    const [w, h] = HALLS.landmark, u = roll(-HALF, HALF), foot = roll(0, DEEP), [a, b] = span(foot, 220);
+    if (tallest.some(([p, q]) => Math.hypot(p - u, q - foot) < 1900) || !free(u - w / 2, u + w / 2, a, b) || taken(u - w / 2, u + w / 2, ...span(foot, h - 36))) continue;
+    raise('landmark', u, foot, w, h, made % 3); front.push([u - w / 2 + 40, u + w / 2 - 40, c.dir * foot]); tallest.push([u, foot]); made++;
+  }
   const GREAT = ['mawhall', 'conch', 'hive', 'ringtower'];
   for (let i = 0, made = 0; i < 60000 && made < 16; i++) {
     const kind = GREAT[made % 4], [w, h] = HALLS[kind], u = roll(-HALF, HALF), foot = roll(0, DEEP), [a, b] = span(foot, Math.min(h - 36, 200));
@@ -292,6 +298,11 @@ function build(side) {
   for (let v = 5400; v <= 6420; v += 170) for (const u of [-690, -240, 240, 690]) { // the citadel's court is gardened: rows of trees and flower tubs
     if (!inside('citadel', u, v, -160) || shutOut(u, v, 24)) continue;
     put(Math.abs(u) > 500 ? 'tree' : 'clutter', u - 24, u + 24, v - 9, v + 9, Math.abs(u) > 500 ? (v / 170 | 0) % 3 : 3, { air: true }); index(list.at(-1));
+  }
+  for (let v = 120; v < DEEP - 120; v += 170) for (let u = -HALF + 160; u < HALF - 160; u += 90) { // washing strung in the gaps between houses
+    const floorAt = KINDS[floor[cell(u, v)]];
+    if (floorAt !== 'pave' || rnd(u, v, 71) > 0.5 || taken(u - 30, u + 30, v - 20, v + 20) || !taken(u - 130, u - 90, v - 20, v + 20) || !taken(u + 90, u + 130, v - 20, v + 20)) continue;
+    put('washing', u - 70, u + 70, v - 4, v + 4, Math.floor(rnd(u, v, 72) * 4), { air: true }); index(list.at(-1));
   }
   // the ways people walk, to and fro, and the corners soldiers come round
   const walks = [], streets = [];
