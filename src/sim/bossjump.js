@@ -24,6 +24,7 @@ export const FIGHTS = [
   { id: 'pause', name: 'THE PAUSE', planet: 'Tempus' },
   { id: 'puppet', name: 'THE PUPPET MASTER', planet: 'Empyrean' },
   { id: 'squall', name: 'SQUALL', planet: 'Stormloom' },
+  { id: 'vesper', name: 'VESPER', planet: 'Stormloom' },
 ];
 
 const put = (out, x, y) => out.forEach((p, k) => Object.assign(p, { x: Math.round(x + k * 36), y: Math.round(y), frozen: 0 }));
@@ -40,6 +41,12 @@ function worksJump(ws, out, id, end) {
 }
 
 const JUMPS = {
+  vesper(state, ws, out, me, end) {
+    ws.city = true;
+    for (const p of out) { delete p.ride; delete p.works; }
+    Works.toFight(ws, out, 'vesper'); if (ws.works.rod === 'none') ws.works.rod = 'loan';
+    if (end) ws.works.end = true; // one blow from done
+  },
   // the cloud bosses under the sky city: the fight itself, with the cutscene before it skipped
   squall(state, ws, out, me, end) { worksJump(ws, out, 'squall', end); },
   shokking(state, ws, out, me, end) {
