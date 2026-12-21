@@ -188,21 +188,32 @@ export function paradeDragon(ctx, x, y, clock, flip = false, flying = true, ride
 
 // ---------------------------------------------------------------- turning to face where you are going
 /** Draws sprite `c` (anchor ox, oy in cells) at (x, y) turned to face `ang` (radians, any direction), and mirrored instead of upside down when it faces left. `pivot` lifts the turning point above the anchor, in px. */
-function turned(ctx, c, x, y, ox, oy, ang, pivot = 0) {
-  const left = Math.cos(ang) < 0, rot = left ? ang - Math.PI : ang;
+function turned(ctx, c, x, y, ox, oy, ang, pivot = 0, roll = Math.cos(ang) < 0 ? -1 : 1) {
+  // `roll` is 1 with its back up (facing right) and -1 turned over (facing left): between the two it rolls about its own long axis, so it never pops
+  const r = Math.abs(roll) < 0.1 ? (roll < 0 ? -0.1 : 0.1) : roll;
   ctx.save(); ctx.imageSmoothingEnabled = false;
-  ctx.translate(Math.round(x), Math.round(y)); ctx.translate(0, -pivot); ctx.rotate(rot); ctx.translate(0, pivot);
-  if (left) ctx.scale(-1, 1);
+  ctx.translate(Math.round(x), Math.round(y)); ctx.translate(0, -pivot); ctx.rotate(ang); ctx.translate(0, pivot);
+  ctx.scale(1, r);
   ctx.drawImage(c, -ox * S, -oy * S); ctx.restore();
 }
+/** Steps a roll value toward the side the animal is now facing (hysteresis so it doesn't flutter when it points straight up or down). `st` holds `roll` and `want`. */
+export function rollStep(st, ang, dt = 1) {
+  const c = Math.cos(ang);
+  if (st.want === undefined) { st.want = c < 0 ? -1 : 1; st.roll = st.want; st.hist = []; }
+  if (c < -0.2) st.want = -1; else if (c > 0.2) st.want = 1;
+  st.roll += Math.max(-0.09 * dt, Math.min(0.09 * dt, st.want - st.roll));
+  st.hist.unshift(st.roll); if (st.hist.length > 60) st.hist.pop();
+  return st.roll;
+}
 /** The Cloudwing turned to face `ang`, whichever way that is; the rider stays put and the bird swings round under them. */
-export function cloudwingTurned(ctx, x, y, t, ang, flying, part = 'all') {
+export function cloudwingTurned(ctx, x, y, t, ang, flying, part = 'all', roll) {
   const frame = flying ? [0, 1, 2, 1][Math.floor(t / 5) % 4] : 3, bob = flying ? Math.round(Math.sin(t * 0.12) * 1.4) * S + 6 : 0;
-  if (part !== 'front') turned(ctx, birdPart('back', frame, flying), x, y - bob, BX, BY, ang, 42);
-  if (part !== 'back') turned(ctx, birdPart('front', frame, flying), x, y - bob, BX, BY, ang, 42);
+  if (part !== 'front') turned(ctx, birdPart('back', frame, flying), x, y - bob, BX, BY, ang, 42, roll);
+  if (part !== 'back') turned(ctx, birdPart('front', frame, flying), x, y - bob, BX, BY, ang, 42, roll);
 }
 /** The Parade Dragon with someone on its neck at (rx, ry): it faces `ang`, and its long body follows the path the rider has flown (`trail`: screen points, nearest first), curving as it goes. */
-export function dragonRide(ctx, rx, ry, trail, ang, clock, moving = true) {
+export function dragonRide(ctx, rx, ry, trail, ang, clock, moving = true, rolls = null) {
+  const rollOf = i => rolls?.length ? rolls[Math.min(rolls.length - 1, i * 3)] : undefined; // each ring rolls a moment after the one before it, so the turn travels down the body
   const dir = [Math.cos(ang), Math.sin(ang)], N = 14, sizes = Array.from({ length: N }, (_, i) => Math.max(0.45, 1.5 - i * 0.075));
   const gaps = sizes.map(sz => 20 * sz + 10), pts = [[rx, ry], ...trail];
   const along = d => { // the point `d` px back along the trail, going straight back if the trail has run out
@@ -221,17 +232,17 @@ export function dragonRide(ctx, rx, ry, trail, ang, clock, moving = true) {
   for (let i = 2; i < N; i++) { if (i > 2) d += gaps[i - 1]; const [bx, by] = along(d); seg[i] = [bx, by]; }
   seg[1] = [rx + dir[0] * gaps[1], ry + dir[1] * gaps[1]]; seg[0] = [rx + dir[0] * (gaps[1] + gaps[0]), ry + dir[1] * (gaps[1] + gaps[0])];
   for (let i = 3; i < N; i++) { // a gentle wave that grows toward the tail, sideways to the body
-    const dx = seg[i - 1][0] - seg[i][0], dy = seg[i - 1][1] - seg[i][1], l = Math.hypot(dx, dy) || 1, amp = Math.min(12, (i - 2) * 1.6) * (moving ? 1 : 0.5), w = Math.sin(clock * 0.1 - i * 0.7) * amp;
+    const dx = seg[i - 1][0] - seg[i][0], dy = seg[i - 1][1] - seg[i][1], l = Math.hypot(dx, dy) || 1, amp = Math.min(30, (i - 2) * 3.4) * (moving ? 1 : 0.4), w = Math.sin(clock * 0.12 - i * 0.55) * amp;
     seg[i] = [seg[i][0] - dy / l * w, seg[i][1] + dx / l * w];
   }
   const tilt = i => { const a = seg[Math.max(0, i - 1)], b = seg[Math.min(N - 1, i + 1)]; return Math.atan2(a[1] - b[1], a[0] - b[0]); };
   const tail = seg[N - 1];
   for (let k = 0; k < 3; k++) pixDisc(ctx, tail[0] - Math.cos(tilt(N - 1)) * (6 + k * 6), tail[1] - Math.sin(tilt(N - 1)) * (6 + k * 6), 6 - k, RING[(k + 1) % 2][0][0][1]);
-  for (let i = N - 1; i >= 1; i--) turned(ctx, ring(i, sizes[i]), seg[i][0], seg[i][1], 20, 22, tilt(i), 3);
+  for (let i = N - 1; i >= 1; i--) turned(ctx, ring(i, sizes[i]), seg[i][0], seg[i][1], 20, 22, tilt(i), 3, ((c) => (c < 0 ? -1 : 1) * Math.max(0.62, Math.min(1, Math.abs(c) * 2.5)))(Math.cos(tilt(i))));
   // the head, turned to face the way it is going, with two whiskers streaming back from it
-  turned(ctx, headSprite(clock % 200 > 192 ? 1 : 0), seg[0][0], seg[0][1], 20, 24, ang, 3);
-  const left = Math.cos(ang) < 0, rot = left ? ang - Math.PI : ang;
-  ctx.save(); ctx.translate(Math.round(seg[0][0]), Math.round(seg[0][1])); ctx.rotate(rot); if (left) ctx.scale(-1, 1);
+  const hr = rollOf(0) === undefined ? undefined : (rollOf(0) < 0 ? -1 : 1) * Math.max(0.4, Math.abs(rollOf(0)));
+  turned(ctx, headSprite(clock % 200 > 192 ? 1 : 0), seg[0][0], seg[0][1], 20, 24, ang, 3, hr);
+  ctx.save(); ctx.translate(Math.round(seg[0][0]), Math.round(seg[0][1])); ctx.rotate(ang); ctx.scale(1, hr === undefined ? (Math.cos(ang) < 0 ? -1 : 1) : (Math.abs(hr) < 0.1 ? 0.1 : hr));
   ctx.fillStyle = '#ffffff';
   for (const k of [0, 1]) for (let j = 0; j < 9; j++) ctx.fillRect(Math.round((36 - j * 5) / S) * S, Math.round((9 + k * 7 + Math.sin(clock * 0.15 + j * 0.7 + k * 2) * 5 + j * 1.5) / S) * S, S, S);
   ctx.restore();
