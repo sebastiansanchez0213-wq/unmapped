@@ -107,7 +107,7 @@ export const CLOUD_POWERS = {}; // (none: Cloud Shot's powers now come from Nimb
 /** The kinds of Cloud Shot Nimbus can give you, each: [the power it uses, its name, what it does]. Press E on Nimbus to go through them. */
 export const CLOUD_KINDS = [
   [null, 'PLAIN CLOUD', 'A bit of cloud, thrown straight.'],
-  ['squall', 'GALE CLOUD', 'Faster, flies further and hits twice as hard.'],
+  ['squall', 'GALE CLOUD', 'Faster, flies further and knocks things back twice as hard.'],
   ['haze', 'FOG CLOUD', 'Three small puffs thrown in a spread.'],
   ['cirra', 'FROST CLOUD', 'Passes through everything it hits.'],
   ['volta', 'SPARK CLOUD', 'Arcs on to the nearest foe.'],

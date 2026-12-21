@@ -477,7 +477,7 @@ export class PrimerScreen {
     const upright = (c, gg) => { // the notepad, what people say and the question boxes stay upright, to be read
       if (this.notes && !fighting && !this.inventory.panel && !held && !player.deep && !art?.captures?.()) this.drawNotes(gg, state); // (a full map hides it)
       if (!this.inventory.panel && this.talk.length > 0) drawDialogue(c, this.talk[0], this.typed);
-      else if (!this.inventory.panel && player.choice && state.landed !== 'Primer') this.choice.draw(gg, player.choice);
+      else if (!this.inventory.panel && player.choice && state.landed !== 'Primer') this.choice.draw(gg, player.choice, player);
     };
     if (ang != null && art?.sideways) this.sidewaysUi(ctx, ang, ui); else ui(ctx, g);
     upright(ctx, g);
