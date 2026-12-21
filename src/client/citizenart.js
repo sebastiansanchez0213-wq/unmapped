@@ -59,13 +59,7 @@
     b.ell(24, 13, 8, 7, cream, 2); b.ell(24, 13, 4, 4, ['#ffffff', '#f4f8ff', '#ccd8ee', '#44588c']); b.ell(24, 14, 2, 2.4, pale, 1); b.rect(23, 12, 2, 2, '#ffffff'); b.rect(21, 18, 6, 1, '#a47c60');
     for (let a = 0; a < 6.3; a += 0.1) b.set(Math.round(24 + Math.cos(a) * 9), Math.round(3 + Math.sin(a) * 2.2), Math.sin(a) > 0 ? '#e8b428' : '#fff4a0');
   }]);
-  FOLK.down.push(['CLINKERS', 'LOOK FOR WORK', b => { // now one stacked on another, the top one holding the lamp
-      for (const s of [-1, 1]) { b.tube([[24 + s * 7, 36], [24 + s * 14, 37], [24 + s * 16, 44]], 1.4, T.coal, 0.8); b.tube([[24 + s * 6, 38], [24 + s * 8, 44]], 1.4, T.coal, 1); }
-      const rock = (x, y, rx, ry) => b.shape((p, q) => Math.max(Math.abs(p - x) / rx, Math.abs(q - y) / ry, (Math.abs(p - x) / rx + Math.abs(q - y) / ry) * 0.74) < 1, T.coal, 3);
-      rock(24, 34, 12, 8); rock(22, 21, 9.4, 7); rock(25, 10, 7, 6);
-      for (const [x, y, s] of [[24, 34, 2], [22, 21, 1], [25, 10, 0]]) { b.eye(x - 4, y - 2, s > 1 ? 3 : 2, '#e0a020'); b.eye(x + 4, y - 2, 2, '#e05020'); b.grin(x - 5, y + 2, 10, 3, s === 1 ? -2 : 2); }
-      for (const [x, y] of [[14, 33], [15, 34], [16, 36], [33, 30], [34, 31], [34, 33], [15, 20], [16, 19], [31, 9], [30, 8], [28, 26], [27, 27], [20, 14], [21, 15]]) b.set(x, y, '#ff9c30');
-      b.tube([[31, 22], [40, 18], [40, 12]], 1.2, T.coal); b.rect(38, 13, 5, 1, '#e4d4ac'); b.ell(40, 17, 3, 3.6, T.fire, 1); b.rect(39, 16, 2, 2, '#fffce0'); }], ...NEW[1][1]);
+  FOLK.down.push(...NEW[1][1]);
 
 const made = new Map();
 /** A city's townsperson number i. */

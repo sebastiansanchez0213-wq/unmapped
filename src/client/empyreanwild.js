@@ -7,8 +7,6 @@ import * as E from '../sim/empyrean.js';
 import * as Boss from '../sim/puppet.js';
 import * as V from '../sim/heaven.js';
 import { hash, noise } from '../sim/smallplanet.js';
-import { critter } from './goodart.js';
-import { alien } from './natives.js';
 import { sprite, shadow } from './planetdraw.js';
 import { rgb } from './g.js';
 import { textWidth } from './pixeltext.js';
@@ -32,37 +30,30 @@ export const LANDS = {
   meadow: {
     name: 'THE CLOUD MEADOWS', ground: shades([[226, 240, 214], [212, 230, 198], [240, 250, 228], [255, 236, 160]]), thick: 0.14,
     grows: [[BUSH, tree([150, 206, 130], [200, 238, 170], [104, 164, 104]), 5], [CROWN, tree([160, 214, 140], [208, 244, 180], [112, 170, 112]), 7]],
-    life: ['CHOIR WORM', 'WINGED KNOT', 'TOWER SNAIL'],
   },
   golden: {
     name: 'THE GOLDEN WOOD', ground: shades([[238, 214, 134], [226, 198, 112], [250, 230, 160], [255, 248, 210]]), thick: 0.85,
     grows: [[CROWN, tree([255, 204, 40], [255, 240, 120], [214, 146, 20]), 8], [PINE, tree([240, 180, 30], [255, 226, 90], [190, 124, 16]), 8]],
-    life: ['HALO STRIDER', 'EYE WHEEL', 'WINGED KNOT'],
   },
   blossom: {
     name: 'THE BLOSSOM ORCHARD', ground: shades([[244, 214, 224], [236, 198, 212], [252, 230, 238], [255, 255, 255]]), thick: 0.55,
     grows: [[CROWN, tree([255, 156, 196], [255, 214, 232], [210, 104, 150]), 7], [CROWN, tree([250, 244, 250], [255, 255, 255], [214, 196, 224]), 6]],
-    life: ['SERAPH JELLY', 'CHOIR WORM', 'HALO STRIDER'],
   },
   crystal: {
     name: 'THE CRYSTAL GROVE', ground: shades([[196, 222, 248], [176, 206, 240], [214, 236, 255], [255, 255, 255]]), thick: 0.5,
     grows: [[CRYSTAL, tree([130, 196, 255], [220, 244, 255], [86, 136, 214]), 8], [CRYSTAL, tree([184, 160, 255], [232, 220, 255], [128, 104, 206]), 6]],
-    life: ['SERAPH JELLY', 'TOWER SNAIL', 'EYE WHEEL'],
   },
   ash: {
     name: 'THE ASH FOREST', ground: shades([[70, 62, 62], [58, 50, 52], [86, 76, 72], [130, 118, 108]]), thick: 0.8,
     grows: [[DEAD, tree([60, 52, 52], [100, 90, 86], [36, 30, 32], [66, 54, 50]), 8], [DEAD, tree([60, 52, 52], [100, 90, 86], [36, 30, 32], [96, 82, 76]), 6]],
-    life: ['HOOK DRIFTER', 'SIGNAL NECK', 'GRINNING STOOL'],
   },
   ember: {
     name: 'THE EMBER FIELDS', ground: shades([[96, 30, 14], [78, 22, 12], [120, 40, 16], [255, 140, 36]]), thick: 0.28,
     grows: [[BUSH, tree([226, 90, 24], [255, 196, 50], [150, 40, 16]), 6], [DEAD, tree([60, 30, 24], [120, 60, 40], [34, 16, 14], [90, 40, 28]), 6]],
-    life: ['GRINNING STOOL', 'MANY EYE', 'HOOK DRIFTER'],
   },
   obsidian: {
     name: 'THE OBSIDIAN CRAGS', ground: shades([[34, 22, 44], [24, 16, 32], [48, 32, 60], [150, 100, 190]]), thick: 0.55,
     grows: [[CRAG, tree([66, 46, 90], [150, 112, 196], [34, 22, 48]), 9], [CRAG, tree([46, 40, 58], [110, 100, 134], [24, 20, 32]), 7]],
-    life: ['MANY EYE', 'HOOK DRIFTER', 'SIGNAL NECK'],
   },
 };
 
@@ -117,12 +108,6 @@ export function standingEmpyrean(g, ws, cx, cy, clock, viewer) {
       shadow(g, x - cx, y - cy, art[0].length * px * 0.7);
       sprite(g, art, colours, x - cx, y - cy, px, hash(i, j, 654) > 0.5);
     } });
-  });
-  each(380, 90, (i, j, x, y) => {
-    if (hash(i, j, 655) > 0.7) return;
-    const land = LANDS[landAt(ws, x, y)], animal = alien(land.life[Math.floor(hash(i, j, 656) * land.life.length)]);
-    const seed = Math.floor(hash(i, j, 657) * 1000);
-    out.push({ id: `beast ${i},${j}`, y, draw: () => critter(g, animal, x, y, seed, 99, clock, cx, cy) });
   });
   return [...out, ...standingWar(g, ws, cx, cy, clock, viewer)];
 }
