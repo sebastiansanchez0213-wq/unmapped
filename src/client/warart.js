@@ -456,7 +456,7 @@ function folk(g, ws, side, cx, cy, clock, out) {
   for (const q of town(side).walks) { // to and fro along their own bit of street
     const i = q.n, s = (clock * (0.6 + (i % 4) * 0.16) + i * 733) % (q.long * 2), k = (s < q.long ? s : q.long * 2 - s) / q.long, x = q.x0 + (q.x1 - q.x0) * k, y = q.y0 + (q.y1 - q.y0) * k;
     if (x < cx - 60 || x > cx + W + 60 || y < cy - 60 || y > cy + H + 90) continue;
-    out.push({ id: `citizen ${side}${i}`, y, draw: () => { shadow(g, x - cx, y - cy, 30); const own = citizen(side, i), im = own ?? troop(side, i % 3 ? 'bow' : 'foot'), k = own ? 2 : i % 4 ? 2 : 3; stand(g, im, x - cx, y - cy + Math.round(Math.sin(clock * 0.14 + i)) * 3, im.width * k, im.height * k, i % 2 > 0); } });
+    out.push({ id: `citizen ${side}${i}`, y, draw: () => { shadow(g, x - cx, y - cy, 18); const own = citizen(side, i), im = own ?? troop(side, i % 3 ? 'bow' : 'foot'), k = own ? 1 : i % 4 ? 2 : 3; stand(g, im, x - cx, y - cy + Math.round(Math.sin(clock * 0.14 + i)) * (own ? 1 : 3), im.width * k, im.height * k, i % 2 > 0); } });
   }
 }
 /** Everything of the war that stands on the ground near the view. */

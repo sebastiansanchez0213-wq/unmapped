@@ -47,7 +47,7 @@ export function paintRoom(g, r, cx, cy, clock, houseImage) {
   if (folk && !cave) {
     const a = 60 + rnd(seed, 9) * (r.w - 220), b = 100 + rnd(seed, 10) * 40;
     c.imageSmoothingEnabled = false;
-    c.drawImage(folk, Math.round(x0 + a), Math.round(y0 + b - 30 + Math.round(Math.sin(clock * 0.09)) * 3), 96, 96);
+    c.drawImage(folk, Math.round(x0 + a), Math.round(y0 + b - 30 + Math.round(Math.sin(clock * 0.09)) * 3), 64, 64);
   }
   if (cave) for (let i = 0; i < 26; i++) { const a = rnd(seed, 40 + i) * r.w, b = 100 + rnd(seed, 80 + i) * (r.h - 140) + Math.sin(clock * 0.03 + i) * 8; box(L.glow, a, b, 3, 3); }
 }
