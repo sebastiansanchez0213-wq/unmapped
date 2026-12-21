@@ -35,6 +35,9 @@ export const MOVES = {
   springdash: ['SPRING DASH', 'Bounce forward. Press again in the air: two more bounces, each one farther.', 30, [200, 255, 190], 'THE COILED STEM'],
   rod: ['CLOUD SHOT', 'A little piece of cloud, thrown where you aim. It hurts what it hits.', 20, [196, 232, 255], 'NIMBUS\'S CLOUD'], // (lent in the Works, and sold there afterwards)
 };
+/** Still being worked on: kept out of the game (and its hidden spots) until the pictures are right. */
+export const HELD_BACK = {};
+for (const id of ['whip', 'jaws']) { HELD_BACK[id] = MOVES[id]; delete MOVES[id]; }
 export const MOVE_IDS = Object.keys(MOVES);
 /** A dash that does something more. They all burst forward like a dash first. */
 export const DASHES = new Set(['dash', 'slashdash', 'gustdash', 'springdash', 'echodash']);
@@ -52,7 +55,7 @@ const tell = (p, text) => { p.notice = text; p.noticeId = (p.noticeId ?? 0) + 1;
 export const PASSIVE = new Set();
 /** Where the hidden ones lie: two to a planet. */
 export const HIDDEN = {
-  Primer: ['blink'], Stormloom: ['float', 'thunder', 'gustdash'], Corona: ['pulse', 'whip', 'springdash'], Flesheng: ['grapple', 'jaws', 'slashdash'], Osseon: ['spikes', 'wisps'],
+  Primer: ['blink'], Stormloom: ['float', 'thunder', 'gustdash'], Corona: ['pulse', 'springdash'], Flesheng: ['grapple', 'slashdash'], Osseon: ['spikes', 'wisps'],
   Tempus: ['pendulum', 'sand', 'echodash'], Circuitra: ['homing', 'beam'], Derma: ['echo'], Empyrean: ['fire', 'halo'],
 };
 export const RANGE = 460;
