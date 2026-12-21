@@ -83,13 +83,15 @@ function build(side) {
     return curve(pts);
   };
 
-  // the river first: it comes in at one side and leaves by the other, however it pleases
-  const wet = [[-HALF, roll(1500, 4700)]];
-  for (let u = -HALF + 900; u <= HALF + 900; u += roll(650, 1100)) { const last = wet.at(-1)[1]; wet.push([Math.min(u, HALF), Math.max(1150, Math.min(4850, last + roll(-1150, 1150)))]); if (u >= HALF) break; }
-  const water = curve(wet);
-  stroke(dRiver, water, 70);
+  // the rivers first: how many, where they come in, where they leave and how wide they run are all anybody's guess
+  const water = [], rim = a => [Math.cos(a) * HALF * 1.05, DEEP / 2 + Math.sin(a) * DEEP / 2 * 1.05];
+  for (let n = Math.floor(roll(2, 4)); n > 0; n--) {
+    const from = roll(0, 6.3), wet = stray(rim(from), rim(from + roll(1.6, 4.7)), 0.4), wide = roll(55, 190);
+    stroke(dRiver, wet, wide);
+    water.push(...wet);
+  }
   const nearRiver = (u, v) => { let d = 1e9; for (const p of water) d = Math.min(d, Math.hypot(p[0] - u, p[1] - v)); return d; };
-  const dry = (u, v) => { for (let k = 0; k < 60 && nearRiver(u, v) < 520; k++) { u += roll(-260, 260); v += roll(-260, 260); if (!inside('city', u, v, -450) || inside('citadel', u, v, 250)) { u *= 0.9; v = Math.max(700, Math.min(4900, v)); } } return [u, v]; };
+  const dry = (u, v) => { for (let k = 0; k < 60 && nearRiver(u, v) < 560; k++) { u += roll(-260, 260); v += roll(-260, 260); if (!inside('city', u, v, -450) || inside('citadel', u, v, 250)) { u *= 0.9; v = Math.max(700, Math.min(4900, v)); } } return [u, v]; };
 
   const way = curve(AVENUE[side].map(([u, v], k, all) => (k > 1 && k < all.length - 2 ? [u + roll(-520, 520), v + roll(-260, 260)] : [u, v])));
   const fountains = [way[48], way[144]].map(p => p.map(Math.round));
@@ -139,7 +141,7 @@ function build(side) {
       for (const f of fountains) { const d = Math.hypot(u - f[0], (v - f[1]) * 1.2) + Math.sin(Math.atan2(v - f[1], u - f[0]) * 5 + salt) * 24; if (d < 330) kind = d < 210 ? 'star' : 'plaza'; }
       if (kind !== 'star') { if (dr < 0) kind = 'road'; else if (dr < 14 && kind !== 'plaza') kind = 'kerb'; }
     }
-    if (wat < 0) kind = dr < 14 ? 'bridge' : 'pond'; else if (wat < 60 && kind !== 'road') kind = wat < 26 ? 'bank' : 'lane';
+    if (keep) { /* no water inside the citadel */ } else if (wat < 0) kind = dr < 14 ? 'bridge' : 'pond'; else if (wat < 60 && kind !== 'road') kind = wat < 26 ? 'bank' : 'lane';
     if (keep && Math.abs(u) < 70 && v < 6620) kind = 'carpet';
     floor[k] = CODE[kind];
     if (kind === 'pave') home[k] = 1;
