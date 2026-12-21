@@ -15,7 +15,7 @@ import { citizen } from './citizenart.js';
 const S = 3;
 // ---- colours: [light, main, shade, dark] ----
 const LOOK = {
-  up: { ink: '#5a4634', wall: ['#fffcf0', '#eee4cc', '#d0c2a2', '#a8967a'], roof: ['#fff0a0', '#f0c448', '#cc922a', '#96601e'], alt: ['#c4e8ff', '#7ab4ec', '#4e80c4', '#32548c'],
+  up: { ink: '#3c2a28', wall: ['#fffcf0', '#eee4cc', '#d0c2a2', '#a8967a'], roof: ['#fff0a0', '#f0c448', '#cc922a', '#96601e'], alt: ['#c4e8ff', '#7ab4ec', '#4e80c4', '#32548c'],
     trim: ['#ffffff', '#f6d874', '#cc9a34', '#8c6220'], glass: ['#e8fbff', '#8cd4f8', '#4a96d0'], door: ['#a87848', '#7c5230'], cloth: ['#8cc4ff', '#4a86dc', '#3060ac'], glow: '#fff6c0', dark: '#4c4260' },
   down: { ink: '#0e060c', wall: ['#8c7686', '#5e4a58', '#403040', '#281c2a'], roof: ['#f07848', '#b83828', '#80201e', '#501216'], alt: ['#6c5a74', '#463852', '#30243a', '#1e1626'],
     trim: ['#fff4d0', '#dcc89c', '#a88e66', '#6c563e'], glass: ['#fff4a0', '#ffb030', '#e45a18'], door: ['#5c2420', '#341014'], cloth: ['#ff7048', '#cc2c28', '#841820'], glow: '#ffd050', dark: '#1a0a10' },
@@ -153,8 +153,17 @@ function paintHouse(b, L, side, n, own) {
   };
   (ODD[own.t] ?? SHAPES[own.t] ?? SHAPES.hut)();
   if (r() < 0.25) { const x = r() < 0.5 ? 0 : w - 4; b.rect(x, h - 3, 4, 3, wood[1]); b.rect(x, h - 3, 4, 1, wood[0]); b.set(x + 1, h - 4, green[int(2, 3)]); b.set(x + 2, h - 5, green[1]); }
-  // the plainer builds sway and grow odd parts; the odd ones are left as they are
-  if (ODD[own.t]) return;
+  // windows wherever a stretch of bare wall is wide enough for one, with shutters or a flower box here and there
+  if (!ODD[own.t]) {
+    const bare = new Set(TINT[side].map(t => t[1])), clear = (x, y) => { for (let j = -1; j < 7; j++) for (let i = -1; i < 5; i++) if (!bare.has(b.get(x + i, y + j))) return false; return true; }, shutter = any(ROOF[side])[2];
+    for (let y = 2; y < h - 8; y++) for (let x = 2; x < w - 5; x++) {
+      if (!clear(x, y) || r() < 0.25) continue;
+      b.rect(x, y, 4, 5, L.dark); b.rect(x + 1, y + 1, 2, 3, r() < 0.4 ? L.glow : L.glass[1]); b.set(x + 1, y + 1, L.glass[0]); b.rect(x, y + 5, 4, 1, L.trim[1]);
+      const extra = r();
+      if (extra < 0.2) { b.rect(x - 1, y, 1, 5, shutter); b.rect(x + 4, y, 1, 5, shutter); } else if (extra < 0.32) { b.rect(x, y + 5, 4, 1, wood[1]); for (let i = 0; i < 4; i++) b.set(x + i, y + 4, green[i % 2 ? 2 : 1]); }
+    }
+  }
+  // the plainer builds sway and grow odd parts; the odd ones are left as they are  if (ODD[own.t]) return;
   const amp = 1 + r() * 2, per = 4 + r() * 9, ph = r() * 6.3;
   for (let y = 0; y < h - 9; y++) {
     const dx = Math.round(Math.sin(y / per + ph) * amp * Math.min(1, (h - 9 - y) / 8));
@@ -326,6 +335,15 @@ const MAKE = {
       () => { b.rect(6, 5, 2, 9, wood[2]); b.rect(1, 2, 12, 6, wood[1]); b.rect(1, 2, 12, 1, wood[0]); b.rect(3, 4, 8, 1, L.trim[0]); b.rect(4, 6, 5, 1, L.trim[0]); },
     ][n % 8]();
   }],
+  bunting: [34, 24, (b, L, side, n) => { // flags and lanterns strung across the avenue
+    const pole = side === 'up' ? L.trim : ['#a88e66', '#6c563e', '#44201e', '#281012'];
+    for (const x of [0, 32]) { b.rect(x, 2, 2, 22, pole[2]); b.rect(x, 2, 1, 22, pole[1]); b.rect(x, 0, 2, 2, L.glass[1]); }
+    for (let x = 2; x < 32; x++) {
+      const y = 3 + Math.round(Math.sin((x - 2) / 29 * Math.PI) * 4); b.set(x, y, pole[3]);
+      if (n % 2) { if (x % 6 === 4) { b.rect(x - 1, y + 1, 3, 3, L.glow); b.set(x, y + 4, pole[2]); b.set(x - 1, y + 1, L.glass[0]); } }
+      else if (x % 4 === 3) { const c = ROOFS[side][(x + n >> 2) % 4][1]; b.rect(x - 1, y + 1, 3, 2, c); b.set(x, y + 3, c); }
+    }
+  }],
   lamp: [5, 16, (b, L, side) => { b.rect(2, 5, 1, 11, L.trim[2]); b.rect(1, 15, 3, 1, L.trim[3]); b.rect(1, 2, 3, 3, L.glass[0]); b.rect(1, 1, 3, 1, side === 'up' ? L.trim[1] : L.glass[1]); if (side === 'down') { b.set(2, 0, L.glass[2]); b.rect(0, 5, 5, 1, L.wall[2]); } }],
   well: [11, 13, (b, L) => { plain(b, 1, 8, 9, 5, L.wall); b.rect(2, 7, 7, 1, L.dark); b.rect(1, 3, 1, 5, L.door[0]); b.rect(9, 3, 1, 5, L.door[1]); slope(b, 5, 0, 4, 1.2, L.roof, 1); }],
   butt: [7, 12, (b, L) => { b.rect(3, 6, 1, 6, L.door[0]); b.rect(1, 0, 5, 7, '#e8d8a8'); b.rect(0, 1, 7, 5, '#e8d8a8'); b.rect(2, 1, 3, 5, L.cloth[1]); b.rect(1, 2, 5, 3, L.cloth[1]); b.rect(3, 3, 1, 1, '#fff4d0'); }],
@@ -335,7 +353,7 @@ const MAKE = {
     for (const y of [7, 19]) b.rect(3, y, 14, 1, L.trim[2]);
   }],
 };
-const LOOKS = { skyisle: 4, barge: 4, tower: 2, barracks: 2, stall: 8, clutter: 8, spire: 4, statue: 2, tree: 3, store: 4 }, pics = new Map();
+const LOOKS = { skyisle: 4, barge: 4, tower: 2, barracks: 2, stall: 8, clutter: 8, bunting: 4, spire: 4, statue: 2, tree: 3, store: 4 }, pics = new Map();
 // ---- the finish: each drawing is redone four times finer so that it can be given real surfaces ----
 const FINE = 3; // world pixels to one pixel of a finished building
 const grain = (x, y, s) => { let n = Math.imul(x + 7919, 374761393) ^ Math.imul(y + 104729, 668265263) ^ Math.imul(s + 31, 1274126177); n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) >>> 0) / 4294967296; };
@@ -414,7 +432,7 @@ const stand = (g, image, x, y, wide = image.width * FINE, tall = image.height * 
 // ---- the ground ----
 const paint = list => list.map(c => rgb(...c));
 const FLOOR = {
-  up: { pave: paint([[236, 228, 206], [224, 214, 190], [208, 196, 168]]), road: paint([[174, 157, 140], [166, 149, 133], [142, 126, 112]]), kerb: paint([[248, 242, 224], [232, 222, 196], [186, 170, 138]]), plaza: paint([[206, 228, 248], [190, 216, 242], [160, 190, 224]]), star: paint([[255, 238, 170], [250, 224, 136], [226, 190, 96]]),
+  up: { pave: paint([[216, 204, 180], [205, 192, 167], [184, 170, 146]]), road: paint([[174, 157, 140], [166, 149, 133], [142, 126, 112]]), kerb: paint([[248, 242, 224], [232, 222, 196], [186, 170, 138]]), plaza: paint([[206, 228, 248], [190, 216, 242], [160, 190, 224]]), star: paint([[255, 238, 170], [250, 224, 136], [226, 190, 96]]),
     yard: paint([[232, 212, 160], [222, 200, 146], [206, 182, 126]]), garden: paint([[178, 220, 146], [164, 208, 134], [142, 188, 116]]), bank: paint([[236, 220, 170], [226, 208, 156], [206, 186, 134]]), pond: paint([[140, 206, 246], [122, 190, 238], [196, 234, 255]]), court: paint([[250, 246, 236], [232, 226, 212], [206, 196, 176]]), carpet: paint([[92, 148, 230], [80, 134, 218], [246, 214, 110]]), bridge: paint([[250, 240, 214], [236, 222, 188], [214, 192, 146]]), lane: paint([[224, 212, 188], [212, 198, 172], [192, 176, 148]]) },
   down: { pave: paint([[62, 48, 58], [54, 40, 50], [40, 28, 38]]), road: paint([[122, 98, 94], [110, 88, 86], [80, 62, 64]]), kerb: paint([[150, 82, 56], [128, 66, 46], [86, 40, 30]]), plaza: paint([[92, 34, 34], [80, 28, 30], [56, 18, 22]]), star: paint([[196, 62, 32], [172, 48, 28], [110, 28, 22]]),
     yard: paint([[92, 62, 48], [82, 54, 42], [66, 42, 34]]), garden: paint([[52, 44, 46], [44, 36, 40], [74, 62, 58]]), bank: paint([[112, 40, 24], [96, 32, 20], [70, 22, 16]]), pond: paint([[255, 136, 34], [240, 104, 24], [255, 214, 84]]), court: paint([[48, 34, 46], [40, 28, 38], [28, 18, 28]]), carpet: paint([[166, 30, 34], [146, 24, 30], [226, 170, 70]]), bridge: paint([[132, 112, 96], [118, 98, 84], [92, 74, 64]]), lane: paint([[72, 54, 60], [62, 46, 52], [46, 32, 40]]) },
@@ -539,8 +557,8 @@ const LITTER = [['..e..', '..e..', 'eeeee', '..e..', '..d..', '..d..'], ['.ddd.'
 function folk(g, ws, side, cx, cy, clock, out) {
   const w = ws.war;
   if (w?.side && w.side !== side && w.stage !== 'done') return;
-  for (const q of town(side).walks) { // to and fro along their own bit of street
-    const i = q.n, s = (clock * (0.6 + (i % 4) * 0.16) + i * 733) % (q.long * 2), k = (s < q.long ? s : q.long * 2 - s) / q.long, x = q.x0 + (q.x1 - q.x0) * k, y = q.y0 + (q.y1 - q.y0) * k;
+  for (const q of town(side).walks) for (let j = 0; j < (q.n % 3 ? 1 : 2); j++) { // to and fro along their own bit of street, some in company
+    const i = q.n + j * 4001, s = (clock * (0.6 + (i % 4) * 0.16) + i * 733 + j * q.long * 0.9) % (q.long * 2), k = (s < q.long ? s : q.long * 2 - s) / q.long, x = q.x0 + (q.x1 - q.x0) * k, y = q.y0 + (q.y1 - q.y0) * k;
     if (x < cx - 60 || x > cx + W + 60 || y < cy - 60 || y > cy + H + 90) continue;
     out.push({ id: `citizen ${side}${i}`, y, draw: () => { shadow(g, x - cx, y - cy, 18); const own = citizen(side, i, Math.floor(clock / 5) + i), im = own ?? troop(side, i % 3 ? 'bow' : 'foot'), k = own ? 1 : i % 4 ? 2 : 3; stand(g, im, x - cx, y - cy + (own ? 0 : Math.round(Math.sin(clock * 0.14 + i)) * 3), im.width * k, im.height * k, i % 2 > 0); } });
   }

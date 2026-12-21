@@ -113,11 +113,11 @@ function build(side) {
   const closest = p => nodes.reduce((best, q) => (Math.hypot(q[0] - p[0], q[1] - p[1]) < Math.hypot(best[0] - p[0], best[1] - p[1]) ? q : best));
   stroke(dCross, way, 95);
   for (const s of seeds) road(stray(closest([s.u, s.v]), [s.u, s.v]), s.name ? 52 : 36);
-  for (let k = 0; k < 9; k++) { const a = k * 0.7 + roll(-0.25, 0.25), end = [Math.cos(a) * HALF * 0.93, DEEP / 2 + Math.sin(a) * DEEP / 2 * 0.93]; if (!inside('citadel', end[0], end[1], 300) && !(end[1] < 500)) road(stray(closest(end), end), 42); }
+  for (let k = 0; k < 7; k++) { const a = k * 0.9 + roll(-0.25, 0.25), end = [Math.cos(a) * HALF * 0.93, DEEP / 2 + Math.sin(a) * DEEP / 2 * 0.93]; if (!inside('citadel', end[0], end[1], 300) && !(end[1] < 500)) road(stray(closest(end), end), 42); }
   const ring = []; for (let k = 0; k < 11; k++) { const a = k / 11 * Math.PI * 2, q = roll(0.42, 0.74); ring.push([Math.cos(a) * HALF * q, 3000 + Math.sin(a) * 2300 * q]); }
   road(curve([...ring, ring[0]]), 44);
   // and then everybody else's lanes, off whatever was there already
-  for (let k = 0, made = 0; k < 900 && made < 80; k++) { // each one sets off into whatever has no way through it yet
+  for (let k = 0, made = 0; k < 600 && made < 34; k++) { // each one sets off into whatever has no way through it yet
     const to = [roll(-HALF, HALF), roll(200, DEEP - 200)], at0 = v2 => dRoad[cell(v2[0], v2[1])];
     if (!inside('city', to[0], to[1], -200) || inside('citadel', to[0], to[1], 130) || at0(to) < 210) continue;
     let [u, v] = closest(to), a = Math.atan2(to[1] - v, to[0] - u);
@@ -146,12 +146,12 @@ function build(side) {
     if (keep) kind = (u / 860) ** 2 + ((v - 5900) / 700) ** 2 < 1 || !inside('citadel', u, v, -80) || dr < 18 ? 'court' : 'pave';
     if (!keep) {
       for (const f of fountains) { const d = Math.hypot(u - f[0], (v - f[1]) * 1.2) + Math.sin(Math.atan2(v - f[1], u - f[0]) * 5 + salt) * 24; if (d < 330) kind = d < 210 ? 'star' : 'plaza'; }
-      if (kind !== 'star') { if (dr < 0) kind = 'road'; else if (dr < 18 && kind !== 'plaza') kind = 'kerb'; }
+      if (kind !== 'star' && kind !== 'plaza') { if (dr < 0) kind = 'road'; else if (dr < 18 && kind !== 'plaza') kind = 'kerb'; }
     }
     if (keep) { /* no water inside the citadel */ } else if (wat < 0) kind = dCross[k] < 18 ? 'bridge' : 'pond'; else if (wat < 60 && kind !== 'road') kind = wat < 26 ? 'bank' : 'lane';
     if (keep && Math.abs(u) < 70 && v < 6620) kind = 'carpet';
     floor[k] = CODE[kind];
-    if (kind === 'pave') home[k] = 1;
+    if (kind === 'pave' || kind === 'kerb') home[k] = 1; // fronts may stand right on the pavement
   }
   // somewhere in each neighbourhood, a middle for a great hall to stand in
   for (let i = 0; i < 260; i++) { const u = roll(-HALF, HALF), v = roll(0, DEEP); if (inside('city', u, v, -250) && !inside('citadel', u, v, 250) && seeds.every(s => Math.hypot(s.u - u, s.v - v) > 520)) seeds.push({ u, v, kind: 'homes' }); }
@@ -193,7 +193,7 @@ function build(side) {
   const front = []; // the great ones, so nothing is put where it would stand over their faces
   const blocks = (u0, u1, foot, tall) => front.some(([a, b, y]) => u1 > a && u0 < b && c.dir * foot > y && c.dir * foot - tall < y - 40);
   const GREAT = ['mawhall', 'conch', 'hive', 'ringtower'];
-  for (let i = 0, made = 0; i < 60000 && made < 40; i++) {
+  for (let i = 0, made = 0; i < 60000 && made < 16; i++) {
     const kind = GREAT[made % 4], [w, h] = HALLS[kind], u = roll(-HALF, HALF), foot = roll(0, DEEP), [a, b] = span(foot, Math.min(h - 36, 200));
     if (free(u - w / 2, u + w / 2, a, b) && !taken(u - w / 2, u + w / 2, ...span(foot, h - 36))) { raise(kind, u, foot, w, h, 0); front.push([u - w / 2 + 40, u + w / 2 - 40, c.dir * foot]); mark(u - w * 0.4, u + w * 0.4, ...[...span(foot, -170)].sort((p, q) => p - q)); made++; }
   }
@@ -210,7 +210,7 @@ function build(side) {
   for (let i = 0; i < 420; i++) { const u = (rnd(i, 1, salt) - 0.5) * HALF * 2, foot = rnd(i, 2, salt) * DEEP, [a, b] = span(foot, 336); if (!blocks(u - 51, u + 51, foot, 372) && free(u - 51, u + 51, a, b) && !taken(u - 51, u + 51, a, b)) raise('spire', u, foot, 102, 372, i % 4); }
 
   // market stalls, park trees and the plazas' furniture
-  for (let v = 40; v < DEEP - 40; v += 84) for (let u = -HALF + 60; u < HALF - 60; u += 104) {
+  for (let v = 40; v < DEEP - 40; v += 130) for (let u = -HALF + 60; u < HALF - 60; u += 168) {
     let best = null, d = 1e9; for (const s of seeds) if (s.kind !== 'homes') { const q = Math.hypot(s.u - u, s.v - v); if (q < d) { d = q; best = s; } }
     if (!best || d > 420) continue;
     const a = u + (rnd(u, v, 7) - 0.5) * 24, b = v + (rnd(u, v, 8) - 0.5) * 20, k = KINDS[floor[cell(a, b)]], same = (w, h) => [[-w, -h], [w, -h], [-w, h], [w, h]].every(([p, q]) => KINDS[floor[cell(a + p, b + q)]] === k) && !taken(a - w, a + w, b - h, b + h);
@@ -234,7 +234,7 @@ function build(side) {
       const odd = rnd(n, k, 62) < 0.12, t = odd ? ODDITIES[(n + k) % ODDITIES.length] : q.kinds[(n + k) % q.kinds.length];
       const [, w0, w1, h0, h1] = size[t] ?? [t, 15, 21, 22, 30];
       const w = k > 1 ? 11 + (n % 5) : w0 + (n >> k) % (w1 - w0 + 1), h = Math.min(t === 'tower' ? 38 : 30, k > 1 ? 20 + (n % 8) : h0 + (n >> (k + 3)) % (h1 - h0 + 1));
-      const wide = big(w * 6), tall = big(h * 6), [a, b] = span(foot, 56), [p, r] = span(foot, 60);
+      const wide = big(w * 6), tall = big(h * 6), [a, b] = span(foot, 56), [p, r] = span(foot, Math.max(60, Math.round(tall * 0.52)));
       if (blocks(u, u + wide, foot, tall)) continue;
       if (!free(u + 16, u + wide - 16, ...shrink(span(foot, Math.min(tall - 48, 96)))) || taken(u + 16, u + wide - 16, p, r)) continue;
       put('house', u, u + wide, a, b, n, { w, h, t, tint: q.tint, roof: q.roof });
@@ -244,20 +244,20 @@ function build(side) {
     return 0;
   };
   const street = new Set([CODE.road, CODE.kerb, CODE.plaza, CODE.star, CODE.yard]), below = (u, v) => floor[cell(u, v + c.dir * -24)];
-  for (let v = 40; v < DEEP - 40; v += 20) for (let u = -HALF + 40; u < HALF - 130;) { // first the fronts, right along the pavements
-    if (floor[cell(u + 40, v)] === CODE.pave && street.has(below(u + 40, v))) { const w = house(u, v); if (w) { u += w + 2; continue; } }
-    u += 30;
-  }
-  for (let row = 70, k = 0; row < DEEP - 40; row += 132, k++) { // then the rows behind them
+  for (let row = 70, k = 0; row < DEEP - 40; row += 150, k++) { // long rows first, each on one line
     for (let u = -HALF + 40 + (k % 3) * 30, run = 0; u < HALF - 130;) {
-      const foot = row + Math.round(Math.sin(u / 520 + k * 1.7) * 3) * 12, w = house(u, foot);
+      const foot = row + ((Math.floor(u / 900) + k) % 3 - 1) * 12, w = house(u, foot);
       if (!w) { u += 26; run = 0; continue; }
       u += w + 2;
       if (++run > 2 + (rnd(u, row, 63) * 4 | 0)) { u += 58; run = 0; }
     }
   }
-  for (let t0 = 0; t0 < 260000; t0++) house(Math.round(roll(-HALF + 40, HALF - 130)), Math.round(roll(40, DEEP - 40)), 3); // and whatever room is left
-  for (let v = 30; v < DEEP; v += 40) for (let u = -HALF; u < HALF; u += 40) if (rnd(u, v, 14) < 0.22 && free(u - 20, u + 20, v - 20, v + 20) && !taken(u - 20, u + 20, v - 20, v + 20)) { put('tree', u - 15, u + 15, v - 12, v + 12, Math.floor(rnd(u, v, 15) * 3)); mark(u - 20, u + 20, v - 20, v + 20); }
+  for (let v = 40; v < DEEP - 40; v += 20) for (let u = -HALF + 40; u < HALF - 130;) { // then the fronts still open along the pavements
+    if (floor[cell(u + 40, v)] === CODE.pave && street.has(below(u + 40, v))) { const w = house(u, v); if (w) { u += w + 2; continue; } }
+    u += 30;
+  }
+  for (let t0 = 0; t0 < 90000; t0++) house(Math.round(roll(-HALF + 40, HALF - 130)), Math.round(roll(40, DEEP - 40)), 3); // and whatever room is left
+  for (let v = 30; v < DEEP; v += 40) for (let u = -HALF; u < HALF; u += 40) if (rnd(u, v, 14) < 0.07 && free(u - 20, u + 20, v - 20, v + 20) && !taken(u - 20, u + 20, v - 20, v + 20)) { put('tree', u - 15, u + 15, v - 12, v + 12, Math.floor(rnd(u, v, 15) * 3)); mark(u - 20, u + 20, v - 20, v + 20); }
   for (let i = 0, made = 0; side === 'up' && i < 3000 && made < 40; i++) { // only over the city of light: homes on rocks that hang over the empty land outside its walls
     const u = roll(-HALF - 1300, HALF + 1300), v = roll(700, DEEP + 300);
     if (within('city', side, u, v, 500) || list.some(b => b.kind === 'skyisle' && Math.hypot((b.x - c.x) / SIZE - u, (b.y - c.gate) * c.dir / SIZE - v) < 520)) continue;
@@ -265,7 +265,7 @@ function build(side) {
   }
   for (let k = 8; k < water.length - 6; k += 5) { // and homes that float on the river
     const [u, v] = water[k];
-    if (inside('city', u, v, -200) && dRoad[cell(u, v)] > 90) put('barge', u - 120, u + 120, v - 20, v + 20, Math.floor(roll(0, 4)), { air: true });
+    if (inside('city', u, v, -200) && dRoad[cell(u, v)] > 90 && !list.some(b => b.kind === 'barge' && Math.hypot((b.x - c.x) / SIZE - u, (b.y - c.gate) * c.dir / SIZE - v) < 640)) put('barge', u - 120, u + 120, v - 20, v + 20, Math.floor(roll(0, 4)), { air: true });
   }
 
   const squares = new Map();
@@ -281,8 +281,13 @@ function build(side) {
   // barrels, crates, benches and barrows along the pavements (nobody is stopped by them)
   for (let v = 60; v < DEEP - 60; v += 76) for (let u = -HALF + 60; u < HALF - 60; u += 76) {
     const a = u + (rnd(u, v, 51) - 0.5) * 50, b = v + (rnd(u, v, 52) - 0.5) * 50, k = KINDS[floor[cell(a, b)]];
-    if ((k !== 'kerb' && k !== 'pave') || rnd(u, v, 53) > (k === 'kerb' ? 0.3 : 0.16) || shutOut(a, b, 10) || !inside('city', a, b, -100)) continue;
+    if ((k !== 'kerb' && k !== 'pave') || rnd(u, v, 53) > (k === 'kerb' ? 0.2 : 0.07) || shutOut(a, b, 10) || !inside('city', a, b, -100)) continue;
     put('clutter', a - 24, a + 24, b - 9, b + 9, Math.floor(rnd(u, v, 54) * 8), { air: true }); index(list.at(-1));
+  }
+  for (let k = 14; k < way.length - 8; k += 13) { // bunting over the avenue
+    const [u, v] = way[k];
+    if (v < 200 || inside('citadel', u, v, 200) || fountains.some(f => Math.hypot(u - f[0], v - f[1]) < 420)) continue;
+    put('bunting', u - 134, u + 134, v - 6, v + 6, k % 4, { air: true }); index(list.at(-1));
   }
   // the ways people walk, to and fro, and the corners soldiers come round
   const walks = [], streets = [];
