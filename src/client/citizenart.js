@@ -25,34 +25,12 @@
   const orb = (b, x, y) => { x = Math.round(x); y = Math.round(y); b.rect(x - 1, y - 1, 2, 2, '#ffd050'); b.set(x, y, '#200810'); };
   const NEW = [
     ['AURELIA', [
-      ['KNOTHER', 'A KNOT THAT TIED ITSELF', b => {
-        const pts = []; for (let k = 0; k <= 60; k++) { const a = k / 60 * Math.PI * 2; pts.push([24 + (Math.sin(a) + 2 * Math.sin(2 * a)) * 6.2, 20 - (Math.cos(a) - 2 * Math.cos(2 * a)) * 5.6]); }
-        b.tube(pts, 3.4, T.lilac, 3.4); b.tube(pts.slice(4, 16), 3.4, T.sky); b.tube(pts.slice(34, 46), 3.4, T.rose);
-        b.eye(24, 20, 4, '#4a86dc'); for (const s of [-1, 1]) { b.tube([[24 + s * 5, 34], [24 + s * 8, 43]], 1.6, T.lilac, 0.8); } }],
-      ['HOLLOWAY', 'CARRIES A PIECE OF SKY INSIDE', b => {
-        for (const x of [17, 31]) b.tube([[x, 36], [x - 1, 44]], 2, T.wax, 1);
-        b.shape((x, y) => y > 4 && y < 38 && Math.abs(x - 24) < 14 - Math.max(0, 14 - y) * 0.9, T.wax, 3);
-        b.shape((x, y) => y > 9 && y < 34 && Math.abs(x - 24) < 8 - Math.max(0, 16 - y) * 0.9, ['#141c4c', '#1c2868', '#2c3c8c', '#8a6c48'], 3);
-        for (const [x, y] of [[20, 18], [27, 15], [29, 27], [19, 30], [24, 22]]) b.set(x, y, '#ffffff'); b.ell(27, 21, 2, 2, T.gold, 1); b.rect(20, 25, 2, 2, '#90c8f4'); b.rect(25, 25, 2, 2, '#90c8f4'); }],
-      ['SUNDRY', 'FIVE PIECES THAT NEVER TOUCH', b => {
-        b.shape((x, y) => y > 27 && y < 43 && Math.abs(x - 24) < (43 - y) * 0.75, T.sky, 3); b.ell(24, 19, 7, 7, T.wax, 3); b.eye(24, 19, 4, '#d4689c');
-        b.shape((x, y) => y > 2 && y < 10 && Math.abs(x - 24) + Math.abs(y - 6) * 2 < 8, T.gold, 2);
-        for (const s of [-1, 1]) { b.shape((x, y) => Math.abs(x - (24 + s * 16)) < 4 && Math.abs(y - (23 + s * 3)) < 4, T.rose, 2); orb(b, 24 + s * 16, 23 + s * 3); } }],
       ['PLEAT', 'UNFOLDS WHEN IT TALKS', b => {
         const tri = (pts, t) => b.shape((x, y) => { let n = 0; for (let i = 0; i < 3; i++) { const [x0, y0] = pts[i], [x1, y1] = pts[(i + 1) % 3]; n += (x1 - x0) * (y - y0) - (y1 - y0) * (x - x0) >= 0 ? 1 : -1; } return Math.abs(n) === 3; }, t, 2);
         tri([[24, 22], [3, 8], [10, 34]], T.sky); tri([[24, 22], [45, 8], [38, 34]], T.sky); tri([[24, 3], [13, 24], [35, 24]], T.wax); tri([[13, 24], [35, 24], [24, 44]], T.lilac);
         b.tube([[20, 17], [22, 16]], 0.6, T.coal); b.tube([[26, 16], [28, 17]], 0.6, T.coal); b.ell(24, 29, 5, 3, ['#ffe880', '#ffd050', '#f0a830', '#8a6c48'], 1); }],
     ]],
     ['CINDERHOLD', [
-      ['DRIPWALK', 'WALKS ON WHAT FALLS OFF IT', b => {
-        for (const [x, l, r] of [[12, 43, 2], [19, 38, 1.6], [27, 44, 2.4], [35, 40, 1.8]]) b.tube([[x, 24], [x, l]], r, T.fire, r * 0.8);
-        b.shape((x, y) => y < 28 && ((x - 24) / 17) ** 2 + ((y - 27) / 21) ** 2 <= 1, T.blood, 4);
-        for (const [x, y, q] of [[16, 19, 3], [27, 13, 4], [33, 22, 2]]) b.eye(x, y, q, '#ffb020'); b.grin(16, 25, 17, 3, -2); }],
-      ['UNZIP', 'KEEPS ITS EYES INSIDE', b => {
-        for (const s of [-1, 1]) b.tube([[24 + s * 7, 38], [24 + s * 9, 44]], 2.6, T.coal, 1.6);
-        b.ell(24, 23, 14, 18, T.coal, 4); b.shape((x, y) => y > 9 && y < 40 && Math.abs(x - 24) < Math.sin((y - 9) / 31 * 3.14) * 7, DARK, 1);
-        for (const [x, y, q] of [[24, 16, 2], [22, 23, 2], [27, 27, 2], [23, 32, 1]]) b.eye(x, y, q, '#e05020');
-        for (let y = 10; y < 40; y += 3) { const k = Math.round(Math.sin((y - 9) / 31 * 3.14) * 7); b.rect(23 - k, y, 2, 1, '#e4d4ac'); b.rect(24 + k, y + 1, 2, 1, '#e4d4ac'); } b.rect(23, 5, 3, 5, '#ffd050'); }],
       ['ORBITAL', 'ONE MOUTH AND ITS MOONS', b => {
         b.shape((x, y) => { const d = ((x - 24) / 21) ** 2 + ((y - 23) / 9) ** 2; return d <= 1 && d > 0.78; }, T.bone, 1);
         b.ell(24, 23, 10, 10, T.plum, 3); b.ell(24, 25, 7, 5, DARK, 1); for (let x = 18; x < 31; x += 3) { b.rect(x, 21, 2, 2, '#fff4d4'); b.rect(x + 1, 28, 1, 2, '#fff4d4'); }
