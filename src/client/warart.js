@@ -98,47 +98,36 @@ const TOPS = { // a roof from (x, y), w wide and d deep
   spike: (b, x, y, w, d, t) => { b.taper(x + (w - 1) / 2, y, steps(d, j => (j / (d - 1)) ** 1.8 * w / 2), t, 4); },
 };
 const TOP_NAMES = Object.keys(TOPS);
-function paintHouse(b, L, side, n) {
+function paintHouse(b, L, side, n, own) {
   let z = (n * 7 + 13) & 0x7fffffff;
-  const r = () => { z = (Math.imul(z, 1103515245) + 12345) & 0x7fffffff; return (z >>> 8) / 8388608; }, any = a => a[Math.floor(r() * a.length)], { w, h } = b, walls = any(TINT[side]), tops = any(ROOF[side]);
-  const stack = (x, y, d) => { b.rect(x, y, 3, d, walls[2]); b.rect(x, y, 1, d, walls[1]); b.rect(x - 1, y, 5, 1, L.trim[1]); if (side === 'down') b.rect(x, y - 1, 3, 1, L.glass[1]); };
-  const part = (x, wide, tall, roof, wall, front) => {
-    const y = h - tall, kind = wide < 10 ? any(['gable', 'spike', 'dome', 'lean', 'onion']) : any(TOP_NAMES), most = kind === 'spike' ? 0.5 : kind === 'flat' || kind === 'stepped' ? 0.34 : 0.44;
-    const d = Math.max(5, Math.min(Math.round(tall * (most - r() * 0.14)), Math.round(wide * (kind === 'spike' ? 1.3 : 0.85)) + 2)), top = y + d;
-    if (r() < 0.55 && kind !== 'flat') stack(x + 2 + Math.floor(r() * Math.max(1, wide - 7)), Math.max(1, y + Math.floor(r() * d * 0.4)), d);
-    plain(b, x + 1, top - 1, wide - 2, h - top + 1, wall);
-    TOPS[kind](b, x, y, wide, d, roof, r, r() < 0.5, side, wall);
-    b.rect(x, top, wide, 1, roof[3]);
-    if (wide > 14 && d > 9 && ['gable', 'hip', 'barn'].includes(kind) && r() < 0.6) { const c = x + (wide >> 1) - 1; b.rect(c - 1, top - 5, 5, 5, wall[1]); b.taper(c + 1, top - 7, [1, 2, 3], roof); pane(b, L, c, top - 4, 3); } // a room in the roof
-    let floors = 0;
-    for (let f = h - 8; f - 7 >= top; f -= 8) { // the storeys above the street
-      floors++;
-      if (r() < 0.4) { b.rect(x, f, wide, 1, roof[1]); b.rect(x, f + 1, wide, 1, wall[3]); } // built out over the one below
-      const many = Math.max(1, Math.floor((wide - 3) / 5)), gap = (wide - 2) / many, style = Math.floor(r() * 4), porch = r() < 0.22;
-      for (let i = 0; i < many; i++) { const a = Math.round(x + 1 + gap * (i + 0.5) - 1); if (r() < 0.12) continue; if (style === 3) { b.rect(a - 1, f - 5, 4, 4, wall[3]); b.rect(a, f - 4, 2, 3, r() < 0.5 ? L.glow : L.glass[1]); } else pane(b, L, a, f - 5, style === 1 ? 4 : 3); if (style === 2) { b.rect(a - 1, f - 5, 1, 3, roof[1]); b.rect(a + 2, f - 5, 1, 3, roof[2]); } }
-      if (porch) { b.rect(x - (x > 0 ? 1 : 0), f - 1, wide + 1, 1, L.trim[1]); for (let i = 0; i < wide; i += 2) b.set(x + i, f - 2, L.trim[2]); }
-    }
-    if (front) {
-      const dw = wide > 16 ? 5 : 3, dx = x + 2 + Math.floor(r() * (wide - dw - 3)), k = r();
-      gate(b, L, side, dx, h, dw, 7);
-      for (const a of [dx - 4, dx + dw + 2]) if (a > x + 1 && a + 2 < x + wide - 1) pane(b, L, a, h - 6);
-      if (k < 0.28 && wide > 13) { const c = r() < 0.5 ? roof : L.cloth; for (let i = 1; i < wide - 1; i++) { b.rect(x + i, h - 10, 1, 3, (i >> 1) % 2 ? c[1] : L.trim[0]); b.set(x + i, h - 8, (i >> 1) % 2 ? c[2] : L.trim[1]); } } else if (k < 0.42) hang(b, L, x + (dx > x + wide / 2 ? 2 : wide - 5), h - 13, 3, 6);
-    }
-    return { y, top, floors, c: x + (wide >> 1) };
+  const r = () => { z = (Math.imul(z, 1103515245) + 12345) & 0x7fffffff; return (z >>> 8) / 8388608; }, any = a => a[Math.floor(r() * a.length)], int = (a, c) => a + Math.floor(r() * (c - a + 1));
+  const { w, h } = b, up = side === 'up', walls = any(TINT[side]), roof = any(ROOF[side]), trim = any(ROOF[side]), mid = w >> 1, half = (w - 1) >> 1;
+  const wood = up ? ['#c89868', '#a87848', '#7c5230', '#543418'] : ['#8c5040', '#66342c', '#44201e', '#281012'];
+  const lit = () => (r() < 0.5 ? L.glow : L.glass[1]);
+  const round = (x, y) => { b.rect(x, y - 1, 4, 5, walls[3]); b.rect(x + 1, y - 2, 2, 1, walls[3]); b.rect(x + 1, y - 1, 2, 4, lit()); b.rect(x, y, 4, 2, lit()); };
+  const door = (x, dw = 3, dh = 7) => gate(b, L, side, x, h, dw, dh);
+  const arch = (x, y, dw, dh) => { b.rect(x, y - dh + 2, dw, dh - 2, L.dark); b.rect(x + 1, y - dh + 1, dw - 2, 1, L.dark); b.rect(x + 2, y - dh, Math.max(1, dw - 4), 1, L.dark); };
+  const cyl = (x, y, cw, ch, t) => { for (let i = 0; i < cw; i++) { const k = i / (cw - 1); b.rect(x + i, y, 1, ch, k < 0.22 ? t[0] : k > 0.82 ? t[3] : k > 0.62 ? t[2] : t[1]); } };
+  const green = up ? ['#5c9c54', '#8ccc70', '#ff9cc4', '#fff0a0'] : ['#5c3428', '#9c5c40', '#ffb030', '#ff6040'];
+  const SHAPES = {
+    hut() { const body = int(9, Math.max(9, h - 10)), top = h - body; cyl(1, top, w - 2, body, walls); if (r() < 0.5) b.taper(mid, 0, steps(top + 2, j => 0.5 + j / (top + 1) * (half - 0.5)), roof, 3); else b.dome(mid, top + 1, half, roof, Math.min(1.25, top / half)); b.rect(0, top, w, 1, roof[3]); door(mid - 1); if (body > 15) round(mid - 2, top + 3); },
+    long() { const top = int(8, 10); plain(b, 1, top, w - 2, h - top, walls); const kind = int(0, 2); if (kind === 0) b.taper(mid, 0, steps(top + 1, j => half - 6 + j * 0.7), roof, 3); else if (kind === 1) for (let i = 0; i < 3; i++) { const q = Math.floor(w / 3 / 2); b.taper(i * Math.floor(w / 3) + q, 2, steps(top - 1, j => j / (top - 2) * q), roof, 3); } else { b.rect(0, top - 5, w, 6, roof[1]); for (let i = 0; i < w; i += 4) b.rect(i, top - 5, 2, 6, roof[2]); b.rect(0, top - 6, w, 1, roof[0]); } b.rect(0, top, w, 1, roof[3]); for (let x = 3; x < w - 4; x += 8) if (r() < 0.45) door(x); else { arch(x, h - 3, 5, 7); b.rect(x + 1, h - 8, 3, 4, lit()); } },
+    tower() { const top = int(12, 15), tw = w - 4; plain(b, 2, top, tw, h - top, walls); const kind = int(0, 2); if (kind === 0) b.taper(mid, 0, steps(top + 1, j => (j / top) ** 1.6 * (half - 0.5)), roof, 4); else if (kind === 1) { b.rect(0, top - 6, w, 7, wood[1]); b.rect(0, top - 6, w, 1, wood[0]); for (let i = 2; i < w; i += 3) b.rect(i, top - 5, 1, 6, wood[2]); b.taper(mid, top - 11, steps(5, j => 2 + j * (half - 2) / 4), roof); } else { b.dome(mid, top - 3, half - 2, roof, 1.1); teeth(b, side, 1, top - 2, w - 2, walls); } for (let y = top + 4; y < h - 12; y += 9) if (r() < 0.5) round(mid - 2, y); else { arch(mid - 2, y + 6, 4, 6); b.rect(mid - 1, y + 2, 2, 4, lit()); } door(mid - 1); },
+    shop() { const top = int(9, 12); plain(b, 1, top, w - 2, h - top, walls); b.rect(1, top - 6, w - 2, 6, walls[1]); b.rect(mid - 4, top - 8, 9, 2, walls[1]); b.rect(1, top - 6, w - 2, 1, L.trim[1]); b.rect(mid - 4, top - 8, 9, 1, L.trim[1]); b.rect(3, top - 4, w - 6, 5, wood[2]); for (let i = 4; i < w - 4; i += 3) b.rect(i, top - 3, 2, 3, any([L.trim[0], lit(), green[2]])); for (let i = 0; i < w; i++) { const c = (i >> 1) % 2 ? roof : ['#fff', L.trim[0], L.trim[1], L.trim[2]]; b.rect(i, h - 12, 1, 4, c[1]); if (i % 4 !== 3) b.set(i, h - 8, c[2]); } const left = r() < 0.5, dx = left ? 2 : w - 6; door(dx, 4); const a = left ? 8 : 2, ww = w - 10; b.rect(a, h - 7, ww, 6, L.trim[2]); b.rect(a + 1, h - 6, ww - 2, 4, lit()); for (let i = a + 3; i < a + ww - 2; i += 3) b.rect(i, h - 4, 2, 2, any(roof)); },
+    tent() { const t = roof, o = any(ROOF[side]); for (let j = 0; j < h - 2; j++) { const q = Math.round((j / (h - 3)) ** 0.7 * half); for (let i = -q; i <= q; i++) { const stripe = Math.floor((i / (q + 1) + 1) * 3) % 2; b.set(mid + i, j + 2, (stripe ? t : o)[i < -q * 0.5 ? 0 : i > q * 0.5 ? 2 : 1]); } } for (let j = 0; j < 8; j++) for (let i = -Math.round(j * 0.55); i <= Math.round(j * 0.55); i++) b.set(mid + i, h - 8 + j, L.dark); b.rect(mid, 0, 1, 3, wood[2]); b.rect(mid + 1, 0, 3, 2, L.cloth[1]); },
+    aframe() { for (let j = 0; j < h; j++) { const q = Math.round(j / (h - 1) * half); for (let i = -q; i <= q; i++) b.set(mid + i, j, Math.abs(i) > q - 3 ? roof[i < 0 ? 0 : 2] : walls[i < 0 ? 1 : 2]); if (j % 4 === 3) for (const s of [-1, 1]) b.rect(mid + s * q - (s > 0 ? 2 : 0), j, 3, 1, roof[3]); } round(mid - 2, Math.round(h * 0.45)); door(mid - 2, 4); },
+    stack() { let y = h, x = int(0, 3), bw = w - 4; for (let k = 0; y > 9; k++) { const tall = Math.min(y - 6, int(9, 12)), t = TINT[side][(n + k * 2) % TINT[side].length]; y -= tall; plain(b, x, y, bw, tall, t); b.rect(x - 1, y, bw + 2, 1, L.trim[2]); if (k === 0) door(x + int(2, Math.max(2, bw - 6))); else { pane(b, L, x + 3, y + 4, 4); if (bw > 11) round(x + bw - 7, y + 4); b.line(x + (k % 2 ? 1 : bw - 2), y + tall, x + (k % 2 ? 3 : bw - 4), y + tall + 2, wood[2]); } bw = Math.max(9, bw - int(0, 3)); x = Math.max(1, Math.min(w - bw - 1, x + (k % 2 ? -1 : 1) * int(2, 4))); } TOPS[any(['gable', 'lean', 'dome', 'hip'])](b, Math.max(0, x - 1), Math.max(0, y - 7), Math.min(w, bw + 2), Math.min(8, y + 1), roof, r, r() < 0.5, side, walls); },
+    court() { const low = h - int(10, 12), a = int(8, 11), left = r() < 0.5, tx = left ? 0 : w - a; plain(b, tx, 8, a, h - 8, walls); TOPS[any(['gable', 'hip', 'dome', 'barn'])](b, tx, 0, a, 9, roof, r, false, side, walls); pane(b, L, tx + 2, 12, 4); door(tx + (a >> 1) - 1); const wx = left ? a : 0, ww = w - a; b.rect(wx, low - 4, ww, 4, green[0]); for (let i = 1; i < ww - 2; i += 4) { b.dome(wx + i + 2, low - 3, 3, [green[1], green[1], green[0], green[0]], 1.3); b.set(wx + i + 1, low - 5, green[int(2, 3)]); } plain(b, wx, low, ww, h - low, TINT[side][(n + 1) % TINT[side].length]); b.rect(wx, low, ww, 1, trim[1]); arch(wx + (ww >> 1) - 3, h, 6, 8); },
+    glass() { const base = h - int(8, 10); plain(b, 1, base, w - 2, h - base, walls); const tall = base - 2, t = up ? ['#eafcff', '#a8e4f0', '#68b8d8', '#3c7ca0'] : ['#ffc890', '#e8743c', '#a83c28', '#601c1c']; b.dome(mid, base, half, t, Math.min(1.4, tall / half)); for (const k of [-0.55, 0, 0.55]) for (let j = 0; j < tall; j++) { const x = Math.round(mid + k * half * Math.sin(Math.min(1, (j + 2) / tall) * 1.57)); if (b.get(x, base - tall + j)) b.set(x, base - tall + j, t[3]); } for (let i = 4; i < w - 4; i += 5) { b.rect(i, base - 3, 2, 3, green[0]); b.set(i, base - 4, green[2]); } b.rect(0, base, w, 1, L.trim[1]); door(mid - 2, 4); },
+    mill() { const top = int(11, 14); for (let y = top; y < h; y++) { const q = Math.round(half * 0.6 + (y - top) / (h - top) * half * 0.35); for (let i = -q; i <= q; i++) b.set(mid + i, y, i < -q + 2 ? walls[0] : i > q - 3 ? walls[2] : walls[1]); } b.dome(mid, top + 1, Math.round(half * 0.65), roof, 0.9); const cx = mid, cy = top + 2, len = Math.min(half, top) - 1; for (const [sx, sy] of [[1, -1], [-1, 1], [1, 1], [-1, -1]]) for (let k = 2; k <= len; k++) { b.set(cx + sx * k, cy + sy * k, wood[2]); b.set(cx + sx * k + sx, cy + sy * k, L.trim[0]); b.set(cx + sx * k + sx * 2, cy + sy * k, L.trim[1]); } b.rect(cx - 1, cy - 1, 3, 3, wood[0]); door(mid - 2, 4); },
+    works() { const top = int(11, 13); plain(b, 1, top, w - 2, h - top, walls); for (let i = 0; i < 3; i++) { const a = 1 + i * Math.floor((w - 2) / 3), q = Math.floor((w - 2) / 3); for (let j = 0; j < 6; j++) b.rect(a, top - 6 + j, Math.max(1, Math.round(q * (j + 1) / 6)), 1, j % 2 ? roof[2] : roof[1]); b.rect(a, top - 6, 1, 6, L.glass[1]); } const sx = r() < 0.5 ? 3 : w - 7; b.rect(sx, 0, 4, top - 5, trim[2]); b.rect(sx, 0, 1, top - 5, trim[1]); b.rect(sx - 1, 0, 6, 2, L.trim[1]); b.rect(sx - 1, 3, 6, 1, trim[3]); arch(3, h, 11, 11); for (let i = 5; i < 12; i += 2) b.rect(i, h - int(2, 5), 1, 2, L.glass[1]); for (let x = 17; x < w - 4; x += 6) pane(b, L, x, h - 9, 4); },
+    shell() { const rad = Math.min(half, h - 8), cy = h - rad - 3; for (let y = -rad; y <= rad; y++) for (let x = -rad; x <= rad; x++) { const d = Math.hypot(x, y); if (d > rad) continue; const turn = (d / 3.6 + Math.atan2(y, x) / 6.283 + 8) % 1; b.set(mid + x, cy + y, turn < 0.2 ? roof[3] : x + y < -rad * 0.5 ? roof[0] : x + y > rad * 0.6 ? roof[2] : roof[1]); } plain(b, 2, h - 8, w - 4, 8, walls); door(mid - 2, 4); round(2 + int(1, 2), h - 7); if (up) ring(b, L, mid, Math.max(0, cy - rad - 1), 3); else horn(b, L, mid, cy - 2, rad - 2, 6); },
+    steps() { let y = h, bw = w; const t = [walls, TINT[side][(n + 1) % TINT[side].length]]; for (let k = 0; k < 4 && bw >= 7 && y > 7; k++) { const tall = Math.min(y - 3, k ? 7 : 9), x = (w - bw) >> 1; y -= tall; plain(b, x, y, bw, tall, t[k % 2]); b.rect(x, y, bw, 2, roof[1]); b.rect(x, y, bw, 1, roof[0]); if (k) for (let i = x + 3; i < x + bw - 3; i += 6) pane(b, L, i, y + 3, 2); bw -= int(6, 8); } door(mid - 2, 4); if (r() < 0.5) eye(b, L, mid, Math.max(3, y - 1), 2, side); else b.rect(mid, Math.max(0, y - 6), 1, 6, L.trim[1]); },
+    gatehouse() { const top = int(12, 14); plain(b, 1, top, w - 2, h - top, walls); for (const x of [0, w - 8]) { plain(b, x, 9, 8, h - 9, walls); b.taper(x + 4, 0, steps(10, j => j * 0.45), roof, 3); pane(b, L, x + 3, 13, 4); pane(b, L, x + 3, 22, 4); } teeth(b, side, 8, top - 2, w - 16, walls); arch(mid - 5, h, 10, 14); hang(b, L, mid - 2, top + 1, 4, 5); },
+    mushroom() { const cap = int(12, 16); cyl(mid - 6, cap - 2, 12, h - cap + 2, up ? TINT.up[0] : TINT.down[4]); b.dome(mid, cap, half, roof, Math.min(1, cap / half)); b.rect(mid - half, cap, half * 2 + 1, 2, roof[3]); for (let i = 0; i < 6; i++) { const x = mid + int(-half + 3, half - 4), y = int(3, cap - 4); if (b.get(x, y) && b.get(x + 2, y + 1)) b.rect(x, y, 3, 2, up ? '#fff8e8' : L.glow); } door(mid - 2, 4); round(mid - 2, cap + 3); },
   };
-  const roof2 = r() < 0.6 ? tops : any(ROOF[side]), wall2 = r() < 0.7 ? walls : any(TINT[side]), k = r();
-  let main;
-  if (w >= 23 && k < 0.75) { // a house and its wing, on one side or the other
-    const a = Math.round(w * (0.52 + r() * 0.14)), left = r() < 0.5, low = Math.round(h * (0.55 + r() * 0.25));
-    part(left ? a - 1 : 0, w - a + 1, low, roof2, wall2, r() < 0.5);
-    main = part(left ? 0 : w - a, a, h, tops, walls, true);
-  } else if (w >= 19 && k > 0.6) { // a tower built onto the corner
-    main = part(0, w, Math.round(h * 0.76), tops, walls, true);
-    part(r() < 0.5 ? 0 : w - 8, 8, h, roof2, wall2, false);
-  } else main = part(0, w, h, tops, walls, true);
-  if (side === 'down') { if (r() < 0.3 && w > 14) horn(b, L, main.c, main.top - 1, Math.min(w >> 2, 6), 7); } else if (r() < 0.16) ring(b, L, main.c, Math.max(0, main.y), 2);
-  if (r() < 0.14) { const y = Math.min(h - 14, main.top + 4); b.rect(main.c - 2, y, 5, 4, L.trim[1]); b.rect(main.c - 1, y + 1, 3, 2, side === 'up' ? '#ffffff' : L.glow); b.rect(main.c, y + 1, 1, 2, '#1c1430'); } // the house looks back
-  if (r() < 0.3) { const green = side === 'up' ? ['#7cc070', '#b4e8a0', '#ff9cc4'] : ['#6c4438', '#9c5c40', '#ffb030'], a = 1 + Math.floor(r() * (w - 6)); b.rect(a, h - 2, 4, 2, green[0]); b.rect(a, h - 2, 2, 1, green[1]); b.set(a + 1, h - 3, green[2]); }
+  (SHAPES[own.t] ?? SHAPES.hut)();
+  if (r() < 0.25) { const x = r() < 0.5 ? 0 : w - 4; b.rect(x, h - 3, 4, 3, wood[1]); b.rect(x, h - 3, 4, 1, wood[0]); b.set(x + 1, h - 4, green[int(2, 3)]); b.set(x + 2, h - 5, green[1]); }
 }
 const MAKE = {
   post: [10, 18, (b, L, side) => { plain(b, 0, 3, 10, 15, L.wall); teeth(b, side, 0, 1, 10, side === 'up' ? L.wall : L.trim); b.rect(0, 5, 10, 1, L.trim[1]); b.rect(0, 16, 10, 2, L.wall[2]); }], // the city wall, a stretch at a time
@@ -236,12 +225,12 @@ const MAKE = {
 };
 const LOOKS = { tower: 2, barracks: 2, stall: 8, spire: 4, statue: 2, tree: 3, store: 4 }, pics = new Map();
 /** A building's picture, painted the first time it is wanted. Every house has one of its own. */
-function pic(kind, side, n = 0, own = null) {
+export function pic(kind, side, n = 0, own = null) {
   const k = own ? `${side}${own.id}` : `${kind} ${side} ${n % (LOOKS[kind] ?? 1)}`;
   if (!pics.has(k)) {
     if (pics.size > 1400) pics.clear();
     const [w, h, paint] = own ? [own.w, own.h, paintHouse] : MAKE[kind];
-    pics.set(k, sheet(w, h, own && side === 'down' ? '#160a12' : LOOK[side].ink, b => paint(b, LOOK[side], side, own ? n : n % (LOOKS[kind] ?? 1))));
+    pics.set(k, sheet(w, h, own && side === 'down' ? '#160a12' : LOOK[side].ink, b => paint(b, LOOK[side], side, own ? n : n % (LOOKS[kind] ?? 1), own)));
   }
   return pics.get(k);
 }

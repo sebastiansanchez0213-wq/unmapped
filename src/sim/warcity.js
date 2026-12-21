@@ -52,6 +52,9 @@ const OPEN = { up: [['garden', 3500, 2700], ['garden', -3400, 6000], ['market', 
 // the great halls: how wide and how tall their pictures are
 const HALLS = { library: [336, 228], temple: [384, 312], forge: [384, 276], arena: [420, 300], barracks: [270, 174], spire: [102, 372] };
 
+// the small buildings: shape, how wide and how tall it may be (in squares of 6)
+const SHAPES = [['hut', 13, 21, 22, 30], ['long', 23, 33, 20, 24], ['tower', 11, 15, 36, 50], ['shop', 17, 23, 26, 30], ['tent', 19, 27, 22, 28], ['aframe', 17, 25, 24, 34], ['stack', 17, 23, 34, 46], ['court', 21, 29, 30, 36], ['glass', 19, 27, 24, 30], ['mill', 19, 23, 32, 40], ['works', 23, 29, 28, 34], ['shell', 19, 25, 26, 32], ['steps', 21, 29, 28, 36], ['gatehouse', 23, 29, 30, 34], ['mushroom', 19, 27, 26, 34]];
+
 function build(side) {
   const c = CITIES[side], salt = side === 'up' ? 11 : 47, floor = new Uint8Array(GW * GH), home = new Uint8Array(GW * GH), took = new Uint8Array(GW * GH), list = [], inside = (r, u, v, pad) => within(r, side, u, v, pad);
   const cell = (u, v) => Math.floor(v / 10) * GW + Math.floor((u + HALF) / 10), river = u => 3420 + Math.sin(u / 760 + salt) * 90 + Math.sin(u / 310 + 2) * 34;
@@ -142,16 +145,23 @@ function build(side) {
   }
   for (const s of seeds) if (s.kind === 'square') put('fountain', s.u - 72, s.u + 72, s.v - 36, s.v + 36);
 
-  // the houses: down the screen, along each row, every one set as close as it will go
-  for (let r = 0; r < DEEP / 10; r++) {
+  // the houses: down the screen, along each row, every one set as close as it will go, and never the same shape as its neighbours
+  const near = new Map(); // shapes already put up, by patches of 160
+  for (const gaps of [false, true]) for (let r = 0; r < DEEP / 10; r++) { // everything with a shape of its own first, the little ones into what is left
     const foot = c.dir < 0 ? DEEP - r * 10 : r * 10;
     for (let u = -HALF + 40; u < HALF - 40;) {
-      const n = Math.floor(rnd(u, foot, salt) * 1e6), wants = [[17 + (n % 11) * 2, 26 + (n >> 4) % 17], [15 + (n % 3) * 2, 24 + (n >> 5) % 14], [13, 20 + (n >> 6) % 8], [11, 18]];
+      const n = Math.floor(rnd(u, foot, salt) * 1e6), pi = Math.floor(u / 160), pj = Math.floor(foot / 160), by = {};
+      for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const q of near.get(key(pi + i + 50, pj + j + 5)) ?? []) if (Math.hypot(q[0] - u, q[1] - foot) < 260) by[q[2]] = (by[q[2]] ?? 0) + 1;
+      // the shapes least seen round here come first
+      const wants = SHAPES.map(([t, w0, w1, h0, h1], k) => ({ t, w: w0 + ((n >> k) % (w1 - w0 + 1)), h: h0 + ((n >> (k + 3)) % (h1 - h0 + 1)), rank: (by[t] ?? 0) * 10 + rnd(n, k, 61) })).sort((a, b) => a.rank - b.rank);
+      if (gaps) wants.splice(0, wants.length, ...[['hut', 13, 22], ['aframe', 13, 22], ['tower', 11, 28], ['tent', 15, 20], ['stack', 13, 30], ['mushroom', 15, 24], ['shell', 15, 22], ['glass', 15, 22]].map(([t, w, h], k) => ({ t, w, h, rank: (by[t] ?? 0) + rnd(n, k, 62) * 3 })).sort((a, b) => a.rank - b.rank), ...[{ t: 'aframe', w: 11, h: 18 }, { t: 'hut', w: 11, h: 24 }, { t: 'stack', w: 11, h: 26 }].sort((a, b) => (by[a.t] ?? 0) - (by[b.t] ?? 0)));
       let step = 10;
-      for (const [w, h] of wants) {
-        const wide = w * 6, tall = h * 6, [a, b] = span(foot, tall - 36), [p, q] = span(foot, Math.min(tall - 36, 84 + (n >> 3) % 40));
+      for (const { t, w, h } of wants) {
+        if (t === 'tower' && by.tower) continue; // one spire to a neighbourhood
+        const wide = w * 6, [a, b] = span(foot, 72), [p, q] = span(foot, 72 + (n >> 3) % 36); // every plot is as deep as every other: height goes up, not back
         if (!free(u + 12, u + wide - 12, a + 12, b - 12) || taken(u + 6, u + wide - 6, p, q)) continue;
-        put('house', u, u + wide, a, b, n, { w, h });
+        put('house', u, u + wide, a, b, n, { w, h, t });
+        (near.get(key(pi + 50, pj + 5)) ?? near.set(key(pi + 50, pj + 5), []).get(key(pi + 50, pj + 5))).push([u, foot, t]);
         mark(u + 6, u + wide - 6, p, q);
         step = wide - 6;
         break;
