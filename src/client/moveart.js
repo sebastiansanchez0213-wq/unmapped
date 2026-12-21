@@ -125,6 +125,7 @@ export function moveInput(input, state, player, view, seen = [], fire = false) {
   return out;
 }export const moveMenuUp = () => admin;
 
+import { shokFrame } from './shokart.js';
 // ---- the pictures ----
 const SOUND = { slash: ['tip', 70], dash: ['pop', 55], bolt: ['select', 45], hook: ['tip', 50], fireball: ['pop', 70], boom: ['splash', 100], impact: ['glass', 45], thunder: ['splash', 90], whip: ['tip', 100], jaws: ['pop', 90], pendulum: ['select', 60], cog: ['tip', 80], pulse: ['tip', 100], spikes: ['tip', 90], halo: ['glint', 90], stop: ['glass', 90], rewind: ['glint', 70], beam: ['select', 90], echo: ['glass', 80], aura: ['glint', 80], wisp: ['open', 40], blister: ['pop', 50], blink: ['glint', 90], pop: ['splash', 90] };
 
@@ -544,7 +545,24 @@ const POWER = {
       for (let i = 0; i < 8; i++) { const a = i * 0.785 + 0.3; px(ctx, tx + Math.cos(a) * (12 + u * 40), ty + Math.sin(a) * (12 + u * 40) * 0.8, 6 - u * 3, `rgba(255,130,150,${1 - u})`); }
     }
   },
-  jaws(ctx, f, x, y) { // two little shoks leap out, jaws wide, and snap shut where they land
+  jaws(ctx, f, x, y) { // two real shoks (the plated blood worm), one after the other: each rears up, leaps, lands with its four jaws wide and snaps shut
+    const hy = y - 22, a = f.angle, S = 0.6;
+    for (const k of [0, 1]) {
+      const u = f.t - k * 10;
+      if (u < 0 || u > 42) continue;
+      const lean = u < 18 ? u / 18 : 1, e = lean * lean * (3 - 2 * lean), arch = u < 18 ? Math.sin(Math.PI * u / 18) : u < 24 ? Math.max(0, 0.25 - (u - 18) * 0.04) : 0;
+      const ang = a + (k ? 0.3 : -0.3), reach = 30 + 160 * e, sx = x + Math.cos(ang) * reach, sy = hy + Math.sin(ang) * reach * 0.8, left = Math.cos(ang) < 0;
+      const gape = u < 14 ? 0.5 + u * 0.035 : u < 22 ? 1 : u < 25 ? 1 - (u - 22) * 0.3 : 0.1 + Math.min(0.3, (u - 25) * 0.02);
+      const fade = u > 34 ? Math.max(0, 1 - (u - 34) / 8) : 1, wave = u < 26 ? 0.5 : 0.2;
+      const img = shokFrame({ arch, gape, phase: f.t * 0.05 + k * 0.4, wave }), w = img.width * S, h = img.height * S, lift = arch * 34;
+      disc(ctx, sx, sy + 16, 40 - arch * 14, `rgba(20,6,12,${0.28 * fade})`, 0.3); // its shadow on the ground
+      ctx.save(); ctx.globalAlpha = fade; ctx.imageSmoothingEnabled = false;
+      ctx.translate(Math.round(sx), Math.round(sy - lift - h * 0.45)); if (!left) ctx.scale(-1, 1); // the picture faces left
+      ctx.drawImage(img, Math.round(-w * 0.3), 0, Math.round(w), Math.round(h)); ctx.restore();
+      if (u >= 22 && u < 31) { const bx = sx + (left ? -34 : 34), v = (u - 22) / 9; ring(ctx, bx, sy - 6, 10 + v * 44, 6, `rgba(255,248,224,${(1 - v) * fade})`, 0.8); star(ctx, bx, sy - 6, 22 * (1 - v * 0.4), `rgba(255,255,255,${(1 - v) * fade})`); } // the bite
+    }
+  },
+  jawsMini(ctx, f, x, y) { // (third draft) two little shoks leap out, jaws wide, and snap shut where they land
     const hy = y - 22, a = f.angle;
     for (const k of [0, 1]) {
       const d = k * 4, u = Math.max(0, Math.min(1, (f.t - d) / 10)), e = u * u * (3 - 2 * u);
@@ -595,10 +613,10 @@ const POWER = {
     if (f.t === 8 || f.t === 16) ring(ctx, bx + f.dx * 100, by + f.dy * 80, 34, 6, 'rgba(255,255,255,0.9)', 0.8);
   },
   pendulum(ctx, f, x, y) { // a brass weight on a chain, circling you
-    const fade = Math.max(0, Math.min(1, Math.min(f.t / 8, (f.life - f.t) / 12))), hy = y - 22;
+    const fade = Math.max(0, Math.min(1, Math.min(f.t / 4, (f.left + 0.1) * 3))), hy = y - 22, stk = f.stack ?? 1;
     const pos = k => [x + Math.cos(k) * 120, hy + Math.sin(k) * 76];
-    const a = f.ang0 + Math.PI * f.t / f.life; // half a turn, once
-    for (let g = 5; g >= 1; g--) { const [gx, gy] = pos(a - g * 0.16); disc(ctx, gx, gy, 14 - g, `rgba(200,170,255,${fade * 0.1 * (6 - g)})`); } // its ghosts
+    const a = f.ang; // half a turn per click
+    for (let g = 5 + stk * 2; g >= 1; g--) { const [gx, gy] = pos(a - g * (0.12 + stk * 0.03)); disc(ctx, gx, gy, Math.max(4, 14 - g * 0.8), `rgba(${200 + stk * 11},${170 - stk * 14},255,${fade * 0.1 * (6 + stk - g * 0.6)})`); } // its ghosts: longer the more it has picked up
     const [bx, by] = pos(a);
     for (let i = 1; i <= 8; i++) { const s = i / 8; px(ctx, x + (bx - x) * s, hy + (by - hy) * s, 6, `rgba(${i % 2 ? '150,110,50' : '236,200,110'},${fade})`); }
     disc(ctx, bx, by, 19, `rgba(60,40,12,${fade})`); disc(ctx, bx, by, 16, `rgba(190,140,50,${fade})`); disc(ctx, bx - 3, by - 3, 10, `rgba(236,200,110,${fade})`); disc(ctx, bx - 6, by - 6, 4, `rgba(255,250,220,${fade})`);

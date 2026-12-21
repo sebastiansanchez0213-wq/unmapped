@@ -28,8 +28,8 @@ export const MOVES = {
   echodash: ['ECHO DASH', 'Dash, and a moment later your purple echo dashes back along the same path.', 40, [196, 140, 255], 'THE REPEATING BELL'],
   slashdash: ['SLASH DASH', 'Dash in a red blur, and cut everything you pass through.', 28, [255, 110, 120], 'THE RAZOR WIND'],
   whip: ['ARTERY WHIP', 'A long red whip. It cracks hardest at the tip.', 30, [255, 110, 130], 'THE ARTERY'],
-  jaws: ['SHOK PAIR', 'Two little shoks leap out and bite where they land.', 36, [230, 150, 120], 'THE HUNGRY MAW'],
-  pendulum: ['PENDULUM', 'A heavy brass weight swings in a half circle across the front of you and hits whatever it touches.', 40, [190, 160, 255], 'THE BRASS BOB'],
+  jaws: ['SHOK PAIR', 'Two shoks rise from the ground, leap one after the other and bite down hard where they land.', 60, [230, 150, 120], 'THE HUNGRY MAW'],
+  pendulum: ['PENDULUM', 'A brass weight swings a half circle across the front of you. Click again while it swings to stack: it goes faster, hits harder and keeps going round.', 8, [190, 160, 255], 'THE BRASS BOB'],
   cog: ['COG TOSS', 'Throw a brass cog out in front of you. It spins, cuts what it passes, and comes back to you, cutting on the way home too.', 44, [236, 200, 110], 'THE LOOSE COG'],
   gustdash: ['GUST DASH', 'Dash, and throw everything near you aside.', 30, [200, 235, 255], 'THE WINDCALLER'],
   springdash: ['SPRING DASH', 'Bounce forward. Press again in the air: two more bounces, each one farther.', 30, [200, 255, 190], 'THE COILED STEM'],
@@ -222,8 +222,12 @@ function use(state, p, c) {
     }
     at('blink', { sx, sy, tx: p.x, ty: p.y, life: 22 });
   } else if (id === 'whip') at('whip', { angle: Math.atan2(a.dy, a.dx), dx: a.dx, dy: a.dy, life: 20, hit: {} });
-  else if (id === 'jaws') at('jaws', { angle: Math.atan2(a.dy, a.dx), dx: a.dx, dy: a.dy, life: 24, hit: {} });
-  else if (id === 'pendulum') at('pendulum', { life: 44, ang0: Math.atan2(a.dy, a.dx) - Math.PI / 2, hits: {} }); // one half turn (pi radians) across the front of you
+  else if (id === 'jaws') at('jaws', { angle: Math.atan2(a.dy, a.dx), dx: a.dx, dy: a.dy, life: 54, hit: {} });
+  else if (id === 'pendulum') { // one half turn (pi radians) across the front of you; click again while it swings and it stacks: faster, harder, and it keeps going round
+    const ex = state.moveFx.find(o => o.kind === 'pendulum' && o.who === p.id && o.left > 0);
+    if (ex) { ex.left += Math.PI; ex.stack = Math.min(5, ex.stack + 1); }
+    else at('pendulum', { life: 1e9, ang: Math.atan2(a.dy, a.dx) - Math.PI / 2, left: Math.PI, stack: 1, hits: {} });
+  }
   else if (id === 'cog') at('cog', { dx: a.dx, dy: a.dy, life: 64, hits: {} }); // out and back
   else if (id === 'pulse') at('pulse', { sx: p.x, sy: p.y, dx: a.dx, dy: a.dy, life: 46, hit: [] });
   else if (id === 'rod') { // a bit of cloud, thrown straight
@@ -358,7 +362,7 @@ function step(state, f) {
       if (p.area === 'planet' && v && v !== 'dash') {
         if (v === 'slashdash') { for (const q of targets(state)) if (!f.cut[q.key] && Math.hypot(q.x - p.x, q.y - p.y) < q.r + 64) { f.cut[q.key] = 1; strike(state, p, q, p.x, p.y, 50, 'slash'); } } // cuts whatever you pass, once each
         else if ((v === 'firedash' || v === 'frostdash') && f.t % 2 === 0) add(state, { kind: 'burn', x: p.x, y: p.y + 10, life: 120, s: 0.55, ice: v === 'frostdash', lift: f.lift, on: f.on, who: f.who }); // a trail that stays
-        else if (v === 'gustdash') { for (const q of targets(state)) if (!f.cut[q.key] && Math.hypot(q.x - p.x, q.y - p.y) <= 96 + q.r) { f.cut[q.key] = 1; strike(state, p, q, p.x, p.y, 60, 'fog', 0.3); } } // a shove, hardly a hurt (once each)
+        else if (v === 'gustdash') { for (const q of targets(state)) { const d = Math.hypot(q.x - p.x, q.y - p.y); if (d > 96 + q.r) continue; const k = 24 / (d || 1); q.push?.((q.x - p.x) * k, (q.y - p.y) * k); /* the wind keeps shoving, every tick */ if (!f.cut[q.key]) { f.cut[q.key] = 1; strike(state, p, q, p.x, p.y, 60, 'fog', 0.3); } } } // a shove all the way, hardly a hurt (once each)
         else if (v === 'thunderdash' && f.t === 12) { add(state, { kind: 'impact', x: p.x, y: p.y - 14, life: 18, col: 'bolt', lift: f.lift, on: f.on }); add(state, { kind: 'scorch', x: p.x, y: p.y + 14, life: 90, lift: f.lift, on: f.on, col: 'bolt' }); blast(state, p, p.x, p.y, 110, 60, 'bolt'); }
       }
     }
@@ -518,15 +522,16 @@ function step(state, f) {
   } else if (f.kind === 'jaws') { // two little shoks leap out and each bites where it lands
     f.x = p.x; f.y = p.y;
     const base = Math.atan2(f.dy, f.dx);
-    for (const k of [0, 1]) if (f.t === 8 + k * 4 && p.area === 'planet') {
-      const a = base + (k ? 0.3 : -0.3), ex = p.x + Math.cos(a) * 176, ey = p.y + Math.sin(a) * 176 * 0.8;
-      for (const q of targets(state)) if (Math.hypot(q.x - ex, q.y - ey) <= 66 + q.r) strike(state, p, q, p.x, p.y, 40, 'bone', 5);
+    for (const k of [0, 1]) if (f.t === 22 + k * 10 && p.area === 'planet') { // slow: each shok rears, leaps, lands, and bites hard
+      const a = base + (k ? 0.3 : -0.3), ex = p.x + Math.cos(a) * 190, ey = p.y - 22 + Math.sin(a) * 190 * 0.8;
+      for (const q of targets(state)) if (Math.hypot(q.x - ex, q.y - 14 - ey) <= 84 + q.r) strike(state, p, q, p.x, p.y, 90, 'bone', 12);
     }
   } else if (f.kind === 'pendulum') { // the bob goes round you, and hurts what it passes
     f.x = p.x; f.y = p.y;
-    const a = f.ang0 + Math.PI * f.t / f.life, bx = p.x + Math.cos(a) * 120, by = p.y - 22 + Math.sin(a) * 76;
-    if (p.area !== 'planet') { f.life = f.t; return; }
-    for (const q of targets(state)) if (state.tick >= (f.hits[q.key] ?? 0) && Math.hypot(q.x - bx, q.y - 14 - by) <= q.r + 34) { f.hits[q.key] = state.tick + 20; strike(state, p, q, p.x, p.y, 60, 'bone', 4); }
+    const adv = Math.min(f.left, 0.22 * (1 + 0.4 * (f.stack - 1))); f.ang += adv; f.left -= adv; // each click adds a half turn, and speed
+    const a = f.ang, bx = p.x + Math.cos(a) * 120, by = p.y - 22 + Math.sin(a) * 76;
+    if (p.area !== 'planet' || f.left <= 0) { f.life = f.t; return; }
+    for (const q of targets(state)) if (state.tick >= (f.hits[q.key] ?? 0) && Math.hypot(q.x - bx, q.y - 14 - by) <= q.r + 34) { f.hits[q.key] = state.tick + Math.max(6, 20 - f.stack * 3); strike(state, p, q, p.x, p.y, 60 + f.stack * 10, 'bone', 3 + f.stack * 2); }
   } else if (f.kind === 'cog') { // the cog flies out and comes home, and cuts what it passes on the way each way
     f.x = p.x; f.y = p.y;
     if (p.area !== 'planet') { f.life = f.t; return; }

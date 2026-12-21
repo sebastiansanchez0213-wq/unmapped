@@ -386,6 +386,12 @@ function mist(ctx, x, y, t) { for (let k = 0; k < 12; k++) disc(ctx, x + Math.co
 export function standingFight(g, ws, cx, cy, clock) {
   const w = K.grow(ws), ctx = g.ctx, out = [], add = adder(ctx, out, cx, cy);
   const staged = w.scene && K.SCENES[w.scene.id][w.scene.i].actors;
+  if (K.nimbusHome(w) && !w.bosses.length) add('dummy', ...K.DUMMY, (x, y) => { // a straw target on a post, with a painted ring; it jolts when hit
+    const fl = w.dummy?.flash ?? 0, jx = fl ? (fl % 2 ? 3 : -3) : 0, S = 3, rect = (a, b, wd, h, c) => { ctx.fillStyle = c; ctx.fillRect(Math.round(x + jx + a * S), Math.round(y + b * S), wd * S, h * S); };
+    rect(-1, -20, 2, 20, '#5a3a20'); rect(-9, 0, 18, 3, '#3a2814'); rect(-1, -20, 1, 20, '#7a5230'); // the post and its foot
+    for (let r = 12; r >= 3; r -= 3) { const c = fl ? '#ffffff' : ['#d8c07a', '#b03030', '#e8dca0', '#b03030'][(12 - r) / 3]; rect(-r, -34 - r, r * 2, r * 2, '#2a1a0c'); rect(-r + 1, -34 - r + 1, r * 2 - 2, r * 2 - 2, c); } // the rings, square like everything else
+    rect(-1, -35, 2, 2, '#2a1a0c'); g.label('TRY YOUR CLOUD ON ME', x, y + 20, 1, '#ffe890');
+  });
   if (K.nimbusHome(w)) add('nimbus', ...K.NIMBUS, (x, y) => { drawPerson(ctx, 'nimbus', x, y, clock); g.label('NIMBUS', x, y + 20, 1, '#ffe890'); });
   if (staged) staged.forEach(([name, x0, y0, x1 = x0, y1 = y0], i) => {
     const u = Math.min(1, w.scene.t / 120), x = x0 + (x1 - x0) * u, y = y0 + (y1 - y0) * u;

@@ -32,6 +32,7 @@ export const GENERATORS = [
 export const LADDERS = [at(-450, -2200), at(2700, 300), at(-450, 2200), at(-2700, 300)];
 export const CONSOLE = at(0, 500);
 export const NIMBUS = at(-620, 330);
+export const DUMMY = at(-340, 330); // Nimbus's straw dummy, for trying the cloud shots on
 /** What Nimbus asks for the cloud shot he lends you, once the city is safe. */
 export const ROD_PRICE = 30;
 
@@ -735,6 +736,7 @@ function skirmish(state, w, crew) {
   }
   w.winds = w.winds.filter(q => q.t < 130);
   for (const c of w.chimes ??= []) { c.t++; if (c.cool > 0) c.cool--; if (c.flash > 0) c.flash--; }
+  if (w.dummy?.flash > 0) w.dummy.flash--;
   w.chimes = w.chimes.filter(c => c.t < c.life);
   if (!w.chimes.length) w.whirl = null;
   if (w.whirl) for (const p of here) { // a whirlpool of wind: round and round you go, a little inward all the time
@@ -885,6 +887,9 @@ export function targetsIn(state, ws) {
       },
       hold: n => { b.hold = Math.max(b.hold, Math.min(45, n)); } });
   }
+  if (nimbusHome(w) && !w.bosses.length) list.push({ x: DUMMY[0], y: DUMMY[1] - 40, r: 56, key: 'wdummy', hp: 999, max: 999, fight: true, own: true, // Nimbus's practice dummy: try every kind of cloud on it
+    hit: (p, out, dmg) => { const d = (w.dummy ??= { flash: 0, hits: 0 }); d.flash = 12; d.hits++; d.last = dmg; if (d.hits % 4 === 1) say(p, 'A GOOD HIT! ' + cloudKindText(p).replace('CLOUD SHOT BEFORE THE FIGHT: ', '')); },
+    hold: () => {} });
   for (const c of w.chimes ?? []) list.push({ x: c.x, y: c.y - 40, r: c.bub > 0 ? 110 : 60, key: 'wc' + c.id, hp: c.bub > 0 ? c.bub : 1, max: c.bub > 0 ? 3 : 1, fight: true, own: true,
     hit: p => {
       if (c.cool > 0) return;
