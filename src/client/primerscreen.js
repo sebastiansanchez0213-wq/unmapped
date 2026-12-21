@@ -170,6 +170,7 @@ export class PrimerScreen {
     const inScene = (state.landed === 'Stormloom' && player.frozen > 0 && !!state.worlds?.Stormloom?.works?.scene)
       || (!!player.puppet && state.worlds?.Empyrean?.puppet?.cine !== undefined);
     if (inScene && pressed.has('q')) { pressed.delete('q'); commands.push({ type: 'skipScene' }); sfx('select', 60); }
+    if (inScene && state.landed === 'Stormloom' && clicks.length) { commands.push({ type: 'use' }); clicks.length = 0; } // a click moves a cutscene on, as E does
 
     if (!player.mini?.id) this.mini = null;
     else { // a mini game (the vault's computer, the Black King's board) takes the whole screen
@@ -231,7 +232,7 @@ export class PrimerScreen {
     if (player.choice && !primer) { // a choice waits for an answer before anything else
       this.keys(player, 0, 0, false, false, commands);
       if (this.talk.length === 0) this.choice.update(input, player.choice, commands);
-      else if (pressed.has('enter') || clicks.some(c => c.y > H - 110)) { this.talk.shift(); this.typed = 0; }
+      else if (pressed.has('enter') || clicks.length) { this.talk.shift(); this.typed = 0; }
       return commands;
     }
     const hint = { x: 8 + 49, y: 92 + this.hintY, w: 70, h: 15 };
@@ -276,7 +277,7 @@ export class PrimerScreen {
       sfx('deny', 60);
     }
 
-    if (this.talk.length > 0 && !inv.panel && (pressed.has('enter') || missed.some(c => c.y > H - 110))) {
+    if (this.talk.length > 0 && !inv.panel && (pressed.has('enter') || missed.length)) {
       this.talk.shift();
       this.typed = 0;
       missed.length = 0;

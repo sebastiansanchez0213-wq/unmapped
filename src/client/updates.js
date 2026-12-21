@@ -3,6 +3,7 @@
 // `big` ones are what "BIG UPDATES ONLY" keeps. Keep it to releases worth reading.
 
 export const UPDATES = [
+  { title: 'VERSION 4.9.1', text: 'You can click to move any dialogue on, including the cutscenes in the Works (before, only E or Enter worked, and only a click at the very bottom of the screen).' },
   { title: 'VERSION 4.9', text: 'The Greatsword is gone. Before every fight in the Works, Nimbus asks which kind of cloud shot you want (use this one, or go to the next kind). Vesper has all-new attack pictures: rune circles that burst into violet flowers, beams of violet light with thorns, bigger storm beads, and poison pools with bubbles and flowers.' },
   { title: 'VERSION 4.8', text: 'Charge Dash and Slam are gone. Slash Dash is red now and Echo Dash is purple. The Greatsword is a real sword: press it again and again for a swing, a backswing and a full circle, far stronger than Slash. Nimbus lets you choose your cloud shot (press E on him with the rod). You only ever have two powers: on-and-off ones like the Soul Lights and Sky Walk take one of your two slots, with no third button.' },
   { big: true, title: 'VERSION 4.7: A NEW VESPER', text: 'Squall is out of the story and Vesper is the boss now: after the first crowd of Stillers comes the truth about the engines, a second crowd, the duel, and Vesper. All of Vesper\'s old attacks are gone and eleven new ones take their place: Halo, Petals, Lanes, Mirror, Nightfall, Tide, Rend, Bloom, Chorus, Veilfall and Rift. Beams, walls with gaps, rings with moving gaps, blasts in squares, poison blooms, and Vesper vanishing to fire from somewhere else.' },
@@ -96,4 +97,4 @@ export const UPDATES = [
   { big: true, title: 'VERSION 1.1: THE PUPPET MASTER', text: 'A FINAL BOSS, THE BIG BOSS REWORK, THE GODS, HOVER MODE, HEAVEN AND THE ARK.' },
   { big: true, title: 'VERSION 1.0: FIRST FLIGHT', text: 'THE SHIP, THE FIRST PLANETS AND PIP, IN YOUR BROWSER.' },
 ];
-export const VERSION = '4.9';
+export const VERSION = '4.9.1';
