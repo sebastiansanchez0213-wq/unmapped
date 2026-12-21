@@ -465,7 +465,48 @@ const POWER = {
       }
     }
   },
-  whip(ctx, f, x, y) { // a long cord that snaps out and cracks at the tip
+  whip(ctx, f, x, y) { // a braided leather cord in an S-curve that snaps straight, trailing ghosts, and cracks at a frayed tip
+    const hy = y - 22, fade = Math.max(0, Math.min(1, (f.life - f.t) / 7));
+    const shape = t => { // where the cord is at tick t: it unrolls out of a curl, goes straight at the crack, then falls slack
+      const ext = Math.min(1, t / 6), L = 330 * ext, slack = t > 8 ? Math.min(1, (t - 8) / 10) : 0, pts = [];
+      for (let i = 0; i <= 22; i++) {
+        const s = i / 22, bend = (1 - ext) * Math.sin(s * 5.5 + 0.8) * 70 * s + slack * Math.sin(s * 3.1) * 46 * s, lift = slack * s * s * 26;
+        pts.push([x + f.dx * L * s * (1 - slack * 0.18) - f.dy * bend, hy + f.dy * L * s * 0.8 * (1 - slack * 0.18) + f.dx * bend + lift]);
+      }
+      return pts;
+    };
+    for (const [back, a] of [[4, 0.12], [3, 0.18], [2, 0.26], [1, 0.4]]) { // ghosts of where it just was
+      if (f.t - back < 1) continue;
+      const g = shape(f.t - back);
+      for (let i = 2; i < g.length; i += 2) px(ctx, g[i][0], g[i][1], 6, `rgba(255,120,150,${a * fade})`);
+    }
+    const pts = shape(f.t);
+    for (let i = pts.length - 1; i >= 1; i--) { // the braid: four tones in turn, a dark edge round it, thinner toward the tip
+      const [ax, ay] = pts[i - 1], [bx, by] = pts[i], s = i / pts.length, wd = 12 - s * 6;
+      for (let k = 0; k < 4; k++) {
+        const u = k / 4, mx = ax + (bx - ax) * u, my = ay + (by - ay) * u;
+        px(ctx, mx, my, wd + 3, `rgba(60,10,26,${fade})`);
+      }
+    }
+    for (let i = pts.length - 1; i >= 1; i--) {
+      const [ax, ay] = pts[i - 1], [bx, by] = pts[i], s = i / pts.length, wd = 12 - s * 6;
+      for (let k = 0; k < 4; k++) {
+        const u = k / 4, mx = ax + (bx - ax) * u, my = ay + (by - ay) * u, tone = (i * 4 + k) % 4;
+        px(ctx, mx, my, wd, `rgba(${['150,28,56', '214,60,96', '246,120,146', '214,60,96'][tone]},${fade})`);
+        if (tone === 2) px(ctx, mx - 1, my - wd / 3, 3, `rgba(255,214,224,${fade})`); // a glint on the lit strand
+      }
+    }
+    px(ctx, x + f.dx * 12, hy + f.dy * 10, 12, `rgba(60,28,20,${fade})`); px(ctx, x + f.dx * 12, hy + f.dy * 10, 8, `rgba(124,70,40,${fade})`); // the leather grip
+    for (let i = 0; i < 3; i++) px(ctx, x + f.dx * (4 + i * 6), hy + f.dy * (3 + i * 5) + 8, 4, `rgba(255,214,120,${fade})`); // its brass bands
+    const [tx, ty] = pts[pts.length - 1];
+    for (let i = 0; i < 4; i++) px(ctx, tx + f.dx * (i * 5) + (i % 2 ? 4 : -4), ty + f.dy * (i * 4) + (i % 2 ? -4 : 4), 4, `rgba(255,190,206,${fade})`); // the frayed popper
+    if (f.t >= 6 && f.t < 15) { // the crack: a white ring and a star, sparks and a few drops
+      const u = (f.t - 6) / 9;
+      ring(ctx, tx, ty, 8 + u * 36, 6, `rgba(255,246,214,${1 - u})`, 0.8); ring(ctx, tx, ty, 4 + u * 20, 3, `rgba(255,120,150,${1 - u})`, 0.8); star(ctx, tx, ty, 20 * (1 - u * 0.4), `rgba(255,255,255,${1 - u})`);
+      for (let i = 0; i < 10; i++) { const a = i * 0.628 + 0.3, r = 12 + u * (30 + (i % 3) * 14); px(ctx, tx + Math.cos(a) * r, ty + Math.sin(a) * r * 0.8 + u * u * 16, 6 - u * 3, i % 2 ? `rgba(255,150,170,${1 - u})` : `rgba(255,236,200,${1 - u})`); }
+    }
+  },
+  whipOld(ctx, f, x, y) { // (the first draft)
     const ext = Math.min(1, f.t / 6), fade = Math.max(0, Math.min(1, (f.life - f.t) / 8)), hy = y - 22, L = 330 * ext;
     const pts = [];
     for (let i = 0; i <= 18; i++) { const s = i / 18, wave = Math.sin(s * 9 - f.t * 0.95) * 22 * (1 - ext * 0.45) * Math.sin(s * 3.14); pts.push([x + f.dx * L * s - f.dy * wave, hy + f.dy * L * s * 0.8 + f.dx * wave]); }
@@ -478,7 +519,29 @@ const POWER = {
       for (let i = 0; i < 8; i++) { const a = i * 0.785 + 0.3; px(ctx, tx + Math.cos(a) * (12 + u * 40), ty + Math.sin(a) * (12 + u * 40) * 0.8, 6 - u * 3, `rgba(255,130,150,${1 - u})`); }
     }
   },
-  jaws(ctx, f, x, y) { // a great mouth, open and then snapping shut, twice
+  jaws(ctx, f, x, y) { // a real mouth: dark inside, a tongue, pink gums and big white teeth, snapping shut twice
+    const hy = y - 22, bx = x + f.dx * 26, by = hy + f.dy * 20, a = f.angle, fade = Math.max(0, Math.min(1, (f.life - f.t) / 6));
+    const gap = f.t < 8 ? 1.0 - 0.9 * (f.t / 8) ** 2 : f.t < 12 ? 0.1 : f.t < 15 ? 0.1 + 0.8 * (f.t - 12) / 3 : f.t < 17 ? 0.9 - 0.8 * (f.t - 15) / 2 : 0.1;
+    const R = 120, at = (ang, d) => [bx + Math.cos(ang) * d, by + Math.sin(ang) * d * 0.8];
+    for (let d = 14; d <= R; d += 6) { // the dark inside of the mouth, between the jaws
+      const [u0, v0] = at(a - gap, d), [u1, v1] = at(a + gap, d);
+      for (let k = 0; k <= 5; k++) px(ctx, u0 + (u1 - u0) * k / 5, v0 + (v1 - v0) * k / 5, 8, `rgba(${d < 50 ? '70,10,30' : '40,6,22'},${fade})`);
+    }
+    if (gap > 0.3) for (let d = 20; d <= 70; d += 6) { const [tx, ty] = at(a, d); px(ctx, tx, ty + 3, 10 - d / 14, `rgba(${(d / 6) % 2 ? '240,96,128' : '214,70,106'},${fade})`); } // a tongue
+    for (const side of [-1, 1]) {
+      const ang = a + side * gap;
+      for (let d = 12; d <= R; d += 6) { const [gx, gy] = at(ang, d), w = 22 - d * 0.09; px(ctx, gx, gy, w + 4, `rgba(50,12,22,${fade})`); } // the outline
+      for (let d = 12; d <= R; d += 6) { const [gx, gy] = at(ang, d), w = 22 - d * 0.09; px(ctx, gx, gy, w, `rgba(${d % 12 ? '236,128,126' : '214,100,108'},${fade})`); px(ctx, gx - 2, gy - 4 * side, 4, `rgba(255,190,180,${fade})`); } // gum, lit on the outside
+      for (let d = 30; d <= R - 4; d += 14) { // teeth: big pale pegs along the inside edge, getting smaller toward the tip, each with a point
+        const [gx, gy] = at(ang, d), nx = -Math.sin(ang) * -side, ny = Math.cos(ang) * -side * 0.8, tall = 22 - d * 0.1;
+        for (let k = 0; k < tall; k += 4) px(ctx, gx + nx * (9 + k), gy + ny * (9 + k), Math.max(4, 11 - k * 0.45), `rgba(${k < 3 ? '90,60,50' : '255,252,240'},${fade})`);
+        px(ctx, gx + nx * (9 + tall), gy + ny * (9 + tall), 4, `rgba(255,255,255,${fade})`);
+      }
+    }
+    disc(ctx, bx, by, 18, `rgba(50,12,22,${fade})`, 0.8); disc(ctx, bx, by, 14, `rgba(184,72,90,${fade})`, 0.8); // the hinge
+    if (f.t === 8 || f.t === 16) { const [cx2, cy2] = at(a, R * 0.8); ring(ctx, cx2, cy2, 28, 6, 'rgba(255,255,255,0.95)', 0.8); star(ctx, cx2, cy2, 22, 'rgba(255,250,230,0.95)'); for (let i = 0; i < 8; i++) px(ctx, cx2 + Math.cos(i * 0.785) * 40, cy2 + Math.sin(i * 0.785) * 32, 6, 'rgba(255,255,255,0.9)'); }
+  },
+  jawsOld(ctx, f, x, y) { // (the first draft)
     const hy = y - 22, bx = x + f.dx * 22, by = hy + f.dy * 18, a = f.angle;
     const gap = f.t < 8 ? 1.0 - 0.88 * (f.t / 8) ** 2 : f.t < 12 ? 0.12 : f.t < 15 ? 0.12 + 0.75 * (f.t - 12) / 3 : f.t < 17 ? 0.87 - 0.75 * (f.t - 15) / 2 : 0.12;
     const fade = Math.max(0, Math.min(1, (f.life - f.t) / 6));
