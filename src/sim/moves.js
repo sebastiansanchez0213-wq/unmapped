@@ -61,11 +61,7 @@ export function kit(player) {
   const k = (player.kit ??= { slots: ['slash', 'dash'], cool: [0, 0, 0], n: 0 });
   for (const i of [0, 1]) if (!MOVES[k.slots[i]]) k.slots[i] = i ? 'dash' : 'slash'; // (an ability that has since been taken out)
   if (k.tog && (!TOGGLES.has(k.tog) || !MOVES[k.tog])) delete k.tog; // (a power that has since been taken out)
-  // the on-and-off ones have their own button (TAB), so that both attack buttons stay for attacking
-  for (const i of [0, 1]) if (TOGGLES.has(k.slots[i])) {
-    k.tog ??= k.slots[i];
-    k.slots[i] = k.slots[1 - i] === 'slash' || (i && k.slots[0] !== 'dash') ? 'dash' : 'slash';
-  }
+  if (k.tog) { if (!k.slots.includes(k.tog)) k.slots[1] = k.tog; delete k.tog; } // (the old third button is gone: two powers at most, an on-and-off one takes one of the two)
   k.cool[2] ??= 0;
   return k;
 }
@@ -287,12 +283,11 @@ export function movesCommand(state, player, c) {
   if (c.type === 'moveLock') { kit(player).lock = c.key ?? null; return true; }
   if (c.type === 'moveTake') { // put what lies here in place of one of your two; what comes out is left lying in its place
     const s = nearSpot(state, player), k = kit(player), slot = c.slot ? 1 : 0, id = s && (s.holds ?? s.id);
-    if (s && !player.engrave && !player.deep && !carried(k).includes(id)) player.engrave = { id, slot: TOGGLES.has(id) ? 2 : slot, t: 0, at: [state.landed, s.id] };
+    if (s && !player.engrave && !player.deep && !carried(k).includes(id)) player.engrave = { id, slot, t: 0, at: [state.landed, s.id] };
     return true;
   }
   if (c.type === 'moveAdmin' && MOVES[c.id]) { // the admin's I menu
     const k = kit(player), slot = c.slot ? 1 : 0, other = 1 - slot;
-    if (TOGGLES.has(c.id)) { k.tog = c.id; k.cool[2] = 0; return true; }
     if (k.slots[other] === c.id) k.slots[other] = k.slots[slot];
     k.slots[slot] = c.id; k.cool[slot] = 0;
     return true;
@@ -304,7 +299,7 @@ export function movesCommand(state, player, c) {
 /** SPACE with the soul lights out: all three go for what you point at (or whatever is nearest); in the sewer, one a press. */
 function sendWisps(state, p, c) {
   const k = kit(p);
-  if (k.tog !== 'wisps' || k.ghosts === false || p.area !== 'planet' || p.deep || p.puppet || p.mini?.id) return;
+  if (!k.slots.includes('wisps') || k.ghosts === false || p.area !== 'planet' || p.deep || p.puppet || p.mini?.id) return;
   const mine = (state.moveFx ?? []).filter(f => f.pet && f.who === p.id && f.on === state.landed);
   const sewer = inSewer(state, p);
   const left = (k.rest ?? 0) - state.tick; // (in the sewer: all three, as fast as you press, then two seconds)

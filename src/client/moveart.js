@@ -106,19 +106,15 @@ export function moveInput(input, state, player, view, seen = [], fire = false) {
     if (sent !== now) { sent = now; out.push({ type: 'moveAim', ax, ay }); }
   } else sent = '';
   const lying = !player.engrave && nearSpot(state, player); // 1 or 2 (or a click) puts it in place of that move
-  if (lying && !carried(k).includes(lying.holds ?? lying.id)) for (const i of TOGGLES.has(lying.holds ?? lying.id) ? [0] : [0, 1]) {
+  if (lying && !carried(k).includes(lying.holds ?? lying.id)) for (const i of [0, 1]) {
     const tog = TOGGLES.has(lying.holds ?? lying.id), click = input.clicks.find(c => inside(c.x, c.y, INTO(i)));
     if (click) out.used.add(click);
     if (click || pressed.has(String(i + 1)) || (tog && pressed.has('act3'))) { out.push({ type: 'moveTake', slot: i }); sfx('glint', 90); break; }
   }
   for (const [i, key] of ACT.entries()) {
-    if (i === 2 && (!k.tog || player.area !== 'planet')) continue; // (aboard, TAB is the deck's status board)
+    if (i === 2) continue; // (TAB is the deck's status board; there are only two powers)
     const click = input.clicks.find(c => inside(c.x, c.y + lift(player), SLOT(i)));
     if (click) out.used.add(click);
-    if (i === 1 && pressed.has(key) && k.tog === 'wisps' && k.ghosts !== false && player.area === 'planet') { // with the soul lights out, SPACE sends them
-      out.push({ type: 'wispSend', things: things(), ...(at ? { ax: Math.round(at.x), ay: Math.round(at.y) } : {}) });
-      continue;
-    }
     if (i < 2 && CHARGED.has(k.slots[i]) && bound(key) !== 'mouse' && !click) { // hold to charge, let go to use
       if (pressed.has(key)) out.push({ type: 'moveHold', slot: i });
       else if (k.charging?.slot === i && !input.held.has(key)) out.push({ type: 'move', slot: i, release: true, things: things(), ...(at ? { ax: Math.round(at.x), ay: Math.round(at.y) } : {}) });
@@ -690,7 +686,7 @@ function learned(ctx, player) {
 export function hudMoves(ctx, state, player) {
   if ((player.area !== 'planet' && player.area !== 'deck') || player.mini?.id || state.worlds?.Empyrean?.puppet?.cine !== undefined && player.puppet) return;
   const k = kit(player), up = lift(player);
-  for (const i of k.tog && player.area === 'planet' ? [0, 1, 2] : [0, 1]) {
+  for (const i of [0, 1]) {
     const r = SLOT(i).map((v, j) => (j === 1 ? v - up : v)), id = i === 2 ? k.tog : k.slots[i], [name, , cool, col] = MOVES[id];
     box(ctx, r, rgb(col));
     icon(ctx, id, r[0] + r[2] / 2, r[1] + 21);
@@ -717,7 +713,7 @@ export function hudMoves(ctx, state, player) {
     item(ctx, id, r[0] + 30, r[1] + 26, 4);
     small(ctx, `${thing ?? 'YOU FOUND'}: ${name}`, W / 2, r[1] + 12, rgb(col), 2);
     small(ctx, about.toUpperCase(), W / 2, r[1] + 40);
-    const tog = TOGGLES.has(id);
+    const tog = false;
     small(ctx, tog ? 'IT GOES ON ITS OWN BUTTON:' : 'REPLACE ONE OF YOUR MOVES WITH IT:', W / 2, r[1] + 58, '#ffd65a');
     if (tog) { const b = INTO(0); box(ctx, b, '#ffd65a'); small(ctx, `TAKE IT (${keyName('act3')}: ON AND OFF)`, b[0] + b[2] / 2, b[1] + 9); }
     for (const i of tog ? [] : [0, 1]) { const b = INTO(i); box(ctx, b, '#ffd65a'); small(ctx, `${i + 1}: REPLACE ${MOVES[k.slots[i]][0]} (${keyName(ACT[i])})`, b[0] + b[2] / 2, b[1] + 9); }
