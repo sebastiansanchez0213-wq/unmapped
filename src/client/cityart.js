@@ -1,15 +1,17 @@
-// The puppet city in Empyrean: the four district pictures, the walls and gates between them, and the gate puppets
-// with their strings. Drawing only.
+// The puppet city in Empyrean, from the pictures made ahead of time (tools/city): the ground, then everything that
+// stands on it, one by one, so that you pass behind roofs. Drawing only.
 
 import { VIEW_W as W, VIEW_H as H } from '../sim/space.js';
 import * as C from '../sim/puppetcity.js';
-import { district, puppetPicture } from './citydraw.js';
 import { rgb } from './g.js';
 import { textWidth } from './pixeltext.js';
 import { holdBar } from './planetdraw.js';
 
-const pictures = [], puppets = {};
-const WALL = [['#160e14', 45], ['#8c7466', 33], ['#c4ac98', 8]];
+const D = C.D, K = C.K;
+let pictures = null;
+const load = name => Object.assign(new Image(), { src: `assets/city/${name}` });
+const sheets = () => (pictures ??= { ground: load('ground.webp'), things: load('things.png') });
+const ready = i => i.complete && i.naturalWidth;
 
 function sign(g, text, x, y, hot) {
   const wide = textWidth(text, 2) + 16;
@@ -18,68 +20,79 @@ function sign(g, text, x, y, hot) {
   g.text(text, Math.round(x - textWidth(text, 2) / 2), Math.round(y + 5), 2, hot ? rgb(255, 150, 130) : rgb(255, 232, 176));
 }
 
-function walls(ctx, ws, cx, cy) {
-  const { x0, y0, x1, y1 } = C.BOX, mx = x0 + C.DW, my = y0 + C.DH, gates = C.gateList();
-  const runs = [[false, x0, y0, y1], [false, x1, y0, y1], [false, mx, y0, y1], [true, y0, x0, x1], [true, y1, x0, x1], [true, my, x0, x1]];
-  for (const [across, at, from, to] of runs) {
-    let parts = [[from, to]];
-    for (const g of gates) {
-      if (g.across !== across || Math.abs((across ? g.y : g.x) - at) > 1) continue;
-      parts = parts.flatMap(([a, b]) => (g.hi < a || g.lo > b ? [[a, b]] : [[a, g.lo], [g.hi, b]].filter(([p, q]) => q > p)));
-    }
-    for (const [a, b] of parts) for (const [colour, half] of WALL) {
-      ctx.fillStyle = colour;
-      if (across) ctx.fillRect(a - cx - 4, at - cy - half, b - a + 8, half * 2); else ctx.fillRect(at - cx - half, a - cy - 4, half * 2, b - a + 8);
+const off = (cx, cy) => cx + W < C.BOX.x0 || cy + H < C.BOX.y0 || cx > C.BOX.x1 || cy > C.BOX.y1;
+
+/** The ground and the walls, and the doors of the gates still shut. */
+export function paintCity(g, ws, cx, cy) {
+  if (off(cx, cy)) return;
+  const { ground } = sheets(), ctx = g.ctx;
+  cx = Math.round(cx); cy = Math.round(cy);
+  if (ready(ground)) {
+    const a = Math.max(0, Math.floor((cx - C.X0) / K)), b = Math.max(0, Math.floor((cy - C.Y0) / K));
+    const w = Math.min(D.AW - a, Math.ceil(W / K) + 2), h = Math.min(D.AH - b, Math.ceil(H / K) + 2);
+    if (w > 0 && h > 0) {
+      ctx.save(); ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(ground, a, b, w, h, C.X0 + a * K - cx, C.Y0 + b * K - cy, w * K, h * K);
+      ctx.restore();
     }
   }
-  gates.forEach((g, i) => {
-    const shut = i < 3 && !ws.gates?.[i];
-    const rect = (along, over, long, thick, colour) => { ctx.fillStyle = colour; if (g.across) ctx.fillRect(along - cx, g.y + over - cy, long, thick); else ctx.fillRect(g.x + over - cx, along - cy, thick, long); };
-    for (const end of [g.lo - 60, g.hi]) { // the two towers
-      rect(end, -70, 60, 140, '#160e14'); rect(end + 6, -62, 48, 124, '#a08878'); rect(end + 6, -62, 10, 124, '#c4ac98'); rect(end + 22, -10, 16, 20, '#ffc457');
+  C.GATES.forEach((gate, i) => {
+    const x = gate.x - cx, y = gate.y - cy, [ux, uy] = gate.along, half = 27 * D.S;
+    if (x < -400 || y < -400 || x > W + 400 || y > H + 400) return;
+    const block = (t, size, colour) => { ctx.fillStyle = colour; ctx.fillRect(Math.round((x + ux * t) / 5) * 5 - size / 2, Math.round((y + uy * t) / 5) * 5 - size / 2, size, size); };
+    if (i < 3 && !ws.gates?.[i]) {
+      for (let t = -half; t <= half; t += 10) block(t, 90, '#160e14');
+      for (let t = -half; t <= half; t += 10) block(t, 70, Math.round(t / 40) % 2 ? '#8a5a34' : '#6b4028');
+      for (let t = -half; t <= half; t += 10) block(t, 10, '#565264');
     }
-    if (shut) {
-      rect(g.lo, -28, g.hi - g.lo, 56, '#160e14'); rect(g.lo, -22, g.hi - g.lo, 44, '#8a5a34');
-      for (let a = g.lo + 14; a < g.hi - 8; a += 28) rect(a, -22, 6, 44, '#6b4028');
-      for (const o of [-12, 8]) rect(g.lo, o, g.hi - g.lo, 6, '#565264');
-    }
+    for (const t of [-half - 20, half + 20]) { block(t, 130, '#160e14'); block(t, 110, '#a08878'); block(t, 70, '#c4ac98'); block(t, 25, '#ffc457'); }
   });
 }
 
 const BOB = [0, 1, 2, 1];
-export function paintCity(g, ws, cx, cy, clock) {
-  const { x0, y0, x1, y1 } = C.BOX;
-  if (cx + W < x0 - 200 || cy + H < y0 - 200 || cx > x1 + 200 || cy > y1 + 200) return;
-  const ctx = g.ctx;
-  ctx.save(); ctx.imageSmoothingEnabled = false;
+/** Everything that stands: buildings, lamps, stalls, the gate puppets, their pegs and the names over the doors. */
+export function standingCity(g, ws, cx, cy, clock) {
+  if (off(cx - 300, cy - 400) && off(cx + 300, cy + 400)) return [];
+  const { things } = sheets(), ctx = g.ctx, out = [];
+  if (!ready(things)) return out;
   cx = Math.round(cx); cy = Math.round(cy);
-  C.ORIGIN.forEach(([x, y], i) => {
-    if (x - cx > W || y - cy > H || x + C.DW - cx < 0 || y + C.DH - cy < 0) return;
-    const p = (pictures[i] ??= district(i));
-    ctx.drawImage(p.view, x - cx, y - cy, C.DW, C.DH);
-    for (const [sx, sy, name] of p.signs) sign(g, name, x + sx * C.K - cx, y + sy * C.K - cy);
+  const blit = (id, a, b, lift = 0) => {
+    const [sx, sy, w, h, ax, ay] = D.sprites[id];
+    ctx.save(); ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(things, sx, sy, w, h, C.X0 + (a - ax) * K - cx, C.Y0 + (b - ay) * K - cy - lift, w * K, h * K);
+    ctx.restore();
+  };
+  const seen = (id, a, b) => { const [, , w, h, ax, ay] = D.sprites[id], x = C.X0 + (a - ax) * K - cx, y = C.Y0 + (b - ay) * K - cy; return x < W && y < H && x + w * K > 0 && y + h * K > 0; };
+  D.placed.forEach(([id, a, b], n) => { if (seen(id, a, b)) out.push({ id: `city ${n}`, y: C.Y0 + b * K, draw: () => blit(id, a, b) }); });
+  D.signs.forEach(([a, b, name], n) => {
+    const x = C.X0 + a * K - cx, y = C.Y0 + b * K - cy;
+    if (x > -200 && x < W + 200 && y > -40 && y < H) out.push({ id: `citysign ${n}`, y: C.Y0 + b * K + 20, draw: () => sign(g, name, x, y) });
   });
-  walls(ctx, ws, cx, cy);
-  C.gateList().forEach((gate, i) => sign(g, i === 3 ? 'THE PUPPET CITY' : ws.gates?.[i] ? `TO ${C.NAMES[i + 1]}` : 'SHUT', gate.x - cx, gate.y - cy - (gate.across ? 100 : 40), i < 3 && !ws.gates?.[i]));
+  const near = (x, y) => x > -300 && x < W + 300 && y > -100 && y < H + 450;
+  C.GATES.forEach((gate, i) => { if (near(gate.x - cx, gate.y - cy)) out.push({ id: `gatesign ${i}`, y: gate.y + 40, draw: () => sign(g, i === 3 ? 'THE PUPPET CITY' : ws.gates?.[i] ? `TO ${C.NAMES[i + 1]}` : 'SHUT', gate.x - cx, gate.y - cy - 130, i < 3 && !ws.gates?.[i]) }); });
   const awake = C.nextGuard(ws);
-  C.guardList().forEach((guard, i) => {
+  C.GUARDS.forEach((guard, i) => {
     if (ws.gates?.[i]) return;
-    const x = guard.x - cx, y = guard.y - cy, pic = (puppets[guard.puppet] ??= puppetPicture(guard.puppet)), up = BOB[Math.floor(clock / 12) % 4] * 4;
-    if (i === awake) guard.pegs.forEach((q, k) => { // its strings, run down to their pegs
+    const x = guard.x - cx, y = guard.y - cy;
+    if (near(x, y)) out.push({ id: `guard ${i}`, y: guard.y, draw: () => { blit(D.puppets[i], (guard.x - C.X0) / K, (guard.y - C.Y0) / K, BOB[Math.floor(clock / 12) % 4] * K); sign(g, guard.name, x, y + 12); } });
+    if (i !== awake) return;
+    guard.pegs.forEach((q, k) => {
       const px = q.x - cx, py = q.y - cy, cut = ws.cut?.[i]?.[k];
-      ctx.fillStyle = cut ? '#6a5a50' : '#f4ead2';
-      if (!cut) for (let n = 0; n <= 60; n++) ctx.fillRect(Math.round(px + (x - px) * n / 60) - 2, Math.round(py - 20 + (y - 200 - py) * n / 60), 4, 4);
-      ctx.fillStyle = '#2a1620'; ctx.fillRect(px - 16, py - 24, 32, 32); ctx.fillStyle = cut ? '#565264' : '#d9a93c'; ctx.fillRect(px - 11, py - 19, 22, 22);
-      if (!cut) sign(g, 'HOLD E', px, py + 14);
-      if (ws.hold?.i === i && ws.hold.k === k) holdBar(g, px, py - 50, ws.hold.t / C.CUT_TICKS);
+      if (!near(px, py)) return;
+      out.push({ id: `peg ${k}`, y: q.y, draw: () => {
+        if (!cut) { ctx.fillStyle = '#f4ead2'; for (let t = py - 40; t > -10; t -= 10) ctx.fillRect(px - 3 + (Math.floor((t + clock) / 30) % 2) * 2, t, 5, 8); } // its string, up into the dark
+        ctx.fillStyle = '#2a1620'; ctx.fillRect(px - 20, py - 40, 40, 45); ctx.fillStyle = cut ? '#565264' : '#d9a93c'; ctx.fillRect(px - 14, py - 34, 28, 30);
+        if (!cut) sign(g, 'HOLD E', px, py + 14);
+        if (ws.hold?.i === i && ws.hold.k === k) holdBar(g, px, py - 70, ws.hold.t / C.CUT_TICKS);
+      } });
     });
-    ctx.drawImage(pic, x - 150, y - 122 * 3 - up, 300, 390);
-    sign(g, guard.name, x, y + 12);
   });
   if (ws.slam && awake !== null) {
     const { x, y, t } = ws.slam, a = x - cx, b = y - cy, r = C.SLAM_R;
-    ctx.fillStyle = t >= 0 ? '#ffd27a' : `rgba(220,50,60,${0.25 + 0.35 * Math.max(0, 1 + t / C.SLAM_WARN)})`;
-    if (t >= -C.SLAM_WARN) for (let j = -r; j < r; j += 6) { const w = Math.round(Math.sqrt(r * r - j * j) / 6) * 6; ctx.fillRect(a - w, b + j, w * 2, 6); }
+    if (t >= -C.SLAM_WARN) out.push({ id: 'slam', y: y - r, draw: () => {
+      ctx.fillStyle = t >= 0 ? '#ffd27a' : `rgba(220,50,60,${0.25 + 0.35 * Math.max(0, 1 + t / C.SLAM_WARN)})`;
+      for (let j = -r; j < r; j += 5) { const w = Math.round(Math.sqrt(r * r - j * j) / 5) * 5; ctx.fillRect(a - w, b + j, w * 2, 5); }
+    } });
   }
-  ctx.restore();
+  return out;
 }

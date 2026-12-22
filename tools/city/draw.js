@@ -1,6 +1,7 @@
 // The pictures of the puppet city's four districts, drawn a dot at a time. Drawing only.
 
-import { smooth, streets, canal as canalLine } from '../sim/puppetcity.js';
+const streets = () => [], canalLine = () => [];
+const smooth = (l, n = 5) => { if (l.length < 2) return l; const o = []; for (let s = 0; s < l.length - 1; s++) { const a = l[Math.max(0, s - 1)], b = l[s], c = l[s + 1], e = l[Math.min(l.length - 1, s + 2)]; for (let k = 0; k < n; k++) { const u = k / n; o.push([0, 1].map(j => 0.5 * (2 * b[j] + (c[j] - a[j]) * u + (2 * a[j] - 5 * b[j] + 4 * c[j] - e[j]) * u * u + (3 * b[j] - a[j] - 3 * c[j] + e[j]) * u * u * u))); } } o.push(l[l.length - 1]); return o; };
 
 const at = (x, y, fn) => { const a = ox, b = oy; ox += x; oy += y; fn(); ox = a; oy = b; };
 let ox = 0, oy = 0, W = 400, H = 270, K = 1, AX = 0, AY = 0; const SX = x => AX + (x - AX) * K, SY = y => AY + (y - AY) * K;
@@ -511,3 +512,11 @@ export function puppetPicture(name) {
   W = 400; H = 270; out.length = W * H;
   return c;
 }
+
+// ---- for the baker (tools/city/bake.html): anything drawn with these, on a canvas of its own ----
+export function shot(w, h, seedNo, fn) {
+  W = w; H = h; out.length = w * h; out.fill(null); ox = 0; oy = 0; K = 1; seed = seedNo; glows = []; signs = []; used = [];
+  fn();
+  return { px: out.slice(0, w * h), glows: glows.slice() };
+}
+export { royal, faceOn, sideOn, corner, KIND, SIZE, STYLE, D, theatre, stall, lamp_, hinge, longmask, marionette, tone, hex, stone, vnoise, hash2, smooth, mix };

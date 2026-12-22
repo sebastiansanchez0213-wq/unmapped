@@ -13,8 +13,8 @@ import * as City from './puppetcity.js';
 
 // the line is always at LINE (under the rocket); how far the land reaches above and below it comes from your deeds
 const LINE = 15000, DEEP = 18000;
-export const MW = 24000, MH = 30000;
-export const WX = Boss.CURTAIN.x; // the great stage stands here
+export const MW = 48000, MH = 30000; // (the Puppet City lies along the east)
+export const WX = 16200; // heaven's gates stand north of here
 export const PAD = { x: 7000, y: LINE, down: LINE };
 export const HEAVEN = { x: WX, y: LINE - 2600 }; // the gates
 export const ATONE = 300;
@@ -79,7 +79,7 @@ export const vent = (h, clock) => Math.max(0, Math.sin(clock * 0.02 + h * 30));
 
 function solid(ws, x, y, player) {
   if (player?.puppet && Boss.walled(x, y, ws)) return true;
-  if (x < 40 || y < top(ws) + 40 || x > MW - 40 || y > bottom(ws) - 40) return true;
+  if (x < 40 || x > MW - 40 || (!City.inCity(x, y) && (y < top(ws) + 40 || y > bottom(ws) - 40))) return true;
   return !player?.puppet && City.citySolid(ws, x, y);
 }
 
@@ -255,7 +255,7 @@ export const empyrean = {
     for (let i = 0; i < N; i++) if (ws.deed[i] === HELPED && !ws.met[i]) return spot(ws, i);
     for (let i = 0; i < N; i++) if (ws.deed[i] === HURT && !ws.faced[i]) return spot(ws, i);
     const k = City.nextGuard(ws);
-    if (k !== null) { const g = City.guardList()[k]; return [g.x, g.y]; }
+    if (k !== null) { const q = City.GUARDS[k].pegs.find((p, n) => !ws.cut?.[k]?.[n]) ?? City.GUARDS[k]; return [q.x, q.y]; }
     return [Boss.CURTAIN.x, Boss.CURTAIN.y];
   },
 

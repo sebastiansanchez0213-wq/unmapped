@@ -1,0 +1,239 @@
+<!doctype html><meta charset="utf-8"><title>Bake the puppet city</title><body style="margin:0;background:#160c14"><div id="out"></div><script type="module">
+// Draws the whole Puppet City once, ahead of time: assets/city/ground.png, assets/city/things.png and the list of
+// what stands where (src/sim/citydata.js). The game never draws any of it itself. Run with tools/city/bake.ps1.
+import * as A from './draw.js';
+
+const out = document.getElementById('out');
+try {
+// ---- the map, in the plan's own units (one is S in the world, U dots of the pictures)
+const S = 8, K = 5, U = S / K, M0 = [80, 100], AW = Math.ceil(3720 * U), AH = Math.ceil(2080 * U);
+const art = ([x, y]) => [(x - M0[0]) * U, (y - M0[1]) * U];
+const SHAPES = [
+  [[640, 230], [600, 330], [660, 450], [610, 560], [520, 700], [560, 860], [500, 960], [300, 930], [190, 970], [60, 840], [130, 720], [40, 560], [90, 360], [220, 280], [360, 310], [470, 200]],
+  [[640, 230], [800, 120], [1000, 150], [1090, 90], [1290, 140], [1340, 300], [1280, 420], [1320, 580], [1150, 620], [950, 560], [800, 600], [610, 560], [660, 450], [600, 330]],
+  [[610, 560], [800, 600], [950, 560], [1150, 620], [1320, 580], [1480, 660], [1640, 640], [1860, 700], [1890, 850], [1700, 900], [1620, 1040], [1380, 990], [1180, 1080], [960, 1000], [760, 1060], [620, 940], [500, 960], [560, 860], [520, 700]],
+  [[1290, 140], [1470, 110], [1600, 50], [1780, 120], [1890, 280], [1820, 430], [1900, 580], [1860, 700], [1640, 640], [1480, 660], [1320, 580], [1280, 420], [1340, 300]],
+];
+const MAIN = [
+  [[[630, 390], [520, 440], [440, 530], [330, 560], [230, 500], [65, 460]], [[330, 560], [360, 660], [300, 750], [340, 930]], [[330, 560], [220, 660], [110, 700]], [[440, 530], [470, 640], [430, 780], [480, 900]], [[330, 560], [320, 430], [390, 310]]],
+  [[[630, 390], [760, 350], [860, 420], [990, 450], [1050, 590]], [[860, 420], [900, 300], [1100, 260], [1250, 200]]],
+  [[[1050, 590], [1010, 760], [1120, 850], [1330, 790], [1480, 830], [1580, 760], [1560, 650]], [[1010, 760], [780, 850], [620, 800]], [[1330, 790], [1400, 920]]],
+  [[[1560, 650], [1590, 470], [1600, 440]]],
+];
+const RIVER = [[610, 240], [760, 270], [860, 200], [1010, 340], [1180, 380], [1340, 330]];
+const GATES = [[630, 390], [1050, 590], [1560, 650], [65, 460]];
+const THEATRE = [1600, 420];
+// (the plan was drawn at half this size)
+const grow = a => { if (typeof a[0] === 'number') { a[0] *= 2; a[1] *= 2; } else a.forEach(grow); };
+[SHAPES, MAIN, RIVER, GATES, THEATRE].forEach(grow);
+const arc = (cx, cy, r, a0, a1, ky) => Array.from({ length: 17 }, (_, i) => { const a = a0 + (a1 - a0) * i / 16; return [cx + Math.cos(a) * r, cy + Math.sin(a) * r * ky]; });
+let seed = 5; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const inside = (p, x, y) => { let n = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const [a, b] = p[i], [c, d] = p[j]; if (b > y !== d > y && x < (c - a) * (y - b) / (d - b) + a) n = !n; } return n; };
+const segd = (x, y, [a, b], [c, d]) => { const dx = c - a, dy = d - b, t = Math.max(0, Math.min(1, ((x - a) * dx + (y - b) * dy) / (dx * dx + dy * dy || 1))); return Math.hypot(x - a - dx * t, y - b - dy * t); };
+const edgeDist = (p, x, y) => Math.min(...p.map((a, i) => segd(x, y, a, p[(i + 1) % p.length])));
+
+// ---- the side streets, each district's own way
+const LANES = [0, 1, 2, 3].map(k => {
+  const lanes = [], ring = (a, b, r) => arc(a, b, r, 0, 6.283, 0.9);
+  if (k === 0) for (const l of MAIN[0]) for (let s = 1; s < l.length; s++) for (const t of [0.25, 0.75]) for (const side of [-1, 1]) { let x = l[s - 1][0] + (l[s][0] - l[s - 1][0]) * t, y = l[s - 1][1] + (l[s][1] - l[s - 1][1]) * t, a = Math.atan2(l[s][1] - l[s - 1][1], l[s][0] - l[s - 1][0]) + side * 1.57; const al = [[x, y]]; for (let n = 0; n < 6; n++) { a += (rnd() - 0.5) * 1.8; x += Math.cos(a) * 36; y += Math.sin(a) * 36; al.push([x, y]); } lanes.push(al); }
+  if (k === 1) for (const [a, b] of [[1520, 420], [2260, 500], [1760, 980], [2400, 1000], [1440, 920], [1900, 450], [2100, 780], [1500, 660], [2450, 350], [2050, 1050], [2500, 750]]) { lanes.push(ring(a, b, 50)); for (let n = 0; n < 3; n++) { const q = n / 3 * 6.283 + a; lanes.push([[a, b], [a + Math.cos(q) * 70, b + Math.sin(q) * 70], [a + Math.cos(q + 0.5) * 150, b + Math.sin(q + 0.5) * 140]]); } }
+  if (k === 2) for (const l of MAIN[2]) for (let s = 1; s < l.length; s++) { const [ax, ay] = l[s - 1], [bx, by] = l[s], len = Math.hypot(bx - ax, by - ay); for (let t = 20; t < len; t += 80) { const x = ax + (bx - ax) * t / len, y = ay + (by - ay) * t / len, nx = -(by - ay) / len, ny = (bx - ax) / len; lanes.push([[x - nx * 340, y - ny * 340], [x - nx * 250 - 14, y - ny * 250], [x - nx * 170, y - ny * 170], [x - nx * 80 + 8, y - ny * 80], [x, y], [x + nx * 80 - 8, y + ny * 80], [x + nx * 170, y + ny * 170], [x + nx * 250 + 14, y + ny * 250], [x + nx * 340, y + ny * 340]]); } }
+  if (k === 3) { for (const r of [130, 200, 275, 350, 430, 515, 600, 690]) { lanes.push(arc(3200, 660, r, 0.15, 1.35, 0.9)); lanes.push(arc(3200, 660, r, 1.8, 3.0, 0.9)); } for (const s of [-1, 1]) for (const r of [90, 160, 235, 310, 390]) lanes.push(arc(3200 + s * 520, 480, r, s > 0 ? 1.9 : -1.1, s > 0 ? 4.2 : 1.2, 0.9)); }
+  return lanes.map(l => A.smooth(l, 4));
+});
+const main = MAIN.map(d => d.map(l => A.smooth(l, 6))), river = A.smooth(RIVER, 8);
+
+// ---- the streets as masks
+const mask = (lines, width) => {
+  const c = Object.assign(document.createElement('canvas'), { width: AW, height: AH }), x = c.getContext('2d');
+  x.lineCap = x.lineJoin = 'round'; x.lineWidth = width * U; x.strokeStyle = '#000';
+  for (const l of lines) { x.beginPath(); l.map(art).forEach(([a, b], i) => x[i ? 'lineTo' : 'moveTo'](a, b)); x.stroke(); }
+  const d = x.getImageData(0, 0, AW, AH).data, m = new Uint8Array(AW * AH);
+  for (let i = 0; i < m.length; i++) m[i] = d[i * 4 + 3] > 120 ? 1 : 0;
+  return m;
+};
+const MW_ = [20, 20, 30, 26], LW = [8, 8, 9, 14];
+const streets = [0, 1, 2, 3].map(k => { const a = mask(main[k], MW_[k]), b = mask(LANES[k], LW[k]); for (let i = 0; i < a.length; i++) a[i] |= b[i]; return a; });
+const gold = [mask(main[3], MW_[3] + 5), mask(LANES[3], LW[3] + 4)];
+const water = mask([river], 26), bank = mask([river], 36);
+
+// ---- the ground
+const ground = Object.assign(document.createElement('canvas'), { width: AW, height: AH }), gx = ground.getContext('2d');
+const img = gx.createImageData(AW, AH), px = img.data;
+const put = (i, c) => { const n = parseInt(c.slice(1), 16); px[i * 4] = n >> 16; px[i * 4 + 1] = (n >> 8) & 255; px[i * 4 + 2] = n & 255; px[i * 4 + 3] = 255; };
+const memo = new Map(), tone = (c, k) => { const q = Math.round(k * 25), key = c + q; let v = memo.get(key); if (!v) memo.set(key, (v = A.tone(c, q / 25))); return v; };
+const owner = new Int8Array(AW * AH).fill(-1);
+const GROUNDS = [
+  { base: '#1c1016', cob: '#38242a', hi: '#46303a', way: '#a8886c' }, { base: '#4a3420', cob: '#8a6a44', hi: '#a2825a', way: '#c09060' },
+  { base: '#140a10', cob: '#2e1c26', hi: '#3c2630', way: '#b88458' }, { base: '#1a0c28', cob: '#3c2058', hi: '#4c2c6c', way: '#ae162e' },
+];
+SHAPES.forEach((shape, k) => {
+  const p = shape.map(art), G = GROUNDS[k], cobHi = A.mix(G.cob, G.hi, 0.6), cobLo = A.mix(G.cob, G.base, 0.3), seamS = A.mix(G.cob, G.base, 0.55);
+  const x0 = Math.max(0, Math.floor(Math.min(...p.map(q => q[0])))), x1 = Math.min(AW, Math.ceil(Math.max(...p.map(q => q[0])))), y0 = Math.max(0, Math.floor(Math.min(...p.map(q => q[1])))), y1 = Math.min(AH, Math.ceil(Math.max(...p.map(q => q[1]))));
+  for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
+    if (!inside(p, x + 0.5, y + 0.5)) continue;
+    const i = y * AW + x, [id, seam] = A.stone(x, y), patch = A.vnoise(x, y, 26) - 0.5;
+    owner[i] = k;
+    let c = tone(seam ? seamS : id > 0.75 ? cobHi : id < 0.2 ? cobLo : G.cob, patch * 0.22);
+    if (streets[k][i]) {
+      const rim = !streets[k][i - 2] || !streets[k][i + 2] || !streets[k][i - 2 * AW] || !streets[k][i + 2 * AW];
+      if (k === 3) c = rim ? '#e8b23c' : A.hash2(x, y) > 0.9 ? '#9c1028' : A.hash2(y, x) > 0.93 ? '#c22840' : '#ae162e';
+      else if (k === 1) c = rim ? '#4a2c1c' : x % 7 === 0 || (y + Math.floor(x / 7) * 11) % 23 === 0 ? '#6a4024' : x % 7 === 1 ? '#d8a86a' : ['#b4804c', '#a87444', '#c08c56'][Math.floor(x / 7) % 3];
+      else c = rim ? tone(G.way, -0.4) : tone(seam ? A.mix(G.way, G.base, 0.22) : id > 0.72 ? tone(G.way, 0.08) : id < 0.25 ? tone(G.way, -0.08) : G.way, (A.vnoise(x + 40, y + 70, 17) - 0.5) * 0.26);
+    } else if (k === 3 && (gold[0][i] || gold[1][i])) c = '#e8b23c';
+    if (k === 1 && bank[i]) {
+      if (water[i]) c = (x + y * 3 + Math.floor(Math.sin((x + y * 9) / 9) * 6)) % 23 < 3 ? '#8fd8d0' : '#2f7e8c'; else c = seam ? '#4a3a30' : '#9a8468';
+      if (streets[1][i]) c = y % 5 === 0 ? '#6a4024' : '#a57a48';
+    }
+    put(i, c);
+  }
+});
+gx.putImageData(img, 0, 0);
+
+// ---- the walls, broken at the gates
+const walls = () => {
+  gx.lineCap = 'round'; gx.lineJoin = 'round';
+  for (const shape of SHAPES) for (const [w, c, dash] of [[18, '#160e14'], [13, '#8c7466'], [17, '#8c7466', [8, 9]], [2.4, '#c4ac98']]) {
+    gx.lineWidth = w * U; gx.strokeStyle = c; gx.setLineDash(dash ? dash.map(v => v * U) : []); gx.beginPath(); shape.map(art).forEach(([a, b], i) => gx[i ? 'lineTo' : 'moveTo'](a, b)); gx.closePath(); gx.stroke();
+  }
+  gx.setLineDash([]);
+  for (const g of GATES) { // the opening: the street runs through
+    const [a, b] = art(g);
+    for (let y = Math.floor(b - 50); y < b + 50; y++) for (let x = Math.floor(a - 50); x < a + 50; x++) if (Math.hypot(x - a, y - b) < 26 * U) { const i = (y * AW + x) * 4, k = owner[y * AW + x]; if (k < 0) continue; const way = k === 3 ? [174, 22, 46] : [176, 136, 96], v = (x % 9 === 0 || y % 9 === 0) ? 0.82 : 1; gx.fillStyle = `rgb(${way[0] * v},${way[1] * v},${way[2] * v})`; gx.fillRect(x, y, 1, 1); }
+  }
+};
+walls();
+
+// ---- the things: each drawn once, then stood about as often as wanted
+const sprites = [], W0 = 260, H0 = 220, AX = 130, AY = 190;
+function sprite(seedNo, kind, draw, deep) {
+  const { px: p, glows } = A.shot(W0, H0, seedNo, () => draw(AX, AY));
+  let x0 = W0, y0 = H0, x1 = 0, y1 = 0;
+  for (let y = 0; y < H0; y++) for (let x = 0; x < W0; x++) if (p[y * W0 + x]) { x0 = Math.min(x0, x); x1 = Math.max(x1, x + 1); y0 = Math.min(y0, y); y1 = Math.max(y1, y + 1); }
+  const w = x1 - x0, h = y1 - y0, c = Object.assign(document.createElement('canvas'), { width: w, height: h }), cx = c.getContext('2d'), d = cx.createImageData(w, h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const col = p[(y + y0) * W0 + x + x0]; if (!col) continue;
+    const n = parseInt(col.slice(1, 7), 16); let r = n >> 16, gg = (n >> 8) & 255, bb = n & 255;
+    for (const [lx, ly, lr] of glows) { const far = Math.hypot(x + x0 - lx, y + y0 - ly); if (far < lr) { const a = 0.14 * (1 - far / lr); r += 255 * a; gg += 160 * a; bb += 60 * a; } }
+    d.data.set([Math.min(255, r), Math.min(255, gg), Math.min(255, bb), 255], (y * w + x) * 4);
+  }
+  cx.putImageData(d, 0, 0);
+  // the ground it covers: the lower part of it. Above that you walk behind it.
+  const depth = deep ?? Math.max(6, Math.min(30, Math.round((AY - y0) * 0.42)));
+  let fx0 = W0, fx1 = 0;
+  for (let y = AY - depth; y < AY - 1; y++) for (let x = 0; x < W0; x++) if (p[y * W0 + x]) { fx0 = Math.min(fx0, x); fx1 = Math.max(fx1, x + 1); }
+  sprites.push({ c, w, h, ax: AX - x0, ay: AY - y0, fx0: fx0 - AX + 2, fx1: fx1 - AX - 2, fd: depth, kind });
+  return sprites.length - 1;
+}
+const HOUSES = [0, 1, 2, 3].map(k => {
+  const o = A.STYLE[k], list = [];
+  if (k === 3) for (let n = 0; n < 16; n++) list.push(sprite(100 + n * 37, 'house', (x, y) => A.royal(x, y, o)));
+  else {
+    for (let n = 0; n < 10; n++) list.push(sprite(200 + k * 91 + n * 37, 'house', (x, y) => A.faceOn(x, y, o, n !== 9)));
+    for (let n = 0; n < 4; n++) list.push(sprite(500 + k * 91 + n * 41, 'house', (x, y) => A.sideOn(x, y, o, n % 2 ? 1 : -1)));
+    for (let n = 0; n < 4; n++) list.push(sprite(800 + k * 91 + n * 43, 'house', (x, y) => A.corner(x, y, o, n % 2 ? 1 : -1)));
+  }
+  return list;
+});
+const HALLS = [
+  [['hall', 'TOWN HALL'], ['inn', 'THE HANGING INN'], ['bakery', 'BAKERY'], ['chapel', 'CHAPEL'], ['clinic', 'HEALER'], ['market', 'MARKET HALL'], ['school', 'SCHOOL'], ['park', 'THE GREEN']],
+  [['smithy', 'SMITHY'], ['market', 'TIMBER MARKET'], ['hall', 'GUILD HALL'], ['observatory', 'SURVEY TOWER'], ['bakery', 'BAKERY'], ['inn', 'MILL TAVERN'], ['library', 'WORKSHOP SCHOOL'], ['park', 'THE ORCHARD']],
+  [['smithy', 'FORGE'], ['bath', 'BATHHOUSE'], ['bank', 'COIN HOUSE'], ['inn', 'EMBER INN'], ['market', 'SPICE HALL'], ['clinic', 'APOTHECARY'], ['grave', 'ASH GARDEN']],
+  [['library', 'LIBRARY'], ['observatory', 'OBSERVATORY'], ['bank', 'TICKET HOUSE'], ['chapel', 'CHAPEL OF MASKS'], ['school', 'PUPPET SCHOOL'], ['park', 'GARDENS'], ['bath', 'BATHS']],
+].map((list, k) => list.map(([kind, name], n) => ({ name, id: sprite(1200 + k * 50 + n, kind, (x, y) => A.KIND[kind](x, y, A.STYLE[k], A.STYLE[k].roofs[(n + 1) % 4]), kind === 'park' || kind === 'grave' ? 44 : undefined) })));
+const LAMP = [0, 1, 2, 3].map(k => sprite(1500 + k, 'lamp', (x, y) => A.lamp_(x, y, A.D[k].lamp), 4));
+const STALL = ['#c23c46', '#2f8a80', '#d98a2c', '#7a4f98'].map((c, n) => sprite(1600 + n, 'stall', (x, y) => A.stall(x, y, c), 12));
+const theatre = (() => { // the Grand Theatre, drawn whole and cut out
+  const { px: p } = A.shot(400, 270, 3, A.theatre);
+  let x0 = 400, y0 = 270, x1 = 0, y1 = 0;
+  for (let y = 0; y < 270; y++) for (let x = 0; x < 400; x++) if (p[y * 400 + x]) { x0 = Math.min(x0, x); x1 = Math.max(x1, x + 1); y0 = Math.min(y0, y); y1 = Math.max(y1, y + 1); }
+  const w = x1 - x0, h = y1 - y0, c = Object.assign(document.createElement('canvas'), { width: w, height: h }), cx = c.getContext('2d');
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const col = p[(y + y0) * 400 + x + x0]; if (col) { cx.fillStyle = col; cx.fillRect(x, y, 1, 1); } }
+  sprites.push({ c, w, h, ax: 200 - x0, ay: h, fx0: x0 - 200 + 2, fx1: x1 - 200 - 2, fd: 44, kind: 'theatre' });
+  return sprites.length - 1;
+})();
+window.parts = { sprites, A };
+// ---- where everything stands
+const placed = [], cells = new Map(), signs = [];
+const rectOf = (id, x, y) => { const s = sprites[id]; return [x + s.fx0, y - s.fd, x + s.fx1, y]; };
+const cellsOf = ([a, b, c, d]) => { const r = []; for (let j = b >> 6; j <= d >> 6; j++) for (let i = a >> 6; i <= c >> 6; i++) r.push(i + ',' + j); return r; };
+const clash = (r, gap) => cellsOf(r).some(k => (cells.get(k) ?? []).some(o => r[0] < o[2] + gap && r[2] > o[0] - gap && r[1] < o[3] + gap && r[3] > o[1] - gap));
+const hold = r => { for (const k of cellsOf(r)) (cells.get(k) ?? cells.set(k, []).get(k)).push(r); };
+const keep = []; // round spots left clear: [x, y, r]
+const kept = ([a, b, c, d]) => keep.some(([x, y, r]) => Math.hypot(Math.max(a - x, 0, x - c), Math.max(b - y, 0, y - d)) < r);
+function fits(k, r, gap = 3) {
+  const [a, b, c, d] = r.map(Math.round);
+  if (a < 2 || b < 2 || c > AW - 3 || d > AH - 3 || clash(r, gap) || kept(r)) return false;
+  for (let y = b - 2; y <= d + 4; y += 4) for (let x = a - 2; x <= c + 4; x += 4) {
+    const i = Math.min(y, d + 2) * AW + Math.min(x, c + 2);
+    if (owner[i] !== k || streets[k][i] || (k === 1 && bank[i])) return false;
+  }
+  const poly = SHAPES[k].map(art);
+  return [[a, b], [c, b], [a, d], [c, d], [(a + c) / 2, b], [(a + c) / 2, d]].every(([x, y]) => edgeDist(poly, x, y) > 16 * U);
+}
+const stand = (id, x, y) => { placed.push([id, Math.round(x), Math.round(y)]); if (sprites[id].fx1 > sprites[id].fx0) hold(rectOf(id, x, y)); };
+for (const g of GATES) keep.push([...art(g), 46 * U]);
+// the theatre and its forecourt
+const [tx, ty] = art(THEATRE); stand(theatre, tx, ty); keep.push([tx, ty + 30, 60]); hold([tx - 110, ty - 120, tx + 110, ty + 4]);
+signs.push([tx, ty + 6, 'THE GRAND THEATRE']);
+
+// points along the streets of a district, well inside its walls
+const spots = k => { const poly = SHAPES[k], all = []; for (const l of [...main[k], ...LANES[k]]) for (let s = 1; s < l.length; s++) { const [ax, ay] = l[s - 1], [bx, by] = l[s], n = Math.ceil(Math.hypot(bx - ax, by - ay) / 10); for (let t = 0; t < n; t++) { const x = ax + (bx - ax) * t / n, y = ay + (by - ay) * t / n; if (inside(poly, x, y) && edgeDist(poly, x, y) > 24) all.push([x, y, main[k].includes(l)]); } } return all; };
+const far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+// the gate puppets, their three strings tied far off in the district, and where a swat sends you
+const guards = [0, 1, 2].map(k => {
+  const gate = GATES[k], all = spots(k), at = d => all.filter(p => p[2]).reduce((a, b) => (Math.abs(far(b, gate) - d) < Math.abs(far(a, gate) - d) ? b : a));
+  const post = at(52), start = at(190), taken = [gate, post];
+  if (k === 0) taken.push(GATES[3]); else taken.push(GATES[k - 1]);
+  const pegs = [0, 1, 2].map(() => { const p = all.reduce((a, b) => (Math.min(...taken.map(t => far(t, b))) > Math.min(...taken.map(t => far(t, a))) ? b : a)); taken.push(p); return p; });
+  for (const p of [post, start, ...pegs]) keep.push([...art(p), 24]);
+  return { post, start, pegs };
+});
+
+for (let k = 0; k < 4; k++) {
+  const all = spots(k);
+  // the named halls, spread as far from one another as they can be
+  const chosen = [];
+  for (const hall of [...HALLS[k], ...HALLS[k], ...HALLS[k]]) {
+    let best = null;
+    for (let n = 0; n < 700; n++) {
+      const p = all[Math.floor(rnd() * all.length)], [sx, sy] = art(p), x = sx + (rnd() - 0.5) * 260, y = sy + (rnd() - 0.5) * 220, r = rectOf(hall.id, x, y);
+      if (!fits(k, r, 8)) continue;
+      const apart = Math.min(1e9, ...chosen.map(c => far(c, [x, y])));
+      if (!best || apart > best.apart) best = { x, y, apart };
+    }
+    if (best) { chosen.push([best.x, best.y]); stand(hall.id, best.x, best.y); signs.push([best.x, best.y + 3, hall.name]); }
+  }
+  // lamps down the main streets
+  for (const l of main[k]) for (let s = 4; s < l.length; s += 9) { const [x, y] = art(l[s]), x2 = x + MW_[k] * U / 2 + 4, r = rectOf(LAMP[k], x2, y); if (owner[Math.round(y) * AW + Math.round(x2)] === k && !clash(r, 1) && !kept(r)) stand(LAMP[k], x2, y); }
+  if (k === 2) for (const l of main[2]) for (let s = 2; s < l.length; s += 5) for (const side of [-1, 1]) { const [x, y] = art(l[s]), id = STALL[(s + side + 4) % 4], yy = y + side * 44; if (rnd() < 0.6 && fits(k, rectOf(id, x, yy))) stand(id, x, yy); }
+  // then houses wherever one will go, first along the streets
+  const pick = () => HOUSES[k][Math.floor(rnd() * HOUSES[k].length)];
+  for (let n = 0; n < 36000; n++) { const [sx, sy] = art(all[Math.floor(rnd() * all.length)]), id = pick(), x = sx + (rnd() - 0.5) * 120, y = sy + (rnd() - 0.5) * 120; if (fits(k, rectOf(id, x, y), 5)) stand(id, x, y); }
+  const p = SHAPES[k].map(art);
+  for (let y = Math.min(...p.map(q => q[1])); y < Math.max(...p.map(q => q[1])); y += 7) for (let x = Math.min(...p.map(q => q[0])); x < Math.max(...p.map(q => q[0])); x += 7) { const id = pick(), a = x + (rnd() - 0.5) * 6, b = y + (rnd() - 0.5) * 6; if (fits(k, rectOf(id, a, b), 6)) stand(id, a, b); }
+}
+placed.sort((a, b) => a[2] - b[2]);
+
+// ---- the gate puppets and the posts, then everything into one sheet
+const puppets = [A.hinge, A.longmask, A.marionette].map((fn, n) => sprite(1800 + n, 'puppet', (x, y) => fn(x, y), 6));
+let sx = 0, sy = 0, row = 0; const SHEET = 1024;
+const order = sprites.map((s, i) => i).sort((a, b) => sprites[b].h - sprites[a].h);
+for (const i of order) { const s = sprites[i]; if (sx + s.w > SHEET) { sx = 0; sy += row + 1; row = 0; } s.x = sx; s.y = sy; sx += s.w + 1; row = Math.max(row, s.h); }
+const sheet = Object.assign(document.createElement('canvas'), { width: SHEET, height: sy + row }), hx = sheet.getContext('2d');
+for (const s of sprites) hx.drawImage(s.c, s.x, s.y);
+
+const round = v => Math.round(v * 10) / 10, pts = l => l.map(p => [round(p[0]), round(p[1])]);
+const data = {
+  S, K, M0, AW, AH,
+  shapes: SHAPES, gates: GATES, theatre: THEATRE, river: pts(river), bridges: main[1].concat(LANES[1]).map(pts),
+  sprites: sprites.map(s => [s.x, s.y, s.w, s.h, s.ax, s.ay, s.fx0, s.fx1, s.fd]),
+  placed, puppets, signs: signs.map(([x, y, n]) => [Math.round(x), Math.round(y), n]),
+  guards: guards.map(g => ({ post: pts([g.post])[0], start: pts([g.start])[0], pegs: pts(g.pegs) })),
+};
+const add = (id, text) => { const e = document.createElement('textarea'); e.id = id; e.textContent = text; e.style.display = 'none'; out.appendChild(e); };
+add('ground', ground.toDataURL('image/webp', 0.92)); add('things', sheet.toDataURL()); add('data', JSON.stringify(data));
+add('info', `ground ${AW}x${AH}, sheet ${SHEET}x${sheet.height}, ${sprites.length} sprites, ${placed.length} stood`);
+} catch (e) { out.innerHTML = '<textarea id="info">FAILED ' + e.stack + '</textarea>'; }
+</script>
+</body>

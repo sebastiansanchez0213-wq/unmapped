@@ -12,7 +12,7 @@ import { textWidth } from './pixeltext.js';
 import { cachedPixels, scatter, sprite, shadow, holdBar } from './planetdraw.js';
 import { apart } from './apart.js';
 import { paintCity } from './cityart.js';
-import { inCity } from '../sim/puppetcity.js';
+import { inCity, GATES } from '../sim/puppetcity.js';
 import { groundOf } from './empyreanwild.js';
 
 const CLOUD = [rgb(246, 240, 222), rgb(236, 228, 204), rgb(255, 250, 236), rgb(226, 214, 180), rgb(240, 214, 140)];
@@ -97,7 +97,7 @@ export function paintEmpyrean(g, ws, cx, cy, clock, viewer) {
     });
     if (ws.atoneWho === i) holdBar(g, x - cx, y - cy - 44, ws.atoneT / E.ATONE);
   });
-  paintCity(g, ws, cx, cy, clock);
+  paintCity(g, ws, cx, cy);
   if (ws.won && on(E.HEAVEN.x, E.HEAVEN.y, 900)) apart('gates', () => paintGates(g, E.HEAVEN.x - cx, E.HEAVEN.y - cy, clock));
   if (risen) paintHeaven(g, ws, cx, cy, clock, viewer, E.DEEDS);
 }
@@ -118,7 +118,9 @@ export const bannerEmpyrean = () => null;
 /** The gold arrow to the next thing, when it is off the screen. */
 export function hudEmpyrean(g, ws) {
   if (ws?.won && ws.after >= 1 && last.viewer && !Boss.fighting(ws)) hudHeaven(g, ws, last.viewer);
-  const v = last.viewer, to = ws && E.empyrean.next(ws);
+  const v = last.viewer;
+  let to = ws && E.empyrean.next(ws);
+  if (to && v && inCity(...to) && !inCity(v.x, v.y)) to = [GATES[3].x, GATES[3].y]; // from outside, by the way in
   if (!v || !to) return;
   const dx = to[0] - v.x, dy = to[1] - v.y, d = Math.hypot(dx, dy);
   if (d < 420) return;
