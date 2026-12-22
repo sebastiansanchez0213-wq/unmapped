@@ -3,6 +3,7 @@
 // `big` ones are what "BIG UPDATES ONLY" keeps. Keep it to releases worth reading.
 
 export const UPDATES = [
+  { title: 'VERSION 6.7', text: 'Admin teleport: each city now has its button on its own world\'s bar. The Derma villages are gone.' },
   { title: 'VERSION 6.6', text: 'The Shok Pair move is gone. Fixed a crash when the Pendulum was used before any other move.' },
   { title: 'VERSION 6.5', text: 'The war and its two cities are gone from the Empyrean. Peepers wander the open land.' },
   { title: 'VERSION 6.4', text: 'Aurelia and Cinderhold are rebuilt as real cities: streets lined with bigger buildings, clock towers, domes and belfries you can walk into, market squares, stone bridges, flags, chimney smoke, doves and embers.' },
@@ -109,4 +110,4 @@ export const UPDATES = [
   { big: true, title: 'VERSION 1.1: THE PUPPET MASTER', text: 'A FINAL BOSS, THE BIG BOSS REWORK, THE GODS, HOVER MODE, HEAVEN AND THE ARK.' },
   { big: true, title: 'VERSION 1.0: FIRST FLIGHT', text: 'THE SHIP, THE FIRST PLANETS AND PIP, IN YOUR BROWSER.' },
 ];
-export const VERSION = '6.6';
+export const VERSION = '6.7';
