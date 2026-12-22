@@ -32,8 +32,8 @@ const visit = r => ({ x: r.x + 308, y: r.y + 28, w: 76, h: 17 });
 const complete = r => ({ x: r.x + 392, y: r.y + 28, w: 96, h: 17 });
 const skyCity = r => ({ x: r.x + r.w - 372, y: r.y + 14, w: 156, h: 17 }); // on Stormloom's bar
 const EVERYTHING = { x: 664, y: 12, w: 248, h: 26 }; // skip to the Everything ending
-const TOWNS = { x: 540, y: 12, w: 114, h: 26 }; // the drop-down of every city
-const townRow = i => ({ x: 414, y: 42 + i * 25, w: 240, h: 23 });
+/** Each city's button sits on its own world's bar (the sky city has its own, lower down). */
+const cityButtons = (name, r) => CITY_LIST.filter(c => c.planet === name && c.id !== 'sky').map((c, i) => ({ id: c.id, text: c.name, x: r.x + 308 + i * 96, y: r.y + 7, w: 90, h: 16 }));
 const SHORT = { soulmaw: 'SOULMAW', inkbeard: 'INKBEARD' }; // two bosses share a card there
 /** The boss buttons at the right of a planet's bar: each boss there, with where its START and END are. */
 const MANY = 3, ROW = 22; // a planet with more fights than this keeps them in a drop-down under one button
@@ -85,7 +85,6 @@ export class HoverPanel {
     this.menu = null; // 'animals' | 'items' | 'planets'
     this.placing = null; // an animal picked, waiting for a click on the ground: { from, i, name, n }
     this.down = 0; // how far down the animals
-    this.towns = false; // is the list of cities down?
     this.query = ''; // what has been typed in the search box
     this.pick = 0; // 0: zoom, 1: size, 2: speed
     this.row = 0; // the chosen planet bar (easiest first)
@@ -142,12 +141,7 @@ export class HoverPanel {
       if (this.menu) this.show();
     }
     if (this.menu) {
-      if (this.menu !== 'planets') this.towns = false;
-      if (this.towns && (pressed.has('escape') || clicks.length)) { // a click picks a city, or puts the list away
-        const c = CITY_LIST.find((q, i) => hit(townRow(i)));
-        this.towns = false;
-        if (c) { commands.push({ type: 'hoverCity', city: c.id }); this.menu = null; sfx('open', 70); }
-      } else if (this.menu === 'planets' && hit(TOWNS)) { this.towns = true; sfx('select', 60); } else if ((!searching && pressed.has('x')) || pressed.has('escape') || hit(CLOSE)) this.menu = null;
+      if ((!searching && pressed.has('x')) || pressed.has('escape') || hit(CLOSE)) this.menu = null;
       else if (this.menu === 'animals') {
         const step = (pressed.has('arrowdown') ? TALL : 0) - (pressed.has('arrowup') ? TALL : 0), found = this.animals();
         this.down = Math.max(0, Math.min(lowest(found.length), this.down + step));
@@ -172,6 +166,7 @@ export class HoverPanel {
         const seen = clicks.filter(c => inRect(c, LIST)), press = r => seen.some(c => inRect(c, r));
         const go = i => { commands.push({ type: 'hoverVisit', planet: order[i] }); this.menu = null; sfx('open', 70); };
         const up = () => { commands.push({ type: 'hoverSkyCity' }); this.menu = null; sfx('open', 70); };
+        const town = id => { commands.push({ type: 'hoverCity', city: id }); this.menu = null; sfx('open', 70); };
         const finish = i => { commands.push({ type: 'hoverComplete', planet: order[i] }); sfx('select', 60); };
         const battle = (boss, at) => { commands.push({ type: 'hoverBoss', boss, at }); this.menu = null; sfx('open', 70); };
         // 1 and 2: the start and end of the chosen planet's boss; 3 and 4: of its second
@@ -192,8 +187,9 @@ export class HoverPanel {
           if (hit) { const f = fights(open, card(order.indexOf(open), this.scroll)).find(q => q.id === hit.id); battle(f.id, press(f.start) ? 'start' : 'end'); return { input: { held: new Set(), pressed: new Set(), clicks: [], downs: [], mouse: { x: 0, y: 0, down: false, inside: false } }, commands }; }
           order.forEach((name, i) => {
             const r = card(i, this.scroll), there = FIGHTS.filter(f => f.planet === name).length > MANY ? [] : fights(name, r);
-            const from = there.find(f => press(f.start)), to = there.find(f => press(f.end));
-            if (from) battle(from.id, 'start');
+            const from = there.find(f => press(f.start)), to = there.find(f => press(f.end)), city = cityButtons(name, r).find(press);
+            if (city) town(city.id);
+            else if (from) battle(from.id, 'start');
             else if (to) battle(to.id, 'end');
             else if (name === 'Stormloom' && press(skyCity(r))) up();
             else if (press(complete(r))) finish(i);
@@ -355,14 +351,6 @@ export class HoverPanel {
         }
       }
     }
-    if (inRect(this.mouse, TOWNS) || this.towns) { g.color(255, 232, 140); g.fill(TOWNS.x - 3, TOWNS.y - 3, TOWNS.w + 6, TOWNS.h + 6); }
-    button(TOWNS, `CITIES  ${this.towns ? '^' : 'v'}`, [40, 120, 190]);
-    if (this.towns) { // every city, over the bars
-      const a = townRow(0), z = townRow(CITY_LIST.length - 1);
-      g.color(255, 232, 140); g.fill(a.x - 6, a.y - 6, a.w + 12, z.y + z.h - a.y + 12);
-      g.color(30, 24, 38); g.fill(a.x - 4, a.y - 4, a.w + 8, z.y + z.h - a.y + 8);
-      CITY_LIST.forEach((c, i) => { const r = townRow(i), over = inRect(this.mouse, r); g.color(...(over ? [96, 78, 40] : [48, 40, 58])); g.fill(r.x, r.y, r.w, r.h); g.text(c.name, r.x + 8, r.y + 8, 1, over ? gold : '#fff'); g.text(c.planet.toUpperCase(), r.x + r.w - 8 - textWidth(c.planet), r.y + 8, 1, grey); });
-    }
     const all = PLANETS.length * STEP + 2, thumb = Math.round(TRACK.h * Math.min(1, LIST.h / all));
     g.color(36, 32, 42); g.fill(TRACK.x, TRACK.y, TRACK.w, TRACK.h);
     g.color(255, 214, 90); g.fill(TRACK.x + 3, TRACK.y + Math.round((TRACK.h - thumb) * (this.scroll / (furthest(PLANETS.length) || 1))), TRACK.w - 6, thumb);
@@ -381,6 +369,10 @@ export class HoverPanel {
     for (let k = 0; k < 6; k++) { // how hard it is, in blocks
       g.color(...(k < l ? PIPS[l - 1] : [20, 16, 22]));
       g.fill(r.x + 308 + k * 13, r.y + 52, 10, 8);
+    }
+    for (const box of cityButtons(name, r)) {
+      if (inRect(this.mouse, box)) { g.color(255, 232, 140); g.fill(box.x - 2, box.y - 2, box.w + 4, box.h + 4); }
+      button(box, box.text, [40, 120, 190]);
     }
     button(visit(r), 'VISIT', [74, 94, 66]);
     button(complete(r), done ? 'DONE' : 'COMPLETE', done ? [52, 48, 54] : [74, 94, 66], done ? rgb(196, 190, 176) : '#fff');
