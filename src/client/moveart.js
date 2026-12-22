@@ -125,15 +125,14 @@ export function moveInput(input, state, player, view, seen = [], fire = false) {
   return out;
 }export const moveMenuUp = () => admin;
 
-import { shokFrame } from './shokart.js';
 // ---- the pictures ----
-const SOUND = { slash: ['tip', 70], dash: ['pop', 55], bolt: ['select', 45], hook: ['tip', 50], fireball: ['pop', 70], boom: ['splash', 100], impact: ['glass', 45], thunder: ['splash', 90], whip: ['tip', 100], jaws: ['pop', 90], pendulum: ['select', 60], cog: ['tip', 80], pulse: ['tip', 100], spikes: ['tip', 90], halo: ['glint', 90], stop: ['glass', 90], rewind: ['glint', 70], beam: ['select', 90], echo: ['glass', 80], aura: ['glint', 80], wisp: ['open', 40], blister: ['pop', 50], blink: ['glint', 90], pop: ['splash', 90] };
+const SOUND = { slash: ['tip', 70], dash: ['pop', 55], bolt: ['select', 45], hook: ['tip', 50], fireball: ['pop', 70], boom: ['splash', 100], impact: ['glass', 45], thunder: ['splash', 90], whip: ['tip', 100], pendulum: ['select', 60], cog: ['tip', 80], pulse: ['tip', 100], spikes: ['tip', 90], halo: ['glint', 90], stop: ['glass', 90], rewind: ['glint', 70], beam: ['select', 90], echo: ['glass', 80], aura: ['glint', 80], wisp: ['open', 40], blister: ['pop', 50], blink: ['glint', 90], pop: ['splash', 90] };
 
 /** 7 by 7 pictures, one to an ability. */
 const ICONS = {
   slashdash: '....###/...###./.#.###./.##.#../###..#./.#...../#......', gustdash: '.####../#...#../..###.#/...#..#/.###.#./#...#../.####..',
   springdash: '..###../.#####./..###../...#.../..###../.#####./#######', echodash: '#..#..#/.#..#.#/..#.#.#/#######/..#.#.#/.#..#.#/#..#..#',
-  whip: '.....#./....#../...#.../#.##.../.##..../#....../.......', jaws: '#######/#.#.#.#/......./......./#.#.#.#/#######/.......', pendulum: '...#.../...#.../...#.../...#.../..###../.#####./..###..', cog: '.#.#.#./#######/.##.##./#######/.##.##./#######/.#.#.#.',
+  whip: '.....#./....#../...#.../#.##.../.##..../#....../.......', pendulum: '...#.../...#.../...#.../...#.../..###../.#####./..###..', cog: '.#.#.#./#######/.##.##./#######/.##.##./#######/.#.#.#.',
   slingshot: '#.....#/#.....#/.#...#./..###../...#.../...#.../...#...', chargedash: '#..#..#/.#.#.#./..###../#######/..###../.#.#.#./#..#..#',
   slam: '...#.../...#.../.#####./...#.../#######/.#...#./#.....#', greatsword: '......#/.....##/....##./...##../#.##.../.##..../#.#....',
   slash: '....###/...###./..###../.###.../###..../.#...../#......', dash: '#..#.../.#..#../..#..#./...#..#/..#..#./.#..#../#..#...',
@@ -426,31 +425,6 @@ function jag(ctx, ax, ay, bx, by, seed, wide) {
 /** Four-point star. */
 const star = (ctx, x, y, r, col) => { ctx.fillStyle = col; ctx.fillRect(snap(x - r), snap(y) - 1, snap(r * 2), P); ctx.fillRect(snap(x) - 1, snap(y - r), P, snap(r * 2)); px(ctx, x, y, 6, '#fff'); };
 
-/** A little shok, in 3 px squares: a plated red worm with a ridge of bone down its back and a head that opens in toothed jaws. `left`: which way it faces. `open` 0 to 1. */
-function miniShok(ctx, cx, cy, left, open, wave, fade, biting) {
-  const cells = new Map(), put = (c, j, col) => cells.set(c + ',' + j, col);
-  const HIDEC = ['#ff6a66', '#e22b3c', '#b3132f', '#830c27'], BONEC = '#fbe9cf', DARK = '#43050f', EDGE = '#14030a';
-  const g = Math.round(open * 2.4);
-  for (let c = 0; c <= 17; c++) {
-    const mid = Math.round(Math.sin(c * 0.55 + wave) * 1.4 * Math.min(1, c / 8)), th = c < 5 ? 3 : Math.max(0.8, 3.6 - (c - 5) * 0.22);
-    for (let j = -5; j <= 5; j++) {
-      const dj = j - mid;
-      if (Math.abs(dj) > th) continue;
-      put(c, j, dj < -1.5 ? HIDEC[0] : dj < 0.6 ? HIDEC[1] : dj < 2 ? HIDEC[2] : HIDEC[3]);
-    }
-    if (c > 5 && c % 3 === 2) put(c, Math.round(-th) + mid - 1, BONEC); // the ridge of bone hooks
-  }
-  for (let c = 0; c <= 4; c++) for (let j = -g; j <= g; j++) if (g > 0 || (c === 0 && j === 0)) put(c, j, c < 2 ? DARK : '#7a0c1c'); // the gullet
-  if (g > 0) for (let c = 0; c <= 4; c += 2) { put(c, -g - 1, BONEC); put(c, g + 1, BONEC); put(c, -g, c === 0 ? BONEC : DARK); put(c, g, c === 0 ? BONEC : DARK); } // the teeth
-  else { put(0, 0, BONEC); put(1, -1, BONEC); put(1, 1, BONEC); }
-  const edge = [];
-  for (const k of cells.keys()) { const [c, j] = k.split(',').map(Number); for (const [dc, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (!cells.has((c + dc) + ',' + (j + dj))) edge.push([c + dc, j + dj]); }
-  for (const [c, j] of edge) if (!cells.has(c + ',' + j)) cells.set(c + ',' + j, EDGE);
-  ctx.save(); ctx.globalAlpha = fade;
-  for (const [k, col] of cells) { const [c, j] = k.split(',').map(Number); ctx.fillStyle = col; ctx.fillRect(snap(cx + (left ? c - 6 : -c + 6) * P - (left ? 0 : P)), snap(cy + j * P), P, P); }
-  if (biting) { ctx.fillStyle = 'rgba(255,255,255,0.55)'; ctx.fillRect(snap(cx - 6 * P), snap(cy - 6 * P), 12 * P, 12 * P); }
-  ctx.restore();
-}
 const POWER = {
   aura(ctx, f, x, y, clock, cx, cy, p) {
     if (!p) return;
@@ -544,75 +518,6 @@ const POWER = {
       ring(ctx, tx, ty, 10 + u * 30, 6, `rgba(255,240,200,${1 - u})`, 0.8); star(ctx, tx, ty, 18 * (1 - u * 0.5), `rgba(255,255,255,${1 - u})`);
       for (let i = 0; i < 8; i++) { const a = i * 0.785 + 0.3; px(ctx, tx + Math.cos(a) * (12 + u * 40), ty + Math.sin(a) * (12 + u * 40) * 0.8, 6 - u * 3, `rgba(255,130,150,${1 - u})`); }
     }
-  },
-  shokpet(ctx, f, x, y) { // a living shok: it rises out of the ground, lopes after its prey, rears with its jaws wide, snaps, and rests
-    if (f.wait > 0) return;
-    const sx = x + (f.px - f.x), sy = y + (f.py - f.y), S = 0.6, left = f.face < 0;
-    const rise = f.s === 'rise' ? Math.min(1, f.w / 14) : 1, out = Math.max(0, Math.min(1, (f.life - f.t) / 20));
-    const loping = f.s === 'hunt' && f.moving ? Math.abs(Math.sin(f.t * 0.28)) : 0;
-    const arch = f.s === 'wind' ? 0.6 + 0.4 * Math.min(1, f.w / 14) : f.s === 'rise' ? 0.2 : loping * 0.7;
-    const gape = f.s === 'wind' ? 0.6 + 0.4 * Math.min(1, f.w / 12) : f.s === 'rest' ? (f.w < 5 ? 0.05 : 0.3) : f.s === 'rise' ? 0.2 : 0.35 + loping * 0.3;
-    const img = shokFrame({ arch, gape, phase: f.t * 0.04, wave: f.s === 'hunt' ? 0.5 : 0.25 }), w = img.width * S, h = img.height * S, lift = arch * 22;
-    disc(ctx, sx, sy + 10, 40 - arch * 10, `rgba(20,6,12,${0.3 * out * rise})`, 0.3);
-    ctx.save(); ctx.globalAlpha = out * rise; ctx.imageSmoothingEnabled = false;
-    ctx.translate(Math.round(sx), Math.round(sy - lift - h * 0.45 + (1 - rise) * 30)); if (!left) ctx.scale(-1, 1); // the picture faces left
-    ctx.drawImage(img, Math.round(-w * 0.3), 0, Math.round(w), Math.round(h)); ctx.restore();
-    if (f.s === 'rest' && f.w < 8) { const bx = sx + (left ? -36 : 36), v = f.w / 8; ring(ctx, bx, sy - 8, 10 + v * 40, 6, `rgba(255,248,224,${(1 - v) * out})`, 0.8); star(ctx, bx, sy - 8, 20 * (1 - v * 0.4), `rgba(255,255,255,${(1 - v) * out})`); }
-    if (f.s === 'rise' && f.w < 12) for (let i = 0; i < 6; i++) px(ctx, sx + (i - 2.5) * 12, sy + 8 - f.w * (1 + i % 3), 6, 'rgba(120,80,60,0.8)'); // dirt flung up
-  },
-  jaws(ctx, f, x, y) { // (second draft) two real shoks (the plated blood worm), one after the other: each rears up, leaps, lands with its four jaws wide and snaps shut
-    const hy = y - 22, a = f.angle, S = 0.6;
-    for (const k of [0, 1]) {
-      const u = f.t - k * 10;
-      if (u < 0 || u > 42) continue;
-      const lean = u < 18 ? u / 18 : 1, e = lean * lean * (3 - 2 * lean), arch = u < 18 ? Math.sin(Math.PI * u / 18) : u < 24 ? Math.max(0, 0.25 - (u - 18) * 0.04) : 0;
-      const ang = a + (k ? 0.3 : -0.3), reach = 30 + 160 * e, sx = x + Math.cos(ang) * reach, sy = hy + Math.sin(ang) * reach * 0.8, left = Math.cos(ang) < 0;
-      const gape = u < 14 ? 0.5 + u * 0.035 : u < 22 ? 1 : u < 25 ? 1 - (u - 22) * 0.3 : 0.1 + Math.min(0.3, (u - 25) * 0.02);
-      const fade = u > 34 ? Math.max(0, 1 - (u - 34) / 8) : 1, wave = u < 26 ? 0.5 : 0.2;
-      const img = shokFrame({ arch, gape, phase: f.t * 0.05 + k * 0.4, wave }), w = img.width * S, h = img.height * S, lift = arch * 34;
-      disc(ctx, sx, sy + 16, 40 - arch * 14, `rgba(20,6,12,${0.28 * fade})`, 0.3); // its shadow on the ground
-      ctx.save(); ctx.globalAlpha = fade; ctx.imageSmoothingEnabled = false;
-      ctx.translate(Math.round(sx), Math.round(sy - lift - h * 0.45)); if (!left) ctx.scale(-1, 1); // the picture faces left
-      ctx.drawImage(img, Math.round(-w * 0.3), 0, Math.round(w), Math.round(h)); ctx.restore();
-      if (u >= 22 && u < 31) { const bx = sx + (left ? -34 : 34), v = (u - 22) / 9; ring(ctx, bx, sy - 6, 10 + v * 44, 6, `rgba(255,248,224,${(1 - v) * fade})`, 0.8); star(ctx, bx, sy - 6, 22 * (1 - v * 0.4), `rgba(255,255,255,${(1 - v) * fade})`); } // the bite
-    }
-  },
-  jawsMini(ctx, f, x, y) { // (third draft) two little shoks leap out, jaws wide, and snap shut where they land
-    const hy = y - 22, a = f.angle;
-    for (const k of [0, 1]) {
-      const d = k * 4, u = Math.max(0, Math.min(1, (f.t - d) / 10)), e = u * u * (3 - 2 * u);
-      if (f.t < d) continue;
-      const ang = a + (k ? 0.3 : -0.3), reach = 26 + 150 * e, arch = Math.sin(u * Math.PI);
-      const sx = x + Math.cos(ang) * reach, sy = hy + Math.sin(ang) * reach * 0.8, fade = Math.max(0, Math.min(1, 1 - (f.t - d - 14) / 8));
-      if (fade <= 0) continue;
-      const gx = sx, gy = sy + 14; // the ground under it
-      disc(ctx, gx, gy + 6, 16 - arch * 4, `rgba(20,6,12,${0.3 * fade})`, 0.4);
-      const open = u < 0.72 ? 0.5 + 0.5 * Math.sin(Math.min(1, u * 3) * 1.57) : 0, left = Math.cos(ang) < 0;
-      miniShok(ctx, sx, sy - arch * 30, left, open, f.t * 0.45 + k * 2, fade, u >= 0.72);
-      if (u >= 0.72 && u < 0.95) { ring(ctx, sx + (left ? -18 : 18), sy - 4, 12 + (u - 0.72) * 90, 4, `rgba(255,250,230,${(1 - (u - 0.72) * 4) * fade})`, 0.8); star(ctx, sx + (left ? -18 : 18), sy - 4, 12, `rgba(255,255,255,${(1 - (u - 0.72) * 4) * fade})`); }
-    }
-  },
-  jawsMouth(ctx, f, x, y) { // (second draft) a real mouth: dark inside, a tongue, pink gums and big white teeth, snapping shut twice
-    const hy = y - 22, bx = x + f.dx * 26, by = hy + f.dy * 20, a = f.angle, fade = Math.max(0, Math.min(1, (f.life - f.t) / 6));
-    const gap = f.t < 8 ? 1.0 - 0.9 * (f.t / 8) ** 2 : f.t < 12 ? 0.1 : f.t < 15 ? 0.1 + 0.8 * (f.t - 12) / 3 : f.t < 17 ? 0.9 - 0.8 * (f.t - 15) / 2 : 0.1;
-    const R = 120, at = (ang, d) => [bx + Math.cos(ang) * d, by + Math.sin(ang) * d * 0.8];
-    for (let d = 14; d <= R; d += 6) { // the dark inside of the mouth, between the jaws
-      const [u0, v0] = at(a - gap, d), [u1, v1] = at(a + gap, d);
-      for (let k = 0; k <= 5; k++) px(ctx, u0 + (u1 - u0) * k / 5, v0 + (v1 - v0) * k / 5, 8, `rgba(${d < 50 ? '70,10,30' : '40,6,22'},${fade})`);
-    }
-    if (gap > 0.3) for (let d = 20; d <= 70; d += 6) { const [tx, ty] = at(a, d); px(ctx, tx, ty + 3, 10 - d / 14, `rgba(${(d / 6) % 2 ? '240,96,128' : '214,70,106'},${fade})`); } // a tongue
-    for (const side of [-1, 1]) {
-      const ang = a + side * gap;
-      for (let d = 12; d <= R; d += 6) { const [gx, gy] = at(ang, d), w = 22 - d * 0.09; px(ctx, gx, gy, w + 4, `rgba(50,12,22,${fade})`); } // the outline
-      for (let d = 12; d <= R; d += 6) { const [gx, gy] = at(ang, d), w = 22 - d * 0.09; px(ctx, gx, gy, w, `rgba(${d % 12 ? '236,128,126' : '214,100,108'},${fade})`); px(ctx, gx - 2, gy - 4 * side, 4, `rgba(255,190,180,${fade})`); } // gum, lit on the outside
-      for (let d = 30; d <= R - 4; d += 14) { // teeth: big pale pegs along the inside edge, getting smaller toward the tip, each with a point
-        const [gx, gy] = at(ang, d), nx = -Math.sin(ang) * -side, ny = Math.cos(ang) * -side * 0.8, tall = 22 - d * 0.1;
-        for (let k = 0; k < tall; k += 4) px(ctx, gx + nx * (9 + k), gy + ny * (9 + k), Math.max(4, 11 - k * 0.45), `rgba(${k < 3 ? '90,60,50' : '255,252,240'},${fade})`);
-        px(ctx, gx + nx * (9 + tall), gy + ny * (9 + tall), 4, `rgba(255,255,255,${fade})`);
-      }
-    }
-    disc(ctx, bx, by, 18, `rgba(50,12,22,${fade})`, 0.8); disc(ctx, bx, by, 14, `rgba(184,72,90,${fade})`, 0.8); // the hinge
-    if (f.t === 8 || f.t === 16) { const [cx2, cy2] = at(a, R * 0.8); ring(ctx, cx2, cy2, 28, 6, 'rgba(255,255,255,0.95)', 0.8); star(ctx, cx2, cy2, 22, 'rgba(255,250,230,0.95)'); for (let i = 0; i < 8; i++) px(ctx, cx2 + Math.cos(i * 0.785) * 40, cy2 + Math.sin(i * 0.785) * 32, 6, 'rgba(255,255,255,0.9)'); }
   },
   jawsOld(ctx, f, x, y) { // (the first draft)
     const hy = y - 22, bx = x + f.dx * 22, by = hy + f.dy * 18, a = f.angle;
@@ -811,7 +716,6 @@ const ITEM_ART = {
   echo: ['....OO....', '...OCCO...', '..OBAAAO..', '.OBWAAAAO.', '.OBAAAAAO.', '.OBAAAAAO.', 'OBAAAAAAAO', 'OCCCCCCCCO', '.OOOWWOOO.', '....OO....'],
   fire: ['.....O....', '....OBO...', '...OBWO...', '..OOBBOO..', '.OCAAAACO.', 'OCAOCAOCCO', 'OCCAACCOCO', 'OCOCCOCAAO', '.OCCCCCCO.', '..OOOOOO..'],
   whip: ['..OOOO....', '.OBAAAO...', 'OBO..OAO..', 'OA....OAO.', 'OAO...OBAO', '.OAOOOOBAO', '..OAAAAAO.', '.OAO.OOO..', 'OAO.......', 'OWO.......'],
-  jaws: ['OOOOOOOOOO', 'OWOWOWOWWO', 'OAWAWAWAAO', '.OAAAAAAO.', '..OCCCCO..', '..OAAAAO..', '.OAWAWAAO.', 'OAOWOWOAAO', 'OOOOOOOOOO', '..........'],
   pendulum: ['....OO....', '....OW....', '....OW....', '....OA....', '...OAAO...', '..OBAAAO..', '.OBWAAACO.', '.OAAAAACO.', '..OCAACO..', '...OOOO...'],
   cog: ['..O.OO.O..', '.OAOBBOAO.', 'OBABBBBABO', '.OBBOOBBO.', 'OBBOWWOBBO', 'OCBOWWOBCO', '.OCCOOCCO.', 'OCACCCCACO', '.OCOAAOCO.', '..O.OO.O..'],
   halo: ['..........', '..OOOOOO..', '.OBWWWBBO.', 'OBOOOOOOAO', 'OAO....OAO', 'OAO....OAO', 'OAAOOOOAAO', '.OAAAAAAO.', '..OOOOOO..', '..........'],
