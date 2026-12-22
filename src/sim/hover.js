@@ -19,7 +19,6 @@ import { everythingNow } from './story.js';
 import { HEAVEN } from './empyrean.js';
 import { TOWNS } from './towns.js';
 import { GATE_X, GATE_Y } from './ysmere.js';
-import { PLACES } from './villages.js';
 
 export const ZOOMS = [0.2, 0.25, 0.33, 0.5, 0.75, 1, 1.5, 2, 3, 4];
 export const SIZES = [0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4, 6];
@@ -141,8 +140,6 @@ export const CITY_LIST = [
   { id: 'gloamhold', name: 'GLOAMHOLD', planet: 'Osseon', at: () => doorstep(TOWNS[0]) },
   { id: 'tealmere', name: 'TEALMERE', planet: 'Osseon', at: () => doorstep(TOWNS[1]) },
   { id: 'ysmere', name: 'YSMERE', planet: 'Tempus', at: () => [GATE_X - 40, GATE_Y] },
-  { id: 'dermawest', name: 'WEST VILLAGE', planet: 'Derma', at: () => [PLACES.Derma.villages[0].x, PLACES.Derma.villages[0].y] },
-  { id: 'dermaeast', name: 'EAST VILLAGE', planet: 'Derma', at: () => [PLACES.Derma.villages[1].x, PLACES.Derma.villages[1].y] },
 ];
 function toCity(state, player, id) {
   const c = CITY_LIST.find(q => q.id === id);

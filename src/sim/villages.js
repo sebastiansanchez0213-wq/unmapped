@@ -5,7 +5,7 @@ const at = list => list.map(([x, y]) => ({ x, y }));
 
 export const PLACES = {
   Derma: {
-    villages: at([[10300, 11500], [18800, 15600]]), // (the first is well clear of where the landed ship can lie across the pad)
+    villages: [], // (Derma has none: they were taken out)
     sights: at([[5600, 9600], [16600, 10400], [12600, 4000], [3600, 15400], [21600, 4200], [13600, 13000]]),
     parts: at([[6400, 13800], [18600, 9400], [10800, 2600], [20800, 10600], [15000, 2400], [5000, 7400], [22200, 16000]]),
     child: { x: 3200, y: 3200 },

@@ -131,8 +131,8 @@ export function standingFolk(name, screen, ws, cx, cy, clock, viewer, keep) {
     if (lit) box(g, [255, 220, 130, 40], x - 27, y - 90, 54, 54);
     else if (f.lamp === 1 && near(l.x, l.y, 200)) nameplate(screen, 'E: LIGHT IT', x, y + 8);
   }));
-  const post = F.signpost(name);
-  add('signpost', post.x, post.y, 120, (g, x, y) => {
+  const post = F.settled(name) ? F.signpost(name) : null;
+  if (post) add('signpost', post.x, post.y, 120, (g, x, y) => {
     box(g, [96, 66, 40], x - 4, y - 66, 8, 66);
     box(g, [150, 108, 66], x - 51, y - 72, 102, 24);
     nameplate(screen, kit.villages[0], x, y - 90);
@@ -148,7 +148,7 @@ export function standingFolk(name, screen, ws, cx, cy, clock, viewer, keep) {
     }
     if (near(s.x, s.y, 300)) nameplate(screen, f.seen[i] ? kit.sights[i].name : '? ? ?  (E)', x, y + 14, f.seen[i] ? '#fff' : rgb(255, 224, 140));
   }));
-  if (f.errand === 1) P.parts.forEach((s, i) => {
+  if (F.settled(name) && f.errand === 1) P.parts.forEach((s, i) => {
     if (!f.gone[`part:${i}`]) add(`part ${i}`, s.x, s.y, 80, (g, x, y) => {
       const up = Math.sin(clock * 0.08 + i) * 6;
       box(g, [255, 230, 130, 45], x - 30, y - 48 + up, 60, 48);
@@ -157,7 +157,7 @@ export function standingFolk(name, screen, ws, cx, cy, clock, viewer, keep) {
     });
   });
   const kid = f.kid.s === 0 ? P.child : f.kid;
-  add('kid', kid.x, kid.y, 90, (g, x, y) => {
+  if (F.settled(name)) add('kid', kid.x, kid.y, 90, (g, x, y) => {
     const small = pixelled(screen, x, y, 2);
     shade(g, x, y, 24);
     const hop = f.kid.s === 1 ? Math.floor(clock / 8) % 2 * 4 : 0, body = name === 'Derma' ? [244, 188, 170] : [200, 190, 220];

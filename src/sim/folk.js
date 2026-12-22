@@ -89,7 +89,8 @@ export const helped = f => (f.errand === 2 ? 1 : 0) + (f.kid.s === 2 ? 1 : 0) + 
 const HOUSES = [[-300, -150], [-40, -250], [250, -170], [-310, 150], [300, 140]];
 export const houseHalf = () => 70;
 export const houses = name => PLACES[name].villages.flatMap((v, n) => HOUSES.map(([dx, dy], k) => ({ x: v.x + dx, y: v.y + dy, village: n, k })));
-export const lamps = name => [[-180, 40], [20, -120], [190, 30]].map(([dx, dy]) => ({ x: PLACES[name].villages[1].x + dx, y: PLACES[name].villages[1].y + dy }));
+export const settled = name => PLACES[name].villages.length > 0;
+export const lamps = name => !settled(name) ? [] : [[-180, 40], [20, -120], [190, 30]].map(([dx, dy]) => ({ x: PLACES[name].villages[1].x + dx, y: PLACES[name].villages[1].y + dy }));
 /** The signpost by the ship. */
 export const signpost = name => {
   const pad = { Derma: [12330, 8960], Lethe: [12330, 9560] }[name];
@@ -185,10 +186,10 @@ function reach(name, spec, state, ws, player) {
   for (const p of residents(name, state.tick)) add(p, 66, { person: p });
   if (best) return best; // somebody to talk to comes before whatever is round their feet
   if (f.lamp === 1) lamps(name).forEach((l, i) => { if (!f.lamps[i]) add(l, 70, { lamp: i }); });
-  if (f.kid.s === 0) add(P.child, 80, { kid: true });
-  add(signpost(name), 66, { sign: true });
+  if (settled(name) && f.kid.s === 0) add(P.child, 80, { kid: true });
+  if (settled(name)) add(signpost(name), 66, { sign: true });
   P.sights.forEach((s, i) => add(s, 150, { sight: i }));
-  if (f.errand === 1) P.parts.forEach((s, i) => { if (!f.gone[`part:${i}`]) add(s, 70, { part: i }); });
+  if (settled(name) && f.errand === 1) P.parts.forEach((s, i) => { if (!f.gone[`part:${i}`]) add(s, 70, { part: i }); });
   const open = openOn(spec, ws);
   for (const t of loose(name, f, player.x - 100, player.y - 100, player.x + 100, player.y + 100, open)) add(t, t.what === 'coins' ? 50 : 70, { loose: t });
   for (const c of critters(name, f, player.x - 400, player.y - 400, player.x + 400, player.y + 400, state.tick, null, shipKeep(state))) {
@@ -349,7 +350,7 @@ export function withFolk(name, spec) {
     arrive(state, ws, player) {
       spec.arrive(state, ws, player);
       folkOf(name, ws);
-      tell(player, ...(player.talk?.lines ?? []), F.greet);
+      if (settled(name)) tell(player, ...(player.talk?.lines ?? []), F.greet);
     },
     target(state, ws, player) {
       return spec.target(state, ws, player) ?? (player.skin?.down ? null : reach(name, spec, state, ws, player));
@@ -380,7 +381,7 @@ export function withFolk(name, spec) {
           if (at) Object.assign(pet, { x: Math.round(at.x), y: Math.round(at.y) });
         }
       }
-      if (f.kid.s !== 1) return;
+      if (f.kid.s !== 1 || !settled(name)) return;
       const who = out.find(p => p.id === f.kid.who) ?? out[0];
       if (!who) return;
       f.kid.who = who.id;
@@ -401,7 +402,7 @@ export function withFolk(name, spec) {
       const f = folkOf(name, ws), seen = Object.keys(f.seen).length, done = helped(f);
       return [
         ...spec.objectives(ws, viewer, clock),
-        [`${F.people}S HELPED (${done}/4)`, done === 4, true],
+        ...(settled(name) ? [[`${F.people}S HELPED (${done}/4)`, done === 4, true]] : []),
         [`SIGHTS SEEN (${seen}/${F.sights.length})  ${f.coins} ${F.coin}`, seen === F.sights.length, true],
       ];
     },
