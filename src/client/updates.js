@@ -3,6 +3,7 @@
 // `big` ones are what "BIG UPDATES ONLY" keeps. Keep it to releases worth reading.
 
 export const UPDATES = [
+  { title: 'VERSION 9', text: 'The war and its two cities are gone from the Empyrean. Peepers wander the open land.' },
   { title: 'VERSION 8', text: 'Aurelia and Cinderhold are rebuilt as real cities: streets lined with bigger buildings, clock towers, domes and belfries you can walk into, market squares, stone bridges, flags, chimney smoke, doves and embers.' },
   { title: 'VERSION 7', text: 'Aurelia and Cinderhold are half as big again, with brickwork, roof tiles and planks on their buildings. Every kind of townsperson now has its own way of walking.' },
   { title: 'VERSION 6.2', text: 'Six kinds of townsfolk now, smaller, so the cities tower over them. The Coilkin is an angel. The wild animals are gone from the Empyrean, and the ground under the floating homes is bare.' },
@@ -107,4 +108,4 @@ export const UPDATES = [
   { big: true, title: 'VERSION 1.1: THE PUPPET MASTER', text: 'A FINAL BOSS, THE BIG BOSS REWORK, THE GODS, HOVER MODE, HEAVEN AND THE ARK.' },
   { big: true, title: 'VERSION 1.0: FIRST FLIGHT', text: 'THE SHIP, THE FIRST PLANETS AND PIP, IN YOUR BROWSER.' },
 ];
-export const VERSION = '8';
+export const VERSION = '9';
