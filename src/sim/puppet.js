@@ -7,6 +7,7 @@
 // Captain Inkbeard, with a duel against him between each few. After the last the curtains
 // tear: cut his four strings, then strike him. No drawing, no input; the state is plain data.
 import * as King from './shokking.js';
+import { DOOR } from './puppetcity.js';
 import { nextRandom } from './rng.js';
 import * as Pause from './pause.js';
 import { mawFight, MIN_CYCLE, SHARDS } from './osseon.js';
@@ -16,7 +17,7 @@ export const ARENA = { x: 19200, y: 15000 }; // the middle of the screen while y
 export const FLOOR = { x0: -440, x1: 440, y0: -90, y1: 270 }; // where you can stand, from the middle
 const WIDE = { x0: -450, x1: 450, y0: -250, y1: 260 }; // the memories have the whole screen
 export const MEMORIES = ['pause', 'shokking', 'maw', 'bug', 'inkbeard'];
-export const CURTAIN = { x: 16200, y: 14960 }; // the middle of the great stage, where you wake him
+export const CURTAIN = { x: DOOR[0], y: DOOR[1] }; // the door of the Grand Theatre, where you wake him
 export const HEARTS = 3, STRING_TICKS = 100, INTRO = 170;
 // The opening cutscene: first the worlds on their strings, then he comes down and takes your powers, then he looms.
 export const PROLOGUE = 660, CINE = PROLOGUE + 540 + 420;

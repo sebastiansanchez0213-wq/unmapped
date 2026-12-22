@@ -33,7 +33,7 @@ const complete = r => ({ x: r.x + 392, y: r.y + 28, w: 96, h: 17 });
 const skyCity = r => ({ x: r.x + r.w - 372, y: r.y + 14, w: 156, h: 17 }); // on Stormloom's bar
 const EVERYTHING = { x: 664, y: 12, w: 248, h: 26 }; // skip to the Everything ending
 /** Each city's button sits on its own world's bar (the sky city has its own, lower down). */
-const cityButtons = (name, r) => CITY_LIST.filter(c => c.planet === name && c.id !== 'sky').map((c, i) => ({ id: c.id, text: c.name, x: r.x + 308 + i * 96, y: r.y + 7, w: 90, h: 16 }));
+const cityButtons = (name, r) => CITY_LIST.filter(c => c.planet === name && c.id !== 'sky').map((c, i, all) => { const w = all.length > 3 ? 50 : 90; return { id: c.id, text: c.name, x: r.x + 308 + i * (w + (w > 50 ? 6 : 3)), y: r.y + 7, w, h: 16 }; });
 const SHORT = { soulmaw: 'SOULMAW', inkbeard: 'INKBEARD' }; // two bosses share a card there
 /** The boss buttons at the right of a planet's bar: each boss there, with where its START and END are. */
 const MANY = 3, ROW = 22; // a planet with more fights than this keeps them in a drop-down under one button

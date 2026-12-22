@@ -4,13 +4,15 @@ import { VIEW_W as W, VIEW_H as H } from '../sim/space.js';
 import * as E from '../sim/empyrean.js';
 import * as Boss from '../sim/puppet.js';
 import { pixelled } from './pixelled.js';
-import { paintGreatStage, paintGates, paintEnding, paintStage, overStage } from './puppetart.js';
+import { paintGates, paintEnding, paintStage, overStage } from './puppetart.js';
 import { hash, noise, fbm } from '../sim/smallplanet.js';
 import { rgb } from './g.js';
 import { paintHeaven, hudHeaven } from './heavenart.js';
 import { textWidth } from './pixeltext.js';
 import { cachedPixels, scatter, sprite, shadow, holdBar } from './planetdraw.js';
 import { apart } from './apart.js';
+import { paintCity } from './cityart.js';
+import { inCity } from '../sim/puppetcity.js';
 import { groundOf } from './empyreanwild.js';
 
 const CLOUD = [rgb(246, 240, 222), rgb(236, 228, 204), rgb(255, 250, 236), rgb(226, 214, 180), rgb(240, 214, 140)];
@@ -63,13 +65,13 @@ export function paintEmpyrean(g, ws, cx, cy, clock, viewer) {
   if (cy + H > E.bottom(ws)) { g.color(16, 2, 2); g.fill(0, E.bottom(ws) - cy, W, H - (E.bottom(ws) - cy)); }
   // heaven: pillars, white trees, little clouds; hell: rock spires and chains
   scatter(520, 621, 0.4, 200, cx, cy, (x, y, h) => {
-    if (Math.hypot(x - wx, y - wy) < 900 || Math.hypot(x - E.HEAVEN.x, y - E.HEAVEN.y) < 600 || Math.hypot(x - E.PAD.x, y - E.PAD.y) < 300 || y < E.top(ws) || y > E.bottom(ws)) return;
+    if (inCity(x, y) || inCity(x, y + 120) || Math.hypot(x - E.HEAVEN.x, y - E.HEAVEN.y) < 600 || Math.hypot(x - E.PAD.x, y - E.PAD.y) < 300 || y < E.top(ws) || y > E.bottom(ws)) return;
     if (E.heaven(ws, x, y)) apart(`pillar ${x},${y}`, () => sprite(g, h < 0.13 ? PILLAR : h < 0.26 ? TREE : CLOUDLET, PAL, x - cx, y - cy, 7, h > 0.3));
     else if (!ws.won) apart(`spire ${x},${y}`, () => sprite(g, h < 0.2 ? SPIRE : CHAIN, PAL, x - cx, y - cy, 7, h > 0.3));
   });
   if (!ws.won) {
     scatter(700, 611, 0.4, 120, cx, cy, (x, y, h) => { // fire vents
-      if (E.heaven(ws, x, y) || Math.hypot(x - E.PAD.x, y - E.PAD.y) <= 500 || (Math.abs(x - wx) < 750 && Math.abs(y - wy) < 800)) return;
+      if (E.heaven(ws, x, y) || Math.hypot(x - E.PAD.x, y - E.PAD.y) <= 500 || inCity(x, y)) return;
       const v = E.vent(h, ws.clock), a = x - cx, b = y - cy;
       q.color(20, 6, 4); diamond(q, a, b, 44, 18);
       if (v > 0.3) { q.color(255, 140, 40, v * 120); diamond(q, a, b, 64, 30); }
@@ -95,7 +97,7 @@ export function paintEmpyrean(g, ws, cx, cy, clock, viewer) {
     });
     if (ws.atoneWho === i) holdBar(g, x - cx, y - cy - 44, ws.atoneT / E.ATONE);
   });
-  if (on(wx, wy, 1100)) apart('great stage', () => paintGreatStage(g, wx - cx, wy - cy, clock, { locked: !ws.won && E.locked(ws), beaten: ws.won }));
+  paintCity(g, ws, cx, cy, clock);
   if (ws.won && on(E.HEAVEN.x, E.HEAVEN.y, 900)) apart('gates', () => paintGates(g, E.HEAVEN.x - cx, E.HEAVEN.y - cy, clock));
   if (risen) paintHeaven(g, ws, cx, cy, clock, viewer, E.DEEDS);
 }

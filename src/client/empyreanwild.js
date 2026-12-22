@@ -73,6 +73,7 @@ export function groundOf(ws, i, j, x, y) {
 }
 
 // nothing grows where something already is
+import { inCity } from '../sim/puppetcity.js';
 const kept = () => [[E.WX, E.PAD.y, 900], [E.HEAVEN.x, E.HEAVEN.y, 600], [E.PAD.x, E.PAD.y, 420],
   ...[V.PIP, ...(V.BELLS ?? []), ...(V.STARS ?? []), ...(V.MASKS ?? [])].filter(Boolean).map(p => [p[0] ?? p.x, p[1] ?? p.y, 150])];
 
@@ -83,7 +84,7 @@ export function standingEmpyrean(g, ws, cx, cy, clock, viewer) {
   looking = { ws, viewer };
   if (Boss.fighting(ws) && viewer?.puppet) return [];
   const out = [], busy = kept(), records = E.DEEDS.map((_, i) => E.spot(ws, i));
-  const free = (x, y) => y > E.top(ws) + 40 && y < E.bottom(ws) - 20 && !busy.some(([a, b, r]) => Math.abs(x - a) < r && Math.abs(y - b) < r)
+  const free = (x, y) => !inCity(x, y) && !inCity(x, y + 160) && !inCity(x + 120, y) && y > E.top(ws) + 40 && y < E.bottom(ws) - 20 && !busy.some(([a, b, r]) => Math.abs(x - a) < r && Math.abs(y - b) < r)
     && !records.some(([a, b]) => Math.abs(x - a) < 140 && Math.abs(y - b) < 140);
   const each = (cell, pad, f) => {
     for (let j = Math.floor((cy - 40) / cell); j <= Math.floor((cy + H + pad) / cell); j++) {
