@@ -172,36 +172,7 @@ const TRAGIC = {
   pupil: [11, 27],
 };
 const BEIGE = { line: [112, 86, 60], left: [222, 204, 170], right: [222, 204, 170], hole: [10, 6, 6], crack: [112, 86, 60] };
-// how he comes: as himself, or dressed as the last soldier of whichever side lost the war (war.js): an angel, or a devil
-const PURPLE = { id: 'purple', thick: true, line: [22, 4, 34], left: [100, 36, 136], right: [100, 36, 136], hole: [6, 0, 10], crack: [214, 170, 240], pupil: [255, 60, 150], seam: [34, 8, 50], hat: [30, 8, 46], hatLine: [0, 0, 0], coat: [[16, 2, 26], [70, 24, 102], [104, 40, 142], [220, 50, 140]] };
-const ANGEL = { id: 'angel', thick: true, line: [120, 84, 34], left: [252, 246, 228], right: [240, 206, 116], hole: [58, 40, 96], crack: [196, 140, 40], pupil: [120, 220, 255], seam: [176, 128, 50], hat: [250, 244, 226], hatLine: [120, 84, 34], coat: [[120, 84, 34], [238, 230, 210], [255, 252, 240], [110, 190, 250]] };
-const DEVIL = { id: 'devil', thick: true, line: [36, 4, 8], left: [206, 36, 34], right: [132, 16, 28], hole: [14, 0, 2], crack: [255, 176, 60], pupil: [255, 214, 70], seam: [60, 6, 12], hat: [40, 10, 14], hatLine: [10, 0, 2], coat: [[24, 2, 6], [96, 16, 22], [150, 30, 28], [255, 150, 40]] };
-let now = PURPLE;
-/** Puts on what he wears in this war: called before he is drawn. */
-export const dress = ws => { const side = ws?.war?.side; now = side === 'up' ? DEVIL : side === 'down' ? ANGEL : PURPLE; };
-/** What stands behind his head: wings and a halo, or wings of skin and horns. `u`: screen pixels to a square. */
-function behind(g, x, y, px, clock) {
-  if (now === PURPLE) return;
-  const u = px * 2, snapTo = v => Math.round(v / u) * u, box = (a, b, w, h, c) => { g.color(...c); g.fill(Math.round(x + a * u), Math.round(y + b * u), w * u, h * u); };
-  const flap = Math.sin(clock * 0.05) * 1.6;
-  for (const s of [-1, 1]) {
-    const cell = (a, b, c) => box(s < 0 ? -a - 1 : a, Math.round(b), 1, 1, c);
-    if (now === ANGEL) for (let row = 0; row < 3; row++) for (let i = 0; i < 21 - row * 4; i++) { // three rows of long feathers
-      const long = Math.round(5 + Math.sin(i / (21 - row * 4) * 3.1) * 7), top = -9 + row * 6 - i * 0.55 + flap * i / 14;
-      for (let j = -1; j <= long; j++) cell(9 + i, top + j, j === -1 || j === long || i === 20 - row * 4 ? ANGEL.line : i % 4 === 3 ? [214, 196, 156] : j < 2 ? [255, 255, 250] : row === 2 ? [246, 214, 128] : [240, 230, 208]);
-    } else {
-      for (let i = 0; i < 22; i++) { // skin stretched between fingers of bone
-        const top = -8 - i * 0.7 + flap * i / 12, scallop = 9 + Math.abs(Math.sin(i * 0.42)) * -6 + (22 - i) * 0.35;
-        for (let j = -1; j <= scallop; j++) cell(9 + i, top + j, j < 1 || i % 7 === 6 ? DEVIL.line : j > scallop - 1 ? DEVIL.line : (i % 7) < 3 ? [150, 26, 30] : [110, 16, 26]);
-      }
-      for (let k = 0; k < 13; k++) { const w = Math.max(1, Math.round(4 - k * 0.3)), a = 9 + Math.sin(k * 0.2) * 7; for (let i = -1; i <= w; i++) cell(Math.round(a) + i, -9 - k, i === -1 || i === w ? DEVIL.line : k > 9 ? [255, 244, 214] : i ? [180, 150, 104] : [232, 208, 158]); }
-    }
-  }
-  if (now === ANGEL) { // the halo, a ring of small eyes over the hat
-    const top = snapTo(-(MH / 2 + 42) * px + Math.sin(clock * 0.06) * u) / u;
-    for (let i = 0; i < 40; i++) { const a = i / 40 * 6.283, ex = Math.round(Math.cos(a) * 15), ey = Math.round(Math.sin(a) * 4 + top); box(ex, ey, 1, 1, i % 5 ? [255, 214, 90] : [255, 255, 255]); box(ex, ey + 1, 1, 1, [190, 134, 40]); }
-  }
-}
+const PURPLE = { line: [22, 4, 34], left: [100, 36, 136], right: [100, 36, 136], hole: [6, 0, 10], crack: [214, 170, 240] };
 const CRACKS = [[[12, 5], [13, 7], [11, 9], [14, 11], [13, 13]], [[4, 15], [6, 17], [5, 20], [8, 22], [7, 25]], [[21, 16], [19, 18], [20, 21], [17, 22]]];
 
 const inside = (poly, x, y) => {
@@ -222,7 +193,7 @@ const edge = (solid, x, y) => !solid(x - 1, y) || !solid(x + 1, y) || !solid(x, 
 
 const faces = new Map();
 function facePicture(sad, skin, cracks, flash) { // sad: true, false, or 'split' for half of each
-  const key = `${sad} ${skin.id} ${cracks} ${flash}`;
+  const key = `${sad} ${skin === PURPLE} ${cracks} ${flash}`;
   if (faces.has(key)) return faces.get(key);
   const split = sad === 'split';
   const solid = (x, y) => mirrored(FACE, x * 2 + 1, y * 2 + 1);
@@ -235,7 +206,7 @@ function facePicture(sad, skin, cracks, flash) { // sad: true, false, or 'split'
         let c = px > HALF ? skin.right : skin.left;
         if (flash) c = [240, 210, 250];
         if (mirrored(f.eye, px, py) || mirrored(f.mouth, px, py)) c = skin.hole;
-        if (edge(solid, x, y) || (skin.thick && (edge(solid, x - 1, y) || edge(solid, x + 1, y) || edge(solid, x, y - 1) || edge(solid, x, y + 1)))) c = skin.line;
+        if (edge(solid, x, y) || (skin === PURPLE && (edge(solid, x - 1, y) || edge(solid, x + 1, y) || edge(solid, x, y - 1) || edge(solid, x, y + 1)))) c = skin.line;
         put(x, y, c);
       }
     }
@@ -272,32 +243,31 @@ const mask = (g, x, y, px, { sad = false } = {}) => drawFace(g, x, y, px, sad, B
 
 // his top hat, as big as his head: one colour, flaring at the crown, its brim turned up to two points
 const HW = 29, HH = 25, HAT = [[0, 0], [11.5, 0], [9.5, 18], [13.6, 16], [12, 23], [0, 25]];
-const hats = new Map();
-function hatPicture(look = now) {
-  if (hats.has(look)) return hats.get(look);
+let hatCanvas = null;
+function hatPicture() {
+  if (hatCanvas) return hatCanvas;
   const solid = (x, y) => inside(HAT.map(([o, v]) => [-o, v]), -Math.max(0.01, Math.abs(x + 0.5 - HW / 2)), y + 0.5);
-  hats.set(look, picture(HW, HH, put => {
+  hatCanvas = picture(HW, HH, put => {
     for (let y = 0; y < HH; y++) {
-      for (let x = 0; x < HW; x++) if (solid(x, y)) put(x, y, edge(solid, x, y) || edge(solid, x - 1, y) || edge(solid, x + 1, y) || edge(solid, x, y - 1) || edge(solid, x, y + 1) ? look.hatLine : look.hat);
+      for (let x = 0; x < HW; x++) if (solid(x, y)) put(x, y, edge(solid, x, y) || edge(solid, x - 1, y) || edge(solid, x + 1, y) || edge(solid, x, y - 1) || edge(solid, x, y + 1) ? [0, 0, 0] : [30, 8, 46]);
     }
-  }));
-  return hats.get(look);
+  });
+  return hatCanvas;
 }
 
 /** His hat for someone else's head, its brim resting at `y`. */
-export const paintHat = (g, x, y, scale = 1) => g.ctx.drawImage(hatPicture(PURPLE), Math.round(x - HW * scale / 2), Math.round(y - (HH - 3) * scale), HW * scale, HH * scale);
+export const paintHat = (g, x, y, scale = 1) => g.ctx.drawImage(hatPicture(), Math.round(x - HW * scale / 2), Math.round(y - (HH - 3) * scale), HW * scale, HH * scale);
 
 /** The hat, its brim resting at `y`. */
 const hat = (g, x, y) => g.ctx.drawImage(hatPicture(), Math.round(x - HW * CELL / 2), Math.round(y - (HH - 3) * CELL), HW * CELL, HH * CELL);
 
 /** His face under his hat, a spot of hot pink in each eye. `px` is screen pixels to a unit of the face's shape. */
 function master(g, x, y, px, { cracks = 0, hurt = 0, clock = 0, bare = false } = {}) {
-  behind(g, x, y, px, clock);
-  drawFace(g, x, y, px, 'split', now, cracks, hurt % 6 > 2);
-  g.color(...now.seam); g.fill(Math.round(x) - 1, Math.round(y - (MH / 2 - 11) * px), Math.max(1, Math.round(px * 0.8)), Math.round((MH - 14) * px)); // the line
+  drawFace(g, x, y, px, 'split', PURPLE, cracks, hurt % 6 > 2);
+  g.color(34, 8, 50); g.fill(Math.round(x) - 1, Math.round(y - (MH / 2 - 11) * px), Math.max(1, Math.round(px * 0.8)), Math.round((MH - 14) * px)); // the line
   const look = Math.round(Math.sin(clock * 0.03)) * px;
   for (const [side, [ex, ey]] of [[-1, COMIC.pupil], [1, TRAGIC.pupil]]) {
-    g.color(...now.pupil); g.fill(Math.round(x + side * ex * px - px + look), Math.round(y + (ey - MH / 2) * px - px), px * 2, px * 2);
+    g.color(255, 60, 150); g.fill(Math.round(x + side * ex * px - px + look), Math.round(y + (ey - MH / 2) * px - px), px * 2, px * 2);
   }
   if (!bare) {
     const brim = y - MH / 2 * px + 11 * px;
@@ -314,12 +284,12 @@ function body(g, x, y, clock) {
     g.color(...colour);
     g.poly(whole.map(([a, b]) => x + a + dx + sway * Math.max(0, b) / 40), whole.map(([, b]) => top + b + dy));
   };
-  for (const [dx, dy] of [[-7, 0], [7, 0], [0, -6], [0, 6]]) shape(dx, dy, now.coat[0]); // the outline
-  shape(0, 0, now.coat[1]);
-  g.color(...now.coat[2]); // a collar in points
+  for (const [dx, dy] of [[-7, 0], [7, 0], [0, -6], [0, 6]]) shape(dx, dy, [16, 2, 26]); // the outline
+  shape(0, 0, [70, 24, 102]);
+  g.color(104, 40, 142); // a collar in points
   g.poly([x - 50, x - 30, x - 16, x, x + 16, x + 30, x + 50], [top - 10, top + 16, top + 4, top + 28, top + 4, top + 16, top - 10]);
-  diamond(g, x, top + 6, 9, 13, now.coat[0]);
-  diamond(g, x, top + 6, 5, 8, now.coat[3]);
+  diamond(g, x, top + 6, 9, 13, [16, 2, 26]);
+  diamond(g, x, top + 6, 5, 8, [220, 50, 140]);
 }
 const FOLD = [[34, 2, 16], [54, 5, 24], [70, 9, 32], [44, 3, 20]];
 
@@ -682,7 +652,7 @@ function death(g, b, clock) {
     }
     return;
   }
-  const t = n - P.SHATTER, face = facePicture('split', now, 3, false), cw = 5, ch = 4, s = BIG * 2;
+  const t = n - P.SHATTER, face = facePicture('split', PURPLE, 3, false), cw = 5, ch = 4, s = BIG * 2;
   for (let j = 0; j < LH; j += ch) { // his face bursts into pieces
     for (let i = 0; i < LW; i += cw) {
       const k = i * 31 + j, dx = (i + cw / 2 - LW / 2) * s, dy = (j + ch / 2 - LH / 2) * s;
@@ -979,8 +949,7 @@ function cutscene(g, b, player, clock) {
   const down = ez((t - 60) / 110), mx = MX + shake, my = sq(-240 + down * 450 - loom * 40 + Math.sin(t * 0.04) * 6);
   if (t > 60) {
     for (let i = 5; i > 0; i--) { g.color(120, 40, 170, Math.round(16 * down)); g.fill(sq(mx - 60 - i * 44), sq(my - 50 - i * 26), 120 + i * 88, 100 + i * 52); }
-    if (now === PURPLE) paintMaster(g, mx, my, 2.6 + loom * 2.4);
-    else master(g, mx, my, sq((2.6 + loom * 2.4) * 2) / 2, { clock: t, bare: true });
+    paintMaster(g, mx, my, 2.6 + loom * 2.4);
   }
   // you, lifted a little while the strings pull
   const pull = t > 230 && t < 430 ? Math.sin(t * 0.21) * 4 + 10 : 0, px0 = MX - 40, py0 = sq(440 - pull);
@@ -1010,8 +979,8 @@ function cutscene(g, b, player, clock) {
   const bar = sq(ez(t / 30) * 64);
   g.color(0, 0, 0); g.fill(0, 0, W, bar); g.fill(0, H - bar, W, bar);
   const say = (from, to, text, scale = 2, ink = rgb(255, 226, 232)) => { if (t >= from && t < to) mid(g, text.slice(0, Math.floor((t - from) * 1.2)), H - 46, scale, ink); };
-  say(20, 110, now === PURPLE ? 'DID YOU THINK THOSE CHOICES WERE YOURS?' : 'DID YOU THINK YOU PICKED A SIDE?');
-  say(110, 200, now === ANGEL ? 'I AM THE LAST ANGEL OF AURELIA. I STRUNG BOTH ARMIES.' : now === DEVIL ? 'I AM THE LAST DEVIL OF CINDERHOLD. I STRUNG BOTH ARMIES.' : 'I HELD THE STRING FOR EVERY ONE OF THEM.');
+  say(20, 110, 'DID YOU THINK THOSE CHOICES WERE YOURS?');
+  say(110, 200, 'I HELD THE STRING FOR EVERY ONE OF THEM.');
   say(200, 300, 'AND THOSE LITTLE TRICKS YOU FOUND...');
   say(300, 440, 'I NEVER SAID YOU COULD KEEP THEM.');
   say(440, 540, 'YOUR POWERS ARE GONE.', 3, rgb(255, 90, 110));

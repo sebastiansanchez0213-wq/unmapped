@@ -4,7 +4,7 @@ import { VIEW_W as W, VIEW_H as H } from '../sim/space.js';
 import * as E from '../sim/empyrean.js';
 import * as Boss from '../sim/puppet.js';
 import { pixelled } from './pixelled.js';
-import { paintGreatStage, paintGates, paintEnding, paintStage, overStage, dress } from './puppetart.js';
+import { paintGreatStage, paintGates, paintEnding, paintStage, overStage } from './puppetart.js';
 import { hash, noise, fbm } from '../sim/smallplanet.js';
 import { rgb } from './g.js';
 import { paintHeaven, hudHeaven } from './heavenart.js';
@@ -12,9 +12,6 @@ import { textWidth } from './pixeltext.js';
 import { cachedPixels, scatter, sprite, shadow, holdBar } from './planetdraw.js';
 import { apart } from './apart.js';
 import { groundOf } from './empyreanwild.js';
-import { warGround, paintWarMarks, overWar, hudWar, pic } from './warart.js';
-import { indoors, roomAt } from '../sim/warrooms.js';
-import { paintRoom, doorPrompt } from './roomart.js';
 
 const CLOUD = [rgb(246, 240, 222), rgb(236, 228, 204), rgb(255, 250, 236), rgb(226, 214, 180), rgb(240, 214, 140)];
 const ROCK = [rgb(60, 18, 14), rgb(46, 12, 10), rgb(74, 26, 18), rgb(30, 8, 6), rgb(255, 120, 30), rgb(255, 200, 60)];
@@ -35,16 +32,13 @@ let last = { ws: null, viewer: null, camX: 0, camY: 0 };
 
 export function paintEmpyrean(g, ws, cx, cy, clock, viewer) {
   last = { ws, viewer, camX: cx, camY: cy };
-  dress(ws);
-  if (viewer && indoors(viewer.x)) { const r = roomAt(viewer.x, viewer.y); if (r) return paintRoom(g, r, cx, cy, clock, (side, n) => pic('house', side, n, { id: `cave${n}`, w: 21 + (n % 7), h: 24 + (n % 5), t: ['igloo', 'mound', 'pyramid', 'bell', 'horn', 'barrel', 'crystal', 'hut', 'arch'][n % 9] })); }
   if (Boss.fighting(ws) && viewer?.puppet) return paintStage(g, ws, clock, viewer);
   const risen = ws.won && ws.after >= 1;
   const on = (x, y, pad) => x - cx > -pad && y - cy > -pad && x - cx < W + pad && y - cy < H + pad;
   const wy = E.PAD.y, wx = E.WX;
   const q = pixelled(g, -Math.round(cx), -Math.round(cy), 3); // for shapes: square pixels that stay put on the ground
   cachedPixels(g, `empyrean ${risen}`, 10, cx, cy, (i, j) => {
-    const x = i * 10 + 5, y = j * 10 + 5, e = E.edge(x), fought = warGround(i, j, x, y);
-    if (fought) return fought;
+    const x = i * 10 + 5, y = j * 10 + 5, e = E.edge(x);
     if (y < e || risen) {
       if (y > e - 30 && !risen) return CLOUD[4];
       const land = groundOf(ws, i, j, x, y);
@@ -69,13 +63,13 @@ export function paintEmpyrean(g, ws, cx, cy, clock, viewer) {
   if (cy + H > E.bottom(ws)) { g.color(16, 2, 2); g.fill(0, E.bottom(ws) - cy, W, H - (E.bottom(ws) - cy)); }
   // heaven: pillars, white trees, little clouds; hell: rock spires and chains
   scatter(520, 621, 0.4, 200, cx, cy, (x, y, h) => {
-    if (Math.hypot(x - wx, y - wy) < 900 || Math.hypot(x - E.HEAVEN.x, y - E.HEAVEN.y) < 600 || Math.hypot(x - E.PAD.x, y - E.PAD.y) < 300 || y < E.top(ws) || y > E.bottom(ws) || E.cleared(x, y)) return;
+    if (Math.hypot(x - wx, y - wy) < 900 || Math.hypot(x - E.HEAVEN.x, y - E.HEAVEN.y) < 600 || Math.hypot(x - E.PAD.x, y - E.PAD.y) < 300 || y < E.top(ws) || y > E.bottom(ws)) return;
     if (E.heaven(ws, x, y)) apart(`pillar ${x},${y}`, () => sprite(g, h < 0.13 ? PILLAR : h < 0.26 ? TREE : CLOUDLET, PAL, x - cx, y - cy, 7, h > 0.3));
     else if (!ws.won) apart(`spire ${x},${y}`, () => sprite(g, h < 0.2 ? SPIRE : CHAIN, PAL, x - cx, y - cy, 7, h > 0.3));
   });
   if (!ws.won) {
     scatter(700, 611, 0.4, 120, cx, cy, (x, y, h) => { // fire vents
-      if (E.cleared(x, y) || E.heaven(ws, x, y) || Math.hypot(x - E.PAD.x, y - E.PAD.y) <= 500 || (Math.abs(x - wx) < 750 && Math.abs(y - wy) < 800)) return;
+      if (E.heaven(ws, x, y) || Math.hypot(x - E.PAD.x, y - E.PAD.y) <= 500 || (Math.abs(x - wx) < 750 && Math.abs(y - wy) < 800)) return;
       const v = E.vent(h, ws.clock), a = x - cx, b = y - cy;
       q.color(20, 6, 4); diamond(q, a, b, 44, 18);
       if (v > 0.3) { q.color(255, 140, 40, v * 120); diamond(q, a, b, 64, 30); }
@@ -103,15 +97,11 @@ export function paintEmpyrean(g, ws, cx, cy, clock, viewer) {
   });
   if (on(wx, wy, 1100)) apart('great stage', () => paintGreatStage(g, wx - cx, wy - cy, clock, { locked: !ws.won && E.locked(ws), beaten: ws.won }));
   if (ws.won && on(E.HEAVEN.x, E.HEAVEN.y, 900)) apart('gates', () => paintGates(g, E.HEAVEN.x - cx, E.HEAVEN.y - cy, clock));
-  paintWarMarks(g, ws, cx, cy, clock);
   if (risen) paintHeaven(g, ws, cx, cy, clock, viewer, E.DEEDS);
 }
 
 export function shadeEmpyrean(g, ws, x, y, clock, player) {
   if (Boss.fighting(ws) && player.puppet) return overStage(g, ws, player, clock);
-  if (indoors(player.x)) return doorPrompt(g, player, last.camX, last.camY, roomAt(player.x, player.y));
-  doorPrompt(g, player, last.camX, last.camY, null);
-  overWar(g, ws, last.camX, last.camY, clock);
   const light = E.heaven(ws, player.x, player.y);
   g.color(...(light ? [255, 240, 200, 24] : [120, 20, 0, 40]));
   g.fill(0, 0, W, H);
@@ -126,8 +116,7 @@ export const bannerEmpyrean = () => null;
 /** The gold arrow to the next thing, when it is off the screen. */
 export function hudEmpyrean(g, ws) {
   if (ws?.won && ws.after >= 1 && last.viewer && !Boss.fighting(ws)) hudHeaven(g, ws, last.viewer);
-  if (last.viewer && !Boss.fighting(ws)) hudWar(g, ws, last.viewer);
-  const v = last.viewer, to = ws && E.empyrean.next(ws, v);
+  const v = last.viewer, to = ws && E.empyrean.next(ws);
   if (!v || !to) return;
   const dx = to[0] - v.x, dy = to[1] - v.y, d = Math.hypot(dx, dy);
   if (d < 420) return;

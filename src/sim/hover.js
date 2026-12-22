@@ -16,8 +16,7 @@ import { FIGHTS, jump } from './bossjump.js';
 import { tubes } from './ark.js';
 import { HELPERS, tamedBy, whatItDoes } from './helpers.js';
 import { everythingNow } from './story.js';
-import { HEAVEN, edge } from './empyrean.js';
-import { at as cityPlace } from './warcity.js';
+import { HEAVEN } from './empyrean.js';
 import { TOWNS } from './towns.js';
 import { GATE_X, GATE_Y } from './ysmere.js';
 import { PLACES } from './villages.js';
@@ -139,9 +138,6 @@ function skyCity(state, player) {
 const doorstep = t => { const d = t.doors[0]; return [d.x, d.y + d.h / 2 + 60]; };
 export const CITY_LIST = [
   { id: 'sky', name: 'THE SKY CITY', planet: 'Stormloom' },
-  { id: 'aurelia', name: 'AURELIA', planet: 'Empyrean', at: () => cityPlace('up', 0, 330) },
-  { id: 'cinderhold', name: 'CINDERHOLD', planet: 'Empyrean', at: () => cityPlace('down', 0, 330) },
-  { id: 'front', name: 'THE FRONT', planet: 'Empyrean', at: () => [9800, edge(9800) - 170] },
   { id: 'gloamhold', name: 'GLOAMHOLD', planet: 'Osseon', at: () => doorstep(TOWNS[0]) },
   { id: 'tealmere', name: 'TEALMERE', planet: 'Osseon', at: () => doorstep(TOWNS[1]) },
   { id: 'ysmere', name: 'YSMERE', planet: 'Tempus', at: () => [GATE_X - 40, GATE_Y] },
