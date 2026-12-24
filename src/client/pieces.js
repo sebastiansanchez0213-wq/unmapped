@@ -384,3 +384,5 @@ export const PIECES = {
 
 import { MORE } from './pieces_more.js';
 Object.assign(PIECES, MORE);
+import { NEWS } from './newworlds.js';
+for (const w of Object.values(NEWS)) Object.assign(PIECES, w.pieces);

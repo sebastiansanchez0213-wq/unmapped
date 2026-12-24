@@ -7,6 +7,8 @@ const N = 48;
 const T = 96;
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 
+import { NEWS } from './newworlds.js';
+
 const c = (r, g, b, a = 255) => [r, g, b, a];
 const WHITE = c(255, 255, 255);
 
@@ -29,6 +31,7 @@ const STYLE = {
   Swarm: [c(24, 26, 36), c(6, 7, 11), 'IT NEVER KEEPS STILL'],
 };
 STYLE.Stormloom = [c(236, 140, 110), c(110, 58, 110), 'ISLANDS IN THE SKY'];
+for (const [n, w] of Object.entries(NEWS)) STYLE[n] = w.ball.style;
 const UNKNOWN = [c(66, 104, 224), c(40, 40, 80), ''];
 
 export const css = ([r, g, b, a = 255], alpha = a) => `rgba(${r},${g},${b},${alpha / 255})`;
@@ -360,7 +363,7 @@ const made = new Map();
 export function globe(name) {
   let picture = made.get(name);
   if (!picture) {
-    const ground = GROUND[name] || (() => fill((x, y) => fbm(x, y, 1) > 0.52 ? mainColor(name) : (STYLE[name] || UNKNOWN)[1]));
+    const ground = GROUND[name] || (NEWS[name] && (() => NEWS[name].ball.ground({ fill, fbm, c }))) || (() => fill((x, y) => fbm(x, y, 1) > 0.52 ? mainColor(name) : (STYLE[name] || UNKNOWN)[1]));
     picture = ball(ground(new JavaRandom(javaHash(name) & 0xffff)), name).toCanvas();
     made.set(name, picture);
   }

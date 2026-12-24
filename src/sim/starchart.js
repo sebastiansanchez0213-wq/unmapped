@@ -3,9 +3,13 @@
 
 import { JavaRandom, javaHash } from './rng.js';
 import { BUILT } from './worlds.js';
+import { NEW_NAMES } from './newnames.js';
 
-export const PLANETS = ['Primer', 'Stormloom', 'Flesheng', 'Corona', 'Derma', 'Circuitra', 'Osseon', 'Tempus', 'Empyrean'];
-const LEVELS = [0, 1, 1, 2, 3, 4, 5, 5, 6]; // every level needs a planet, or the ones above it never open
+const NEW = new Set(NEW_NAMES); // added to the web game after people had saves
+const CHART = [['Primer', 0], ['Stormloom', 1], ['Flesheng', 1], ['Corona', 2], ['Hush', 2, 1], ['Derma', 3], ['Veldt', 3, 1], ['Circuitra', 4], ['Fathom', 4, 1], ['Osseon', 5], ['Tempus', 5], ['Coldcourt', 5, 1], ['Empyrean', 6]]
+  .filter(([name, , fresh]) => !fresh || NEW.has(name)); // (a new world is on the chart once it is in newnames.js)
+export const PLANETS = CHART.map(([name]) => name);
+const LEVELS = CHART.map(([, l]) => l); // every level needs a planet, or the ones above it never open
 export const FINAL = 6;
 const WORD = ['TUTORIAL', 'EASY', 'GENTLE', 'MEDIUM', 'HARD', 'VERY HARD', 'FINAL'];
 
@@ -34,9 +38,10 @@ export function isDone(progress, name) {
 /** The hardest level you may meet in space now. */
 export function maxLevel(progress) {
   if (progress.unlockAll) return FINAL;
+  const further = n => [...progress.done, ...(progress.arrived ?? [])].some(p => level(p) > level(n)); // a save from before these worlds were added is not sent back for them
   for (let l = 0; l <= FINAL; l++) {
     // only planets you can walk on hold you back: the rest cannot be finished in the browser yet
-    const walkable = PLANETS.filter((n, i) => LEVELS[i] === l && BUILT.has(n) && n !== 'Stormloom'); // (the sky is open early and holds nobody back)
+    const walkable = PLANETS.filter((n, i) => LEVELS[i] === l && BUILT.has(n) && n !== 'Stormloom' && !(NEW.has(n) && further(n))); // (the sky is open early and holds nobody back)
     if (walkable.length === 0 || walkable.some(n => !isDone(progress, n))) return l;
   }
   return FINAL;

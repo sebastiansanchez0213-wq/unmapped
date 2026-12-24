@@ -43,7 +43,10 @@ import { standingSoul } from './soulreachart.js';
 import { withMap } from './genericmap.js';
 import { paintStorm, standingStorm, ridingStorm, underStorm, overStorm, bannerStorm, inputStorm, hudStorm, stormMapUp, cameraStorm, shadeStorm } from './stormart.js';
 
+import { NEW_ART } from './newart.js';
+
 export const ART = {
+  ...NEW_ART, // (each draws everything of its own world)
   Proving: { paint: paintProving, standing: standingProving, shade: shadeProving },
   Stormloom: { paint: paintStorm, standing: standingStorm, riding: ridingStorm, under: underStorm, over: overStorm, banner: bannerStorm, input: inputStorm, hud: hudStorm, captures: stormMapUp, camera: cameraStorm, shade: shadeStorm },
   Derma: {

@@ -4,6 +4,7 @@
 import { VIEW_W as W } from '../sim/space.js';
 import { WORLDS } from '../sim/worlds.js';
 import { hash, fbm } from '../sim/smallplanet.js';
+import { NEWS } from './newworlds.js';
 
 const TONE = { // [ground, the dark of walls and water]
   Derma: [[220, 166, 140], [120, 60, 60]], Lethe: [[150, 30, 60], [40, 4, 16]], Circuitra: [[40, 110, 80], [10, 22, 20]],
@@ -13,10 +14,19 @@ const TONE = { // [ground, the dark of walls and water]
 const CELL = 4, MAXW = 744, MAXH = 540;
 const pictures = new Map();
 
+/** The newer planets have a true miniature of themselves, baked once: assets/maps/<name>.png (2 dots to a pixel). */
+const minis = new Map();
+function mini(name) {
+  if (!NEWS[name]) return null;
+  if (!minis.has(name)) minis.set(name, Object.assign(new Image(), { src: `assets/maps/${name.toLowerCase()}.png` }));
+  const i = minis.get(name);
+  return i.complete && i.naturalWidth ? { canvas: i, w: i.naturalWidth * 2, h: i.naturalHeight * 2, sc: i.naturalWidth * 2 / WORLDS[name].mapW } : null;
+}
+
 function picture(name, ws) {
   const done = pictures.get(name);
   if (done) return done;
-  const spec = WORLDS[name], [ground, dark] = TONE[name] ?? [[150, 150, 150], [30, 30, 30]];
+  const spec = WORLDS[name], [ground, dark] = TONE[name] ?? NEWS[name]?.tone ?? [[150, 150, 150], [30, 30, 30]];
   const sc = Math.min(MAXW / spec.mapW, MAXH / spec.mapH), w = Math.floor(spec.mapW * sc / CELL), h = Math.floor(spec.mapH * sc / CELL);
   const canvas = Object.assign(document.createElement('canvas'), { width: w, height: h }), ctx = canvas.getContext('2d'), img = ctx.createImageData(w, h);
   const sx = spec.mapW / w, sy = spec.mapH / h, blocked = new Uint8Array(w * h), probe = { x: 0, y: 0, keys: {}, tools: [] };
@@ -52,7 +62,7 @@ export function withMap(name, art) {
     hud(g, ws) {
       hud?.(g, ws);
       if (!open || !seen?.player) return;
-      const spec = WORLDS[name], pic = picture(name, ws), ox = Math.round((W - pic.w) / 2), oy = 34;
+      const spec = WORLDS[name], pic = mini(name) ?? picture(name, ws), ox = Math.round((W - pic.w) / 2), oy = 34;
       g.color(12, 10, 24, 244);
       g.fill(ox - 8, 4, pic.w + 16, pic.h + 54);
       const ctx = g.ctx, was = ctx.imageSmoothingEnabled;
@@ -62,9 +72,17 @@ export function withMap(name, art) {
       const at = (x, y) => [Math.round(ox + x * pic.sc), Math.round(oy + y * pic.sc)];
       const pin = (x, y, col, name2) => { const [px, py] = at(x, y); g.color(18, 10, 26); g.fill(px - 4, py - 4, 9, 9); g.color(...col); g.fill(px - 3, py - 3, 7, 7); if (name2) g.label(name2, px, py + 9, 1, '#ffd65a'); };
       g.label(`${name.toUpperCase()}   (M CLOSES)`, W / 2, 12, 2, '#fff');
+      for (const [words, x, y] of NEWS[name]?.places ?? []) {
+        const [px, py] = at(x, y), half = Math.ceil(words.length * 3) + 6;
+        g.color(18, 10, 26, 214);
+        g.fill(px - half, py - 8, half * 2, 15);
+        g.label(words, px, py, 1, '#ffe9b0');
+      }
       pin(spec.pad.x, spec.pad.y, [255, 214, 90], 'ROCKET');
+      const goal = NEWS[name] ? spec.next?.(ws, seen.player) : null; // where the story goes on
+      if (goal) pin(goal.x ?? goal[0], goal.y ?? goal[1], [120, 230, 140], 'NEXT');
       if (Math.floor(Date.now() / 350) % 2) pin(seen.player.x, seen.player.y, [230, 60, 60]);
-      g.label('RED: YOU     DARK: WALLS, WATER OR EMPTY AIR', W / 2, oy + pic.h + 14, 1, '#e8e0f4');
+      g.label(NEWS[name] ? 'RED: YOU     GREEN: WHERE TO GO' : 'RED: YOU     DARK: WALLS, WATER OR EMPTY AIR', W / 2, oy + pic.h + 14, 1, '#e8e0f4');
     },
   };
 }

@@ -10,6 +10,7 @@ import { shipPlace } from './primer.js';
 
 // every species: [name, how it is built, its colour]
 const LIVES = {
+  Veldt: [['WOOL GOAT', 'beast', [228, 214, 184]], ['YARN SNAIL', 'snail', [200, 80, 90]], ['NIB', 'scuttle', [216, 188, 136]], ['LANE BIRD', 'fly', [74, 138, 154]], ['POTCRAB', 'scuttle', [224, 122, 74]]],
   Corona: [['RIBROLLER', 'wheel', [236, 120, 110]], ['CRESTWHEEL', 'wheel', [240, 170, 90]], ['NEEDLEFIN', 'fish', [150, 220, 255]], ['TWIN ORRERY', 'fly', [180, 160, 255]],
     ['IRISPOD', 'plant', [120, 220, 200]], ['SKITTERLEG', 'scuttle', [230, 90, 130]], ['STALKCOIL', 'worm', [200, 140, 220]], ['LANTERN ORRERY', 'fly', [255, 214, 120]],
     ['SPIRAL SENTINEL', 'plant', [150, 190, 255]], ['CLOTLING', 'ghost', [255, 170, 130]], ['HEARTSNAIL', 'snail', [220, 80, 90]], ['VEINSTRIDER', 'spider', [190, 70, 100]], ['RIMJAW', 'fish', [110, 150, 190]],

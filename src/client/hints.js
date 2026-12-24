@@ -1,5 +1,7 @@
 // The notepad's one HINT per planet (Hints.java). Generated from the Java text; SmallPlanet's own hints are added below.
 
+import { NEWS } from './newworlds.js';
+
 const RULES = {
   Primer: [
     [['CLICK YOUR ROCKET'], "Close Pip's speech first, then click right on the rocket with the mouse. A blue ROCKET console opens."],
@@ -119,5 +121,5 @@ const FALLBACK = "Read the line closely: it names where to go. Walk to the parts
 /** What to say about one objective line on one planet. */
 export function hintFor(planet, line) {
   const u = line.toUpperCase();
-  return RULES[planet]?.find(([keys]) => keys.some(k => u.includes(k)))?.[1] ?? FALLBACK;
+  return (RULES[planet] ?? NEWS[planet]?.hints)?.find(([keys]) => keys.some(k => u.includes(k)))?.[1] ?? FALLBACK;
 }

@@ -268,7 +268,7 @@ function* secondVisit(h, name) {
     Extra.did(state, name, 'extras');
   } else {
     if (Extra.wants(state, name, 'extras')) {
-      if (unfinished(state, name) && name !== 'Empyrean') yield* Extra.within(200000, PLAYS[name](h));
+      if (PLAYS[name] && unfinished(state, name) && name !== 'Empyrean') yield* Extra.within(200000, PLAYS[name](h));
       yield* Extra.extras(h, name);
       Extra.did(state, name, 'extras');
     }

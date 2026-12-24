@@ -92,3 +92,6 @@ export const SONGS = {
   'circuitra_swarmfield': 'Rebuilding Itself',
   'circuitra_swarmcore': 'The Core Hums',
 };
+
+import { NEWS } from './newworlds.js';
+for (const w of Object.values(NEWS)) Object.assign(SONGS, w.songs);
