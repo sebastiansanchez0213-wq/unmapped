@@ -12,7 +12,7 @@ import { UPDATES, VERSION } from './updates.js';
 import { pixelButton } from './buttons.js';
 import { visit } from './visit.js';
 import { AdminMenu } from './titleadmin.js';
-import { TEST_MODE } from './testmode.js';
+import { TestMenu, TEST_LABEL } from './testmode.js';
 
 const NAME = 'UNMAPPED';
 const BUTTON = ['PLAY', 'SETTINGS', 'TUTORIAL', 'UPDATES', 'TEST MODE']; // everything else is in the settings
@@ -59,6 +59,7 @@ export class TitleScreen {
     this.hop = new Array(NAME.length).fill(0);
     this.board = false;
     this.admin = new AdminMenu();
+    this.test = new TestMenu();
     this.bigOnly = visit.getItem('unmapped.bigOnly') === '1';
     this.first = 0;
     this.reset();
@@ -79,6 +80,7 @@ export class TitleScreen {
     this.board = false;
     this.go = null; // a place chosen in the secret admin menu (F)
     this.admin?.reset();
+    if (this.test) this.test.on = false;
   }
 
   orbit(i) {
@@ -125,6 +127,11 @@ export class TitleScreen {
       if (go) { this.go = go; this.admin.on = false; this.start(); }
       return;
     }
+    if (this.test.on) { // the planets under test, the same way
+      const go = this.test.update(input);
+      if (go) { this.go = go; this.test.on = false; this.start(); }
+      return;
+    }
     if (this.board) {
       if (input.pressed.has('escape')) this.board = false;
       if (input.pressed.has('arrowdown') || input.pressed.has('s')) this.scroll(1);
@@ -164,7 +171,7 @@ export class TitleScreen {
       else if (name === 'SETTINGS') this.actions.settings();
       else if (name === 'TUTORIAL') { this.actions.tutorial(); sfx('select'); }
       else if (name === 'UPDATES') this.showUpdates();
-      else if (name === 'TEST MODE') { this.go = TEST_MODE.go; this.start(); } // (straight into what is being tested)
+      else if (name === 'TEST MODE') this.test.toggle(); // (what is being worked on, to pick from)
       else if (planet >= 0) {
         const [ox, oy] = this.orbit(planet);
         for (let k = 0; k < 40; k++) {
@@ -240,11 +247,12 @@ export class TitleScreen {
     }
     this.honours(ctx);
     BUTTON.forEach((text, i) => pixelButton(ctx, button(i), text, { tone: TONE[i], icon: ICON[i], over: !this.board && inside(this.x, this.y, button(i)), scale: 2 }));
-    { const [bx, by, bw, bh] = button(BUTTON.indexOf('TEST MODE')); drawText(ctx, TEST_MODE.label, bx + bw / 2 - textWidth(TEST_MODE.label, 1) / 2, by + bh + 8, 1, 'rgb(255,214,90)'); }
+    { const [bx, by, bw, bh] = button(BUTTON.indexOf('TEST MODE')); drawText(ctx, TEST_LABEL, bx + bw / 2 - textWidth(TEST_LABEL, 1) / 2, by + bh + 8, 1, 'rgb(255,214,90)'); }
     const foot = 'POINT AT THE PLANETS.  CLICK THE SKY.';
     drawText(ctx, foot, W / 2 - Math.trunc(textWidth(foot, 1) / 2), H - 12, 1, 'rgb(160,175,220)');
     if (this.board) this.drawBoard(ctx);
     this.admin.draw(ctx, { x: this.x, y: this.y });
+    this.test.draw(ctx, { x: this.x, y: this.y });
     if (this.fade) {
       ctx.fillStyle = `rgba(0,0,0,${Math.min(1, this.fade / 30)})`;
       ctx.fillRect(0, 0, W, H);

@@ -119,6 +119,7 @@ export function standingEmpyrean(g, ws, cx, cy, clock, viewer) {
 export function hudBiome(g) {
   const { ws, viewer } = looking ?? {};
   if (!viewer || (Boss.fighting(ws) && viewer.puppet)) return;
+  if (inCity(viewer.x, viewer.y)) return; // (the town has its own signs)
   const name = LANDS[landAt(ws, viewer.x, viewer.y)].name;
   g.shadowed(name, W / 2 - textWidth(name) / 2, 30, 1, blessed(ws, viewer.x, viewer.y) ? '#fff2b8' : '#ffb090');
 }

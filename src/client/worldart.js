@@ -28,6 +28,7 @@ import { paintWilds } from './wildsart.js';
 import { paintSwarm, standingBots, shadeSwarm, bannerSwarm } from './swarmart.js';
 import { standingEmpyrean, hudBiome } from './empyreanwild.js';
 import { standingCity } from './cityart.js';
+import { standingFight } from './gatefightart.js';
 import { endWash } from './doodletint.js';
 import { paintDoodlum, shadeDoodlum, bannerDoodlum, inputDoodlum, hudDoodlum } from './doodleart.js';
 
@@ -42,6 +43,7 @@ import { standingTowns } from './towns/townart.js';
 import { standingSoul } from './soulreachart.js';
 import { withMap } from './genericmap.js';
 import { paintStorm, standingStorm, ridingStorm, underStorm, overStorm, bannerStorm, inputStorm, hudStorm, stormMapUp, cameraStorm, shadeStorm } from './stormart.js';
+
 
 import { NEW_ART } from './newart.js';
 
@@ -68,7 +70,7 @@ export const ART = {
   Vigil: { paint: paintVigil, under: underVigil, over: overVigil, shade: shadeVigil, hud: hudVigil },
   Flesheng: { paint: paintFlesheng, over: overFlesheng, shade: shadeFlesheng, input: inputFlesheng, hud: hudFlesheng, captures: fleshMapUp },
   Empyrean: {
-    paint: paintEmpyrean, standing: (g, ws, cx, cy, clock, viewer) => { const out = standingEmpyrean(g, ws, cx, cy, clock, viewer); return viewer?.puppet ? out : out.concat(standingCity(g, ws, cx, cy, clock)); }, shade: shadeEmpyrean, banner: bannerEmpyrean,
+    paint: paintEmpyrean, standing: (g, ws, cx, cy, clock, viewer) => { const out = standingEmpyrean(g, ws, cx, cy, clock, viewer); return viewer?.gate ? standingFight(ws).map(o => ({ ...o, draw: () => o.draw(g.ctx) })) : viewer?.puppet ? out : out.concat(standingCity(g, ws, cx, cy, clock)); }, shade: shadeEmpyrean, banner: bannerEmpyrean,
     hud: (g, ws) => { hudEmpyrean(g, ws); hudBiome(g); }, camera: cameraEmpyrean,
   },
   Tempus: { paint: paintTempus, standing: standingTempus, shade: shadeTempus, input: inputTempus, hud: hudTempus, captures: tempusMapUp },

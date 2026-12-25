@@ -15,6 +15,8 @@ import { circuitra, PLACE, at as circuitAt } from './circuitra.js';
 import { mawBegin, RING, SHARDS, seaCave } from './osseon.js';
 import { gain } from './bag.js';
 import * as Works from './works.js';
+import { NEW_SIMS } from './newsims.js';
+import { toCity, toLeader } from './veldtlink.js';
 
 export const FIGHTS = [
   { id: 'shokking', name: 'THE SHOKKING', planet: 'Flesheng' },
@@ -23,7 +25,14 @@ export const FIGHTS = [
   { id: 'inkbeard', name: 'CAPTAIN INKBEARD', planet: 'Osseon' },
   { id: 'pause', name: 'THE PAUSE', planet: 'Tempus' },
   { id: 'puppet', name: 'THE PUPPET MASTER', planet: 'Empyrean' },
+  { id: 'leader0', name: 'THE HINGE', planet: 'Empyrean' },
+  { id: 'leader1', name: 'OLD MARIONETTE', planet: 'Empyrean' },
+  { id: 'leader2', name: 'THE LONG MASK', planet: 'Empyrean' },
+  { id: 'leader3', name: 'THE UNPICKER', planet: 'Empyrean' },
   { id: 'vesper', name: 'VESPER', planet: 'Stormloom' },
+  { id: 'quiet', name: 'THE QUIET ONE', planet: 'Hush' },
+  { id: 'lure', name: 'THE LIGHTHOUSE', planet: 'Fathom' },
+  { id: 'cold', name: 'THE KING', planet: 'Coldcourt' },
 ];
 
 const put = (out, x, y) => out.forEach((p, k) => Object.assign(p, { x: Math.round(x + k * 36), y: Math.round(y), frozen: 0 }));
@@ -114,6 +123,14 @@ const JUMPS = {
     Boss.begin(ws, out);
     if (end) Boss.toTheEnd(ws, out);
   },
-};
 
-export const jump = (state, ws, out, me, id, end) => JUMPS[id]?.(state, ws, out, me, end);
+  /** The gate of the city in Empyrean, everything still to do. */
+  city(state, ws, out) { toCity(state, ws, out); },
+};
+for (const i of [0, 1, 2, 3]) JUMPS['leader' + i] = (state, ws, out, me, end) => toLeader(state, ws, out, i, end); // the city's four leaders
+
+/** The newer worlds set up their own fight: toBoss() in their sim. */
+export function jump(state, ws, out, me, id, end) {
+  if (JUMPS[id]) return JUMPS[id](state, ws, out, me, end);
+  const f = FIGHTS.find(q => q.id === id); NEW_SIMS[f?.planet]?.toBoss?.(state, ws, out, me, end);
+}

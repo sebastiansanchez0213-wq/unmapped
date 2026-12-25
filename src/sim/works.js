@@ -445,7 +445,7 @@ function release(w, crew) {
 /** A blow lands on you: a heart gone, and at none that part starts over. */
 function hurt(w, p, crew) {
   const h = hearts(p);
-  if (h.inv > 0 || p.power?.kind === 'veil' || p.hover?.on) return;
+  if (h.inv > 0 || p.power?.kind === 'veil' || p.hover?.on || p.untouched) return;
   h.hp--; h.inv = w.bosses.some(b => BOSSES[b.id].big) ? 140 : 70; // (with only 3 lives, longer to get clear)
   if (h.hp > 0) return say(p, `HIT!  ${h.hp} ${h.hp === 1 ? 'HEART' : 'HEARTS'} LEFT`);
   const foe = w.bosses.length ? BOSSES[w.bosses[0].id].name : 'THE STILLERS';

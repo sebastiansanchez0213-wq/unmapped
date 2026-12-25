@@ -185,8 +185,14 @@ function tabsFor(state) {
   let crab = false; // TurboBot was started from the title screen
   let playSince = Date.now(); // when this game began, by the real clock (never sped up, slowed down or paused by anything in the game)
   let saved = 0; // how long AUTOSAVED stays up
+  let yours = null; const tests = new WeakSet(); // your own game while you are in TEST MODE, and the games started there (never autosaved)
   const title = new TitleScreen(sky, {
     play: (turbo, go) => { // this page's own game: a new one, unless you have loaded a save
+      if (go?.test) { // TEST MODE plays in a game of its own; yours is set aside until you are back at the title
+        yours = solo.state;
+        solo.state = createSpaceState({ unlockAll: params.get('unlock') === 'all', seed: Date.now(), outfit: savedOutfit() });
+        tests.add(solo.state);
+      }
       session = solo;
       guide.reset();
       atTitle = false;
@@ -212,7 +218,10 @@ function tabsFor(state) {
     avatar: then => avatar.open(then),
     chosen: () => avatar.chosen,
   });
-  const toTitle = () => { atTitle = true; title.reset(); };
+  const toTitle = () => {
+    if (yours && tests.has(solo.state)) solo.state = yours;
+    yours = null; atTitle = true; title.reset();
+  };
 
   const panel = new LobbyPanel({
     async create(fresh) {
@@ -397,7 +406,7 @@ function tabsFor(state) {
         for (const event of session.tick([])) messages.notify(event);
       }
       if (session.state) noises.tick(session.state, session.me);
-      if (session === solo && autosave.tick(solo.state, prefs.autosave)) saved = 150;
+      if (session === solo && !tests.has(solo.state) && autosave.tick(solo.state, prefs.autosave)) saved = 150;
       if (saved > 0) saved--;
       input.endTick();
       owed -= TICK_MS;

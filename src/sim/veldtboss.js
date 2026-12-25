@@ -16,12 +16,15 @@ export const fresh = () => ({ phase: 'intro', t: 0, n: 0, seed: 77, st: Array(RO
 /** Put someone on the loom. */
 export function enter(ws, p, k = 0) { ws.boss ??= fresh(); Object.assign(p, { x: A.x - 60 + k * 50, y: A.y + 120, vb: { hp: HEARTS, inv: 60, off: 0 }, face: 'up', frozen: 30 }); delete p.hop; }
 
+/** For the boss test: all four legs woven in, and only the string left to pull. */
+export function toEnd(ws, out) { Object.assign(ws.boss, { phase: 'caught', t: 30, atk: null, bound: BINDS, pull: 0, sh: { x: 385, r: 3, by: null } }); ws.boss.legs.forEach((l, i) => { l.on = 2; l.r = [2, 4, 3, 5][i]; }); out.forEach((p, k) => { p.x = A.x - 40 + (k % 3) * 40; p.y = A.y + 36 + floor(k / 3) * 20; }); }
+
 /** Is there cloth or beam under these feet? */
 export function floorAt(b, fx, fy) { if (abs(fx) > HALF - 6) return true; const r = rowOf(fy); if (b.st[r] < 2) return true; return b.side[r] < 0 ? fx < -HALF + b.fill[r] : fx > HALF - b.fill[r]; }
 export const solid = (ws, x, y) => { const fx = x - A.x, fy = y + 24 - A.y; return abs(fx) > EDGE - 8 || fy < TOP - 4 || fy > LOW + 4; };
 
 function hurt(ws, p, why) {
-  const v = p.vb; if (!v || v.inv > 0 || ws.boss.phase === 'caught' || ws.boss.phase === 'dying') return; v.hp--; v.inv = INV; p.zapped = (p.zapped ?? 0) + 1; if (v.hp > 0) say(p, why); const b = ws.boss; if (b.sh.by === p.id) drop(b, p.x - A.x, p.y + 24 - A.y);
+  const v = p.vb; if (!v || v.inv > 0 || p.untouched || ws.boss.phase === 'caught' || ws.boss.phase === 'dying') return; v.hp--; v.inv = INV; p.zapped = (p.zapped ?? 0) + 1; if (v.hp > 0) say(p, why); const b = ws.boss; if (b.sh.by === p.id) drop(b, p.x - A.x, p.y + 24 - A.y);
 }
 const drop = (b, fx, fy) => { b.sh = { x: fx < 0 ? -385 : 385, r: rowOf(fy), by: null }; };
 const gone = b => b.st.map((s, i) => (s === 2 ? i : -1)).filter(i => i >= 0), taken = (b, r) => b.legs.some(l => l.on === 2 && l.r === r);
@@ -48,10 +51,22 @@ function attack(ws, b, out) {
   if (a.t >= TIMES[a.k][1]) b.atk = null;
 }
 
+/** What the players' moves can hit: a leg in a hole (each blow holds it there a little longer) and the body above (enough blows and it drops what it is doing). */
+export const SORE = 36;
+export function foe(ws) {
+  const b = ws.boss; if (!b || b.phase === 'intro' || b.phase === 'dying' || b.phase === 'caught') return []; const list = [];
+  b.legs.forEach((l, i) => { if (l.on === 1) list.push({ x: A.x, y: A.y + rowY(l.r) - 20, r: 46, key: 'vu' + i, boss: true, fight: true, hit(p, out, dmg) { b.shake = Math.max(b.shake ?? 0, 6); if (b.phase === 'feed' && (b.kept ?? 0) < 260) { const n = min(dmg || 0, 10) * 5; b.kept = (b.kept ?? 0) + n; b.t = max(1, b.t - n); say(p, 'IT FLINCHES, AND STAYS A LITTLE LONGER'); } } }); });
+  list.push({ x: A.x, y: A.y + TOP - 34, r: 96, key: 'vub', boss: true, fight: true, max: SORE, hp: SORE - (b.sore ?? 0), hit(p, out, dmg) {
+    b.shake = Math.max(b.shake ?? 0, 6); if (b.phase !== 'attack' || b.calm > 0) return; b.sore = (b.sore ?? 0) + max(0, min(dmg || 0, 10)); if (b.sore < SORE) return;
+    b.sore = 0; b.calm = 500; b.atk = null; b.todo = []; for (const q of out ?? [p]) if (q.vb) say(q, 'IT DROPS ITS SCISSORS. GET THE SHUTTLE READY');
+  } });
+  return list;
+}
+
 /** One tick of the fight. won and lost are called when it ends. */
 export function tick(ws, players, won, lost) {
   const b = ws.boss, out = players.filter(p => p.vb && inArena(p.x, p.y)); if (!b) return; if (!out.length) { ws.boss = null; return; }
-  b.t++; for (const p of out) { if (p.vb.inv > 0) p.vb.inv--; }
+  b.t++; if (b.calm > 0) b.calm--; if (b.phase !== 'feed') b.kept = 0; for (const p of out) { if (p.vb.inv > 0) p.vb.inv--; }
   for (let r = 0; r < ROWS; r++) { b.tm[r]++; if (b.st[r] === 1 && b.tm[r] > SLACK) { b.st[r] = 2; b.tm[r] = 0; b.fill[r] = 0; b.wound++; } if (b.st[r] === 2 && b.fill[r] > 0 && b.sh.by === null) b.fill[r] = max(0, b.fill[r] - 1.5); }
   // the shuttle: step on it to take it; along a hole, it lays the cloth before your feet
   if (b.sh.by !== null && !out.some(p => p.id === b.sh.by)) drop(b, b.sh.x, rowY(b.sh.r)); const fighting = b.phase !== 'caught' && b.phase !== 'dying';

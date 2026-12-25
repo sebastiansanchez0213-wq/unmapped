@@ -97,12 +97,24 @@ const walls = () => {
     gx.lineWidth = w * U; gx.strokeStyle = c; gx.setLineDash(dash ? dash.map(v => v * U) : []); gx.beginPath(); shape.map(art).forEach(([a, b], i) => gx[i ? 'lineTo' : 'moveTo'](a, b)); gx.closePath(); gx.stroke();
   }
   gx.setLineDash([]);
-  for (const g of GATES) { // the opening: the street runs through
-    const [a, b] = art(g);
-    for (let y = Math.floor(b - 50); y < b + 50; y++) for (let x = Math.floor(a - 50); x < a + 50; x++) if (Math.hypot(x - a, y - b) < 26 * U) { const i = (y * AW + x) * 4, k = owner[y * AW + x]; if (k < 0) continue; const way = k === 3 ? [174, 22, 46] : [176, 136, 96], v = (x % 9 === 0 || y % 9 === 0) ? 0.82 : 1; gx.fillStyle = `rgb(${way[0] * v},${way[1] * v},${way[2] * v})`; gx.fillRect(x, y, 1, 1); }
+  const sq = gx.createImageData(1, 1).data; // (unused alpha kept opaque below)
+  for (const [n, g] of GATES.entries()) { // the gate's square: dressed stone in rings, a compass star at its heart
+    const [a, b] = art(g), R_ = 30 * U;
+    const stone_ = [['#b09a88', '#9c8676', '#c0aa96'], ['#c0a878', '#aa9264', '#d0ba8c'], ['#a88c80', '#94786c', '#bca094'], ['#8c6c9c', '#785a8a', '#a080ae']][n === 3 ? 0 : n + 1] ?? ['#b09a88', '#9c8676', '#c0aa96'];
+    for (let y = Math.floor(b - R_); y < b + R_; y++) for (let x = Math.floor(a - R_); x < a + R_; x++) {
+      const r = Math.hypot(x - a, y - b) / R_, i = y * AW + x;
+      if (r >= 1 || owner[i] < 0) continue;
+      const th = Math.atan2(y - b, x - a), ring = Math.floor(r * 7), seg = Math.floor((th + Math.PI) / (6.2832 / Math.max(6, ring * 7)) + (ring % 2) * 0.5);
+      const joint = (r * 7) % 1 < 0.12 || ((th + Math.PI) / (6.2832 / Math.max(6, ring * 7)) + (ring % 2) * 0.5) % 1 < 0.08;
+      const spike = 0.56 * Math.pow(Math.abs(Math.cos(th * 4)), 6) + 0.12;
+      let c = joint ? '#5a463e' : stone_[Math.floor(A.hash2(seg, ring) * 3)];
+      if (r > 0.93) c = '#4a3630'; else if (r > 0.86) c = '#e0ac34';
+      if (r < spike) c = r > spike - 0.03 ? '#4a2c08' : th % 0.7854 > 0 ? '#e0ac34' : '#a8741c';
+      if (r < 0.1) c = '#b42438';
+      gx.fillStyle = c; gx.fillRect(x, y, 1, 1);
+    }
   }
-};
-walls();
+};walls();
 
 // ---- the things: each drawn once, then stood about as often as wanted
 const sprites = [], W0 = 260, H0 = 220, AX = 130, AY = 190;
@@ -183,11 +195,22 @@ const far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 // the gate puppets, their three strings tied far off in the district, and where a swat sends you
 const guards = [0, 1, 2].map(k => {
   const gate = GATES[k], all = spots(k), at = d => all.filter(p => p[2]).reduce((a, b) => (Math.abs(far(b, gate) - d) < Math.abs(far(a, gate) - d) ? b : a));
-  const post = at(52), start = at(190), taken = [gate, post];
-  if (k === 0) taken.push(GATES[3]); else taken.push(GATES[k - 1]);
-  const pegs = [0, 1, 2].map(() => { const p = all.reduce((a, b) => (Math.min(...taken.map(t => far(t, b))) > Math.min(...taken.map(t => far(t, a))) ? b : a)); taken.push(p); return p; });
-  for (const p of [post, start, ...pegs]) keep.push([...art(p), 24]);
-  return { post, start, pegs };
+  const post = at(52), start = at(190);
+  for (const p of [post, start]) keep.push([...art(p), 24]);
+  return { post, start };
+});
+// who wants help in each district: one waiting, four hung up, five things dropped, well apart from each other
+const tasks = [0, 1, 2, 3].map(k => {
+  const all = spots(k), by = (q, d) => all.reduce((a, b) => (Math.abs(far(b, q) - d) < Math.abs(far(a, q) - d) ? b : a));
+  const npc = k === 3 ? by([THEATRE[0], THEATRE[1] + 60], 0) : by(guards[k].start, 70);
+  const taken = [npc, ...(k < 3 ? [guards[k].post, GATES[k], k ? GATES[k - 1] : GATES[3]] : [GATES[2]])];
+  const apart = () => { const p = all.reduce((a, b) => (Math.min(...taken.map(t => far(t, b))) > Math.min(...taken.map(t => far(t, a))) ? b : a)); taken.push(p); return p; };
+  const free = [0, 1, 2, 3].map(apart), items = [0, 1, 2, 3, 4].map(apart);
+  // and the district's own activity: lamps and bells close together, hops and stalls further apart
+  const near = [...all].sort((a, b) => far(a, npc) - far(b, npc)), apartBy = [24, 55, 90, 26][k], game = [];
+  for (const p of near) { if (game.length < [5, 5, 3, 4][k] && far(p, npc) > 26 && [...game, ...free, ...items].every(q => far(p, q) > 20) && game.every(q => far(p, q) > apartBy)) game.push(p); }
+  for (const p of [npc, ...free, ...items, ...game]) keep.push([...art(p), 30]);
+  return { npc, free, items, game };
 });
 
 for (let k = 0; k < 4; k++) {
@@ -229,7 +252,8 @@ const data = {
   shapes: SHAPES, gates: GATES, theatre: THEATRE, river: pts(river), bridges: main[1].concat(LANES[1]).map(pts),
   sprites: sprites.map(s => [s.x, s.y, s.w, s.h, s.ax, s.ay, s.fx0, s.fx1, s.fd]),
   placed, puppets, signs: signs.map(([x, y, n]) => [Math.round(x), Math.round(y), n]),
-  guards: guards.map(g => ({ post: pts([g.post])[0], start: pts([g.start])[0], pegs: pts(g.pegs) })),
+  guards: guards.map(g => ({ post: pts([g.post])[0], start: pts([g.start])[0] })),
+  tasks: tasks.map(t => ({ npc: pts([t.npc])[0], free: pts(t.free), items: pts(t.items), game: pts(t.game) })),
 };
 const add = (id, text) => { const e = document.createElement('textarea'); e.id = id; e.textContent = text; e.style.display = 'none'; out.appendChild(e); };
 add('ground', ground.toDataURL('image/webp', 0.92)); add('things', sheet.toDataURL()); add('data', JSON.stringify(data));

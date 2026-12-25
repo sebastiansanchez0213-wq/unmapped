@@ -80,6 +80,11 @@ export function visit(state, name, words) {
 export function adminGo(state, player, go) {
   visit(state, go.planet);
   if (go.boss) boss(state, player, go.boss, go.at);
+  if (go.city) { // the gate of the city in Empyrean
+    const ws = state.worlds.Empyrean, out = Object.values(state.players).filter(p => p.area === 'planet');
+    for (const p of out) p.talk = null;
+    if (ws && out.length) jump(state, ws, out, player, 'city');
+  }
 }
 
 /** To the start of a boss fight, or its end (bossjump.js): land there, then set it up. N is the Puppet Master's end. */
@@ -141,7 +146,7 @@ export const CITY_LIST = [
   { id: 'gloamhold', name: 'GLOAMHOLD', planet: 'Osseon', at: () => doorstep(TOWNS[0]) },
   { id: 'tealmere', name: 'TEALMERE', planet: 'Osseon', at: () => doorstep(TOWNS[1]) },
   { id: 'ysmere', name: 'YSMERE', planet: 'Tempus', at: () => [GATE_X - 40, GATE_Y] },
-  ...['LANTERN', 'SAWDUST', 'CINDER', 'THEATRE'].map((name, i) => ({ id: `puppet${i}`, name, planet: 'Empyrean', at: () => (i === 3 ? [DOOR[0], DOOR[1] + 120] : districtStart(i)) })),
+  ...['THE WOOD', 'THE BAND', 'THE PAINT', 'THE HALL'].map((name, i) => ({ id: `puppet${i}`, name, planet: 'Empyrean', at: () => (i === 3 ? [DOOR[0], DOOR[1] + 120] : districtStart(i)) })),
 ];
 function toCity(state, player, id) {
   const c = CITY_LIST.find(q => q.id === id);

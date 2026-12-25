@@ -9,6 +9,11 @@ import { VIEW_W as W, VIEW_H as H } from '../sim/space.js';
 import { drawCrewMember } from './outfitart.js';
 import { drawText, textWidth } from './pixeltext.js';
 import { sfx } from './audio.js';
+import { G } from './g.js';
+import { drawPowerDemo, hasDemo } from './powerdemo.js';
+import { drawNew } from './movesnewart.js';
+import './movesnewart2.js'; // (the other seven add themselves to it)
+import { FOLLOWS } from '../sim/movesnew.js';
 
 const P = 3;
 let admin = false, slot = 0, hover = null, heard = 0, sent = '', shown = null, cheered = '', saw = 0;
@@ -101,7 +106,7 @@ export function moveInput(input, state, player, view, seen = [], fire = false) {
   }
   const grabbing = k.slots.includes('grapple');
   shown = all.find(t => t.key === k.lock) ?? (grabbing ? all.find(t => t.key === hover) : null) ?? null;
-  if (at && state.moveFx?.some(f => f.kind === 'bolt' && f.who === player.id)) { // shots in the air chase the mouse
+  if (at && state.moveFx?.some(f => (f.kind === 'bolt' || FOLLOWS.has(f.kind)) && f.who === player.id)) { // shots in the air chase the mouse
     const ax = Math.round(at.x), ay = Math.round(at.y), now = ax + ' ' + ay;
     if (sent !== now) { sent = now; out.push({ type: 'moveAim', ax, ay }); }
   } else sent = '';
@@ -126,7 +131,7 @@ export function moveInput(input, state, player, view, seen = [], fire = false) {
 }export const moveMenuUp = () => admin;
 
 // ---- the pictures ----
-const SOUND = { slash: ['tip', 70], dash: ['pop', 55], bolt: ['select', 45], hook: ['tip', 50], fireball: ['pop', 70], boom: ['splash', 100], impact: ['glass', 45], thunder: ['splash', 90], whip: ['tip', 100], pendulum: ['select', 60], cog: ['tip', 80], pulse: ['tip', 100], spikes: ['tip', 90], halo: ['glint', 90], stop: ['glass', 90], rewind: ['glint', 70], beam: ['select', 90], echo: ['glass', 80], aura: ['glint', 80], wisp: ['open', 40], blister: ['pop', 50], blink: ['glint', 90], pop: ['splash', 90] };
+const SOUND = { slash: ['tip', 70], dash: ['pop', 55], bolt: ['select', 45], hook: ['tip', 50], fireball: ['pop', 70], boom: ['splash', 100], impact: ['glass', 45], thunder: ['splash', 90], whip: ['tip', 100], pendulum: ['select', 60], cog: ['tip', 80], pulse: ['tip', 100], spikes: ['tip', 90], halo: ['glint', 90], stop: ['glass', 90], rewind: ['glint', 70], beam: ['select', 90], echo: ['glass', 80], aura: ['glint', 80], wisp: ['open', 40], riptide: ['splash', 80], wash: ['splash', 60], geyser: ['crumble', 60], snowball: ['open', 60], snowburst: ['crumble', 90], iceroad: ['glass', 60], quiet: ['close', 90], hushed: ['tip', 60], noise: ['roar', 80], fork: ['tip', 80], ring: ['glint', 70], strings: ['tip', 80], snap: ['swing', 70], doll: ['pop', 70], fluff: ['tip', 40], swap: ['glint', 80], blister: ['pop', 50], blink: ['glint', 90], pop: ['splash', 90] };
 
 /** 7 by 7 pictures, one to an ability. */
 const ICONS = {
@@ -146,6 +151,10 @@ const ICONS = {
   veil: '..###../.#...#./#..#..#/#.###.#/#..#..#/.#...#./..###..', echo: '....#../..#..#./#..#..#/#..#..#/#..#..#/..#..#./....#..',
   halo: '..###../.#...#./..###../...#.../..###../..###../.#####.',
   rod: '..###../.#####./#######/#######/.#####./.......' + '/.......',
+  riptide: '.....##/...###./.###..#/##..##./..##..#/###..##/.....#.', geyser: '.#.#.#./#..#..#/...#.../..###../..###../.#####./#.###.#',
+  snowball: '..###../.#..##./#....##/#..####/######./.####.#/......#', iceslide: '.##..../.##..../.####../.#####./......./#######/.....#.',
+  quiet: '..###../..###../.#...#./#..#..#/#.#.#.#/#.....#/.#####.', fork: '#...#../#...#../#...#.#/#...#../.###.#./..#..../..#....',
+  strings: '......#/.....#./#...#../.#.#.../..#.#../.#...#./#......', doll: '..###../..#.#../..###../#######/..###../..#.#../.##.##.',
 };
 export function icon(ctx, id, x, y, s = 3) {
   ctx.fillStyle = rgb(MOVES[id][3]);
@@ -331,7 +340,7 @@ function burn(ctx, f, x, y, clock) {
   for (let i = 0; i < 7; i++) { const t = (clock * 1.4 + i * 23) % 60; px(ctx, x + (rnd(f.n, i) - 0.5) * 80 * S + Math.sin(t * 0.2 + i) * 5, y - t * 1.3 * S, 3, `rgba(255,${200 - t * 2},80,${(1 - t / 60) * k})`); }
 }
 
-const HITS = { cloud: ['255,255,255', '170,215,250'], slash: ['255,255,255', '150,200,255'], bolt: ['224,255,232', '80,230,130'], hook: ['255,236,190', '220,160,80'], fire: ['255,240,170', '255,120,40'] };
+const HITS = { cloud: ['255,255,255', '170,215,250'], slash: ['255,255,255', '150,200,255'], bolt: ['224,255,232', '80,230,130'], hook: ['255,236,190', '220,160,80'], fire: ['255,240,170', '255,120,40'], water: ['232,246,255', '63,156,240'], snow: ['255,255,255', '166,185,226'], hum: ['224,204,244', '138,92,192'], gold: ['255,240,168', '216,148,44'] };
 function impact(ctx, f, x, y) {
   const u = f.t / f.life, [a, b] = HITS[f.col] ?? HITS.slash;
   if (f.t < 5) disc(ctx, x, y, 17 - f.t * 2, `rgba(${a},0.95)`);
@@ -350,6 +359,7 @@ export function drawMoves(ctx, state, cx, cy, clock, where = state.landed, layer
   }
   const all = (state.moveFx ?? []).filter(f => f.on === where);
   if (layer === 'ground') {
+    for (const f of all) drawNew(ctx, f, 'ground', state, cx, cy, clock, me);
     for (const f of all) if (f.kind === 'bump') bumpAt(ctx, f, f.x - cx, f.y - cy - (f.lift ?? 0), me, cx, cy);
     for (const f of all) {
       const x = f.x - cx, y = f.y - cy - (f.lift ?? 0);
@@ -360,6 +370,7 @@ export function drawMoves(ctx, state, cx, cy, clock, where = state.landed, layer
   }
   for (const f of all) {
     const x = f.x - cx, y = f.y - cy - (f.lift ?? 0), p = state.players[f.who];
+    if (drawNew(ctx, f, 'air', state, cx, cy, clock, me)) continue;
     if (f.kind === 'slash') slash(ctx, f, x, y);
     else if (f.kind === 'dash') dashTrail(ctx, f, cx, cy, p?.outfit);
     else if (f.kind === 'bolt') bolt(ctx, f, x, y, cx, cy);
@@ -697,6 +708,14 @@ function bumpAt(ctx, f, x, y, p, cx, cy) {
 // ---- the hidden items: each is a real thing, lying under something ----
 // O outline, A its colour, B light, C dark, W white, . nothing
 const ITEM_ART = {
+  riptide: ['...OOOO...', '..OBBAAO..', '.OBWBAAAO.', '.OBAOOACO.', 'OBAOBAOACO', 'OBAOAOOACO', 'OAAAOOACCO', '.OCAAACCO.', '..OOCCOO..', '....OO....'],
+  geyser: ['....WW....', '..W.WW.W..', 'OO......OO', 'OBOO..OOAO', 'OBAAOOAACO', '.OBAAAACO.', '..OOAAOO..', '...OAAO...', '..OBAACO..', '.OOOOOOOO.'],
+  snowball: ['...OOOO...', '.OOBWBAOO.', '.OBWWBAAO.', 'OBWWBAAACO', 'OBBCCBAACO', 'OAACBCAACO', 'OAAACCAACO', '.OAAAACCO.', '.OOACCCOO.', '...OOOO...'],
+  iceslide: ['.OOO......', 'OBAAO.....', 'OBAAO.....', 'OBAAAOO...', 'OBAAAAAOO.', 'OCCCCCCCCO', '.OO.OO.OO.', 'OWWWWWWWWO', '.OOOOOOOWO', '.......OO.'],
+  quiet: ['...OOOO...', '...OCCO...', '..OOOOOO..', '...OBAO...', '..OBAAAO..', '.OBWAAACO.', '.OBAAAACO.', '.OBAAAACO.', '.OCAACCCO.', '..OOOOOO..'],
+  fork: ['.OO....OO.', 'OBO....OAO', 'OBO....OAO', 'OBO....OAO', 'OBAO..OACO', '.OBAOOACO.', '..OOAAOO..', '...OBAO...', '...OACO...', '....OO....'],
+  strings: ['.......OOO', '......OWBO', '.....OWBO.', '....OBAO..', '...OBAO.A.', '..OBAO.A.A', '.OBOAO.A.A', 'OBOOO...AA', 'OACO.AAAA.', '.OOAA.....'],
+  doll: ['...OOOO...', '..OBAAAO..', '..OOAWAO..', '..OAAAAO..', 'OOOOWOOOO.', 'OAOBWAOAO.', '.OOAWAOO..', '..OAWAO...', '..OCOCO...', '..OO.OO...'],
   slash: ['.......OW.', '......OWBO', '.....OWBO.', '....OWBO..', '.O.OWBO...', '.OOWBO....', '..OBO.....', '.OCCOO....', 'OCCO......', '.OO.......'],
   dash: ['..OOOO....', '.OBAAAO...', '.OAAAAO...', '.OAAAAOW..', '.OAAAAO.WW', '.OAAAAOOO.', '.OACAAAAAO', '.OCCCCCCCO', '..OOOOOOO.', '.W.WW.....'],
   blink: ['.OOOOOOOO.', 'OCAAAAAAAO', 'OCABBBBBAO', 'OCAAAWAAAO', 'OCAAWWWAAO', 'OCAAAWAAAO', 'OCABBBBBAO', 'OCAAAAAAAO', 'OOWWWWWWWO', '.OOOOOOOO.'],
@@ -809,6 +828,7 @@ export function hudMoves(ctx, state, player) {
   const s = !player.engrave && nearSpot(state, player), id = s && (s.holds ?? s.id);
   if (s && !admin && MOVES[id] && !carried(k).includes(id)) {
     const [name, about, , col, thing] = MOVES[id], r = [W / 2 - 270, H - 208, 540, 124];
+    if (hasDemo(id)) { const d = [W / 2 - 230, 36, 460, 220]; ctx.save(); drawPowerDemo(new G(ctx), player.outfit, id, ...d); ctx.restore(); ctx.fillStyle = rgb(col); ctx.fillRect(d[0], d[1], d[2], 3); ctx.fillRect(d[0], d[1] + d[3] - 3, d[2], 3); ctx.fillRect(d[0], d[1], 3, d[3]); ctx.fillRect(d[0] + d[2] - 3, d[1], 3, d[3]); } // you, doing it
     box(ctx, r, rgb(col));
     item(ctx, id, r[0] + 30, r[1] + 26, 4);
     small(ctx, `${thing ?? 'YOU FOUND'}: ${name}`, W / 2, r[1] + 12, rgb(col), 2);

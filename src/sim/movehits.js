@@ -38,6 +38,7 @@ export function enemies(state) {
   const add = (x, y, r, key, health, hit, more) => list.push({ x, y, r, key, ...health, hit, ...more });
 
   if (state.landed === 'Stormloom') list.push(...targetsIn(state, ws)); // the Stillers and their bosses, under the sky city
+  if (WORLDS[state.landed]?.foes && state.worlds?.[state.landed]) list.push(...WORLDS[state.landed].foes(state, ws)); // the new planets' own creatures
 
   // the test yard's punching bags
   if (state.landed === 'Proving') (ws.bags ?? []).forEach((b, k) => {
@@ -84,7 +85,7 @@ export function enemies(state) {
 
   // Flesheng's mites, Doodlum's scribbles, Circuitra's bugs
   for (const q of ws.pests ?? []) add(q.x, q.y, 14, 'q' + q.n, bar(q, q.hp, 8), (p, out, dmg) => { q.flash = 9; if (wound(state, q, dmg, 8) && --q.hp <= 0) ws.pests = ws.pests.filter(o => o !== q); }, { pull: (x, y) => { q.x = x; q.y = y; }, push: (dx, dy) => { q.x += dx * 0.3; q.y += dy * 0.3; } });
-  (ws.hounds ?? []).forEach((h, k) => add(h.x, h.y - 10, 24, 'h' + k, bar(h, 1, 20), (p, out, dmg) => { if (!wound(state, h, dmg, 20)) return; ws.hounds = ws.hounds.filter(o => o !== h); say(p, 'RUBBED OUT!'); }, { pull: (x, y) => { h.x = x; h.y = y; }, push: (dx, dy) => { h.x += dx * 0.4; h.y += dy * 0.4; } }));
+  (ws.hounds ?? []).forEach((h, k) => add(h.x, h.y - 10, 24, 'h' + k, bar(h, 1, 20), (p, out, dmg) => { if (!wound(state, h, dmg, 20)) return; ws.hounds = ws.hounds.filter(o => o !== h); say(p, 'RUBBED OUT!'); }, { pull: (x, y) => { h.x = x; h.y = y + 10; }, push: (dx, dy) => { h.x += dx * 0.4; h.y += dy * 0.4; } }));
   (ws.bats ?? []).forEach((b, k) => add(b.x, b.y - 30, 24, 'w' + k, bar(b, 1, 12), (p, out, dmg) => { if (!wound(state, b, dmg, 12)) return; ws.bats = ws.bats.filter(o => o !== b); say(p, 'RUBBED OUT!'); }, { pull: (x, y) => { b.x = x; b.y = y + 30; } }));
   (ws.bugs ?? []).forEach((b, k) => { if (!b.dead) add(b.x, b.y, 24, 'g' + k, bar(b, 1, 16), (p, out, dmg) => { if (!wound(state, b, dmg, 16)) return; b.dead = 3000; ws.debugged++; say(p, 'DEBUGGED'); }, { pull: (x, y) => { b.x = x; b.y = y; } }); });
 

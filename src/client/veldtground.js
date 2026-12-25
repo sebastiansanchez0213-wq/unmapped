@@ -26,6 +26,10 @@ function water(x, y, d, dye) { // d: dots in from the edge
   if (d < 1.3) return r < 0.6 ? '#b8e4d8' : '#78bcc4'; const s = hash(floor((x + y * 5) / 9), y, 48); return y % 6 === 0 && s < 0.24 && (x + y * 5) % 9 < 6 ? (d > 5.5 ? '#5aa4bc' : '#a8dcd8') : c;
 }
 function paved(q, x, y, u, v, half) { // a street's own stuff: u along it, v across it, in dots
+  if (q === 'main') { // a stage floor: boards across, a gold edge, and a dark line where the strings hang over it
+    const d = abs(v), n = floor(u / 6), m = ((floor(u) % 6) + 6) % 6, k = hash(n, 11, 3), col = k < 0.3 ? '#a06a42' : k > 0.75 ? '#bc8654' : '#ae7849'; if (d > half - 1.2) return '#4a2a24'; if (d > half - 3.2) return (floor(u) % 9 === 0) ? '#a8702c' : '#e0a838'; if (d > half - 4) return '#5c3428';
+    return m === 5 ? tone(col, -0.34) : m === 0 ? tone(col, 0.13) : hash(x, y, 5) < 0.02 ? tone(col, -0.2) : (d > half - 6 && m === 2) ? '#6a4028' : col;
+  }
   if (q === 'gate') {
     const n = floor(u / 5), h = min(half - 2, 8) + floor(hash(n, 4, 3) * 3) - 1, d = abs(v), out = hash(floor(n / 7), 9, 2) < 0.16 || hash(n, 9, 2) < 0.05;
     if (!out && d < h) { const m = ((floor(u) % 5) + 5) % 5, k = hash(n, 1, 7), col = '#a8764a'; let c = k < 0.3 ? tone(col, -0.12) : k > 0.78 ? tone(col, 0.12) : col; return m === 4 ? tone(col, -0.36) : m === 0 ? tone(c, 0.12) : d > h - 1.6 ? tone(c, -0.2) : m === 2 && abs(d - h + 3) < 0.7 ? tone(col, -0.4) : c; }
@@ -44,10 +48,10 @@ function colour(x, y) {
     else { if (d < 1) return tone(EARTH, -0.5); if (d < 4.5) return r > 0.94 ? tone(EARTH, -0.12) : tone(EARTH, 0.3); if (d < 5.5) return tone(q ? EARTH : GRASS, -0.2); }
   }
   let best = 1e9, at = null, u = 0, v = 0; const fray = (fbm(x, y, 8, 3) - 0.5) * 30 + (hash(x >> 1, y >> 1, 6) - 0.5) * 6;
-  for (const s of C.lanes) { const a = X - s.ax, b = Y - s.ay, t = a * s.dx + b * s.dy, T = max(0, min(s.n, t)), side = b * s.dx - a * s.dy, d = (t === T ? abs(side) : hypot(a - s.dx * T, b - s.dy * T)) - s.w; if (d < best) { best = d; at = s; u = (s.u + T) / 4; v = side / 4; } }
+  for (const s of C.lanes) { const a = X - s.ax, b = Y - s.ay, t = a * s.dx + b * s.dy, T = max(0, min(s.n, t)), side = b * s.dx - a * s.dy, d = (t === T ? abs(side) : hypot(a - s.dx * T, b - s.dy * T)) - s.w; if ((at?.q === 'main' && best < 0 ? s.q === 'main' && d < best : d < best || (s.q === 'main' && d < 0))) { best = d; at = s; u = (s.u + T) / 4; v = side / 4; } }
   let sq = null; for (const s of C.sq) { const d = max(abs(X - s[1]) * 0.8, abs(Y - s[2]) * 1.15) * 0.6 + hypot(X - s[1], (Y - s[2]) * 1.3) * 0.5 - s[3]; if (d + fray * 0.5 < 0 && d < best + 60) { sq = s; best = min(best, d); } }
   if (sq && sq[0] !== 'field') { const a = (X - sq[1]) / 4, b = (Y - sq[2]) / 4 * 1.3; if (sq[0] === 'loom' || sq[0] === 'dye') { const m = abs(a) + abs(b), n = floor(m / 6), on = m < sq[3] / 5.4 && n % 3 !== 2; if (on) { const c = sq[0] === 'loom' ? ['#c89c5c', '#6a5268', '#a8505a', '#665268'][(n * 2 + (floor((a - b + 400) / 6) % 2)) % 4] : ['#d0c4b0', '#6a90a0', '#c8b49a', '#b8788a'][(n * 2 + (floor((a - b + 400) / 6) % 2)) % 4]; return (floor(a + b + 600) % 6 === 0 || floor(a - b + 600) % 6 === 0) ? tone(c, -0.2) : blob(x, y, c, 9, 0.06); } } return sq[0] === 'gate' ? stone(x, y, blob(x, y, '#b8987a', 9, 0.06)) : paved(sq[0], x, y, 0, 99, 0); }
-  if (at && best + fray < 0) { if (at.q === 'field' || best > -14 && at.q !== 'dye' && at.q !== 'loom') { if (at.q === 'field') return blob(x, y, '#c08c56', 20, 0.08); } return paved(at.q, x, y, u, v, at.w / 4); }
+  if (at && at.q === 'main' && best < 0) return paved('main', x, y, u, v, at.w / 4); if (at && best + fray < 0) { if (at.q === 'field' || best > -14 && at.q !== 'dye' && at.q !== 'loom') { if (at.q === 'field') return blob(x, y, '#c08c56', 20, 0.08); } return paved(at.q, x, y, u, v, at.w / 4); }
   if (at && best + fray < 5 && at.q !== 'field') return tone(q === 'dye' ? CLAY : q === 'loom' ? LOAM : EARTH, -0.22);
   const g = fbm(x + 50, y, 24, 37) + (hash(x >> 1, y, 38) - 0.5) * 0.05; let base;
   if (q === 'gate') base = g > 0.6 ? GRASS : EARTH; else if (q === 'wool') base = g > 0.52 ? '#94904a' : g < 0.34 ? EARTH : '#a89850'; else if (q === 'dye') base = g > 0.66 ? '#7f8c5a' : CLAY; else if (q === 'loom') base = g > 0.62 ? '#6f7650' : LOAM; else base = g > 0.6 ? GRASS : g < 0.33 ? EARTH : GOLD;
@@ -71,6 +75,31 @@ export function ahead(cx, cy, budget = 2) {
   const i0 = floor(cx / SIDE), j0 = floor(cy / SIDE); if (made.size > 420) made.clear();
   for (const r of [0, 1, 2]) for (let j = j0 - r; j <= j0 + 5 + r; j++) for (let i = i0 - r; i <= i0 + 8 + r; i++) if ((j === j0 - r || j === j0 + 5 + r || i === i0 - r || i === i0 + 8 + r || r === 0) && want(i, j) && r && --budget <= 0) return;
 }const want = (i, j) => { const k = i * 1000 + j; if (made.has(k)) return false; made.add(k); ground(nowhere, i * SIDE + 1, j * SIDE + 1, 1, 1); return true; };
+
+// ---- the same ground in another state: under snow, or with the colour run out of it. Laid over it tile by tile.
+const other = { snow: new Map(), grey: new Map() }, OF = { snow: 'wool', grey: 'dye' }, AREA = { snow: [3500, 1850, 7850, 4250], grey: [6350, 2850, 9050, 8050] };
+const small = () => Object.assign(document.createElement('canvas'), { width: N, height: N });
+function redone(i, j, how) {
+  const m = other[how], key = i * 1000 + j; let c = m.get(key); if (c !== undefined) return c; if (m.size > 520) m.clear(); const X0 = i * SIDE, Y0 = j * SIDE, want = OF[how]; if (X0 + SIDE < AREA[how][0] || X0 > AREA[how][2] || Y0 + SIDE < AREA[how][1] || Y0 > AREA[how][3]) { m.set(key, null); return null; }
+  c = small(); const k = c.getContext('2d', { willReadFrequently: true }); k.imageSmoothingEnabled = false; k.save(); k.scale(0.25, 0.25); ground(k, X0, Y0, SIDE, SIDE); k.restore(); const im = k.getImageData(0, 0, N, N), d = im.data; let any = false;
+  for (let b = 0; b < N; b++) for (let a = 0; a < N; a++) {
+    const x = i * N + a, y = j * N + b, X = x * 4 + 2, Y = y * 4 + 2, C = patch(X, Y), p = (b * N + a) * 4; let q = C.q; if (q === 0) q = quarterAt(X + (fbm(x, y, 18, 91) - 0.5) * 60, Y + (fbm(x, y, 18, 92) - 0.5) * 60); if (q !== want) { d[p + 3] = 0; continue; } any = true;
+    if (how === 'grey') { const l = round((d[p] * 0.34 + d[p + 1] * 0.5 + d[p + 2] * 0.16) * 0.9 + 18); d[p] = l; d[p + 1] = l; d[p + 2] = l + 5; continue; }
+    if (C.wet && bank(X, Y, C.wet) < 6) { d[p] = d[p] * 0.5 + 100; d[p + 1] = d[p + 1] * 0.5 + 112; d[p + 2] = d[p + 2] * 0.5 + 122; continue; }
+    const lane = C.lanes.some(s => { const e = X - s.ax, h = Y - s.ay, t = max(0, min(s.n, e * s.dx + h * s.dy)); return hypot(e - s.dx * t, h - s.dy * t) < s.w - 8; }), n = fbm(x, y, 20, 77) + (hash(x >> 1, y >> 1, 78) - 0.5) * 0.06, lim = lane ? 0.55 : 0.36;
+    if (n > lim) { const s = fbm(x, y, 13, 79), z = hash(x, y, 80), v = n < lim + 0.02 ? [176, 192, 214] : s > 0.58 ? [246, 249, 252] : s < 0.4 ? [212, 222, 236] : [230, 237, 246]; d[p] = v[0] - (z < 0.02 ? 24 : 0); d[p + 1] = v[1] - (z < 0.02 ? 20 : 0); d[p + 2] = v[2]; } else { d[p] = d[p] * 0.62 + 58; d[p + 1] = d[p + 1] * 0.64 + 66; d[p + 2] = d[p + 2] * 0.62 + 86; }
+  }
+  if (!any) { m.set(key, null); return null; } k.putImageData(im, 0, 0); m.set(key, c); return c;
+}
+/** Lay it wherever still(x, y): whole tiles, and at the edge of a thaw smaller pieces. */
+export function laid(ctx, cx, cy, how, still) {
+  const A = AREA[how]; if (cx > A[2] || cx + 960 < A[0] || cy > A[3] || cy + 640 < A[1]) return; for (let j = floor(cy / SIDE); j * SIDE < cy + 640; j++) for (let i = floor(cx / SIDE); i * SIDE < cx + 960; i++) {
+    const X = i * SIDE, Y = j * SIDE, on = [still(X, Y), still(X + SIDE, Y), still(X, Y + SIDE), still(X + SIDE, Y + SIDE), still(X + 64, Y + 64)], n = on.filter(Boolean).length; if (!n) continue; const c = redone(i, j, how); if (!c) continue; if (n === 5) { ctx.drawImage(c, X - cx, Y - cy, SIDE, SIDE); continue; }
+    for (let b = 0; b < 8; b++) for (let a = 0; a < 8; a++) { const x = X + a * 16, y = Y + b * 16; if (still(x + (hash(x, y, 1) - 0.5) * 70, y + (hash(x, y, 2) - 0.5) * 70)) ctx.drawImage(c, a * 4, b * 4, 4, 4, x - cx, y - cy, 16, 16); }
+  }
+}
+/** One tile a frame, just outside the window. */
+export function laidAhead(cx, cy, snow, grey) { for (const how of ['snow', 'grey']) { if (how === 'snow' ? !snow : !grey) continue; const A = AREA[how]; if (cx > A[2] + 300 || cx + 1260 < A[0] || cy > A[3] + 300 || cy + 940 < A[1]) continue; for (let j = floor(cy / SIDE) - 2; j * SIDE < cy + 860; j++) for (let i = floor(cx / SIDE) - 2; i * SIDE < cx + 1180; i++) if (!other[how].has(i * 1000 + j)) { redone(i, j, how); return; } } }
 
 // ---- bridges: planks over the water, rope rails on both sides
 const ROPE = '#d8bc88', WOOD = '#8a5a38';

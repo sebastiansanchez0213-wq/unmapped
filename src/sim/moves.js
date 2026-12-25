@@ -8,6 +8,7 @@ import { register, propsTick } from './props.js';
 import { groundAt } from './stormloom.js';
 import { shipPlace } from './primer.js';
 import { inSewer } from './works.js';
+import { NEW_MOVES, STEPS, castNew, pressAgain, tidy, shed, iceDash, forkHears } from './movesnew.js';
 
 // id: [name, what it does, ticks before it can be used again, colour, the magic item it comes from]
 export const MOVES = {
@@ -33,13 +34,22 @@ export const MOVES = {
   gustdash: ['GUST DASH', 'Dash, and throw everything near you aside.', 30, [200, 235, 255], 'THE WINDCALLER'],
   springdash: ['SPRING DASH', 'Bounce forward. Press again in the air: two more bounces, each one farther.', 30, [200, 255, 190], 'THE COILED STEM'],
   rod: ['CLOUD SHOT', 'A little piece of cloud, thrown where you aim. It hurts what it hits.', 20, [196, 232, 255], 'NIMBUS\'S CLOUD'], // (lent in the Works, and sold there afterwards)
+  // two for each of the newest places (movesnew.js)
+  riptide: ['RIPTIDE', 'A current carries you. Steer with your keys; step back in at either end.', 120, [104, 176, 250], 'THE TIDE SHELL'],
+  geyser: ['GEYSER', 'The sea hurls you the way you hold, or what you point at. Three in a row.', 130, [150, 214, 250], 'THE WHALE\'S BREATH'],
+  snowball: ['SNOWBALL', 'It rolls, grows and picks things up. Press again and it bursts.', 46, [201, 217, 249], 'THE COLD MARBLE'],
+  iceslide: ['ICE SLIDE', 'A dash that leaves a road of ice. Nobody but you can stand up on it.', 44, [127, 186, 232], 'THE KING\'S SKATE'],
+  quiet: ['BOTTLED QUIET', 'Silence: blows go into the jar. Then the cork flies, and out they come.', 170, [205, 184, 232], 'THE STOPPERED JAR'],
+  fork: ['TUNING FORK', 'It hums. Strike in time with it: the fourth blow is the great one.', 150, [98, 206, 186], 'THE FORK THAT HUMS'],
+  strings: ['PUPPET STRINGS', 'A creature fights for you. Press again on another to tie the two.', 110, [255, 200, 60], 'THE GOLD NEEDLE'],
+  doll: ['DOLL DOUBLE', 'A rag doll of you takes the blows. Press again to change places with it.', 60, [226, 152, 128], 'THE BUTTON DOLL'],
 };
 /** Still being worked on: kept out of the game (and its hidden spots) until the pictures are right. */
 export const HELD_BACK = {};
 for (const id of ['whip']) { HELD_BACK[id] = MOVES[id]; delete MOVES[id]; }
 export const MOVE_IDS = Object.keys(MOVES);
 /** A dash that does something more. They all burst forward like a dash first. */
-export const DASHES = new Set(['dash', 'slashdash', 'gustdash', 'springdash', 'echodash']);
+export const DASHES = new Set(['dash', 'slashdash', 'gustdash', 'springdash', 'echodash', 'iceslide']);
 /** These are held and let go: the longer the hold, the more of it. */
 export const CHARGED = new Set(); // (none for now: the charge dash, the slam and the old held greatsword were taken out; the echo dash stayed)
 /** Pressed once they are on, pressed again they are off. Two of them run down a meter while on, which fills again. */
@@ -55,8 +65,11 @@ export const PASSIVE = new Set();
 /** Where the hidden ones lie: two to a planet. */
 export const HIDDEN = {
   Primer: ['blink'], Stormloom: ['float', 'thunder', 'gustdash'], Corona: ['pulse', 'springdash'], Flesheng: ['grapple', 'slashdash'], Osseon: ['spikes', 'wisps'],
-  Tempus: ['pendulum', 'cog', 'echodash'], Circuitra: ['homing', 'beam'], Derma: ['echo'], Empyrean: ['fire', 'halo'],
+  Tempus: ['pendulum', 'cog', 'echodash'], Circuitra: ['homing', 'beam'], Derma: ['echo'], Empyrean: ['fire', 'halo', 'strings', 'doll'],
+  Fathom: ['riptide', 'geyser'], Coldcourt: ['snowball', 'iceslide'], Hush: ['quiet', 'fork'],
 };
+/** Places kept free for some of them by the planets themselves: { planet: { id: [x, y] } }. The rest are found by spots(). */
+export const KEPT = { Fathom: { riptide: [1800, 9150], geyser: [9060, 9240] }, Coldcourt: { snowball: [17620, 1560], iceslide: [4850, 5630] }, Hush: { fork: [23150, 1180], quiet: [15820, 11480] }, Empyrean: { strings: [22764, 16400], doll: [26290, 15610] } };
 export const RANGE = 460;
 export function kit(player) {
   const k = (player.kit ??= { slots: ['slash', 'dash'], cool: [0, 0, 0], n: 0 });
@@ -99,8 +112,12 @@ export function spots(state) {
   if (all[name]?.length === list.length && all[name].every((s, k) => s.id === list[k])) return byShip(state, all[name]);
   const p = Object.values(state.players).find(q => q.area === 'planet');
   if (!p || (name !== 'Primer' && !world(state))) return null;
+  const had = all[name] ?? []; // (a save from before some of these were hidden here keeps the ones it had)
   all[name] = list.map((id, k) => {
+    const old = had.find(s => s.id === id);
+    if (old && (name !== 'Empyrean' || (old.open && free(state, old.x, old.y, p)))) return old; // (the city there was built anew: what still lay hidden in the old one is laid out again)
     const made = (x, y) => ({ id, x, y, hits: 0, open: false, taken: false });
+    if (KEPT[name]?.[id]) return made(...KEPT[name][id]);
     if (name === 'Primer') return made(2420, 930);
     for (let n = 0; n < 240; n++) { // far from the landing place, and off in a different direction each
       const a = k * 2.9 + n * 0.83 + name.length, r = 2600 + k * 700 + (n % 7) * 130 - Math.floor(n / 30) * 280, x = Math.round(p.x + Math.cos(a) * r), y = Math.round(p.y + Math.sin(a) * r);
@@ -120,7 +137,7 @@ function byShip(state, list) {
 }
 /** An uncovered item within reach. */
 export const nearSpot = (state, p) => (p.area === 'planet' && !p.puppet ? spots(state)?.find(s => s.open && Math.hypot(s.x - p.x, s.y - p.y) < 75) : null);
-function add(state, o) {
+export function add(state, o) {
   const f = { t: 0, on: state.landed, n: (state.moveN = (state.moveN ?? 0) + 1), ...o };
   (state.moveFx ??= []).push(f);
   if (state.moveFx.length > 160) state.moveFx.splice(Math.max(0, state.moveFx.findIndex(q => q.life < 1e8)), 1); // (bolts still flying and your companions are kept)
@@ -129,13 +146,14 @@ function add(state, o) {
 
 /** What each kind of blow takes off a health bar. */
 const DAMAGE = { stone1: 3, stone2: 5, stone3: 8, slash: 3, cloud: 3, fog: 1, arc: 2, bolt: 2, hook: 2, fire: 4, spark: 5, blood: 3, bone: 4, soul: 2, light: 4 };
-const crew = state => Object.values(state.players).filter(q => q.area === 'planet' && !q.deep);
+export const crew = state => Object.values(state.players).filter(q => q.area === 'planet' && !q.deep);
 /** A blow on one creature: it is shoved away from (x, y), hurt, and a burst marks the spot. */
-function strike(state, p, t, x, y, push, col, dmg) {
+export function strike(state, p, t, x, y, push, col, dmg) {
   const d = Math.hypot(t.x - x, t.y - y) || 1;
   t.push?.((t.x - x) / d * push * 0.4, (t.y - y) / d * push * 0.4);
   t.hit?.(p, crew(state), dmg ?? DAMAGE[col] ?? 3);
   add(state, { kind: 'impact', x: t.x, y: t.y - 14, life: 16, col, lift: p.lift ?? 0, on: state.landed });
+  if (col !== 'hum') forkHears(state, p, t.x, t.y); // (a tuning fork near by answers)
 }
 /** Everything within r of (x, y). */
 function blast(state, p, x, y, r, push, col) {
@@ -170,6 +188,10 @@ function use(state, p, c) {
   if (id === 'float' && p.power?.kind === 'float' && p.area === 'planet') return land(state, p); // the same key brings you down
   if (id === 'veil' && p.power?.kind === 'veil') { p.power.life = p.power.t + 1; return; }
   if (id === 'stop') { const on = state.moveFx?.find(f => f.kind === 'stop' && f.who === p.id && f.life > 1e8); if (on) { on.life = on.t + 24; return; } }
+  if (NEW_MOVES.has(id)) { // (these may mean something else when pressed again; aboard, only the slide)
+    if (id !== 'iceslide' && p.area !== 'planet') return;
+    if (pressAgain(state, p, id, aim(state, p, c), c, slot)) return;
+  }
   const springOpen = id === 'springdash' && k.spring && k.spring.n > 0 && state.tick <= k.spring.until, bounceNo = springOpen ? 3 - k.spring.n : 0;
   const q = CHARGED.has(id) ? Math.min(1, (k.charging?.slot === slot ? k.charging.t : 0) / 60) : 0;
   if (CHARGED.has(id)) delete k.charging;
@@ -189,11 +211,12 @@ function use(state, p, c) {
   if (DASHES.has(id)) { // the way you are walking; standing still, toward the mouse (the better dashes do more on the way)
     const kx = p.keys?.x ?? 0, ky = p.keys?.y ?? 0, d = Math.hypot(kx, ky);
     const dx = d ? kx / d : a.dx, dy = d ? ky / d : a.dy;
-    add(state, { ...base, kind: 'dash', variant: id, m: id === 'chargedash' ? 1 + 2.2 * q : id === 'springdash' ? 1 + 0.3 * bounceNo : 1, cut: {}, dx, dy, face: p.face, life: 26, trail: [[p.x, p.y]] });
+    add(state, { ...base, kind: 'dash', variant: id, m: id === 'iceslide' ? 1.3 : id === 'chargedash' ? 1 + 2.2 * q : id === 'springdash' ? 1 + 0.3 * bounceNo : 1, cut: {}, dx, dy, face: p.face, life: 26, trail: [[p.x, p.y]] });
     if (deck) { p.vx = dx * 9; p.vy = dy * 9; }
     return;
   }
   face();
+  if (NEW_MOVES.has(id)) return castNew(state, p, id, a, base, k, slot);
   if (id === 'slingshot') { // a stone, lobbed as far as you held
     const far = 150 + 430 * q, d = Math.hypot(a.x - p.x, a.y - p.y) || 1, reach = a.t || Number.isFinite(c.ax) ? Math.min(far, d) : far, tx = p.x + a.dx * reach, ty = p.y + a.dy * reach, dur = 14 + Math.round(reach / 30);
     add(state, { ...base, kind: 'fireball', stone: q < 0.34 ? 'stone1' : q < 0.75 ? 'stone2' : 'stone3', q, sx: p.x, sy: p.y, tx, ty, z: 20, dur, life: dur, trail: [] });
@@ -307,7 +330,7 @@ function sendWisps(state, p, c) {
 }
 
 /** A knock on the world itself: whatever is drawn there shakes and sheds bits of itself (moveart.js). */
-const bump = (state, f, x, y) => add(state, { kind: 'bump', x, y, life: 20, lift: f.lift, on: f.on, who: f.who });
+export const bump = (state, f, x, y) => add(state, { kind: 'bump', x, y, life: 20, lift: f.lift, on: f.on, who: f.who });
 
 /** Ground you could stand on under you: no wall, and no sea that would have you. */
 const footing = (state, p) => free(state, p.x, p.y, p) && !world(state)?.wet?.(state.worlds[state.landed], p.x, p.y);
@@ -349,6 +372,7 @@ function step(state, f) {
   f.t++;
   const p = state.players[f.who];
   if (!p) return;
+  if (STEPS[f.kind]) { if (f.on === state.landed) STEPS[f.kind](state, f, p); return; }
   const found = () => (f.key && f.on === state.landed ? targets(state).find(t => t.key === f.key) : null);
   if (f.kind === 'dash') {
     if (f.t <= 12) {
@@ -357,6 +381,7 @@ function step(state, f) {
       const v = f.variant;
       if (v === 'echodash') { if (f.t === 1) f.from = [f.x, f.y]; if (f.t === 12) add(state, { kind: 'echoghost', who: f.who, x: p.x, y: p.y, ex: p.x, ey: p.y, sx: f.from[0], sy: f.from[1], face: f.face, life: 46, cut: {}, lift: f.lift, on: f.on }); }
       if (v === 'springdash' && f.t === 12) add(state, { kind: 'impact', x: p.x, y: p.y, life: 14, col: 'cloud', lift: f.lift, on: f.on });
+      if (v === 'iceslide' && p.area === 'planet') iceDash(state, f, p);
       if (p.area === 'planet' && v && v !== 'dash') {
         if (v === 'slashdash') { for (const q of targets(state)) if (!f.cut[q.key] && Math.hypot(q.x - p.x, q.y - p.y) < q.r + 64) { f.cut[q.key] = 1; strike(state, p, q, p.x, p.y, 50, 'slash'); } } // cuts whatever you pass, once each
         else if ((v === 'firedash' || v === 'frostdash') && f.t % 2 === 0) add(state, { kind: 'burn', x: p.x, y: p.y + 10, life: 120, s: 0.55, ice: v === 'frostdash', lift: f.lift, on: f.on, who: f.who }); // a trail that stays
@@ -632,6 +657,7 @@ function strip(state, p) {
   if (p.power?.kind === 'veil' && p.power.hid) delete p.untouched;
   delete p.power;
   delete p.floatY;
+  shed(p);
   if (state.moveFx?.some(f => f.who === p.id)) state.moveFx = state.moveFx.filter(f => f.who !== p.id);
 }
 
@@ -643,6 +669,7 @@ export function movesTick(state) {
     for (const id of ['veil', 'stop']) if (p.kit.juice?.[id] < JUICE && !toggledOn(state, p, id)) p.kit.juice[id] = Math.min(JUICE, p.kit.juice[id] + 0.34); }
   spots(state);
   propsTick(state);
+  tidy(state);
   if (!state.moveFx?.length) return;
   for (const f of [...state.moveFx]) step(state, f);
   state.moveFx = state.moveFx.filter(f => f.t < f.life && (f.on === state.landed || f.on === 'deck'));

@@ -11,8 +11,8 @@ import { paintHeaven, hudHeaven } from './heavenart.js';
 import { textWidth } from './pixeltext.js';
 import { cachedPixels, scatter, sprite, shadow, holdBar } from './planetdraw.js';
 import { apart } from './apart.js';
-import { paintCity } from './cityart.js';
-import { inCity, GATES } from '../sim/puppetcity.js';
+import { paintCity, covers, inside, shadeCity, cameraCity, hudCity } from './cityart.js';
+import { inCity } from '../sim/puppetcity.js';
 import { groundOf } from './empyreanwild.js';
 
 const CLOUD = [rgb(246, 240, 222), rgb(236, 228, 204), rgb(255, 250, 236), rgb(226, 214, 180), rgb(240, 214, 140)];
@@ -34,7 +34,9 @@ let last = { ws: null, viewer: null, camX: 0, camY: 0 };
 
 export function paintEmpyrean(g, ws, cx, cy, clock, viewer) {
   last = { ws, viewer, camX: cx, camY: cy };
+
   if (Boss.fighting(ws) && viewer?.puppet) return paintStage(g, ws, clock, viewer);
+  if (covers(cx, cy)) return paintCity(g, ws, cx, cy, clock, viewer);
   const risen = ws.won && ws.after >= 1;
   const on = (x, y, pad) => x - cx > -pad && y - cy > -pad && x - cx < W + pad && y - cy < H + pad;
   const wy = E.PAD.y, wx = E.WX;
@@ -97,13 +99,15 @@ export function paintEmpyrean(g, ws, cx, cy, clock, viewer) {
     });
     if (ws.atoneWho === i) holdBar(g, x - cx, y - cy - 44, ws.atoneT / E.ATONE);
   });
-  paintCity(g, ws, cx, cy);
+  paintCity(g, ws, cx, cy, clock, viewer);
   if (ws.won && on(E.HEAVEN.x, E.HEAVEN.y, 900)) apart('gates', () => paintGates(g, E.HEAVEN.x - cx, E.HEAVEN.y - cy, clock));
   if (risen) paintHeaven(g, ws, cx, cy, clock, viewer, E.DEEDS);
 }
 
 export function shadeEmpyrean(g, ws, x, y, clock, player) {
+
   if (Boss.fighting(ws) && player.puppet) return overStage(g, ws, player, clock);
+  if (inside(player)) { shadeCity(g, ws, x, y, clock, player); if (ws.won) paintEnding(g, ws.wonT ?? 0); return; }
   const light = E.heaven(ws, player.x, player.y);
   g.color(...(light ? [255, 240, 200, 24] : [120, 20, 0, 40]));
   g.fill(0, 0, W, H);
@@ -111,16 +115,16 @@ export function shadeEmpyrean(g, ws, x, y, clock, player) {
 }
 
 /** While you fight the Puppet Master the view holds still on his stage, and the notepad is put away. */
-export const cameraEmpyrean = (ws, player) => (Boss.fighting(ws) && player.puppet ? Boss.ARENA : null);
+export const cameraEmpyrean = (ws, player) => (Boss.fighting(ws) && player.puppet ? Boss.ARENA : inside(player) ? cameraCity(ws, player) : null);
 
 export const bannerEmpyrean = () => null;
 
 /** The gold arrow to the next thing, when it is off the screen. */
 export function hudEmpyrean(g, ws) {
+  if (last.viewer && inside(last.viewer)) return void (ws && hudCity(g, ws)); // in the town nothing points: it shows the way itself
   if (ws?.won && ws.after >= 1 && last.viewer && !Boss.fighting(ws)) hudHeaven(g, ws, last.viewer);
   const v = last.viewer;
-  let to = ws && E.empyrean.next(ws);
-  if (to && v && inCity(...to) && !inCity(v.x, v.y)) to = [GATES[3].x, GATES[3].y]; // from outside, by the way in
+  const to = ws && E.empyrean.next(ws);
   if (!v || !to) return;
   const dx = to[0] - v.x, dy = to[1] - v.y, d = Math.hypot(dx, dy);
   if (d < 420) return;

@@ -10,7 +10,9 @@ import { shipPlace } from './primer.js';
 
 // every species: [name, how it is built, its colour]
 const LIVES = {
-  Veldt: [['WOOL GOAT', 'beast', [228, 214, 184]], ['YARN SNAIL', 'snail', [200, 80, 90]], ['NIB', 'scuttle', [216, 188, 136]], ['LANE BIRD', 'fly', [74, 138, 154]], ['POTCRAB', 'scuttle', [224, 122, 74]]],
+  Coldcourt: [['FROST TUSKER', 'beast', [128, 92, 140]], ['ICE HOUND', 'beast', [160, 196, 236]], ['SNOW JELLY', 'ghost', [190, 220, 250]], ['BURROWER', 'worm', [214, 224, 246]], ['LAKE EEL', 'worm', [80, 120, 190]], ['SHORE CRAB', 'scuttle', [92, 176, 180]], ['FROST MOTH', 'fly', [150, 200, 240]]],
+  Fathom: [['MURRIN', 'ghost', [138, 150, 226]], ['BONE EEL', 'worm', [150, 96, 200]], ['SAND MOUTH', 'snail', [70, 84, 190]], ['BLIND CRUSHER', 'beast', [92, 130, 214]], ['GLASS NEEDLE', 'star', [190, 226, 255]], ['SILVER FISH', 'fish', [184, 204, 236]]],
+  Hush: [['CUB', 'beast', [232, 120, 160]], ['LONGNECK', 'beast', [224, 150, 72]], ['BURL', 'beast', [84, 100, 176]], ['LANTERN MOTH', 'fly', [255, 216, 130]], ['YOWL', 'beast', [120, 124, 190]], ['SHRILL', 'fly', [236, 120, 130]], ['NOISE TICK', 'scuttle', [90, 220, 190]]],
   Corona: [['RIBROLLER', 'wheel', [236, 120, 110]], ['CRESTWHEEL', 'wheel', [240, 170, 90]], ['NEEDLEFIN', 'fish', [150, 220, 255]], ['TWIN ORRERY', 'fly', [180, 160, 255]],
     ['IRISPOD', 'plant', [120, 220, 200]], ['SKITTERLEG', 'scuttle', [230, 90, 130]], ['STALKCOIL', 'worm', [200, 140, 220]], ['LANTERN ORRERY', 'fly', [255, 214, 120]],
     ['SPIRAL SENTINEL', 'plant', [150, 190, 255]], ['CLOTLING', 'ghost', [255, 170, 130]], ['HEARTSNAIL', 'snail', [220, 80, 90]], ['VEINSTRIDER', 'spider', [190, 70, 100]], ['RIMJAW', 'fish', [110, 150, 190]],
@@ -33,7 +35,7 @@ const LIVES = {
     ['NAIL BEETLE', 'scuttle', [250, 212, 208]], ['NOSE SNUFFLER', 'beast', [220, 140, 124]], ['TOOTH TICK', 'scuttle', [244, 236, 216]], ['EYELID MOTH', 'fly', [216, 128, 118]], ['SKIN MITE', 'scuttle', [190, 100, 96]]],
   Lethe: [['BONE BIRD', 'fly', [236, 230, 214]], ['KEEPER', 'ghost', [232, 224, 216]], ['PALE MOTH', 'fly', [240, 232, 226]], ['VELVET HARE', 'hop', [170, 50, 66]], ['WICK SNAIL', 'snail', [244, 214, 150]], ['QUIET DEER', 'beast', [214, 196, 190]], ['KEYHOLE BEETLE', 'scuttle', [212, 168, 72]], ['RIBBON ADDER', 'worm', [224, 72, 112]], ['CANDLE WALKER', 'ghost', [236, 224, 204]], ['CLOCK MOUSE', 'hop', [168, 160, 180]], ['AIR KOI', 'fly', [240, 144, 76]], ['PARASOL CRANE', 'beast', [140, 44, 72]], ['BUTTON MITE', 'scuttle', [92, 124, 204]], ['PORCH CAT', 'beast', [90, 70, 110]], ['VELVET STAG', 'beast', [156, 36, 56]], ['LAMPLOOKER', 'scuttle', [190, 60, 80]],
     ['GRINNER', 'beast', [214, 200, 196]], ['FIVE LEGS', 'spider', [200, 180, 186]], ['LONG NECK', 'beast', [190, 150, 150]], ['EAR MOTH', 'fly', [224, 170, 170]], ['THE LOOKERS', 'ghost', [232, 224, 216]], ['BACKWARDS ONE', 'beast', [150, 110, 130]], ['PALE FEEDERS', 'worm', [236, 228, 220]], ['WRONG STAG', 'beast', [120, 50, 66]]],
-  Empyrean: [['HALO STRIDER', 'spider', [255, 232, 170]], ['SERAPH JELLY', 'ghost', [230, 220, 255]], ['EYE WHEEL', 'wheel', [255, 210, 90]], ['CHOIR WORM', 'worm', [250, 236, 214]], ['TOWER SNAIL', 'snail', [214, 190, 240]], ['WINGED KNOT', 'fly', [255, 250, 236]]],
+  Empyrean: [['HALO STRIDER', 'spider', [255, 232, 170]], ['SERAPH JELLY', 'ghost', [230, 220, 255]], ['EYE WHEEL', 'wheel', [255, 210, 90]], ['CHOIR WORM', 'worm', [250, 236, 214]], ['TOWER SNAIL', 'snail', [214, 190, 240]], ['WINGED KNOT', 'fly', [255, 250, 236]], ['WOOL GOAT', 'beast', [228, 214, 184]], ['YARN SNAIL', 'snail', [200, 80, 90]], ['LANE BIRD', 'fly', [74, 138, 154]], ['POTCRAB', 'scuttle', [224, 122, 74]]],
 };
 
 // where each item comes from; anything not named here waits in Empyrean
@@ -58,7 +60,7 @@ export function tubes() {
   made ??= [
     ...Object.keys(ITEMS).map(id => ({ key: `item:${id}`, kind: 'item', id, name: ITEMS[id][0].toUpperCase(), world: home(id) })),
     ...Object.entries(LIVES).flatMap(([world, list]) => list.map(([name, shape, colour]) => ({ key: `life:${name}`, kind: 'life', id: name, name, world, shape, colour }))),
-  ];
+  ].filter(t => WORLDS[t.world]); // (only worlds one can land on: the rest could never be filled)
   return made;
 }
 
@@ -90,9 +92,9 @@ export function places(state, player) {
   if (!open(state) || !world || !ws) return [];
   const ship = shipPlace(state), wide = world.mapW ?? 24000, tall = world.mapH ?? 18000;
   const keep = shipKeep(state);
-  const blocked = (x, y) => {
+  const blocked = (x, y) => { // (asked as if the player stood there already: the place must not move as you come near)
     if (keep.touches(x, y)) return true;
-    try { return world.solid(ws, x, y, player); } catch { return false; }
+    try { return world.solid(ws, x, y, { ...player, x, y }); } catch { return false; }
   };
   const out = [];
   tubes().filter(t => t.world === state.landed).forEach((t, k) => {

@@ -9,11 +9,12 @@ import { shipPlace, inHull } from './primer.js';
 import * as Boss from './puppet.js';
 import * as Sky from './heaven.js';
 import * as Story from './story.js';
-import * as City from './puppetcity.js';
+import * as Town from './veldtlink.js';
+import { GATE } from './puppetcity.js';
 
 // the line is always at LINE (under the rocket); how far the land reaches above and below it comes from your deeds
 const LINE = 15000, DEEP = 18000;
-export const MW = 48000, MH = 30000; // (the Puppet City lies along the east)
+export const MW = 48000, MH = 30000; // (the town lies in the east; its rooms are past the edge)
 export const WX = 16200; // heaven's gates stand north of here
 export const PAD = { x: 7000, y: LINE, down: LINE };
 export const HEAVEN = { x: WX, y: LINE - 2600 }; // the gates
@@ -48,7 +49,7 @@ export const unatoned = ws => ws.deed.filter((d, i) => d === HURT && !ws.atoned[
 export const unread = ws => ws.deed.filter((d, i) => d === HELPED && !ws.met[i]).length;
 export const unfaced = ws => ws.deed.filter((d, i) => d === HURT && !ws.faced[i]).length;
 /** The stage stays shut until every record has been looked at. */
-export const locked = ws => unread(ws) + unfaced(ws) > 0 || (!ws.won && City.gatesShut(ws));
+export const locked = ws => unread(ws) + unfaced(ws) > 0 || (!ws.won && !Town.ready(ws));
 
 const mod = (a, n) => ((a % n) + n) % n;
 /** Where each engraved record stands: help in the light, harm in the fire. */
@@ -78,9 +79,9 @@ function shipBox(state) {
 export const vent = (h, clock) => Math.max(0, Math.sin(clock * 0.02 + h * 30));
 
 function solid(ws, x, y, player) {
+  if (!player?.puppet && Town.inTown(x, y)) return Town.solid(ws, x, y, player);
   if (player?.puppet && Boss.walled(x, y, ws)) return true;
-  if (x < 40 || x > MW - 40 || (!City.inCity(x, y) && (y < top(ws) + 40 || y > bottom(ws) - 40))) return true;
-  return !player?.puppet && City.citySolid(ws, x, y);
+  return x < 40 || x > MW - 40 || y < top(ws) + 40 || y > bottom(ws) - 40;
 }
 
 function sendBack(player, why) {
@@ -152,30 +153,41 @@ export const empyrean = {
     return true;
   },
 
+  speed: (ws, p) => (Town.here(p) ? Town.speed(ws, p) : 1),
+  free: (ws, p) => Town.here(p),
+  slide: (ws, p, x, y) => (Town.here(p) ? Town.slide(ws, p, x, y) : [x, y]),
+  foes: (state, ws) => (ws.won ? [] : Town.foes(state, ws)),
+  /** For the test menu: at the town's gate, ready to start; and into the fight of leader i (0 to 3). */
+  /** In the town, M shows the town alone. */
+  zone: (ws, p) => (Town.here(p) ? Town.zone(ws, p) : null), marks: Town.MARKS,
+  toCity: Town.toCity,
+  toLeader: Town.toLeader,
+
   arrive(state, ws, player) {
+    Town.settle(player);
     delete player.puppet; // landing anew: the fight (if any) starts from the curtain
     if (player.mini?.id === 'chess') player.mini = { n: player.mini.n, id: null };
     if (Boss.beaten(ws)) ws.beatenOnce = true;
     if (ws.won && !ws.beatenOnce) Object.assign(ws, { won: false, after: 0 }); // saved back when the scales won it
     readDeeds(state, ws);
-    City.fill(ws);
+    Town.town(ws);
     ws.ship = shipBox(state);
     player.safe = [PAD.x + 60, PAD.y - 24];
     const h = ws.deed.filter(d => d === HELPED).length, b = ws.deed.filter(d => d === HURT).length;
     if (ws.won) return tell(player, 'HEAVEN. The fire is out for good.', 'North of the great stage the gates stand open, and Pip is waiting there. There is still plenty to see.');
     tell(player, 'EMPYREAN. Above you, gold light and soft white ground. Below, fire. The line between them runs right under your rocket.',
-      h + b === 0 ? 'Your choices left no records. To the east stands the Puppet City, and in it his theatre.'
-        : `${h} records of help are set in the light; ${b} records of harm are set in the fire. To the east stands the Puppet City.`);
+      h + b === 0 ? 'Your choices left no records. Follow the red carpet east, to VELDT, the town that never stops its show.'
+        : `${h} records of help are set in the light; ${b} records of harm are set in the fire. The red carpet runs east, to VELDT, the town that never stops its show.`);
   },
 
   walked(state, ws, player) {
     player.safe ??= [PAD.x + 60, PAD.y - 24];
     if (Boss.fighting(ws) && player.puppet) return;
-    if (City.inCity(player.x, player.y)) return;
+    if (Town.here(player)) return void Town.walked(state, ws, player);
     if (!heaven(ws, player.x, player.y)) {
       if (!ws.won) { // fire vents in hell
         const v = nearest(700, 611, 0.4, player.x, player.y);
-        if (v && v[3] < 60 && vent(v[2], ws.clock) > 0.6 && Math.hypot(v[0] - PAD.x, v[1] - PAD.y) > 500 && !City.inCity(v[0], v[1])) sendBack(player, 'THE FIRE TAKES YOU BACK');
+        if (v && v[3] < 60 && vent(v[2], ws.clock) > 0.6 && Math.hypot(v[0] - PAD.x, v[1] - PAD.y) > 500 && !Town.inTown(v[0], v[1])) sendBack(player, 'THE FIRE TAKES YOU BACK');
       }
     } else if (Math.hypot(player.x - player.safe[0], player.y - player.safe[1]) > 500) player.safe = [Math.round(player.x), Math.round(player.y)];
   },
@@ -183,10 +195,9 @@ export const empyrean = {
   tick(state, ws, out) {
     if (!out.length) return;
     ws.clock++;
-    City.fill(ws);
-    for (const p of out) if (p.x > MW || (!p.puppet && !p.hover?.on && City.inCity(p.x, p.y) && City.citySolid(ws, p.x, p.y))) Object.assign(p, { x: PAD.x, y: PAD.y }); // saved inside a city that is gone: back to the rocket
+    for (const p of out) Town.mend(ws, p); // (saved inside the city that stood here before)
     Boss.puppetTick(state, ws, out);
-    if (!ws.won) City.cityTick(ws, out);
+    Town.tick(state, ws, out);
     if (Boss.beaten(ws) && ws.encore) { // beaten again: what you took lies there to be chosen once more
       ws.encore = false;
       ws.encored = true; // the encore row of the notepad is done
@@ -225,13 +236,17 @@ export const empyrean = {
   },
 
   target(state, ws, player) {
-    return Boss.puppetTarget(ws, player) ?? (Sky.open(ws) ? Story.takeTarget(ws, player) ?? Sky.target(ws, player, DEEDS) : inReach(ws, player));
+    const his = Boss.puppetTarget(ws, player);
+    if (!his && Town.here(player)) return Town.target(state, ws, player);
+    return his ?? (Sky.open(ws) ? Story.takeTarget(ws, player) ?? Sky.target(ws, player, DEEDS) : inReach(ws, player));
   },
 
   use(state, ws, player) {
     const out = Object.values(state.players).filter(p => p.area === 'planet');
-    if (Boss.puppetTarget(ws, player)?.curtain && !ws.won && locked(ws)) {
-      return tell(player, 'THE GRAND THEATRE is shut.', unread(ws) ? 'Some records of help are still unread in the light.' : unfaced(ws) ? 'Some records of harm are still unread in the fire.' : 'A gate puppet is still standing.');
+    const his = Boss.puppetTarget(ws, player);
+    if (!his && Town.here(player)) return void Town.use(state, ws, player);
+    if (his?.curtain && !ws.won && locked(ws)) {
+      return tell(player, 'THE GREAT HALL is shut.', unread(ws) ? 'Some records of help are still unread in the light.' : unfaced(ws) ? 'Some records of harm are still unread in the fire.' : 'His strings are still across the door.');
     }
     if (Boss.puppetUse(state, ws, player, out)) return;
     if (Sky.open(ws)) return void (Story.takeUse(state, ws, player) || Sky.use(state, ws, player, DEEDS));
@@ -254,9 +269,7 @@ export const empyrean = {
     if (ws.won) return !ws.took ? [(Story.TAKES.mask[0] + Story.TAKES.wings[0]) / 2, Story.TAKES.mask[1]] : !ws.sky?.pip ? Sky.PIP : null;
     for (let i = 0; i < N; i++) if (ws.deed[i] === HELPED && !ws.met[i]) return spot(ws, i);
     for (let i = 0; i < N; i++) if (ws.deed[i] === HURT && !ws.faced[i]) return spot(ws, i);
-    const k = City.nextGuard(ws);
-    if (k !== null) { const q = City.GUARDS[k].pegs.find((p, n) => !ws.cut?.[k]?.[n]) ?? City.GUARDS[k]; return [q.x, q.y]; }
-    return [Boss.CURTAIN.x, Boss.CURTAIN.y];
+    return GATE; // from there the town itself shows the way
   },
 
 
@@ -269,16 +282,13 @@ export const empyrean = {
     }
     const h = unread(ws), b = unfaced(ws), left = unatoned(ws);
     return [
-      [h === 0 ? 'RECORDS OF HELP: READ' : `READ THE RECORDS OF HELP (${h} LEFT)`, h === 0],
-      [b === 0 ? 'RECORDS OF HARM: REVIEWED' : `REVIEW THE RECORDS OF HARM (${b} LEFT)`, b === 0],
-      [City.gatesShut(ws) ? `BEAT THE GATE PUPPETS IN THE CITY (EAST): ${3 - City.nextGuard(ws)} LEFT` : 'THE CITY GATES: OPEN', !City.gatesShut(ws)],
-      [Boss.beaten(ws) ? 'THE PUPPET MASTER: DEFEATED. YOU BEAT THE GAME'
-        : locked(ws) ? 'THEN: THE GRAND THEATRE' : 'AT THE GRAND THEATRE DOOR, PRESS E', Boss.beaten(ws)],
+      ...(h ? [[`READ THE RECORDS OF HELP (${h} LEFT)`, false]] : []), ...(b ? [[`REVIEW THE RECORDS OF HARM (${b} LEFT)`, false]] : []),
+      ...(Boss.beaten(ws) ? [['THE PUPPET MASTER: DEFEATED. YOU BEAT THE GAME', true]] : Town.objectives(ws)),
       [left === 0 ? 'NOTHING LEFT UNAMENDED' : `AMEND THE RECORDS (HOLD E): ${left} LEFT`, left === 0, true],
     ];
   },
 
   // (the game's other songs here are mp3s)
-  music: (ws, player) => (Boss.fighting(ws) ? (ws.puppet.dying !== undefined ? 'puppet_dying' : 'puppet') : ws.won ? 'empyrean_dawn' // one song to each quarter of the world
+  music: (ws, player) => (Town.here(player) ? Town.music(ws, player) : Boss.fighting(ws) ? (ws.puppet.dying !== undefined ? 'puppet_dying' : 'puppet') : ws.won ? 'empyrean_dawn' // one song to each quarter of the world
     : ['empyrean_dawn', 'atmospheric_piano', 'mellow_atmosphere', 'horizon'][player ? (player.x >= MW / 2 ? 1 : 0) + (player.y >= MH / 2 ? 2 : 0) : 0]),
 };

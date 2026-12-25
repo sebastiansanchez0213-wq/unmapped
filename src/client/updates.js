@@ -3,6 +3,7 @@
 // `big` ones are what "BIG UPDATES ONLY" keeps. Keep it to releases worth reading.
 
 export const UPDATES = [
+  { big: true, title: 'VERSION 6.12', text: 'Three new planets: Hush, where animals hunt by sound; Fathom, a city under the sea that you swim through; and Coldcourt, a frozen castle with a village and a very fussy king. Empyrean has one big new city with four leaders before the Puppet Master. Eight new hidden powers. The Ark can now be completed.' },
   { title: 'VERSION 6.11', text: 'A new planet: Veldt, a town whose patterned roofs hold what its people remember. Something is pulling the patterns out at night. Follow the gold thread.' },
   { title: 'VERSION 6.10', text: 'The Puppet City in Empyrean is rebuilt many times bigger and no longer freezes the game. Walk on any open ground, and pass behind roofs.' },
   { title: 'VERSION 6.9', text: 'Empyrean has a Puppet City: four walled districts, three gates each guarded by a puppet (hold E to cut its strings), and the Grand Theatre where the Puppet Master waits.' },
@@ -114,4 +115,4 @@ export const UPDATES = [
   { big: true, title: 'VERSION 1.1: THE PUPPET MASTER', text: 'A FINAL BOSS, THE BIG BOSS REWORK, THE GODS, HOVER MODE, HEAVEN AND THE ARK.' },
   { big: true, title: 'VERSION 1.0: FIRST FLIGHT', text: 'THE SHIP, THE FIRST PLANETS AND PIP, IN YOUR BROWSER.' },
 ];
-export const VERSION = '6.11';
+export const VERSION = '6.12';
