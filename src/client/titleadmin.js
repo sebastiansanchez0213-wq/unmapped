@@ -3,6 +3,7 @@
 
 import { PLANETS, label } from '../sim/starchart.js';
 import { FIGHTS } from '../sim/bossjump.js';
+import { CITY_LIST } from '../sim/hover.js';
 import { drawText, textWidth } from './pixeltext.js';
 import { pixelButton } from './buttons.js';
 import { mainColor, css } from './planetart.js';
@@ -11,6 +12,7 @@ import { sfx } from './audio.js';
 const BOX = [150, 40, 660, 560], COLS = 2, BW = 300, BH = 46, GAP = 12;
 const inside = (x, y, [bx, by, bw, bh]) => x >= bx && x < bx + bw && y >= by && y < by + bh;
 const cell = i => [BOX[0] + 20 + (i % COLS) * (BW + GAP * 2), BOX[1] + 78 + Math.floor(i / COLS) * (BH + GAP), BW, BH];
+const SHOW = [cell(PLANETS.length + 2)[0], cell(PLANETS.length + 2)[1], BW * 2 + GAP * 2, BH]; // the slideshow, the whole width
 const BACK = [BOX[0] + BOX[2] - 124, BOX[1] + 14, 104, 30];
 
 export class AdminMenu {
@@ -23,6 +25,7 @@ export class AdminMenu {
   /** The stages of a planet: where you arrive, then the start and the end of each fight on it. */
   stagesOf(planet) {
     const list = [{ text: 'ARRIVE', go: { planet } }];
+    for (const c of CITY_LIST.filter(c => c.planet === planet)) list.push({ text: c.name, go: { planet, town: c.id } });
     for (const f of FIGHTS.filter(f => f.planet === planet)) {
       list.push({ text: `${f.name} START`, go: { planet, boss: f.id, at: 'start' } });
       list.push({ text: `${f.name} END`, go: { planet, boss: f.id, at: 'end' } });
@@ -45,6 +48,7 @@ export class AdminMenu {
       if (inside(x, y, BACK)) { this.toggle(); return null; }
       if (inside(x, y, cell(PLANETS.length))) return { planet: 'Proving' }; // the punching bag yard
       if (inside(x, y, cell(PLANETS.length + 1))) return { planet: 'Test' }; // a piece of every biome
+      if (inside(x, y, SHOW)) return { planet: 'Test', slides: true }; // the same, one picture after another
       const i = PLANETS.findIndex((_, k) => inside(x, y, cell(k)));
       if (i < 0) continue;
       if (this.pending?.i === i) { this.stage = i; this.pending = null; sfx('open', 60); } else this.pending = { i, t: this.t };
@@ -64,6 +68,7 @@ export class AdminMenu {
     const list = this.stage === null ? PLANETS.map(p => ({ text: p.toUpperCase(), planet: p })) : this.stagesOf(PLANETS[this.stage]).map(s => ({ text: s.text, planet: PLANETS[this.stage] }));
     if (this.stage === null) pixelButton(ctx, cell(PLANETS.length), 'PUNCHING BAGS', { tone: 'blue', over: inside(mouse.x, mouse.y, cell(PLANETS.length)) });
     if (this.stage === null) pixelButton(ctx, cell(PLANETS.length + 1), 'TEST: EVERY BIOME', { tone: 'gold', over: inside(mouse.x, mouse.y, cell(PLANETS.length + 1)) });
+    if (this.stage === null) pixelButton(ctx, SHOW, 'SLIDESHOW: BIOMES, ANIMALS, EVERY PICTURE', { tone: 'gold', over: inside(mouse.x, mouse.y, SHOW) });
     list.forEach(({ text, planet }, i) => {
       const r = cell(i), over = inside(mouse.x, mouse.y, r);
       ctx.fillStyle = css(mainColor(planet)); ctx.fillRect(r[0] - 3, r[1] - 3, r[2] + 6, r[3] + 6);

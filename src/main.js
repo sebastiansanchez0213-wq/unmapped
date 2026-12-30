@@ -23,6 +23,7 @@ import { BOT_ID } from './sim/bot.js';
 import { HelperPanel } from './client/helperpanel.js';
 import { skipTutorial } from './sim/primer.js';
 import { adminGo } from './sim/hover.js';
+import { openSlides } from './client/slides.js';
 import { setMode, COWORKER, SPECTATOR, AUTO_SPEED } from './sim/autoplay.js';
 import { LobbyPanel } from './client/lobbypanel.js';
 import { HoverPanel } from './client/hoverpanel.js';
@@ -206,6 +207,7 @@ function tabsFor(state) {
       if (go) { // the secret admin menu on the title screen (F)
         if (go.planet !== 'Primer') skipTutorial(solo.state);
         adminGo(solo.state, solo.state.players[solo.me], go);
+        if (go.slides) openSlides();
       }
     },
     tutorial: () => { // a ship of its own, so your flight is left alone and nothing of the school is kept

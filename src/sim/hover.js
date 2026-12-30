@@ -80,6 +80,7 @@ export function visit(state, name, words) {
 export function adminGo(state, player, go) {
   visit(state, go.planet);
   if (go.boss) boss(state, player, go.boss, go.at);
+  if (go.town) toCity(state, player, go.town);
   if (go.city) { // the gate of the city in Empyrean
     const ws = state.worlds.Empyrean, out = Object.values(state.players).filter(p => p.area === 'planet');
     for (const p of out) p.talk = null;
@@ -145,6 +146,10 @@ export const CITY_LIST = [
   { id: 'sky', name: 'THE SKY CITY', planet: 'Stormloom' },
   { id: 'gloamhold', name: 'GLOAMHOLD', planet: 'Osseon', at: () => doorstep(TOWNS[0]) },
   { id: 'tealmere', name: 'TEALMERE', planet: 'Osseon', at: () => doorstep(TOWNS[1]) },
+  { id: 'soulreach', name: 'SOULREACH', planet: 'Osseon', at: () => [43590, 46530] },
+  { id: 'lull', name: 'LULL', planet: 'Fathom', at: () => [4950, 5560] },
+  { id: 'village', name: 'THE VILLAGE', planet: 'Coldcourt', at: () => [7150, 8130] },
+  { id: 'castle', name: 'THE CASTLE', planet: 'Coldcourt', at: () => [7800, 6700] },
   { id: 'ysmere', name: 'YSMERE', planet: 'Tempus', at: () => [GATE_X - 40, GATE_Y] },
   ...['THE WOOD', 'THE BAND', 'THE PAINT', 'THE HALL'].map((name, i) => ({ id: `puppet${i}`, name, planet: 'Empyrean', at: () => (i === 3 ? [DOOR[0], DOOR[1] + 120] : districtStart(i)) })),
 ];

@@ -52,12 +52,14 @@ export const tile = (sheet, x, y, w, h) => { const i = sheet(); if (!i) return n
 export const many = (name, n, how, o) => Array.from({ length: n }, (_, v) => [n > 1 ? `${name} ${v + 1}` : name, how.length > 1 ? f => how(v, f) : () => how(v), o]);
 
 // ---- for the hall, and for the page that lays it out
-const lists = new Map();
+const lists = new Map(), groups = new Map();
 /** Every piece of a planet, one after another, or null while the list is still coming. */
 export function piecesOf(planet) {
-  if (!lists.has(planet)) { lists.set(planet, null); import(`./${planet.toLowerCase()}.js`).then(m => lists.set(planet, m.default.flatMap(([, , list]) => list)), e => { lists.set(planet, []); console.warn(`no pieces of ${planet}: ${e.message}`); }); }
+  if (!lists.has(planet)) { lists.set(planet, null); import(`./${planet.toLowerCase()}.js`).then(m => lists.set(planet, m.default.flatMap(([group, , list]) => { list.forEach(q => groups.set(q, group)); return list; })), e => { lists.set(planet, []); console.warn(`no pieces of ${planet}: ${e.message}`); }); }
   return lists.get(planet);
 }
+/** The group a piece stands under in its planet's list. */
+export const groupOf = piece => groups.get(piece);
 const kept = new Map();
 /** Picture f of a piece, or null while it is not there yet. `may()` says if there is time to make one now. */
 export function pictureOf(piece, f, may = () => true) {

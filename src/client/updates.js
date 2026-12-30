@@ -3,6 +3,7 @@
 // `big` ones are what "BIG UPDATES ONLY" keeps. Keep it to releases worth reading.
 
 export const UPDATES = [
+  { title: 'VERSION 6.13.1', text: 'A slideshow of every biome, animal and picture: press F on the title screen, click SLIDESHOW, and use the arrows. Every city now has a teleport, in the F menu and in hover mode.' },
   { big: true, title: 'VERSION 6.13', text: 'Every planet is redrawn in finer pixels, with calmer ground and much stranger animals. Tempus is a new, natural place with a rebuilt Ysmere, Soulreach has real houses and old streets, and the wild lands of Empyrean are new. Bell Drop replaces the Tuning Fork, Bottled Quiet only wears off, and Puppet Strings make you faster. Press F on the title screen and pick TEST: EVERY BIOME for the Test world: every piece and biome of all twelve planets, with names and a map.' },
   { big: true, title: 'VERSION 6.12', text: 'Three new planets: Hush, where animals hunt by sound; Fathom, a city under the sea that you swim through; and Coldcourt, a frozen castle with a village and a very fussy king. Empyrean has one big new city with four leaders before the Puppet Master. Eight new hidden powers. The Ark can now be completed.' },
   { title: 'VERSION 6.11', text: 'A new planet: Veldt, a town whose patterned roofs hold what its people remember. Something is pulling the patterns out at night. Follow the gold thread.' },
@@ -116,4 +117,4 @@ export const UPDATES = [
   { big: true, title: 'VERSION 1.1: THE PUPPET MASTER', text: 'A FINAL BOSS, THE BIG BOSS REWORK, THE GODS, HOVER MODE, HEAVEN AND THE ARK.' },
   { big: true, title: 'VERSION 1.0: FIRST FLIGHT', text: 'THE SHIP, THE FIRST PLANETS AND PIP, IN YOUR BROWSER.' },
 ];
-export const VERSION = '6.13';
+export const VERSION = '6.13.1';

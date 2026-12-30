@@ -17,6 +17,7 @@ import { ground as flesh } from './fleshground.js';
 import { ground as heart } from './coronaground.js';
 import { ground as skin } from './dermaskin.js';
 import { G } from './g.js';
+import { slidesUp, openSlides, slidesInput, drawSlides } from './slides.js';
 
 let ART = {}, primer = null, lawn = null, late = [];
 /** worldart.js hands over its painters, and the planet screen the one for Primer. */
@@ -78,6 +79,9 @@ export function shootHall(p, clock, scale = 1) {
   return c;
 }
 
+/** A biome over the whole screen, alive, with nobody in it: for the slideshow. */
+function biome(g, p, clock) { const cx = Math.round(p.sx - W / 2), cy = Math.round(p.sy - H / 2); world(g, p, cx, cy, clock, seen(null, 0, 0)).filter(Boolean).sort((a, b) => a.y - b.y).forEach(s => tried(`${p.planet} things`, () => s.draw())); }
+
 /** One plot from its middle, on a canvas of its own: for the map and for photographs. */
 export function shoot(p, clock, times = 1, w = W, h = H) {
   const big = Object.assign(document.createElement('canvas'), { width: W, height: H }), ctx = big.getContext('2d'), g = new G(ctx), cx = Math.round(p.sx - W / 2), cy = Math.round(p.sy - H / 2);
@@ -131,16 +135,18 @@ export const artTest = {
     const p = plotAt(o.x, o.y); if (!p || p.put || !ART[p.planet]?.over) return; const v = seen(o, p.sx - SW / 2 - p.x, p.sy - SH / 2 - p.y);
     tried(`${p.planet} over`, () => ART[p.planet].over(g, v, x, y, stateOf(p.planet)));
   },
-  captures: () => open,
+  captures: () => open || slidesUp(),
   input({ input, busy, player }) {
+    if (slidesUp()) { stood ??= [player.x, player.y]; [player.x, player.y] = stood; slidesInput(input); at = player; return; } stood = null; // (you stay where you are)
     if (!busy && input.pressed.has('m')) { open = !open; if (open) { const r = Math.max(0, Math.min(ROWS.length - 1, Math.floor((player.y - TOP + 180) / STEP_Y))); pick = r; page = plotAt(player.x, player.y)?.put || !PIECES.length ? 0 : page; } } else if (input.pressed.has('escape')) open = false;
     at = player; mouse = input.mouse ?? mouse;
     if (open && (input.pressed.has('arrowleft') || input.pressed.has('arrowright'))) page = 1 - page;
     if (open && !page) pick = (pick + (input.pressed.has('arrowdown') ? 1 : 0) + (input.pressed.has('arrowup') ? ROWS.length - 1 : 0)) % ROWS.length;
-    if (open) for (const c of input.clicks) { const p = shown().find(q => hit(q, c)); if (c.y < 24) page = c.x < 416 ? 0 : 1; else if (!page && c.x < 118 && c.y > Y0 && c.y < Y0 + ROWS.length * 42) pick = Math.floor((c.y - Y0) / 42); else if (p) { [player.x, player.y] = front(p); open = false; } else if (c.x > 380 && c.x < 580 && c.y > H - 34) { [player.x, player.y] = [PAD.x, 580]; open = false; } }
+    if (open) for (const c of input.clicks) { const p = shown().find(q => hit(q, c)); if (c.y < 24) page = c.x < 416 ? 0 : 1; else if (!page && c.x < 118 && c.y > Y0 && c.y < Y0 + ROWS.length * 42) pick = Math.floor((c.y - Y0) / 42); else if (p) { [player.x, player.y] = front(p); open = false; } else if (c.x > 380 && c.x < 580 && c.y > H - 34) { [player.x, player.y] = [PAD.x, 580]; open = false; } else if (c.x > 590 && c.x < 700 && c.y > H - 34) { openSlides(page ? 0 : 2); open = false; } }
   },
+  page(g, state) { if (slidesUp()) drawSlides(g, state.tick, { biome, under }); },
   hud(g) {
-    if (!at) return; if (open) return chart(g);
+    if (slidesUp() || !at) return; if (open) return chart(g);
     const ctx = g.ctx, here = plotAt(at.x, at.y), n = nextTo(at.x, at.y);
     ctx.fillStyle = 'rgba(14,12,22,0.86)'; ctx.fillRect(W / 2 - 230, H - 104, 460, 98); ctx.fillStyle = '#6e6884'; ctx.fillRect(W / 2 - 230, H - 104, 460, 2);
     g.label(here ? `${here.planet.toUpperCase()}: ${here.name}` : at.x >= MID && at.x < MID + AVE ? 'THE BROAD WAY   (M: MAP)' : 'THE PATHS   (M: MAP)', W / 2, H - 58, here && here.name.length > 18 ? 1 : 2, here ? GOLD : PALE);
@@ -151,7 +157,7 @@ export const artTest = {
 };
 
 // ---- the map: two pages, the pieces and the biomes
-let open = false, page = 0, pick = 0, at = null, mouse = { x: 0, y: 0 };
+let stood = null, open = false, page = 0, pick = 0, at = null, mouse = { x: 0, y: 0 };
 const TW = 66, TH = 38, X0 = 92, Y0 = 28, shown = () => (page ? PLOTS : PIECES.filter(p => p.row === pick)), nth = p => -1 - p.col;
 /** Where a plot is on the map: the biomes all at once, the pieces one planet at a time, six to a row. */
 const box = p => (p.put ? [128 + (nth(p) % 6) * 138, Y0 + Math.floor(nth(p) / 6) * 105, 132, 88] : [X0 + p.col * (TW + 5), Y0 + p.row * (TH + 5), TW, TH]), hit = (p, c) => { const [x, y, w, h] = box(p); return c.x >= x && c.x < x + w && c.y >= y && c.y < y + h; };
@@ -172,5 +178,5 @@ function chart(g) {
   if (!list.length) g.label('NOTHING HERE YET', 540, 280, 2, PALE);
   if (me && list.includes(me) && Math.floor(Date.now() / 350) % 2) { const [bx, by, bw, bh] = box(me), sx = Math.round(bx + (at.x - me.x) / SW * bw), sy = Math.round(by + (at.y - me.y) / SH * bh); ctx.fillStyle = '#fff'; ctx.fillRect(sx - 5, sy - 5, 10, 10); ctx.fillStyle = '#ff3a3a'; ctx.fillRect(sx - 3, sy - 3, 6, 6); }
   g.label(over ? `${over.planet.toUpperCase()}: ${over.name}` : 'CLICK A PICTURE TO GO THERE', W / 2, H - 78, over && over.name.length < 40 ? 2 : 1, over ? GOLD : PALE); g.label(page ? 'LEFT AND RIGHT: THE PIECES.   M CLOSES.' : 'UP AND DOWN: ANOTHER PLANET.   LEFT AND RIGHT: THE BIOMES.   M CLOSES.', W / 2, H - 50, 1, '#9a92b0');
-  ctx.fillStyle = '#6a4a30'; ctx.fillRect(380, H - 32, 200, 22); g.label('BACK TO THE SHIP', W / 2, H - 21, 1, '#fff2d0');
+  ctx.fillStyle = '#6a4a30'; ctx.fillRect(380, H - 32, 200, 22); g.label('BACK TO THE SHIP', W / 2, H - 21, 1, '#fff2d0'); ctx.fillStyle = '#6a4a30'; ctx.fillRect(590, H - 32, 110, 22); g.label('SLIDESHOW', 645, H - 21, 1, '#fff2d0');
 }
