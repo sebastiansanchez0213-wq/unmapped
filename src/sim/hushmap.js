@@ -224,6 +224,7 @@ export function plantsOf(i, j) {
     const x = Math.round((i + r()) * CELL / 4) * 4, y = Math.round((j + r()) * CELL / 4) * 4, a = r(), b = r(), f = r();
     if (x < 30 || y < 30 || x > MW - 30 || y > MH - 30) continue;
     const t = tile(x, y), e = t.edge ? rim(x, y) : 999; if (THIN.some(([q, s]) => Math.abs(q - x) < 560 && Math.abs(s - y) < 420) && hash(x >> 2, y >> 2, 74) < 0.36) continue;
+    const crowd = noise(x, y, 1300, 79); if (hash(x >> 2, y >> 2, 77) < (crowd < 0.42 ? 0.76 : crowd > 0.6 ? 0.1 : 0.44)) continue; // (thick in some places, bare in others)
     if (e < 14) continue; // the sea
     if (inMom(x, y, 1.12) || (x > 7930 && x < 8840 && y > 7120 && y < 7640)) continue; // (the second is a boulder at its west end)
     const w = wet(x, y, t);

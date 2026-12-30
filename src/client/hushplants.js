@@ -44,7 +44,7 @@ const DRAW = {
   stack(x, b, v, p) { // flat tiers with a ragged underside
     const n = [3, 2, 4, 3, 3][v], col = of(p.tier, v), W = [21, 16, 11, 6]; quad(x - 3, b - 15, 6, 16, p.bark, barkT); let y = b - [13, 10, 13, 16, 11][v];
     for (let i = 0; i < n; i++) {
-      const w = W[i] + int(-1, 2), o = int(-3, 3), c = tone(col, i * 0.07); quad(x + o - 2, y - 12, 4, 7, p.bark);
+      const w = W[i] + int(-1, 2), o = int(-3, 3), c = tone(col, i * 0.07); if (i < n - 1) quad(x + o - 2, y - 12, 4, 7, p.bark); else quad(x + o - 3, y - 11, 6, 5, tone(c, 0.08)); // the stem between two tiers; leaves at the very top
       for (let k = -w + 1; k < w; k++) { const t = [2, 3, 5, 3, 1, 4, 2][(k + 42) % 7]; for (let j = 0; j < t; j++) dot(x + o + k, y + j, j === t - 1 ? tone(col, -0.72) : j ? tone(col, -0.46) : tone(col, -0.32)); }
       poly([[x + o - w - 1, y + 1], [x + o - w + 3, y - 4], [x + o - w * 0.55, y - 8], [x + o + w * 0.4, y - 9], [x + o + w - 3, y - 5], [x + o + w + 1, y + 1]], c, (q, r, k) => { const m = fbm(q, r * 1.6, 6, v + 3); return grain(q, r, m > 0.6 ? tone(k, 0.26) : m < 0.38 ? tone(k, -0.2) : k); }, { rag: 0.4 }); y -= 11;
     }

@@ -202,7 +202,7 @@ export function solid(primer, x, y, console) {
   if (primer.king && x > ARENA.x0 - 40) return false; // the yard is cleared for the fight: no fences, no gate
   if (!primer.crateBroken && Math.abs(x - CRATE_AT.x) < 30 && y > CRATE_AT.y - 20 && y < CRATE_AT.y + 6) return true;
   if (Math.abs(x - YARD_X0) < 8 && (y < 600 || y > 800)) return true;
-  if (Math.abs(x - GATE_X) < 10 && primer.step < DANGER) return true;
+  if (Math.abs(x - GATE_X) < 10 && (primer.step < DANGER || y < 600 || y > 800)) return true; // (open, it is open only in the middle)
   return Math.hypot(x - console.x, (y - console.y) * 1.6) < 20;
 }
 

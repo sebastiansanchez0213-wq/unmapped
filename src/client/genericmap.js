@@ -17,7 +17,7 @@ const pictures = new Map();
 /** The newer planets have a true miniature of themselves, baked once: assets/maps/<name>.png (2 dots to a pixel). */
 const minis = new Map();
 function mini(name) {
-  if (!NEWS[name] && name !== 'Empyrean') return null;
+  if (!NEWS[name] && !['Empyrean', 'Circuitra', 'Derma'].includes(name)) return null;
   if (!minis.has(name)) minis.set(name, Object.assign(new Image(), { src: `assets/maps/${name.toLowerCase()}.png` }));
   const i = minis.get(name);
   return i.complete && i.naturalWidth ? { canvas: i, w: i.naturalWidth * 2, h: i.naturalHeight * 2, sc: i.naturalWidth * 2 / WORLDS[name].mapW } : null;

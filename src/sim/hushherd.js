@@ -57,7 +57,7 @@ export function necksTick(ws, players, fresh) {
   for (const n of ws.necks) {
     n.t++; n.go = 0;
     const s = ws.won ? null : heard(fresh, n.x, n.y), [p, d] = nearest(players, n.x, n.y), calm = p && d < 260 && me(p).quiet > 40;
-    if (s && n.s !== 'flee') { if (!(ws.taught & 2)) { ws.taught |= 2; tell(players, n.x, n.y, 700, 'UP GO THE HEADS. THEY HEARD YOU RUN.'); } Object.assign(n, { s: 'up', t: 0, trust: 0, from: [s.x, s.y] }); }
+    if (s && n.s !== 'flee') { if (!(ws.taught & 2)) { ws.taught |= 2; tell(players, n.x, n.y, 700, 'UP GO THE NECKS. THEY HEARD YOU RUN.'); } Object.assign(n, { s: 'up', t: 0, trust: 0, from: [s.x, s.y] }); }
     if (n.s === 'up') { n.face = n.from[0] < n.x ? -1 : 1; if (n.t > 26) { n.s = 'flee'; n.t = 0; const a = Math.atan2(n.y - n.from[1], n.x - n.from[0]) + (n.k - 1.5) * 0.3; [n.tx, n.ty] = inGrove(n.x + Math.cos(a) * 480, n.y + Math.sin(a) * 420); } }
     else if (n.s === 'flee') { n.go = 2; if (stroll(n, n.tx, n.ty, 3.4) || n.t > 190) { n.s = 'graze'; n.t = 0; } }
     else if (n.s === 'lead') {

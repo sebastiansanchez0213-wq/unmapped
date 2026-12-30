@@ -4,7 +4,7 @@
 
 import { housesIn as boneHouses } from './osseon.js';
 import * as Town from './towns/map.js';
-import { cityOf, CITY_X, CITY_Y, RUIN, SILVER } from './ysmere.js';
+import { housesOf, kindOf, doorstep, RUIN, SILVER } from './ysmere.js';
 
 /** A room is AW by AH art dots; one dot is P in the world, the size of the player's own. */
 export const AW = 320, AH = 180, P = 3, RW = AW * P, RH = AH * P;
@@ -57,6 +57,9 @@ export const PLANS = {
 };
 // what each of the old towns' public buildings is like inside
 const TOWN_KIND = { hall: 'hall', chapel: 'chapel', tavern: 'inn', school: 'school', library: 'library', bath: 'bath', shop: 'shop', rest: 'inn', trial: 'trial' };
+/** What Ysmere's houses are inside, by the look of them outside. */
+const CLOCKWORK = { hall: ['hall'], dome: ['library'], bell: ['chapel'], mill: ['smithy'], glass: ['shop', 'library'], case: ['loft', 'home'], turret: ['loft', 'home'], terrace: ['home', 'inn', 'loft', 'bath'], gable: ['inn', 'home', 'loft', 'school'], long: ['shop', 'home', 'school', 'loft'], spire: ['library', 'loft'], archive: ['library'], pod: ['home', 'loft'], leaf: ['loft', 'home'], twin: ['hall', 'bath'] };
+const doorsOf = new Map(), ysmere = era => { let list = doorsOf.get(housesOf(era)); if (!list) doorsOf.set(housesOf(era), list = housesOf(era).map(h => { const rooms = CLOCKWORK[kindOf(h).name]; return [...doorstep(h), rooms[h[5] % rooms.length]]; })); return list; };
 const KINDS = ['home', 'loft', 'home', 'inn', 'library', 'smithy', 'shop', 'loft'];
 export const planOf = house => PLANS[house.kind];
 export const thingsOf = house => planOf(house).floors[house.floor];
@@ -98,7 +101,7 @@ export const DOORS = {
     if (town) out.push(...Town.housesIn(town, x - 300, y - 300, x + 300, y + 300).map(h => [...Town.doorstep(h), TOWN_KIND[h.look]]));
     return out;
   },
-  Tempus: (ws, x, y) => (ws.ys ? cityOf(ws.ys.era).buildings.map(b => [CITY_X + b[4], CITY_Y + b[1] + 24]) : []),
+  Tempus: ws => (ws.ys ? ysmere(ws.ys.era) : []),
 };
 
 const say = (player, text) => { player.notice = text; player.noticeId = (player.noticeId ?? 0) + 1; };
@@ -123,7 +126,13 @@ export function withIndoors(spec, name, look) {
     use(state, ws, player) {
       if (inHouse(player)) {
         const t = within(player);
-        if (t?.exit) { Object.assign(player, player.house.back); delete player.house; }
+        if (t?.exit) {
+          Object.assign(player, player.house.back); delete player.house;
+          if (spec.solid?.(ws, player.x, player.y, player)) { // the street has changed since you went in: out by the nearest door
+            const [x, y] = DOORS[name](ws, player.x, player.y).slice().sort((a, b) => Math.hypot(a[0] - player.x, a[1] - player.y) - Math.hypot(b[0] - player.x, b[1] - player.y))[0] ?? [player.x, player.y];
+            Object.assign(player, { x, y });
+          }
+        }
         else if (t?.stair) {
           const house = { ...player.house, floor: player.house.floor ? 0 : 1 };
           Object.assign(player, spot(house, house.floor ? DOWN.land : UP.land), { house });

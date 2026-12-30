@@ -38,16 +38,16 @@ Object.assign(SHOWS, {
     act(t, s) { if (t === 12) { s.keys(1, 0); s.press(300, 0); } if (t === 40) s.keys(0, 0); if (t === 74) s.keys(-1, 0); if (t === 130) s.keys(0, 0); },
   },
   quiet: {
-    loop: 230, straw: [[52, -14], [-46, 26], [150, 40]],
-    act(t, s) { if (t === 12) s.press(200, -10); if (t > 12) s.aim(200, -10); },
+    loop: 300, straw: [[230, 0], [120, -70], [90, 70]],
+    act(t, s) { if (t === 24) s.press(200, 0); if (t === 60) s.keys(1, 0); if (t === 104) s.keys(0, 0); if (t === 150) s.keys(-1, 0); if (t === 196) s.keys(0, 0); if (t === 232) s.press(200, 0); },
   },
-  fork: {
-    loop: 260, straw: [[170, 0], [110, 90], [250, 60]],
-    act(t, s) { if (t === 10) s.press(170, 0); if ([56, 92, 128, 164].includes(t)) s.hit(170, 0); },
+  bell: {
+    loop: 250, straw: [[170, 0], [110, 90], [250, 60], [330, -40]],
+    act(t, s) { if (t === 10) s.press(170, 0); if (t === 36) s.keys(1, 0); if (t === 56) s.keys(0, 0); if ([74, 104, 134, 164].includes(t)) s.hit(170, 0); },
   },
   strings: {
-    loop: 340, straw: [[170, -40], [290, 20], [260, 90]],
-    act(t, s) { if (t === 12) s.press(170, -40); if (t > 13 && t < 190) s.aim(290, 20); if (t === 190) s.press(260, 90); if (t === 200) s.keys(1, 0); if (t === 246) s.keys(0, 0); if (t === 250 || t === 276 || t === 302) s.hit(260, 90); },
+    loop: 330, straw: [[210, 70], [330, -60], [450, 60]],
+    act(t, s) { if (t === 14) s.press(200, 0); if (t === 40) s.keys(1, 0); if (t === 74) s.keys(1, 1); if (t === 92) s.keys(1, -1); if (t === 122) s.keys(1, 0); if (t === 150) s.keys(0, 0); if (t === 176) s.keys(-1, 0); if (t === 280) s.keys(0, 0); },
   },
   geyser: {
     loop: 230, straw: [[190, 10], [250, 40], [330, -30]],
@@ -61,7 +61,7 @@ Object.assign(SHOWS, {
 
 /** What to watch in a showing: the thing itself, if it goes off without you. */
 export function eye(state, me, id) {
-  const f = ['snowball', 'strings'].includes(id) ? state.moveFx?.find(q => q.kind === id) : null, b = id === 'snowball' && !f ? state.moveFx?.find(q => q.kind === 'snowburst') : null, q = f ?? b;
+  const f = id === 'snowball' ? state.moveFx?.find(q => q.kind === id) : null, b = id === 'snowball' && !f ? state.moveFx?.find(q => q.kind === 'snowburst') : null, q = f ?? b;
   return q ? [q.x * 0.9 + me.x * 0.1 + 20, q.y * 0.9 + me.y * 0.1 - 20] : [me.x + 30, me.y - 10 - (me.hurl ? (me.floatY ?? 0) * 0.7 : 0)];
 }
 

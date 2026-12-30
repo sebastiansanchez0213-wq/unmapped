@@ -116,9 +116,10 @@ export const hush = {
     if (p.bot || p.hover?.on || d > 40) { h.still = 0; return; }
     if (d < 0.5) { h.still++; h.run = false; return; }
     h.still = 0; h.step++; h.run = !!p.keys?.shift && !p.winded;
-    if (h.step % 6 === 0) brush(ws, p);
+    if (h.step % 6 === 0 && !p.jar) brush(ws, p);
     if (h.step % 40 === 5) { const c = M.country(p.x, p.y + FOOT); if (PLACES[c] && !ws.seen[c] && !(c === 'violet' && p.x < 3000 && ws.step === S.CUB && ws.cub.n === 0)) { ws.seen[c] = 1; say(p, PLACES[c]); } }
-    if (h.run) {
+    if (p.jar) { h.ran = 0; h.run = false; } // (out of the bottle: not a sound)
+    else if (h.run) {
       h.quiet = 0; if (h.step % 12 === 1 || !h.ran) sound(ws, p.x, p.y + FOOT, ws.felt ? RUN_R * 0.6 : RUN_R, 'run'); h.ran = 1;
       if (!(ws.taught & 256)) { ws.taught |= 256; say(p, 'RUNNING IS LOUD. SEE HOW FAR THE RING GOES?'); }
     } else { h.ran = 0; if (h.step % 24 === 1) sound(ws, p.x, p.y + FOOT, (inHollow(p) && ws.step === S.HOLLOW ? DARK_WALK_R : WALK_R) * (ws.felt ? 0.6 : 1), 'step'); }
@@ -134,7 +135,7 @@ export const hush = {
   tick(state, ws, players) {
     ws.beat++; ws.sounds = ws.sounds.filter(s => ws.beat - s.b < 44);
     const fresh = ws.sounds.filter(s => !s.o); for (const s of fresh) s.o = 1;
-    for (const f of state?.moveFx ?? []) if (f.kind === 'slash' && !f.hu) { f.hu = 1; const p = players.find(q => q.id === f.who); if (p) sound(ws, p.x, p.y + FOOT, 150, 'slash'); }
+    for (const f of state?.moveFx ?? []) if (f.kind === 'slash' && !f.hu) { f.hu = 1; const p = players.find(q => q.id === f.who); if (p && !p.jar) sound(ws, p.x, p.y + FOOT, 150, 'slash'); }
     for (const p of players) carried(ws, p);
     if (ws.beat % 30 === 1) { const p = players.find(q => q.id === ws.cub.who) ?? people(players)[0], n = p && this.next(ws, p); ws.goal = n ? [Math.round(n.x), Math.round(n.y)] : null; }
     if (!ws.fight && !ws.meet && !ws.wake) { glassTick(ws, players); thudsTick(ws, players); folkTick(ws, players, fresh); wildTick(state ?? {}, ws, players, fresh); }

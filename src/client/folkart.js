@@ -10,6 +10,7 @@ import { G, rgb } from './g.js';
 import { pixelled } from './pixelled.js';
 import { creature } from './arkart.js';
 import { textWidth } from './pixeltext.js';
+import * as D from './dermafolk.js'; // (all that stands on Derma)
 
 const CELL = 3;
 const box = (g, colour, x, y, w, h) => { g.color(...colour); g.fill(x, y, w, h); };
@@ -69,14 +70,6 @@ function person(g, name, x, y, p, clock) {
 // ---- the landmarks: one drawing each, about their own feet ----
 
 const SIGHT_ART = {
-  Derma: [
-    (g, x, y) => { for (let i = 0; i <= 20; i++) { const u = i / 20, a = u * Math.PI; box(g, [70, 44, 34], x - 150 + u * 300, y - Math.sin(a) * 120 - 9, 21, 9 + Math.sin(a) * 15); } },
-    (g, x, y, t) => { const w = 96 + Math.sin(t * 0.1) * 6; box(g, [170, 80, 80], x - w, y - 30, w * 2, 33); box(g, [236, 150, 140], x - w * 0.85, y - 60, w * 1.7, 39); box(g, [248, 190, 180], x - w * 0.6, y - 78, w * 1.2, 24); box(g, [255, 235, 225], x - w * 0.45, y - 69, 24, 12); },
-    (g, x, y, t) => { box(g, [150, 70, 74], x - 90, y - 24, 180, 39); box(g, [150, 220, 230], x - 69, y - 18, 138, 24); for (let i = 0; i < 6; i++) { const u = (t * 2 + i * 30) % 90; box(g, [220, 250, 255, 220 - u * 2], x - 45 + i * 18, y - 18 - u, 6, 9); } },
-    (g, x, y) => { poly(g, [96, 62, 36], [[x - 30, y], [x + 18, y - 175], [x + 48, y - 150], [x + 30, y]]); poly(g, [140, 96, 56], [[x - 12, y], [x + 21, y - 165], [x + 33, y - 150], [x + 9, y]]); for (let i = -48; i <= 48; i += 18) box(g, [240, 240, 235], x + i, y - 12 - (i % 36 ? 6 : 0), 12, 15); },
-    (g, x, y, t) => { for (let i = 0; i < 46; i++) { const dx = (hash(i, 3, 832) - 0.5) * 210, dy = (hash(i, 4, 832) - 0.5) * 80; box(g, [120, 74, 56], x + dx + (t ? Math.sin(t * 0.4 + i) * 6 : 0), y + dy - 33, 3, 30); } },
-    (g, x, y, t) => { box(g, [140, 70, 76], x - 90, y - 54, 180, 66); box(g, [214, 150, 160], x - 75, y - 45, 150, 45); for (let i = 0; i < 3; i++) { const u = t ? (t + i * 20) % 60 : 30; box(g, [255, 220, 220, 120], x - u, y - 24 - u / 4, u * 2, 3); } },
-  ],
   Lethe: [
     (g, x, y, t) => { box(g, [60, 32, 26], x - 45, y - 144, 90, 144); box(g, [122, 60, 44], x - 36, y - 135, 72, 135); for (const dy of [-120, -66]) box(g, [100, 48, 36], x - 24, y + dy, 48, 42); box(g, [236, 200, 90], x + 18, y - 66 + (t ? Math.sin(t * 0.5) * 3 : 0), 9, 9); },
     (g, x, y, t) => { box(g, [22, 18, 24], x - 90, y - 96, 180, 78); box(g, [236, 232, 222], x - 78, y - 51, 156, 18); for (let i = 0; i < 11; i++) box(g, [20, 16, 20], x - 69 + i * 14, y - 51, 6, 11); for (let i = 0; i < 11; i++) if (t && (Math.floor(t / 8) + i) % 5 === 0) box(g, [255, 210, 120], x - 75 + i * 14, y - 36, 9, 3); for (const dx of [-81, 69]) box(g, [22, 18, 24], x + dx, y - 18, 12, 18); },
@@ -139,15 +132,16 @@ export function standingFolk(name, screen, ws, cx, cy, clock, viewer, keep) {
     g.label(F.bearing(post, P.villages[0]), x, y - 60, 1, rgb(40, 22, 10));
   });
   P.sights.forEach((s, i) => add(`sight ${i}`, s.x, s.y, 320, (g, x, y) => {
-    shade(g, x, y, 200);
+    if (name !== 'Derma') shade(g, x, y, 200);
     const moving = f.spin && f.spin.i === i && f.spin.until > clock ? f.spin.until - clock : 0;
-    SIGHT_ART[name][i](g, x, y, moving);
-    if (moving) for (let k = 0; k < 5; k++) { // notes going up
+    if (name === 'Derma') D.drawSight(screen.ctx, i, s.x, s.y, cx, cy, clock, moving, viewer);
+    else SIGHT_ART[name][i](g, x, y, moving);
+    if (moving && name !== 'Derma') for (let k = 0; k < 5; k++) { // notes going up
       const u = (clock * 1.5 + k * 40) % 200, nx = x - 80 + k * 40 + Math.sin(u * 0.06 + k) * 12;
       box(g, [255, 230, 150, 255 - u], nx, y - 90 - u, 6, 6); box(g, [255, 230, 150, 255 - u], nx + 6, y - 105 - u, 3, 18);
     }
     if (near(s.x, s.y, 300)) nameplate(screen, f.seen[i] ? kit.sights[i].name : '? ? ?  (E)', x, y + 14, f.seen[i] ? '#fff' : rgb(255, 224, 140));
-  }));
+  }, name === 'Derma' && D.lies(i) ? s.y - 60 : s.y));
   if (F.settled(name) && f.errand === 1) P.parts.forEach((s, i) => {
     if (!f.gone[`part:${i}`]) add(`part ${i}`, s.x, s.y, 80, (g, x, y) => {
       const up = Math.sin(clock * 0.08 + i) * 6;
@@ -171,6 +165,7 @@ export function standingFolk(name, screen, ws, cx, cy, clock, viewer, keep) {
   const nobody = { x: -9999, y: -9999 }, free = (x, y) => !WORLDS[name].solid(ws, x, y, nobody);
   const open = (x, y) => free(x, y) && free(x, y - 24); // the same ground the world lets things lie on
   for (const t of F.loose(name, f, x0, y0, x1, y1, open).filter(t => !keep?.touches(t.x, t.y))) add(`loose ${t.key}`, t.x, t.y, 90, (g, x, y) => {
+    if (name === 'Derma') return D.drawFind(screen.ctx, t, cx, cy, clock, f.hits?.[t.key]);
     if (t.what === 'coins') {
       for (let k = 0; k < 3; k++) {
         const bx = x - 12 + k * 9, by = y - 6 - (k % 2) * 6;
@@ -192,10 +187,11 @@ export function standingFolk(name, screen, ws, cx, cy, clock, viewer, keep) {
     add(c.key, c.x, c.y, 90, (g, x, y) => {
       const fly = c.kind.move === 'fly', up = fly ? 30 + Math.sin(clock * 0.07 + x * 0.01) * 6 : c.kind.move === 'flee' ? Math.abs(Math.sin(clock * 0.13 + c.k)) * 9 : 0;
       shade(g, x, y + 3, 26);
+      if (name === 'Derma') D.drawTame(screen.ctx, c, x, y, up, clock); else {
       screen.ctx.save();
       if (c.face < 0) { screen.ctx.translate(x * 2, 0); screen.ctx.scale(-1, 1); }
       creature(pixelled(screen, x, y, 2), x, y - 14 - up, 2, c.kind.shape, c.kind.colour);
-      screen.ctx.restore();
+      screen.ctx.restore(); }
       if (c.pet && c.pet.petted > clock - 60) { box(g, [255, 90, 120], x - 12, y - 48 - up, 9, 9); box(g, [255, 90, 120], x + 3, y - 48 - up, 9, 9); box(g, [255, 90, 120], x - 9, y - 42 - up, 18, 9); }
     });
   }

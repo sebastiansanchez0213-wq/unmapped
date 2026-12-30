@@ -161,7 +161,7 @@ function swims(ctx, ws, o, x, y) {
   if (o.fa?.shell != null) Rm.held(ctx, o.fa.shell, X, Y); else if (ws.fire && !ws.won) { const c = P.lampling(flo(ws.t / 9) % 2), s = o.face === 'left' ? -1 : 1; ctx.imageSmoothingEnabled = false; ctx.drawImage(c, Math.round(X + s * 18) - 10, Math.round(Y + 2), c.width * 3, c.height * 3); }
 }
 /** Everybody who swims above the roofs, on top of what stands, and all the bubbles. */
-function overhead(ctx, ws, state, cx, cy) { if (cx < 15600) { Fl.streams(ctx, ws, cx, cy, ws.t ?? 0); Tn.cargo(ctx, ws, cx, cy, ws.t ?? 0, S.glow); } for (const o of Object.values(state?.players ?? {})) if (o.area === 'planet' && !o.deep && self(o) && above(o) && o.x > cx - 200 && o.x < cx + 1160 && o.y > cy - 200 && o.y < cy + 900) S.glow(ctx, o.x - cx, o.y - (o.lift ?? 0) - cy, 22, [190, 224, 255], 0.2), swims(ctx, ws, o, Math.round(o.x - cx), Math.round(o.y - cy)); Sw.rising(ctx, ws, cx, cy); }
+function overhead(ctx, ws, state, cx, cy) { if (cx < 15600) { Fl.streams(ctx, ws, cx, cy, ws.t ?? 0); Tn.cargo(ctx, ws, cx, cy, ws.t ?? 0, S.glow); } for (const o of Object.values(state?.players ?? {})) if (o.area === 'planet' && !o.deep && self(o) && above(o) && o.x > cx - 200 && o.x < cx + 1160 && o.y > cy - 200 && o.y < cy + 900) S.glow(ctx, o.x - cx, o.y - (o.lift ?? 0) - cy, 22, [190, 224, 255], 0.2), (o.jar && (ctx.globalAlpha = o.jar.late && (ws.t ?? 0) % 10 < 5 ? 0.7 : 0.3), swims(ctx, ws, o, Math.round(o.x - cx), Math.round(o.y - cy)), ctx.globalAlpha = 1); Sw.rising(ctx, ws, cx, cy); }
 
 export const artFathom = {
   paint, standing, shade,

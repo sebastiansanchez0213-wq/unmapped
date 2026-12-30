@@ -133,7 +133,7 @@ export function paintTime(g, ws, camX, camY, clock) {
         SWITCH_ART.forEach((row, j) => [...row].forEach((c, i) => {
           if (c === '.') return;
           g.color(c === '#' ? rgb(34, 30, 42) : c === '=' ? rgb(206, 198, 186) : ws.freeze ? rgb(90, 110, 140) : rgb(150, 210, 255));
-          g.fill(sx(x - 15) + i * 5, sy(y - 30) + j * 5, 5, 5);
+          g.fill(sx(x - 18) + i * 6, sy(y - 36) + j * 6, 6, 6);
         }));
         });
       }

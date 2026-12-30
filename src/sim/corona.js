@@ -34,7 +34,7 @@ const PAD = (() => {
 })();
 
 /** The ground the ship covers (it reaches south when `up`), kept free of growths. */
-const underShip = (up, x, y) => x > PAD.x - 4900 && x < PAD.x + 3700 && y > PAD.y - (up ? 260 : 2000) && y < PAD.y + (up ? 2000 : 260);
+const underShip = (up, x, y) => x > PAD.x - 340 && x < PAD.x + 340 && y > PAD.y - (up ? 260 : 400) && y < PAD.y + (up ? 400 : 260);
 
 // ---- the woods and growths: always the same in the same place ----
 
@@ -50,13 +50,15 @@ export const woods = (() => {
   return out;
 })();
 
+export const inWood = (x, y) => woods.some(w => Math.abs(x - w[0]) < w[2] && Math.hypot(x - w[0], y - w[1]) < w[2]);
+
 function spotIn(cell, seed, jitter, gx, gy) {
   const h = M.cell(gx, gy, seed);
   return [h, gx * cell + cell / 2 + (h % (jitter * 2 + 1)) - jitter, gy * cell + cell / 2 + ((h >>> 8) % (jitter * 2 + 1)) - jitter];
 }
 function tallRaw(gx, gy) {
-  const [h, x, y] = spotIn(TG, 4041, 20, gx, gy);
-  const p = woods.some(w => Math.abs(x - w[0]) < w[2] && Math.hypot(x - w[0], y - w[1]) < w[2]) ? 0.8 : 0.06;
+  const [h, x, y] = spotIn(TG, 4041, 58, gx, gy);
+  const p = woods.some(w => Math.abs(x - w[0]) < w[2] && Math.hypot(x - w[0], y - w[1]) < w[2]) ? 0.62 : 0.05;
   return ((h >>> 16) % 1000) / 1000 < p ? [x, y] : null;
 }
 const crowded = (cell, at, gx, gy, x, y, room) => {
@@ -70,8 +72,8 @@ const crowded = (cell, at, gx, gy, x, y, room) => {
   return false;
 };
 function lowRaw(gx, gy) {
-  const [h, x, y] = spotIn(LG, 5051, 15, gx, gy);
-  return (h >>> 16) % 100 >= 16 || crowded(TG, tallRaw, gx, gy, x, y, 110) ? null : [x, y];
+  const [h, x, y] = spotIn(LG, 5051, 34, gx, gy);
+  return (h >>> 16) % 100 >= (M.fbm(x * 0.0024, y * 0.0024, 517) > 0.57 ? 22 : 2) || crowded(TG, tallRaw, gx, gy, x, y, 110) ? null : [x, y]; // (in patches, with open ground between)
 }
 function grassRaw(gx, gy) {
   const [h, x, y] = spotIn(GG, 6061, 10, gx, gy);
@@ -95,7 +97,7 @@ export function growth(up, what, gx, gy) {
   if (g !== undefined) return g;
   const spot = what === 0 ? tallRaw(gx, gy) : what === 1 ? lowRaw(gx, gy) : grassRaw(gx, gy);
   g = null;
-  if (spot && clearGround(up, spot[0], spot[1], [70, 34, 14][what]) && !treeNear(up, spot[0], spot[1], [110, 80, 60][what])) {
+  if (spot && clearGround(up, spot[0], spot[1], [70, 34, 14][what]) && !treeNear(up, spot[0], spot[1], [110, 80, 60][what]) && !byLandmark(spot[0], spot[1], [56, 40, 26][what])) {
     const [x, y] = spot, h = M.cell(gx, gy, 77 + what), b = M.biome(x, y);
     const kb = (b === M.SCAR || b === M.BRUISE) && (h >>> 3) % 3 === 0 ? M.FAT : b;
     g = { key, kind: what === 2 ? 10 : what === 0 ? kb : 5 + kb, x, y, variant: h & 1, biome: b };
@@ -139,6 +141,69 @@ const TREES = (() => {
 const treesShown = [null, null];
 export const trees = up => (treesShown[up ? 1 : 0] ??= TREES.map((t, i) => [...t, i]).filter(t => !underShip(up, t[0], t[1])));
 const treeNear = (up, x, y, d) => TREES.some(t => Math.abs(t[0] - x) < d && Math.hypot(t[0] - x, t[1] - y) < d);
+
+// ---- the landmarks: big things that stand about. {k, x, y, v} with (x, y) the middle of the foot
+
+const LM = 640;
+const GIANTS = [['stump', 'gate', 'knot', 'stump'], ['crown', 'pipes', 'loop', 'crown'], ['mesa', 'needle', 'mesa', 'bale'], ['blister', 'bags', 'pool', 'blister', 'pool']];
+/** What of each is solid: boxes [how far right of the middle, half as wide, how deep]. Pools have a shape of their own. */
+export const FEET = {
+  stump: [[0, 104, 62]], gate: [[0, 172, 34]], knot: [[0, 116, 46]], crown: [[0, 44, 30]], pipes: [[0, 96, 46]], loop: [[-92, 24, 24], [92, 24, 24]],
+  mesa: [[0, 186, 96]], needle: [[-112, 24, 18], [104, 16, 14]], bale: [[0, 112, 50]], blister: [[0, 132, 60]], bags: [[0, 26, 20]], pool: [],
+};
+const SPAN = { stump: 130, gate: 190, knot: 140, crown: 150, pipes: 120, loop: 130, mesa: 210, needle: 140, bale: 130, blister: 170, bags: 110, pool: 200 };
+/** Below 1 is in the pool. */
+export const inPool = (l, x, y) => { const u = Math.abs(x - l.x) / (150 + l.v % 3 * 20), v = Math.abs(y - l.y + 80) / (70 + l.v % 2 * 12), a = Math.atan2(y - l.y + 80, x - l.x); return (u ** 2.6 + v ** 2.6) * (1 - 0.13 * Math.sin(a * 3 + l.v) - 0.09 * Math.sin(a * 5 + l.v * 2)); };
+const clearOf = (x, y, room) => { const q = M.vessels.at(x, y); return !(q && q[1] < room) && !M.mouths.some(m => Math.hypot(m[0] - x, m[1] - y) < 420); };
+
+/** By the ship, so that there is something to see as you step out. */
+const BY_SHIP = [['stump', -190, -196], ['gate', 356, -26], ['knot', -330, 300], ['stump', 372, 316]].map(([k, a, b], v) => ({ k, x: PAD.x + a, y: PAD.y + b, v: v * 7 + 1 }));
+const standing = new Map();
+function landmark(gx, gy) {
+  const key = gy * 1000 + gx; let l = standing.get(key); if (l !== undefined) return l;
+  const h = M.cell(gx, gy, 777), x = Math.round((gx * LM + LM / 2 + h % 221 - 110) / 4) * 4, y = Math.round((gy * LM + LM / 2 + (h >>> 8) % 221 - 110) / 4) * 4; l = null;
+  if ((h >>> 17) % 100 < 74 && x > 400 && y > 500 && x < M.MW - 400 && y < M.MH - 300 && !(Math.abs(x - PAD.x) < 760 && Math.abs(y - PAD.y) < 640)) {
+    const b = M.biome(x, y), k = GIANTS[b][(h >>> 20) % GIANTS[b].length], w = SPAN[k];
+    if ([[-w, 0], [w, 0], [-w, -150], [w, -150], [0, 40]].every(([i, j]) => M.biome(x + i, y + j) === b && clearOf(x + i, y + j, 26)) && !TREES.some(t => Math.abs(t[0] - x) < w && t[1] > y - 190 && t[1] < y + 60)) l = { k, x, y, v: (h >>> 23) % 60 };
+  }
+  standing.set(key, l); return l;
+}
+export function landmarksIn(x0, y0, x1, y1) {
+  const out = [], put = l => { if (l && l.x >= x0 && l.x <= x1 && l.y >= y0 && l.y <= y1) out.push(l); };
+  for (let gy = Math.floor(y0 / LM); gy <= Math.floor(y1 / LM); gy++) for (let gx = Math.floor(x0 / LM); gx <= Math.floor(x1 / LM); gx++) put(landmark(gx, gy));
+  if (x1 > PAD.x - 500 && x0 < PAD.x + 500 && y1 > PAD.y - 500 && y0 < PAD.y + 500) BY_SHIP.forEach(put);
+  return out;
+}
+/** Is this spot within `room` of something solid of a landmark? */
+export const byLandmark = (x, y, room) => landmarksIn(x - 240 - room, y - 10 - room, x + 240 + room, y + 190 + room).some(l => (l.k === 'pool' ? inPool(l, x, y) < (room ? 1.5 : 1) : FEET[l.k].some(([a, w, d]) => Math.abs(x - l.x - a) < w + room && y > l.y - d - room && y < l.y + 6 + room)));
+
+// ---- the small growth of each country, in groups with open ground between: {x, y, b, kind, v}. The lumps among it are solid
+
+const PC = 96;
+/** The kind that is a lump in each country, and how much of it is solid: half as wide, and how deep. */
+const LUMPY = [[2, 54, 24], [2, 40, 18], [0, 58, 24], [3, 54, 22]];
+const small = new Map();
+function scenery(ci, cj) {
+  const key = cj * 10000 + ci;
+  let p = small.get(key);
+  if (p !== undefined) return p;
+  p = null;
+  const h = M.cell(ci, cj, 17), x = Math.round((ci * PC + (h % 90)) / 4) * 4, y = Math.round((cj * PC + ((h >>> 8) % 90)) / 4) * 4, thick = M.fbm(x * 0.0026, y * 0.0026, 611), roll = (h >>> 16) % 100;
+  if (roll < (thick > 0.57 ? (inWood(x, y) ? 26 : 50) : 4) && x > 0 && y > 0 && x < M.MW && y < M.MH) {
+    const road = M.vessels.at(x, y), b = M.biome(x, y) % 4, kind = Math.floor(M.noise(x * 0.0013, y * 0.0013, 613 + b) * 4.6 + ((h >>> 20) % 10) / 9) % 4, lump = kind === LUMPY[b][0];
+    if (!(road && road[1] < 56) && Math.hypot(x - PAD.x, y - PAD.y) > 230 && !M.mouths.some(m => Math.hypot(x - m[0], y - m[1]) < 260) && !byLandmark(x, y, 34)
+      && !(lump && (roll % 3 || M.cell(ci, cj, 18) % 2 || growthsIn(true, 0, x - 130, y - 80, x + 130, y + 90).length || TREES.some(t => Math.abs(t[0] - x) < 130 && Math.abs(t[1] - y) < 90)))) p = { x, y, b, kind, v: (h >>> 5) % 15 };
+  }
+  if (small.size > 90000) small.clear();
+  small.set(key, p);
+  return p;
+}
+export function sceneryIn(x0, y0, x1, y1) {
+  const out = [];
+  for (let cj = Math.floor(y0 / PC) - 1; cj <= Math.floor(y1 / PC); cj++) for (let ci = Math.floor(x0 / PC) - 1; ci <= Math.floor(x1 / PC); ci++) { const p = scenery(ci, cj); if (p && p.x >= x0 && p.x <= x1 && p.y >= y0 && p.y <= y1) out.push(p); }
+  return out;
+}
+const onLump = (x, y) => sceneryIn(x - 60, y - 6, x + 60, y + 26).some(p => p.kind === LUMPY[p.b][0] && Math.abs(p.x - x) < LUMPY[p.b][1] && y > p.y - LUMPY[p.b][2] && y < p.y + 6);
 
 // ---- the veinstriders ----
 
@@ -214,7 +279,7 @@ const bulbsOn = (ws, i) => 3 - (ws.picked[i]?.[0] ?? 0);
 function solid(ws, x, y, player) {
   if (player?.coronaDeep || y >= DY - 1000) return !M.blood(x, y - DY);
   for (const g of growthsIn(ws.up, 0, x - 20, y - 20, x + 20, y + 20)) if (Math.abs(x - g.x) < 16 && y > g.y - 16 && y < g.y + 6) return true;
-  return false;
+  return byLandmark(x, y, 0) || onLump(x, y);
 }
 
 // ---- using things ----

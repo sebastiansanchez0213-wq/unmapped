@@ -6,6 +6,7 @@
 import { VIEW_W, VIEW_H } from '../sim/space.js';
 import * as T from '../sim/tidemother.js';
 import { rgb } from './g.js';
+import * as Dots from './dots.js';
 
 const S = 5, F = 4, K = 0.75, W = 160, H = 176; // drawn on a W x H plan, kept at K of that in F px blocks
 const INK = '#02050c';
@@ -16,6 +17,20 @@ const HAT = ['#05081a', '#0c1230', '#18224a', '#2a3a6c'];
 const GOLD = '#b88c38', GOLD_L = '#e8c466', GOLD_D = '#6e4e20', BONE = '#c8c8b4', BONE_D = '#7c8078';
 const SUCK = '#7cc8bc';
 const made = new Map();
+/** What he calls his parrot: a knot of red flesh under a thorned ridge of gristle, two torn skins that do not match, and trailing feelers. */
+const parrotArt = up => Dots.picture(`tidemother parrot ${up}`, 33, 23, () => {
+  const { poly, bar, line, rect, dot, tone } = Dots, skin = (x, y, c) => ((x * 2 + y * 3) % 11 === 0 ? tone(c, -0.34) : Dots.hash(x >> 1, y >> 1, 31) > 0.82 ? tone(c, 0.18) : c), S = { rag: 0.3 };
+  const wet = '#356e62';
+  poly(up ? [[14, 9], [11, 4], [1, 1], [5, 4], [1, 7], [7, 7], [4, 11], [10, 9], [13, 12]] : [[14, 9], [8, 8], [1, 13], [5, 12], [2, 18], [8, 14], [9, 18], [11, 13], [14, 12]], wet, skin, S);
+  poly(up ? [[18, 8], [23, 2], [32, 3], [27, 5], [30, 9], [24, 8], [20, 11]] : [[18, 9], [25, 9], [31, 16], [27, 14], [25, 18], [22, 13], [18, 12]], tone(wet, -0.16), skin, S);
+  for (const [x, y] of up ? [[2, 2], [2, 7], [5, 10], [30, 3], [29, 8]] : [[2, 12], [3, 17], [9, 17], [30, 15], [25, 17]]) line(14 + (x > 16 ? 4 : 0), 9, x, y, '#74a08c');
+  for (const p of [[[13, 14, 1.3], [11, 18, 0.9], [13, 21, 0.6]], [[16, 15, 1.2], [17, 19, 0.6]], [[19, 13, 1.1], [22, 16, 0.8], [21, 20, 0.6]]]) { bar(p, '#6a62a8', null, { rag: 0 }); const [x, y] = p[p.length - 1]; rect(x - 1, y, 2, 2, '#b8d8c8'); }
+  poly([[12, 6], [15, 3], [18, 5], [21, 8], [20, 13], [16, 16], [12, 14], [11, 10]], '#b0404c', (x, y, c) => ((x + y * 2) % 7 === 0 ? tone(c, -0.3) : Dots.hash(x >> 1, y >> 1, 32) > 0.78 ? tone(c, 0.2) : c), S);
+  bar([[14, 5, 1.4], [11, 2, 0.8], [8, 3, 0.5]], '#b0404c', null, { rag: 0 }); // one horn of gristle, to one side
+  line(20, 7, 16, 10, '#d8706a'); line(16, 10, 15, 13, '#d8706a'); line(15, 13, 12, 13, '#d8706a'); // a raised ridge of gristle winding over it
+  for (const [x, y, u, v] of [[21, 6, 1, -1], [17, 8, -1, -1], [17, 12, 1, 1], [12, 14, -1, 1]]) { dot(x, y, '#e0cca8'); dot(x + u, y + v, '#e0cca8'); }
+  for (const [x, y] of up ? [[6, 6], [7, 6], [26, 5], [9, 9]] : [[6, 13], [5, 14], [26, 13], [10, 13]]) { dot(x, y, null); dot(x + 1, y, null); } // holes worn in the skins
+});
 
 /** Paint a picture on a grid of cells, give it a dark edge, and keep it. The shapes are given in plan units. */
 function sheet(key, planW, planH, paint) {
@@ -573,13 +588,10 @@ export function drawTide(g, f, ox, oy, clock) {
       }
     }
   }
-  if (f.state === 'parrot' && f.bird) { // the bird, flapping
-    const x0 = f.bird.x - ox, y0 = f.bird.y - oy - 90 + Math.sin(clock * 0.2) * 6, flap = Math.floor(clock / 6) % 2 ? -18 : 8;
-    g.color(0, 0, 0, 90); block(g, x0 - 20, y0 + 86, 40, 10);
-    g.color(10, 6, 14); block(g, x0 - 18, y0 - 22, 36, 48); block(g, x0 - 58, y0 - 8 + flap, 116, 20);
-    g.color(226, 46, 60); block(g, x0 - 14, y0 - 18, 28, 40); g.color(40, 170, 90); block(g, x0 - 54, y0 - 4 + flap, 40, 12); block(g, x0 + 14, y0 - 4 + flap, 40, 12);
-    g.color(250, 200, 50); block(g, x0 - 6, y0 - 6, 12, 14); g.color(255, 255, 255); block(g, x0 - 10, y0 - 14, 8, 8); block(g, x0 + 4, y0 - 14, 8, 8); g.color(10, 6, 14); block(g, x0 - 8, y0 - 12, 4, 4); block(g, x0 + 6, y0 - 12, 4, 4);
-    g.color(40, 100, 220); block(g, x0 - 8, y0 + 22, 16, 18);
+  if (f.state === 'parrot' && f.bird) { // his "parrot": a torn thing from the deep that beats beside him
+    const x0 = f.bird.x - ox, y0 = f.bird.y - oy - 90 + Math.sin(clock * 0.2) * 6, up = Math.floor(clock / 6) % 2;
+    g.color(0, 0, 0, 90); block(g, x0 - 16, y0 + 84, 28, 4); block(g, x0 - 24, y0 + 88, 44, 4); block(g, x0 - 12, y0 + 92, 28, 4);
+    Dots.stamp(g.ctx, parrotArt(up), x0, y0 + 48, 0, 0, 4);
   }
   if (f.state === 'surface') {
     g.color(255, 255, 255, 210); block(g, x - 100, y + 100, 200 * (1 - f.t / T.SURFACE), 5);

@@ -162,7 +162,7 @@ export function foes(state, ws) {
 }
 
 export function wildTick(state, ws, players, fresh) {
-  const all = people(players).filter(p => !p.hover?.on), out = all.filter(p => !(me(p).out > 0) && me(p).pan == null && !me(p).ride);
+  const all = people(players).filter(p => !p.hover?.on), out = all.filter(p => !p.jar && !(me(p).out > 0) && me(p).pan == null && !me(p).ride);
   // who wakes up, and who has been left alone long enough
   const list = Object.values(ws.foes); for (const f of list) if (!all.some(p => dist(f, p.x, p.y) < 1500)) delete ws.foes[f.key];
   if (ws.beat % 20 === 7) SPOTS.forEach(([k, x, y], i) => {

@@ -131,7 +131,7 @@ export function moveInput(input, state, player, view, seen = [], fire = false) {
 }export const moveMenuUp = () => admin;
 
 // ---- the pictures ----
-const SOUND = { slash: ['tip', 70], dash: ['pop', 55], bolt: ['select', 45], hook: ['tip', 50], fireball: ['pop', 70], boom: ['splash', 100], impact: ['glass', 45], thunder: ['splash', 90], whip: ['tip', 100], pendulum: ['select', 60], cog: ['tip', 80], pulse: ['tip', 100], spikes: ['tip', 90], halo: ['glint', 90], stop: ['glass', 90], rewind: ['glint', 70], beam: ['select', 90], echo: ['glass', 80], aura: ['glint', 80], wisp: ['open', 40], riptide: ['splash', 80], wash: ['splash', 60], geyser: ['crumble', 60], snowball: ['open', 60], snowburst: ['crumble', 90], iceroad: ['glass', 60], quiet: ['close', 90], hushed: ['tip', 60], noise: ['roar', 80], fork: ['tip', 80], ring: ['glint', 70], strings: ['tip', 80], snap: ['swing', 70], doll: ['pop', 70], fluff: ['tip', 40], swap: ['glint', 80], blister: ['pop', 50], blink: ['glint', 90], pop: ['splash', 90] };
+const SOUND = { slash: ['tip', 70], dash: ['pop', 55], bolt: ['select', 45], hook: ['tip', 50], fireball: ['pop', 70], boom: ['splash', 100], impact: ['glass', 45], thunder: ['splash', 90], whip: ['tip', 100], pendulum: ['select', 60], cog: ['tip', 80], pulse: ['tip', 100], spikes: ['tip', 90], halo: ['glint', 90], stop: ['glass', 90], rewind: ['glint', 70], beam: ['select', 90], echo: ['glass', 80], aura: ['glint', 80], wisp: ['open', 40], riptide: ['splash', 80], wash: ['splash', 60], geyser: ['crumble', 60], snowball: ['open', 60], snowburst: ['crumble', 90], iceroad: ['glass', 60], quiet: ['close', 90], wornoff: ['close', 50], bell: ['swing', 60], ring: ['bell', 90], bellup: ['reel', 40], shards: ['crumble', 90], strings: ['tip', 80], snap: ['swing', 70], doll: ['pop', 70], fluff: ['tip', 40], swap: ['glint', 80], blister: ['pop', 50], blink: ['glint', 90], pop: ['splash', 90] };
 
 /** 7 by 7 pictures, one to an ability. */
 const ICONS = {
@@ -153,7 +153,7 @@ const ICONS = {
   rod: '..###../.#####./#######/#######/.#####./.......' + '/.......',
   riptide: '.....##/...###./.###..#/##..##./..##..#/###..##/.....#.', geyser: '.#.#.#./#..#..#/...#.../..###../..###../.#####./#.###.#',
   snowball: '..###../.#..##./#....##/#..####/######./.####.#/......#', iceslide: '.##..../.##..../.####../.#####./......./#######/.....#.',
-  quiet: '..###../..###../.#...#./#..#..#/#.#.#.#/#.....#/.#####.', fork: '#...#../#...#../#...#.#/#...#../.###.#./..#..../..#....',
+  quiet: '..###../..###../.#...#./#..#..#/#.#.#.#/#.....#/.#####.', bell: '...#.../..###../.#####./.#####./.#####./#######/...#...',
   strings: '......#/.....#./#...#../.#.#.../..#.#../.#...#./#......', doll: '..###../..#.#../..###../#######/..###../..#.#../.##.##.',
 };
 export function icon(ctx, id, x, y, s = 3) {
@@ -713,7 +713,7 @@ const ITEM_ART = {
   snowball: ['...OOOO...', '.OOBWBAOO.', '.OBWWBAAO.', 'OBWWBAAACO', 'OBBCCBAACO', 'OAACBCAACO', 'OAAACCAACO', '.OAAAACCO.', '.OOACCCOO.', '...OOOO...'],
   iceslide: ['.OOO......', 'OBAAO.....', 'OBAAO.....', 'OBAAAOO...', 'OBAAAAAOO.', 'OCCCCCCCCO', '.OO.OO.OO.', 'OWWWWWWWWO', '.OOOOOOOWO', '.......OO.'],
   quiet: ['...OOOO...', '...OCCO...', '..OOOOOO..', '...OBAO...', '..OBAAAO..', '.OBWAAACO.', '.OBAAAACO.', '.OBAAAACO.', '.OCAACCCO.', '..OOOOOO..'],
-  fork: ['.OO....OO.', 'OBO....OAO', 'OBO....OAO', 'OBO....OAO', 'OBAO..OACO', '.OBAOOACO.', '..OOAAOO..', '...OBAO...', '...OACO...', '....OO....'],
+  bell: ['....OO....', '...OBAO...', '..OBAACO..', '..OBAACO..', '..OBAACO..', '.OBAAAACO.', '.OBAAAACO.', 'OBAAAAAACO', 'OOOOOOOOOO', '....OCO...'],
   strings: ['.......OOO', '......OWBO', '.....OWBO.', '....OBAO..', '...OBAO.A.', '..OBAO.A.A', '.OBOAO.A.A', 'OBOOO...AA', 'OACO.AAAA.', '.OOAA.....'],
   doll: ['...OOOO...', '..OBAAAO..', '..OOAWAO..', '..OAAAAO..', 'OOOOWOOOO.', 'OAOBWAOAO.', '.OOAWAOO..', '..OAWAO...', '..OCOCO...', '..OO.OO...'],
   slash: ['.......OW.', '......OWBO', '.....OWBO.', '....OWBO..', '.O.OWBO...', '.OOWBO....', '..OBO.....', '.OCCOO....', 'OCCO......', '.OO.......'],

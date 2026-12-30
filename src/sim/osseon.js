@@ -14,6 +14,7 @@ import { nextRandom } from './rng.js';
 import { ask } from './choice.js';
 import * as Tide from './tidemother.js';
 import * as Cave from './seacave.js';
+import { bonesOf } from './boneland.js';
 
 export const MW = 96000, MH = 64000, ARENA = 540, WARMUP = 260;
 export const ROD_COINS = 10, SIEVE_COINS = 10, HORN_COINS = 8, CONCH_ODDS = 50, SHARDS = 3, MIN_CYCLE = 3600;
@@ -95,7 +96,7 @@ export const PIERS = [
   pierAt(3, HX - 1500, 700, 2600), pierAt(4, HX - 2500, 940, 3300),
 ];
 export const pierCentre = (p, y) => Math.round(p.x + Math.sin((y + p.phase) / 310) * 70 + Math.sin((y + p.phase) / 117) * 18);
-export const pierHalf = (p, y) => Math.round(76 + Math.sin((y + p.phase) / 173 + 1) * 14 + Math.sin((y + p.phase) / 61) * 6);
+export const pierHalf = (p, y) => Math.round(76 + Math.sin((y + p.phase) / 173 + 1) * 14 + Math.sin((y + p.phase) / 61) * 6 + Math.max(0, Math.min(1, (p.top + 190 - y) / 40)) * 60); // (wider at the far end, where the boats tie up)
 export function onPier(x, y) { return PIERS.some(p => y > p.top && y < p.bottom && Math.abs(x - pierCentre(p, y)) < pierHalf(p, y)); }
 const KEEPER_Y = PIERS[0].shore - 520;
 export const KEEPER = [pierCentre(PIERS[0], KEEPER_Y), KEEPER_Y];
@@ -147,6 +148,22 @@ export function nodesIn(x0, y0, x1, y1) {
   }
   return out;
 }
+
+// ---- the great bones (boneland.js): never on a road, by a door, or over something you can pick up ----
+
+let quiet = null;
+const pairs = a => (!Array.isArray(a) ? (a && typeof a.x === 'number' ? [[a.x, a.y]] : []) : typeof a[0] === 'number' ? [a] : a.flatMap(pairs));
+const spots = () => (quiet ??= [[RING, 1150], [[PAD.x, PAD.y], 420], [KEEPER, 320], [DESK, 320], [EXCHANGE, 320], [ASHWRIGHT, 340], ...Object.values(soulPlaces()).flatMap(pairs).map(p => [p, 200])]);
+const BONES = bonesOf({ hash, ground: (x, y) => (amount(BLUE, x, y) > 0.5 ? 'shore' : 'valley'), free: (x, y, hw) => {
+  const r = hw + 70;
+  if (x < r + 120 || y < 400 || x > MW - r - 120 || y > MH - 300) return false;
+  if ([[0, 0], [-r, 0], [r, 0], [0, -110], [0, 70], [-r, -110], [r, -110]].some(([a, b]) => water(x + a, y + b) || onPier(x + a, y + b))) return false;
+  if (M.CITIES.some(c => [[c.x, c.y, c.w, c.h], c.inner].some(([a, b, w, h]) => x > a - r - 120 && x < a + w + r + 120 && y > b - 120 && y < b + h + 320))) return false;
+  if (x > HX - r - 160 && x < HX + HW + r + 160 && y > HY - 160 && y < HY + HH + 420) return false;
+  if (spots().some(([p, far]) => Math.hypot(x - p[0], y - p[1]) < far + hw)) return false;
+  return !housesIn(x - r - 120, y - 200, x + r + 120, y + 320).length && (!hw || !nodesIn(x - r, y - 240, x + r, y + 40).length);
+} });
+export const bonesIn = BONES.inside;
 
 // ---- the sea cave ----
 
@@ -208,6 +225,7 @@ function solid(ws, x, y, player) {
   if (water(x, y) && !ws.checkedIn && !player?.airborne) return true;
   if (Towns.townHouse(x, y) && !(player && Towns.townHouse(player.x, player.y))) return true; // (a save from before the move can walk out)
   if (inHouse(x, y) || (x > HX && x < HX + HW && y > HY && y < HY + HH)) return true;
+  if (!player?.airborne && BONES.blocks(x, y) && !(player && BONES.blocks(player.x, player.y))) return true;
   if (Cave.rock(seaCave(), x, y) && !(player && Cave.rock(seaCave(), player.x, player.y))) return true;
   if (ws.tide && player) { // the whirl round her water
     const { cx, cy } = ws.tide, was = Math.hypot(player.x - cx, player.y - cy), will = Math.hypot(x - cx, y - cy);

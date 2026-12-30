@@ -1,8 +1,8 @@
 // The powers of the four newest places, two to each, made out of what those places are:
 //   Fathom     RIPTIDE (a wave path that carries you, and stays open a while) and GEYSER (hurls you, and what stands on it)
 //   Coldcourt  SNOWBALL (rolls, grows, picks things up, bursts) and ICE SLIDE (a dash that leaves a road of ice)
-//   Hush       BOTTLED QUIET (silence about you, then all the noise at once) and TUNING FORK (answers blows struck in time)
-//   the town   PUPPET STRINGS (a creature fights for you) and DOLL DOUBLE (a rag doll of you, to be hit in your place)
+//   Hush       BOTTLED QUIET (nobody hears you there, nobody sees you elsewhere) and BELL DROP (falls on them; every blow rings it)
+//   the town   PUPPET STRINGS (they hold you up, and you go faster) and DOLL DOUBLE (a rag doll of you, to be hit in your place)
 // Plain state, no drawing (client/movesnewart.js). They only ever ask a creature for what movehits.js says it has: hit,
 // and, where it has them, push, pull and hold. What cannot be pulled is struck, or yanked, or left where it is.
 
@@ -11,13 +11,13 @@ import { WORLDS } from './worlds.js';
 import { shipPlace, inHull, solid as primerSolid } from './primer.js';
 import { MOVES, kit, add, strike, bump, crew } from './moves.js';
 
-export const NEW_MOVES = new Set(['riptide', 'geyser', 'snowball', 'iceslide', 'quiet', 'fork', 'strings', 'doll']);
+export const NEW_MOVES = new Set(['riptide', 'geyser', 'snowball', 'iceslide', 'quiet', 'bell', 'strings', 'doll']);
 /** While one of these is out, it wants to know where the mouse is. */
-export const FOLLOWS = new Set(['snowball', 'strings', 'quiet']);
+export const FOLLOWS = new Set(['snowball']);
 /** Where snow does not last. */
 export const WARM = new Set(['Corona', 'Flesheng', 'Derma', 'Tempus', 'Circuitra', 'Lethe', 'Mire']);
 
-const { hypot, atan2, sin, cos, min, max, PI, round, abs, sign } = Math;
+const { hypot, atan2, sin, cos, min, max, PI, round, abs, sign, floor } = Math;
 const wrap = a => atan2(sin(a), cos(a)), clamp = (v, a, b) => max(a, min(b, v)), r1 = v => round(v * 10) / 10;
 
 // ---- the ground ----
@@ -66,6 +66,7 @@ const coast = (p, dx, dy, v) => { p.coast = { x: r1(dx * v), y: r1(dy * v) }; };
 export function tidy(state) {
   for (const p of Object.values(state.players)) {
     if (p.jar && !mine(state, p, 'quiet')) unjar(p);
+    if (p.strung && !mine(state, p, 'strings')) unstring(p);
     if (p.coast) {
       const c = p.coast;
       if (!here(state, p) || p.hurl || p.power?.tide) delete p.coast;
@@ -95,7 +96,7 @@ function home(state, p) {
 }
 function unjar(p) { if (p.jar.hid) delete p.untouched; delete p.jar; }
 /** All of it off somebody (the Puppet Master takes your powers; you go aboard). */
-export function shed(p) { if (p.jar) unjar(p); delete p.hurl; delete p.coast; if (p.power?.tide) { delete p.power; delete p.floatY; } }
+export function shed(p) { if (p.jar) unjar(p); if (p.strung) unstring(p); delete p.hurl; delete p.coast; if (p.power?.tide) { delete p.power; delete p.floatY; } }
 
 // ---- RIPTIDE ----
 export const TIDE = { far: 700, wide: 40, open: 150, rip: 7 };
@@ -377,99 +378,77 @@ function iceroad(state, f, p) {
 }
 
 // ---- BOTTLED QUIET ----
-export const JAR = { r: 172, lasts: 100, most: 3, cone: 0.58, reach: 340 };
-/** Everything thrown that is in the air on this planet: lists of { x, y, vx, vy }, wherever the planet keeps them. */
-function thrown(state) {
-  const ws = state.worlds?.[state.landed], out = [];
-  if (!ws) return out;
-  for (const o of [ws.works, ws.deep, ws]) if (Array.isArray(o?.shots)) out.push([o, o.shots]);
-  return out;
-}
+export const JAR = { lasts: 420, rest: 240, far: 760, late: 70 };
+/** The cork comes out and the quiet pours over you. On Hush you make no sound (hush.js); anywhere else nobody can see you. Whatever was after you
+ *  goes to where it last had you and looks about there. A blow you strike gives you away. */
 function quiet(state, f, p) {
   if (!here(state, p)) { f.life = f.t; return; }
-  f.x = p.x; f.y = p.y; f.lift = p.lift ?? 0;
-  if (f.s === 'blow') return;
+  f.x = round(p.x); f.y = round(p.y); f.lift = p.lift ?? 0;
   if (!p.jar) { p.jar = { hid: !p.untouched }; p.untouched = true; }
-  const R = JAR.r * min(1, f.t / 12), seen = {};
-  const caught = (x, y) => { if (f.got.length >= JAR.most) return; f.got.push([round(x - p.x), round(y - p.y), f.t]); fx(state, f, 'hushed', x, y, 20, { tx: round(p.x), ty: round(p.y - 26) }); };
+  if (f.t >= JAR.lasts) return uncork(state, f, p);
+  if (f.t >= JAR.lasts - JAR.late) p.jar.late = 1;
+  const seen = {};
   for (const t of all(state)) {
-    if (t.prop || t.secret) continue;
-    const d = hypot(t.x - p.x, t.y - p.y);
-    if (d > R + t.r * 0.5) continue;
-    if (foe(t) && d < t.r * (t.boss ? 0.9 : 0.6) + 38 && f.t >= (f.hit[t.key] ?? 12) && f.got.length < JAR.most) { f.hit[t.key] = f.t + 34; caught(t.x + (p.x - t.x) * 0.5, t.y + (p.y - t.y) * 0.5 - 14); t.hold?.(20); if (t.pull) { f.at[t.key] = null; move(state, t, t.x + (t.x - p.x) / (d || 1) * 14, t.y + (t.y - p.y) / (d || 1) * 14, p); } }
-    if (t.boss || !t.pull) continue;
-    const was = f.at[t.key]; // all it does, it does very slowly
-    if (was) { const x = was[0] + (t.x - was[0]) * 0.14, y = was[1] + (t.y - was[1]) * 0.14; if (hypot(t.x - was[0], t.y - was[1]) < 60) move(state, t, x, y, p); }
+    if (t.boss || !t.pull || !foe(t)) continue;
+    const d = hypot(t.x - p.x, t.y - p.y) || 1;
+    if (d > JAR.far) continue;
+    const was = f.at[t.key];
+    if (was) {
+      const mx = t.x - was[0], my = t.y - was[1], m = hypot(mx, my), lost = f.lost[t.key];
+      if (m > 0.3 && m < 40 && (mx * (p.x - was[0]) + my * (p.y - was[1])) > 0.35 * m * hypot(p.x - was[0], p.y - was[1])) { // it was coming for you
+        const g = lost ?? (f.lost[t.key] = [0, 0, f.t]), age = f.t - g[2], a = g[2] + t.key.length * 1.7 + floor(age / 64) * 2.4, r = age < 64 ? 26 : 110, gx = f.ox + cos(a) * r, gy = f.oy + sin(a) * r * 0.7, D = hypot(gx - was[0], gy - was[1]), v = min(D, max(0.8, min(m, 2.4)));
+        if (D < 6 || !move(state, t, was[0] + (gx - was[0]) / D * v, was[1] + (gy - was[1]) / D * v, p)) move(state, t, was[0], was[1], p);
+      }
+      if (f.lost[t.key]) { f.lost[t.key][0] = round(t.x); f.lost[t.key][1] = round(t.y - t.r); }
+    }
     seen[t.key] = [r1(t.x), r1(t.y)];
   }
+  for (const k of Object.keys(f.lost)) if (!seen[k]) delete f.lost[k];
   f.at = seen;
-  for (const [o, shots] of thrown(state)) { // and what is flying stops in the air
-    let took = 0;
-    for (const s of shots) {
-      if (!s || !Number.isFinite(s.x) || hypot(s.x - p.x, s.y - p.y) > R) continue;
-      if (hypot(s.x - p.x, s.y - 20 - p.y) < 46 && f.got.length < JAR.most) { caught(s.x, s.y); s.gone = took = 1; continue; }
-      if (Number.isFinite(s.vx)) { s.x -= s.vx * 0.92; s.y -= s.vy * 0.92; }
-    }
-    if (took) o.shots = shots.filter(s => !s.gone);
-  }
-  if (f.t >= JAR.lasts) uncork(state, f, p);
 }
-/** The cork flies, and all of it comes out at once. */
-function uncork(state, f, p, at) {
-  const aim = at ?? kit(p).aim, d = aim ? hypot(aim[0] - p.x, aim[1] - p.y) : 0;
-  const face = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }[p.face] ?? [0, 1], dx = d > 8 ? (aim[0] - p.x) / d : face[0], dy = d > 8 ? (aim[1] - p.y) / d : face[1];
-  f.s = 'blow'; f.life = f.t + 12;
-  turnTo(p, dx, dy);
+/** It has run out, or you have given yourself away: it only wears off. Nobody is hurt by it. */
+function uncork(state, f, p) {
+  f.life = f.t; f.gone = 1;
   if (p.jar) unjar(p);
-  fx(state, f, 'noise', p.x, p.y, 26, { dx: r1(dx * 10) / 10, dy: r1(dy * 10) / 10, got: f.got.length, hit: {} });
-  coast(p, -dx, -dy, 3 + f.got.length * 2); // it kicks
+  fx(state, f, 'wornoff', p.x, p.y, 34, {});
+  const k = kit(p), s = k.slots.indexOf('quiet');
+  if (s >= 0) k.cool[s] = max(k.cool[s], JAR.rest);
 }
-function noise(state, f, p) {
-  const front = f.t * 30, len = JAR.reach + f.got * 40, a = atan2(f.dy, f.dx);
-  if (!p || front > len + 60) return;
-  for (const t of [...all(state)]) {
-    if (t.secret || f.hit[t.key]) continue;
-    const d = hypot(t.x - f.x, t.y - f.y);
-    if (d > min(front, len) + t.r || (d > 60 && abs(wrap(atan2(t.y - f.y, t.x - f.x) - a)) > JAR.cone + t.r / d * 0.6) || (d <= 60 && (t.x - f.x) * f.dx + (t.y - f.y) * f.dy < 0)) continue;
-    f.hit[t.key] = 1;
-    hurt(state, p, t, f.x, f.y, 60 + f.got * 30, 'hum', 7 + f.got * 5);
-    if (f.got) t.hold?.(14 * f.got);
-  }
+/** You struck something out of the quiet: now they know where you are. */
+export function givenAway(state, p, t) {
+  const f = mine(state, p, 'quiet');
+  if (f && !t.prop && t.max) uncork(state, f, p);
 }
-
-// ---- TUNING FORK ----
-export const FORK = { beat: 36, ear: 220, near: 8, lasts: 420 };
-export const forkBeat = f => (f.t - (f.t0 ?? 0)) % FORK.beat;
-function fork(state, f, p) {
-  if (!p) return;
-  if (f.s === 'fly') {
-    for (let i = 0; i < 2; i++) {
-      const d = hypot(f.tx - f.x, f.ty - f.y), s = min(12, d);
-      if (d > 1) { f.x += (f.tx - f.x) / d * s; f.y += (f.ty - f.y) / d * s; }
-      const t = p.area === 'planet' ? all(state).find(q => !q.secret && hypot(q.x - f.x, q.y - f.y) < q.r * 0.7 + 8) : null;
-      if (t || d <= 12) {
-        Object.assign(f, { s: 'stuck', t0: f.t, life: f.t + FORK.lasts, key: t && !t.prop ? t.key : null, ox: t ? round(clamp(f.x - t.x, -14, 14)) : 0 });
-        bump(state, f, f.x, f.y);
-        if (t) { hurt(state, p, t, p.x, p.y, 10, 'hum', 3); if (f.key) { f.x = t.x + f.ox; f.y = t.y; } }
-        return;
-      }
+// ---- BELL DROP ----
+/** It is down after `fall` ticks. It catches who is within `under` of it, and any blow within `hear` rings it; the fourth cracks it. */
+export const BELL = { fall: 20, lasts: 340, under: 70, hear: 104, rings: 4, gap: 13 };
+function bell(state, f, p) {
+  if (f.wob > 0) f.wob--;
+  if (f.t < BELL.fall) { const t = f.t < 13 && f.key ? find(state, f.key) : null; if (t) { f.x = round(t.x); f.y = round(t.y); } return; } // only its shadow, on whoever it is meant for
+  if (f.t === BELL.fall) {
+    bump(state, f, f.x, f.y);
+    for (const s of [-1, 0, 1]) fx(state, f, 'dust', f.x + s * 44, f.y + 26, 20);
+    if (p?.area === 'planet') for (const t of [...all(state)]) {
+      if (t.secret || hypot(t.x - f.x, (t.y - f.y) * 1.25) > BELL.under + t.r * 0.5) continue;
+      if (foe(t) && t.pull && !t.boss) f.in.push(t.key);
+      hurt(state, p, t, f.x, f.y, 0, 'hum', 7);
     }
-    return;
+    return toll(state, f);
   }
-  if (f.key) { const t = find(state, f.key); if (t) { f.x = t.x + f.ox; f.y = t.y; } else f.key = null; } // what it stood in is gone: it stands in the ground
+  for (const key of f.in) { const t = find(state, key); if (!t) continue; t.hold?.(4); t.pull(f.x, f.y); t.x = f.x; t.y = f.y; } // shut in under it
+  for (const q of state.moveFx) if (q.kind === 'slash' && q.on === f.on && !q.rang && hypot(q.x + cos(q.angle) * 40 - f.x, q.y + sin(q.angle) * 40 - f.y) < BELL.hear) { q.rang = 1; knock(state, f); break; }
+  if (!f.gone && f.t >= f.life - 2) { f.gone = 1; f.life = f.t; fx(state, f, 'bellup', f.x, f.y, 44); } // hauled up again
 }
-/** Every blow is heard by the forks near it (moves.js tells of each one). */
-export function forkHears(state, p, x, y) {
-  for (const f of state.moveFx ?? []) {
-    if (f.kind !== 'fork' || f.s !== 'stuck' || f.on !== state.landed || hypot(x - f.x, y - f.y) > FORK.ear || state.tick - (f.last ?? -99) < 7) continue;
-    const b = forkBeat(f), intime = b <= FORK.near || b >= FORK.beat - FORK.near;
-    f.last = state.tick;
-    f.n_ = intime ? (f.n_ ?? 0) + 1 : 0; // struck out of time, it forgets
-    const n = f.n_, great = n >= 4, owner = f.who;
-    add(state, { kind: 'ring', x: round(f.x), y: round(f.y), who: owner, lift: f.lift, on: f.on, life: great ? 40 : 14 + n * 4, far: great ? 380 : 100 + n * 46, dmg: great ? 12 : 1 + n * 2, k: n, great, hit: {} });
-    if (great) { f.s = 'great'; f.life = f.t + 26; }
-  }
+const knock = (state, f) => { if (!f.gone && f.t > BELL.fall && f.t - f.last >= BELL.gap) toll(state, f); };
+/** It rings, wider and harder every time, and all who hear it are hurt. */
+function toll(state, f) {
+  const n = f.rung++, great = n >= BELL.rings;
+  f.last = f.t; f.wob = 18;
+  add(state, { kind: 'ring', x: f.x, y: f.y, who: f.who, lift: f.lift, on: f.on, life: great ? 40 : 18 + n * 3, far: great ? 380 : 130 + n * 36, dmg: great ? 12 : 2 + n, k: min(4, n), great, hit: {} });
+  if (great) { f.gone = 1; f.life = f.t; fx(state, f, 'shards', f.x, f.y, 46); }
 }
+/** Every blow that lands beside a bell rings it (moves.js tells of each one). */
+export function bellHears(state, x, y) { for (const f of [...state.moveFx ?? []]) if (f.kind === 'bell' && f.on === state.landed && hypot(x - f.x, y - f.y) < BELL.hear) knock(state, f); }
 function ring(state, f, p) {
   const r = f.far * (1 - (1 - f.t / f.life) ** 1.7);
   f.r = round(r);
@@ -481,102 +460,30 @@ function ring(state, f, p) {
     if (f.great) t.hold?.(40);
   }
 }
-
 // ---- PUPPET STRINGS ----
-export const SEW = { reach: 440, lasts: 350, tie: 160, snap: 460 };
+export const SEW = { lasts: 340, up: 14, fast: 0.85, most: 9, high: 9, rest: 150 };
+/** A gold cross comes down over your head, its strings lift you off your feet, and it carries you along: every step you take goes nearly twice as far. */
 function strings(state, f, p) {
-  if (f.gone) { f.life = f.t; return; }
   if (!here(state, p)) { f.life = f.t; return; }
-  if (f.s === 'fly') { // the needle, with the thread behind it
-    const t = find(state, f.key);
-    if (t) { f.tx = t.x; f.ty = t.y - 14; }
-    const d = hypot(f.tx - f.x, f.ty - f.y);
-    if (d > 26) { f.x += (f.tx - f.x) / d * 26; f.y += (f.ty - f.y) / d * 26; if (f.t > 40) f.s = 'back'; return; }
-    if (!t) { f.s = 'back'; return; }
-    f.x = t.x; f.y = t.y - 14; f.t0 = f.t;
-    if (t.boss || !t.pull) { f.s = 'taut'; return; }
-    Object.assign(f, { s: 'hold', life: f.t + SEW.lasts, px: t.x, py: t.y, r: round(t.r) });
-    hurt(state, p, t, p.x, p.y, 0, 'gold', 2);
-    return;
+  if (f.t >= f.life - 2) return cutLoose(state, f, p);
+  const kx = p.keys?.x ?? 0, ky = p.keys?.y ?? 0, dx = p.x - f.px, dy = p.y - f.py, d = hypot(dx, dy), go = (kx || ky) && d > 0.2 && d < 26;
+  f.up = r1(min(1, f.t / SEW.up));
+  if (go && f.t > SEW.up / 2) { // what you have just walked, and most of it again, as far as there is ground
+    const k = min(SEW.fast, SEW.most / d), ex = dx * k, ey = dy * k, n = max(1, Math.ceil(max(abs(ex), abs(ey)) / 5)), swum = wet(state, p.x, p.y) || p.power?.kind === 'float', open = (x, y) => !shut(state, x, y, p) && (swum || !wet(state, x, y));
+    for (let i = 0; i < n; i++) { if (open(p.x + ex / n, p.y)) p.x += ex / n; if (open(p.x, p.y + ey / n)) p.y += ey / n; }
   }
-  if (f.s === 'back') { const d = hypot(p.x - f.x, p.y - 20 - f.y); if (d < 40) f.life = f.t; else { f.x += (p.x - f.x) / d * 34; f.y += (p.y - 20 - f.y) / d * 34; } return; }
-  if (f.s === 'taut') { // too heavy to be a doll: one good yank, and the thread goes
-    const t = find(state, f.key);
-    if (!t) { f.s = 'back'; return; }
-    f.x = t.x; f.y = t.y - 14;
-    p.frozen = max(p.frozen ?? 0, 2);
-    if (f.t - f.t0 < 13) return;
-    t.yank?.();
-    t.hold?.(50);
-    if (t.push) t.push((p.x - t.x) * 0.12, (p.y - t.y) * 0.12);
-    hurt(state, p, t, p.x + (t.x - p.x) * 2, p.y + (t.y - p.y) * 2, 0, 'gold', 14);
-    snapped(state, f, p, []);
-    return;
-  }
-  const t = find(state, f.key);
-  if (f.s === 'hold') {
-    if (!t || hypot(t.x - p.x, t.y - p.y) > 760) return snapped(state, f, p, []);
-    if (f.t >= f.life - 2) return snapped(state, f, p, [t]);
-    second(state, f, p);
-    if (f.s !== 'hold') return;
-    // where it is wanted: at the one you point at, or else at whoever is nearest it
-    const aim = kit(p).aim, others = all(state).filter(q => q.key !== f.key && foe(q));
-    const by = (x, y, r) => others.map(q => [hypot(q.x - x, q.y - y) - q.r, q]).filter(([d]) => d < r).sort((a, b) => a[0] - b[0])[0]?.[1];
-    const prey = (aim ? by(aim[0], aim[1], 110) : null) ?? by(f.px, f.py, aim ? 130 : 420), gx = prey ? prey.x : aim ? aim[0] : p.x + 90, gy = prey ? prey.y : aim ? aim[1] : p.y;
-    const d = hypot(gx - f.px, gy - f.py) || 1, near = prey ? (prey.r + t.r) * 0.62 + 12 : 16, c = (f.t - f.t0) % 13;
-    f.hop = 0;
-    if (f.dash > 0) { f.dash--; const u = f.dash > 6 ? 1 : -0.8; if (!shut(state, f.px + f.ux * u * 6, f.py + f.uy * u * 6, p)) { f.px += f.ux * u * 6; f.py += f.uy * u * 6; } f.hop = 5; }
-    else if (d > near && c < 9) { // jerked along: a hop, and a stop
-      const v = min(d - near, 7.4);
-      const ux = (gx - f.px) / d, uy = (gy - f.py) / d, side = [0, 0.7, -0.7, 1.3, -1.3].find(o => { const a = atan2(uy, ux) + o; return !shut(state, f.px + cos(a) * v, f.py + sin(a) * v, p); });
-      if (side !== undefined) { const a = atan2(uy, ux) + side; f.px += cos(a) * v; f.py += sin(a) * v; f.w = r1(cos(a)); }
-      f.hop = round(sin(c / 9 * PI) * 15);
-    }
-    if (prey && d <= near + 10 && f.t >= (f.cool ?? 0)) { // and it hits, with all it has
-      f.cool = f.t + 25; f.dash = 12; f.ux = r1((gx - f.px) / d); f.uy = r1((gy - f.py) / d); f.blow = f.t;
-      hurt(state, p, prey, f.px, f.py, 44, 'gold', 5);
-      t.hit?.(p, crew(state), 1);
-    }
-    t.pull(r1(f.px), r1(f.py - f.hop)); t.x = f.px; t.y = f.py - f.hop;
-    t.hold?.(4);
-    f.x = f.px; f.y = f.py - f.hop - 14;
-    return;
-  }
-  if (f.s === 'tied') { // two on one thread: what one feels, the other feels
-    const o = find(state, f.key2);
-    if (!t || !o) return snapped(state, f, p, [t ?? o]);
-    if (f.t >= f.life - 2) return snapped(state, f, p, [t, o]);
-    const d = hypot(o.x - t.x, o.y - t.y) || 1;
-    if (d > SEW.snap) return snapped(state, f, p, [t, o]);
-    if (d > SEW.tie) { const k = min(12, (d - SEW.tie) * 0.25) / d, both = (t.pull && !t.boss) && (o.pull && !o.boss) ? 0.5 : 1; if (t.pull && !t.boss) move(state, t, t.x + (o.x - t.x) * k * both, t.y + (o.y - t.y) * k * both, p); if (o.pull && !o.boss) move(state, o, o.x - (o.x - t.x) * k * both, o.y - (o.y - t.y) * k * both, p); }
-    const lost = [f.hp[0] - t.hp, f.hp[1] - o.hp], n = max(0, lost[0]) || 0, m = max(0, lost[1]) || 0;
-    f.x = t.x; f.y = t.y - 14; f.x2 = o.x; f.y2 = o.y - 14;
-    if (n > 0.4) { o.hit?.(p, crew(state), max(1, round(n * 0.8))); f.run = [f.t, 1]; fx(state, f, 'impact', o.x, o.y - 14, 16, { col: 'gold' }); }
-    if (m > 0.4) { t.hit?.(p, crew(state), max(1, round(m * 0.8))); f.run = [f.t, -1]; fx(state, f, 'impact', t.x, t.y - 14, 16, { col: 'gold' }); }
-    if (n > 0.4 || m > 0.4) listAt = -1;
-    const a = find(state, f.key), b = find(state, f.key2);
-    f.hp = [a?.hp ?? 0, b?.hp ?? 0];
-  }
+  f.run = r1(clamp((f.run ?? 0) + (go ? 0.1 : -0.1), 0, 1));
+  f.vx = r1((f.vx ?? 0) * 0.8 + (go ? dx : 0) * 0.2); f.vy = r1((f.vy ?? 0) * 0.8 + (go ? dy : 0) * 0.2);
+  f.px = p.x; f.py = p.y; f.x = round(p.x); f.y = round(p.y);
+  if (!p.power && state.landed !== 'Fathom') { p.strung = true; p.floatY = round(f.up * SEW.high + f.run * abs(sin(f.t * 0.24)) * 7); } // (in the sea you go on swimming)
 }
-/** The second needle, on its way to a second creature. */
-function second(state, f, p) {
-  const g = f.go;
-  if (!g) return;
-  const o = find(state, g.key);
-  if (!o) { delete f.go; return; }
-  const d = hypot(o.x - g.x, o.y - 14 - g.y);
-  if (d > 26) { g.x = r1(g.x + (o.x - g.x) / d * 26); g.y = r1(g.y + (o.y - 14 - g.y) / d * 26); return; }
-  const t = find(state, f.key);
-  Object.assign(f, { s: 'tied', key2: g.key, life: f.t + SEW.lasts, t0: f.t, x2: o.x, y2: o.y - 14, hp: [t?.hp ?? 0, o.hp ?? 0], run: [f.t, 1] });
-  delete f.go;
-  fx(state, f, 'impact', o.x, o.y - 14, 16, { col: 'gold' });
-}
-function snapped(state, f, p, who) {
-  f.life = f.t; f.gone = 1;
-  fx(state, f, 'snap', f.x, f.y, 30, { px: round(p.x), py: round(p.y - 24), x2: f.x2, y2: f.y2 });
-  for (const t of who) if (t && t.pull && !t.boss) fx(state, f, 'stun', t.x, t.y, 80, { key: t.key, doll: 1 });
+function unstring(p) { delete p.strung; if (!p.power) delete p.floatY; }
+/** The strings are cut: they curl up and fall, and you are on your feet again. */
+function cutLoose(state, f, p) {
+  f.life = f.t; f.gone = 1; unstring(p);
+  fx(state, f, 'snap', p.x, p.y - 70, 30, { px: round(p.x), py: round(p.y - 4) });
   const k = kit(p), s = k.slots.indexOf('strings');
-  if (s >= 0) k.cool[s] = max(k.cool[s], 60);
+  if (s >= 0) k.cool[s] = max(k.cool[s], SEW.rest);
 }
 /** Down, and out of it for a moment. */
 function stun(state, f, p) {
@@ -623,14 +530,14 @@ function stuffing(state, f, p) {
   if (s >= 0) p.kit.cool[s] = max(p.kit.cool[s], 130);
 }
 
-export const STEPS = { riptide, geyser, snowball, iceroad, quiet, noise, fork, ring, strings, stun, doll };
+export const STEPS = { riptide, geyser, snowball, iceroad, quiet, bell, ring, strings, stun, doll };
 
 /** A press while the power is already at work. True if that was all it meant. */
 export function pressAgain(state, p, id, a, c, slot) {
   const k = kit(p);
   if (!here(state, p) || p.engrave) return false;
   if (id === 'snowball') { const f = mine(state, p, 'snowball'); if (f && f.t > BALL.hands + 2) crumble(state, f, p); return !!f; }
-  if (id === 'quiet') { const f = mine(state, p, 'quiet'); if (f?.s === 'hush' && f.t > 10) uncork(state, f, p, Number.isFinite(c.ax) ? [c.ax, c.ay] : null); return !!f; }
+  if (id === 'quiet') { const f = mine(state, p, 'quiet'); if (f && f.t > 16) uncork(state, f, p); return !!f; }
   if (id === 'geyser') { const w = k.wells; if (!w || w.n <= 0 || state.tick > w.until || state.tick - w.at < 10) return !!w && state.tick <= w.until && w.n > 0; w.n--; w.at = state.tick; w.until = state.tick + 90; well(state, p, a); return true; }
   if (id === 'doll') { // you and it change places
     const f = mine(state, p, 'doll');
@@ -642,15 +549,7 @@ export function pressAgain(state, p, id, a, c, slot) {
     delete p.coast;
     return true;
   }
-  if (id === 'strings') {
-    const f = mine(state, p, 'strings');
-    if (!f) return false;
-    if (f.s === 'hold' && f.t - f.t0 > 10 && !f.go) {
-      const ax = Number.isFinite(c.ax) ? c.ax : a.x, ay = Number.isFinite(c.ay) ? c.ay : a.y, o = all(state).filter(q => q.key !== f.key && foe(q)).map(q => [hypot(q.x - ax, q.y - ay) - q.r, q]).filter(([d]) => d < 110).sort((g, h) => g[0] - h[0])[0]?.[1]; // the one you point at, even with your puppet in front of it
-      if (o) f.go = { key: o.key, x: r1(p.x), y: r1(p.y - 20) }; else snapped(state, f, p, [find(state, f.key)]);
-    } else if (f.s === 'tied' && f.t - f.t0 > 16) snapped(state, f, p, [find(state, f.key), find(state, f.key2)]);
-    return true;
-  }
+  if (id === 'strings') { const f = mine(state, p, 'strings'); if (f && f.t > SEW.up) cutLoose(state, f, p); return !!f; } // cut them yourself
   return false;
 }
 function well(state, p, a) {
@@ -667,9 +566,9 @@ export function castNew(state, p, id, a, base, k, slot) {
     const track = add(state, { ...base, kind: 'snowtrack', life: 120, pts: [], warm: WARM.has(state.landed) }).n;
     k.aim = [a.x, a.y];
     put('snowball', { a: atan2(a.dy, a.dx), dx: a.dx, dy: a.dy, r: 4, v: 0, roll: 0, life: 9, stuck: [], hit: {}, track });
-  } else if (id === 'quiet') { k.aim = [a.x, a.y]; put('quiet', { s: 'hush', life: JAR.lasts + 20, got: [], hit: {}, at: {} }); }
-  else if (id === 'fork') { const old = mine(state, p, 'fork'); if (old) old.life = old.t; put('fork', { s: 'fly', y: p.y - 6, tx: a.x, ty: a.y, dx: a.dx, dy: a.dy, life: 90 }); }
-  else if (id === 'strings') { k.aim = [a.x, a.y]; const t = a.t?.prop && a.t.r > 30 ? null : a.t; put('strings', { s: 'fly', y: p.y - 20, key: t?.key ?? null, tx: t ? t.x : p.x + a.dx * min(SEW.reach, max(120, hypot(a.x - p.x, a.y - p.y))), ty: t ? t.y - 14 : p.y - 20 + a.dy * min(SEW.reach, max(120, hypot(a.x - p.x, a.y - p.y))), life: 500 }); }
+  } else if (id === 'quiet') put('quiet', { life: JAR.lasts + 20, ox: round(p.x), oy: round(p.y), at: {}, lost: {} });
+  else if (id === 'bell') { const old = mine(state, p, 'bell'); if (old) { old.gone = 1; old.life = old.t; } put('bell', { x: round(a.x), y: round(a.y), key: a.t && !a.t.prop ? a.t.key : null, life: BELL.lasts, in: [], rung: 0, last: 0, wob: 0 }); }
+  else if (id === 'strings') put('strings', { life: SEW.lasts, px: p.x, py: p.y, up: 0, run: 0, vx: 0, vy: 0 });
   else if (id === 'doll') {
     let x = p.x, y = p.y;
     for (let r = 0; r <= 96; r += 8) if (ground(state, p.x + a.dx * r, p.y + a.dy * r, p)) { x = p.x + a.dx * r; y = p.y + a.dy * r; } else break;

@@ -1,6 +1,7 @@
 // How Flesheng looks: the ground (Flesheng.java's own painter), the living ground and trees (the game's pictures),
 // the shok, the Wrangler and the map.
 
+import { spurts } from './fleshgore.js';
 import { VIEW_W, VIEW_H } from '../sim/space.js';
 import * as L from '../sim/fleshland.js';
 import * as F from '../sim/flesheng.js';
@@ -9,126 +10,49 @@ import { paintKingGround, paintKing, hudKing } from './shokkingart.js';
 import { shokFrame, swing, slither } from './shokart.js';
 import { rgb } from './g.js';
 import { drawRain, rainAt } from './bloodrain.js';
-import { frame, standing, centred } from './gameart.js';
 import { apart } from './apart.js';
+import { stamp } from './dots.js';
+import { lay, ahead, MAPPED } from './fleshground.js';
+import * as Fl from './fleshflora.js';
+import * as Gi from './fleshgiants.js';
+import { drawRaw, warmRaw } from './fleshraw.js';
+import * as Be from './fleshbeasts.js';
 
-// ---- the ground ----
+// ---- what stands on the ground ----
 
-const CELL = 4, TILE = 256, N = TILE / CELL;
-const SEA = [[128, 0, 8], [166, 2, 12], [204, 8, 16], [234, 20, 22], [255, 62, 52], [255, 128, 112]];
-const MEAT = [[18, 1, 5], [32, 3, 8], [48, 5, 12], [66, 8, 16], [88, 13, 22], [116, 22, 32]];
-const EXTRA = { [L.POOLS]: [70, 4, 14], [L.THICKET]: [120, 18, 36], [L.HOLLOW]: [168, 140, 82], [L.GROVE]: null };
-
-function cell(gx, gy, seed) {
-  let h = (Math.imul(gx, 374761393) + Math.imul(gy, 668265263) + Math.imul(seed, 1442695041)) | 0;
-  h = Math.imul(h ^ (h >>> 13), 1274126177);
-  return (h ^ (h >>> 16)) & 0x7fffffff;
+const FLAT = { vert: 1, socket: 1, pit: 1, basin: 1 };
+/** How far to either side of its foot a thing hides you, and how wide its shadow is. */
+const HIDES = { red: 112, grove: 64, rib: 72, vessel: 76, white: 70, elder: 270, log: 210, post: 50, curtain: 134, papilla: 84, leaf: 190, mound: 170, tallow: 90, tooth: 56, femur: 60, clot: 130, harp: 170, knot: 116, sponge: 72, fan: 110, comb: 150, shell: 114 };
+const SHADOW = { red: 150, grove: 88, white: 130, rib: 70, stub: 64, vessel: 170, tuft: 48, bit: 60, elder: 420, log: 400, post: 140, papilla: 150, leaf: 390, mound: 350, tallow: 220, tooth: 140, femur: 110, clot: 260, harp: 370, knot: 280, sponge: 170, fan: 70, comb: 310, shell: 240 };function pictureOf(t, ws) {
+  if (t.k === 'red') return Fl.tree(t.v, t.c, ws.cut[t.id]);
+  if (t.k === 'grove') return Fl.ringTree(t.v, ws.cut[t.id]);
+  if (t.k === 'white') return Fl.coral(t.v, ws.cut[t.id]);
+  return t.k === 'tuft' ? Fl.tuft(t.v) : Gi.giant(t.k, t.v, HUED[t.k] ? t.c : 0);
 }
-function noise(x, y, seed) {
-  const xi = Math.floor(x), yi = Math.floor(y);
-  let fx = x - xi, fy = y - yi;
-  fx = fx * fx * (3 - 2 * fx);
-  fy = fy * fy * (3 - 2 * fy);
-  const at = (i, j) => (cell(i, j, seed) & 0xffff) / 65535;
-  return (at(xi, yi) * (1 - fx) + at(xi + 1, yi) * fx) * (1 - fy) + (at(xi, yi + 1) * (1 - fx) + at(xi + 1, yi + 1) * fx) * fy;
-}
-const fbm = (x, y, seed) => (noise(x, y, seed) + 0.5 * noise(x * 2.03, y * 2.03, seed + 11) + 0.25 * noise(x * 4.1, y * 4.1, seed + 23)) / 1.75;
-const pick = (ramp, level) => ramp[Math.max(0, Math.min(ramp.length - 1, level))];
-
-const inBiome = (b, wx, wy) => {
-  const dx = wx - b.x, dy = wy - b.y;
-  if (Math.abs(dx) > b.r * 1.3 || Math.abs(dy) > b.r * 1.3) return false;
-  const a = Math.atan2(dy, dx);
-  return Math.hypot(dx, dy) < b.r * (1 + 0.16 * Math.sin(3 * a + b.x * 0.01) + 0.09 * Math.sin(5 * a + b.y * 0.013));
-};
-
-const tiles = new Map();
-function tile(tx, ty) {
-  const key = `${tx},${ty}`;
-  let image = tiles.get(key);
-  if (image) { tiles.delete(key); tiles.set(key, image); return image; }
-  image = document.createElement('canvas');
-  image.width = image.height = N;
-  const ctx = image.getContext('2d'), data = ctx.createImageData(N, N);
-  const wide = N + 4, red = new Float32Array(wide * wide);
-  for (let j = -2; j < N + 2; j++) {
-    for (let i = -2; i < N + 2; i++) red[(j + 2) * wide + i + 2] = 125 + (L.seaness(tx * TILE + (i + 0.5) * CELL, ty * TILE + (j + 0.5) * CELL) - 0.5) * 157;
+const HUED = { elder: 1, log: 1, post: 1, curtain: 1 }, DOWN = 28; // the empty rows under a picture's foot
+const put = (ctx, t, ws, camX, camY) => stamp(ctx, pictureOf(t, ws), t.x, t.y + DOWN, camX, camY, 4, t.flip);
+/** A flat shadow in steps, on the dots. */
+const shade = (ctx, x, y, w, cx, cy) => { const X = Math.round((x - w / 2) / 4) * 4 - cx, Y = Math.round(y / 4) * 4 - cy, W = Math.round(w / 4) * 4; ctx.fillStyle = 'rgba(34,10,34,0.34)'; ctx.fillRect(X + 8, Y - 8, W - 16, 4); ctx.fillRect(X, Y - 4, W, 8); ctx.fillRect(X + 8, Y + 4, W - 20, 4); ctx.fillRect(X + 24, Y + 8, W - 56, 4); };
+let veils = new Map(), front = [], warm = new Set(); // (veils: things you are behind, and how much of them still shows)
+function stands(g, ws, camX, camY, viewer, beasts) {
+  const ctx = g.ctx, aboard = viewer && viewer.area !== 'planet', vx = viewer?.x ?? -1e6, vf = (viewer?.y ?? 0) + L.FOOT, next = new Map();
+  let list = L.thingsIn(camX - 360, camY - 40, camX + VIEW_W + 360, camY + VIEW_H + 700); if (aboard) list = list.filter(t => !L.underShip(ws.up, t.x, t.y));
+  list.sort((a, b) => a.y - b.y); for (const t of list) if (FLAT[t.k]) put(ctx, t, ws, camX, camY); else if (SHADOW[t.k]) shade(ctx, t.x, t.y, SHADOW[t.k], camX, camY);
+  front = list.filter(t => !FLAT[t.k]); const hurry = performance.now() + 26, seen = aboard ? [] : [[vx, vf]]; if (!['hidden', 'opening'].includes(ws.wr.state)) seen.push([ws.wr.x, ws.wr.y + 34]); // (you, and what hunts you, show through)
+  let n = 0; beasts.sort((a, b) => a.y - b.y); const until = y => { while (n < beasts.length && beasts[n].y <= y) beasts[n++].draw(); };
+  for (const t of front) {
+    until(t.y); const key = `${t.k}${t.v}${t.c}`; if (!warm.has(key)) { if (performance.now() > hurry) continue; warm.add(key); }
+    const hide = HIDES[t.k] && seen.some(([x, f]) => t.y > f + 4 && Math.abs(t.x - x) < HIDES[t.k] && f - 26 > t.y - t.h), was = veils.get(t.id) ?? 1, a = Math.max(0.42, Math.min(1, was + (hide ? -0.06 : 0.06))); if (a < 1) next.set(t.id, a);
+    apart(`flesh ${t.id}`, () => { ctx.globalAlpha = a; put(ctx, t, ws, camX, camY); ctx.globalAlpha = 1; });
   }
-  const near = L.biomes.filter(b => Math.abs(b.x - (tx + 0.5) * TILE) < b.r * 1.3 + TILE && Math.abs(b.y - (ty + 0.5) * TILE) < b.r * 1.3 + TILE);
-  const kinds = [near.filter(b => b.type === L.FOREST), near.filter(b => b.type === L.FIELD), near.filter(b => EXTRA[b.type])];
-  const sea = k => red[k] >= 125;
-  for (let j = 0; j < N; j++) {
-    for (let i = 0; i < N; i++) {
-      const wx = tx * TILE + (i + 0.5) * CELL, wy = ty * TILE + (j + 0.5) * CELL, k = (j + 2) * wide + i + 2;
-      const h = cell(tx * N + i, ty * N + j, 5), here = sea(k);
-      const shore = sea(k - 1) !== here || sea(k + 1) !== here || sea(k - wide) !== here || sea(k + wide) !== here;
-      const by = shore || sea(k - 2) !== here || sea(k + 2) !== here || sea(k - 2 * wide) !== here || sea(k + 2 * wide) !== here;
-      let c;
-      if (here) {
-        const wave = Math.sin(wy * 0.085 + noise(wx * 0.008, wy * 0.013, 3) * 8 + wx * 0.012);
-        let level = 1 + Math.trunc((red[k] - 125) / 48);
-        if (wave > 0.86) level++;
-        else if (wave < -0.9) level--;
-        if (shore) level = 5;
-        else if (by && (h & 3) !== 0) level++;
-        else if (h % 157 === 0) level += 2;
-        c = pick(SEA, level);
-      } else {
-        const marble = fbm(wx * 0.013, wy * 0.013, 8), dir = noise(wx * 0.002, wy * 0.002, 2) * Math.PI * 2;
-        const sinew = Math.sin((wx * Math.cos(dir) + wy * Math.sin(dir)) * 0.15 + marble * 8);
-        let light = 0.16 + (red[k] - 18) / 60 * 0.5 + (marble - 0.5) * 0.36 + (sinew > 0.86 ? 0.13 : sinew < -0.9 ? -0.08 : 0);
-        light += ((h & 15) / 15 - 0.5) * 0.02;
-        let level = Math.floor(light * 5.4);
-        if (shore) level = 0;
-        else if (by) level++;
-        else if (h % 199 === 0) level -= 2;
-        else if (h % 241 === 1) level += 2;
-        let b;
-        if (kinds[0].some(o => inBiome(o, wx, wy))) c = pick(MEAT, level - (marble > 0.55 ? 1 : 2));
-        else if (kinds[1].some(o => inBiome(o, wx, wy))) c = marble > 0.62 ? [150, 20, 34] : pick(MEAT, level + 1);
-        else if ((b = kinds[2].find(o => inBiome(o, wx, wy)))) c = EXTRA[b.type];
-        else c = pick(MEAT, level);
-      }
-      const p = (j * N + i) * 4;
-      data.data[p] = c[0];
-      data.data[p + 1] = c[1];
-      data.data[p + 2] = c[2];
-      data.data[p + 3] = 255;
-    }
-  }
-  ctx.putImageData(data, 0, 0);
-  tiles.set(key, image);
-  if (tiles.size > 90) tiles.delete(tiles.keys().next().value);
-  return image;
+  until(1e9);  veils = next;
 }
-
-// ---- the pictures from the game's own files ----
-
-const loaded = new Map();
-function asset(name, folder = 'flesh') {
-  let image = loaded.get(`${folder}/${name}`);
-  if (!image) {
-    image = new Image();
-    image.src = `assets/${folder}/${name}.png`;
-    loaded.set(`${folder}/${name}`, image);
-  }
-  return image.complete && image.naturalWidth ? image : null;
+/** Pictures and ground just out of sight, a few milliseconds a frame. */
+function prepare(ws, camX, camY) {
+  const until = performance.now() + 3; ahead(camX, camY, until);
+  if (performance.now() < until && warmRaw(L.patchesIn(ws.up, camX - 700, camY - 500, camX + VIEW_W + 700, camY + VIEW_H + 500))) return;
+  for (const t of L.thingsIn(camX - 700, camY - 500, camX + VIEW_W + 700, camY + VIEW_H + 900)) { if (performance.now() > until) return; const k = `${t.k}${t.v}${t.c}`; if (!warm.has(k)) { warm.add(k); pictureOf(t, ws); } }
 }
-
-function treePicture(t) {
-  if (t.kind === 'white') return frame(`flesh/white${Math.max(0, Math.min(3, Math.round((t.h - 150) / 20)))}`, 1);
-  if (t.kind === 'grove') return frame(`flesh/grove${t.pic}`, 1);
-  return asset('shokground');
-}
-function drawTree(g, t, x, y, cut) {
-  const image = treePicture(t);
-  if (!image) return;
-  const h = t.h, w = image.width * h / image.height, ctx = g.ctx;
-  if (cut) ctx.filter = 'brightness(0.5)';
-  ctx.drawImage(image, Math.round(x - w / 2), Math.round(y - h + 4), Math.round(w), h);
-  if (cut) ctx.filter = 'none';
-}
-
 // ---- the shok ----
 
 const SW = 240, SH = 108;
@@ -211,132 +135,72 @@ function bar(g, x, y, part) {
 
 // ---- the Wrangler ----
 
-function drawWrangler(g, ws, camX, camY, clock) {
+/** One of its pictures with its foot at (x, y) on the screen, snapped to the world's dots; `part` of it shows. */
+function show(ctx, c, x, y, camX, camY, d, { flip = false, part = 1, flat = 1 } = {}) {
+  const w = c.width * d, rows = Math.max(1, Math.round(c.height * part)), h = Math.round(c.height * flat) * d * part, X = Math.round((x - w / 2) / d) * d - camX, Y = Math.round((y - h) / d) * d - camY;
+  ctx.imageSmoothingEnabled = false; ctx.save(); ctx.translate(flip ? X + w : X, Y); if (flip) ctx.scale(-1, 1); ctx.drawImage(c, 0, 0, c.width, rows, 0, 0, w, h); ctx.restore();
+}
+function holeOf(ctx, ws, camX, camY) {
   const w = ws.wr;
   if (w.state !== 'hidden') {
-    const mx = w.mx - camX, my = w.my - camY, open = w.state === 'opening' ? w.t / 25 : w.state === 'sinking' ? 1 - w.t / 42 : 1;
-    g.color(150, 120, 124);
-    g.oval(mx - 46 * open, my - 20 * open, 92 * open, 40 * open);
-    g.color(30, 2, 8);
-    g.oval(mx - 38 * open, my - 15 * open, 76 * open, 30 * open);
+    const wide = w.state === 'opening' ? w.t / 25 : w.state === 'sinking' ? 1 - w.t / 42 : 1;
+    stamp(ctx, Be.hole(Math.max(0, Math.min(5, Math.round(wide * 5)))), w.mx, w.my + 52, camX, camY);
   }
+}
+function drawWrangler(g, ws, camX, camY, clock) {
+  const w = ws.wr, ctx = g.ctx;
   if (w.state !== 'hidden' && w.state !== 'opening') {
     const x = w.x - camX, y = w.y - camY;
     apart('wrangler', () => {
-    const i = w.state === 'windup' || w.state === 'shooting' ? 2 : w.state === 'lunging' || w.state === 'sprawled' ? 3 : Math.floor(clock / 10) % 2;
-    const image = frame('flesh/wrangler', 4, i, { flip: (w.dx ?? -1) > 0 });
-    if (image) {
+      const pose = w.state === 'windup' || w.state === 'shooting' ? 'rear' : w.state === 'lunging' || w.state === 'sprawled' ? 'lunge' : w.state === 'hunting' || w.state === 'returning' ? `walk${Math.floor(clock / 9) % 2}` : 'walk0';
       const up = w.state === 'emerging' ? Math.min(1, w.t / 52) : w.state === 'sinking' ? Math.max(0, 1 - w.t / 42) : 1;
-      const flat = w.state === 'sprawled' ? 0.55 : 1;
-      const h = Math.max(1, image.height * up * flat);
-      g.ctx.drawImage(image, 0, 0, image.width, image.height * Math.max(0.01, up), Math.round(x - image.width / 2), Math.round(y + 20 - h), image.width, Math.round(h));
-    }
-    if (w.state === 'windup') g.label('!', x, y - 120, 3, rgb(255, 90, 80));
-    if (w.state === 'sprawled') {
-      g.label(`HOLD E  ${w.wounds}/3`, x, y - 90, 1, '#fff');
-      if (w.hold > 0) bar(g, x, y - 78, w.hold / 35);
-    }
+      if (up === 1) shade(ctx, w.x, w.y + 20, 170, camX, camY);
+      if (up > 0.04) show(ctx, Be.wrangler(pose), w.x, w.y + 36 - (up < 1 ? 18 : 0), camX, camY, 3, { flip: (w.dx ?? -1) > 0, part: up, flat: w.state === 'sprawled' ? 0.72 : 1 });
+      if (w.state === 'windup') g.label('!', x, y - 200, 3, rgb(255, 90, 80));
+      if (w.state === 'sprawled') {
+        g.label(`HOLD E  ${w.wounds}/3`, x, y - 130, 1, '#fff');
+        if (w.hold > 0) bar(g, x, y - 118, w.hold / 35);
+      }
     });
   }
-  if (ws.blob) {
-    const x = ws.blob[0] - camX, y = ws.blob[1] - camY;
-    g.color(150, 140, 146);
-    g.oval(x - 10, y - 10, 20, 20);
-    g.color(250, 246, 248);
-    g.oval(x - 7, y - 8, 13, 13);
-  }
+  if (ws.blob) show(ctx, Be.gob(), ws.blob[0], ws.blob[1] + 20, camX, camY, 4);
 }
-
 // ---- the world ----
 
 let last = { clock: 0, viewer: null, ws: null };
 
-const miteArt = {};
-/** A mite's four steps, turned to face its heading; tame and companion mites are paler. */
-function miteImage(m) {
-  const step = m.mode === 'graze' ? Math.floor(last.clock / 24) % 2 : Math.floor(m.step / 3) % 4;
-  const image = asset(`mite${step + 1}`);
-  if (!image) return null;
-  const tint = m.trust >= M.FRIEND ? [255, 200, 100] : m.trust >= M.TAME ? [255, 240, 210] : null;
-  if (!tint) return image;
-  const key = `${step},${tint[1]}`;
-  if (!miteArt[key]) {
-    const c = document.createElement('canvas');
-    c.width = image.width;
-    c.height = image.height;
-    const x = c.getContext('2d');
-    x.drawImage(image, 0, 0);
-    x.globalCompositeOperation = 'source-atop';
-    x.fillStyle = `rgba(${tint.join(',')},0.25)`;
-    x.fillRect(0, 0, c.width, c.height);
-    miteArt[key] = c;
-  }
-  return miteArt[key];
-}
-
-function drawSmallLife(g, ws, camX, camY, clock) {
-  const ctx = g.ctx;
-  const box = (c, x, y, w, h) => { g.color(...c); g.fill(Math.round(x), Math.round(y), w, h); };
-  for (const t of M.treatsNear(ws, camX + VIEW_W / 2, camY + VIEW_H / 2, 700)) {
-    const x = t.x - camX, y = t.y - camY;
-    const treat = asset('treat', 'art/flesh');
-    if (treat) apart(`treat ${t.x},${t.y}`, () => ctx.drawImage(treat, Math.round(x - 6), Math.round(y - 6)));
-  }
+const kindOf = m => (m.trust >= M.FRIEND ? 'friend' : m.trust >= M.TAME ? 'tame' : 'wild');
+function smallLife(g, ws, camX, camY, clock) {
+  const ctx = g.ctx, out = [];
+  for (const t of M.treatsNear(ws, camX + VIEW_W / 2, camY + VIEW_H / 2, 700)) out.push({ y: t.y + 6, draw: () => apart(`treat ${t.x},${t.y}`, () => show(ctx, Be.treat(), t.x, t.y + 12, camX, camY, 3)) });
   for (const m of Object.values(ws.mites ?? {})) {
-    const x = m.x - camX, y = m.y - camY;
-    if (x < -40 || y < -40 || x > VIEW_W + 40 || y > VIEW_H + 40) continue;
-    apart(`mite ${Object.values(ws.mites).indexOf(m)}`, () => {
-    if (m.mode === 'curled') {
-      const ball = asset('miteball', 'art/flesh');
-      if (ball) ctx.drawImage(ball, Math.round(x - 18), Math.round(y - 18));
-      return;
-    }
-    const image = miteImage(m);
-    if (!image) { box([176, 22, 38], x - 12, y - 8, 24, 16); return; }
-    const w = image.width, h = image.height; // (drawn at its own size: its pixels are the world's)
-    ctx.imageSmoothingEnabled = false;
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.rotate((m.h + 90) * Math.PI / 180); // (the pictures face up)
-    ctx.drawImage(image, -w / 2, -h / 2, w, h);
-    ctx.restore();
-    });
+    if (m.x < camX - 40 || m.y < camY - 40 || m.x > camX + VIEW_W + 40 || m.y > camY + VIEW_H + 40) continue;
+    out.push({ y: m.y + 12, draw: () => apart(`mite ${Object.values(ws.mites).indexOf(m)}`, () => {
+      ctx.fillStyle = 'rgba(34,10,34,0.32)'; ctx.fillRect(Math.round(m.x / 3) * 3 - 12 - camX, Math.round(m.y / 3) * 3 + 9 - camY, 27, 6);
+      if (m.mode === 'curled') return show(ctx, Be.curled(kindOf(m)), m.x, m.y + 21, camX, camY, 3);
+      const step = m.mode === 'graze' ? Math.floor(clock / 24) % 2 : Math.floor(m.step / 3) % 2; // (they face up when heading is -90)
+      show(ctx, Be.mite(step, ((Math.round((m.h + 90) / 45) % 8) + 8) % 8, kindOf(m)), m.x, m.y + 32, camX, camY, 3);
+    }) });
   }
-  for (const q of ws.pests ?? []) {
-    apart(`pest ${ws.pests.indexOf(q)}`, () => {
-    const rise = Math.min(1, q.age / 22), x = q.x - camX - 14, y = q.y - camY - 24 * rise, s = Math.floor(clock / 6) % 2 ? 2 : 0;
-    const legs = q.pale ? [130, 112, 122] : [80, 14, 25], body = q.pale ? [233, 218, 215] : [151, 39, 48], top = q.pale ? [255, 245, 236] : [198, 73, 70];
-    ctx.save();
-    if (q.flash > 0) ctx.globalAlpha = 0.55;
-    ctx.beginPath();
-    ctx.rect(x, y, 28, 24 * rise);
-    ctx.clip();
-    for (const [c, i, j, w, h] of [[legs, 1, 5 + s, 8, 3], [legs, 19, 5 - s, 8, 3], [legs, 0, 14 - s, 9, 3], [legs, 19, 14 + s, 9, 3], [legs, 5, 19, 3, 4], [legs, 20, 19, 3, 4],
-      [body, 7, 6, 14, 14], [body, 10, 3, 8, 19], [top, 10, 7, 8, 6], [[255, 255, 255], 8, 8, 4, 4], [[255, 255, 255], 16, 8, 4, 4],
-      [[0, 0, 0], 9, 9, 2, 2], [[0, 0, 0], 17, 9, 2, 2], [[0, 0, 0], 11, 16, 6, 2]]) box(c, x + i, y + j, w, h);
-    ctx.restore();
-    });
-  }
+  for (const q of ws.pests ?? []) out.push({ y: q.y + 8, draw: () => apart(`pest ${ws.pests.indexOf(q)}`, () => show(ctx, Be.pest(Math.floor(clock / 6) % 2, q.pale ? 1 : 0, q.flash > 0 ? 1 : 0), q.x, q.y + 9, camX, camY, 3, { part: Math.max(0.1, Math.min(1, q.age / 22)) })) });
+  return out;
 }
-
 export function paintFlesheng(g, ws, camX, camY, clock, viewer) {
   last = { clock, viewer, ws };
   const ctx = g.ctx, smooth = ctx.imageSmoothingEnabled;
   ctx.imageSmoothingEnabled = false;
-  const ox = Math.round(camX), oy = Math.round(camY);
-  for (let ty = Math.floor(oy / TILE); ty <= Math.floor((oy + VIEW_H) / TILE); ty++) {
-    for (let tx = Math.floor(ox / TILE); tx <= Math.floor((ox + VIEW_W) / TILE); tx++) ctx.drawImage(tile(tx, ty), tx * TILE - ox, ty * TILE - oy, TILE, TILE);
-  }
+  camX = Math.round(camX); camY = Math.round(camY);
+  lay(ctx, camX, camY); prepare(ws, camX, camY);
+  spurts(ctx, camX, camY, clock);
   // the living ground, breathing
   for (const p of L.patchesIn(ws.up, camX - 300, camY - 300, camX + VIEW_W + 300, camY + VIEW_H + 300)) {
-    centred(g, frame(`flesh/ground${p.shape}`, 1), p.x - camX, p.y - camY);
+    drawRaw(ctx, p, camX, camY, clock);
   }
-  const stand = L.treesIn(ws.up, camX - 80, camY - 20, camX + VIEW_W + 80, camY + VIEW_H + 240)
-    .map(t => [t.y, () => apart(`flesh tree ${t.id}`, () => drawTree(g, t, t.x - camX, t.y - camY, ws.cut[t.id]))]);
-  stand.sort((a, b) => a[0] - b[0]).forEach(s => s[1]());
-  drawSmallLife(g, ws, camX, camY, clock);
+  holeOf(ctx, ws, camX, camY); const beasts = smallLife(g, ws, camX, camY, clock);
+  if (!['hidden', 'opening'].includes(ws.wr.state)) beasts.push({ y: ws.wr.y + 34, draw: () => drawWrangler(g, ws, camX, camY, clock) });
+  stands(g, ws, camX, camY, viewer, beasts);
+  if (ws.blob) show(ctx, Be.gob(), ws.blob[0], ws.blob[1] + 20, camX, camY, 4);
   paintKingGround(g, ws, camX, camY, clock, viewer ? [viewer] : []);
-  drawWrangler(g, ws, camX, camY, clock);
   if (ws.shok) apart('shok', () => drawShok(g, ws.shok, camX, camY, clock));
   paintKing(g, ws, camX, camY, clock, viewer);
   ctx.imageSmoothingEnabled = smooth;
@@ -344,18 +208,13 @@ export function paintFlesheng(g, ws, camX, camY, clock, viewer) {
 
 /** After each of the crew: any tree they are behind, and the ground closing over them. */
 export function overFlesheng(g, o, x, y, ws) {
-  const camX = o.x - x, camY = o.y - y;
-  for (const t of L.treesIn(ws.up, o.x - 70, o.y, o.x + 70, o.y + 230)) {
-    if (o.y < t.y - 4 && Math.abs(o.x - t.x) < L.treeHalf(t) + 14 && o.y > t.y - t.h - 30) drawTree(g, t, t.x - camX, t.y - camY, ws.cut[t.id]);
-  }
-  if (o.eaten) {
-    const k = Math.min(1, o.eaten.t / 60), r = 20 + 34 * k;
-    g.color(116, 8, 24, 255);
-    g.oval(x - r, y + 30 - r * (0.4 + k), r * 2, r * (0.8 + k * 1.2) * k + 8);
-    g.color(40, 0, 8);
-    g.oval(x - r * 0.6, y + 24 - r * 0.5 * k, r * 1.2, r * k);
-    g.color(240, 230, 224);
-    for (let i = -2; i <= 2; i++) g.poly([x + i * 13 - 5, x + i * 13 + 5, x + i * 13], [y + 28 - r * k, y + 28 - r * k, y + 28 - r * k + 14 * k]);
+  const camX = Math.round(o.x - x), camY = Math.round(o.y - y), ctx = g.ctx, foot = o.y + L.FOOT + 2, near = front.filter(t => t.y > foot && !veils.has(t.id) && Math.abs(t.x - o.x) < 380 && t.y - t.h < o.y + 40);
+  if (near.length) { // whatever is nearer than you is drawn again, just where you are
+    ctx.save(); ctx.beginPath(); ctx.rect(x - 32, y - 44, 64, 78); ctx.clip(); ctx.imageSmoothingEnabled = false;
+    for (const t of near) put(ctx, t, ws, camX, camY);
+    ctx.restore();
+  }  if (o.eaten) {
+    show(ctx, Be.gulp(Math.min(8, Math.floor(o.eaten.t / 8))), o.x, o.y + 40, camX, camY, 4);
   }
 }
 
@@ -383,15 +242,13 @@ function chart() {
   drawn.width = MAP_W;
   drawn.height = MAP_H;
   const m = drawn.getContext('2d');
-  const colour = [[60, 8, 18], [150, 34, 48], [232, 224, 224], [96, 4, 16], [120, 4, 30], [160, 30, 70], [168, 140, 82]];
   for (let y = 0; y < MAP_H; y += 4) {
     for (let x = 0; x < MAP_W; x += 4) {
-      const wx = (x + 2) * L.MW / MAP_W, wy = (y + 2) * L.MH / MAP_H, b = L.biomeAt(wx, wy);
-      m.fillStyle = rgb(...(L.isSea(wx, wy) ? [214, 12, 20] : b < 0 ? [40, 6, 12] : colour[b]));
+      const wx = (x + 2) * L.MW / MAP_W, wy = (y + 2) * L.MH / MAP_H;
+      m.fillStyle = L.isSea(wx, wy) ? '#b61020' : MAPPED[L.landAt(wx, wy)];
       m.fillRect(x, y, 4, 4);
     }
-  }
-  return drawn;
+  }  return drawn;
 }
 
 export const fleshMapUp = () => open;

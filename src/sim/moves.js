@@ -8,7 +8,7 @@ import { register, propsTick } from './props.js';
 import { groundAt } from './stormloom.js';
 import { shipPlace } from './primer.js';
 import { inSewer } from './works.js';
-import { NEW_MOVES, STEPS, castNew, pressAgain, tidy, shed, iceDash, forkHears } from './movesnew.js';
+import { NEW_MOVES, STEPS, castNew, pressAgain, tidy, shed, iceDash, bellHears, givenAway } from './movesnew.js';
 
 // id: [name, what it does, ticks before it can be used again, colour, the magic item it comes from]
 export const MOVES = {
@@ -39,9 +39,9 @@ export const MOVES = {
   geyser: ['GEYSER', 'The sea hurls you the way you hold, or what you point at. Three in a row.', 130, [150, 214, 250], 'THE WHALE\'S BREATH'],
   snowball: ['SNOWBALL', 'It rolls, grows and picks things up. Press again and it bursts.', 46, [201, 217, 249], 'THE COLD MARBLE'],
   iceslide: ['ICE SLIDE', 'A dash that leaves a road of ice. Nobody but you can stand up on it.', 44, [127, 186, 232], 'THE KING\'S SKATE'],
-  quiet: ['BOTTLED QUIET', 'Silence: blows go into the jar. Then the cork flies, and out they come.', 170, [205, 184, 232], 'THE STOPPERED JAR'],
-  fork: ['TUNING FORK', 'It hums. Strike in time with it: the fourth blow is the great one.', 150, [98, 206, 186], 'THE FORK THAT HUMS'],
-  strings: ['PUPPET STRINGS', 'A creature fights for you. Press again on another to tie the two.', 110, [255, 200, 60], 'THE GOLD NEEDLE'],
+  quiet: ['BOTTLED QUIET', 'Nobody can see you. On Hush, nobody can hear you. Hit something and it wears off.', 170, [205, 184, 232], 'THE STOPPERED JAR'],
+  bell: ['BELL DROP', 'A huge bell falls on them and shuts them in. Hit it: every ring hurts all around. The fourth cracks it.', 170, [236, 178, 84], 'THE BELL ROPE'], // (this was the Tuning Fork once)
+  strings: ['PUPPET STRINGS', 'Gold strings hold you up, and you go nearly twice as fast.', 110, [255, 200, 60], 'THE GOLD NEEDLE'],
   doll: ['DOLL DOUBLE', 'A rag doll of you takes the blows. Press again to change places with it.', 60, [226, 152, 128], 'THE BUTTON DOLL'],
 };
 /** Still being worked on: kept out of the game (and its hidden spots) until the pictures are right. */
@@ -66,13 +66,14 @@ export const PASSIVE = new Set();
 export const HIDDEN = {
   Primer: ['blink'], Stormloom: ['float', 'thunder', 'gustdash'], Corona: ['pulse', 'springdash'], Flesheng: ['grapple', 'slashdash'], Osseon: ['spikes', 'wisps'],
   Tempus: ['pendulum', 'cog', 'echodash'], Circuitra: ['homing', 'beam'], Derma: ['echo'], Empyrean: ['fire', 'halo', 'strings', 'doll'],
-  Fathom: ['riptide', 'geyser'], Coldcourt: ['snowball', 'iceslide'], Hush: ['quiet', 'fork'],
+  Fathom: ['riptide', 'geyser'], Coldcourt: ['snowball', 'iceslide'], Hush: ['quiet', 'bell'],
 };
 /** Places kept free for some of them by the planets themselves: { planet: { id: [x, y] } }. The rest are found by spots(). */
-export const KEPT = { Fathom: { riptide: [1800, 9150], geyser: [9060, 9240] }, Coldcourt: { snowball: [17620, 1560], iceslide: [4850, 5630] }, Hush: { fork: [23150, 1180], quiet: [15820, 11480] }, Empyrean: { strings: [22764, 16400], doll: [26290, 15610] } };
+export const KEPT = { Fathom: { riptide: [1800, 9150], geyser: [9060, 9240] }, Coldcourt: { snowball: [17620, 1560], iceslide: [4850, 5630] }, Hush: { bell: [23150, 1180], quiet: [15820, 11480] }, Empyrean: { strings: [22764, 16400], doll: [26290, 15610] } };
 export const RANGE = 460;
 export function kit(player) {
   const k = (player.kit ??= { slots: ['slash', 'dash'], cool: [0, 0, 0], n: 0 });
+  for (const i of [0, 1]) if (k.slots[i] === 'fork') k.slots[i] = 'bell'; // (what became of the Tuning Fork)
   for (const i of [0, 1]) if (!MOVES[k.slots[i]]) k.slots[i] = i ? 'dash' : 'slash'; // (an ability that has since been taken out)
   if (k.tog && (!TOGGLES.has(k.tog) || !MOVES[k.tog])) delete k.tog; // (a power that has since been taken out)
   if (k.tog) { if (!k.slots.includes(k.tog)) k.slots[1] = k.tog; delete k.tog; } // (the old third button is gone: two powers at most, an on-and-off one takes one of the two)
@@ -112,6 +113,7 @@ export function spots(state) {
   if (all[name]?.length === list.length && all[name].every((s, k) => s.id === list[k])) return byShip(state, all[name]);
   const p = Object.values(state.players).find(q => q.area === 'planet');
   if (!p || (name !== 'Primer' && !world(state))) return null;
+  for (const s of all[name] ?? []) if (s.id === 'fork') s.id = 'bell';
   const had = all[name] ?? []; // (a save from before some of these were hidden here keeps the ones it had)
   all[name] = list.map((id, k) => {
     const old = had.find(s => s.id === id);
@@ -149,11 +151,12 @@ const DAMAGE = { stone1: 3, stone2: 5, stone3: 8, slash: 3, cloud: 3, fog: 1, ar
 export const crew = state => Object.values(state.players).filter(q => q.area === 'planet' && !q.deep);
 /** A blow on one creature: it is shoved away from (x, y), hurt, and a burst marks the spot. */
 export function strike(state, p, t, x, y, push, col, dmg) {
+  if (p.jar) givenAway(state, p, t);
   const d = Math.hypot(t.x - x, t.y - y) || 1;
   t.push?.((t.x - x) / d * push * 0.4, (t.y - y) / d * push * 0.4);
   t.hit?.(p, crew(state), dmg ?? DAMAGE[col] ?? 3);
   add(state, { kind: 'impact', x: t.x, y: t.y - 14, life: 16, col, lift: p.lift ?? 0, on: state.landed });
-  if (col !== 'hum') forkHears(state, p, t.x, t.y); // (a tuning fork near by answers)
+  if (col !== 'hum') bellHears(state, t.x, t.y); // (a bell beside it rings)
 }
 /** Everything within r of (x, y). */
 function blast(state, p, x, y, r, push, col) {

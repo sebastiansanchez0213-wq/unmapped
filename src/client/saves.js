@@ -129,6 +129,7 @@ export class Autosave {
 
   tick(state, allowed) {
     const now = performance.now(), where = state.landed ?? 'SPACE';
+    if (state.landed === 'Test') return false; // (only looking round: your real autosave is left alone)
     // a new game that has not been anywhere yet leaves the last visit's autosave alone
     if (!state.landed && !Object.keys(state.worlds ?? {}).length) return false;
     if (where !== this.where) { this.where = where; this.at = now + 6000; return false; }

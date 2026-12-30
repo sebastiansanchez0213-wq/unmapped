@@ -16,7 +16,7 @@ export function hollowTick(ws, players, fresh) {
   const here = people(players).filter(inHollow), q = ws.q; q.t++;
   LAMPS.forEach(([x, y], i) => {
     if (ws.lamps[i] >= LIGHT_T) return;
-    if (heard(fresh, x, y)) { if (ws.lamps[i] > 20) tell(here, x, y, 420, 'THE MOTHS SCATTERED. QUIET, AND STAND STILL.'); ws.lamps[i] = 0; return; }
+    if (heard(fresh, x, y)) { if (ws.lamps[i] > 20) tell(here, x, y, 420, 'THE WHIRLS SCATTERED. QUIET, AND STAND STILL.'); ws.lamps[i] = 0; return; }
     const p = here.find(o => Math.hypot(o.x - x, o.y + FOOT - y) < LAMP_NEAR && me(o).still > 8);
     ws.lamps[i] = p ? ws.lamps[i] + 1 : Math.max(0, ws.lamps[i] - 1);
     if (ws.lamps[i] < LIGHT_T) return;
@@ -35,10 +35,10 @@ export function hollowTick(ws, players, fresh) {
   else if (q.s === 'seek') { const near = dist(q, q.tx, q.ty); if (near < 66 || go(q.tx, q.ty, near > 500 ? 3 : 2.3) || q.t > 520) { q.s = 'sniff'; q.t = 0; } }
   else if (q.s === 'sniff') { if (q.t > 110) { q.s = 'listen'; q.t = 0; } }
   // too near, and moving
-  if (['roam', 'listen', 'seek', 'sniff'].includes(q.s)) { const p = here.find(o => !o.hop && !(o.hover?.on) && !(me(o).out > 0) && me(o).still < 2 && dist(q, o.x, o.y + FOOT) < 92); if (p && !lampNear(ws, p.x, p.y + FOOT, SAFE_R)) { q.s = 'raise'; q.t = 0; q.tx = p.x; q.ty = p.y + FOOT; q.face = p.x < q.x ? -1 : 1; } }
+  if (['roam', 'listen', 'seek', 'sniff'].includes(q.s)) { const p = here.find(o => !o.hop && !o.jar && !(o.hover?.on) && !(me(o).out > 0) && me(o).still < 2 && dist(q, o.x, o.y + FOOT) < 92); if (p && !lampNear(ws, p.x, p.y + FOOT, SAFE_R)) { q.s = 'raise'; q.t = 0; q.tx = p.x; q.ty = p.y + FOOT; q.face = p.x < q.x ? -1 : 1; } }
   if (q.s === 'raise' && q.t > 27) {
     q.s = 'cut'; q.t = 0; sound(ws, q.x, q.y, 260, 'blade');
-    for (const p of here) if (dist(q, p.x, p.y + FOOT) < 118 && !p.hop && !p.hover?.on) { me(p).out = 46; p.frozen = 46; say(p, 'IT DROPPED YOU OUTSIDE. YOU ARE ONLY A NOISE TO IT.'); }
+    for (const p of here) if (dist(q, p.x, p.y + FOOT) < 118 && !p.hop && !p.jar && !p.hover?.on) { me(p).out = 46; p.frozen = 46; say(p, 'IT DROPPED YOU OUTSIDE. YOU ARE ONLY A NOISE TO IT.'); }
   } else if (q.s === 'cut' && q.t > 40) { q.s = 'listen'; q.t = 0; }
 }
 /** Being carried off: half way through the dark you are somewhere else. */

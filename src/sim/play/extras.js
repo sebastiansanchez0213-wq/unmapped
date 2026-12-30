@@ -377,7 +377,7 @@ function* pauseFight(h) {
   for (let go = 0; go < 6 && !ws.gotCore; go++) {
     if (!ws.freeze) {
       const s = h.closest(SWITCHES.map(p => xy(p, 20)));
-      yield* h.far(s, 40);
+      yield* h.far(s, 14); // (a switch answers within 40)
       yield* h.use();
     }
     for (let t = 0; t < 40000 && ws.freeze?.boss; t++) {
@@ -391,7 +391,7 @@ function* pauseFight(h) {
     }
     yield* h.wait(60);
     for (let i = 0; i < 3 && ws.freeze; i++) {
-      yield* h.far(h.closest(SWITCHES.map(p => xy(p, 20))), 40);
+      yield* h.far(h.closest(SWITCHES.map(p => xy(p, 20))), 14);
       yield* h.use();
       yield* h.wait(30);
     }
@@ -401,7 +401,6 @@ function* pauseFight(h) {
 function* ysmere(h) {
   const ws = h.ws, s = ws.ys;
   h.never = null;
-  const door = b => ({ x: Y.CITY_X + b[4], y: Y.CITY_Y + b[1] + 24 });
   const fountain = { x: Y.FX, y: Y.CITY_Y + Y.CITY_H / 2 };
 
   yield* pauseFight(h);
@@ -458,7 +457,7 @@ function* ysmere(h) {
       yield* parts(() => s.gotShard);
     }
     yield* turn(Y.SILVER);
-    yield* tap(h, door(Y.ARCHIVE), () => s.gotCell, 30);
+    yield* tap(h, xy(Y.ARCHIVE_AT), () => s.gotCell, 30);
     for (let k = 0; k < 4; k++) {
       const b = Y.BRAZIERS[k];
       if (!(s.rites & 1 << k)) yield* holdAt(h, { x: b.x, y: b.y + 30 }, () => s.rites & 1 << k, 40, 300);

@@ -1,8 +1,8 @@
 // The other seven of the newest powers (see movesnewart.js, where the tools and Riptide are): GEYSER of Fathom, SNOWBALL and ICE
-// SLIDE of Coldcourt, BOTTLED QUIET and TUNING FORK of Hush, PUPPET STRINGS and DOLL DOUBLE of the town in Empyrean.
+// SLIDE of Coldcourt, BOTTLED QUIET and BELL DROP of Hush, PUPPET STRINGS and DOLL DOUBLE of the town in Empyrean.
 
 import { drawCrewMember } from './outfitart.js';
-import { JAR, FORK, forkBeat, WELL, BALL, DOLL } from '../sim/movesnew.js';
+import { JAR, BELL, WELL, BALL, DOLL } from '../sim/movesnew.js';
 import { GROUND, AIR, X0, Y0, hash, mod, ease, sn, bk, blob, path, begin, dotAt, end, u32, cells, FOAM } from './movesnewart.js';
 
 const P = 3, { sin, cos, min, max, abs, floor, round, hypot, atan2, PI, sqrt } = Math;
@@ -163,68 +163,63 @@ function column(ctx, f) {
 // ---- BOTTLED QUIET ----
 const LOUD = ['#ff9c70', '#ffd86a', '#ff6a8c', '#8ea4f0', '#7ce0cc', '#cdb8e8'];
 const JARS = ['..OOOO../..OCCO../..OOOO../.OGGGGO./OGLGGGDO/OGLGGGDO/OGGGGGDO/OGGGGDDO/.ODDDDO./..OOOO..', { O: '#2a1a3c', C: '#c88a5c', G: 'rgba(150,130,190,0.72)', L: '#e8dcf8', D: 'rgba(98,78,140,0.8)' }];
-function bubble(ctx, f) {
-  if (f.s !== 'hush') return;
-  const R = JAR.r * ease(min(1, f.t / 12)), t = f.t, x = f.x, y = f.y + 6, rows = [];
-  for (let j = -R * 0.8; j < R * 0.8; j += 9) { const v = abs(j + 4.5) / (R * 0.8), w = v < 1 ? R * (1 - v ** 3.2) ** (1 / 3.2) : 0; if (w > 0) rows.push([j, w, floor(j / 9)]); }
-  const lay = (grow, how, col) => { ctx.globalCompositeOperation = how; ctx.fillStyle = col; for (const [j, w, k] of rows) { const a = grow + (hash(k, floor(t / 9), 1) - 0.5) * 15, b = grow + (hash(k, floor(t / 9), 2) - 0.5) * 15; ctx.fillRect(sn(x - w - a) - X0, sn(y + j) - Y0, sn(w * 2 + a + b), 9); } };
-  ctx.save();
-  lay(0, 'saturation', 'hsl(270 8% 50%)'); lay(-10, 'saturation', 'hsl(270 10% 50%)'); // the colour goes out of everything in it
-  lay(-4, 'source-over', 'rgba(104,74,140,0.17)'); lay(-24, 'source-over', 'rgba(104,74,140,0.14)');
-  ctx.restore();
-  for (let k = 0; k < 3; k++) { const v = t * 0.011 + k / 3, u = mod(v, 1), r = R * (1.02 - u * 0.62); hoop(ctx, x, y, r, u < 0.3 ? ['#cdb8e8', '#a890cc'] : ['#8a7ca4', '#9c90b4'], k + floor(v) * 7, { gap: 0.3 + u * 0.55, w: 12, h: 6, edge: u < 0.3 ? '#3a2650' : null }); } // sound going the wrong way: inwards
-}
-function jar(ctx, f, state) {
-  const p = state.players[f.who];
-  if (!p || f.s !== 'hush') return;
-  const late = f.t > JAR.lasts - 26, n = f.got.length, x = p.x + 21 + (late && f.t % 2 ? 3 : 0) + (n > 1 && f.t % 4 < 2 ? 3 : 0), y = p.y + 21 - (p.floatY ?? 0);
-  put(ctx, spr('jar', ...JARS), x, y - (late && f.t % 4 < 2 ? 3 : 0));
-  f.got.forEach((g, i) => { for (let q = 0; q < 4; q++) bk(ctx, x - 1 + sin(f.t * 0.5 + q * 1.7 + i) * 6, y - 10 - i * 2 + cos(f.t * 0.43 + q * 2 + i) * 5, 3, 3, LOUD[(i * 2 + q) % 4]); }); // what is in it goes round and round
-}
-function hushed(ctx, f) { // a blow, on its way into the jar
-  const u = ease(f.t / f.life), x = f.x + (f.tx + 21 - f.x) * u, y = f.y + (f.ty + 36 - f.y) * u;
-  hoop(ctx, x, y, 26 * (1 - u) + 4, ['#ff9c70', '#ffd86a', '#ff6a8c'], f.n + (f.t >> 2), { w: 6, h: 6, gap: 0.12 });
-  if (f.t < 6) for (let i = 0; i < 6; i++) { const a = i * 1.05, d = 12 + f.t * 4; bk(ctx, f.x + cos(a) * d, f.y + sin(a) * d, 6, 6, '#ffffff'); }
-}
-function noise(ctx, f) {
-  const a0 = atan2(f.dy / 0.78, f.dx), len = JAR.reach + f.got * 40, front = f.t * 30, n = 3 + f.got * 2, y = f.y + 2;
-  for (let k = n - 1; k >= 0; k--) {
-    const r = front - k * 26; if (r < 18 || r > len) continue;
-    const fade = r > len * 0.72 ? (r - len * 0.72) / (len * 0.28) : 0, wide = JAR.cone * (1.05 - k * 0.03);
-    hoop(ctx, f.x, y, r, k === 0 ? ['#ffffff', '#ffffff', '#fff0a8'] : [LOUD[k % 6], LOUD[(k + 3) % 6]], k * 5 + f.n, { from: a0 - wide, to: a0 + wide, w: 12 + f.got * 3, h: k === 0 ? 12 + f.got * 3 : 9, gap: 0.08 + fade * 0.8 });
+const NOTES = ['.OOO/.OAO/.O.O/OO.O/AO.A', '..OO/..OA/..O./.OO./.OA.', 'OOOO/O..O/O..O/A..A'];
+/** On Hush: your noise, trying to get away from you and going grey before it is an arm's length off. */
+function bubble(ctx, f, p, by) {
+  const t = f.t, R = 46 * ease(min(1, f.t / 14));
+  hoop(ctx, p.x, by + 4, R, ['#e8dcf8', '#cdb8e8'], floor(t / 14), { gap: 0.5, w: 6, h: 3 });
+  for (let k = 0; k < 3; k++) {
+    const u = mod(t * 0.013 + k / 3, 1), a = -PI * (0.12 + 0.38 * k) - mod(floor(t * 0.013 + k / 3) * 0.21, 0.3), r = 24 + u * (R - 22), rows = NOTES[k % 3].split('/'), col = u < 0.35 ? LOUD[k % 6] : u < 0.65 ? '#b09cc8' : '#6e6088';
+    if (u > 0.9) continue;
+    rows.forEach((row, y) => [...row].forEach((q, x) => { if (q !== '.') bk(ctx, p.x + cos(a) * r + x * 3 - 6, by + sin(a) * r * 0.8 + y * 3 - 8, 3, 3, q === 'O' ? col : '#4c3a66'); }));
   }
-  if (f.t < 10) for (let i = 0; i < 12; i++) { const a = a0 + (hash(i, 1, f.n) - 0.5) * 1.3, d = f.t * (7 + hash(i, 2, f.n) * 10); bk(ctx, f.x + cos(a) * d + 3, y + sin(a) * d * 0.78 + 3, 9, 9, '#3a2650'); bk(ctx, f.x + cos(a) * d, y + sin(a) * d * 0.78, 9, 9, LOUD[i % 6]); }
-  const cd = f.t * 24, h = sin(min(1, f.t / 24) * PI) * 60; bk(ctx, f.x + f.dx * cd, y + f.dy * cd - h - 18, 12, 15, '#5c3a28'); bk(ctx, f.x + f.dx * cd, y + f.dy * cd - h - 18, 6, 9, '#e0a878'); // the cork
 }
-
-// ---- TUNING FORK ----
-const METAL = { O: '#1a0c28', A: '#7ce0cc', W: '#e0fff4', C: '#2fae9c', B: '#8a5cc0' };
-const TINES = 'OO....OO/OAO..OAO/OWO..OWO/OWO..OWO/OAO..OAO/OWO..OWO/OAO..OAO/OAO..OAO/OAAOOAAO/.OCAACO./..OCCO../..OBBO../...BB.../...BB.../...BB...', IN = '.OO..OO./.OAOOAO./.OWOOWO./OWO..OWO/OAO..OAO/OWO..OWO/OAO..OAO/OAO..OAO/OAAOOAAO/.OCAACO./..OCCO../..OBBO../...BB.../...BB.../...BB...';
-const HOT = [['#7ce0cc', '#c8f0ff'], ['#7ce0cc', '#ffe08a'], ['#ffd86a', '#ffb070'], ['#ff9c70', '#ff6a8c'], ['#ffffff', '#ffe08a']];
-function forkCue(ctx, f) { // the hum closes in on it: when it touches, strike
-  if (f.s !== 'stuck') return;
-  const b = forkBeat(f), u = b / FORK.beat, n = f.n_ ?? 0;
-  if (f.life - f.t < 40 && f.t % 6 < 3) return;
-  hoop(ctx, f.x, f.y + 14, 64 - u * 48, HOT[min(4, n)], floor(f.t / FORK.beat), { w: 9, h: 6, gap: 0.42 - u * 0.4 });
-  if (b < 6) hoop(ctx, f.x, f.y + 14, 16 + b * 3, ['#ffffff', HOT[min(4, n)][0]], 3, { w: 9, h: 9, gap: 0.1 });
+/** Anywhere else: all there is of you is a thin line here and there, running round where you are. */
+const EDGE = [[-9, -29], [0, -31], [9, -29], [13, -20], [13, -10], [15, 0], [15, 9], [9, 18], [8, 27], [0, 22], [-8, 27], [-9, 18], [-15, 9], [-15, 0], [-13, -10], [-13, -20]];
+function outline(ctx, f, p, by) { for (let i = 0; i < 16; i++) { const s = mod(i * 5 - (f.t >> 2), 16); if (s < 7) bk(ctx, p.x + EDGE[i][0], by + EDGE[i][1], s < 2 ? 6 : 3, 3, s < 2 ? '#ffffff' : s < 5 ? '#cdb8e8' : '#8a7ca4'); } }
+const ASK = ['.OOO.', 'O...O', '...OO', '..O..', '.....', '..O..'];
+/** What was after you: it has lost you, and wonders. */
+function lost(ctx, f) {
+  for (const [x, y, since] of Object.values(f.lost ?? {})) {
+    const u = f.t - since; if (u > 150 && u % 200 > 60) continue;
+    const up = min(1, u / 8) * 16 + (u % 40 < 20 ? 0 : 3);
+    for (const [dx, dy, c] of [[3, 0, '#2a1a3c'], [-3, 0, '#2a1a3c'], [0, 3, '#2a1a3c'], [0, -3, '#2a1a3c'], [0, 0, '#fff0a8']]) ASK.forEach((row, j) => [...row].forEach((q, i) => { if (q === 'O') bk(ctx, x - 6 + i * 3 + dx, y - up - 18 + j * 3 + dy, 3, 3, c); }));
+  }
+  if (f.t < 90) hoop(ctx, f.ox, f.oy + 20, 20 + f.t * 0.12, ['#cdb8e8', '#8a7ca4'], floor(f.t / 9), { gap: 0.25 + f.t / 140, w: 6, h: 3 }); // where it last had you
 }
-function theFork(ctx, f) {
-  const a = spr('fork', TINES, METAL), c = spr('fork2', IN, METAL);
-  if (f.s === 'fly') return put(ctx, a, f.x, f.y, floor(f.t / 2) % 4 || 4);
-  if (f.s === 'great') { for (let i = 0; i < 14; i++) { const t = f.life - f.t, s = 26 - t, an = i * 0.45 + f.n, d = s * (3 + hash(i, 1, f.n) * 5), h = s * 4 - s * s * 0.3; bk(ctx, f.x + cos(an) * d, f.y - 10 + sin(an) * d * 0.7 - h, 9, 9, '#1a0c28'); bk(ctx, f.x + cos(an) * d, f.y - 10 + sin(an) * d * 0.7 - h, 6, 6, i % 2 ? '#7ce0cc' : '#e0fff4'); } return; }
-  const b = forkBeat(f), n = f.n_ ?? 0, loud = n * 2 + (b < 10 ? 3 : b > 30 ? 1 : 0), j = loud > 1 ? (f.t % 2 ? 3 : -3) : 0, y = f.y + 24;
-  if (loud > 1) { ctx.globalAlpha = 0.4; put(ctx, a, f.x + j * (loud > 4 ? 2 : 1), y); ctx.globalAlpha = 1; }
-  put(ctx, f.t % 4 < 2 || loud < 1 ? a : c, f.x - (loud > 3 ? j : 0), y);
-  for (let i = 0; i < min(4, n); i++) { bk(ctx, f.x - 14 + i * 9, y + 9, 9, 9, '#1a0c28'); bk(ctx, f.x - 14 + i * 9, y + 9, 6, 6, HOT[i + 1][0]); } // how many it has counted
+function jar(ctx, f, p, by) { // in your hand, emptying
+  const late = f.t > JAR.lasts - JAR.late, x = p.x + 21 + (late && f.t % 4 < 2 ? 3 : 0), y = by + 21, left = Math.ceil((1 - f.t / JAR.lasts) * 6);
+  put(ctx, spr('jar', ...JARS), x, y);
+  for (let i = 0; i < left; i++) bk(ctx, x - 6, y - 6 - i * 3, 12, 3, i === left - 1 ? '#f4e8ff' : i % 2 ? '#b89ae0' : '#a888d4');
 }
+/** It wears off: the line round you comes apart and drifts up. */
+function wornoff(ctx, f) { const u = f.t / f.life; for (let i = 0; i < 16; i++) if (hash(i, 3, f.n) > u) bk(ctx, f.x + EDGE[i][0] * (1 + u * 0.5), f.y + EDGE[i][1] - u * (14 + hash(i, 4) * 22), 3, 3, u < 0.4 ? '#cdb8e8' : '#8a7ca4'); }
+// ---- BELL DROP ----
+const BRONZE = { O: '#2a1418', W: '#ffedb8', A: '#ecb860', B: '#c98c3e', C: '#95602c', D: '#5e3820', T: '#63ab94' };
+const BELLS = '..........OOO........../.........OABCO........./.........OAOCO........./.........OAOCO........./.........OABCO........./......OOOOBBBOOOO....../.....OWABBBBBBBCCO...../....OWAABBBBBBBBCCO..../...OWAAABBBBBBBBBCCO.../...OWAABBBBBBBBBBCCO.../...OWAABBBBBBBTBBCCO.../...OWAABBBBBBTTBBCCO.../...OAABBBBBBBTBBBCCO.../...ODDDDDDDDDDDDDDDO.../..OWAABBBBBBBBBBBBCCO../..OWAABBTBBBBBBBBBCCO../..OWAABBTTBBBBBBBBCCO../..OWAABBBTBBBBBBBBCCO../..OAABBBBBBBBBBBBBCCO../.ODDDDDDDDDDDDDDDDDDDO./.OWAABBBBBBBBBBBBBBCCO./OWAAABBBBBBBBBBBBBBBCCO/OAAABBBBBBBBBBBBBBBCCDO/ODDDDDDDDDDDDDDDDDDDDDO/.OOOOOOOOOOOOOOOOOOOOO.';
+const HOT = [['#ffd98a', '#fff0c8'], ['#ffc85c', '#fff0a8'], ['#ffb040', '#ffe08a'], ['#ff8c50', '#ff6a8c'], ['#ffffff', '#ffe08a']];
+/** Six pixels to a letter, the middle of its foot at (x, y), and the rope it hangs from, going up out of sight. */
+function theBell(ctx, x, y, taut = 1) {
+  const c = spr('bell', BELLS, BRONZE), X = sn(x) - X0 - 69, Y = sn(y) - Y0 - 150;
+  for (let i = 0; i < 46; i++) if (hash(i, 7, 5) > i / 40 - 0.35) bk(ctx, x - 3 + (taut ? 0 : sin(i * 0.3) * 6), y - 150 - i * 6, 6, 6, i % 3 ? '#c9ac74' : '#8f7548');
+  ctx.imageSmoothingEnabled = false; ctx.drawImage(c, X, Y, c.width * 2, c.height * 2);
+}
+function bellShadow(ctx, f) { const u = min(1, f.t / BELL.fall), w = 30 + floor(u * 8) * 15; ctx.globalAlpha = 0.25 + u * 0.25; for (const [k, y] of [[0.7, 12], [1, 18], [1, 24], [0.7, 30]]) bk(ctx, f.x - w * k / 2, f.y + y, w * k, 6, '#140a1c'); ctx.globalAlpha = 1; }
+function bell(ctx, f) {
+  if (f.t < BELL.fall) { const u = f.t / BELL.fall; if (u > 0.3) theBell(ctx, f.x, f.y + 30 - (1 - u * u) * 560); return; }
+  const j = f.wob > 0 ? (f.wob % 4 < 2 ? 6 : -6) : f.in.length && f.t % 50 < 8 ? (f.t % 4 < 2 ? 3 : -3) : 0; // (somebody in there is knocking)
+  theBell(ctx, f.x + j, f.y + 30, 0);
+  for (let i = 1; i < f.rung; i++) { const [a, b] = [[-30, -54], [21, -88], [-12, -108]][i - 1] ?? [0, 0]; for (const [u, v] of [[0, 0], [3, 6], [-3, 12], [3, 18]]) bk(ctx, f.x + j + a + u, f.y + 30 + b + v, 6, 6, '#2a1418'); } // it cracks a little more every time
+}
+const bellup = (ctx, f) => theBell(ctx, f.x, f.y + 30 - f.t * f.t * 0.45);
+function shards(ctx, f) { for (let i = 0; i < 18; i++) { const s = f.t, an = i * 0.35 + f.n, d = s * (2.4 + hash(i, 1, f.n) * 4.4), h = s * (5 + hash(i, 2, f.n) * 3) - s * s * 0.27, w = i % 3 ? 12 : 18, y = f.y - 20 + sin(an) * d * 0.6 - max(0, h); if (s > 32 && s % 4 < 2) continue; bk(ctx, f.x + cos(an) * d - 3, y - 3, w + 6, w, '#2a1418'); bk(ctx, f.x + cos(an) * d, y, w, w - 6, ['#ecb860', '#c98c3e', '#95602c', '#ffedb8'][i % 4]); } }
 function ring(ctx, f) {
   const r = f.r ?? 0, u = f.t / f.life, cols = HOT[min(4, f.k)];
   if (r < 6) return;
   hoop(ctx, f.x, f.y + 8, r, cols, f.n, { w: 12 + f.k * 2, h: 6 + f.k * 1.5, gap: 0.06 + max(0, u - 0.6) * 2 });
-  if (f.k > 0) hoop(ctx, f.x, f.y + 8, r - 14, [cols[1]], f.n + 1, { w: 9, h: 6, gap: 0.35 + u * 0.5 });
+  hoop(ctx, f.x, f.y + 8, r - 16, [cols[1]], f.n + 1, { w: 9, h: 6, gap: 0.35 + u * 0.5 });
   if (f.great) for (const [d, g] of [[30, 0.2], [48, 0.45], [70, 0.6]]) if (r > d + 10) hoop(ctx, f.x, f.y + 8, r - d, [LOUD[floor(d / 6) % 6], '#ffd86a'], f.n + d, { w: 15, h: 9, gap: g + u * 0.4 });
 }
-
 // ---- PUPPET STRINGS: the town's gold thread ----
 /** A line of it: a dark side, gold, and a shine running along. sag: how far it hangs. */
 function thread(ctx, ax, ay, bx, by, sag, t, w = 3) {
@@ -236,28 +231,21 @@ function needle(ctx, x, y, dx, dy) { const d = hypot(dx, dy) || 1, ux = dx / d, 
 const CROSS = [[-6, -6], [-3, -3], [0, 0], [3, 3], [6, 6], [6, -6], [3, -3], [-3, 3], [-6, 6]];
 const stitch = (ctx, x, y) => { for (const [i, j] of CROSS) bk(ctx, x + i, y + j + P, 3, 3, '#5c3a28'); for (const [i, j] of CROSS) bk(ctx, x + i, y + j, 3, 3, '#ffc83c'); };
 const knot = (ctx, x, y, t) => { for (let i = 0; i < 16; i++) { const a = i * 0.393, s = mod(i - (t >> 1), 8); bk(ctx, x + cos(a) * 21, y + sin(a) * 8 + P, 3, 3, '#5c3a28'); bk(ctx, x + cos(a) * 21, y + sin(a) * 8, 3, 3, s < 2 ? '#fff0a8' : '#ffc83c'); } };
+/** The cross over your head, its four strings to your hands and feet, and the two it hangs from itself, going up out of sight. */
 function strings(ctx, f, state) {
   const p = state.players[f.who];
   if (!p) return;
-  const hx = p.x + 9, hy = p.y - 3 - (p.floatY ?? 0), t = f.t, d = hypot(f.x - hx, f.y - hy);
-  if (f.s === 'fly' || f.s === 'back') { const b = f.s === 'back'; thread(ctx, hx, hy, f.x, f.y, min(40, d * 0.12) * (b ? 1.6 : 1), t); needle(ctx, f.x, f.y, b ? hx - f.x : f.tx - f.x, b ? hy - f.y : f.ty - f.y); return; }
-  if (f.s === 'taut') { const u = t - f.t0; for (const o of [-6, 0, 6]) thread(ctx, hx, hy, f.x + o * 2, f.y + o + (u % 2 ? 3 : -3), (u % 2 ? 4 : -4) * (1 - u / 14), t * 3); stitch(ctx, f.x, f.y); return; }
-  if (f.s === 'hold') { // the cross it hangs from, over its head, and the thread from that to your hand
-    const w = f.w < 0 ? -1 : 1, top = f.y - 50 - min(70, (f.r ?? 20) * 1.5) + sin(t * 0.2) * 3 - (f.hop ?? 0) * 0.6, tip = f.dash > 0 ? 9 : (f.hop ?? 0) > 4 ? 5 : 0, cx = f.x + w * 4;
-    for (const [ox, oy] of [[-27, 0], [-10, 6], [10, 6], [27, 0]]) thread(ctx, cx + ox, top + (ox * w > 0 ? tip : -tip), f.x + ox * 0.62, f.y + oy - 4, 0, t + ox);
-    path(ctx, cx - 30, top - tip * w + P, cx + 30, top + tip * w + P, 9, '#4c3048'); path(ctx, cx - 30, top - tip * w, cx + 30, top + tip * w, 6, '#8a5a48'); path(ctx, cx, top - 12, cx, top + 9, 6, '#4c3048'); path(ctx, cx, top - 12, cx, top + 6, 3, '#b07858');
-    if (f.life - t > 60 || t % 10 < 6) thread(ctx, hx, hy, cx, top - 9, d > 200 ? 14 : 36, t);
-    stitch(ctx, f.x, f.y + 3);
-    if (f.go) { thread(ctx, f.x, f.y, f.go.x, f.go.y, 12, t); needle(ctx, f.go.x, f.go.y, f.go.x - f.x, f.go.y - f.y); }
-    if (f.blow && t - f.blow < 7) for (let i = 0; i < 7; i++) { const a = atan2(f.uy, f.ux) + (i - 3) * 0.32, r = 24 + (t - f.blow) * 5, s = i % 2 ? 6 : 9; bk(ctx, f.x + cos(a) * r, f.y + 8 + sin(a) * r * 0.8, s, s, i % 2 ? '#fff0a8' : '#ffc83c'); }
-    return;
+  const t = f.t, up = f.up ?? 0, run = f.run ?? 0, by = p.y - (p.floatY ?? 0) - (p.lift ?? 0), lean = max(-20, min(20, (f.vx ?? 0) * 4)), cx = p.x + lean, top = by - 84 - (1 - up) * (1 - up) * 190 + sin(t * 0.17) * 2, beat = sin(t * 0.48) * run, tip = Math.round(beat * 2.4) * P;
+  const back = hypot(f.vx ?? 0, f.vy ?? 0);
+  if (run > 0.4 && back > 0.4) for (let i = 0; i < 7; i++) { // gold dashes, left behind
+    const ux = f.vx / back, uy = f.vy / back, s = mod(t * 5 + i * 23, 78), o = ((i * 5) % 7 - 3) * 7; if (s > 62 * run) continue;
+    const x = p.x - ux * (20 + s) - uy * o, y = by + 6 - uy * (20 + s) + ux * o * 0.8, l = 12 - s / 8;
+    path(ctx, x, y, x - ux * l, y - uy * l, 3, s < 26 ? '#fff0a8' : s < 48 ? '#ffc83c' : '#d8942c');
   }
-  const run = f.run && t - f.run[0] < 12 ? (t - f.run[0]) / 12 : null, D = hypot(f.x2 - f.x, f.y2 - f.y); // tied, one to the other
-  knot(ctx, f.x, f.y + 10, t); knot(ctx, f.x2, f.y2 + 10, t); thread(ctx, f.x, f.y + 10, f.x2, f.y2 + 10, max(0, 60 - D * 0.35) + (run !== null ? sin(t * 2) * 5 : 0), t);
-  if (run === null) return;
-  const u = f.run[1] > 0 ? run : 1 - run, x = f.x + (f.x2 - f.x) * u, y = f.y + 10 + (f.y2 - f.y) * u; // the blow, running along to the other
-  for (let i = 0; i < 5; i++) bk(ctx, x + (hash(i, t) - 0.5) * 24, y + (hash(i, t, 1) - 0.5) * 18, 6, 6, i % 2 ? '#ffffff' : '#fff0a8');
-  blob(ctx, x, y, 2, ['#ffffff', '#fff0a8', '#ffc83c', '#5c3a28']);
+  for (const s of [-1, 1]) for (let i = 0; i < 46; i++) if (hash(i, s, 5) > i / 46 - 0.2) bk(ctx, cx + s * 6 + lean * 0.012 * i, top - 12 - i * P, 3, 3, mod(i + t * 2, 30) < 4 ? '#fff0a8' : i > 26 ? '#d8942c' : '#ffc83c');
+  if (up > 0.7) for (const [ox, oy, hx, hy, k] of [[-27, -1, -13, 0, 1], [27, 1, 13, 0, -1], [-11, 0, -6, 21, -1], [11, 0, 6, 21, 1]]) thread(ctx, cx + ox, top + oy * tip, p.x + hx + beat * k * 2, by + hy + beat * k * 3, 0, t + ox);
+  path(ctx, cx - 30, top - tip + P, cx + 30, top + tip + P, 9, '#4c3048'); path(ctx, cx - 30, top - tip, cx + 30, top + tip, 6, '#8a5a48'); path(ctx, cx - 27, top - tip - P, cx + 27, top + tip - P, 3, '#c08a60');
+  path(ctx, cx, top - 12, cx, top + 9, 6, '#4c3048'); path(ctx, cx, top - 12, cx, top + 6, 3, '#b07858'); bk(ctx, cx - 3, top - 3, 6, 6, '#ffc83c'); bk(ctx, cx - 3, top - 3, 3, 3, '#fff0a8');
 }
 function snap(ctx, f) { // the ends curl up and fall
   const u = f.t / f.life, [ax, ay, bx, by] = f.x2 !== undefined ? [f.x, f.y, f.x2, f.y2] : [f.px, f.py, f.x, f.y];
@@ -328,12 +316,11 @@ function swap(ctx, f) { // two threads, pulled through
 const behind = (f, me) => f.y < (me?.y ?? f.y + 1);
 Object.assign(GROUND, {
   geyser: well, snowtrack, puddle, iceroad, dust,
-  fork(ctx, f, state, clock, me) { forkCue(ctx, f); if (f.s === 'stuck' && !f.key && behind(f, me)) theFork(ctx, f); },
+  bell: bellShadow,
   doll(ctx, f, state, clock, me) { if (f.t >= DOLL.fall && behind(f, me)) doll(ctx, f); },
 });
 Object.assign(AIR, {
-  geyser: column, snowball, snowburst, hushed, noise, ring, strings, snap, stun, fluff, swap, iceroad: chips,
-  quiet(ctx, f, state) { bubble(ctx, f); jar(ctx, f, state); },
-  fork(ctx, f, state, clock, me) { if (f.s !== 'stuck' || f.key || !behind(f, me)) theFork(ctx, f); },
+  geyser: column, snowball, snowburst, wornoff, bell, bellup, shards, ring, strings, snap, stun, fluff, swap, iceroad: chips,
+  quiet(ctx, f, state) { const p = state.players[f.who]; if (!p) return; const by = p.y - (p.floatY ?? 0) - (p.lift ?? 0); (state.landed === 'Hush' ? bubble : outline)(ctx, f, p, by); jar(ctx, f, p, by); lost(ctx, f); },
   doll(ctx, f, state, clock, me) { if (f.t < DOLL.fall || !behind(f, me)) doll(ctx, f); },
 });

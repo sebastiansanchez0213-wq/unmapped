@@ -118,7 +118,7 @@ const RULES = {
     [['BIG DOOR'], "In its yard, stay off the boards that shake and hold E at each cord. Four cords, and the Hinge falls."],
     [['ROPES ON THE NORTH BRIDGE'], "With the shears you can cut thick ropes: north of the well, hold E on the bridge."],
     [['FIVE BRAZIERS'], "Take a burning stick at the forge (E). It lasts 25 seconds, and each brazier you light makes it new. Hit the jacks after they land."],
-    [['THREE GOATS'], "They run from you. Get behind one and walk it over the bridge to the pen in the wood quarter."],
+    [['THREE YARNBACKS'], "They run from you. Get behind one and walk it over the bridge to the pen in the wood quarter."],
     [['IN A RACE'], "Once round the braziers and back to the forge. Hold SHIFT, and let go before you are out of breath. It slows down each time you lose."],
     [['INTO THE FORGE'], "Knock at the forge. Watch which deck lights up, step off it, and hold E at each cord."],
     [['DOWN THE CELLAR'], "The hatch is at the east end of Band Street. Follow the thread on the floor to the ladder in the east."],

@@ -243,6 +243,7 @@ const whaleArt = () => art('whale', 170, 80, 85, 40, () => {
 });
 const isletArt = () => art('islet', 110, 66, 55, 26, () => { slab([[8, 26], [102, 26], [76, 44], [56, 62], [34, 44]], '#b8d0e8'); orb(55, 24, 50, 10, '#f4faff'); orb(55, 22, 40, 6, '#58d028', false); leaf(28, 24, 8); leaf(80, 24, 6); R(52, 6, 3, 18, '#e8f4ff'); orb(53, 6, 5, 5, '#a0f8e0'); });
 const balloonArt = v => art(`balloon${v}`, 50, 74, 25, 40, () => { orb(25, 24, 22, 23, ['#20c8c0', '#ffb048', '#78d8ff'][v]); R(20, 4, 4, 40, 'rgba(255,255,255,0.55)'); for (const x of [13, 36]) R(x, 42, 1, 18, '#2870b8'); pill(14, 58, 23, 12, 4, '#f4faff'); });
+export const passers = { whale: whaleArt, islet: isletArt, balloon: balloonArt }; // (the Test world shows them)
 const SCENERY = [];
 for (let n = 0; n < 46; n++) {
   const u = 0.08 + n / 46 * 0.86, x = A.DOCK.x + (A.PORT.x - A.DOCK.x) * u, y = A.DOCK.y + (A.PORT.y - A.DOCK.y) * u;
@@ -305,22 +306,25 @@ function dotColour(x, y, i, j) {
     const ring = wrap(d * 4.2, 1);
     return ring < 0.1 ? '#b4e0f8' : ring < 0.5 ? '#f4fbff' : '#e4f4fc';
   }
-  // the lawns: soft rolling light and shade, with a daisy now and then
+  return lawnAt(x, y, i, j);
+}
+/** The lawns: soft rolling light and shade, with a daisy now and then. */
+function lawnAt(x, y, i, j) {
   const h = lot(i, j);
   if (h < 0.0007) return '#ffffff';
   if (h < 0.0011) return '#e8ffff';
   const roll = noise(x, y * 1.6, 520, 7) + noise(x, y, 130, 8) * 0.18;
   return roll > 0.74 ? '#a0ec48' : roll > 0.58 ? '#7cdc38' : roll > 0.36 ? '#5cca30' : '#48b62c';
 }
-function chunk(cx, cy) {
-  const key = `${cx},${cy}`;
+function chunk(cx, cy, plain = false) {
+  const key = `${plain ? 'lawn ' : ''}${cx},${cy}`;
   let c = chunks.get(key);
   if (c !== undefined) return c;
   c = canvas(SIZE, SIZE);
   const g = c.getContext('2d'), img = g.createImageData(SIZE, SIZE), known = new Map();
   let any = false;
   for (let v = 0; v < SIZE; v++) for (let u = 0; u < SIZE; u++) {
-    const i = cx * SIZE + u, j = cy * SIZE + v, col = dotColour(i * P + P / 2, j * P + P / 2, i, j);
+    const i = cx * SIZE + u, j = cy * SIZE + v, col = (plain ? lawnAt : dotColour)(i * P + P / 2, j * P + P / 2, i, j);
     if (!col) continue;
     let k = known.get(col);
     if (!k) known.set(col, k = hex(col));
@@ -333,6 +337,12 @@ function chunk(cx, cy) {
   if (chunks.size > 200) chunks.delete(chunks.keys().next().value);
   chunks.set(key, c);
   return c;
+}
+
+/** Nothing but lawn, for the Test world's hall. */
+export function lawn(ctx, cx, cy) {
+  ctx.imageSmoothingEnabled = false;
+  for (let b = Math.floor(cy / SPAN); b * SPAN < cy + 640; b++) for (let a = Math.floor(cx / SPAN); a * SPAN < cx + 960; a++) ctx.drawImage(chunk(a, b, true), a * SPAN - cx, b * SPAN - cy, SPAN, SPAN);
 }
 
 /** A fan seen from above (or face on): three bright arms winding round. */

@@ -3,7 +3,7 @@
 
 import { VIEW_W as W, VIEW_H as H } from '../sim/space.js';
 import { paradeDragon, wooldrake, cloudwing, cloudwingTurned, dragonRide, rollStep } from './mountart.js';
-import { MARSH, GLASS, inMarsh, onGlass, GROUND_KINDS, marshWet, MW, MH, PAD, ISLES, onBridge, BRIDGES, BERRIES, CLOUD, CLOUD_H, GEYSERS, geyser, KINDS, POND, PATHS, SNODES, SAMPLE_NAMES, ROOST, DROOST, DRAGON_READY, MOUNTS_ON, FLIERS, SPECIES, WONDERS, WONDER_KINDS, CHAINS, LOOKS, coast, isleAt, flierAt } from '../sim/stormloom.js';
+import { MARSH, GLASS, inMarsh, onGlass, GROUND_KINDS, marshWet, MW, MH, PAD, ISLES, BRIDGES, BERRIES, wetAt, RIMMED, CLOUD, CLOUD_H, GEYSERS, geyser, KINDS, POND, PATHS, SNODES, SAMPLE_NAMES, ROOST, DROOST, DRAGON_READY, MOUNTS_ON, FLIERS, SPECIES, WONDERS, WONDER_KINDS, CHAINS, LOOKS, coast, isleAt, flierAt } from '../sim/stormloom.js';
 import { hash, fbm } from '../sim/smallplanet.js';
 import { drawCrewMember } from './outfitart.js';
 import { sfx } from './audio.js';
@@ -11,6 +11,9 @@ import { mytochorpsis } from './mytoart.js';
 import * as Aero from '../sim/aero.js';
 import * as Works from '../sim/works.js';
 import { paintWorks, paintHatches, paintMarks, standingWorks, standingFight, shadeWorks, hudWorks, worksMap } from './worksart.js';
+import { ground, groundIn, onPane } from './stormground.js';
+import { stormBeast } from './stormbeasts.js';
+import { standsAround, putBerry, putVent, paintBridges, paintWind, waterOver } from './stormscene.js';
 import { heaven, paintCity, cable, standingCity, capsule, cityHud, cityChart } from './aeroart.js';
 
 const D = 6;        // one pixel of this world, the same chunk as the rest of the game's ground
@@ -78,97 +81,31 @@ function sky(ctx, cx, cy, t) {
     }
   }
 }
-// ---- the islands, each painted once ----
+// ---- the clouds, each painted once (the islands themselves are in stormground.js) ----
 const painted = new Map();
-// by look: meadow, orchard, storm, lagoon, frost, ember, gold, gloom: [ground, bare patches]
-const GRASS = [[116, 188, 104], [116, 188, 104], [150, 190, 90], [92, 172, 130], [206, 224, 238], [178, 94, 78], [224, 180, 76], [112, 98, 150]];
-const BARE = [[206, 176, 128], [206, 176, 128], [180, 160, 130], [206, 176, 128], [156, 178, 206], [104, 62, 70], [176, 130, 70], [76, 66, 108]];
+// the colours of the map: meadow, orchard, storm, lagoon, frost, ember, gold, gloom: [ground, bare patches]
+const GRASS = [[106, 154, 92], [116, 188, 104], [150, 190, 90], [77, 122, 94], [169, 139, 160], [178, 94, 78], [224, 180, 76], [112, 98, 150]];
+const BARE = [[146, 130, 142], [206, 176, 128], [180, 160, 130], [87, 80, 90], [189, 156, 162], [104, 62, 70], [176, 130, 70], [76, 66, 108]];
 function isle(i) {
   let out = painted.get(i);
   if (out) return out;
-  const [, , rx, ry, chain] = ISLES[i], w = Math.ceil(rx * 2.3 / D), under = Math.ceil(ry * 0.75 / D), h = Math.ceil(ry * 2.3 / D) + under;
+  const [, , rx, ry] = ISLES[i], w = Math.ceil(rx * 2.3 / D), h = Math.ceil(ry * 2.3 / D) + Math.ceil(ry * 0.75 / D);
   const image = canvas(w, h), c = image.getContext('2d'), data = c.createImageData(w, h), px = data.data, mx = w >> 1, my = Math.ceil(ry * 1.15 / D);
-  const set = (x, y, r, g, b) => { if (x < 0 || y < 0 || x >= w || y >= h) return; const k = (y * w + x) * 4; px[k] = r; px[k + 1] = g; px[k + 2] = b; px[k + 3] = 255; };
   const inside = (x, y) => { const dx = (x - mx) * D / rx, dy = (y - my) * D / ry, d = Math.hypot(dx, dy); return d < 1.15 && d < coast(i, Math.atan2(dy, dx)); };
-  const base = GRASS[LOOKS[chain]], bare = BARE[LOOKS[chain]], cloud = CLOUD.has(i);
-  const isHigh = (x, y) => { // the stone highland on the landing island
-    const wx = ISLES[0][0] + (x - mx) * D, wy = ISLES[0][1] + (y - my) * D, hy = (wy - ISLES[0][1]) / ISLES[0][3], hx = (wx - ISLES[0][0]) / ISLES[0][2];
-    return hy < -0.45 && hx > -0.1 && fbm(x, y, 14, 84) > 0.5 && Math.hypot((wx - POND.x) / POND.rx, (wy - POND.y) / POND.ry) >= 1.1;
-  };
-  for (let x = 0; x < w; x++) {
-    let low = -1;
-    if (cloud) continue; // a cloud has nothing hanging under it
-    for (let y = h - 1; y >= 0; y--) if (inside(x, y)) { low = y; break; }
-    if (low < 0) continue;
-    const across = Math.min(1, Math.abs(x - mx) * D / rx), deep = Math.round((1 - across ** 2) * under * (0.45 + fbm(x, i * 31, 7, 61) * 1.1));
-    for (let j = 1; j <= deep; j++) { // the torn rock underneath
-      const band = Math.floor((j + fbm(x, j, 8, 62) * 6) / 4) % 3, dim = 1 - Math.floor(j / (deep + 4) * 3) * 0.17, crack = hash(x >> 1, (low + j) >> 2, 63) > 0.9 ? 0.74 : 1;
-      const col = (chain === 2 ? [[170, 218, 244], [138, 192, 232], [112, 168, 216]] : [[136, 88, 100], [112, 70, 92], [88, 56, 84]])[band];
-      set(x, low + j, col[0] * dim * crack, col[1] * dim * crack, col[2] * dim * crack);
-    }
-  }
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     if (!inside(x, y)) continue;
     const edge = !inside(x - 2, y) || !inside(x + 2, y) || !inside(x, y + 2) || !inside(x, y - 2), rim = !inside(x, y + 1) || !inside(x, y - 1) || !inside(x - 1, y) || !inside(x + 1, y);
-    const n = fbm(x, y, 16, 64 + i), r = hash(x, y, 65);
-    let col = base, k = (n > 0.55 ? 1.06 : n < 0.42 ? 0.92 : 1) + (r > 0.985 ? 0.12 : r < 0.012 ? -0.12 : 0);
-    if (fbm(x, y, 22, 66) > 0.68) { col = bare; k = r > 0.98 ? 1.1 : 1; } // bare earth
-    if (cloud) { // soft white tops, shaded blue-lilac in the folds
-      const puff = fbm(x, y, 10, 90), fold = fbm(x, y, 4, 91);
-      col = puff > 0.6 ? [252, 250, 255] : puff < 0.42 ? [206, 208, 238] : [232, 232, 250]; k = fold > 0.62 ? 0.96 : 1 + (r > 0.97 ? 0.04 : 0);
-      if (edge) { col = [255, 255, 255]; k = 1; }
-      if (rim) { col = [184, 188, 226]; k = 1; }
-      set(x, y, col[0] * k, col[1] * k, col[2] * k);
-      continue;
-    }
-    if (i === 0) { // the landing island has worn paths, a pond with a sandy shore, and a rocky highland
-      const wx = ISLES[0][0] + (x - mx) * D, wy = ISLES[0][1] + (y - my) * D, warp = (fbm(x, y, 9, 81) - 0.5) * 70;
-      const away = Math.min(...PATHS.map(([a, b]) => { const vx = b[0] - a[0], vy = b[1] - a[1], u = Math.max(0, Math.min(1, ((wx - a[0]) * vx + (wy - a[1]) * vy) / (vx * vx + vy * vy))); return Math.hypot(wx - a[0] - vx * u, wy - a[1] - vy * u); }));
-      if (away + warp < 60) { col = [196, 160, 112]; k = 0.92 + r * 0.14 + (fbm(x, y, 3, 82) > 0.6 ? -0.08 : 0); } // a trodden path
-      const pd = Math.hypot((wx - POND.x) / POND.rx, (wy - POND.y) / POND.ry) + warp / 900;
-      if (pd < 0.74) { const ripple = Math.sin((x + fbm(x, y, 6, 83) * 9) * 0.9) > 0.86; col = pd < 0.5 ? [52, 118, 190] : [84, 156, 214]; k = ripple ? 1.22 : r > 0.97 ? 1.14 : 1; }
-      else if (pd < 1) { col = [232, 212, 156]; k = 0.94 + r * 0.12; } // wet sand and pebbles round it
-      if (isHigh(x, y)) { col = [150, 142, 150]; k = fbm(x, y, 3, 85) > 0.55 ? 1.08 : 0.94; if (!isHigh(x, y - 2)) { col = [200, 194, 206]; k = 1; } } // grey stone, lit along its top lip
-      else if (isHigh(x, y - 1) || isHigh(x, y - 2) || isHigh(x, y - 3) || isHigh(x, y - 4)) { col = [88, 82, 100]; k = 0.88 + ((x + y) & 1) * 0.1; } // the cliff face under it
-      else if (isHigh(x, y - 5) || isHigh(x, y - 6)) k *= 0.78; // and its shadow on the grass
-    }
-    if (chain === 1) { // the marsh: mud and mossy banks, shallow and deep water with ripples
-      const wx = ISLES[i][0] + (x - mx) * D, wy = ISLES[i][1] + (y - my) * D, wet = marshWet(wx, wy), m = fbm(x, y, 7, 96), m2 = fbm(x, y, 3, 97);
-      if (wet === 2) { col = m2 > 0.6 ? [58, 128, 176] : [72, 148, 194]; k = Math.sin((x + fbm(x, y, 5, 98) * 8) * 0.8 + y * 0.35) > 0.9 ? 1.25 : 1; }
-      else if (wet === 1) { col = [126, 202, 224]; k = r > 0.96 ? 1.18 : Math.sin((x + y * 0.5 + fbm(x, y, 5, 99) * 7) * 0.9) > 0.88 ? 1.12 : 1; }
-      else {
-        const near = marshWet(wx + 60, wy) + marshWet(wx - 60, wy) + marshWet(wx, wy + 60) + marshWet(wx, wy - 60);
-        if (near > 0 && m2 > 0.6) { col = [128, 108, 78]; k = r > 0.9 ? 0.86 : 1; } // wet mud at the water's edge
-        else if (m > 0.62) { col = [70, 128, 90]; k = 1; } // dark moss
-        else if (m < 0.36) { col = [150, 196, 128]; k = 1; } // pale moss
-        else { col = [104, 164, 108]; k = 1; }
-        if (r > 0.985) { col = [236, 226, 150]; k = 1; } // little yellow flowers
-        else if (r < 0.012) { col = [244, 170, 196]; k = 1; }
-      }
-    } else if (chain === 2) { // glass: a natural land of clear blue glass sand, dunes, veined ridges and frozen pools
-      const h = fbm(x, y, 16, 31), h2 = fbm(x, y, 6, 32), vein = Math.abs(fbm(x, y, 22, 33) - 0.5), pool = fbm(x, y, 30, 34), dune = Math.sin((x + fbm(x, y, 12, 35) * 14) * 0.5 + y * 0.18);
-      col = h > 0.58 ? [206, 236, 250] : h > 0.44 ? [190, 226, 246] : [172, 214, 240]; k = h2 > 0.6 ? 1.04 : h2 < 0.38 ? 0.95 : 1;
-      if (dune > 0.88) { col = [226, 246, 255]; k = 1; } // the crest of a ripple in the sand
-      if (vein < 0.014) { col = [236, 250, 255]; k = 1; } // a pale vein through the ridges, like frost in glass
-      else if (vein < 0.03) { col = [150, 204, 236]; k = 1; }
-      if (pool > 0.72) { col = pool > 0.78 ? [118, 180, 226] : [146, 200, 238]; k = Math.sin((x + y * 0.6 + fbm(x, y, 5, 36) * 8) * 0.8) > 0.9 ? 1.18 : 1; } // a frozen pool, darker and deeper
-      if (r > 0.993) col = [255, 255, 255]; else if (r < 0.006) col = [130, 190, 232];
-    }    if (edge) { col = chain === 2 ? [248, 254, 255] : base.map(v => Math.min(255, v * 0.5 + 125)); k = 1; }
-    if (rim) { col = chain === 2 ? [124, 182, 224] : base; k = chain === 2 ? 1 : 0.6; }
-    set(x, y, col[0] * k, col[1] * k, col[2] * k);
+    const r = hash(x, y, 65), puff = fbm(x, y, 10, 90), fold = fbm(x, y, 4, 91); // soft white tops, shaded blue-lilac in the folds
+    let col = puff > 0.6 ? [252, 250, 255] : puff < 0.42 ? [206, 208, 238] : [232, 232, 250], k = fold > 0.62 ? 0.96 : 1 + (r > 0.97 ? 0.04 : 0);
+    if (edge) { col = [255, 255, 255]; k = 1; }
+    if (rim) { col = [184, 188, 226]; k = 1; }
+    const o = (y * w + x) * 4; px[o] = col[0] * k; px[o + 1] = col[1] * k; px[o + 2] = col[2] * k; px[o + 3] = 255;
   }
   c.putImageData(data, 0, 0);
-  for (let n = 0; n < (cloud ? 0 : rx * ry / 5200); n++) { // flowers
-    const x = Math.floor(hash(n, i, 67) * w), y = Math.floor(hash(i, n, 68) * my * 2);
-    if (!inside(x - 3, y) || !inside(x + 3, y) || !inside(x, y + 3) || !inside(x, y - 3)) continue;
-    c.fillStyle = ['#fff2a8', '#ff9ec0', '#ffffff', '#b8a0ff'][n % 4];
-    c.fillRect(x, y, 1, 1); c.fillRect(x + 2, y + 1, 1, 1); c.fillRect(x - 1, y + 2, 1, 1);
-  }
   painted.set(i, out = { image, mx, my });
   if (painted.size > 24) painted.delete(painted.keys().next().value); // it is a big sky: only keep the ones lately seen
   return out;
 }
-
 let last = { viewer: null };
 let clockTick = 0;
 export function paintStorm(g, ws, cx, cy, clock, viewer) {
@@ -193,7 +130,8 @@ export function paintStorm(g, ws, cx, cy, clock, viewer) {
   const up = viewer?.layer === 'cloud' || viewer?.layer === 'float' || !!viewer?.launch; // up with the clouds, or seeing them from the ground
   for (let pass = 0; pass < 3; pass++) for (let i = 0; i < ISLES.length; i++) {
     const [x, y, rx, ry] = ISLES[i], cloud = CLOUD.has(i);
-    if (pass === 0 ? cloud : !cloud) continue;
+    if (pass === 0 && i === 0 && groundIn(cx, cy)) { ground(ctx, cx, cy); paintBridges(ctx, cx, cy); }
+    if (!cloud || pass === 0) continue;
     if (x + rx * 1.2 < cx || x - rx * 1.2 > cx + W || y + ry * 2 < cy || y - ry * 1.2 > cy + H) continue;
     if (pass === 1) { // a cloud's shadow on the ground under it
       const s = pen(ctx, x - cx, y - cy + 14);
@@ -205,58 +143,27 @@ export function paintStorm(g, ws, cx, cy, clock, viewer) {
     ctx.drawImage(p.image, Math.round((x - cx) / D - p.mx) * D, (Math.round((y - cy) / D - p.my) + bob - lift) * D, p.image.width * D, p.image.height * D);
     ctx.globalAlpha = 1;
   }
-  for (const [a, b] of BRIDGES) { // planks hung between two ropes, only over the open air
-    const [ax, ay] = ISLES[a], [bx, by] = ISLES[b], len = Math.hypot(bx - ax, by - ay), ux = (bx - ax) / len, uy = (by - ay) / len;
-    if (Math.max(ax, bx) < cx - 80 || Math.min(ax, bx) > cx + W + 80 || Math.max(ay, by) < cy - 80 || Math.min(ay, by) > cy + H + 80) continue;
-    for (let s = 0, n = 0; s < len; s += 24, n++) {
-      const x = ax + ux * s, y = ay + uy * s;
-      if (x < cx - 80 || x > cx + W + 80 || y < cy - 80 || y > cy + H + 80 || isleAt(x, y, 30) >= 0) continue;
-      const p = pen(ctx, x - cx, y - cy);
-      for (let k = -11; k <= 11; k++) p.R(-uy * k - 1, ux * k - 1, 3, 3, Math.abs(k) > 8 ? '#5a3444' : n % 2 ? '#c89468' : '#b07e58');
-      for (const side of [-13, 13]) { p.R(-uy * side - 1, ux * side - 2, 2, 4, '#4a2a3c'); if (n % 4 === 0) { p.R(-uy * side - 1, ux * side - 7, 2, 5, '#4a2a3c'); p.R(-uy * side - 1, ux * side - 9, 2, 2, '#ffe89a'); } }
-    }
-  }
   cable(ctx, cx, cy);
 }
 
-// ---- what grows ----
+// ---- what grows on the clouds ----
 const growth = new Map();
-function plantsOf(i) {
+function plantsOf(i) { // a jungle: trees, pods and grass, kept clear of the creatures' homes and the vent landings
   let list = growth.get(i);
   if (list) return list;
-  const [x, y, rx, ry, chain] = ISLES[i];
+  const [x, y, rx, ry] = ISLES[i];
   list = [];
-  const cl = CLOUD.has(i); // the clouds are a jungle: far more trees, pods and grass than the island, kept clear of the creatures' homes and the vent landings
-  if ((i === MARSH || i === GLASS) && !cl) { // the marsh and the glass island: densely planted, each kind in its own place
-    const onIt = (px, py, m) => { const dx = (px - x) / rx, dy = (py - y) / ry; return Math.hypot(dx, dy) < coast(i, Math.atan2(dy, dx)) - m / Math.min(rx, ry); };
-    for (let n = 0; n < rx * ry / (i === MARSH ? 2300 : 5200) && list.length < 300; n++) {
-      const px = x + (hash(n, i, 70) * 2 - 1) * rx, py = y + (hash(i, n, 71) * 2 - 1) * ry, h = hash(n, i, 72);
-      if (!onIt(px, py, 120) || list.some(p => Math.hypot(p.x - px, p.y - py) < (i === MARSH ? 78 : 130))) continue;
-      let kind;
-      if (i === GLASS) kind = h < 0.2 ? 17 : h < 0.42 ? 16 : h < 0.62 ? 8 : h < 0.82 ? 14 : 15;
-      else { const wet = marshWet(px, py); kind = wet ? (h < 0.45 ? 9 : h < 0.72 ? 10 : 7) : h < 0.16 ? 12 : h < 0.34 ? 18 : h < 0.5 ? 10 : h < 0.64 ? 11 : h < 0.8 ? 7 : h < 0.92 ? 5 : 3; }
-      list.push({ x: Math.round(px), y: Math.round(py), kind, chain: LOOKS[chain], n });
-    }
-    growth.set(i, list);
-    return list;
-  }  for (let n = 0; n < rx * ry / (cl ? 800 : chain === 2 ? 3600 : 11000) && list.length < (cl ? 520 : 110); n++) {
+  for (let n = 0; n < rx * ry / 800 && list.length < 520; n++) {
     const px = x + (hash(n, i, 70) * 2 - 1) * rx, py = y + (hash(i, n, 71) * 2 - 1) * ry;
-    if (cl) { if (((px - x) / rx) ** 2 + ((py - y) / ry) ** 2 > 0.8 || FLIERS.some(f => f[0] >= 12 && Math.hypot(px - f[1], py - f[2]) < 230) || GEYSERS.some(v => Math.hypot(px - v.to[0], py - v.to[1]) < 260) || list.some(p => Math.hypot(p.x - px, p.y - py) < 22)) continue; const hh = hash(n, i, 72); list.push({ x: Math.round(px), y: Math.round(py), kind: hh < 0.4 ? Math.floor(hh * 5) % 2 : hh < 0.5 ? 2 : hh < 0.62 ? 4 : hh < 0.82 ? 5 : 6, chain: 0, n, cloud: true, sc: 0.5 + hash(n, i, 73) * 0.85 }); continue; } // messy: lots of them, close together, all different sizes
-    if (isleAt(px, py, 90) !== i || (Math.abs(px - PAD.x) < 560 && py > PAD.y - 400 && py < PAD.down + 400)) continue; // not under the ship
-    if (WONDERS.some(w => Math.hypot(px - w.x, py - w.y) < 230)) continue;
-    if (i === 0 && Math.hypot((px - POND.x) / POND.rx, (py - POND.y) / POND.ry) < 1.2) continue;
-    if (BERRIES.some(([bx, by]) => Math.hypot(px - bx, py - by) < 150) || Math.hypot(px - ROOST.x, py - ROOST.y) < 220) continue;
-    if (list.some(p => Math.hypot(p.x - px, p.y - py) < 120)) continue;
-    list.push({ x: Math.round(px), y: Math.round(py), kind: chain === 1 ? (hash(n, i, 72) < 0.6 ? 7 : Math.floor(hash(n, i, 72) * 12.5) % 2 + (hash(n, i, 72) > 0.85 ? 2 : 0)) : chain === 2 ? (hash(n, i, 72) < 0.85 ? 8 : 3) : Math.floor(hash(n, i, 72) * 5), chain: LOOKS[chain], n });
+    if (((px - x) / rx) ** 2 + ((py - y) / ry) ** 2 > 0.8 || FLIERS.some(f => f[0] >= 12 && Math.hypot(px - f[1], py - f[2]) < 230) || GEYSERS.some(v => Math.hypot(px - v.to[0], py - v.to[1]) < 260) || list.some(p => Math.hypot(p.x - px, p.y - py) < 22)) continue;
+    const hh = hash(n, i, 72); list.push({ x: Math.round(px), y: Math.round(py), kind: hh < 0.4 ? Math.floor(hh * 5) % 2 : hh < 0.5 ? 2 : hh < 0.62 ? 4 : hh < 0.82 ? 5 : 6, chain: 0, n, cloud: true, sc: 0.5 + hash(n, i, 73) * 0.85 }); // messy: lots of them, close together, all different sizes
   }
   growth.set(i, list);
   return list;
-}
-const CLOUDLEAF = [['#8cb0dc', '#c8def6', '#ffffff'], ['#a4b4e4', '#dce2fa', '#ffffff'], ['#b0d4ec', '#e0f0fa', '#ffffff'], ['#e8b4cc', '#fbdfea', '#ffffff'], ['#b8ccf0', '#e8eefc', '#f8fbff']]; // cloud plants: baby blue, white and soft pastel
-const LEAF = [[['#8a4a86', '#d878b0', '#ffc0dc'], ['#3c8a80', '#68c8ac', '#bcf4d8']], [['#b4623c', '#ee9c54', '#ffd890'], ['#a04458', '#e0707c', '#ffb8ac']], [['#4c4c8c', '#7c80c8', '#c0c8f8'], ['#2c6c80', '#4ca4ac', '#98e0d8']], [['#6c8a3c', '#a8c458', '#e4f09c'], ['#3c8a80', '#68c8ac', '#bcf4d8']], [['#7c9cc4', '#c4dcf0', '#ffffff'], ['#6c7cb4', '#a8b8e8', '#e0e8ff']], [['#7c2430', '#d04c40', '#ffa060'], ['#4c2840', '#8c4458', '#d87c70']], [['#a86c20', '#f0b834', '#fff09c'], ['#9c5028', '#e08040', '#ffc880']], [['#2c1c4c', '#54388c', '#a484e0'], ['#1c4c60', '#308c94', '#78e0cc']]];
+}const CLOUDLEAF = [['#8cb0dc', '#c8def6', '#ffffff'], ['#a4b4e4', '#dce2fa', '#ffffff'], ['#b0d4ec', '#e0f0fa', '#ffffff'], ['#e8b4cc', '#fbdfea', '#ffffff'], ['#b8ccf0', '#e8eefc', '#f8fbff']]; // cloud plants: baby blue, white and soft pastel
 function plant(ctx, x, y, p, t) {
   const s0 = pen(ctx, x, y), K = p.sc ?? 1, s = p.sc ? { R: (a, b, w, h, c) => s0.R(a * K, b * K, w * K, h * K, c), oval: (a, b, rx, ry, c) => s0.oval(a * K, b * K, rx * K, ry * K, c), puff: (a, b, r, d, m, l) => s0.puff(a * K, b * K, r * K, d, m, l) } : s0;
-  const [dark, mid, light] = p.cloud ? CLOUDLEAF[p.n % 5] : LEAF[p.chain][p.n % 2], sway = Math.sin(t * 0.025 + p.n) * 1.2;
+  const [dark, mid, light] = CLOUDLEAF[p.n % 5], sway = Math.sin(t * 0.025 + p.n) * 1.2;
   s.oval(1, 0, 9, 3, 'rgba(30,20,50,0.28)');
   if (p.kind < 2) { // a cloud tree: a pale twisted stem and a head like weather
     for (let j = 0; j < 22; j++) s.R(-2 + Math.sin(j * 0.22 + p.n) * 2.2 + sway * j / 22, -j - 1, j < 4 ? 5 : 3, 1, j % 5 ? '#e8d4c0' : '#b89c90');
@@ -265,44 +172,6 @@ function plant(ctx, x, y, p, t) {
     const up = Math.sin(t * 0.04 + p.n) * 2;
     for (let j = 0; j < 14 - up; j++) s.R(Math.sin(j * 0.6) * 1.2, -j - 1, 1, 1, p.cloud ? '#b8d8e8' : '#6a8a50');
     s.puff(0, -21 + up, 7, dark, mid, light); s.R(-3, -15 + up, 7, 2, '#ffe89a');
-  } else if (p.kind === 3) { // a rock with something shining in it
-    s.puff(0, -4, 7, '#6a5874', '#a090a8', '#d4c8dc'); s.R(2, -8, 2, 4, '#9affee'); s.R(-4, -5, 2, 2, '#9affee');
-  } else if (p.kind === 9) { // lily pads on the water, one with a flower
-    for (const [dx, dy, r] of [[-7, 1, 6], [5, -1, 5], [1, 5, 4.5]]) { s.oval(dx, dy, r, r * 0.45, '#3f8a5c'); s.oval(dx, dy - 0.6, r - 1, r * 0.4, '#6cc27a'); s.R(dx + 1, dy - 0.5, r - 2, 1, '#3f8a5c'); }
-    if (p.n % 2) { s.R(-1, -3, 3, 2, '#ff9cc4'); s.R(0, -5, 1, 2, '#ffd0e4'); s.R(0, -3, 1, 1, '#ffe58a'); }
-  } else if (p.kind === 10) { // cattails and reeds
-    for (let b = -2; b <= 2; b++) { const hgt = 14 + (p.n + b * 5) % 9; for (let j = 0; j < hgt; j++) s.R(b * 2.5 + Math.sin(j * 0.25 + b) * 0.9 + sway * j / hgt * 1.6, -j - 1, 1, 1, j % 5 ? '#6aa26a' : '#8cc08a'); if (b % 2 === 0) s.R(b * 2.5 + sway * 1.6 - 0.5, -hgt - 4, 2, 5, '#7a4a30'); }
-  } else if (p.kind === 11) { // mushrooms
-    for (const [dx, hgt, cap] of [[-6, 6, 5], [3, 9, 6.5], [9, 5, 4]]) { s.R(dx, -hgt, 2, hgt, '#f2e8d6'); s.oval(dx + 1, -hgt - 1, cap, cap * 0.55, '#c85a7e'); s.oval(dx + 1, -hgt - 2, cap - 1.5, cap * 0.4, '#e888a6'); s.R(dx - 1, -hgt - 2, 1, 1, '#fff2f6'); s.R(dx + 3, -hgt - 1, 1, 1, '#fff2f6'); }
-  } else if (p.kind === 12) { // a willow: a leaning trunk and long curtains of leaves
-    const lean = (p.n % 3 - 1) * 2;
-    for (let j = 0; j < 20; j++) s.R(lean * j / 20 - 2, -j - 1, j < 5 ? 5 : 3, 1, j % 4 ? '#7a6a52' : '#5a4a3c');
-    for (const [dx, dy, r] of [[-9 + lean, -22, 7], [9 + lean, -22, 7], [lean, -27, 9], [lean - 4, -20, 6]]) s.puff(dx + sway * 0.6, dy, r, '#4c8a62', '#7cc08a', '#c4ecb4');
-    for (let c = -12; c <= 12; c += 3) { const len = 10 + (p.n + c * 7 + 40) % 9; for (let j = 0; j < len; j++) s.R(c + lean + Math.sin(t * 0.03 + c + j * 0.25) * 1.4 * j / len, -19 + j, 1, 1, j % 3 ? '#6cb07a' : '#a4dc9c'); }
-  } else if (p.kind === 16) { // a frost fern: a fan of long glassy fronds
-    for (let b = -4; b <= 4; b++) { const len = 12 - Math.abs(b) * 1.2, lean = b * 1.4 + sway * 0.4; for (let j = 0; j < len; j++) { const u = j / len; s.R(lean * u * 1.6 + Math.sin(j * 0.5) * 0.6, -j - 1, 1, 1, j % 4 === 3 ? '#ffffff' : u > 0.6 ? '#bfe6fc' : '#78bce8'); if (j % 2 && j > 3) { s.R(lean * u * 1.6 - 2, -j - 1, 2, 1, '#9ad0f0'); s.R(lean * u * 1.6 + 1, -j - 1, 2, 1, '#9ad0f0'); } } }
-  } else if (p.kind === 17) { // a glass tree: a clear trunk, branches and a crown of leaf-shaped shards
-    const th = 22 + p.n % 9;
-    for (let j = 0; j < th; j++) { const w = j < 6 ? 5 : 3; s.R(-w / 2 + Math.sin(j * 0.2 + p.n) * 1.2, -j - 1, w, 1, '#8cc8ee'); s.R(-w / 2 + Math.sin(j * 0.2 + p.n) * 1.2, -j - 1, 1, 1, '#e8f8ff'); }
-    for (const [dx, dy, r] of [[-9, -th + 2, 6], [9, -th + 1, 6], [0, -th - 5, 8], [-4, -th - 1, 5], [5, -th - 2, 5]]) { s.puff(dx + sway * 0.5, dy, r, '#78bce8', '#bfe6fc', '#ffffff'); for (let q = 0; q < 4; q++) s.R(dx + (q - 1.5) * 3 + sway * 0.5, dy - r + (q % 2) * 2, 1, 3, '#ffffff'); }
-  } else if (p.kind === 18) { // a broadleaf: big leaves out from one root, like a jungle plant
-    for (const ang of [-1.25, -0.75, -0.28, 0.28, 0.75, 1.25]) for (let j = 0; j < 17; j++) { const u = j / 17, px = Math.sin(ang) * j * 0.95 + sway * u * 0.7, py = -j * 0.8 * Math.cos(ang) - 3 + u * u * 8; s.R(px - 1, py, 3, 2, u > 0.8 ? '#8adc9a' : '#3f9a68'); s.R(px, py, 1, 1, '#c8f4c8'); }
-  } else if (p.kind === 14) { // a little cluster of small glass prisms
-    for (const [dx, hgt] of [[-6, 7], [0, 12], [6, 6]]) for (let j = 0; j < hgt; j++) { const w = j > hgt - 3 ? 2 : 4; s.R(dx - w / 2, -j - 1, w, 1, j > hgt - 3 ? '#ffffff' : '#78bce8'); s.R(dx - w / 2, -j - 1, 1, 1, '#b8e4ff'); s.R(dx + w / 2 - 1, -j - 1, 1, 1, '#4c8cc8'); }
-  } else if (p.kind === 15) { // a glass flower: a stem and five clear petals that catch the light
-    for (let j = 0; j < 11; j++) s.R(Math.sin(j * 0.5) * 1.2, -j - 1, 1, 1, '#8cc4e8');
-    for (const [dx, dy] of [[-4, -13], [4, -13], [0, -17], [-3, -10], [3, -10]]) { s.oval(dx, dy, 3, 3, '#5aa0d8'); s.oval(dx, dy, 2, 2, '#bfe6fc'); }
-    s.R(-1, -13, 2, 2, '#ffffff');
-  } else if (p.kind === 7) { // a marsh lantern: a reed with a glowing bulb that breathes
-    const glow = 0.6 + Math.sin(t * 0.05 + p.n) * 0.4, hgt = 16 + p.n % 7;
-    for (let j = 0; j < hgt; j++) s.R(Math.sin(j * 0.4 + p.n) * 1.4 + sway * j / hgt, -j - 1, 1, 1, '#5a9a82');
-    s.oval(sway, -hgt - 3, 7, 6, 'rgba(255,230,140,' + (0.16 * glow) + ')');
-    s.puff(sway, -hgt - 2, 3.4, '#e0a838', '#ffe27a', '#fffbe0');
-  } else if (p.kind === 8) { // a glass crystal, a pale spire with a bright edge
-    const hgt = 12 + p.n % 14, lean = (p.n % 5 - 2) * 0.35;
-    for (let j = 0; j < hgt; j++) { const w = Math.max(1, Math.round(5 - j * 4.5 / hgt)); s.R(-Math.floor(w / 2) + lean * j * 0.3, -j - 1, w, 1, j % 6 === 5 ? '#ffffff' : '#78bce8'); s.R(-Math.floor(w / 2) + lean * j * 0.3 + w - 1, -j - 1, 1, 1, '#4c8cc8'); s.R(-Math.floor(w / 2) + lean * j * 0.3, -j - 1, 1, 1, '#a8e0ff'); }
-    s.oval(0, 0, 5, 2, 'rgba(70,90,170,0.35)');
-    s.R(lean * hgt * 0.3, -hgt - 1, 1, 1, '#ffffff');
   } else if (p.kind === 5) { // a puffy cloud bush
     for (const [dx, dy, r] of [[-5, -4, 4.4], [4, -4, 4.8], [0, -8, 5.4], [-1, -3, 4]]) s.puff(dx + sway * 0.4, dy, r, dark, mid, light);
   } else if (p.kind === 6) { // little pastel flowers on thin stalks
@@ -312,7 +181,8 @@ function plant(ctx, x, y, p, t) {
 
 // ---- the creatures ----
 function flier(ctx, x, y, k, t, flip, mood = 0) {
-  if (k >= 20) return groundLife(ctx, x, y, k, t, flip, mood);
+  if (k >= 20 && k !== 21) return stormBeast(ctx, x, y, k, t, flip, mood);
+  if (k === 21) return groundLife(ctx, x, y, k, t, flip, mood);
   if (k >= 12) return cloudLife(ctx, x, y, k, t, flip, mood);
   if (k >= 5) return farFlier(ctx, x, y, k, t, flip);
   const s = pen(ctx, x, y), f = flip ? -1 : 1, beat = Math.sin(t * 0.16 + k * 2), up = -22 - Math.round(Math.sin(t * 0.04 + k) * 3);
@@ -357,58 +227,17 @@ function flier(ctx, x, y, k, t, flip, mood = 0) {
 
 /** The Cloudwing: sky blue, long necked, two plumes trailing from its head, and wings made of cloud. `part` splits it round a rider. */
 /** The life of the clouds: three kinds that live nowhere else and are like nothing on the ground. */
-/** The life of the marsh and the glass island: all of it on the ground, each with a dark outline and its own way of moving. */
+/** The moth of the marsh (the rest of the ground's animals are in stormbeasts.js). */
 function groundLife(ctx, x, y, k, t, flip, mood = 0) {
   const s = pen(ctx, x, y), f = flip ? -1 : 1, R = (dx, dy, w, h, c) => s.R(f > 0 ? dx : -dx - w + 1, dy, w, h, c), O = (dx, dy, rx, ry, c) => s.oval(f * dx, dy, rx, ry, c);
   const P = (dx, dy, r, a, b, c) => s.puff(f * dx, dy, r, a, b, c);
-  if (k === 20) { // BOGLET: a round green hopper with big gold eyes and a throat that puffs
-    const hop = Math.max(0, Math.sin(t * 0.09 + x * 0.01)) * (mood > 0.4 ? 1 : 6);
-    O(0, 1, 11, 3, 'rgba(20,40,40,0.3)');
-    const y0 = -hop;
-    O(0, -7 + y0, 11, 8.5, '#1f4a48'); O(0, -7 + y0, 9.6, 7.2, '#58c4a0'); O(-1, -9 + y0, 7, 4.5, '#7ae0b4'); O(1, -3 + y0, 7, 3.8, '#c8f4d8');
-    O(5, -6 + y0, 5 + mood * 2.5, 3.6 + mood * 2.5, mood > 0.3 ? '#f4a4b8' : '#9ae4c4'); // the throat
-    for (const ex of [-3, 3]) { O(ex, -15 + y0, 3.4, 3.4, '#1f4a48'); O(ex, -15 + y0, 2.6, 2.6, '#ffe27a'); R(ex, -16 + y0, 1.5, 2, '#14201c'); }
-    R(1, -5 + y0, 7, 1, '#1f4a48');
-    R(-9, -1 + y0, 5, 2, '#58c4a0'); R(5, -1 + y0, 5, 2, '#58c4a0'); // the feet
-  } else if (k === 21) { // LANTERN MOTH: pale wings round a lamp
+  if (k === 21) { // LANTERN MOTH: pale wings round a lamp
     const up = -24 + Math.sin(t * 0.05 + x * 0.02) * 4, beat = Math.sin(t * 0.35);
     O(0, 4, 8, 2.5, 'rgba(20,30,50,0.22)');
     O(0, up, 12, 9, 'rgba(255,226,130,' + (0.16 + mood * 0.16) + ')'); // its glow
     for (const side of [-1, 1]) { O(side * 9, up - 4 - beat * 3, 8, 5.5 + beat * 1.5, '#4a6a98'); O(side * 9, up - 4 - beat * 3, 7, 4.6 + beat * 1.5, '#dce8fa'); O(side * 8, up - 3 - beat * 2, 4, 2.5, '#fff4d8'); }
     O(0, up, 3.6, 6, '#6a4a20'); O(0, up, 2.8, 5, '#ffd24a'); O(0, up + 1, 1.6, 3, '#fffbe0');
     R(-2, up - 8, 1, 4, '#4a3a2a'); R(2, up - 8, 1, 4, '#4a3a2a'); R(-3, up - 9, 2, 1, '#ffe27a'); R(2, up - 9, 2, 1, '#ffe27a');
-  } else if (k === 22) { // MIRE STRIDER: a pale dome on long thin legs, one blue lamp
-    const sway = Math.sin(t * 0.04 + x * 0.01) * 2, high = 26;
-    O(0, 1, 16, 4, 'rgba(20,50,70,0.22)');
-    for (let l = -3; l <= 2; l++) { const lx = l * 5 + 2, bend = (l % 2 ? 1 : -1) * 4; for (let j = 0; j < high; j++) { const u = j / high; R(lx * (1 + (1 - u) * 0.9) + bend * Math.sin(u * 3.1) + sway * u * 0.5, -j, 1, 1, j < 3 ? '#8cc8d8' : '#3a6a7c'); } }
-    O(sway * 0.5, -high - 6, 15, 9, '#2c5a6c'); O(sway * 0.5, -high - 6, 13.6, 7.8, '#cfe8ee'); O(sway * 0.5 - 2, -high - 8, 8, 3.6, '#f4fcff');
-    O(sway * 0.5 + 6, -high - 5, 3.4, 3.4, '#1c3a6c'); O(sway * 0.5 + 6, -high - 5, 2.6, 2.6, '#7acaff'); R(sway * 0.5 + 6, -high - 6, 1, 1, '#ffffff');
-  } else if (k === 23) { // PANE CRAWLER: a flat hexagon of glass with a glow in the middle
-    const scuttle = Math.sin(t * 0.2) * 1.2;
-    O(0, 1, 15, 4.5, 'rgba(40,80,140,0.25)');
-    for (const lx of [-9, -3, 4, 10]) for (const side of [-1, 1]) R(lx + scuttle * side, side < 0 ? -3 : 0, 2, 3, '#4c8cc8');
-    O(0, -6, 15, 7.5, '#3c78bc'); O(0, -6, 13.6, 6.4, '#cfeeff'); O(-3, -8, 9, 3, '#f4fcff');
-    for (const [a, b] of [[-8, -6], [0, -9], [8, -6]]) R(a, b, 1, 4, '#9ad0f0'); // the panes of its back
-    O(1, -6, 3.2 + mood * 1.5, 2.2 + mood, 'rgba(255,214,120,' + (0.55 + mood * 0.4) + ')'); O(1, -6, 1.5, 1, '#fff6c8');
-  } else if (k === 24) { // CHIME WISP: three glass bells on threads of light
-    const bob = Math.sin(t * 0.05 + x * 0.02) * 3, ring = Math.sin(t * (0.2 + mood * 0.5)) * (1.4 + mood * 2);
-    O(0, 4, 9, 2.5, 'rgba(40,80,140,0.2)');
-    for (const [dx, dy, sc] of [[-8, -26, 0.85], [8, -28, 0.85], [0, -36, 1.1]]) {
-      const by = dy + bob;
-      R(dx + ring * 0.2, by - 7 * sc, 1, 7 * sc, 'rgba(255,255,255,0.7)');
-      O(dx + ring * 0.5, by, 6 * sc, 5.2 * sc, '#3c78bc'); O(dx + ring * 0.5, by, 5 * sc, 4.3 * sc, '#bfe6fc'); O(dx + ring * 0.5 - 1, by - 1, 3 * sc, 2 * sc, '#ffffff');
-      R(dx + ring - 1, by + 5 * sc, 3, 1, '#4c8cc8'); R(dx + ring, by + 6 * sc, 1, 1, '#ffffff');
-    }
-    if (mood > 0.3) for (let n = 0; n < 3; n++) R(-12 + n * 12 + Math.sin(t * 0.1 + n) * 3, -44 - ((t * 0.3 + n * 9) % 14), 2, 2, 'rgba(255,255,255,' + (0.8 - ((t * 0.3 + n * 9) % 14) / 18) + ')'); // notes
-  } else if (k === 25) { // PRISMKIN: a faceted crystal with two dark eyes, hopping
-    const hop = Math.max(0, Math.sin(t * 0.08 + x * 0.01)) * (mood > 0.4 ? 1 : 5);
-    O(0, 1, 9, 3, 'rgba(40,80,140,0.25)');
-    const y0 = -hop;
-    for (let j = 0; j < 22; j++) { const u = j / 22, w = Math.round(14 * Math.sin(Math.PI * Math.min(1, u * 1.15 + 0.2)) + 2); R(-w / 2, -j - 1 + y0 - 2, w, 1, j > 17 ? '#ffffff' : u < 0.4 ? '#78bce8' : '#a8dcff'); R(-w / 2, -j - 1 + y0 - 2, 2, 1, '#e8f8ff'); R(w / 2 - 2, -j - 1 + y0 - 2, 2, 1, '#4c8cc8'); }
-    R(-1, -22 + y0, 1, 20, '#dff2ff');
-    R(-5, -13 + y0, 3, 3, '#14305c'); R(3, -13 + y0, 3, 3, '#14305c'); R(-5, -13 + y0, 1, 1, '#ffffff'); R(3, -13 + y0, 1, 1, '#ffffff');
-    R(-4, -3 + y0, 3, 3, '#4c8cc8'); R(3, -3 + y0, 3, 3, '#4c8cc8');
-    if (mood > 0.3 && Math.sin(t * 0.3) > 0.4) { R(7, -20 + y0, 1, 5, '#ffffff'); R(5, -18 + y0, 5, 1, '#ffffff'); }
   }
 }
 function cloudLife(ctx, x, y, k, t, flip, mood = 0) {
@@ -486,24 +315,6 @@ function cloudLife(ctx, x, y, k, t, flip, mood = 0) {
 
 export const drawCloudLife = (ctx, x, y, k, t, flip) => cloudLife(ctx, x, y, k, t, flip); // (for the sprite sheet in tests)
 
-/** A gas vent in the ground: a ring of cracked rock, bubbling before it goes and a tall pale column when it does. */
-function vent(ctx, x, y, st, t, i) {
-  const s = pen(ctx, x, y);
-  s.oval(0, 2, 40, 14, 'rgba(40,20,60,0.3)'); s.oval(0, 0, 36, 12, '#6c5470'); s.oval(0, -1, 28, 9, '#4a3450'); s.oval(0, -1, 20, 6, st.rest ? '#2c1c34' : '#8a60a8');
-  for (let a = 0; a < 7; a++) { const ang = a * 0.9 + i; s.R(Math.cos(ang) * 34 - 2, Math.sin(ang) * 11 - 2, 5, 3, '#8a7890'); }
-  if (st.warn) { // it rumbles and bubbles
-    const shake = Math.round(Math.sin(t * 0.9) * (1 + st.u * 2));
-    for (let n = 0; n < 4; n++) { const up = ((t * 0.6 + n * 11) % 30) * (0.6 + st.u), r = 3 + st.u * 3; s.puff(shake + (n - 1.5) * 7, -4 - up, r, '#a090c0', '#d8c8ec', '#ffffff'); }
-  } else if (st.erupting) { // a tall column of pale gas
-    const rise = Math.min(1, st.u * 5), fade = st.u > 0.7 ? 1 - (st.u - 0.7) / 0.3 : 1, top = 340 * rise;
-    for (let h = 0; h < top; h += 14) {
-      const w = 12 + h * 0.07 + Math.sin(t * 0.4 + h * 0.1) * 2, a = (0.85 - h / 500) * fade;
-      s.oval(Math.sin(t * 0.2 + h * 0.05) * 3, -h - 6, w, 10, `rgba(236,226,255,${Math.max(0.05, a)})`);
-      s.oval(0, -h - 6, w * 0.55, 6, `rgba(255,255,255,${Math.max(0.05, a)})`);
-    }
-    s.oval(0, -2, 44 + st.u * 30, 12 + st.u * 6, `rgba(255,255,255,${0.35 * fade})`); // a ring of gas along the ground
-  }
-}
 function cloudwingOld(ctx, x, y, t, flip, flying, part = 'all') {
   const s0 = pen(ctx, x, y), f = flip ? -1 : 1, SC = 0.72; // the Cloudwing is drawn a bit smaller than it was
   const s = { R: (a, b, w, h, c) => s0.R(a * SC, b * SC, w * SC, h * SC, c), oval: (a, b, rx, ry, c) => s0.oval(a * SC, b * SC, rx * SC, ry * SC, c), puff: (a, b, r, d, m, l) => s0.puff(a * SC, b * SC, r * SC, d, m, l) };
@@ -641,10 +452,11 @@ export function standingStorm(g, ws, cx, cy, clock, viewer) {
   watcher = viewer;
   const ctx = g.ctx, out = [], seen = (x, y) => x > cx - 200 && x < cx + W + 200 && y > cy - 100 && y < cy + H + 260;
   if (cy < Aero.SKYLINE) out.push(...standingFight(g, ws, cx, cy, clock)); // the story's people, up in the city
-  for (let i = 0; i < ISLES.length; i++) {
+  if (groundIn(cx, cy)) out.push(...standsAround(ctx, cx, cy, clock));
+  for (const i of CLOUD) {
     const [x, y, rx, ry] = ISLES[i];
     if (x + rx < cx - 200 || x - rx > cx + W + 200 || y + ry < cy - 100 || y - ry > cy + H + 260) continue;
-    for (const p of plantsOf(i)) if (seen(p.x, p.y) && Math.hypot(p.x - Aero.DOCK.x, p.y - Aero.DOCK.y) > 240) out.push({ id: `plant${p.x},${p.y}`, y: p.y, draw: () => plant(ctx, p.x - cx, p.y - cy - (CLOUD.has(i) ? CLOUD_H : 0), p, clock) });
+    for (const p of plantsOf(i)) if (seen(p.x, p.y) && Math.hypot(p.x - Aero.DOCK.x, p.y - Aero.DOCK.y) > 240) out.push({ id: `plant${p.x},${p.y}`, y: p.y, draw: () => plant(ctx, p.x - cx, p.y - cy - CLOUD_H, p, clock) });
   }
   WONDERS.forEach((w, i) => {
     if (!seen(w.x, w.y)) return;
@@ -653,12 +465,9 @@ export function standingStorm(g, ws, cx, cy, clock, viewer) {
   });
   BERRIES.forEach(([x, y], i) => {
     if (!seen(x, y)) return;
-    out.push({ id: `berry${i}`, y, draw: () => {
-      const s = pen(ctx, x - cx, y - cy);
-      s.oval(1, 0, 11, 3, 'rgba(30,20,50,0.28)');
-      for (const [dx, dy, r] of [[-6, -5, 6], [6, -5, 6], [0, -10, 8]]) s.puff(dx, dy, r, '#2c6c50', '#4ca470', '#a0e0a0');
-      if (!ws.berry[i]) for (const [dx, dy] of [[-7, -7], [-1, -13], [5, -8], [1, -4], [8, -3], [-4, -2]]) { s.R(dx, dy, 3, 3, '#4c8cf0'); s.R(dx, dy, 1, 1, '#e0f4ff'); }
-      if (!ws.berry[i]) g.label('SKYBERRIES', x - cx, y - cy + 14, 1, '#d0e8ff');
+    out.push({ id: `berry${i}`, y: y - 26, draw: () => {
+      putBerry(ctx, x, y, cx, cy, !ws.berry[i]);
+      if (!ws.berry[i]) g.label('SKYBERRIES', x - cx, y - cy + 20, 1, '#d0e8ff');
     } });
   });
   const GLOW = [[255, 160, 210], [255, 190, 70], [150, 220, 255], [200, 255, 200]];
@@ -675,7 +484,7 @@ export function standingStorm(g, ws, cx, cy, clock, viewer) {
   });
   GEYSERS.forEach((v, i) => {
     if (!seen(v.x, v.y - 360)) return;
-    out.push({ id: `vent${i}`, y: v.y, draw: () => vent(ctx, v.x - cx, v.y - cy, geyser(i, clock), clock, i) });
+    out.push({ id: `vent${i}`, y: v.y, draw: () => putVent(ctx, v.x - cx, v.y - cy, geyser(i, clock), clock, i) });
   });
   FLIERS.forEach(([kind], k) => {
     const f = flierAt(k, clock, ws), mood = ws.cl?.[k]?.mood ?? 0;
@@ -728,8 +537,8 @@ function picture() {
     if (here >= 0) {
       const look = LOOKS[ISLES[here][4]], inner = isleAt(x, y, 320) >= 0, n = fbm(i, j, 5, 11) - 0.5, grain = hash(i, j, 3);
       if (CLOUD.has(here)) c = (isleAt(x, y, 100) < 0 ? [196, 198, 234] : [238, 238, 252]).map(v => v * (1 + n * 0.12));
-      else if (inner && ISLES[here][4] === 2) c = (i + j) % 7 ? [190, 228, 246] : [226, 246, 255]; // clear glass
-      else if (inner && ISLES[here][4] === 1) c = marshWet(x, y) ? [110, 184, 220] : [104, 164, 108]; // the marsh: water and banks
+      else if (inner && ISLES[here][4] === 2) c = fbm(i, j, 7, 12) > 0.56 ? [[127, 159, 200], [192, 140, 180], [111, 180, 192]][(i + j * 2) % 3] : (j + (i >> 3)) % 5 ? [169, 139, 160] : [189, 156, 162]; // dusk sand and panes of glass
+      else if (inner && ISLES[here][4] === 1) c = marshWet(x, y) ? [38, 110, 124] : (i + j) % 5 ? [66, 110, 96] : [84, 130, 106]; // the marsh: water and banks
       else if (inner) { const gcol = GRASS[look]; c = gcol.map(v => v * (1 + n * 0.45) + (grain > 0.93 ? 22 : grain < 0.05 ? -16 : 0)); }
       else { const b = BARE[look]; c = b.map(v => v * (0.82 + n * 0.3)); }
       if (!CLOUD.has(here) && isleAt(x, y, 120) < 0) c = c.map(v => v * 0.62); // the very edge of the cliff
@@ -860,8 +669,8 @@ const wade = new Map(); // per person: where they were, whether they stood in wa
 export function overStorm(g, o, x, y) {
   const ctx = g.ctx, id = o.id ?? 0, st = wade.get(id) ?? { wx: o.x, wy: o.y, wet: false, drops: [], beep: 0 }, now = performance.now();
   wade.set(id, st);
-  const onGround = !o.layer && !o.sky && !o.launch, inM = onGround && inMarsh(o.x, o.y), moved = Math.hypot(o.x - st.wx, o.y - st.wy) > 0.5;
-  const wet = inM ? marshWet(o.x, o.y) : 0, glass = onGround && onGlass(o.x, o.y);
+  const onGround = !o.layer && !o.sky && !o.launch, moved = Math.hypot(o.x - st.wx, o.y - st.wy) > 0.5;
+  const wet = onGround ? wetAt(o.x, o.y) : 0, glass = onGround && onGlass(o.x, o.y) && onPane(o.x, o.y + 26); // (only where there is glass underfoot)
   if (wet && (moved || !st.wet)) { // splash: drops thrown up round the feet
     for (let k = 0; k < (st.wet ? 1 : 9); k++) st.drops.push({ x: o.x + (Math.random() - 0.5) * 22, y: o.y + 24, vx: (Math.random() - 0.5) * 1.6, vy: -1.2 - Math.random() * 2.2, up: 0, life: 22 + Math.random() * 12 });
     if (now - st.beep > (st.wet ? 420 : 0)) { st.beep = now; sfx('splash', st.wet ? 28 : 42); }
@@ -878,16 +687,7 @@ export function overStorm(g, o, x, y) {
     ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fillRect(x - 12, y + 28, 24, 1); // the light on the glass where you stand
   }
   if (wet) { // the water comes up round your legs: it is the water itself, taken from the ground picture and rippled, so there is no box
-    const t = clockNow(), line = y + (wet === 2 ? 5 : 12), pic = isle(MARSH), [ix, iy] = ISLES[MARSH], was = ctx.imageSmoothingEnabled;
-    ctx.imageSmoothingEnabled = false;
-    for (let r = 0; line + r < y + 36; r += 2) {
-      const sway = Math.round(Math.sin(t * 0.1 + r * 0.55) * (1 + r / 14)), sx = pic.mx + (o.x - 19 - ix) / D, sy = pic.my + (o.y + (line - y) + r - iy) / D;
-      ctx.drawImage(pic.image, sx, sy, 38 / D, 2 / D, x - 19 + sway, line + r, 38, 2);
-    }
-    ctx.imageSmoothingEnabled = was;
-    ctx.fillStyle = wet === 2 ? 'rgba(52,120,176,0.34)' : 'rgba(96,176,214,0.28)'; // a little of its colour over the legs, fading in with depth
-    for (let k = -15; k <= 15; k++) { const w = Math.round(Math.sin(t * 0.12 + k * 0.5) * 1.2); ctx.fillRect(x + k, line + w, 1, 22 - w); }
-    for (let k = -15; k <= 15; k++) { const w = Math.round(Math.sin(t * 0.12 + k * 0.5) * 1.2); if ((k + Math.floor(t * 0.12)) % 5 === 0) { ctx.fillStyle = 'rgba(240,252,255,0.8)'; ctx.fillRect(x + k, line + w, 2, 1); } } // foam where it meets you
+    const t = clockNow(); waterOver(ctx, x, y, o.x, o.y, wet === 2, t);
     ctx.strokeStyle = 'rgba(236,250,255,0.6)'; ctx.lineWidth = 1; // rings spreading from where you stand
     for (let r = 0; r < 2; r++) { const q = ((t * 0.03 + r * 0.5) % 1); ctx.beginPath(); ctx.ellipse(x, y + 29, 9 + q * 22, 3 + q * 7, 0, 0, 7); ctx.globalAlpha = (1 - q) * 0.9; ctx.stroke(); ctx.globalAlpha = 1; }
   }  const camX = o.x - x, camY = o.y - y;
@@ -912,4 +712,4 @@ export function bannerStorm(ws) {
 }
 
 /** Darkness and light over everything, for the failing power and the cutscenes. */
-export const shadeStorm = (g, ws, x, y, tick, me) => shadeWorks(g, ws, me, tick);
+export const shadeStorm = (g, ws, x, y, tick, me) => { const cx = me.x - x, cy = me.y - y; if (cy > Aero.SKYLINE && groundIn(cx, cy)) paintWind(g.ctx, cx, cy, tick); shadeWorks(g, ws, me, tick); };

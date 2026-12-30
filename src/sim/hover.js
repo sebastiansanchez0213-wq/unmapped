@@ -57,7 +57,7 @@ function give(state, player, id) {
 
 /** Straight there: the ship is set down on the planet and the crew stand outside its open hatch. */
 export function visit(state, name, words) {
-  if (!PLANETS.includes(name) && name !== 'Proving') return; // (the test yard is on no chart)
+  if (!PLANETS.includes(name) && name !== 'Proving' && name !== 'Test') return; // (the test yard is on no chart)
   const at = planetPos(name);
   Object.assign(state.ship, { x: at.x - 170, y: at.y });
   state.asking = null;

@@ -3,7 +3,7 @@
 
 import { gain } from './bag.js';
 import { ITEMS } from './items.js';
-import { fbm } from './smallplanet.js';
+import { fbm, noise } from './smallplanet.js';
 import * as Aero from './aero.js';
 import * as Works from './works.js';
 import { ask } from './choice.js';
@@ -82,14 +82,27 @@ BRIDGES.push([0, MARSH], [0, GLASS]);
 const GROUND_IDS = [0, MARSH, GLASS];
 /** The marsh is wet where the channels and ponds run: 0 dry bank, 1 shallow water, 2 deep. Worked out from where you stand, so the picture and your feet agree. */
 export function marshWet(x, y) {
-  const ch = Math.abs(Math.sin(x * 0.0042 + (fbm(x / 6, y / 6, 18, 92) - 0.5) * 5) * Math.cos(y * 0.0036 + fbm(x / 6, y / 6, 12, 93) * 2)), pond = fbm(x / 6, y / 6, 30, 95);
-  return ch < 0.07 || pond > 0.8 ? 2 : ch < 0.16 || pond > 0.72 ? 1 : 0;
+  if (offBoards(x, y) < 38) return 0;
+  const u = x * 0.86 + y * 0.6 + Math.sin(y * 0.013) * 30, v = y * 1.02 - x * 0.5 + Math.sin(x * 0.011) * 34, pool = fbm(u, v, 470, 95), run = Math.abs(fbm(u, v, 760, 92) - 0.5);
+  return pool > 0.625 || run < 0.013 ? 2 : pool > 0.585 || run < 0.036 ? 1 : 0;
 }
 
 export const coast = (i, a) => 1 + 0.05 * Math.sin(a * 5 + i * 1.7) + 0.035 * Math.sin(a * 9 + i * 4.1);
 
+/** How far inside the edge of ground island i this spot is, in pixels (below 0 is open air). The wind has bitten bays out of the coast and left heads standing. */
+export function rim(i, x, y) {
+  const [ix, iy, rx, ry] = ISLES[i], r = Math.min(rx, ry), X = Math.floor(x / 8) * 8 + 4, Y = Math.floor(y / 8) * 8 + 4, d = Math.hypot((X - ix) / rx, (Y - iy) / ry); // (in steps of two dots, so that the picture and your feet agree)
+  if (d > 1.24) return -0.2 * r; if (d < 0.7) return (0.9 - d) * r;
+  const u = X * 0.82 + Y * 0.57 + Math.sin(Y * 0.011) * 34, v = Y * 0.82 - X * 0.57 + Math.sin(X * 0.009) * 40; let c = 1.01 + (fbm(u, v, 860, 121 + i) - 0.5) * 0.4 + (fbm(u, v, 250, 131 + i) - 0.5) * 0.24 + (noise(u / 96, v / 96, 135) - 0.5) * 0.042; // (turned a little, so that no coast runs dead straight)
+  if (i === 0) for (const v of GEYSERS) { const q = Math.hypot(X - v.x, Y - v.y); if (q < 620) c = Math.max(c, d + (290 + fbm(X, Y, 240, 161) * 260 - q) / r); } // (always ground round a vent)
+  if (i === GLASS && Math.hypot(X - 23430, Y - 16490) < 170) return -20; // (one crumb you could be stranded on: gone)
+  return (Math.min(c, 1.23) - d) * r;
+}
+export const RIMMED = i => i === 0 || i === MARSH || i === GLASS;
+
 export function isleAt(x, y, margin = 0) {
   for (let i = 0; i < ISLES.length; i++) {
+    if (RIMMED(i)) { if (Math.abs(x - ISLES[i][0]) < ISLES[i][2] * 1.25 && rim(i, x, y) > margin) return i; continue; }
     const [ix, iy, rx, ry] = ISLES[i];
     if (Math.abs(x - ix) > rx * 1.15 || Math.abs(y - iy) > ry * 1.15) continue;
     const dx = (x - ix) / rx, dy = (y - iy) / ry;
@@ -100,12 +113,13 @@ export function isleAt(x, y, margin = 0) {
 
 const inIsle = (i, x, y, margin) => {
   const [ix, iy, rx, ry] = ISLES[i];
+  if (RIMMED(i)) return Math.abs(x - ix) < rx * 1.25 && Math.abs(y - iy) < ry * 1.25 && rim(i, x, y) > margin;
   if (Math.abs(x - ix) > rx * 1.15 || Math.abs(y - iy) > ry * 1.15) return false;
   const dx = (x - ix) / rx, dy = (y - iy) / ry;
   return Math.hypot(dx, dy) < coast(i, Math.atan2(dy, dx)) - margin / Math.min(rx, ry);
 };
 /** On the island itself. */
-export const groundAt = (x, y, margin = 0) => GROUND_IDS.some(i => inIsle(i, x, y, margin)) || onBridge(x, y);
+export const groundAt = (x, y, margin = 0) => (GROUND_IDS.some(i => inIsle(i, x, y, margin)) || onBridge(x, y)) && (margin < 60 || !standAt(x, y)); // (with room to spare: not in the foot of a tree either)
 /** On one of the clouds hanging over it (you only get up there by a gas vent). */
 export function cloudAt(x, y, margin = 0) {
   for (const i of CLOUD) if (inIsle(i, x, y, margin)) return true;
@@ -122,7 +136,7 @@ export function onBridge(x, y) {
 }
 
 export const atCloudEdge = (x, y) => [0, 1, 2, 3, 4, 5, 6, 7].some(k => !cloudAt(x + Math.cos(k * 0.785) * 90, y + Math.sin(k * 0.785) * 90, 18)); // is there open sky within a short step?
-export const walkable = (x, y, layer) => (layer === 'cloud' ? cloudAt(x, y, 18) : groundAt(x, y, 18));
+export const walkable = (x, y, layer) => (layer === 'cloud' ? cloudAt(x, y, 18) : groundAt(x, y, 18) && !standAt(x, y));
 
 /** A spot drawn on the small sheet, moved with its island `i`. */
 export const BERRIES = [at0(-0.45, -0.35), at0(0.3, 0.55), at0(-0.5, 0.4), at0(0.1, -0.62), at0(0.55, -0.3)];
@@ -264,6 +278,71 @@ export function geyser(i, tick) {
   return t >= 600 ? { erupting: true, u: (t - 600) / (GEYSER_PERIOD - 600) } : t >= 480 ? { warn: true, u: (t - 480) / 120 } : { rest: true };
 }
 
+// ---- the bare rock and what stands on the islands: wind-worn stones, sail trees, masts, pods, lightning glass ----
+export const FEET = 26; // a person's feet are this far under (x, y)
+/** [kind, x, y, variant]: the big ones, put where they are by hand. (x, y) is the middle of the foot. */
+const GIANTS = [
+  ['sailG', 19990, 16770, 0], ['mast', 20730, 16560, 0], ['ringG', 21560, 17330, 0], ['harpG', 19960, 17640, 0], ['sailG', 20180, 18420, 1], ['hookG', 19060, 16820, 0], ['mast', 21560, 18220, 1], ['mesaG', 20960, 15640, 0], ['mesaG', 19560, 15900, 1],
+  ['podG', 14330, 17130, 0], ['podG', 14860, 16480, 1], ['podG', 12960, 17080, 2], ['podG', 13760, 18230, 0], ['stilt', 15560, 17060, 0], ['stilt', 13480, 16500, 1],
+  ['archG', 24560, 16900, 0], ['fulgG', 26330, 16890, 0], ['fulgG', 27780, 17820, 1], ['fulgG', 25330, 18240, 2], ['archG', 27620, 16290, 1],
+];
+for (const [k, [x, y]] of GEYSERS.map(v => [v.x, v.y]).entries()) GIANTS.push(['chimG', x - 96, y - 104, k % 2], ['chim', x + 70, y - 96, k], ['chim', x + 158, y - 20, k + 1], ['chim', x - 176, y + 4, k + 2]);
+/** Where a thing's foot is solid: [offset of the middle, half width, depth back from the foot]. */
+const FOOT = { sailG: [[0, 54, 34]], sail: [[0, 26, 22]], pine: [[0, 22, 18]], kite: [[0, 20, 16]], hook: [[0, 46, 28]], hookG: [[0, 92, 44]], ringG: [[0, 118, 44]], ring: [[0, 60, 30]], mesa: [[0, 92, 50]], mesaG: [[0, 170, 84]], harpG: [[-96, 22, 18], [96, 22, 18]], harp: [[-44, 14, 12], [44, 14, 12]], mast: [[0, 22, 18]], chimG: [[0, 56, 34]], chim: [[0, 30, 22]],
+  podG: [[0, 52, 34]], pod: [[0, 26, 20]], stilt: [[0, 62, 30]], fulgG: [[0, 50, 32]], fulg: [[0, 26, 20]], sheet: [[0, 54, 22]], archG: [[-150, 44, 28], [150, 38, 28]], spire: [[0, 34, 22]] };
+/** Boardwalks of the marsh, laid from where the rope bridge lands: planks you walk on dry. */
+export const BOARDS = [[[16360, 17266], [15640, 17240], [15020, 17390], [14520, 17290], [14080, 17360], [13420, 17470], [12860, 17260]], [[15020, 17390], [14900, 16900], [14640, 16620]], [[14080, 17360], [14130, 17820], [14480, 18160]], [[13420, 17470], [13330, 17960]]];
+const offLine = (x, y, a, b) => { const vx = b[0] - a[0], vy = b[1] - a[1], u = Math.max(0, Math.min(1, ((x - a[0]) * vx + (y - a[1]) * vy) / (vx * vx + vy * vy))); return Math.hypot(x - a[0] - vx * u, y - a[1] - vy * u); };
+export const offBoards = (x, y) => { if (x < 12600 || x > 16700 || y < 16400 || y > 18400) return 999; let d = 999; for (const w of BOARDS) for (let i = 1; i < w.length; i++) d = Math.min(d, offLine(x, y, w[i - 1], w[i])); return d; };
+export const offPaths = (x, y) => { let d = 9999; for (const [a, b] of PATHS) d = Math.min(d, offLine(x, y, a, b)); return d; };
+const byShip = (x, y, m) => Math.abs(x - PAD.x) < 210 + m && ((y > PAD.y - 110 - m && y < PAD.y + 230 + m) || (y > PAD.down - 190 - m && y < PAD.down + 150 + m));
+/** Bare rock on the landing isle, in low steps you can walk up: 0 is grass, 1 to 4 are shelves lying on one another. */
+export function shelf(x, y) {
+  const [, iy] = ISLES[0]; let v = fbm(x, y * 1.7, 640, 141) + (fbm(x, y * 1.7, 210, 143) - 0.5) * 0.13 + Math.max(0, Math.min(1, (iy - 700 - y) / 700)) * 0.13;
+  for (const [k, a, b] of GIANTS) { const r = k === 'ringG' ? 420 : k === 'hookG' ? 360 : k === 'mesaG' ? 520 : k === 'chimG' ? 380 : 0; if (r) { const q = Math.hypot(x - a, (y - b) * 1.6) / r; if (q < 1) v += (1 - q) * 0.22; } }
+  if (Math.abs(x - PAD.x) < 700) { const q = Math.min(Math.hypot((x - PAD.x) / 640, (y - PAD.y) / 420), Math.hypot((x - PAD.x) / 640, (y - PAD.down) / 420)); if (q < 1) v -= (1 - q) * 0.3; }
+  return v < 0.61 ? 0 : Math.min(4, 1 + Math.floor((v - 0.61) / 0.042));
+}
+let stands = null, near = null;
+const CELL = 400;
+/** Everything that stands on the three islands: { k, v, x, y }. The same every visit. */
+export function standsOf() {
+  if (stands) return stands;
+  stands = GIANTS.map(([k, x, y, v]) => ({ k, x, y, v, big: true }));
+  const clear = (x, y, i, r) => {
+    if (rim(i, x, y) < 90 + r || onBridge(x, y) || onBridge(x, y - 70) || onBridge(x, y + 70)) return false;
+    if (stands.some(s => Math.hypot(s.x - x, (s.y - y) * 1.3) < (s.big ? 230 : 96) + r)) return false;
+    if (i === 0) return offPaths(x, y) > 90 + r && !byShip(x, y, 60 + r) && Math.hypot(x - Aero.DOCK.x, y - Aero.DOCK.y) > 260 + r && !BERRIES.some(b => Math.hypot(b[0] - x, b[1] - y) < 130 + r) && Math.hypot((x - POND.x) / POND.rx, (y - POND.y) / POND.ry) > 1.12 && !GEYSERS.some(v => Math.hypot(v.x - x, v.y - y) < 300 + r);
+    if (i === MARSH) return offBoards(x, y) > 80 + r && marshWet(x, y) < 2;
+    return true;
+  };
+  for (const i of GROUND_IDS) { // in stands, with calm between: one kind to a group, and a stray or two
+    const [ix, iy, rx, ry] = ISLES[i], step = i === MARSH ? 500 : 640;
+    for (let b = Math.floor((iy - ry * 1.2) / step); b * step < iy + ry * 1.2; b++) for (let a = Math.floor((ix - rx * 1.2) / step); a * step < ix + rx * 1.2; a++) {
+      const h = lot(a, b + 7), gx = (a + 0.15 + lot(b, a) * 0.7) * step, gy = (b + 0.15 + lot(a * 3, b) * 0.7) * step; if (h > 0.84) continue;
+      const rock = i === 0 && shelf(gx, gy) > 0, list = i === MARSH ? ['pod', 'stilt', 'pod', 'pod'] : i === GLASS ? ['fulg', 'sheet', 'spire', 'fulg'] : rock ? ['hook', 'mesa', 'ring', 'hook'] : ['sail', 'pine', 'kite', 'pine', 'sail', 'harp'], kind = list[Math.floor(lot(a + 40, b) * list.length)], many = kind === 'harp' ? 1 : kind === 'ring' || kind === 'mesa' || kind === 'stilt' ? 2 : 3 + Math.floor(lot(b + 9, a) * 3);
+      for (let n = 0; n < many; n++) {
+        const an = n * 2.4 + h * 6, far = n ? 90 + lot(n, a + b) * 120 : 0, x = Math.round(gx + Math.cos(an) * far * 1.4), y = Math.round(gy + Math.sin(an) * far), k = n === many - 1 && many > 3 ? list[(Math.floor(h * 97) + n) % list.length] : kind;
+        if (clear(x, y, i, k === 'mesa' ? 60 : k === 'harp' ? 40 : 0) && (i !== 0 || (shelf(x, y) > 0) === rock)) stands.push({ k, x, y, v: Math.floor(lot(x, y) * 5) });
+      }
+    }
+  }
+  near = new Map(); for (const s of stands) { const key = Math.floor(s.x / CELL) * 1000 + Math.floor(s.y / CELL); (near.get(key) ?? near.set(key, []).get(key)).push(s); }
+  return stands;
+}
+/** Would you be standing in the foot of one of them? (x, y) is a person; the glass and stone are only solid where they meet the ground. */
+export function standAt(x, y) {
+  if (!near) standsOf(); const Y = y + FEET, a = Math.floor(x / CELL), b = Math.floor(Y / CELL);
+  for (let i = a - 1; i <= a + 1; i++) for (let j = b - 1; j <= b + 1; j++) for (const s of near.get(i * 1000 + j) ?? []) for (const [dx, w, d] of FOOT[s.k]) if (Math.abs(x - s.x - dx) < w + 9 && Y > s.y - d && Y < s.y + 5) return true;
+  return false;
+}
+/** Water to wade in: the marsh, and the pond on the landing isle. 0 dry, 1 shallow, 2 deep. */
+export function wetAt(x, y) {
+  if (x > POND.x - POND.rx && x < POND.x + POND.rx && y > POND.y - POND.ry && y < POND.y + POND.ry) { const q = pondAt(x, y); return q < 0.5 ? 2 : q < 0.74 ? 1 : 0; }
+  return x < 17400 && inMarsh(x, y) ? marshWet(x, y) : 0;
+}
+export const pondAt = (x, y) => Math.hypot((x - POND.x) / POND.rx, (y - POND.y) / POND.ry) + (fbm(x, y, 130, 151) - 0.5) * 0.34;
+
 const dist = (a, x, y) => Math.hypot(a.x - x, a.y - y);
 const say = (p, text) => { p.notice = text; p.noticeId++; };
 const tell = (p, ...lines) => { p.talk = { n: (p.talk?.n ?? 0) + 1, lines }; };
@@ -384,7 +463,7 @@ export const stormloom = {
     return player?.sky || player?.launch || player?.layer === 'float' ? false : !walkable(x, y, player?.layer);
   },
   free: (ws, player) => !!player.ride || !!player.sky || !!player.launch || player.layer === 'float',
-  speed: (ws, player) => Works.slowed(player) * (Works.below(player.y) ? 2.4 : player.y < Aero.SKYLINE ? Aero.glide(player) : !player.layer && !player.sky && !player.launch && inMarsh(player.x, player.y) ? [1, 0.62, 0.45][marshWet(player.x, player.y)] : 1), // wading through the marsh is slow work
+  speed: (ws, player) => Works.slowed(player) * (Works.below(player.y) ? 2.4 : player.y < Aero.SKYLINE ? Aero.glide(player) : !player.layer && !player.sky && !player.launch ? [1, 0.62, 0.45][wetAt(player.x, player.y)] : 1), // wading is slow work
   heavy: (ws, player) => (player.sky ? 0.02 : 0), // it carries on gliding when you let go
 
   // a bird is not a pair of legs: you only ask it which way. It banks round in a wide curve, takes a while to get
@@ -474,7 +553,7 @@ export const stormloom = {
         const f = p.fall ??= { t: 0 }, u = Math.min(1, ++f.t / FALL);
         p.lift = Math.round(CLOUD_H * (1 - u) ** 1.3);
         if (u >= 1) {
-          if (walkable(p.x, p.y, undefined)) { delete p.layer; delete p.fall; p.lift = 0; ws.floated = true; say(p, 'A SOFT LANDING'); }
+          if (walkable(p.x, p.y, undefined) && groundAt(p.x, p.y, 72)) { delete p.layer; delete p.fall; p.lift = 0; ws.floated = true; say(p, 'A SOFT LANDING'); }
           else { p.lift = 6; const [ix, iy] = ISLES[0], d = Math.hypot(ix - p.x, iy - p.y) || 1; p.x += (ix - p.x) / d * 3; p.y += (iy - p.y) / d * 3; } // not over the ground yet: the air carries you in
         }
         continue;

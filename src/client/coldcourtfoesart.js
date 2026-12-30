@@ -34,14 +34,25 @@ const ART = {
     lump(x, top, 11 + big + flat, 8 + big - flat, c, tex, e); rect(x - 5 - big, top - 6 - big + flat, 5, 1, '#ffffff'); if (k === 'swell') for (const [u, v] of [[-13, -5], [12, -6], [-10, 6], [11, 5], [0, -13]]) { dot(x + u, top + v, '#ffffff'); dot(x + u + 1, top + v, '#dff6ff'); }
     if (k === 'dizzy') for (let i = 0; i < 6; i++) line(x - 12 + i * 5, b - 4, x - 14 + i * 5 + (i & 1) * 3, b - 1, '#7cb8e4');
   } },
-  tusker: { w: 66, h: 44, n: ['walk0', 'walk1', 'paw', 'charge', 'stuck'], p(k, x, b) {
-    const c = '#6a4c74', e = { edge: '#241838' }, low = k === 'charge' || k === 'stuck' ? 5 : k === 'paw' ? 4 : 0, s = k === 'walk1' ? 3 : k === 'charge' ? 5 : 0;
-    for (const [u, d] of [[-15, -s], [-8, s], [7, -s], [13, s]]) quad(x + u + d - 2, b - 10, 6, 10 - (k === 'paw' && u === 13 ? 4 : 0), tone(c, u === -8 || u === 7 ? -0.3 : -0.12), fur(0.1), e);
-    lump(x - 4, b - 20, 20, 13, c, fur(), { k: 0.05, ...e }); for (let i = 0; i < 16; i++) { const u = x - 21 + i * 2; if (get(u, b - 9)) line(u, b - 9, u - 1, b - 5 + (hash(i, 1, 204) * 4 | 0), tone(c, i % 2 ? -0.3 : -0.1)); } snowOn(x - 20, x + 4, b - 40, b - 24, 3, 4);
-    const hx = x + 16, hy = b - 20 + low; lump(hx, hy, 10, 10, tone(c, 0.05), fur(), { k: 0.04, ...e }); // plates of ice grown over the front of it
-    poly([[hx - 6, hy - 11], [hx + 5, hy - 11], [hx + 11, hy - 2], [hx + 8, hy + 5], [hx - 1, hy + 2]], '#9cd4f0', plate, { edge: '#2a5490' }); poly([[x + 2, b - 34 + low], [x + 12, b - 33 + low], [x + 11, b - 20 + low], [x + 3, b - 23 + low]], '#80bce4', plate, { edge: '#2a5490' }); line(hx + 4, hy - 1, hx + 8, hy, '#122448');
-    for (const d of [0, 4]) bar([[hx + 4 + d, hy + 6, 2], [hx + 12 + d * 0.6, hy + 9, 1.8], [hx + 17 + d * 0.4, hy + (k === 'stuck' ? 7 : 4), 1.1]], '#f4ead0', null, { edge: '#5c4460' }); bar([[x - 23, b - 22, 1.4], [x - 27, b - 15, 0.9]], c, null, e);
-    if (k === 'stuck') for (let i = 0; i < 6; i++) quad(x + 26 + (i % 3) * 2, b - 20 + i * 3, 3, 3, i % 2 ? '#dff6ff' : '#8cccec', null, { edge: '#2a66a8' });
+  // a snowdrift that walks: a wave of hair with a winter lying on it, no face, a hollow under the crest to hear with, and a plough of ice in front
+  tusker: { w: 74, h: 48, n: ['walk0', 'walk1', 'paw', 'charge', 'stuck'], p(k, x, b) {
+    const c = '#6a4c74', E = { edge: '#241838', rag: 0.1 }, ICE = { edge: '#2a5490', rag: 0 }, run = k === 'charge', low = run || k === 'stuck' ? 4 : k === 'paw' ? 2 : 0, s = k === 'walk1' ? 2 : run ? 4 : 0, P = (p, col, tex, o) => poly(p.map(([u, v]) => [x + u, b + v]), col, tex, o);
+    const strand = (p, q, z) => { const o = hash(p, 3, 202) * 12 | 0, r = hash(p, (q + o) / 12 | 0, 201), e = md(q + o, 12); return e === 0 ? tone(z, -0.36) : r < 0.34 ? tone(z, -0.24) : r > 0.84 && e < 8 ? tone(z, 0.24) : z; };
+    for (const [u, d, far] of [[-9, s, 1], [8, -s, 1], [-19, -s, 0], [-1, s, 0], [13, k === 'paw' ? 4 : s, 0]]) { const up = k === 'paw' && u === 13 ? 4 : s && d > 0 && !far ? 1 : 0; P([[u + d, -9 - up], [u + d + 6, -9 - up], [u + d + 7, -up], [u + d - 1, -up]], tone(c, far ? -0.46 : -0.3), null, { ...E, rag: 0 }); }
+    // the body: low behind, and rising to a crest that hangs over
+    P([[-31, -4], [-29, -12], [-23, -19], [-15, -25], [-6, -30 + low * 0.4], [4, -34 + low * 0.7], [13, -35 + low], [19, -31 + low], [19, -24 + low], [16, -20 + low], [20, -14 + low], [18, -6], [-2, -5], [-18, -4]], c, strand, E);
+    for (let u = -30; u < 19; u++) { const l = 1 + (hash(u >> 1, 1, 204) * 5 | 0), y = u > -4 ? -6 : -5; for (let j = 0; j < l; j++) dot(x + u - (run ? j >> 1 : 0), b + y + j, j === l - 1 ? '#241838' : tone(c, u & 1 ? -0.34 : -0.1)); }
+    // the hollow, and the thin icicles in it that ring when anything moves
+    P([[12, -29 + low], [18, -30 + low], [20, -24 + low], [18, -19 + low], [13, -20 + low]], '#241838', null, { bare: true, light: 0, shade: 0, rag: 0 }); [[13, 6], [15, 8], [17, 7], [19, 4]].forEach(([u, l], i) => line(x + u, b - 29 + low, x + u + (k === 'stuck' ? (i & 1) * 2 - 1 : run ? -1 : 0), b - 29 + low + l, i & 1 ? '#dff6ff' : '#8cccec'));
+    // the snow on it, thick as a quilt, with a lip like a breaking wave
+    P([[-30, -12], [-24, -20], [-16, -27], [-7, -33 + low * 0.4], [4, -38 + low * 0.7], [14, -39 + low], [21, -36 + low], [24, -31 + low], [22, -28 + low], [18, -31 + low], [13, -30 + low], [9, -26 + low], [5, -29 + low], [1, -24 + low * 0.7], [-3, -27 + low * 0.5], [-8, -21], [-12, -23], [-17, -16], [-21, -17], [-25, -10]], SNOW, (p, q, z) => { const v = md(p + q * 2 + Math.round(Math.sin(p / 5) * 2), 13); return v === 0 ? '#c4d4f0' : v === 1 ? '#ffffff' : z; }, { edge: '#7c88c8', rag: 0.1, light: 0.5, shade: 0.12 });
+    // the plough
+    const py = k === 'paw' ? -5 : run || k === 'stuck' ? 1 : 0, px = k === 'stuck' ? 2 : run ? 3 : 0, B = p => p.map(([u, v]) => [u + px, Math.min(v + py, 0)]);
+    P(B([[8, -17], [14, -19], [18, -13], [18, -2], [11, -5]]), '#80bce4', plate, ICE); P(B([[14, -20], [21, -18], [27, -12], [32, -3], [33, 0], [22, 0], [15, -4], [13, -11]]), '#9cd4f0', plate, ICE);
+    { const q = B([[20, -17], [26, -11], [31, -3], [15, -13], [21, -7], [24, -1]]).map(([u, v]) => [x + u, b + v]); line(...q[0], ...q[1], '#ffffff'); line(...q[1], ...q[2], '#ffffff'); line(...q[3], ...q[4], '#5c9cd0'); line(...q[4], ...q[5], '#5c9cd0'); }
+    if (run) for (const [u, v, w] of [[33, -4, 3], [35, -9, 2], [31, -14, 2], [28, -1, 4], [-34, -2, 3], [-33, -7, 2]]) quad(x + u - 2, b + v, w, 2, SNOW, null, { edge: '#7c88c8' });
+    if (k === 'paw') for (const [u, v] of [[24, -2], [28, -1], [12, -1]]) quad(x + u, b + v, 3, 2, SNOW, null, { edge: '#7c88c8' });
+    if (k === 'stuck') for (let i = 0; i < 6; i++) quad(x + 27 + (i % 3) * 2, b - 15 + i * 3, 3, 3, i % 2 ? '#dff6ff' : '#8cccec', null, { edge: '#2a66a8' });
   } },
   nest: { w: 52, h: 36, n: ['sit', 'gape'], p(k, x, b) {
     sow(8); lump(x, b - 11, 21, 12, '#8c5c48', (p, q, c) => (md(q + (hash(p >> 2, 1, 205) * 3 | 0), 4) === 0 ? tone(c, -0.26) : hash(p, q, 206) < 0.14 ? '#d89858' : c), { k: 0.07, edge: '#3c2030' }); lump(x + 2, b - 22, 12, 8, '#a06a4c', (p, q, c) => (md(q, 4) === 0 ? tone(c, -0.26) : c), { k: 0.06, edge: '#3c2030' });

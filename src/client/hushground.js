@@ -112,4 +112,4 @@ function after(x0, y0, n) {
   for (const [x, y] of M.PODS) strip(x / 4 - 9, y / 4 - 1, 20);
   for (const [x, y] of M.SPRINGS) strip(x / 4 - 12, y / 4 - 1, 25);
 }
-export const ground = land(colour, { n: N, keep: 460, after });
+export const ground = land(colour, { n: N, keep: 460, after, calm: 1 });
