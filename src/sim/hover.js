@@ -16,6 +16,7 @@ import { FIGHTS, jump } from './bossjump.js';
 import { tubes } from './ark.js';
 import { HELPERS, tamedBy, whatItDoes } from './helpers.js';
 import { everythingNow } from './story.js';
+import { skipStep } from './autoplay.js';
 import { HEAVEN } from './empyrean.js';
 import { DOOR, DISTRICTS, districtStart } from './puppetcity.js';
 import { TOWNS } from './towns.js';
@@ -219,6 +220,14 @@ export function hoverCommand(state, player, c) {
   }
   if (!hover.on) return true;
   if (c.type === 'hoverHeaven') { heaven(state, player); return true; }
+  if (c.type === 'hoverStep') { // on your own two feet for it, and hovering again when it is done
+    if (player.id !== 1 || state.auto) return true;
+    hover.on = false;
+    settle(state, player);
+    if (skipStep(state)) state.auto.skip.hover = true;
+    else hover.on = true;
+    return true;
+  }
   const step = (value, d, list) => Math.max(0, Math.min(list.length - 1, value + Math.sign(d)));
   if (c.type === 'hoverZoom') hover.zoom = step(hover.zoom, c.d, ZOOMS);
   else if (c.type === 'hoverSize') hover.size = step(hover.size, c.d, SIZES);

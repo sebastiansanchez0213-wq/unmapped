@@ -21,6 +21,7 @@ import { unlocked } from './lock.js';
 const BOXES = [-1, 0, 1].map(k => ({ x: W / 2 - 66 + k * 138, y: 28, w: 132, h: 22 })); // zoom, size, speed
 const CLOSE = { x: W - 40, y: 12, w: 28, h: 26 };
 const TP = { x: W - 200, y: 28, w: 156, h: 22 }; // AUTO TP: straight to heaven's gates
+const NEXT = { x: W - 368, y: 28, w: 156, h: 22 }; // does the step on the notepad for you
 const COLS = 17, CELL = 52;
 const cell = i => ({ x: 38 + (i % COLS) * CELL, y: 62 + Math.floor(i / COLS) * CELL, w: CELL - 4, h: CELL - 4 });
 // the planet list: one bar under another, seen through LIST
@@ -230,11 +231,12 @@ export class HoverPanel {
     const d = pressed.has('=') || pressed.has('+') ? 1 : pressed.has('-') ? -1 : 0;
     if (d) commands.push({ type: ['hoverZoom', 'hoverSize', 'hoverSpeed'][this.pick], d });
     if (pressed.has('0')) commands.push({ type: 'hoverReset' });
+    if (pressed.has('b') || hit(NEXT)) { commands.push({ type: 'hoverStep' }); sfx('open', 70); }
     if (pressed.has('n')) { commands.push({ type: 'hoverBoss' }); sfx('open', 70); }
     if (player.area === 'planet' && !player.choice && hit(YOU)) this.menu = 'animals';
 
-    const mine = new Set(['o', 'p', 'n', '0', '1', '2', '3', '+', '-', '=']);
-    const keep = c => ![...BOXES, TP].some(box => inRect(c, box)) && !(player.area === 'planet' && inRect(c, YOU));
+    const mine = new Set(['o', 'p', 'n', 'b', '0', '1', '2', '3', '+', '-', '=']);
+    const keep = c => ![...BOXES, TP, NEXT].some(box => inRect(c, box)) && !(player.area === 'planet' && inRect(c, YOU));
     return {
       input: {
         held: new Set([...input.held].filter(k => !mine.has(k))),
@@ -255,8 +257,14 @@ export class HoverPanel {
 
   draw(ctx, state, me) {
     const player = state.players[me];
-    if (!player?.hover?.on || state.phase === 'lobby') return;
     const g = new G(ctx);
+    if (state.auto?.skip) {
+      const text = 'SKIPPING THE STEP...', w = textWidth(text, 3) + 32;
+      g.color(10, 8, 14, 220); g.fill(W / 2 - w / 2, 60, w, 37);
+      g.text(text, W / 2 - w / 2 + 16, 68, 3, rgb(255, 232, 140));
+      return;
+    }
+    if (!player?.hover?.on || state.phase === 'lobby') return;
     const button = (r, text, fill, ink = '#fff', scale = 1) => {
       g.color(12, 8, 12); g.fill(r.x - 1, r.y - 1, r.w + 2, r.h + 2);
       g.color(...fill); g.fill(r.x, r.y, r.w, r.h);
@@ -268,7 +276,8 @@ export class HoverPanel {
       const names = [`ZOOM ${ZOOMS[player.hover.zoom ?? 5]}X`, `SIZE ${SIZES[player.hover.size]}X`, `SPEED ${SPEEDS[player.hover.speed]}X`];
       BOXES.forEach((box, i) => button(box, names[i], i === this.pick ? [96, 72, 30] : [30, 24, 28], i === this.pick ? gold : grey, 2));
       button(TP, 'AUTO TP: HEAVEN', inRect(this.mouse, TP) ? [150, 116, 36] : [96, 72, 30], gold);
-      const hint = 'HOVERMODE   1/2/3 PICK  +/- CHANGE  0 RESET   CLICK YOURSELF: ANIMALS + ITEMS   P: PLANETS + BOSSES   N: ENDING  O: OFF';
+      button(NEXT, 'SKIP STEP  (B)', inRect(this.mouse, NEXT) ? [70, 130, 80] : [50, 96, 62], gold);
+      const hint = 'HOVERMODE   1/2/3 PICK  +/- CHANGE  0 RESET   CLICK YOURSELF: ANIMALS + ITEMS   P: PLANETS + BOSSES   B: SKIP STEP  N: ENDING  O: OFF';
       const w = textWidth(hint) + 12;
       g.color(10, 8, 14, 200); g.fill(W / 2 - w / 2, 54, w, 14);
       g.text(hint, W / 2 - w / 2 + 6, 58, 1, gold);

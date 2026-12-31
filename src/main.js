@@ -403,12 +403,14 @@ function tabsFor(state) {
       }
       if (pausing) menus.show('pause');
       for (const event of session.tick(commands)) messages.notify(event);
+      // a skipped step: as many ticks as fit in the frame, quietly
+      for (const t0 = performance.now(); session === solo && solo.state?.auto?.skip && performance.now() - t0 < 40;) session.tick([]);
       // while BOLT plays, time runs faster by its speed
       for (let i = 1; session === solo && solo.state?.auto && i < AUTO_SPEED[solo.state.auto.level]; i++) {
         for (const event of session.tick([])) messages.notify(event);
       }
       if (session.state) noises.tick(session.state, session.me);
-      if (session === solo && !tests.has(solo.state) && autosave.tick(solo.state, prefs.autosave)) saved = 150;
+      if (session === solo && !tests.has(solo.state) && !solo.state?.auto?.skip && autosave.tick(solo.state, prefs.autosave)) saved = 150;
       if (saved > 0) saved--;
       input.endTick();
       owed -= TICK_MS;

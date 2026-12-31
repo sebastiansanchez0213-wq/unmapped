@@ -85,6 +85,11 @@ function* door(h, id) {
 const STEPS = [
   function* ollo(h) { // stand between him and the light
     const x = () => h.ws.ollo.x;
+    if (!free(h.me.x, h.me.y)) { // out to the side of the ship first, never across the hatch
+      const side = L.PAD.x + (x() + 200 > L.PAD.x ? 420 : -420);
+      yield* swim(h, side, h.me.y, { tol: 40, max: 500 });
+      yield* swim(h, side, 5686, { tol: 40, max: 500 });
+    }
     yield* swim(h, x() + 200, 5686, { tol: 22 });
     yield* swim(h, x() + 66, 5686, { tol: 22 });
     yield* until(h, () => h.ws.step > 0 || !(x() + 20 < h.me.x && h.me.x < x() + 110), 1000);

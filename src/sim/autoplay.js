@@ -60,6 +60,44 @@ export function setMode(state, mode, speed = state.botSpeed ?? 2) {
   } else if (state.auto) state.auto.level = speed;
 }
 
+/** The notepad here (the Long Haul aside): how many rows, and how many of them are done. Pip's lessons count by their step. */
+function notepad(state) {
+  const world = state.landed && ALL[state.landed];
+  if (!world) return { rows: 0, done: state.landed ? state.primer?.step ?? 0 : 0, open: !!state.landed && !mayLeave(state) };
+  const rows = world.objectives(state.worlds[state.landed]).filter(r => r[3] !== 'haul'), done = rows.filter(r => r[1]).length;
+  return { rows: rows.length, done, open: done < rows.length };
+}
+
+/** Play the next step of the notepad at once, then hand back. From the ship, it flies to the next ground and steps out. */
+export function skipStep(state) {
+  const me = state.players[1], pad = notepad(state);
+  if (state.auto || !me) return false;
+  if (state.landed && !pad.open) {
+    me.notice = 'NOTHING LEFT TO SKIP HERE';
+    me.noticeId = (me.noticeId ?? 0) + 1;
+    return false;
+  }
+  setAutoplay(state, 1);
+  if (!state.auto) return false;
+  state.auto.strict = true; // the optional rows are steps too
+  state.auto.skip = { at: state.landed, done: pad.done, rows: pad.rows, t: 0, over: 0, ok: false };
+  return true;
+}
+
+/** Has the step been done? (one tick of a skip) */
+function skipped(state, me) {
+  const k = state.auto.skip, here = state.landed;
+  k.t++;
+  if (!k.over) {
+    const pad = here && notepad(state);
+    if (k.at) {
+      if (here === k.at && (pad.done > k.done || (pad.done < k.done && pad.rows !== k.rows))) { k.over = k.t + 60; k.ok = true; } // (a moment to settle)
+      else if (here !== k.at) k.over = k.t; // it gave up and left
+    } else if (here && me.area === 'planet') { k.over = k.t + 60; k.ok = true; }
+  }
+  return (k.over && k.t >= k.over) || k.t > 150000;
+}
+
 /** Start, change level, or (0) stop. */
 export function setAutoplay(state, level) {
   const a = state.auto;
@@ -69,6 +107,7 @@ export function setAutoplay(state, level) {
     state.auto = null;
     running.delete(state);
     const me = state.players[1];
+    if (a.skip?.hover && me?.hover) me.hover.on = true;
     if (me) {
       me.keys = { x: 0, y: 0, e: false, shift: false };
       delete me.untouched;
@@ -321,7 +360,7 @@ function* wholeGame(h) {
 export function tickAutoplay(state, send, helm) {
   const me = state.players[1];
   if (!state.auto || !me) return;
-  if (state.auto.extras) me.untouched = true; // in the second round nothing hurts it
+  if (state.auto.extras || state.auto.skip) me.untouched = true; // in the second round, and in a skip, nothing hurts it
   else delete me.untouched;
   delete state.justTamed; // nobody is watching the chooser
   let script = running.get(state);
@@ -337,7 +376,18 @@ export function tickAutoplay(state, send, helm) {
   const pack = state.primer; // what it picks up it analyses, as anybody would
   if (pack && state.tick % 500 === 0 && pack.step >= 12 && me.area === 'planet' && !pack.analyseAll && pack.tools.includes('liquiddetector') && pack.bag.some(q => !pack.known.includes(q))) send({ type: 'analyze', all: true });
   if (me.mini?.id && state.tick - me.mini.n > 30000) send({ type: 'miniDone', won: me.mini.id === 'chess' ? 1 : true, auto: true });
-  if (script.next().done) {
+  const over = script.next().done;
+  if (state.auto.skip && (over || skipped(state, me))) {
+    const { ok, at } = state.auto.skip;
+    setAutoplay(state, 0);
+    if (!ok && at) { // it cannot be done from here: the ground counts as done, so nothing holds you to it
+      for (const list of [state.progress.done, state.progress.waived ??= []]) if (!list.includes(at)) list.push(at);
+    }
+    me.notice = ok ? 'STEP DONE' : at ? 'THE REST HERE IS COUNTED AS DONE' : 'THAT ONE COULD NOT BE SKIPPED';
+    me.noticeId = (me.noticeId ?? 0) + 1;
+    return;
+  }
+  if (over) {
     say(state, !left(state).length && !more(state) ? 'EVERYTHING THERE IS HAS BEEN DONE.' : 'I HAVE STOPPED.');
     if (state.botMode === SPECTATOR) state.botMode = COWORKER;
     state.auto = null;

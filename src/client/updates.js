@@ -3,7 +3,8 @@
 // `big` ones are what "BIG UPDATES ONLY" keeps. Keep it to releases worth reading.
 
 export const UPDATES = [
-  { big: true, title: 'VERSION 6.16: THINGS OUT IN SPACE', text: 'Flying is something you do now. From the pilot seat, WASD slides the ship and SPACE fires a cutter. Dodge rocks, comets, sun waves and static storms, shake off clingers, coax a sputtering engine, pick over wrecks and reel in lost pods. What hits you becomes repair work aboard, and most trips are longer. The badge book is new too: 13 redrawn badges, one for each planet and two for Osseon.' },
+  { big: true, title: 'VERSION 6.16.1', text: 'Flying is back to how it was before 6.16. The new badges stay. On Fathom, AUTO PLAY no longer swims back into the ship by mistake.' },
+  { big: true, title: 'VERSION 6.16: NEW BADGES', text: 'The badge book is new: 13 redrawn badges, one for each planet and two for Osseon.' },
   { big: true, title: 'VERSION 6.15: A NEW SHIP', text: 'Your ship is all new, inside and out. Fifteen rooms of different sizes sit along a crooked passage, each with its own things in it, and out in space you fly the same ship with its engines burning. Your powers now hurt the Crown and the Parasite like every other boss. The Osseon map is just a map now.' },
   { title: 'VERSION 6.14.2', text: 'What you pick up really goes into your bag now. Things of one kind lie together in one place, the bag starts with 10 places, and analysing opens up to 21. If it is ever full the game tells you, and what fell goes in by itself once you make room.' },
   { title: 'VERSION 6.14.1', text: 'F now opens one big pack: your tools, your bag, and a close look at whatever you pick. Analysing pays off. Every new find earns a ship part, and enough of them give you a bag that holds 10, faster legs, longer sprints and quicker analysis. ANALYZE ALL does the whole bag. Only real enemies show health bars now, and nothing grows inside your ship.' },
@@ -116,4 +117,4 @@ export const UPDATES = [
   { big: true, title: 'VERSION 1.1: THE PUPPET MASTER', text: 'A FINAL BOSS, THE BIG BOSS REWORK, THE GODS, HEAVEN AND THE ARK.' },
   { big: true, title: 'VERSION 1.0: FIRST FLIGHT', text: 'THE SHIP, THE FIRST PLANETS AND PIP, IN YOUR BROWSER.' },
 ];
-export const VERSION = '6.16';
+export const VERSION = '6.16.1';

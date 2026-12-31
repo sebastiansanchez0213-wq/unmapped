@@ -301,7 +301,7 @@ function crack(aboard, from) {
 
 // ---- neglect (web only): a duty left too long turns into trouble, and trouble left too long ends the crew ----
 
-export const DUTY_LIMIT = 260, DEATH_LIMIT = 150, URGENT = 60; // seconds of flight
+export const DUTY_LIMIT = 200, DEATH_LIMIT = 150, URGENT = 60; // seconds of flight
 // what each duty turns into: [kind of emergency, room, what has happened, the gauge it takes with it]
 const NEGLECT = [
   [SHORT, D.SHIELDS, 'THE SHIELDS DRIFT AND ARC', (a, g) => { g.shield = Math.max(0, g.shield - 40); }],

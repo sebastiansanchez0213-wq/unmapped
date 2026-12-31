@@ -63,6 +63,8 @@ export function write(slot, state, lock) {
 /** A saved state, made ready to play. */
 function ready(state) {
   delete state.dead;
+  state.asteroid ??= { at: (state.timeMs ?? 0) + 150000, impactAt: 0, warning: false }; // (games saved on 6.16 have none)
+  delete state.sky;
   // a loaded game gets the whole of every clock back, so it cannot open straight onto the end
   state.aboard?.age?.fill(0);
   state.aboard?.jobAge?.fill(0);

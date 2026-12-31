@@ -11,7 +11,6 @@ import { globe, mainColor, css } from './planetart.js';
 import { CORNER, StarChartScreen, drawCorner } from './chart.js';
 import { DIAL, dialValue, drawDial, drawButton, drawDialogue, inRect } from './widgets.js';
 import { drawFar } from './shiprooms.js';
-import { drawBehind, drawOver, drawWords, VoyageSounds } from './voyageart.js';
 
 const ROCKET_W = 112, ROCKET_L = 188;
 const SKY_W = 1200, SKY_H = 800;
@@ -56,12 +55,12 @@ function makeNebula(count) {
 
 // ---- engine exhaust trail particles ----
 
-function makeTrailParticle(ship, sky) {
+function makeTrailParticle(ship) {
   const angle = Math.atan2(ship.dirY, ship.dirX) + Math.PI + (Math.random() - 0.5) * 0.35;
   const speed = 1.2 + Math.random() * 1.6;
   return {
-    x: ship.x + (sky?.x ?? 0) - ship.dirX * 110 + (Math.random() - 0.5) * 50,
-    y: ship.y + (sky?.y ?? 0) - ship.dirY * 110 + (Math.random() - 0.5) * 50,
+    x: ship.x - ship.dirX * 110 + (Math.random() - 0.5) * 50,
+    y: ship.y - ship.dirY * 110 + (Math.random() - 0.5) * 50,
     vx: Math.cos(angle) * speed,
     vy: Math.sin(angle) * speed,
     life: 1,
@@ -85,15 +84,12 @@ export class FlightScreen {
     this.burn = 0; // how hard the engines push, 0 to 1
     this.trail = []; // engine exhaust particles
     this.shake = 0;  // screenshake ticks remaining
-    this.slid = '0 0'; // the way the ship was last told to slide
-    this.noises = new VoyageSounds();
     this.askedTyped = 0;
     this.eReady = false;
   }
 
   /** Called when this player comes to this screen. */
   enter() {
-    this.slid = '0 0';
     this.chart = null;
     this.dragging = false;
     this.eReady = false; // the E that took the seat must be let go before it means "faster"
@@ -113,7 +109,7 @@ export class FlightScreen {
     // engine exhaust trail: more particles the faster you fly
     if (state.ship.speed > 1 && state.moving && !state.asking) {
       const count = Math.trunc(1 + state.ship.speed / 3);
-      for (let i = 0; i < count; i++) this.trail.push(makeTrailParticle(state.ship, state.sky));
+      for (let i = 0; i < count; i++) this.trail.push(makeTrailParticle(state.ship));
     }
     // age and prune trail particles
     for (let i = this.trail.length - 1; i >= 0; i--) {
@@ -123,9 +119,11 @@ export class FlightScreen {
       if (p.life <= 0) this.trail.splice(i, 1);
     }
 
-    // screenshake: decay, and trigger on hits / emergencies
+    // screenshake: decay, and trigger on asteroid warnings / emergencies
     if (this.shake > 0) this.shake--;
-    this.shake = Math.max(this.shake, this.noises.update(state.sky));
+    if (state.asteroid && state.asteroid.warning && state.timeMs < state.asteroid.impactAt) {
+      this.shake = Math.max(this.shake, 6);
+    }
     const doom = state.aboard && state.aboard.fault && state.aboard.fault.some(f => f !== 0);
     if (doom) this.shake = Math.max(this.shake, 3);
 
@@ -162,11 +160,6 @@ export class FlightScreen {
     if (held.has('e') && this.eReady) commands.push({ type: 'nudgeThrottle', delta: 1 });
     if (held.has('q')) commands.push({ type: 'nudgeThrottle', delta: -1 });
 
-    // sliding out of the way, and the cutter
-    const way = (a, b) => (held.has(a) || held.has(b) ? 1 : 0), x = way('d', 'arrowright') - way('a', 'arrowleft'), y = way('s', 'arrowdown') - way('w', 'arrowup');
-    if (this.slid !== `${x} ${y}`) { this.slid = `${x} ${y}`; commands.push({ type: 'slide', x, y }); }
-    if (pressed.has(' ')) commands.push({ type: 'blast' });
-
     // press or drag on the dial to choose a speed
     if (this.speedShown && !throttleLocked(state) && input.downs.some(p => inRect(p, DIAL))) this.dragging = true;
     if (this.dragging) {
@@ -202,7 +195,7 @@ export class FlightScreen {
       return;
     }
 
-    const dx = point.x - VIEW_W / 2 - (state.sky?.x ?? 0), dy = point.y - VIEW_H / 2 - (state.sky?.y ?? 0);
+    const dx = point.x - VIEW_W / 2, dy = point.y - VIEW_H / 2;
     // along and across the rocket, which points where the ship is heading
     const along = dx * state.ship.dirX + dy * state.ship.dirY, across = dy * state.ship.dirX - dx * state.ship.dirY;
     if (Math.abs(along) <= ROCKET_L / 2 && Math.abs(across) <= ROCKET_W / 2) {
@@ -238,8 +231,6 @@ export class FlightScreen {
 
     this.drawSky(ctx, state);
     this.drawReadouts(ctx, state);
-    drawBehind(ctx, state);
-    const slideX = state.sky?.x ?? 0, slideY = state.sky?.y ?? 0, blink = (state.sky?.hurt ?? 0) > 0 && Math.floor(state.tick / 4) % 2 === 0;
 
     // engine exhaust trail behind the ship (drawn before the rocket so it sits underneath)
     this.drawTrail(ctx, ship);
@@ -264,12 +255,8 @@ export class FlightScreen {
       drawShadowed(ctx, name, Math.round(at.x) - textWidth(name) / 2, Math.round(at.y + planet.size / 2) + 5, 1, '#fff');
     }
 
-    if (blink) ctx.globalAlpha = 0.45;
-    drawFar(ctx, VIEW_W / 2 + slideX, VIEW_H / 2 + slideY, Math.atan2(ship.dirY, ship.dirX), this.burn > 0.05 ? this.burn : 0, state.tick);
-    ctx.globalAlpha = 1;
-    drawOver(ctx, state);
-    ctx.translate(-sx, -sy); // undo shake for UI overlays
-    if (!this.chart && !state.asking) drawWords(ctx, state);
+    drawFar(ctx, VIEW_W / 2, VIEW_H / 2, Math.atan2(ship.dirY, ship.dirX), this.burn > 0.05 ? this.burn : 0, state.tick);
+    ctx.imageSmoothingEnabled = false;    ctx.translate(-sx, -sy); // undo shake for UI overlays
 
     if (this.radioShown) {
       const picture = radioPictures[state.radio?.link ? 'radio' : 'connect'];
@@ -357,7 +344,7 @@ export class FlightScreen {
       { key: 'hull',   label: 'HULL',   color: 'rgb(200,200,210)',  low: s.hull < 15 },
       { key: 'shield', label: 'SHIELD', color: 'rgb(150,255,180)',  low: s.shield < 20 },
     ];
-    const bw = 200, bh = 8, gap = 5, x0 = 12, y0 = VIEW_H - 74;
+    const bw = 200, bh = 8, gap = 5, x0 = 12, y0 = VIEW_H - 50;
     for (let i = 0; i < gauges.length; i++) {
       const g = gauges[i];
       const v = s[g.key];
@@ -376,11 +363,10 @@ export class FlightScreen {
       // label + value
       const txt = `${g.label} ${v}%`;
       ctx.fillStyle = low ? 'rgb(255,150,140)' : 'rgb(200,215,240)';
-      drawShadowed(ctx, txt, x0 + bw + 8, y, 1, ctx.fillStyle);
+      drawShadowed(ctx, txt, x0 + bw + 8, y + bh - 1, 1, ctx.fillStyle);
     }
 
-    const keys = ['WASD: SLIDE   SPACE: CUTTER   E / Q: SPEED', 'M: STAR CHART   CLICK SPACE: STEER BY HAND', `CLICK YOUR SHIP: WALK ABOARD   H: READOUTS${canFold(state.progress) ? '   G: FOLD' : ''}`];
-    keys.forEach((line, i) => drawShadowed(ctx, line, 330, VIEW_H - 46 + i * 14, 1, 'rgb(150,170,215)'));
+    centred('CLICK TO STEER   E / Q: SPEED   M: STAR CHART   H: READOUTS   CLICK YOUR ROCKET TO WALK THE SHIP' + (canFold(state.progress) ? '   G: FOLD DRIVE' : ''), VIEW_H - 34, 'rgb(150,170,215)');
 
     if (state.notice.ticks > 0) centred(state.notice.text, 28, 'rgb(255,216,130)');
   }

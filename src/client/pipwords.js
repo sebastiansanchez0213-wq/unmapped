@@ -14,7 +14,7 @@ export const TEXT = [
   ['PIP: Now the best part: going to planets! Follow me to navigation and press E at the pilot seat.'],
   ['PIP: Steering! Close this, then click anywhere in space and the ship turns that way.'],
   ['PIP: Hold E to speed up and Q to slow down. Get us moving fast!'],
-  ['PIP: Out there you slide the ship with W A S D to dodge rocks and worse, and SPACE cuts them up. Slowing down gives you more time: hold Q now.'],
+  ['PIP: Sometimes an asteroid field is announced, and fast ships get hit. Hold Q and slow down.'],
   ['PIP: Here\'s how you get to a planet. Press M for the star chart and click a planet: the autopilot points us straight at it.',
     'PIP: You can only see planets you\'re ready for. The one with the blinking ring isn\'t finished yet. Open the chart, then close it.'],
   ['PIP: Hold E for more speed and the countdown at the top runs faster. The planet only shows in the last twenty seconds.',
