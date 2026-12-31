@@ -1,5 +1,5 @@
-// TEMPUS (Tempus.java), the time world: gather three alien plants, recover three time fragments and walk all four
-// biomes to wind the Mainspring. Hold E at a great clock to wind it back; let go and you rewind, and a fragment of
+// TEMPUS (Tempus.java), the time world: gather three alien plants, recover three time fragments and walk its three
+// countries (the land itself is in timelands.js) to wind the Mainspring. Hold E at a great clock to wind it back; let go and you rewind, and a fragment of
 // time is left where you stood. The time tools, the ghosts and the frozen moments (with the Pause) are in
 // tempustime.js; Ysmere and its story are in ysmere.js. No drawing, no input.
 
@@ -9,12 +9,12 @@ import * as T from './tempustime.js';
 import * as B from './pause.js';
 import * as Y from './ysmere.js';
 import { hash, noise } from './tempusnoise.js';
+import * as L from './timelands.js';
+import { STONE, RIVER, DUNES, VISITABLE, BIOME_NAME, biomeAt, giantsOf, MARK_FEET } from './timelands.js';
 
 export const CELL = 10, CX = 2000, CY = 1400, MW = CX * CELL, MH = CY * CELL;
 export const PAD = { x: MW / 2 + 5, y: MH / 2 + 5, down: MH / 2 + 5 };
-export const MOON = 0, BASALT = 1, MARSH = 5, DESERT = 7;
-export const VISITABLE = [MOON, BASALT, MARSH, DESERT];
-export const BIOME_NAME = { [MOON]: 'THE WHITE MOONLANDS', [BASALT]: 'THE GREY BASALT', [MARSH]: 'THE MARSH', [DESERT]: 'THE DESERT' };
+export { STONE, RIVER, DUNES, VISITABLE, BIOME_NAME, biomeAt };
 export const PLANTS = [['tockcoil', 'TOCKCOIL'], ['echo_lantern', 'ECHO LANTERN'], ['gnomon_spine', 'GNOMON SPINE']];
 const SEED = 90317, SAMPLE = 10, HISTORY = 150, MAX_HOLD = 1500;
 const KIND_SPEED = [1.0, 0.75, 0.5, 1.5, 2.0, 1.25, 0.6];
@@ -22,57 +22,30 @@ export const SCALES = [0.6, 0.8, 1.0, 1.25, 1.5];
 
 export { hash, noise };
 
-const BIOME_MAP = ['MMMMBBBB', 'MMMMBBBB', 'MMDDBBDD', 'MDDDDDDD', 'DDDRRRRR', 'RRRRRRRR'];
-export function biomeAt(x, y) {
-  if (Math.hypot(x - 3400, y - 10800) < 3300 + (noise(x / 700, y / 700, 631) - 0.5) * 2400) return MARSH;
-  if (Math.hypot(x - 13900, y - 5000) < 9000 + (noise(x / 800, y / 800, 641) - 0.5) * 2000) return DESERT;
-  const wx = (noise(x / 900, y / 900, 611) - 0.5) * 0.9 + (noise(x / 180, y / 180, 617) - 0.5) * 0.24;
-  const wy = (noise(x / 900, y / 900, 613) - 0.5) * 0.9 + (noise(x / 180, y / 180, 619) - 0.5) * 0.24;
-  const c = Math.max(0, Math.min(7, Math.floor(x / MW * 8 + wx))), r = Math.max(0, Math.min(5, Math.floor(y / MH * 6 + wy)));
-  const k = BIOME_MAP[r][c];
-  return k === 'B' || k === 'D' || k === 'R' ? BASALT : MOON;
-}
-const biomeOfCell = (x, y) => biomeAt(x * CELL + CELL / 2, y * CELL + CELL / 2);
 const launch = { x: CX / 2, y: CY / 2 };
 const padCell = (x, y) => Math.abs(x - launch.x) <= 2 && Math.abs(y - launch.y) <= 2;
 
 // ---- the scenery: trees and rocks, and the great clocks ----
 
-function treeAt(x, y) {
-  if (x < 0 || y < 0 || x >= CX || y >= CY || Math.hypot(x - launch.x, y - launch.y) < 6 || biomeOfCell(x, y) !== MOON) return -1;
-  const h = hash(x, y, 401);
-  return h % 480 !== 0 ? -1 : (h >> 8) % 2;
+const ones = (list, h) => list[h % list.length];
+/** The small thing on a cell, or -1: 0 young tree, 1 caps, 2 loose stones, 3 dune glass, 8 frost, 9 pale glass, 10 reeds, 11 echo pods, 14 wax bush. */
+export function propAt(x, y) { // (few of them, so that the ground stays quiet)
+  const h = hash(x, y, 611) % 10000; if (h >= 46 || x < 0 || y < 0 || x >= CX || y >= CY || Math.hypot(x - launch.x, y - launch.y) < 12) return -1;
+  const mx = x * CELL + 5, my = y * CELL + 11, w = L.water(mx, my), k = hash(x, y, 613), clear = () => !clocksIn(mx - 90, my - 90, mx + 20, my + 20).some(c => toClock(c, mx, my) < 14);
+  if (w > -44) return w < 26 && noise(mx / 250, my / 250, 985) > 0.5 && clear() ? 10 : -1; // reeds stand in beds along the water
+  const f = noise(x / 110, y / 110, 983); if (h >= (f > 0.6 ? 12 : f < 0.42 ? 1 : 4)) return -1; // thickets, thin places, and bare ones
+  if (Math.hypot(mx - Y.GATE_X, my - Y.GATE_Y) < 420 || Y.cityDist(mx, my) < Y.MOAT_IN + Y.MOAT_W + 120 || L.cliffAt(mx, my) || !clear()) return -1;
+  const b = biomeAt(mx, my); if (b === STONE) return ones(L.layerAt(mx, my) > 5 ? [8, 8, 2, 9] : [2, 2, 11, 2, 9], k);
+  if (b === RIVER) return ones(w > -460 ? [0, 0, 1, 11, 1] : [14, 11, 2, 0], k);
+  return ones(L.pan(mx, my) > 0 ? [9, 2, 9] : L.dune(mx, my) > 0.2 ? [3] : [14, 14, 2, 14, 2, 3], k);
 }
-/** The tree (0, 1) or rock (2 and up) on a cell, or -1. */
-export function propAt(x, y) {
-  const t = treeAt(x, y);
-  if (t >= 0) return t;
-  if (x < 0 || y < 0 || x >= CX || y >= CY || Math.hypot(x - launch.x, y - launch.y) < 6) return -1;
-  const b = biomeOfCell(x, y);
-  if (b === BASALT) {
-    const patch = Math.min(2, Math.floor(noise(x / 25, y / 25, 641) * 3));
-    if (patch === 1) { const u = hash(x, y, 613) % 480; return u < 4 ? 3 : u < 7 ? 7 : -1; }
-    if (patch === 2) { const u = hash(x, y, 617) % 360; return u < 4 ? 4 : u < 6 ? 8 : -1; }
-    const u = hash(x, y, 611) % 600;
-    return u < 6 ? 2 : u < 9 ? 5 : u < 11 ? 6 : -1;
-  }
-  if (b === MARSH) return hash(x, y, 623) % 260 < 5 ? 10 : -1;
-  if (b === DESERT) {
-    const mx = x * CELL, my = y * CELL;
-    if (mx > Y.CITY_X - 40 && mx < Y.CITY_X + Y.CITY_W + 40 && my > Y.CITY_Y - 40 && my < Y.CITY_Y + Y.CITY_H + 40) return -1;
-    if (Math.hypot(mx - Y.GATE_X, my - Y.GATE_Y) < 420 || Y.cityDist(mx, my) < Y.MOAT_IN + Y.MOAT_W + 120) return -1;
-    const u = hash(x, y, 631) % 300; return u < 2 ? 12 : u < 5 ? 13 : -1;
-  }
-  return -1;
-}
-
-export const clocks = (() => {
+export const clocks = L.exactly(() => {
   const r = new JavaRandom(SEED), out = [], used = new Set();
   const free = (x, y) => {
     for (let j = -1; j <= 7; j++) {
       for (let i = -1; i <= 7; i++) {
         const xx = x + i, yy = y + j;
-        if (xx < 0 || yy < 0 || xx >= CX || yy >= CY || padCell(xx, yy) || used.has(yy * CX + xx) || treeAt(xx, yy) >= 0) return false;
+        if (xx < 0 || yy < 0 || xx >= CX || yy >= CY || padCell(xx, yy) || used.has(yy * CX + xx)) return false;
       }
     }
     return true;
@@ -81,18 +54,18 @@ export const clocks = (() => {
     for (let j = 0; j < 7; j++) for (let i = 0; i < 7; i++) used.add((y + j) * CX + x + i);
     out.push({ i: out.length, x: x * CELL, y: y * CELL, kind, height, scale });
   };
-  for (let at = 0; at < 400000 && out.length < 399; at++) {
+  for (let at = 0; at < 400000 && out.length < 120; at++) {
     const x = r.nextInt(CX - 7), y = r.nextInt(CY - 7);
-    if (Math.hypot(x + 3 - launch.x, y + 3 - launch.y) < 12) continue;
+    if (Math.hypot(x + 3 - launch.x, y + 3 - launch.y) < 46) continue; // (not in front of the ship)
     if (Y.cityDist(x * CELL + 35, y * CELL + 35) < Y.MOAT_IN + Y.MOAT_W + 1000) continue; // Ysmere, its sand and its gate stay clear
-    if (!free(x, y)) continue;
-    r.nextDouble(); // (where its hands start)
+    if (noise(x / 170, y / 170, 987) < 0.42 && hash(x, y, 988) % 7) continue; // (they stand in loose groups, where people may have lived)
+    if (!L.firm(x * CELL + 35, y * CELL + 62, 54) || !free(x, y)) continue;
     const roll = hash(x, y, 91) % 20;
     add(x, y, hash(x, y, 77) % 7, roll < 9 ? 0 : roll < 11 ? 1 : 2, hash(x, y, 103) % 5);
   }
   add(launch.x + 5, launch.y - 20, 4, 0, 2); // the alarm clock near the rocket (north of the ship's hull)
   return out;
-})();
+});
 const BIN = 1000, bins = new Map();
 for (const c of clocks) {
   const key = `${Math.floor(c.x / BIN)},${Math.floor(c.y / BIN)}`;
@@ -113,13 +86,13 @@ const toClock = (c, x, y) => Math.hypot(Math.max(c.x - x, 0, x - c.x - 70), Math
 
 // ---- what lies about ----
 
-function ground(cx, cy) { // the nearest cell with no clock or tree on it
+function ground(cx, cy) { // the nearest dry, level cell with no clock on it
   for (let r = 0; r < CX; r++) {
     for (let dy = -r; dy <= r; dy++) {
       for (let dx = -r; dx <= r; dx++) {
         if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
         const x = cx + dx, y = cy + dy;
-        if (x >= 0 && y >= 0 && x < CX && y < CY && !padCell(x, y) && treeAt(x, y) < 0
+        if (x >= 0 && y >= 0 && x < CX && y < CY && !padCell(x, y) && (r % 4 === 0 || r < 4) && L.firm(x * CELL + 5, y * CELL + 5, 44)
           && !clocks.some(c => toClock(c, x * CELL + 5, y * CELL + 5) === 0)) return [x * CELL + 5, y * CELL + 5];
       }
     }
@@ -127,14 +100,14 @@ function ground(cx, cy) { // the nearest cell with no clock or tree on it
   return [cx * CELL, cy * CELL];
 }
 
-export const pickups = (() => {
+export const pickups = L.exactly(() => {
   const r = new JavaRandom(SEED + 700), out = [];
   for (let k = 0; k < 42; k++) {
     const x = 10 + r.nextInt(CX - 20), y = 10 + r.nextInt(CY - 20);
     if (Math.hypot(x - launch.x, y - launch.y) < 40) continue;
     const [px, py] = ground(x, y);
     const b = biomeAt(px, py);
-    out.push({ i: out.length, x: px, y: py, what: b === BASALT ? 'gnomon_spine' : b === MARSH ? 'marsh_moss' : PLANTS[k % 3][0] });
+    out.push({ i: out.length, x: px, y: py, what: b === STONE ? 'gnomon_spine' : b === DUNES ? 'echo_lantern' : k % 4 ? 'tockcoil' : 'marsh_moss' }); // (each plant grows in a country of its own)
   }
   const [fx, fy] = ground(CX * 3 / 4, Math.floor(CY / 3));
   out.push({ i: out.length, x: fx, y: fy, what: 'time_fragment' });
@@ -143,15 +116,16 @@ export const pickups = (() => {
     out.push({ i: out.length, x, y, what });
   }
   return out;
-})();
+});
 
-export const SWITCHES = [[CX / 2 + 4, CY / 2 - 3], [CX / 2 - 90, CY / 2 + 60], [CX / 2 + 40, CY / 2 + 20], [CX / 2 + 150, CY / 2 + 100]].map(([x, y]) => ground(x, y));
-export const ghostHomes = () => T.ghostHomes(ground, CX, CY);
+export const SWITCHES = L.exactly(() => [[CX / 2 + 4, CY / 2 - 3], [CX / 2 - 90, CY / 2 + 60], [CX / 2 + 40, CY / 2 + 20], [CX / 2 + 150, CY / 2 + 100]].map(([x, y]) => ground(x, y)));
+let homes = null;
+export const ghostHomes = () => (homes ??= L.exactly(() => T.ghostHomes(ground, CX, CY)));
 
 // Shattered sundials remember being whole when time runs back beside them; dormant bloomclocks open when it is
 // rushed forward beside them. Each gives up one thing.
 const RELICS = 14;
-export const relics = (() => {
+export const relics = L.exactly(() => {
   const r = new JavaRandom(SEED + 909), dials = [], blooms = [];
   for (let k = 0; k < RELICS * 2; k++) {
     const list = k < RELICS ? dials : blooms, n = k % RELICS;
@@ -165,7 +139,7 @@ export const relics = (() => {
   dials[0] = [PAD.x + 520, PAD.y + 140]; // two of each close enough to the ship to find early
   blooms[0] = [PAD.x - 480, PAD.y - 160];
   return { dials, blooms };
-})();
+});
 const DIAL_LOOT = ['clock_gear', 'time_fragment', 'tockcoil', 'rime_crystal', 'echo_pod', 'hourglass'];
 const BLOOM_LOOT = ['gnomon_spine', 'dust_glass', 'pale_glass', 'marsh_moss', 'spire_wood', 'time_seed'];
 
@@ -203,10 +177,10 @@ export const GROW_TOTAL = 33000, MAX_PLOTS = 8;
 const BUSH_REGROW = 4500, WIND_RATE = 55;
 export function bushAt(x, y) {
   if (x < 0 || y < 0 || x >= CX || y >= CY || padCell(x, y) || Math.hypot(x - launch.x, y - launch.y) < 6) return false;
-  if (hash(x, y, 503) % 170 !== 0) return false; // about one plain cell in 170
+  if (hash(x, y, 503) % 170 !== 0 || Math.abs(hash(x, y, 979)) % 46 !== 0) return false; // about one plain cell in 7800
   const wx = x * CELL + 5, wy = y * CELL + 5;
-  if (biomeOfCell(x, y) === DESERT && hash(x, y, 507) % 3 !== 0) return false;
-  return Y.cityDist(x * CELL, y * CELL) > Y.MOAT_IN + Y.MOAT_W + 140 && treeAt(x, y) < 0 && propAt(x, y) < 0
+  if (L.water(wx, wy) > -40 || L.dune(wx, wy) > 0.15 || L.cliffAt(wx, wy + 6) || hash(x, y, 507) % 3 > (biomeAt(wx, wy) === RIVER ? 1 : 0)) return false;
+  return Y.cityDist(x * CELL, y * CELL) > Y.MOAT_IN + Y.MOAT_W + 140 && propAt(x, y) < 0
     && !clocksIn(wx - 120, wy - 120, wx + 50, wy + 50).some(c => toClock(c, wx, wy) === 0);
 }
 export const bushPicked = (ws, key) => ws.picked?.[key] !== undefined && ws.clock - ws.picked[key] < BUSH_REGROW;
@@ -217,7 +191,7 @@ export const plotStage = pl => {
 };
 function plotSpot(ws, x, y) {
   const cx = Math.floor(x / CELL), cy = Math.floor(y / CELL);
-  if (padCell(cx, cy) || Y.cityDist(x, y) < Y.MOAT_IN + Y.MOAT_W + 60 || Math.hypot(x - PAD.x, y - PAD.y) < 50) return false;
+  if (padCell(cx, cy) || L.water(x, y) > -14 || Y.cityDist(x, y) < Y.MOAT_IN + Y.MOAT_W + 60 || Math.hypot(x - PAD.x, y - PAD.y) < 50) return false;
   if (clocksIn(x - 120, y - 120, x + 50, y + 50).some(c => toClock(c, x, y) === 0)) return false;
   const plots = ws.plots ?? [];
   return plots.length < MAX_PLOTS && !plots.some(pl => Math.hypot(pl[0] - x, pl[1] - y) < 36);
@@ -235,18 +209,20 @@ function searchBush(state, ws, player, key) {
 }
 
 /** What cutting the tree or rock on a cell gives (SpireTree.item). */
-const cutGives = kind => (kind === 0 ? 'spire_wood' : kind === 1 ? 'fungus_cap' : [2, 5, 6, 12, 13].includes(kind) ? 'basalt_chip'
-  : kind === 3 || kind === 7 ? 'dust_glass' : kind === 9 ? 'pale_glass' : kind === 10 ? 'marsh_moss' : kind === 11 ? 'echo_pod' : 'rime_crystal');
+const cutGives = kind => (kind === 0 ? 'spire_wood' : kind === 1 ? 'fungus_cap' : kind === 2 ? 'basalt_chip'
+  : kind === 3 ? 'dust_glass' : kind === 9 ? 'pale_glass' : kind === 10 ? 'marsh_moss' : kind === 11 ? 'echo_pod' : kind === 14 ? 'hour_wax' : 'rime_crystal');
 
 /** Plants that bear fruit, picked with a tap of E: the plant stays, and the fruit grows back. */
 export const fruiting = (kind, x, y) => kind === 11 || (kind === 10 && hash(x, y, 653) % 4 === 0);
 export const FRUIT_GROW = 3000;
 export const ripe = (ws, key) => ws.fruit?.[key] === undefined || ws.clock - ws.fruit[key] >= FRUIT_GROW;
 
-export const RUINS = [ground(launch.x + 14, launch.y + 6), ground(CX / 2 + 200, CY / 2 - 260)];
+export const RUINS = L.exactly(() => [ground(launch.x + 66, launch.y + 24), ground(CX / 2 + 200, CY / 2 - 260)]);
 
+/** Two of them are by the lake: a row of flat stones that leads out into it, and a cage in its shallows. */
+const SHORE = [5735, 10035], CAGE = L.exactly(() => { let [x, y] = [2690, 12330]; while (L.water(x, y) > 74 && x > 900) x -= 6; return [x, y]; });
 export const LANDMARK = [
-  ['THE STILL LAKE', 'The water here has stopped. Walk on it while time is frozen.'],
+  ['THE STILL LAKE', 'Too deep to wade. But it holds you while time is frozen.'],
   ['THE RUIN GATE', 'The gate was never finished. It only opens while you rewind past it.'],
   ['THE CLOCK ORCHARD', 'Every clock in this orchard ticks at its own speed.'],
   ['THE HOLLOW CHOIR', 'Ghosts sing here the hours the planet has lost.'],
@@ -255,8 +231,16 @@ export const LANDMARK = [
   ['THE SPLIT MOON', 'A moon cut in two, one half still in the past.'],
   ['THE SUNKEN CAGE', 'A cage on the sea floor, its bars humming with lost seconds.'],
 ];
-export const landmarks = [[CX / 2 - 330, CY / 2 + 210], [CX / 2 + 220, CY / 2 - 240], [CX / 2 + 330, CY / 2 - 90], [CX / 2 - 120, CY / 2 - 330],
-  [CX * 85 / 100, CY * 15 / 100], [CX * 12 / 100, CY * 22 / 100], [CX * 90 / 100, CY * 85 / 100], [CX * 8 / 100, CY * 88 / 100]].map(([x, y]) => ground(x, y));
+export const landmarks = L.exactly(() => [null, [1220, 540], [360, 560], [1280, 190], [1700, 210], [800, 1030], [1790, 1210], null].map((p, k) => (p ? ground(...p) : k ? CAGE : SHORE))); // (each in the country it belongs to)
+
+/** The big things that stand about: clear of the ship, of Ysmere, and of everything you might be looking for. */
+let marks = null;
+export const giants = giantsOf((x, y, half, high) => {
+  if (x < 160 + half || y < 200 || x > MW - 160 - half || y > MH - 120 || Math.hypot(x - PAD.x, y - PAD.y) < 640 + half) return false;
+  if (Y.cityDist(x, y) < Y.MOAT_IN + Y.MOAT_W + 260 + half || Math.hypot(x - Y.GATE_X, y - Y.GATE_Y) < 560 + half) return false;
+  marks ??= [...pickups.map(p => [p.x, p.y, 20]), ...relics.dials.map(p => [...p, 60]), ...relics.blooms.map(p => [...p, 50]), ...landmarks.map(p => [...p, 220]), ...SWITCHES.map(p => [...p, 40]), ...RUINS.map(p => [...p, 160]), ...ghostHomes().map(h => [h.x, h.y, 40]), ...clocks.map(c => [c.x + 35, c.y + 66, 60])];
+  return !marks.some(([u, v, r]) => Math.abs(u - x) < half + r && v > y - high * 0.95 && v < y + 40 + r * 0.5);
+});
 
 // ---- the world ----
 
@@ -267,10 +251,16 @@ function solid(ws, x, y, player) {
   if (x < 20 || y < 20 || x > MW - 20 || y > MH - 20) return true;
   if (player?.warp) return false;
   if (B.blocks(ws.freeze?.boss, x, y)) return true;
-  if (Y.solid(ws.ys, x, y)) return true;
+  if (!ws.freeze?.boss && (L.cliffAt(x, y + 24) || (!ws.freeze && L.water(x, y + 24) > L.DEEP))) return true; // (frozen water holds you)
+  if (Y.solid(ws.ys, x, y) || (!ws.freeze?.boss && (giants.blocks(x, y) || landmarks.some(([u, v], k) => MARK_FEET[k].some(([at, half, deep]) => Math.abs(x - u - at) < half + 10 && y + 24 > v - deep && y + 24 < v + 6))))) return true;
   return clocksIn(x - 90, y - 90, x + 20, y + 20).some(c => x > c.x - 4 && x < c.x + 74 && y > c.y - 20 && y < c.y + 62);
 }
 
+/** Whoever is where nobody can be (the lake moves again, or the land has changed since they were last here) comes out at the nearest free place. */
+function unstick(ws, player) {
+  for (let r = 16; r < 1700; r += 16) for (let k = 0; k < 24; k++) { const x = Math.round(player.x + Math.cos(k * TURN / 24) * r), y = Math.round(player.y + Math.sin(k * TURN / 24) * r); if (!solid(ws, x, y, player) && L.water(x, y + 24) < L.DEEP - 20) { player.x = x; player.y = y; return; } }
+}
+const TURN = Math.PI * 2;
 const mine = (ws, player) => (ws.time[player.id] ??= { hist: [], held: 0, clock: -1, carry: 0, rewind: 0, from: 0, drop: null, wait: 0 });
 
 /** What E would do here. */
@@ -329,13 +319,14 @@ function inReach(ws, player, state) {
 
 function visit(ws, player) {
   const b = biomeAt(player.x, player.y), i = VISITABLE.indexOf(b);
-  if (player.tempusBiome !== b) {
+  if (player.tempusBiome !== b && [[130, 0], [-130, 0], [0, 130], [0, -130]].every(([u, v]) => biomeAt(player.x + u, player.y + v) === b)) { // (not at every turn of a border)
     if (player.tempusBiome !== undefined) say(player, BIOME_NAME[b]);
     player.tempusBiome = b;
   }
+  if (ws.seen.length !== VISITABLE.length) ws.seen = VISITABLE.map((_, k) => ws.wound || !!ws.seen[k]); // (a game saved when there were four of them, or six)
   ws.seen[i] = true;
   landmarks.forEach(([x, y], k) => {
-    if (ws.found[k] || Math.hypot(player.x - x, player.y - y) > 90) return;
+    if (ws.found[k] || Math.abs(player.x - x) > 250 || Math.abs(player.y - y) > 120) return;
     ws.found[k] = true;
     say(player, `FOUND: ${LANDMARK[k][0]}`);
     tell(player, `${LANDMARK[k][0]}: ${LANDMARK[k][1]}`);
@@ -416,16 +407,17 @@ function rewind(state, ws, player) {
   }
 }
 
-export const done = ws => [ws.plants.every(Boolean), ws.fragments >= 3, ws.seen.every(Boolean)];
+export const done = ws => [ws.plants.every(Boolean), ws.fragments >= 3, ws.wound || VISITABLE.every((b, i) => ws.seen[i])];
 
 export const tempus = {
   name: 'Tempus',
   mapW: MW,
   mapH: MH,
   pad: PAD,
-  create: () => ({ plants: [false, false, false], fragments: 0, seen: [false, false, false, false], taken: {}, dropped: [], time: {},
+  create: () => ({ plants: [false, false, false], fragments: 0, seen: VISITABLE.map(() => false), taken: {}, dropped: [], time: {},
     found: LANDMARK.map(() => false), ruinSeen: [false, false], ruinOpen: [false, false], wound: false, clock: 0, chopped: {}, ys: Y.create(), ...T.create() }),
   solid,
+  quiet: (x, y) => Y.cityDist(x, y) < Y.MOAT_IN + Y.MOAT_W + 100 || L.water(x, y) > -40, // no survey stations in the river, nor in Ysmere: its houses change with its age
   speed: ws => T.speedScale(ws),
 
   command(state, ws, player, c) {
@@ -442,7 +434,7 @@ export const tempus = {
   },
 
   arrive(state, ws, player) {
-    tell(player, 'TEMPUS: the great clocks here have all run down.', 'Gather the three alien plants, recover three fragments of time, and walk all four biomes.',
+    tell(player, 'TEMPUS: the great clocks here have all run down.', 'Gather the three alien plants, recover three fragments of time, and walk its three countries: the old stone in the north, the slow river in the west, and the long dunes.',
       'Hold E at a clock to wind it back. Let go, and time takes you back with it. Hold T to wind it forward. Press M for a map.',
       'A freeze switch stands just beside the rocket: tap E on it to stop time.');
   },
@@ -450,6 +442,7 @@ export const tempus = {
   walked(state, ws, player) {
     if (!ws.freeze) rewind(state, ws, player);
     visit(ws, player);
+    if (state.tick % 20 === 0 && !player.warp && !player.hover?.on && !player.rewinding && solid(ws, player.x, player.y, player)) unstick(ws, player);
   },
 
   tick(state, ws, out) {
@@ -540,7 +533,7 @@ export const tempus = {
     return [
       [plants ? 'ALIEN SEEDS: ALL 3 GATHERED' : `GATHER ALL 3 ALIEN PLANTS (${ws.plants.filter(Boolean).length}/3)`, plants],
       [fragments ? 'TIME FRAGMENTS: ALL 3 RECOVERED' : `RECOVER 3 TIME FRAGMENTS (${ws.fragments}/3)`, fragments],
-      [biomes ? 'BIOMES: ALL 4 WALKED' : `WALK ALL 4 BIOMES (${ws.seen.filter(Boolean).length}/4)`, biomes],
+      [biomes ? 'COUNTRIES: ALL 3 WALKED' : `WALK ALL 3 COUNTRIES (${ws.seen.filter(Boolean).length}/3)`, biomes],
       ...Y.objectives(ws).map(([text, got]) => [text, got, true]), // the story is not needed to lift off
     ];
   },
@@ -548,8 +541,8 @@ export const tempus = {
   music(ws, player) {
     if (ws.freeze) return ws.freeze.boss ? 'pause_boss' : 'tempus_frozen';
     if (!player) return 'tempus_time';
-    if (Math.hypot(player.x - Y.CITY_X - Y.ARCHIVE[4], player.y - Y.CITY_Y - Y.ARCHIVE[1]) < 520) return 'ysmere_tower'; // at the Archive spire
+    if (ws.ys.era === Y.SILVER && Math.hypot(player.x - Y.ARCHIVE_AT[0], player.y - Y.ARCHIVE_AT[1]) < 520) return 'ysmere_tower'; // at the Archive spire
     if (Y.cityDist(player.x, player.y) < Y.MOAT_IN + Y.MOAT_W + 700) return 'ysmere';
-    return biomeAt(player.x, player.y) === DESERT ? 'tempus_desert' : 'tempus_time';
+    return biomeAt(player.x, player.y) === DUNES ? 'tempus_desert' : 'tempus_time';
   },
 };

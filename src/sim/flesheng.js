@@ -58,7 +58,7 @@ function shove(ws, player, dx, dy, far, stun) {
 
 function solid(ws, x, y) {
   if (x < 20 || y < 20 || x > L.MW - 20 || y > L.MH - 20) return true;
-  return L.treesIn(ws.up, x - 50, y - 20, x + 50, y + 175).some(t => Math.abs(x - t.x) < L.treeHalf(t) * 0.35 + 12 && y > t.y - t.h * 0.9 + 14 && y < t.y + 8);
+  return L.blocked(x, y);
 }
 
 // ---- harvesting ----
@@ -328,7 +328,7 @@ function wrangler(state, ws, out) {
 
 // ---- the world ----
 
-const placeName = (x, y) => { const b = L.biomeAt(x, y); return b < 0 ? null : L.BIOME_NAME[b].toUpperCase(); };
+const placeName = (x, y) => { return L.BIOME_NAME[L.landAt(x, y)]?.toUpperCase() ?? null; };
 
 export const flesheng = {
   name: 'Flesheng',
@@ -349,6 +349,7 @@ export const flesheng = {
     return !p ? 1 : L.SHAPES[p.shape][2] ? 0.4 : 0.6;
   },
 
+  wet: (ws, x, y) => L.isSea(x, y), // (flying, you may cross it but not land on it)
   walked(state, ws, player) {
     if (player.eaten) { // being swallowed
       player.frozen = 2;

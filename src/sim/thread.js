@@ -1,0 +1,82 @@
+// THE GOLD STRING (web only). The Puppet Master's strings run from world to world: every planet you finish leaves one
+// loose end in your hands, and it points at the next. Leaving a world says where the string goes; landing on the next
+// says where it came from, so the planets read as one road. Plain data in state.progress; no drawing, no input.
+
+import { PLANETS } from './starchart.js';
+import { NEW_NAMES } from './newnames.js';
+
+/** What you see as the ship lifts off: where the loose end points next. */
+const LEAVING = {
+  Primer: 'PIP: SEE THE GOLD STRING IN THE CLOUDS? IT STARTS HERE IN MY YARD. FOLLOW IT UP TO STORMLOOM, THEN DOWN TO THE LIVING GROUND.',
+  Stormloom: 'A GOLD STRING TRAILS OFF THE LAST ISLAND AND FALLS TOWARD A RED, BEATING WORLD: FLESHENG.',
+  Flesheng: 'THE STRING LEAVES THE FLESH ALONG A VEIN OF LIGHT, TOWARD A GIANT HEART: CORONA.',
+  Corona: 'ONE STRING IS STILL TIED TO THE GIANT\'S HEART. IT LEADS OUT TO A WORLD WITH NO VOICES IN IT AT ALL: HUSH.',
+  Hush: 'THE SLEEPER\'S CUT CORD DRIFTS UP PAST THE TREES, TOWARD A WORLD THAT LOOKS BACK AT YOU: DERMA.',
+  Derma: 'THE STRING PULLS TIGHT, AWAY FROM THE SKIN, TOWARD LAMPS AND PATTERNED ROOFS IN LONG GRASS: VELDT.',
+  Veldt: 'THE WEAVERS WIND THE LOOSE END ON A SPOOL AND GIVE IT TO YOU. IT POINTS AT A DEAD MACHINE THE SIZE OF A WORLD: CIRCUITRA.',
+  Circuitra: 'THE MACHINE\'S LAST SIGNAL RUNS DOWN THE STRING, DOWN AND DOWN, INTO DEEP WATER: FATHOM.',
+  Fathom: 'THE STRING COMES UP OUT OF THE SEA IN THREE STRANDS: ONE TO A WORLD OF BONE (OSSEON), ONE TO STOPPED CLOCKS (TEMPUS), ONE TO A CASTLE OF ICE (COLDCOURT).',
+  Osseon: 'THE BONE WORLD\'S STRING GOES UP, AND UP, PAST EVERY SKY YOU HAVE FLOWN. WHEN TEMPUS AND COLDCOURT ARE DONE TOO, IT LEADS TO EMPYREAN.',
+  Tempus: 'THE CLOCK WORLD\'S STRING RUNS BACKWARD THROUGH TIME AND UP. WHEN OSSEON AND COLDCOURT ARE DONE TOO, IT LEADS TO EMPYREAN.',
+  Coldcourt: 'THE ICE STRING DOES NOT MELT. IT GOES UP WITH THE OTHERS. WHEN OSSEON AND TEMPUS ARE DONE TOO, IT LEADS TO EMPYREAN.',
+};
+
+/** What you read as the ship settles: where this world's end of the string came from. */
+const ARRIVING = {
+  Stormloom: ['THE GOLD STRING FROM PIP\'S YARD IS TIED TO THE FIRST ISLAND\'S BRIDGE.', 'SOMEONE HAS BEEN PULLING IT.'],
+  Flesheng: ['THE STRING FROM THE SKY ISLANDS SINKS INTO THE GROUND HERE, AND THE GROUND TWITCHES.', 'THE WORLD IS ALIVE, AND IT FEELS THE STRING TOO.'],
+  Corona: ['THE STRING FROM THE LIVING GROUND RUNS IN THROUGH THE MUSCLE, INTO THE GIANT\'S HEART.', 'IT BEATS TO THE TUNE OF SOMETHING ELSE.'],
+  Hush: ['THE STRING FROM THE HEART GOES IN UNDER THE PURPLE TREES, AND STOPS HUMMING.', 'NOTHING HERE SPEAKS. SOMETHING HERE LISTENS.'],
+  Derma: ['THE STRING FROM THE QUIET WORLD LIES ACROSS THE SKIN LIKE A HAIR.', 'THE SKIN WATCHES YOU FOLLOW IT.'],
+  Veldt: ['THE STRING FROM THE SKIN RUNS THROUGH THE GRASS AND IS WOVEN INTO THE FIRST ROOF.', 'SOMEONE AT THE OTHER END IS PULLING THE PATTERNS OUT.'],
+  Circuitra: ['THE WEAVERS\' STRING IS PLUGGED INTO THE MACHINE LIKE A CABLE.', 'THE MACHINE WAS LISTENING TO SOMETHING. IT HAS STOPPED.'],
+  Fathom: ['THE STRING FROM THE MACHINE GOES STRAIGHT DOWN, INTO THE DARK, AND IT IS TAUT.', 'FAR OFF THERE IS A LIGHT. EVERYBODY HERE SWIMS TOWARD IT.'],
+  Osseon: ['A STRAND FROM THE DEEP IS WOUND ROUND A RIB OF THE BONE WORLD.', 'THE LACUNARI WERE TIED TO IT FOR LONGER THAN THEY CAN SAY.'],
+  Tempus: ['THE STRAND FROM THE DEEP GOES SLACK AT THE FIRST CLOCK, AND STAYS THERE.', 'IT HAS BEEN PULLING AT THE SAME MINUTE FOR A VERY LONG TIME.'],
+  Coldcourt: ['THE STRAND FROM THE DEEP FREEZES AS IT COMES UP OUT OF THE WATER, AND RUNS IN UNDER A CASTLE GATE.', 'A VERY SMALL VOICE SAYS: WIPE YOUR FEET. THE KING IS WATCHING.'],
+  Empyrean: ['EVERY STRING YOU FOLLOWED MEETS HERE, IN ONE HAND, ABOVE THE LAST CLOUD.', 'THE HAND IS WAITING FOR YOU TO ARRIVE.'],
+};
+
+// The string goes from world to world in order; where a new world is not in the game, it runs straight on.
+const on = name => NEW_NAMES.includes(name);
+if (!on('Hush')) {
+  LEAVING.Corona = 'ONE STRING IS STILL TIED TO THE GIANT\'S HEART. IT LEADS TO A WORLD THAT LOOKS BACK AT YOU: DERMA.';
+  ARRIVING.Derma = ['THE STRING FROM THE HEART LIES ACROSS THE SKIN LIKE A HAIR.', 'THE SKIN WATCHES YOU FOLLOW IT.'];
+}
+if (!on('Veldt')) {
+  LEAVING.Derma = 'THE STRING PULLS TIGHT, AWAY FROM THE SKIN, TOWARD A DEAD MACHINE THE SIZE OF A WORLD: CIRCUITRA.';
+  ARRIVING.Circuitra = ['THE STRING FROM THE SKIN IS PLUGGED INTO THE MACHINE LIKE A CABLE.', 'THE MACHINE WAS LISTENING TO SOMETHING. IT HAS STOPPED.'];
+}
+const ends = `ONE TO A WORLD OF BONE (OSSEON), ONE TO STOPPED CLOCKS (TEMPUS)${on('Coldcourt') ? ', ONE TO A CASTLE OF ICE (COLDCOURT)' : ''}.`, strands = on('Coldcourt') ? 'THREE' : 'TWO';
+LEAVING.Fathom = `THE STRING COMES UP OUT OF THE SEA IN ${strands} STRANDS: ${ends}`;
+if (!on('Fathom')) {
+  LEAVING.Circuitra = `THE MACHINE'S LAST SIGNAL SPLITS THE STRING IN ${strands}: ${ends}`;
+  ARRIVING.Osseon = ['THE MACHINE\'S STRING IS WOUND ROUND A RIB OF THE BONE WORLD.', 'THE LACUNARI WERE TIED TO IT FOR LONGER THAN THEY CAN SAY.'];
+  ARRIVING.Tempus = ['THE STRING FROM THE MACHINE GOES SLACK AT THE FIRST CLOCK, AND STAYS THERE.', 'IT HAS BEEN PULLING AT THE SAME MINUTE FOR A VERY LONG TIME.'];
+  ARRIVING.Coldcourt = ['THE STRAND FROM THE MACHINE FREEZES HARD, AND RUNS IN UNDER A CASTLE GATE.', 'A VERY SMALL VOICE SAYS: WIPE YOUR FEET. THE KING IS WATCHING.'];
+}
+if (!on('Coldcourt')) {
+  LEAVING.Osseon = 'THE BONE WORLD\'S STRING GOES UP, AND UP, PAST EVERY SKY YOU HAVE FLOWN. IF TEMPUS IS DONE TOO, IT LEADS TO EMPYREAN.';
+  LEAVING.Tempus = 'THE CLOCK WORLD\'S STRING RUNS BACKWARD THROUGH TIME AND UP. IF OSSEON IS DONE TOO, IT LEADS TO EMPYREAN.';
+}
+
+const say = (p, text) => { p.notice = text; p.noticeId = (p.noticeId ?? 0) + 1; };
+const strings = state => (state.progress.strings ??= []);
+
+/** The ship lifts off a finished world: the string in your hands points on. */
+export function leaving(state, name) {
+  const got = strings(state);
+  if (!got.includes(name)) got.push(name);
+  const text = LEAVING[name];
+  if (!text || state.school) return;
+  const n = got.filter(p => PLANETS.includes(p)).length;
+  for (const p of Object.values(state.players)) if (!p.bot) say(p, `${text}   (STRING ${n} OF ${PLANETS.length - 1})`);
+}
+
+/** The ship comes down on a world: the first time, say where its end of the string came from. */
+export function arriving(state, name) {
+  const seen = (state.progress.arrived ??= []);
+  if (seen.includes(name) || !ARRIVING[name] || state.school) return;
+  seen.push(name);
+  for (const p of Object.values(state.players)) if (!p.bot) p.talk = { n: (p.talk?.n ?? 0) + 1, lines: [...ARRIVING[name]] };
+}

@@ -57,15 +57,15 @@ const wilds = (n, names, fly) => names.map((name, k) => ({
   draw: (g, x, y, clock, flip) => put(g, frame(`wilds${n}/b${k}_${two(clock, 6)}_${flip ? 1 : 0}`, 1), x, y, false, 90),
 }));
 
-/** One of the creatures you can win (sim/pals.js), as an animal of its world. */
+/** An animal drawn from the big creature pictures (palpics.js). */
 const mine = (name, kind, fly = false) => ({ name, fly, draw: (g, x, y, clock, flip) => drawCreature(g, kind, x, y, clock, { goingLeft: flip, trailing: kind !== 'stride' }) });
 
 // Corona's species, in the order of their pictures below (herd.js)
 const CORONA = ['RIBROLLER', 'CRESTWHEEL', 'NEEDLEFIN', 'TWIN ORRERY', 'IRISPOD', 'SKITTERLEG', 'STALKCOIL', 'LANTERN ORRERY', 'SPIRAL SENTINEL'];
 
 const BUILD = {
-  Lethe: () => [...WILD.Lethe.map(k => letters(k.name, k.art, k.pal, k.px, k.move === 'fly')), mine('LAMPLOOKER', 'reveal'), mine('HOOKNECK', 'pull')],
-  Derma: () => [...SKIN.map(k => letters(k.name, k.art, SKIN_PAL, 3, k.move === 'fly')), mine('BELLBACK', 'smash')],
+  Lethe: () => [...WILD.Lethe.map(k => letters(k.name, k.art, k.pal, k.px, k.move === 'fly'))],
+  Derma: () => [...SKIN.map(k => letters(k.name, k.art, SKIN_PAL, 3, k.move === 'fly'))],
   Gambit: () => wilds(0, ['PAWNLING', 'CHECKER BEETLE', 'KNIGHT MOTH', 'ROOK CRAB', 'BOARD PIGEON'], [2]),
   Circuitra: () => wilds(1, ['CURSOR MOUSE', 'PIXEL CRAB', 'GLOWFLY', 'SOLDER SNAIL', 'HOVER DRONE'], [2, 4]),
   Doodlum: () => wilds(2, ['PAPER CRANE', 'SKETCH RABBIT', 'DOODLE SNAIL', 'SCRIBBLE BIRD', 'PAINT BUG'], [0, 3]),
@@ -78,8 +78,8 @@ const BUILD = {
     helper('CLOTLING', 'corona'),
   ],
   Flesheng: () => [
-    picture('MEATMITE', false, clock => file(`flesh/meatmite${1 + Math.floor(clock / 6) % 4}`), 56),
-    picture('MEATMITE', false, clock => file(`flesh/meatmite${1 + Math.floor(clock / 9 + 2) % 4}`), 44),
+    picture('MEATMITE', false, clock => file(`flesh/mite${1 + Math.floor(clock / 6) % 4}`), 56),
+    picture('MEATMITE', false, clock => file(`flesh/mite${1 + Math.floor(clock / 9 + 2) % 4}`), 44),
     picture('WRANGLER', false, clock => frame('flesh/wrangler', 4, two(clock, 10)), 90),
   ],
   Vigil: () => [0, 1, 2, 3].flatMap(b => [
@@ -91,7 +91,7 @@ const BUILD = {
     picture('ACID RAY', true, () => frame('osseon/ray', 24, 0), 84),
     mine('STILTON', 'stride'),
   ],
-  Tempus: () => [helper('LUSK', 'lusk'), ...speciesOf('Tempus').filter(([name]) => name !== 'LUSK').map(shaped), mine('IVORY WORM', 'dig')],
+  Tempus: () => [helper('LUSK', 'lusk'), ...speciesOf('Tempus').filter(([name]) => name !== 'LUSK').map(shaped)],
   Primer: () => [helper('LUSK', 'lusk')],
   Null: () => [helper('HUSHED', 'hushed')],
   Hollowhall: () => [letters('GHOST STAG', STAG, HOLLOW, 4, false), letters('SPIRIT MOUSE', MOUSE, HOLLOW, 3, false), ...speciesOf('Hollowhall').map(shaped)],

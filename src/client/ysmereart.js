@@ -1,74 +1,25 @@
-// Ysmere drawn (YsmereCity.java and Tempus.java): the paving, the moat and its bridges, the homes from the game's
-// own pixel grids, the square, the townsfolk, what is hidden, and the quake.
+// Ysmere: what stands in its streets and what moves there, what is hidden, and the quake. The houses are painted in
+// ysmerehomes.js, the wall and the small things in ysmerethings.js, the floor, the moat and the square in ysmereground.js.
 
 import { VIEW_W as W, VIEW_H as H } from '../sim/space.js';
 import * as Y from '../sim/ysmere.js';
-import { CITY, SKEPS } from '../sim/ysmeredata.js';
-import { noise, hash } from '../sim/tempusnoise.js';
+import { THINGS } from '../sim/ysmereplan.js';
+import { hash } from '../sim/tempusnoise.js';
 import { rgb } from './g.js';
 import { frame } from './gameart.js';
 import { apart } from './apart.js';
+import { picture, raw, rect, tone } from './dots.js';
+import { paintFloor, standingFloor, silver, speck } from './ysmereground.js';
+import { houseArt, ready, wheel, PAD, ROOFS, SILVER as SHEET, quarter, faded } from './ysmerehomes.js';
+import { towerArt, thingArt, SPAN } from './ysmerethings.js';
+import { wallIn } from './ysmerewall.js';
+import { LEFT, TOP, RIGHT, BOTTOM, SEGS, wallAt } from '../sim/ysmereshape.js';
+import { way, streets, closes } from './ysmerestreets.js';
 
 const art = name => frame(`ysmere/${name}`, 1);
 const onView = (x, y, w, h) => x < W && y < H && x + w > 0 && y + h > 0;
 
-/** Draws cell `i` of an atlas 32 across. */
-function cell(g, sheet, i, cw, ch, sw, sh, x, y, w, h) {
-  if (sheet) g.ctx.drawImage(sheet, (i % 32) * cw, Math.trunc(i / 32) * ch, sw, sh, x, y, w, h);
-}
-
-const MOAT = [[160, 124, 76], [184, 148, 94], [206, 172, 116], [126, 96, 58]];
-const SILVER_MOAT = [[150, 156, 172], [178, 184, 200], [208, 214, 228], [120, 128, 148]];
-
-function moat(g, s, camX, camY, clock) {
-  const reach = Y.MOAT_IN + Y.MOAT_W + 60;
-  if (s.era === Y.RUIN || !onView(Y.CITY_X - reach - camX, Y.CITY_Y - reach - camY, Y.CITY_W + 2 * reach, Y.CITY_H + 2 * reach)) return;
-  const tone = s.era === Y.SILVER ? SILVER_MOAT : MOAT;
-  for (let y = Math.floor(camY / 8) * 8; y < camY + H; y += 8) {
-    for (let x = Math.floor(camX / 8) * 8; x < camX + W; x += 8) {
-      const cx = x + 4, cy = y + 4;
-      if (!Y.inMoat(cx, cy)) continue;
-      const d = Y.cityDist(cx, cy), w = Y.moatWob(cx, cy);
-      const edge = Math.min(d - (Y.MOAT_IN + w * 0.35), Y.MOAT_IN + Y.MOAT_W + w - d);
-      const v = noise((cx + clock * 0.22) / 70, cy / 70, 891) * 0.6 + noise(cx / 26, (cy - clock * 0.14) / 26, 893) * 0.4
-        + Math.sin(Math.atan2(cy - Y.GATE_Y, cx - Y.FX) * 9 + d * 0.05 - clock * 0.03) * 0.06;
-      g.color(...tone[edge < 12 ? 3 : v < 0.38 ? 0 : v < 0.62 ? 1 : 2]);
-      g.fill(x - camX, y - camY, 8, 8);
-    }
-  }
-}
-
-function bridge(g, s, camX, camY, from, across, to, level) {
-  const stone = s.era === Y.SILVER ? [228, 234, 246] : [214, 196, 160], rail = s.era === Y.SILVER ? [142, 154, 178] : [120, 98, 74];
-  const a = Math.min(from, to), len = Math.abs(to - from), half = Y.BRIDGE_HALF;
-  const box = (u, v, w, h, c) => {
-    g.color(...c);
-    if (level) g.fill(u - camX, v - camY, w, h);
-    else g.fill(v - camX, u - camY, h, w);
-  };
-  box(a, across - half, len, half * 2, stone);
-  for (let u = a + 6; u < a + len; u += 14) box(u, across - half + 10, 2, half * 2 - 20, [160, 140, 110]);
-  box(a, across - half, len, 8, rail);
-  box(a, across + half - 8, len, 8, rail);
-}
-
-function bridges(g, s, camX, camY) {
-  const reach = Y.MOAT_IN + Y.MOAT_W + 90;
-  if (s.era >= 1 && !s.bridgeGone) bridge(g, s, camX, camY, Y.CITY_X - reach, Y.GATE_Y, Y.CITY_X + 30, true);
-  else { // the old pylons stick up where the first bridge stood
-    for (let k = 0; k < 4; k++) {
-      const x = Y.CITY_X - Y.MOAT_IN - 74 - k * 90;
-      for (const dy of [-52, 36]) {
-        g.color(96, 84, 66); g.fill(x - camX, Y.GATE_Y + dy - camY, 28, 16);
-        g.color(150, 132, 104); g.fill(x + 3 - camX, Y.GATE_Y + dy + 3 - camY, 22, 10);
-      }
-    }
-  }
-  if (s.era !== Y.SILVER) return;
-  bridge(g, s, camX, camY, Y.CITY_Y - reach, Y.FX, Y.CITY_Y + 30, false);
-  bridge(g, s, camX, camY, Y.CITY_Y + Y.CITY_H + reach, Y.FX, Y.CITY_Y + Y.CITY_H - 30, false);
-  bridge(g, s, camX, camY, Y.CITY_X + Y.CITY_W + reach, Y.GATE_Y, Y.CITY_X + Y.CITY_W - 30, true);
-}
+const MOAT = [[178, 124, 60], [201, 148, 76], [224, 178, 102]];
 
 const HIDDEN = {
   0: ['...DDDDDD...', '..DgGGGGGD..', '.DgGcccGGGD.', '.DGcCCCCcGD.', '.DGcCCCCcGD.', '.DGGcccGGGD.', '..DGGGGGGD..', '...DDGGDD...',
@@ -81,9 +32,8 @@ function lies(g, s, p, camX, camY, clock) {
   if (!onView(x - 60, y - 80, 120, 100)) return;
   const box = (c, bx, by, w, h) => { g.color(...c); g.fill(x + bx, y + by, w, h); };
   if (p.kind === 1) { // loose earth: something is buried here
-    box([96, 74, 54], -26, -6, 52, 6); box([134, 106, 76], -22, -12, 44, 6); box([168, 140, 100], -14, -17, 28, 5);
-    box([96, 74, 54], -30, -3, 6, 3); box([134, 106, 76], 24, -4, 5, 3);
-    if ((Math.trunc(clock / 40) + p.i * 3) % 7 === 0) box([255, 240, 170], 4, -22, 3, 3);
+    box([74, 46, 32], -30, -6, 60, 6); box([108, 65, 41], -24, -12, 48, 6); box([152, 102, 61], -18, -18, 30, 6); box([182, 130, 77], -12, -24, 18, 6); box([74, 46, 32], -42, -6, 6, 6); box([108, 65, 41], 36, -12, 6, 6);
+    if ((Math.trunc(clock / 40) + p.i * 3) % 7 === 0) box([255, 240, 170], 0, -24, 6, 6);
   } else if (p.kind === 0) {
     const bob = Math.round(Math.sin(clock * 0.07 + p.i) * 3);
     g.color(150, 220, 255, 60); g.oval(x - 20, y - 8, 40, 14);
@@ -98,67 +48,22 @@ function lies(g, s, p, camX, camY, clock) {
 export function paintYsmere(g, ws, camX, camY, clock) {
   const s = ws.ys, reach = Y.MOAT_IN + Y.MOAT_W + 300;
   g.ctx.imageSmoothingEnabled = false; // the game's pixels stay square
-  if (!onView(Y.CITY_X - 900 - camX, Y.CITY_Y - reach - camY, Y.CITY_W + 900 + reach, Y.CITY_H + 2 * reach)) return;
-  g.color(...(s.era === Y.SILVER ? [214, 220, 234] : s.era === Y.LUSK ? [196, 162, 110] : [180, 158, 118]));
-  g.fill(Y.GATE_X - camX, Y.GATE_Y - 60 - camY, Y.CITY_X - Y.GATE_X, 120); // the road from the gate
-  const ground = art(`ground${s.era === Y.SILVER ? 'Deep' : s.era}`);
-  if (ground) g.ctx.drawImage(ground, Y.CITY_X - camX, Y.CITY_Y - camY, ground.width * 4, ground.height * 4);
-  moat(g, s, camX, camY, clock);
-  bridges(g, s, camX, camY);
-  const square = art(`square${s.era === Y.SILVER ? 'Deep' : s.era}`);
-  if (square) g.ctx.drawImage(square, Y.FX - 550 - camX, Y.FY - 450 - camY);
-  if (s.era === Y.SILVER) { // roads of light: rings round the shrine, and spokes running out
-    for (const k of [0.3, 0.52, 0.74, 0.96]) {
-      const rx = (Y.CITY_W / 2 - 60) * k, ry = (Y.CITY_H / 2 - 50) * k, n = Math.trunc(rx);
-      for (let q = 0; q < n; q++) {
-        const a = q * 2 * Math.PI / n, x = Y.FX + Math.cos(a) * rx - camX, y = Y.FY + Math.sin(a) * ry - camY;
-        if (!onView(x, y, 4, 4)) continue;
-        g.color(...((q + Math.trunc(clock / 3)) % 16 < 3 ? [210, 246, 255] : [140, 190, 255]));
-        g.fill(x, y, 4, 4);
-      }
-    }
-  } else for (const [x, y] of s.era === Y.LUSK ? CITY.remnants : []) { // broken spires of the older city
-    const px = Y.CITY_X + x - camX, py = Y.CITY_Y + y - camY;
-    if (!onView(px - 30, py - 40, 60, 50)) continue;
-    apart(`spire ${x},${y}`, () => {
-    g.color(122, 132, 152); g.fill(px - 20, py - 18, 40, 18);
-    g.color(178, 186, 202); g.fill(px - 17, py - 15, 34, 12);
-    g.color(220, 226, 238); g.fill(px - 17, py - 26, 10, 12); g.fill(px + 4, py - 21, 7, 7);
-    });
-  }
-  // the gate and the city's name
-  for (const dy of [-110, 60]) {
-    apart(`gate post ${dy}`, () => { g.color(90, 80, 70); g.fill(Y.CITY_X - 14 - camX, Y.GATE_Y + dy - camY, 14, 50); });
-  }
+  if (!onView(Y.BOX.x - 900 - camX, Y.BOX.y - reach - camY, Y.BOX.w + 900 + reach, Y.BOX.h + 2 * reach)) return;
+  prepare(s, { x: camX + W / 2, y: camY + H / 2 });
+  paintFloor(g, s, camX, camY, clock);
   g.label('YSMERE', Y.CITY_X - 130 - camX, Y.GATE_Y - 150 - camY, 2, rgb(240, 226, 190));
-  // the switch of the ages
-  const sx = Y.SWITCH.x - camX, sy = Y.SWITCH.y - camY;
-  if (onView(sx - 40, sy - 90, 80, 100)) {
-    apart('ages switch', () => {
-    g.color(104, 94, 84); g.fill(sx - 26, sy - 8, 52, 8);
-    g.color(128, 116, 102); g.fill(sx - 20, sy - 18, 40, 10);
-    g.color(156, 142, 124); g.fill(sx - 14, sy - 40, 28, 22);
-    g.color(40, 34, 40); g.fill(sx - 11, sy - 37, 22, 12);
-    for (let n = 0; n < 3; n++) { g.color(...(n === s.era ? [255, 236, 160] : [128, 96, 40])); g.fill(sx - 9 + n * 8, sy - 36, 2, 3); }
-    g.color(200, 160, 70); g.fill(sx - 2 + (s.era - 1) * 8, sy - 52, 4, 14);
-    g.color(...(s.gotKey ? [150, 226, 255] : [60, 54, 60])); g.fill(sx - 3, sy - 16, 6, 5);
-    g.color(...[[120, 190, 110], [255, 200, 90], [220, 236, 255]][s.era]); g.fill(sx - 4, sy - 58, 8, 7);
-    });
-  }
   Y.pieces(s).forEach((p, i) => apart(`ys piece ${i}`, () => lies(g, s, p, camX, camY, clock)));
   for (const h of s.holes) hole(g, s, h, camX, camY, clock);
   if (s.quake > 0) cracks(g, s, camX, camY);
 }
 
-const HOLE_TONE = [[124, 98, 68], [74, 56, 40], [40, 30, 28], [18, 14, 16], [8, 6, 10], [160, 130, 255]];
+const HOLE_TONE = [[108, 65, 41], [74, 50, 38], [40, 30, 28], [18, 14, 16], [8, 6, 10], [160, 130, 255]];
 function hole(g, s, h, camX, camY, clock) {
   const f = Y.holeOpen(s, h, clock), r = h[2] * f;
   if (f <= 0.03 || !onView(h[0] - camX - r * 1.3, h[1] - camY - r, r * 2.6, r * 2)) return;
   [1.14, 1, 0.8, 0.58, 0.34, 0.16].forEach((k, layer) => {
-    g.color(...HOLE_TONE[layer]);
-    for (let v = -r * 0.66; v < r * 0.66; v += 4) {
-      for (let u = -r * 1.2; u < r * 1.2; u += 4) if (Y.holeIn(h[4], u / (r * k), v / (r * 0.55 * k))) g.fill(h[0] + u - camX, h[1] + v - camY, 4, 4);
-    }
+    const c = rgb(...HOLE_TONE[layer]);
+    for (let v = -r * 0.66; v < r * 0.66; v += 6) for (let u = -r * 1.2; u < r * 1.2; u += 6) if (Y.holeIn(h[4], u / (r * k), v / (r * 0.55 * k))) speck(g, h[0] + u, h[1] + v, camX, camY, c);
   });
 }
 
@@ -171,71 +76,79 @@ function cracks(g, s, camX, camY) {
       a += (hash(k, t, 77) % 100 - 50) / 700;
       x += Math.cos(a) * 6;
       y += Math.sin(a) * 6 * 0.65;
-      g.color(...(t / 6 % 3 === 0 ? [70, 54, 40] : [26, 20, 18]));
-      g.fill(x - 2 - camX, y - 2 - camY, 5, 4);
+      speck(g, x, y, camX, camY, t / 6 % 3 === 0 ? '#46362a' : '#1a1412');
     }
   }
 }
 
 // ---- what stands up ----
 
-function home(g, s, b, i, camX, camY, viewer) {
-  const [x, base, w, h, , seed] = b;
-  const px = Math.round(Y.CITY_X + x - camX), py = Math.round(Y.CITY_Y + base - h - camY);
-  const ctx = g.ctx, vx = viewer.x - Y.CITY_X, vy = viewer.y - Y.CITY_Y;
-  const hides = vx > x - 10 && vx < x + w + 10 && vy < base - 16 && vy > base - h - 10;
-  if (hides) ctx.globalAlpha *= 0.5; // you can see yourself behind it
-  if (s.era === Y.SILVER) cell(g, art('silver'), i, 112, 136, 112, 136, px, py, w, h);
-  else {
-    const k = Math.abs(seed % SKEPS.length), cols = SKEPS[k][0].length, rows = SKEPS[k].length;
-    if (s.era === Y.RUIN) cell(g, art('ruins'), i, 48, 48, cols, rows, px, py, w, h);
-    else {
-      const image = art(`hive${k}`);
-      if (image) ctx.drawImage(image, px, py, w, h);
-    }
+const D = 6, TAU = Math.PI * 2, U = Y.O[0] * D, V = Y.O[1] * D; // a dot, and the city's corner
+let rest = 0;
+/** Paints the houses of an age one by one, the nearest first, with a rest after each, so that no frame has a whole street to paint. */
+function prepare(s, who) {
+  if (rest-- > 0) return; let best = null, near = 1e9; const began = performance.now();
+  for (const h of Y.housesOf(s.era)) if (!ready(h, s.era)) { const d = Math.hypot(U + (h[1] + h[3] / 2) * D - who.x, V + h[2] * D - who.y); if (d < near) { near = d; best = h; } }
+  if (best) { houseArt(best, s.era); rest = Math.ceil((performance.now() - began) / 4); } else rest = 50;
+}
+
+const BELL = [2, 4, 6, 6, 6, 8, 10], cog = f => picture(`ysmere cog ${f}`, 26, 26, () => wheel(13, 13, 11, f / 6 * TAU / 12, '#9a6a3c'));
+/** What moves on a picture whose corner is at (X, Y0): the hands of its clocks, its pendulum, its bell, its cog, its sand and its smoke. */
+function moves(ctx, marks, X, Y0, clock, n) {
+  const dot = (x, y, c, w = 1, h = 1) => { ctx.fillStyle = c; ctx.fillRect(X + x * D, Y0 + y * D, w * D, h * D); };
+  const hand = (x, y, a, l) => { for (let t = 0; t <= l; t += 0.5) dot(x + Math.round(Math.cos(a) * t), y + Math.round(Math.sin(a) * t), '#33202a'); };
+  for (const [what, x, y, r] of marks) {
+    if (what === 'clock' || what === 'stopped') { // they all agree; in the ruin they stopped in the same minute
+      const min = what === 'clock' ? Math.floor(clock / 50) + 608 : 262; hand(x, y, min / 60 * TAU - TAU / 4, r * 0.72 - 0.4); hand(x, y, min / 720 * TAU - TAU / 4, r * 0.48);
+    } else if (what === 'pendulum') { const a = Math.sin(clock * 0.055 + n) * 0.2, bx = x + Math.round(Math.sin(a) * r); for (let t = 1; t < r; t++) dot(x + Math.round(Math.sin(a) * t), y + t, '#c08c38'); dot(bx - 1, y + r - 1, '#d6a03c', 3, 3); dot(bx - 1, y + r - 1, '#f8dc8e', 2, 1); }
+    else if (what === 'stream') { for (let v = y; v < r; v++) if (((v - Math.floor(clock / 4)) % 5 + 5) % 5) dot(x, v, v % 2 ? '#e8bc6c' : '#cf9a4c'); }
+    else if (what === 'bell') { const f = Math.sin(clock * 0.045 + n) * 2.6; dot(x - 4, y, '#5e3c2c', 8, 1); BELL.forEach((w, i) => { const u = x - w / 2 + Math.round(f * i / 7); dot(u, y + 1 + i, '#d6a03c', w); dot(u, y + 1 + i, '#f8dc8e'); dot(u + w - 1, y + 1 + i, '#9a6a2c'); }); dot(x + Math.round(f * 1.5), y + 8, '#7a5226', 2, 2); }
+    else if (what === 'wheel') ctx.drawImage(cog(Math.floor(clock / 7) % 6), X + (x - 13) * D, Y0 + (y - 13) * D, 26 * D, 26 * D);
+    else if (what === 'smoke') for (let k = 0; k < 3; k++) { const t = (clock + k * 45 + n * 17) % 135, a = ctx.globalAlpha; ctx.globalAlpha = a * 0.42 * (1 - t / 135); dot(x - 1 + Math.round(Math.sin(t * 0.045 + n) * 1.4 + t / 34), y - Math.floor(t / 8), '#f2e8dc', t > 50 ? 3 : 2, 2); ctx.globalAlpha = a; }
   }
-  if (hides) ctx.globalAlpha *= 2;
 }
 
-const PROP_W = [136, 64, 80];
-function prop(g, s, [kind, variant, x, y, w, h], camX, camY) {
-  const alive = s.era !== Y.RUIN;
-  if (kind !== 3 && !alive && kind !== 0) return; // the ruin keeps only its broken stalls
-  const name = kind === 3 ? (variant === 0 ? 'pillar' : 'brazier') : kind === 0 ? `${alive ? 'stall' : 'stallruin'}${variant}` : kind === 1 ? 'stove' : `crates${variant}`;
-  const image = art(name);
-  if (image) g.image(image, Math.round(Y.CITY_X + x - camX), Math.round(Y.CITY_Y + y - (kind === 3 ? h : image.height) - camY));
-}
-
-/** The Lusk of the living ages, going to and fro along the streets. */
+const folk = [], WELLS = THINGS.filter(t => t[0] === 'well'), COUNTERS = THINGS.filter((t, i) => t[0] === 'stall' && hash(i, 4, 3) % 5 < 3);
+/** The Lusk of the living ages, going to and fro along the streets; now and then one of them stops to look at something. */
 function townsfolk(s, clock) {
   if (s.era === Y.RUIN) return [];
-  const city = Y.cityOf(s.era), pitch = city.D + (s.era === Y.SILVER ? 260 : 150), out = [];
-  const first = city.buildings[0][1];
-  for (let n = 0; n < 60; n++) {
-    const row = n % 6, y = first + row * pitch + 40 + hash(n, 1, 3) % 70;
-    if (y > Y.CITY_H - 20) continue;
-    const span = Y.CITY_W - 160, speed = 0.4 + (hash(n, 2, 3) % 60) / 100;
-    const at = (hash(n, 3, 3) % (span * 2) + clock * speed) % (span * 2);
-    const x = 80 + (at < span ? at : span * 2 - at);
-    const resting = (Math.trunc(clock / 200) + n) % 4 === 0;
-    out.push({ x: Y.CITY_X + x, y: Y.CITY_Y + y, right: at < span, look: n % 6 + (s.era === Y.SILVER ? 6 : 0), frame: resting ? 16 : Math.trunc(clock / 3 + n) % 16 });
+  const plan = s.era === Y.SILVER ? 1 : 0, look = plan * 6, out = [];
+  folk[plan] ??= (() => { const all = streets(plan), long = all.map(n => way(plan, n).length), sum = long.reduce((a, b) => a + b, 0); return Array.from({ length: 64 }, (_, n) => { let at = (n + 0.5) / 64 * sum, i = 0; while (at > long[i]) at -= long[i++]; return { n, w: way(plan, all[i]), round: closes(plan, all[i]), at, side: (hash(n, 5, 3) % 100 / 100 - 0.5) * (plan ? 11 : 7), speed: 0.07 + (hash(n, 2, 3) % 60) / 700, back: hash(n, 6, 3) % 2 }; }); })();
+  for (const p of folk[plan]) {
+    const t = clock + p.n * 211, resting = t % 900 >= 660, len = p.w.length, gone = p.at + (Math.floor(t / 900) * 660 + Math.min(t % 900, 660)) * p.speed;
+    let k = p.round ? gone % len : gone % (len * 2), back = p.round ? p.back : 0; if (!p.round && k >= len) { k = len * 2 - k; back = 1; } else if (back) k = len - k;
+    const i = Math.max(0, Math.min(len - 1, Math.floor(k))), on = j => p.w[p.round ? (j + len) % len : Math.max(0, Math.min(len - 1, j))], a = on(i), b = on(i + 1), q = k - Math.floor(k), c = on(i - 5), d = on(i + 5), dx = d[0] - c[0], dy = d[1] - c[1], l = Math.hypot(dx, dy) || 1;
+    let x = a[0] + (b[0] - a[0]) * q - dy / l * p.side, y = a[1] + (b[1] - a[1]) * q + dx / l * p.side;
+    if (!plan) for (const [, u, v] of WELLS) { const e = x - u, f = y - v + 2, m = Math.hypot(e, f); if (m < 13) { x += e / (m || 1) * (13 - m); y += (f || 1) / (m || 1) * (13 - m); } } // round the well
+    out.push({ x: U + x * D, y: V + y * D, right: Math.abs(dx) < 2 ? !!(p.n & 1) : dx > 0 !== !!back, look: p.n % 6 + look, frame: resting ? 16 : Math.trunc(clock / 3 + p.n) % 16 });
   }
+  if (!plan) COUNTERS.forEach(([, x, y, n], i) => out.push({ x: U + (x + (n % 2 ? 9 : -8)) * D, y: V + (y + 5) * D, right: !(n % 2), look: (i * 5 + 2) % 6, frame: 16 })); // somebody is always buying something
   return out;
 }
 
 /** Everything in the city that stands up, as { y, draw } to be sorted with the people. */
 export function standingYsmere(g, ws, camX, camY, clock, viewer) {
-  const s = ws.ys, out = [];
-  g.ctx.imageSmoothingEnabled = false;
-  if (!onView(Y.CITY_X - camX, Y.CITY_Y - camY - 100, Y.CITY_W, Y.CITY_H + 1100)) return out;
-  const city = Y.cityOf(s.era);
-  city.buildings.forEach((b, i) => {
-    const [x, base, w, h] = b;
-    if (onView(Y.CITY_X + x - camX, Y.CITY_Y + base - h - camY, w, h)) out.push({ id: `ys home ${s.era} ${i}`, y: Y.CITY_Y + base - 16, draw: () => home(g, s, b, i, camX, camY, viewer) });
-  });
-  for (const p of city.props) {
-    if (onView(Y.CITY_X + p[2] - camX, Y.CITY_Y + p[3] - 200 - camY, 160, 200)) out.push({ id: `ys prop ${s.era} ${p[2]},${p[3]}`, y: Y.CITY_Y + p[3] - 16, draw: () => prop(g, s, p, camX, camY) });
-  }
+  const s = ws.ys, out = [], ctx = g.ctx, X = Math.round(camX), Y0 = Math.round(camY), era = s.era;
+  ctx.imageSmoothingEnabled = false;
+  if (!onView(Y.BOX.x - 200 - camX, Y.BOX.y - 200 - camY, Y.BOX.w + 400, Y.BOX.h + 1000)) return out;
+  /** A picture with its left side at `left` and its foot at `foot`, in dots of the city. You can see yourself through what you are behind. */
+  const stand = (id, make, left, foot, w, h, deep, n = 0, see = true) => {
+    const x = U + left * D - X, top = V + (foot - h) * D - Y0; if (!onView(x, top - 60, w * D, h * D + 120)) return;
+    const c = make(), y = V + (foot - c.foot) * D - Y0;
+    out.push({ id, y: V + foot * D - 40, draw() {
+      const hides = see && viewer && viewer.x - X > x + 50 && viewer.x - X < x + c.width * D - 50 && viewer.y + 24 < V + (foot - deep) * D + 6 && viewer.y - Y0 > y + 20;
+      if (hides) ctx.globalAlpha *= 0.5;
+      ctx.drawImage(c, x, y, c.width * D, c.height * D); if (c.marks.length) moves(ctx, c.marks, x, y, clock, n);
+      if (hides) ctx.globalAlpha *= 2;
+    } });
+  };
+  for (const [i, h] of Y.housesOf(era).entries()) { const k = Y.kindOf(h); stand(`ys house ${era} ${i}`, () => houseArt(h, era), h[1] - PAD, h[2], h[3] + PAD * 2, k.high + 14, k.deep, h[5]); }
+  Y.thingsOf(era).forEach(([what, x, foot, n], i) => { const w = SPAN[what]; stand(`ys ${what} ${era} ${i}`, () => thingArt(what, n, era), x - (w >> 1), foot, w, 42, 3, n); });
+  if (era !== Y.SILVER) {
+    for (const q of wallIn(era, (camX - U) / D, (camY - V) / D, W / D, H / D)) out.push({ id: `ys wall ${q.id}`, y: V + q.foot * D - 40, draw: () => ctx.drawImage(q.c, U + q.x * D - X, V + q.y * D - Y0, q.c.width * D, q.c.height * D) });
+    [...Y.GATE.map((t, k) => [t, 8 + k]), ...Y.TOWERS.map((t, k) => [t, k < 8 ? k : k + 2])].forEach(([t, k]) => stand(`ys tower ${era} ${k}`, () => towerArt(era, k, t), t[0] - (k === 9 ? 5 : 7), t[1], t[2] + 14, 74, t[3], k));
+  } else for (const [variant, list] of [[0, Y.PILLARS], [1, Y.BRAZIERS]]) list.forEach((p, i) => { if (onView(p.x - 90 - camX, p.y - 230 - camY, 180, 240)) out.push({ id: `ys silver ${variant} ${i}`, y: p.y - 40, draw: () => silver(g, variant, p.x, p.y, camX, camY) }); });
+  out.push(...standingFloor(g, s, camX, camY, clock, viewer));
   const lusk = art('lusk');
   for (const [n, l] of townsfolk(s, clock).entries()) {
     const x = Math.round(l.x - camX), y = Math.round(l.y - camY);
@@ -244,7 +157,6 @@ export function standingYsmere(g, ws, camX, camY, clock, viewer) {
       id: `ys lusk ${n}`,
       y: l.y - 16,
       draw: () => {
-        const ctx = g.ctx;
         ctx.save();
         ctx.translate(x, y);
         if (l.right) ctx.scale(-1, 1);
@@ -256,22 +168,14 @@ export function standingYsmere(g, ws, camX, camY, clock, viewer) {
   return out;
 }
 
-/** The Archive's beam and door, the flames you have lit, the Heart, and the white flash of the ages turning. */
+/** The Archive's beam, the flames you have lit, the Heart, and the white flash of the ages turning. */
 export function skyYsmere(g, ws, camX, camY, clock) {
   const s = ws.ys;
   if (s.era === Y.SILVER) {
     if (!s.gotCell) {
-      const [x, base, w, h, doorX] = Y.ARCHIVE;
-      const mid = Y.CITY_X + x + w / 2 - camX, tip = Y.CITY_Y + base - h - camY;
-      if (mid > -60 && mid < W + 60 && tip > 0) {
-        for (const [wide, alpha] of [[34, 50], [20, 90], [8, 170]]) { g.color(255, 214, 110, alpha); g.fill(mid - wide / 2, 0, wide, tip); }
-      }
-      const dx = Y.CITY_X + doorX - camX, dy = Y.CITY_Y + base - camY;
-      if (onView(dx - 60, dy - 90, 120, 90)) {
-        g.color(255, 214, 110, 150); g.fill(dx - 20, dy - 57, 40, 57);
-        g.color(255, 244, 200); g.fill(dx - 17, dy - 54, 34, 54);
-        g.label('THE ARCHIVE', dx, dy - 84, 2, rgb(255, 226, 120));
-      }
+      const [, , foot, , door] = Y.ARCHIVE, mid = U + door * D + 3 - camX, tip = V + (foot - 144) * D - camY;
+      if (mid > -60 && mid < W + 60 && tip > 0) for (const [wide, alpha] of [[30, 50], [18, 90], [6, 170]]) { g.color(255, 214, 110, alpha); g.fill(mid - wide / 2, 0, wide, tip); }
+      g.label('THE ARCHIVE', mid, V + foot * D - camY - 192, 2, rgb(255, 226, 120));
     }
     Y.BRAZIERS.forEach((b, k) => {
       if (!(s.rites & 1 << k)) return;
@@ -322,4 +226,19 @@ export function hudYsmere(g, ws, viewer, camX, camY) {
       g.label('STORY', ax, ay + 16, 1, rgb(255, 226, 130));
     }
   }
+}
+
+// ---- on the planet's map
+const CHART = { [Y.RUIN]: [null, '#6f8048', '#7d6a4a', '#a39c88', '#8b8576'], [Y.LUSK]: ['#d0a052', '#80594a', '#6f8048', '#b89f84', '#d9cbb0'], [Y.SILVER]: ['#b1bbce', '#54639a', '#5a7c98', '#a5b0d6', null] }; // moat, ground, patches, streets, wall
+/** The city as it is now, one dot for every `size` pixels of the planet, and where its corner lies on the planet. */
+export function cityChart(era, size) {
+  const k = size / 6, out = Math.ceil((Y.MOAT_IN + Y.MOAT_W) / size) + 1, L = Math.floor(LEFT / k) - out, T = Math.floor(TOP / k) - out, w = Math.ceil(RIGHT / k) + out - L, h = Math.ceil(BOTTOM / k) + out - T, [moat, ground, patch, street, wall] = CHART[era], plan = era === Y.SILVER ? 1 : 0, dot = (u, v, c) => raw(Math.floor(u / k) - L, Math.floor(v / k) - T, c);
+  const c = picture(`ysmere chart ${era} ${Math.round(size)}`, w, h, () => {
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const px = U + (x + L + 0.5) * size, py = V + (y + T + 0.5) * size; if (moat && Y.inMoat(px, py)) raw(x, y, hash(x >> 2, y, 978) < 0.3 ? tone(moat, -0.14) : moat); else if (!Y.cityDist(px, py)) raw(x, y, hash(x >> 1, y >> 1, 977) < 0.24 ? patch : ground); }
+    for (const n of streets(plan)) for (const [u, v] of way(plan, n)) dot(u, v, street);
+    rect(Math.round(292 / k) - L - 2, Math.round(248 / k) - T - 1, 5, 3, tone(street, 0.2));
+    if (wall) { for (const s of SEGS) if (wallAt(era, s.from + s.len / 2) < 2) for (let q = 0; q < s.len; q++) dot(s.x + (s.dx * q - s.dy * 4) / s.len, s.y + (s.dy * q + s.dx * 4) / s.len, wall); for (const [x, foot, wide] of Y.TOWERS) { dot(x + wide / 2, foot - 4, tone(wall, 0.3)); dot(x + wide / 2, foot - 4 - k, tone(wall, 0.12)); } }
+    for (const [, left, foot, wide] of [...Y.housesOf(era)].sort((a, b) => a[2] - b[2])) { const x = Math.round(left / k) - L, y = Math.round(foot / k) - T, n = Math.max(2, Math.round(wide / k)), roof = plan ? SHEET : ROOFS[quarter(left + wide / 2, foot)][0], q = era === Y.RUIN ? faded(roof) : roof; rect(x, y - 2, n, 1, tone(q, 0.16)); rect(x, y - 1, n, 1, q); }
+  });
+  return [c, U + L * size, V + T * size];
 }

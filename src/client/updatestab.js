@@ -1,4 +1,4 @@
-﻿// The UPDATES tab: a small tab at the top right of every screen. Click it (or press Escape to close) and the list of
+// The UPDATES tab: a small tab at the top right of every screen. Click it (or press Escape to close) and the list of
 // versions opens: newest first, each with what is new, changed and fixed. UP and DOWN (or the buttons) scroll.
 
 import { VIEW_W as W, VIEW_H as H } from '../sim/space.js';
@@ -35,10 +35,10 @@ export class UpdatesTab {
 
   /** Takes its own clicks and keys; the rest goes on to the game. */
   update(input) {
-    const { clicks, pressed } = input, hit = r => clicks.some(c => inRect(c, r));
+    const { clicks, pressed } = input, hit = r => clicks.some(c => inRect(c, r)), was = this.open;
     if (hit(TAB)) { this.open = !this.open; sfx('open', 60); }
     else if (this.open && (pressed.has('escape') || (clicks.length && !clicks.some(c => inRect(c, PANEL))))) this.open = false;
-    if (!this.open) return input;
+    if (!this.open) return was ? { ...input, clicks: [], downs: [] } : input; // (the click that shuts it goes no further)
     const room = Math.max(0, this.total() - BODY.h);
     const step = (pressed.has('arrowdown') || hit(DOWN) ? 40 : 0) - (pressed.has('arrowup') || hit(UP) ? 40 : 0);
     this.scroll = Math.max(0, Math.min(room, this.scroll + step));

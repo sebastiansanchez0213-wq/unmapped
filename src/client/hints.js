@@ -1,12 +1,14 @@
 // The notepad's one HINT per planet (Hints.java). Generated from the Java text; SmallPlanet's own hints are added below.
 
+import { NEWS } from './newworlds.js';
+
 const RULES = {
   Primer: [
     [['CLICK YOUR ROCKET'], "Close Pip's speech first, then click right on the rocket with the mouse. A blue ROCKET console opens."],
     [['TAKE OUT'], "Click the rocket, then CARGO & ANALYSIS, then the CARGO tab. Click the rocket detector, press TAKE OUT. Then click the analysis tool and TAKE OUT again."],
     [['NOTEPAD'], "Press J once (the notepad disappears), then J again (it comes back)."],
     [['SPRINT'], "Hold SHIFT (or SPACE) while you walk east along the path, all the way to the red flag."],
-    [['DETECTOR'], "Press F (or click yourself): your tools show. Click the rocket detector's picture. If it isn't there, it's still in the rocket's cargo."],
+    [['DETECTOR'], "Press F: your tools show. Click the rocket detector's picture. If it isn't there, it's still in the rocket's cargo."],
     [['PICK UP'], "Walk to the glowing cube east of the flag. When the arrow points at it, press E."],
     [['OPEN YOUR BAG'], "Press F, then click the BAG. Close it again with F or ESC."],
     [['ANALYSE'], "Press F, open the BAG, click the cube's slot, then the ANALYZE button at the bottom left. You need the analysis tool out of the rocket first."],
@@ -59,10 +61,11 @@ const RULES = {
     [[''], "Follow the paths of light. The ghosts are mischief: a lit brazier calms them. Waxstags (the candle deer) relight fires that the ghosts blow out."],
   ],
   Stormloom: [
-    [['SKYBERR'], 'Skyberry bushes grow on the island you landed on and the two east of it. Walk over the bridges.'],
-    [['CLOUDWING'], 'It roosts on the farthest eastern island, across two bridges.'],
+    [['SKYBERR'], 'Skyberry bushes grow round the island you landed on. Follow the worn paths.'],
+    [['CLOUDWING'], 'It roosts on the east side of the island, at the end of a path.'],
     [['FLY TO'], 'Climb on your Cloudwing and fly straight out over the clouds. E over an island gets you down.'],
     [['WATCH'], 'Each chain of islands has creatures of its own circling over it. Get close and press E.'],
+    
     [[''], 'Walk the bridges on a chain, fly between chains.'],
   ],
   Tempus: [
@@ -108,7 +111,32 @@ const RULES = {
   ],
   Empyrean: [
     [['AMENDS'], "Hold E beside an ash-dark marker to amend its record. It turns gold and yields a feather."],
-    [['STAGE'], "The great stage is far to the east. Once every record is read, stand in the middle of it and press E. Stay out of the path of MIRTH's and WOE's tentacles (mash E if one grabs you), get off the lit shapes, and press E when his weak spot opens."],
+    [['STRINGS ON THE TOWN GATE'], "Follow the red carpet east from your rocket. At the gate, stand by a string and hold E."],
+    [['WINCH AT THE WELL'], "The shield dolls only fall from behind. Walk round one while it rests, then hold E at the well."],
+    [['BOTH PLATES'], "The doll of you copies every step. Stand on one plate so that it stands on the other."],
+    [['MARKET HALL'], "Go into the market hall at the south square. Run while a door is open, and stop between two. The winch is at the far end."],
+    [['BIG DOOR'], "In its yard, stay off the boards that shake and hold E at each cord. Four cords, and the Hinge falls."],
+    [['ROPES ON THE NORTH BRIDGE'], "With the shears you can cut thick ropes: north of the well, hold E on the bridge."],
+    [['FIVE BRAZIERS'], "Take a burning stick at the forge (E). It lasts 25 seconds, and each brazier you light makes it new. Hit the jacks after they land."],
+    [['THREE YARNBACKS'], "They run from you. Get behind one and walk it over the bridge to the pen in the wood quarter."],
+    [['IN A RACE'], "Once round the braziers and back to the forge. Hold SHIFT, and let go before you are out of breath. It slows down each time you lose."],
+    [['INTO THE FORGE'], "Knock at the forge. Watch which deck lights up, step off it, and hold E at each cord."],
+    [['DOWN THE CELLAR'], "The hatch is at the east end of Band Street. Follow the thread on the floor to the ladder in the east."],
+    [['MILL WHEEL'], "Three ropes hold the wheel, by the water in the north of the paint quarter. Hold E at each."],
+    [['DYE THREE CLOTHS'], "Take a white cloth, dip it in two vats while they are bright, and hang it on the pole of that colour. Red and yellow make orange."],
+    [['MOVES LATE'], "Walk up and down before the five dolls. Four turn with you. Press E on the one that turns late."],
+    [['THE LONG MASK'], "Its look follows you. Keep a pillar between you, and hold E at each cord."],
+    [['WEAR THE MASK'], "With the mask the guards take you for one of them. Just walk over the bridge in the east."],
+    [['TWO BARE ROOFS'], "Climb the ladder. Look at the bright part of the pattern and turn the squares (E) until it carries on."],
+    [['WALK OFF A ROOF'], "The doll of you goes where you go. Walk so that a hole lies in its way, not in yours."],
+    [['WATCH-TOWER'], "Climb it, look round with the arrows, and press E on the roof that breathes."],
+    [['LOOSE THREAD', 'UNPICKER'], "It puts a leg in a hole. Run the shuttle along that hole to tie the leg. Four legs, then hold E."],
+    [['BELL HOUSE'], "Pull with E while the knot hangs low and gold. Four good pulls."],
+    [['GREAT HALL'], "Walk up the main street to the end. When his strings let you go, press E at the door."],
+    [['PUPPET MASTER'], "Dodge what is marked on the floor, mash E if a hand has you, and press E when his weak spot opens."],
+    [['THE HINGE', 'OLD MARIONETTE'], "A leader opens the door only when the jobs of the quarter are done. One plain job at a time."],
+    [['PATCHES'], "Look behind the crate the shears can cut, in the dark cellar, in the masked yard, behind the needles, and by the big porter."],
+    [['CUT FREE BY HAND'], "Every hanging doll has a string. Stand by it and hold E. It mends one of your hearts."],
     [[''], "Use the deeds written on the record plaques to find the next person. Keep clear of vents when they glow."],
   ],
 };
@@ -118,5 +146,5 @@ const FALLBACK = "Read the line closely: it names where to go. Walk to the parts
 /** What to say about one objective line on one planet. */
 export function hintFor(planet, line) {
   const u = line.toUpperCase();
-  return RULES[planet]?.find(([keys]) => keys.some(k => u.includes(k)))?.[1] ?? FALLBACK;
+  return (RULES[planet] ?? NEWS[planet]?.hints)?.find(([keys]) => keys.some(k => u.includes(k)))?.[1] ?? FALLBACK;
 }

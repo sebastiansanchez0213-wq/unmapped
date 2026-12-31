@@ -39,6 +39,8 @@ export function noise(x, y, s) {
 }
 
 const SHORE = Float64Array.from({ length: CX }, (_, x) => 470 + (noise(x / 80, 0.5, 417) - 0.5) * 120 + (noise(x / 18, 3.5, 418) - 0.5) * 24);
+/** Where the sea begins at x (px, unmirrored). */
+export const shoreAt = x => { const c = Math.max(0, Math.min(CX - 1.001, x / CELL)), i = Math.floor(c); return (SHORE[i] + (SHORE[Math.min(CX - 1, i + 1)] - SHORE[i]) * (c - i)) * CELL; };
 const inside = (x, y) => x >= 0 && y >= 0 && x < CX && y < CY;
 export const seaCell = (x, y) => inside(x, y) && y > SHORE[x] && Math.hypot(x - 300, y - 200) >= 14;
 export const beachCell = (x, y) => {
@@ -46,7 +48,20 @@ export const beachCell = (x, y) => {
   for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) if (seaCell(x + i, y + j)) return true;
   return false;
 };
-export const zoneCell = (x, y) => (noise(x / 90, y / 90, 71) < 0.3 ? 1 : noise(x / 90, y / 90, 71) > 0.72 ? 2 : noise(x / 70, y / 70, 83) > 0.68 ? 3 : noise(x / 110, y / 110, 97) > 0.7 ? 4 : 0);
+// The five countries: 0 black sand, 1 ash, 2 glass, 3 rust, 4 circuit board. Each spot belongs to the nearest of these
+// places (px, unmirrored), with the borders pushed about by noise; along the sea it is black sand everywhere.
+const COUNTRY = [
+  [3000, 2350, 4], [3150, 1450, 4], [2850, 480, 4], [7700, 700, 4], [6100, 3400, 4], [1500, 2700, 3], [450, 2150, 3], [7600, 2200, 3], [9300, 3700, 3],
+  [250, 450, 1], [1300, 850, 1], [4700, 3200, 1], [9100, 2100, 1], [4350, 350, 2], [4950, 1200, 2], [9450, 650, 2], [6300, 550, 0], [6050, 1950, 0], [3000, 3500, 0], [7700, 3650, 0],
+];
+export function regionAt(x, y) {
+  if (SHORE[Math.max(0, Math.min(CX - 1, Math.floor(x / CELL)))] * CELL - y < 170 + noise(x / 260, 7.5, 72) * 200) return 0;
+  const u = x + (noise(x / 640, y / 640, 73) - 0.5) * 900 + (noise(x / 150, y / 150, 74) - 0.5) * 200, v = y + (noise(x / 640, y / 640, 75) - 0.5) * 900 + (noise(x / 150, y / 150, 76) - 0.5) * 200;
+  let best = 1e12, z = 0;
+  for (const [a, b, k] of COUNTRY) { const d = (u - a) * (u - a) + (v - b) * (v - b); if (d < best) { best = d; z = k; } }
+  return z;
+}
+export const zoneCell = (x, y) => regionAt((x + 0.5) * CELL, (y + 0.5) * CELL);
 
 const near2 = (x, y) => Math.min(SHORE.length - 1, Math.max(0, x));
 /** The nearest cell to (cx, cy) that is land. */
@@ -63,48 +78,155 @@ const NODES = [TERM, CORE, MEM, ANT, CPU];
 const TPAD = [[TERM[0] + 150, TERM[1] + 90], [CORE[0] - 200, CORE[1] + 90], [MEM[0] + 220, MEM[1] + 120], [ANT[0] - 240, ANT[1] + 150], [CPU[0] + 260, CPU[1] + 140]]
   .map(([x, y]) => landCell(Math.trunc(x / CELL), Math.trunc(y / CELL)));
 
-const SPOTS = [[TERM[0], TERM[1]], [CORE[0], CORE[1]], [MEM[0], MEM[1]], [ANT[0], ANT[1] + 150], [CPU[0], CPU[1]], ...TPAD];
-export const lakeCell = (x, y) => inside(x, y) && Math.hypot(x - 300, y - 200) > 40 && !seaCell(x, y) && noise(x / 24, y / 24, 113) > 0.8 && y < SHORE[x] - 12
-  && !SPOTS.some(([a, b]) => Math.hypot(x - Math.trunc(a / CELL), y - Math.trunc(b / CELL)) < 45) && !(Math.abs(x - 300) < 45 && Math.abs(y - 250) < 45);
+/** The coolant lakes: middle and half size. */
+export const LAKES = [[3690, 2760, 250, 150], [620, 1330, 270, 170], [5600, 2500, 370, 210], [7300, 1300, 300, 180], [9300, 1700, 300, 190], [3900, 3300, 300, 170], [8320, 3200, 340, 200], [5650, 560, 270, 150], [420, 3200, 250, 170], [1850, 400, 210, 120]];
+/** How far inside a lake a spot is, in px or so (unmirrored); below 0 it is dry. */
+export function lakeAt(x, y) {
+  let best = -999;
+  for (const [a, b, rx, ry] of LAKES) {
+    const dx = (x - a) / rx, dy = (y - b) / ry;
+    if (dx > 1.7 || dx < -1.7 || dy > 1.9 || dy < -1.9) continue;
+    best = Math.max(best, (1 - Math.hypot(dx, dy) + (noise(x / 110, y / 110, 113) - 0.5) * 0.6 + (noise(x / 38, y / 38, 114) - 0.5) * 0.14) * ry);
+  }
+  return best;
+}
+export const lakeCell = (x, y) => inside(x, y) && lakeAt((x + 0.5) * CELL, (y + 0.5) * CELL) > 0;
+
+/** Where a pipe pours into a lake: always over the bank that is farther up the screen, whichever way the planet lies. */
+const poured = [null, null];
+export function pipes(ws) {
+  return poured[+ws.flip] ??= LAKES.filter((_, i) => i % 3 !== 1).map(([a, b, rx, ry]) => {
+    const x = Math.round((a + rx * 0.15) / 4) * 4;
+    let y = Y(ws, b);
+    while (lakeAt(x, Y(ws, y)) > 0) y -= 4;
+    return [x, y];
+  });
+}
+
+// ---- the big things: chips like houses, cogs, magnets. Solid where they stand; how they look is client/circuitthings.js ----
+
+/** How wide and how deep each kind stands, in dots of 4 px, one pair for every design of it. */
+export const BIG = {
+  chip: [[66, 34], [62, 38], [84, 26], [56, 30], [60, 34]], can: [[28, 12], [22, 10], [34, 14], [24, 10]], ohm: [[62, 8], [54, 8], [70, 9]], xtal: [[40, 14], [34, 12]],
+  cog: [[70, 16], [52, 14], [84, 18]], screw: [[18, 9], [16, 8], [20, 9]], trunk: [[92, 24], [74, 22]], heap: [[64, 24], [48, 20]],
+  fins: [[60, 24], [46, 22], [76, 22], [40, 20]], fan: [[58, 30], [50, 26]], stack: [[34, 14], [40, 16]],
+  pane: [[56, 10], [44, 10], [70, 12], [38, 9]], shard: [[30, 10], [40, 12], [26, 10]], tube: [[72, 26], [60, 24]],
+  shoe: [[52, 12], [44, 12]], rod: [[20, 10], [24, 12]], coil: [[58, 22], [46, 20]],
+};
+const LIVES = [[['shoe', 3], ['rod', 4], ['coil', 3]], [['fins', 6], ['stack', 2], ['fan', 2]], [['pane', 5], ['shard', 4], ['tube', 2]], [['cog', 4], ['screw', 5], ['trunk', 2], ['heap', 3]], [['chip', 5], ['can', 5], ['ohm', 3], ['xtal', 2]]];
+const LEAD = [['shoe', 'coil', 'shoe'], ['fins', 'fan', 'stack', 'fins'], ['tube', 'pane'], ['cog', 'heap', 'trunk'], ['chip']]; // the biggest of a stand goes down first
+const NEAR_PAD = [['chip', 0, 2700, 2330], ['chip', 1, 2580, 2690], ['can', 0, 3350, 2290], ['can', 1, 3450, 2345], ['ohm', 0, 3330, 2590], ['chip', 2, 3560, 2140], ['can', 2, 2480, 2380], ['chip', 3, 2640, 2020], ['xtal', 0, 2790, 2880], ['chip', 4, 3150, 2960]];
+/** The story's places as they lie on the screen, both ways up, each with about half its width: nothing big may stand in front of them, nothing small on them. */
+let sights = null;
+const inSight = () => sights ??= [false, true].flatMap(flip => {
+  const ws = { flip }, [gx, gy] = grid(ws), put = p => at(ws, p);
+  return [[...put(TERM), 70], [...put(CORE), 80], [...put(MEM), 130], [...put(ANT), 100], [...put(CPU), 215], [...put(VAULT), 80], ...[0, 1, 2, 3].map(k => [...simonPad(ws, k), 60]), ...[30, 90, 150].map(y => [gx + 120, gy + y, 150]),
+    ...TPAD.map(p => [...put(p), 70]), ...PICKUPS().map(p => [...put([p.x, p.y]), 50])].map(([x, y, r]) => ({ flip, x, y, r }));
+});
+const LOWER = { ohm: 160, xtal: 190, heap: 180, shard: 200, coil: 180 }; // how far up the screen it reaches from its foot; the rest 260
+export const hides = (k, v, x, y) => inSight().find(s => { const f = Y(s, y); return Math.abs(s.x - x) < BIG[k][v][0] * 2 + s.r && f > s.y - 30 && f - (LOWER[k] ?? 260) < s.y + 40; });
+const PEN = 600;
+let bigs = null, pens = null;
+/** Every big thing: { k, v, x, y } with (x, y) the middle of its foot, unmirrored. The same every time. */
+export function giants() {
+  if (bigs) return bigs;
+  bigs = [];
+  pens = new Map();
+  const keep = [[PAD.x, PAD.y, 170], [TERM[0], TERM[1], 190], [CORE[0], CORE[1], 210], [CORE[0] + 190, CORE[1] + 20, 260], [MEM[0], MEM[1], 260], [ANT[0], ANT[1], 170], [ANT[0], ANT[1] + 160, 220], [CPU[0], CPU[1], 330], [VAULT[0], VAULT[1], 170],
+    ...[false, true].flatMap(flip => pipes({ flip }).map(([x, y]) => [x - 60, Y({ flip }, y), 190])), ...TPAD.map(p => [...p, 160]), ...PICKUPS().map(p => [p.x, p.y, 90]), ...SERVERS.map(p => [...p, 60]), ...NESTS.map(p => [...p, 60]), ...SNAKES.map(p => [...p, 50])];
+  const line = traceMap(true).id;
+  const fits = (k, v, x, y) => {
+    const hw = BIG[k][v][0] * 2, d = BIG[k][v][1] * 4;
+    if (x - hw < 60 || x + hw > MW - 60 || y - d - 260 < 0) return false;
+    if (keep.some(([a, b, r]) => Math.hypot(Math.max(0, Math.abs(x - a) - hw), Math.max(0, Math.abs(y - b) - d)) < r)) return false;
+    if (hides(k, v, x, y)) return false;
+    if (bigs.some(o => Math.abs(o.x - x) < hw + BIG[o.k][o.v][0] * 2 + 62 && Math.abs(o.y - y) < Math.max(d, BIG[o.k][o.v][1] * 4) + 70)) return false;
+    for (let a = -hw - 40; a <= hw + 40; a += 20) for (let b = -d - 40; b <= d + 60; b += 20) {
+      const i = Math.floor((x + a) / CELL), j = Math.floor((y + b) / CELL);
+      if (!inside(i, j) || SHORE[i] * CELL - (y + b) < 150 || (line[j * CX + i] > 0 && line[j * CX + i] < 9)) return false;
+      if (lakeAt(x + a, y + b) > -40) return false;
+    }
+    return true;
+  };
+  const stand = (k, v, x, y) => { const o = { k, v, x: Math.round(x / 4) * 4, y: Math.round(y / 4) * 4 }; bigs.push(o); const key = Math.floor(o.x / PEN) * 100 + Math.floor(o.y / PEN); if (!pens.has(key)) pens.set(key, []); pens.get(key).push(o); };
+  for (const [k, v, x, y] of NEAR_PAD) stand(k, v, x, y);
+  const r = (a, b, s) => hash(a, b, s) / 0x7fffffff;
+  for (let j = 0; j < 9; j++) for (let i = 0; i < 17; i++) { // stands of three to six, and bare ground between them
+    const cx = 300 + i * 590 + r(i, j, 201) * 300, cy = 340 + j * 530 + r(i, j, 202) * 260;
+    if (r(i, j, 203) > 0.66 || Math.hypot(cx - PAD.x, cy - PAD.y) < 560) continue;
+    const many = 1 + Math.floor(r(i, j, 204) * 3);
+    for (let n = 0, tries = 0; n < many && tries < 44; tries++) {
+      const q = i * 50 + tries, a = r(q, j, 205) * 6.283, l = n ? 90 + r(q, j, 206) * 260 : tries * 14, x = cx + Math.cos(a) * l * 1.2, y = cy + Math.sin(a) * l * 0.8;
+      const z = regionAt(x, y); // (what grows there; a border stand is mixed)
+      let pick = r(q, j, 207) * LIVES[z].reduce((s, e) => s + e[1], 0), k = LIVES[z][0][0];
+      for (const [name, w] of LIVES[z]) { if (pick < w) { k = name; break; } pick -= w; }
+      if (n < (z === 4 ? 2 : 1)) k = LEAD[z][hash(i * 50 + n, j, 209) % LEAD[z].length];
+      const v = hash(q, j, 208) % BIG[k].length, hw = BIG[k][v][0] * 2;
+      if (regionAt(x - hw, y) !== z || regionAt(x + hw, y) !== z || !fits(k, v, x, y)) continue;
+      stand(k, v, x, y);
+      n++;
+    }
+  }
+  return bigs;
+}
+/** The big things standing in or near that box (unmirrored). */
+export function giantsIn(x0, y0, x1, y1) {
+  giants();
+  const out = [];
+  for (let i = Math.floor(x0 / PEN); i <= Math.floor(x1 / PEN); i++) for (let j = Math.floor(y0 / PEN); j <= Math.floor(y1 / PEN); j++) for (const o of pens.get(i * 100 + j) ?? []) if (o.x >= x0 && o.x <= x1 && o.y >= y0 && o.y <= y1) out.push(o);
+  return out;
+}
+const bigNear = (x, y) => giantsIn(x - 230, y - 190, x + 230, y + 190).some(o => Math.abs(o.x - x) < BIG[o.k][o.v][0] * 2 + 34 && Math.abs(o.y - y) < BIG[o.k][o.v][1] * 4 + 34);
+/** You stand on your feet, 24 px below your middle. */
+const FOOT = 24;
+const inGiant = (ws, x, y) => giantsIn(x - 220, Y(ws, y) - 220, x + 220, Y(ws, y) + 220).some(o => { const f = Y(ws, o.y), [w, d] = BIG[o.k][o.v]; return Math.abs(o.x - x) < w * 2 + 6 && y + FOOT > f - d * 4 && y + FOOT < f + 4; });
+const inLake = (ws, x, y) => lakeAt(x, Y(ws, y + FOOT)) > 0 || pipes(ws).some(([a, b]) => x > a - 184 && x < a + 48 && y + FOOT > b - 40 && y + FOOT < b + 6);
 
 export const SERVERS = [[2300, 1300], [3800, 1500], [1000, 1500], [5200, 1400], [2200, 600], [4000, 400], [6500, 1200], [8200, 2200], [7400, 3800], [2000, 3600], [5200, 3200], [9000, 600]]
   .flatMap(([cx, cy]) => [0, 1, 2, 3].map(k => [cx + k * 80, cy + (k % 2) * 6]))
   .filter(([x, y]) => !seaCell(Math.trunc(x / CELL), Math.trunc(y / CELL)));
 
 /** The copper traces under the sand: which line (1 power, 2 memory, 3 signal, 4 ROOT, 9 dim) and how far along. */
-let traces = null;
-export function traceMap() {
-  if (traces) return traces;
-  const id = new Uint8Array(CX * CY), ord = new Int16Array(CX * CY);
+let traces = null, whole = false;
+export function traceMap(lines = false) {
+  if (traces && (lines || whole)) return traces;
+  if (traces) return clearings();
+  const id = new Uint8Array(CX * CY), ord = new Int16Array(CX * CY), paths = [];
   const trace = (x0, y0, x1, y1, kind) => {
+    const path = [[x0, y0]];
     let x = x0, y = y0, n = 0;
     const dx = Math.sign(x1 - x0), dy = Math.sign(y1 - y0), bend = Math.trunc(Math.min(Math.abs(x1 - x0), Math.abs(y1 - y0)) / 3);
     while (x !== x1 || y !== y1) {
       if (inside(x, y) && id[y * CX + x] === 0) { id[y * CX + x] = kind; ord[y * CX + x] = n; }
       n++;
-      const rx = Math.abs(x1 - x), ry = Math.abs(y1 - y);
+      const rx = Math.abs(x1 - x), ry = Math.abs(y1 - y), ax = x, ay = y;
       if (rx > bend && rx > 0 && !(ry > 0 && rx <= bend)) x += dx;
       else if (rx > 0 && ry > 0) { x += dx; y += dy; } else if (ry > 0) y += dy; else x += dx;
+      const way = `${x - ax},${y - ay}`;
+      if (path.way !== undefined && path.way !== way) path.push([ax, ay]);
+      path.way = way;
     }
     if (inside(x1, y1)) { id[y1 * CX + x1] = kind; ord[y1 * CX + x1] = n; }
+    paths.push({ kind, pts: [...path, [x1, y1]] });
   };
   const c = v => Math.trunc(v / CELL), tx = c(TERM[0]), ty = c(TERM[1]);
   trace(tx, ty, c(CORE[0] + 70 + GW * GT), c(CORE[1] - 70 + GT * 1.5), 1);
   trace(tx, ty, c(MEM[0]), c(MEM[1]) + 8, 2);
   trace(tx, ty, c(ANT[0]), c(ANT[1]) + 10, 3);
   trace(tx, ty, c(CPU[0]), c(CPU[1]) + 40, 4);
-  const r = new JavaRandom(5150);
-  for (let k = 0; k < 70; k++) {
-    const x0 = 20 + r.nextInt(CX - 40), y0 = 20 + r.nextInt(CY - 40), len = 20 + r.nextInt(60);
-    const x1 = x0 + (r.next(1) !== 0 ? len : -len), y1 = y0 + (r.nextInt(3) - 1) * r.nextInt(40);
-    let wet = false;
-    for (let q = 0; q <= 10; q++) {
-      const x = x0 + Math.trunc((x1 - x0) * q / 10), y = y0 + Math.trunc((y1 - y0) * q / 10);
-      if (!inside(x, y) || seaCell(x, y)) wet = true;
-    }
-    if (!wet) trace(x0, y0, Math.max(1, Math.min(CX - 2, x1)), Math.max(1, Math.min(CY - 2, y1)), 9);
+  traces = { id, ord, paths };
+  return lines ? traces : clearings();
+}
+/** Marks (8) where nothing small lies: the wilds (sim/wilds.js) grow in thick groups with open ground between them, and keep off the big things. */
+function clearings() {
+  const { id } = traces;
+  whole = true;
+  for (let j = 0; j < CY; j += 4) for (let i = 0; i < CX; i += 4) {
+    const x = i * CELL + 20, y = j * CELL + 20;
+    if (noise(i / 34, j / 34, 131) > 0.6 && lakeAt(x, y) < -46 && lakeAt(x, y - 30) < -46 && !bigNear(x, y) && !inSight().some(s => Math.hypot(s.x - x, Y(s, y) - s.y) < s.r + 60)) continue;
+    for (let q = 0; q < 16; q++) { const c = (j + (q >> 2)) * CX + i + (q & 3); if (id[c] === 0) id[c] = 8; }
   }
-  return traces = { id, ord };
+  return traces;
 }
 
 // ---- places on this planet, as it lies ----
@@ -201,15 +323,23 @@ function create(state) {
   return ws;
 }
 
-/** The machines themselves; the sand is open. */
-function machine(ws, x, y) {
+/** The machines themselves; the sand is open. (A bug crawls in under the servers, so that a row of them never keeps you and it apart.) */
+function machine(ws, x, y, bug = false) {
   const box = (p, wide, up) => Math.abs(x - p[0]) < wide && y > Y(ws, p[1]) - up && y < Y(ws, p[1]) + 6;
-  return box(TERM, 40, 30) || box(CORE, 56, 40) || box(MEM, 88, 40) || box(ANT, 40, 24) || box(CPU, 132, 80)
-    || SERVERS.some(([a, b]) => Math.abs(x - a) < 30 && y > Y(ws, b) - 26 && y < Y(ws, b) + 4);
+  return box(TERM, 52, 34) || box(CORE, 60, 44) || box(MEM, 128, 44) || box(ANT, 64, 40) || box(CPU, 210, 100) || box(VAULT, 70, 50)
+    || (!bug && SERVERS.some(([a, b]) => Math.abs(x - a) < 34 && y > Y(ws, b) - 26 && y < Y(ws, b) + 4)) || inGiant(ws, x, y);
 }
 function solid(ws, x, y) {
   if (x < 20 || y < 20 || x > MW - 20 || y > MH - 20) return true;
-  return lakeCell(Math.floor(x / CELL), row(ws, Math.floor(y / CELL))) || machine(ws, x, y);
+  return inLake(ws, x, y) || machine(ws, x, y);
+}
+
+/** To the nearest open ground, for whoever finds a lake or a chip where they were standing. */
+function unstick(ws, p) {
+  for (let r = 16; r < 700; r += 16) for (let k = 0; k < 16; k++) {
+    const x = Math.round(p.x + Math.cos(k * 0.3927) * r), y = Math.round(p.y + Math.sin(k * 0.3927) * r);
+    if (!solid(ws, x, y) && !isSea(ws, x, y)) return Object.assign(p, { x, y });
+  }
 }
 
 function inReach(ws, player) {
@@ -365,7 +495,7 @@ function animals(state, ws, out) {
       k.run = 30 + Math.floor(rnd() * 50);
     }
     const speed = near ? 1.3 : 0.9, x = k.x + DIR[k.dir][0] * speed, y = k.y + DIR[k.dir][1] * speed;
-    if (isSea(ws, x, y) || machine(ws, x, y) || x < 20 || y < 20 || x > MW - 20 || y > MH - 20) { k.dir = (k.dir + 1) % 4; k.run = 20; continue; }
+    if (isSea(ws, x, y) || inLake(ws, x, y - FOOT) || machine(ws, x, y - FOOT) || x < 20 || y < 20 || x > MW - 20 || y > MH - 20) { k.dir = (k.dir + 1) % 4; k.run = 20; continue; }
     k.x = round(x);
     k.y = round(y);
     if (Math.hypot(k.x - k.body[0][0], k.y - k.body[0][1]) >= 12) { k.body.unshift([k.x, k.y]); k.body.length = Math.min(14, k.body.length); }
@@ -385,7 +515,7 @@ function animals(state, ws, out) {
     const v = Math.hypot(b.vx, b.vy);
     if (v > 1.3) { b.vx *= 1.3 / v; b.vy *= 1.3 / v; }
     const x = b.x + b.vx, y = b.y + b.vy;
-    if (!isSea(ws, x, y) && !machine(ws, x, y)) { b.x = round(x); b.y = round(y); } else { b.vx *= -1; b.vy *= -1; }
+    if (!isSea(ws, x, y) && !inLake(ws, x, y - FOOT) && !machine(ws, x, y - FOOT, true)) { b.x = round(x); b.y = round(y); } else { b.vx *= -1; b.vy *= -1; }
     b.vx = Math.round(b.vx * 100) / 100;
     b.vy = Math.round(b.vy * 100) / 100;
     if (p && Math.hypot(p.x - b.x, p.y - b.y) < 16 && b.cool === 0 && !(p.hitCool > 0)) { b.cool = 90; shock(ws, p, b.x, b.y, 25); }
@@ -446,12 +576,14 @@ export const circuitra = {
 
   arrive(state, ws, player) {
     Object.assign(player, { zapCharge: 0, zapCooldown: 87, zapFrom: null, mini: null });
-    tell(player, 'Circuitra: black sand to the horizon, and green sparks flickering under it, like a machine still dreaming.', 'Something close by is blinking. A terminal?');
+    tell(player, 'Circuitra: green circuit board to the horizon, and sparks running along it, like a machine still dreaming.', 'Something close by is blinking. A terminal?');
   },
 
+  wet: (ws, x, y) => isSea(ws, x, y), // (flying, you may cross it but not land on it)
   walked(state, ws, player) {
     for (const key of ['hitCool', 'mothCool', 'tpCool']) if (player[key] > 0) player[key]--;
     player.zapped ??= 0;
+    if (state.tick % 25 === 0 && !player.hover?.on && !player.fly && (inLake(ws, player.x, player.y) || inGiant(ws, player.x, player.y))) unstick(ws, player); // (a game saved before these stood here)
     if (isSea(ws, player.x, player.y) && !(player.hover?.on || player.untouched)) {
       Object.assign(player, { x: ws.home.x, y: ws.home.y, zapCharge: 0 });
       player.zapped++;

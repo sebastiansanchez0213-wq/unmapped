@@ -10,11 +10,13 @@ import * as Tide from './tidemother.js';
 import * as Cave from './seacave.js';
 import * as Pause from './pause.js';
 import * as Time from './tempustime.js';
-import * as Spark from './sparkking.js';
 import { kingJump } from './gambit.js';
 import { circuitra, PLACE, at as circuitAt } from './circuitra.js';
 import { mawBegin, RING, SHARDS, seaCave } from './osseon.js';
 import { gain } from './bag.js';
+import * as Works from './works.js';
+import { NEW_SIMS } from './newsims.js';
+import { toCity, toLeader } from './veldtlink.js';
 
 export const FIGHTS = [
   { id: 'shokking', name: 'THE SHOKKING', planet: 'Flesheng' },
@@ -23,13 +25,38 @@ export const FIGHTS = [
   { id: 'inkbeard', name: 'CAPTAIN INKBEARD', planet: 'Osseon' },
   { id: 'pause', name: 'THE PAUSE', planet: 'Tempus' },
   { id: 'puppet', name: 'THE PUPPET MASTER', planet: 'Empyrean' },
-  { id: 'spark', name: 'THE SPARK KING', planet: 'Primer' },
+  { id: 'leader0', name: 'THE HINGE', planet: 'Empyrean' },
+  { id: 'leader1', name: 'OLD MARIONETTE', planet: 'Empyrean' },
+  { id: 'leader2', name: 'THE LONG MASK', planet: 'Empyrean' },
+  { id: 'leader3', name: 'THE UNPICKER', planet: 'Empyrean' },
+  { id: 'vesper', name: 'VESPER', planet: 'Stormloom' },
+  { id: 'quiet', name: 'THE QUIET ONE', planet: 'Hush' },
+  { id: 'lure', name: 'THE LIGHTHOUSE', planet: 'Fathom' },
+  { id: 'cold', name: 'THE KING', planet: 'Coldcourt' },
 ];
 
 const put = (out, x, y) => out.forEach((p, k) => Object.assign(p, { x: Math.round(x + k * 36), y: Math.round(y), frozen: 0 }));
 const note = (out, text) => { for (const p of out) { p.notice = text; p.noticeId = (p.noticeId ?? 0) + 1; } };
 
+/** Down to one of the Works fights. The team fights need the rod too, so it is lent as in the story. */
+function worksJump(ws, out, id, end) {
+  ws.city = true;
+  for (const p of out) { delete p.ride; delete p.works; }
+  Works.toFight(ws, out, id);
+  const w = ws.works;
+  if (w.rod === 'none') w.rod = 'loan';
+  if (end) w.end = true; // one blow from done
+}
+
 const JUMPS = {
+  vesper(state, ws, out, me, end) {
+    ws.city = true;
+    for (const p of out) { delete p.ride; delete p.works; }
+    Works.toFight(ws, out, 'vesper'); if (ws.works.rod === 'none') ws.works.rod = 'loan';
+    if (end) ws.works.end = true; // one blow from done
+  },
+  // the cloud bosses under the sky city: the fight itself, with the cutscene before it skipped
+  squall(state, ws, out, me, end) { worksJump(ws, out, 'squall', end); },
   shokking(state, ws, out, me, end) {
     const [x, y] = King.stakeOf(ws);
     ws.meat = Math.max(ws.meat ?? 0, 1);
@@ -37,7 +64,7 @@ const JUMPS = {
     put(out, x, y + 40);
     King.summon(ws, me, out);
     if (!end) return;
-    Object.assign(ws.king, { state: 'stranded', t: 0, x, y: y - 150, tx: x, ty: y - 150, hits: 2 });
+    Object.assign(ws.king, { state: 'stranded', t: 0, x, y: y - 150, tx: x, ty: y - 150, hits: King.HITS - 1 });
     note(out, 'ONE CUT LEFT: HOLD E');
   },
 
@@ -89,16 +116,6 @@ const JUMPS = {
     note(out, 'NEARLY MIDNIGHT: HOLD E AT ITS HEART');
   },
 
-  spark(state, ws, out, me, end) { // (its `ws` is state.primer)
-    state.recall = null;
-    ws.kingBeaten = false;
-    Spark.begin(state, out);
-    if (!end) return;
-    Object.assign(ws.king, { s: 'spent', t: 0, cuts: Spark.CUTS - 1, x: Spark.START.x + 70, y: Spark.START.y });
-    for (const p of out) p.talk = null;
-    note(out, 'ONE STRING LEFT: PRESS E');
-  },
-
   puppet(state, ws, out, me, end) {
     delete ws.puppet;
     for (const p of out) delete p.puppet;
@@ -106,6 +123,14 @@ const JUMPS = {
     Boss.begin(ws, out);
     if (end) Boss.toTheEnd(ws, out);
   },
-};
 
-export const jump = (state, ws, out, me, id, end) => JUMPS[id]?.(state, ws, out, me, end);
+  /** The gate of the city in Empyrean, everything still to do. */
+  city(state, ws, out) { toCity(state, ws, out); },
+};
+for (const i of [0, 1, 2, 3]) JUMPS['leader' + i] = (state, ws, out, me, end) => toLeader(state, ws, out, i, end); // the city's four leaders
+
+/** The newer worlds set up their own fight: toBoss() in their sim. */
+export function jump(state, ws, out, me, id, end) {
+  if (JUMPS[id]) return JUMPS[id](state, ws, out, me, end);
+  const f = FIGHTS.find(q => q.id === id); NEW_SIMS[f?.planet]?.toBoss?.(state, ws, out, me, end);
+}

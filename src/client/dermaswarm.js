@@ -7,7 +7,7 @@ import { PAD, MW, MH } from '../sim/derma.js';
 import { PLACES } from '../sim/villages.js';
 import { spot, hash } from '../sim/smallplanet.js';
 import { rgb } from './g.js';
-import { sprite } from './planetdraw.js';
+import { standingLife } from './dermalife.js';
 
 // a dark, b skin, c pale, d fold, e white, f black, g red, h hair, i nail
 export const PAL = [rgb(66, 22, 34), rgb(204, 114, 108), rgb(240, 172, 158), rgb(158, 70, 82), rgb(248, 240, 220), rgb(16, 4, 10),
@@ -101,33 +101,5 @@ export function place(kind, home, n, h, clock, viewer) {
   return { x, y, up, face, frame, hidden };
 }
 
-/** Everything small and alive near the view, to be drawn in turn with whoever stands about. */
-export function standingSwarm(g, cx, cy, clock, viewer, keep) {
-  const out = [];
-  for (let j = Math.floor((cy - 200) / CELL); j <= Math.floor((cy + H + 220) / CELL); j++) {
-    for (let i = Math.floor((cx - 200) / CELL); i <= Math.floor((cx + W + 200) / CELL); i++) {
-      const home = spot(CELL, SEED, 0.92, i, j);
-      if (!home || keptOff(home[0], home[1]) || keep?.touches(home[0], home[1], 90, 40)) continue;
-      const h = home[2], kind = KINDS[Math.floor(hash(i, j, SEED + 1) * KINDS.length)];
-      const herd = kind.move === 'swarm' ? 9 + Math.floor(hash(i, j, SEED + 2) * 6)
-        : kind.move === 'watch' ? 1 + Math.floor(hash(i, j, SEED + 2) * 3) : 2 + Math.floor(hash(i, j, SEED + 2) * 3);
-      for (let n = 0; n < herd; n++) {
-        const c = place(kind, home, n, h, clock, viewer);
-        const at = keep ? keep.out(c.x, c.y, 20, 36 + c.up) : c; // they stop at the hull and gather there
-        if (!at) continue;
-        const x = Math.round((at.x - cx) / 3) * 3, y = Math.round((at.y - cy) / 3) * 3;
-        if (x < -60 || y < -20 || x > W + 60 || y > H + 110) continue;
-        const rows = c.hidden ? HOLE : kind.art[c.frame], px = 3, wide = rows[0].length * px;
-        out.push({
-          id: `swarm ${i},${j},${n}`,
-          y: at.y - (kind.move === 'swarm' ? 8 : 0),
-          draw: () => {
-            if (!c.hidden && kind.move !== 'swarm') { g.color(90, 30, 36, 70); g.fill(x - wide / 2 + 3, y - 3, wide - 6, 6); }
-            sprite(g, rows, PAL, x, y - Math.round(c.up / 3) * 3, px, c.face < 0);
-          },
-        });
-      }
-    }
-  }
-  return out;
-}
+/** Everything small and alive near the view: Derma's own herds are in dermalife.js. (KINDS, PAL and place are for other planets.) */
+export const standingSwarm = (g, cx, cy, clock, viewer, keep) => standingLife(g.ctx, cx, cy, clock, viewer, keep);

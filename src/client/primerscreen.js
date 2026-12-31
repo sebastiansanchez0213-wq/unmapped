@@ -1,12 +1,14 @@
 // Standing on PRIMER (the drawing of Primer.java). The camera follows this player. The rocket console, tools
 // menu, bag, detector, notepad and Pip's speech box are this player's own; the lessons are shared.
 
+import { moveInput, drawMoves, hudMoves, moveMenuUp } from './moveart.js';
 import { drawGeared } from './worngear.js';
 import { Overlook } from './overlook.js';
 import { bloomStanding, lifeStanding } from './goodart.js';
 import { drawTells, drawMiniTells } from './tells.js';
 import { Strings } from './strings.js';
 import { took } from '../sim/worn.js';
+import { inRing } from '../sim/works.js';
 import { ArkPanel, arkStanding, arkHud } from './arkart.js';
 import { shipKeep } from '../sim/shipzone.js';
 import * as Ark from '../sim/ark.js';
@@ -14,6 +16,8 @@ import { VIEW_W as W, VIEW_H as H } from '../sim/space.js';
 import * as P from '../sim/primer.js';
 import { WORLDS } from '../sim/worlds.js';
 import { ART } from './worldart.js';
+import { bindPrimer } from './testart.js';
+import * as Art from './primerart.js';
 import { apart } from './apart.js';
 import { ChessDuel } from './chessgame.js';
 import { shadow } from './planetdraw.js';
@@ -24,15 +28,12 @@ import { drawCrewMember } from './outfitart.js';
 import { wildStanding, wildArrow } from './tameart.js';
 import { drawHelper } from './helperart.js';
 import { drawKingGround, kingStanding } from './sparkart.js';
-import { drawDepth, palStanding, followers, palBar } from './palsart.js';
-import { palRows } from '../sim/pals.js';
 import { drawDialogue, inRect, dialogueOver } from './widgets.js';
 import { Inventory, picture } from './inventory.js';
 import { ChoiceBox } from './choicebox.js';
 import { BugDesktop } from './bugdesktop.js';
 import { sfx } from './audio.js';
 import { underClump } from './swarmart.js';
-import { JavaRandom } from '../sim/rng.js';
 import { hintFor } from './hints.js';
 import { SIZES, ZOOMS } from '../sim/hover.js';
 
@@ -44,9 +45,9 @@ const SAY = [
   ["PIP: Oh! A pilot! Hello hello! I'm Pip, a Lusk, from the city of Ysmere, very far away.", 'This is PRIMER, where new pilots learn. Walk with WASD or the arrow keys, and come say hi!'],
   ["PIP: You walk like a natural! Lusk have five legs, so I'm a bit jealous. First things first: your ROCKET.", "CLICK on your rocket with the mouse. Its console opens: that's where you keep things and analyse things."],
   ["PIP: That's the console! Click CARGO & ANALYSIS. Then the CARGO tab: your rocket came packed with tools.", 'Select the ROCKET DETECTOR and press TAKE OUT. Then do the same for the ANALYSIS TOOL. (You can carry 3 tools: the bag is one.)'],
-  ["PIP: Kitted out! See the notepad in the top left? It tells you what each planet wants from you.", 'Press J to hide it, then J again to bring it back. I lose mine all the time.'],
-  ['PIP: Now hold SHIFT or SPACE to SPRINT. Race me to the flag!', 'Sprinting tires you out, but your breath comes back when you stop.'],
-  ["PIP: Whoosh! We're far from the rocket now. Planets are BIG: it's easy to get lost.", 'Press F (or click yourself) to see your tools, and click the ROCKET DETECTOR. It points the way home and says how far.'],
+  ["PIP: Kitted out! See the notepad in the top left? It tells you what each planet wants from you.", 'Press J to hide it, then J again to bring it back. I lose mine all the time.', 'EVERY KEY: E uses and picks up. F opens your bag. M is the map. Q is your mask, G your strings. SPACE and CLICK are your two attacks.', 'TAB turns your power on and off. SHIFT sprints. I is where you choose your attacks. Every key is in SETTINGS, then CONTROLS, and you can change any of them.'],
+  ['PIP: Now hold SHIFT to SPRINT. Race me to the flag!', 'Sprinting tires you out, but your breath comes back when you stop.'],
+  ["PIP: Whoosh! We're far from the rocket now. Planets are BIG: it's easy to get lost.", 'Press F to see your tools, and click the ROCKET DETECTOR. It points the way home and says how far.'],
   ['PIP: Never lost again! Planets are full of things to collect. See that glowing cube? I polished it myself.', 'Walk up to it, and when the little arrow points at it, press E to pick it up.'],
   ["PIP: Got it! It's in your BAG now. Press F, then click the BAG to look inside.", 'Everything you pick up goes in there.'],
   ['PIP: Now the clever bit: your ANALYSIS TOOL. In the bag, select the cube and press ANALYZE.', "It works on in the background while you play, and tells you when it's done. Analysed things go in your DISCOVERIES (NOTES)."],
@@ -57,14 +58,7 @@ const SAY = [
     "When you want to LAUNCH, walk inside to NAVIGATION and sit in the pilot seat. This is where I leave you: I'm off home to Ysmere. Bye, pilot!"],
 ];
 
-// the practice cube's picture, from ExtraItems
-const CUBE_ART = ['................', '................', '......aaaa......', '....aabbbbaa....', '..aabbccccbbaa..', '..abbccddccbba..', '..abccddddccba..', '..abbccddccbba..',
-  '..abbbccccbbba..', '..aabbbbbbbbaa..', '....aabbbbaa....', '......aaaa......', '................', '................', '................', '................'];
-const CUBE_COLOURS = { a: 'rgb(40,120,90)', b: 'rgb(90,220,170)', c: 'rgb(190,255,230)', d: 'rgb(250,255,250)' };
 const PIP_W = 76, PIP_H = 70; // one picture in assets/pip.png (made by YsmereArt itself): row 0 faces right, row 1 left
-
-const random = new JavaRandom(7);
-const FLOWERS = Array.from({ length: 160 }, () => [random.nextDouble() * P.MAP_W, random.nextDouble() * P.MAP_H, random.nextInt(4)]);
 
 export class PrimerScreen {
   constructor(rocket, pip, deck) {
@@ -72,6 +66,7 @@ export class PrimerScreen {
     this.pip = pip;
     this.deck = deck; // draws the ship that stands on this ground
     deck.planet = this;
+    bindPrimer((g, cx, cy, clock) => { const p = this.p0; if (!p) return; Art.ground(g, cx, cy); Art.flat(g, p, cx, cy, clock); Art.standing(g, p, cx, cy, clock).sort((a, b) => a.y - b.y).forEach(s => s.draw()); }, (g, cx, cy) => Art.ground(g, cx, cy)); // (for the TEST world: the whole place, and its bare ground)
     this.detector = false;
     this.notes = true;
     this.heard = -1; // the lesson Pip has already spoken about
@@ -135,7 +130,7 @@ export class PrimerScreen {
     }
 
     const feet = this.walked;
-    const sprinting = input.held.has(' ') && !player.winded && player.stamina > 0;
+    const sprinting = input.held.has('shift') && !player.winded && player.stamina > 0;
     if (!player.moving) Object.assign(feet, { frame: 0, timer: 0 });
     else if (player.face !== feet.face) Object.assign(feet, { face: player.face, frame: 0, timer: 0 });
     else if (++feet.timer >= (sprinting ? 10 : 15)) { feet.timer = 0; feet.frame = 1 - feet.frame; sfx('step', 28); }
@@ -166,6 +161,12 @@ export class PrimerScreen {
     const commands = [];
     const clicks = [...input.clicks];
 
+    // Q skips a cutscene (and does nothing else while one is on)
+    const inScene = (state.landed === 'Stormloom' && player.frozen > 0 && !!state.worlds?.Stormloom?.works?.scene)
+      || (!!player.puppet && state.worlds?.Empyrean?.puppet?.cine !== undefined);
+    if (inScene && pressed.has('q')) { pressed.delete('q'); commands.push({ type: 'skipScene' }); sfx('select', 60); }
+    if (inScene && state.landed === 'Stormloom' && clicks.length) { commands.push({ type: 'use' }); clicks.length = 0; } // a click moves a cutscene on, as E does
+
     if (!player.mini?.id) this.mini = null;
     else { // a mini game (the vault's computer, the Black King's board) takes the whole screen
       if (this.mini?.n !== player.mini.n) this.mini = { n: player.mini.n, game: player.mini.id === 'chess' ? new ChessDuel(player.mini.army) : new BugDesktop(), done: false };
@@ -175,6 +176,20 @@ export class PrimerScreen {
       if (won !== undefined) { this.mini.done = true; commands.push({ type: 'miniDone', won, auto: !!state.auto }); }
       return commands;
     }
+
+    // abilities: Z and C aimed with the mouse, a click on a creature locks on, 1 and 2 by a hidden one, I for the admin list
+    const zm = this.zoom ?? 1;
+    // a click only attacks out in the open: not with a panel, map or speech up, and not on yourself or the rocket
+    const screenUp = !!(this.talk.length || ART[state.landed]?.captures?.() || this.inventory.panel || player.choice || player.worn || this.ark.up);
+    const onMine = player.area === 'planet' && input.clicks.some(click => {
+      const c = { x: (click.x - W / 2) / zm + W / 2 + this.camera.x, y: (click.y - H / 2) / zm + H / 2 + this.camera.y }, at = P.shipPlace(state).console;
+      return ART[state.landed]?.takes?.(click) || inRect(c, { x: player.x - 30, y: player.y - 30, w: 60, h: 60 }) || inRect(c, { x: at.x - 32, y: at.y - 92, w: 64, h: 98 });
+    });
+    const moved = moveInput(input, state, player, m => ({ x: (m.x - W / 2) / zm + W / 2 + this.camera.x, y: (m.y - H / 2) / zm + H / 2 + this.camera.y + (player.lift ?? 0) }), this.strings.seen,
+      player.area === 'planet' && !ART[state.landed]?.busy?.() && !screenUp && !onMine && state.landed !== 'Doodlum');
+    commands.push(...moved);
+    for (let i = clicks.length - 1; i >= 0; i--) if (moved.used.has(clicks[i])) clicks.splice(i, 1); // (that click was the lock's)
+    if (moveMenuUp()) { this.keys(player, 0, 0, false, false, commands); return commands; }
 
     if (this.ark.update(input, state)) { // looking through the Ark: you stand still
       this.keys(player, 0, 0, false, false, commands);
@@ -212,7 +227,7 @@ export class PrimerScreen {
     if (player.choice && !primer) { // a choice waits for an answer before anything else
       this.keys(player, 0, 0, false, false, commands);
       if (this.talk.length === 0) this.choice.update(input, player.choice, commands);
-      else if (pressed.has('enter') || clicks.some(c => c.y > H - 110)) { this.talk.shift(); this.typed = 0; }
+      else if (pressed.has('enter') || clicks.length) { this.talk.shift(); this.typed = 0; }
       return commands;
     }
     const hint = { x: 8 + 49, y: 92 + this.hintY, w: 70, h: 15 };
@@ -257,7 +272,7 @@ export class PrimerScreen {
       sfx('deny', 60);
     }
 
-    if (this.talk.length > 0 && !inv.panel && (pressed.has('enter') || missed.some(c => c.y > H - 110))) {
+    if (this.talk.length > 0 && !inv.panel && (pressed.has('enter') || missed.length)) {
       this.talk.shift();
       this.typed = 0;
       missed.length = 0;
@@ -270,14 +285,14 @@ export class PrimerScreen {
     else if (held.has('s') || held.has('arrowdown')) y = 1;
     if (inv.holds) { x = 0; y = 0; }
     if (this.turnAng != null && player.area === 'planet') [x, y] = [-y || 0, x]; // the camera is turned a quarter: up on the screen is east in the world
-    this.keys(player, x, y, held.has('e') && !wasOpen, held.has('shift') || held.has(' '), commands);
+    this.keys(player, x, y, held.has('e') && !wasOpen, held.has('shift'), commands);
 
     if (pressed.has('f')) inv.toggle(commands);
     if (pressed.has('g') && player.area === 'planet' && state.landed !== 'Empyrean' && !inv.panel && p.bag.includes('microbot_clump')) { commands.push({ type: 'swarm' }); sfx('select', 60); } // the Planet Clump
     // what you took from him: Q puts it on or off (R, the mask's view, is above; long strings are below)
     if (took(state) && player.area === 'planet' && pressed.has('q')) { commands.push({ type: 'wear' }); sfx('select', 60); }
 
-    // a click on yourself opens your things; a click on the rocket opens its console, as in the game
+    // a click on the rocket opens its console, as in the game (a click on yourself does nothing: F opens your things)
     const { console } = P.shipPlace(state);
     const zoom = this.zoom ?? 1, unzoom = c => ({ x: (c.x - W / 2) / zoom + W / 2, y: (c.y - H / 2) / zoom + H / 2 });
     const rx = console.x - this.camera.x, ry = console.y - this.camera.y;
@@ -286,9 +301,7 @@ export class PrimerScreen {
       let c = unzoom(click);
       if (this.turnAng != null && player.area === 'planet') c = { x: W / 2 - (c.y - H / 2), y: H / 2 + (c.x - W / 2) }; // back into the world's own direction
       if (inv.panel || ART[state.landed]?.captures?.()) break;
-      if (state.landed === 'Circuitra' && player.area === 'planet') commands.push({ type: 'palClick', x: c.x + this.camera.x, y: c.y + this.camera.y });
-      if (inRect(c, { x: px - 30, y: py - 30, w: 60, h: 60 })) inv.toggle(commands);
-      else if (inRect(c, { x: rx - 32, y: ry - 92, w: 64, h: 98 })) { sfx('open', 70); inv.open('console', commands); }
+      if (inRect(c, { x: rx - 32, y: ry - 92, w: 64, h: 98 })) { sfx('open', 70); inv.open('console', commands); }
     }
 
     if (player.area === 'planet') {
@@ -322,17 +335,13 @@ export class PrimerScreen {
     // who is looking, as a place on the planet: aboard, the ship's own coordinates are shifted onto it
     this.viewer = mine.area === 'planet' ? mine : { x: mine.x + place.x, y: mine.y + place.y };
 
-    if (mine.deep) { // below the ground: nothing of the planet shows
-      drawDepth(g, state, mine, cx, cy, (o, x, y) => drawCrewMember(ctx, o.outfit, x, y, 60, o.face, false, o.moving ? Math.trunc(clock / 15) % 2 : 0));
-      return;
-    }
     ctx.save();
     ctx.globalAlpha = fade;
     this.strings.begin(ctx, state, cx, cy);
     if (primer) {
-      this.drawGround(g, p, cx, cy);
+      Art.ground(g, cx, cy);
       if (p.king) drawKingGround(g, p.king, cx, cy, clock);
-      else this.drawThings(g, p, cx, cy, clock);
+      else Art.flat(g, p, cx, cy, clock);
     } else ART[state.landed].paint(g, state.worlds[state.landed], cx, cy, clock, this.viewer);
     this.drawDrops(g, state, cx, cy);
     // outside, only the compact hull shows; the whole deck is drawn once you are aboard
@@ -354,17 +363,20 @@ export class PrimerScreen {
         y: at.y,
         draw: () => {
           const x = Math.round(at.x - cx), y = Math.round(at.y - cy);
+          const faint = o.jar && state.landed !== 'Hush' && o.area === 'planet' ? (o.jar.late && clock % 10 < 5 ? 0.7 : o.id === (me?.id ?? me) ? 0.3 : 0.08) : 1; // (out of the bottled quiet: hardly there)
+          if (faint < 1) ctx.globalAlpha = faint;
           if (o.area === 'planet') { underClump(g, o, x, y, clock); ART[state.landed]?.under?.(g, o, x, y, state.worlds[state.landed]); }
           const size = o.hover?.on ? SIZES[o.hover.size] : 1; // hovermode: you stand on the same spot, bigger or smaller
           shadow(g, x, y + 26, 34 * size);
           if (o.bot) drawHelper(ctx, o.kind, x, y, o.face, o.moving, clock);
           else {
             const walking = o.moving && !(o.area === 'planet' && ART[state.landed]?.riding?.(state.worlds[state.landed], o)) ? Math.trunc(clock / 15) % 2 : 0;
-            const up = this.strings.legs(g, state, o, me, x, y, cx, cy); // carried on its tentacles
-            drawGeared(ctx, g, state, o, x, y + 30 - 30 * size - (o.lift ?? 0) - up, 60 * size, clock, up ? 0 : walking,
+            const up = this.strings.hang(g, state, o, me, x, y, cx, cy); // the golden strings
+            drawGeared(ctx, g, state, o, x, y + 30 - 30 * size - (o.lift ?? 0) - (o.floatY ?? 0) - up, 60 * size, clock, up || o.floatY ? 0 : walking,
               (px, py, face, frame) => drawCrewMember(ctx, o.outfit, px, py, 60 * size, face, false, frame));
           }
           if (o.area === 'planet') ART[state.landed]?.over?.(g, o, x, y, state.worlds[state.landed]);
+          if (faint < 1) ctx.globalAlpha = 1;
           if (outside && o.stamina < 1) { // the breath bar, under your feet
             g.color(20, 16, 12, 200); g.fill(x - 18, y + 28, 36, 4);
             g.color(...(o.winded ? [220, 80, 60] : [240, 210, 90])); g.fill(x - 17, y + 29, Math.round(34 * o.stamina), 2);
@@ -373,26 +385,25 @@ export class PrimerScreen {
         },
       };
     });
-    const things = primer ? [] : [...ART[state.landed].standing?.(g, state.worlds[state.landed], cx, cy, clock, this.viewer, shipKeep(state)) ?? [],
+    const things = primer ? p.king ? [] : Art.standing(g, p, cx, cy, clock) : [...ART[state.landed].standing?.(g, state.worlds[state.landed], cx, cy, clock, this.viewer, shipKeep(state), state) ?? [],
       ...arkStanding(g, state, this.viewer, cx, cy, clock), ...wildStanding(ctx, state, cx, cy, clock)];
     things.push(...bloomStanding(g, state, cx, cy)); // what came up where you flew
-    things.push(...palStanding(g, state, cx, cy));
-    if (mine.area === 'planet') things.push(...followers(g, state, mine, cx, cy));
     // the rocket and Pip are things like any other to the strings
     things.push({ id: 'rocket', y: place.console.y, draw: () => this.drawRocket(g, place.console.x - cx, place.console.y - cy) });
     if (primer && p.king) things.push(kingStanding(g, p.king, cx, cy, clock));
     if (primer && !p.pipGone && !p.king) things.push({ id: 'pip', y: p.tutor.y - 6, draw: () => this.drawPip(g, p, cx, cy, clock) });
     standing = standing.concat(this.strings.arrange(ctx, state, things, cx, cy), lifeStanding(g, state, cx, cy)); // moved ones where they were put
+    drawMoves(ctx, state, cx, cy, clock, state.landed, 'ground');
     standing.sort((a, b) => a.y - b.y).forEach(s => s.draw());
+    drawMoves(ctx, state, cx, cy, clock, state.landed, 'air', mine);
     wildArrow(ctx, state, cx, cy);
-    if (mine.area === 'planet') palBar(g, mine, cx, cy);
-    if (primer && !p.king) apart('sparkbot', () => this.drawBot(g, p, cx, cy, clock));
+    if (primer && !p.king) apart('sparkbot', () => Art.bot(g, p, cx, cy, clock));
     this.strings.end();
   }
 
   draw(ctx, state, me) {
     const player = state.players[me];
-    const p = state.primer;
+    const p = this.p0 = state.primer;
     const g = new G(ctx);
     ctx.imageSmoothingEnabled = false;
     if (this.mini && player.mini?.id) {
@@ -400,7 +411,8 @@ export class PrimerScreen {
       return drawMiniTells(g, player.mini.id, state.tick);
     }
     const held = ART[state.landed]?.camera?.(state.worlds[state.landed], player); // a stage that holds the view still
-    const cx = Math.round((held?.x ?? player.x) - W / 2), cy = Math.round((held?.y ?? player.y) - H / 2);
+    const high = !held && state.landed === 'Stormloom' ? player.lift ?? 0 : 0; // up on a cloud you are drawn that far above the spot you stand on: the view rises with you, so you stay in the middle
+    const cx = Math.round((held?.x ?? player.x) - W / 2), cy = Math.round((held?.y ?? player.y) - high - H / 2);
     this.camera = { x: cx, y: cy };
 
     // hovermode's zoom: everything on the ground is drawn bigger or smaller about the middle of the screen
@@ -432,13 +444,14 @@ export class PrimerScreen {
         drawTells(g, state, cx, cy); // small signs of who holds the bosses' strings
         this.strings.draw(g, state, me, cx, cy);
         if (ang != null) ctx.restore();
-        if (ang != null && art?.sideways) { this.turnBegin(ctx, ang); art?.shade?.(g, ws, player.x - cx, player.y - cy, state.tick, player); ctx.restore(); } // (the words lie on their side too)
-        else art?.shade?.(g, ws, player.x - cx, player.y - cy, state.tick, player);
+        if (ang != null && art?.sideways) { this.turnBegin(ctx, ang); art?.shade?.(g, ws, player.x - cx, player.y - cy, state.tick, player, state); ctx.restore(); } // (the words lie on their side too)
+        else art?.shade?.(g, ws, player.x - cx, player.y - cy, state.tick, player, state);
       }
     }
 
-    if (took(state) && player.area === 'planet') {
-      const mine = took(state) === 'mask' ? `Q: MASK AND HAT ${player.worn ? 'ON' : 'OFF'}${player.worn ? (this.strings.out ? '    G: TENTACLES ON  (CLICK LEFT OR RIGHT: THAT STRING CATCHES / SETS DOWN. CLICK YOURSELF: SWING)    R: HIS VIEW' : '    G: TENTACLES    R: HIS VIEW') : ''}` : `Q: WINGS ${player.worn ? 'ON' : 'OFF'}`;
+    const fighting = state.landed === 'Stormloom' && inRing(player.x, player.y); // nothing on the screen but the fight
+    if (!fighting && took(state) && player.area === 'planet') {
+      const mine = took(state) === 'mask' ? `Q: MASK AND HAT ${player.worn ? 'ON' : 'OFF'}${player.worn ? (this.strings.out ? '    G: STRINGS ON   CLICK: CATCH / SET DOWN   R: VIEW' : '    G: GOLDEN STRINGS    R: HIS VIEW') : ''}` : `Q: WINGS ${player.worn ? 'ON' : 'OFF'}`;
       g.shadowed(mine, 14, H - 22, 1, '#ffe08a');
     }
     if (ang != null) this.turnBegin(ctx, ang);
@@ -456,17 +469,19 @@ export class PrimerScreen {
     if (ang != null) ctx.restore();
     ctx.restore();
     const ui = (c, gg) => { // the banner, the notepad, what people say and the question boxes
-      if (!player.deep) this.drawBanner(gg, state);
+      if (!player.deep && !fighting) this.drawBanner(gg, state);
       if (!player.deep && !this.inventory.panel && this.talk.length === 0) art?.hud?.(gg, state.worlds[state.landed]);
     };
     const upright = (c, gg) => { // the notepad, what people say and the question boxes stay upright, to be read
-      if (this.notes && !this.inventory.panel && !held && !player.deep && !art?.captures?.()) this.drawNotes(gg, state); // (a full map hides it)
+      if (this.notes && !fighting && !this.inventory.panel && !held && !player.deep && !art?.captures?.()) this.drawNotes(gg, state); // (a full map hides it)
       if (!this.inventory.panel && this.talk.length > 0) drawDialogue(c, this.talk[0], this.typed);
-      else if (!this.inventory.panel && player.choice && state.landed !== 'Primer') this.choice.draw(gg, player.choice);
+      else if (!this.inventory.panel && player.choice && state.landed !== 'Primer') this.choice.draw(gg, player.choice, player);
     };
     if (ang != null && art?.sideways) this.sidewaysUi(ctx, ang, ui); else ui(ctx, g);
     upright(ctx, g);
     if (!this.inventory.panel && !held && this.talk.length === 0) arkHud(g, state, player);
+    if (!this.inventory.panel && !held && this.talk.length === 0) hudMoves(ctx, state, player);
+    if (player.area === 'planet') ART[state.landed]?.page?.(g, state);
     if (this.inventory.panel) this.inventory.draw(ctx, state, player);
     this.ark.draw(g, state, state.tick);
     this.overlook.draw(g, state);
@@ -601,76 +616,6 @@ export class PrimerScreen {
     g.ctx.textAlign = 'left';
     g.ctx.fillText('E', x + 10, y + 15);
   }
-  drawGround(g, p, cx, cy) {
-    const T = 40;
-    for (let y = Math.floor(cy / T); y <= (cy + H) / T; y++) {
-      for (let x = Math.floor(cx / T); x <= (cx + W) / T; x++) {
-        const wx = x * T + 20, wy = y * T + 20, odd = (x + y) % 2 === 0;
-        const out = wx < 160 || wy < 420 || wx > P.MAP_W - 160 || wy > 980;
-        const path = !out && Math.abs(wy - 690) < 50;
-        const yard = !out && !path && wx > P.YARD_X0 && wx < P.YARD_X1;
-        g.color(...(out ? (odd ? [46, 40, 86] : [52, 44, 94]) : path ? (odd ? [196, 170, 120] : [186, 160, 112])
-          : yard ? (odd ? [120, 120, 128] : [110, 110, 118]) : odd ? [98, 170, 96] : [90, 160, 88]));
-        g.fill(x * T - cx, y * T - cy, T, T);
-        if (out && mod(x * 7 + y * 3, 5) === 0) { g.color(90, 50, 120); g.oval(x * T - cx + 6, y * T - cy + 6, 27, 27); }
-      }
-    }
-    const petals = [[250, 240, 120], [250, 150, 170], [230, 230, 250], [250, 180, 90]];
-    for (const [x, y, kind] of FLOWERS) {
-      if (x < 160 || y < 420 || x > P.MAP_W - 160 || y > 980 || Math.abs(y - 690) < 55) continue;
-      apart(`flower ${x},${y}`, () => { g.color(...petals[kind]); g.fill(Math.trunc(x - cx), Math.trunc(y - cy), 4, 4); });
-    }
-  }
-
-  drawThings(g, p, cx, cy, clock) {
-    const signs = [['YOUR ROCKET', 560, [P.ROCKET, P.TOOLS]], ['NOTEPAD', 640, [P.NOTE]], ['SPRINT TRACK', 1240, [P.SPRINT]], ['PICK UP', 1420, [P.PICK]],
-      ['BAG + ANALYSIS', 1600, [P.BAG, P.ANALYSE]], ['HOLD E', 1780, [P.CRATE]], ['DANGER YARD', 1900, [P.DANGER]], ['TELEPORT', 2480, [P.TELEPORT]]];
-    for (const [text, at, lit] of signs) {
-      const w = Math.max(40, textWidth(text) + 10), x = at - 40 - cx, y = 610 - cy;
-      apart(`sign ${text}`, () => {
-        g.color(90, 64, 40); g.fill(x + w / 2 - 2, y + 12, 4, 22);
-        g.color(...(lit.includes(p.step) ? [255, 236, 150] : [220, 196, 140])); g.fill(x, y, w, 14);
-        g.color(90, 64, 40); g.rect(x, y, w - 1, 13);
-        g.text(text, x + 5, y + 4, 1, rgb(60, 40, 30));
-      });
-    }
-    const fx = P.FLAG.x - cx, fy = P.FLAG.y - cy;
-    apart('flag', () => {
-      g.color(60, 50, 40); g.fill(fx, fy - 70, 4, 70);
-      g.color(...(p.step > P.SPRINT ? [120, 230, 120] : [240, 80, 80])); g.fill(fx + 4, fy - 70, 30, 18);
-    });
-
-    if (!p.crateBroken) apart('crate', () => {
-      const x = P.CRATE_AT.x - 28 - cx, y = P.CRATE_AT.y - 46 - cy;
-      g.color(110, 70, 40); g.fill(x, y, 56, 50);
-      g.color(150, 100, 56); g.fill(x + 3, y + 3, 50, 44);
-      g.color(110, 70, 40); g.fill(x, y + 23, 56, 4); g.fill(x + 26, y, 4, 50);
-      if (p.crate > 0) { g.color(0, 0, 0, 160); g.fill(x, y - 14, 56, 8); g.color(150, 255, 160); g.fill(x + 1, y - 13, 54 * p.crate / P.CRATE_TICKS, 6); }
-    });
-
-    // the yard's fence and gate
-    g.color(80, 60, 40);
-    g.fill(P.YARD_X0 - cx - 3, 420 - cy, 6, 180); g.fill(P.YARD_X0 - cx - 3, 800 - cy, 6, 180);
-    g.color(...(p.step >= P.DANGER ? [120, 200, 120] : [160, 60, 50])); g.fill(P.GATE_X - cx - 4, 420 - cy, 8, 560);
-    if (p.step >= P.DANGER) { g.color(98, 170, 96); g.fill(P.GATE_X - cx - 4, 600 - cy, 8, 200); }
-
-    const rx = P.RING.x - cx, ry = P.RING.y - cy;
-    apart('ring', () => {
-      g.color(20, 40, 50); g.oval(rx - 33, ry - 17, 66, 34);
-      g.color(60, 220, 190); g.oval(rx - 30, ry - 15, 60, 30);
-      g.color(170, 255, 236); g.oval(rx - 15, ry - 7, 30, 15);
-    });
-
-    if (p.cubeOut) apart('cube', () => {
-      const x = P.CUBE.x - cx - 14, y = P.CUBE.y - cy - 14;
-      CUBE_ART.forEach((row, j) => [...row].forEach((c, i) => {
-        if (c === '.') return;
-        g.color(CUBE_COLOURS[c]);
-        g.fill(x + Math.floor(i * 28 / 16), y + Math.floor(j * 28 / 16), 2, 2);
-      }));
-    });
-  }
-
   /** Things put down out of the bag, on whichever planet they were left. */
   drawDrops(g, state, cx, cy) {
     for (const drop of state.primer.drops) {
@@ -681,11 +626,7 @@ export class PrimerScreen {
         if (image.complete && image.naturalWidth) g.ctx.drawImage(image, drop.x - cx - 14, drop.y - cy - 14, 28, 28);
         continue;
       }
-      CUBE_ART.forEach((row, j) => [...row].forEach((c, i) => {
-        if (c === '.') return;
-        g.color(CUBE_COLOURS[c]);
-        g.fill(drop.x - cx - 14 + Math.floor(i * 28 / 16), drop.y - cy - 14 + Math.floor(j * 28 / 16), 2, 2);
-      }));
+      g.ctx.drawImage(Art.cube(), Math.round(drop.x - cx) - 21, Math.round(drop.y - cy) - 26, 42, 48);
     }
   }
 
@@ -713,18 +654,6 @@ export class PrimerScreen {
       g.text('!', x - 2, top - 22, 2, rgb(255, 220, 90));
     }
   }
-  drawBot(g, p, cx, cy, clock) {
-    const x = P.BOT_X - cx, y = p.bot.y - cy;
-    if (x < -100 || x > W + 100) return;
-    g.color(255, 230, 90, 40 + (clock % 20) * 3); g.oval(x - 80, y - 80, 160, 160);
-    g.color(255, 230, 90, 120); g.ring(x - 80, y - 80, 160, 160);
-    g.color(80, 80, 90); g.fill(x - 15, y - 18, 30, 24);
-    g.color(200, 60, 60); g.fill(x - 9, y - 12, 18, 6);
-    g.color(255, 240, 140); g.fill(x - 1, y - 27, 3, 9);
-    g.color(255, 250, 180);
-    for (let k = 0; k < 5; k++) { const a = clock * 0.3 + k * 1.3; g.fill(x + Math.cos(a) * 27, y - 6 + Math.sin(a) * 18, 3, 3); }
-  }
-
   /** PlanetGoals' notepad: ruled paper on a spiral, at (8, 92). */
   drawNotes(g, state) {
     const p = state.primer;
@@ -736,7 +665,6 @@ export class PrimerScreen {
       for (let k = p.step; k < Math.min(LESSON.length, p.step + 3); k++) goals.push([`${k + 1}. ${LESSON[k]}`, false]);
     }
     goals.push(['THEN LIFT OFF FROM THE PILOT SEAT', false]);
-    goals.push(...palRows(state));
     if (Ark.open(state) && state.landed) { // after the end: what is left to finish it for good (no hints for these lines)
       if (Ark.tubes().some(t => t.world === state.landed)) {
         const left = Ark.leftOn(state, state.landed).length;

@@ -6,7 +6,7 @@
 // ending (V) is at the top.
 
 import { VIEW_W as W, VIEW_H as H } from '../sim/space.js';
-import { ZOOMS, SIZES, SPEEDS, GIVE, giveName } from '../sim/hover.js';
+import { ZOOMS, SIZES, SPEEDS, GIVE, giveName, CITY_LIST } from '../sim/hover.js';
 import { FIGHTS } from '../sim/bossjump.js';
 import { PLANETS, isDone, level, label } from '../sim/starchart.js';
 import { CARDS, planetPicture } from './planetcards.js';
@@ -30,23 +30,41 @@ const furthest = n => Math.max(0, n * STEP + 2 - LIST.h);
 const card = (i, scroll = 0) => ({ x: LIST.x + 6, y: LIST.y + 4 + i * STEP - scroll, w: LIST.w - 12, h: BAR });
 const visit = r => ({ x: r.x + 308, y: r.y + 28, w: 76, h: 17 });
 const complete = r => ({ x: r.x + 392, y: r.y + 28, w: 96, h: 17 });
+const skyCity = r => ({ x: r.x + r.w - 372, y: r.y + 14, w: 156, h: 17 }); // on Stormloom's bar
 const EVERYTHING = { x: 664, y: 12, w: 248, h: 26 }; // skip to the Everything ending
+/** Each city's button sits on its own world's bar (the sky city has its own, lower down). */
+const cityButtons = (name, r) => CITY_LIST.filter(c => c.planet === name && c.id !== 'sky').map((c, i, all) => { const w = all.length > 3 ? 50 : all.length > 2 ? 64 : 90; return { id: c.id, text: c.name, x: r.x + 308 + i * (w + (w > 50 ? 6 : 3)), y: r.y + 7, w, h: 16 }; });
 const SHORT = { soulmaw: 'SOULMAW', inkbeard: 'INKBEARD' }; // two bosses share a card there
 /** The boss buttons at the right of a planet's bar: each boss there, with where its START and END are. */
-const fights = (name, r) => FIGHTS.filter(f => f.planet === name).map((f, k, all) => {
-  const x = r.x + r.w - 372, y = r.y + (all.length > 1 ? 16 + k * 24 : 28);
-  return { id: f.id, text: all.length > 1 ? SHORT[f.id] ?? f.name : f.name, x, y,
-    start: { x: x + 288, y, w: 42, h: 17 }, end: { x: x + 336, y, w: 28, h: 17 } };
-});
+const MANY = 3, ROW = 22; // a planet with more fights than this keeps them in a drop-down under one button
+const dropBtn = r => ({ x: r.x + r.w - 372, y: r.y + 40, w: 156, h: 17 }); // (the sky city's button is above)
+/** The drop-down: below the button (or lifted so that it stays on the screen). */
+const dropPanel = (name, r) => {
+  const n = FIGHTS.filter(f => f.planet === name).length, b = dropBtn(r), h = n * ROW + 10;
+  return { x: b.x - 6, y: Math.max(40, Math.min(b.y + b.h + 2, H - 8 - h)), w: 384, h };
+};
+const fights = (name, r) => {
+  const mine = FIGHTS.filter(f => f.planet === name), many = mine.length > MANY, p = many ? dropPanel(name, r) : null;
+  return mine.map((f, k, all) => {
+    const x = many ? p.x + 6 : r.x + r.w - 372, y = many ? p.y + 5 + k * ROW : r.y + (all.length > 1 ? 16 + k * 24 : 28);
+    return { id: f.id, text: all.length > 1 ? SHORT[f.id] ?? f.name : f.name, x, y,
+      start: { x: x + 288, y, w: 42, h: 17 }, end: { x: x + 336, y, w: 28, h: 17 } };
+  });
+};
+/** Which planet's drop-down is open: the mouse is on its button or on the list. */
+const dropOpen = (mouse, order, scroll) => order.find((name, i) => {
+  if (FIGHTS.filter(f => f.planet === name).length <= MANY) return false;
+  const r = card(i, scroll);
+  return (inRect(mouse, dropBtn(r)) && inRect(mouse, LIST)) || inRect(mouse, dropPanel(name, r));
+}) ?? null;
 // green for the easy ones through to red, and gold for the last
 const PIPS = [[110, 220, 110], [180, 220, 90], [240, 214, 80], [250, 158, 70], [240, 84, 70], [255, 232, 150]];
 const easiestFirst = () => [...PLANETS].sort((a, b) => level(a) - level(b));
 const YOU = { x: W / 2 - 30, y: H / 2 - 30, w: 60, h: 60 }; // outside, the view is centred on you
 
 // the two tabs of the menu you get by clicking yourself, and the animals' grid
-const TAB_A = { x: 38, y: 18, w: 104, h: 24 }, TAB_I = { x: 148, y: 18, w: 104, h: 24 };
+const TAB_A = { x: 38, y: 18, w: 104, h: 24 }, TAB_I = { x: 148, y: 18, w: 90, h: 24 };
 const NONE = { x: 700, y: 18, w: 196, h: 24 }; // remove all animals
-const TAME = { x: 470, y: 18, w: 214, h: 24 }; // spawn them wild, or already tamed
 const HERD = { x: 26, y: 52, w: 908, h: H - 96 }, ACROSS = 7, WIDE = 128, TALL = 92;
 let every = null;
 /** Every animal of every world, each once. */
@@ -58,15 +76,16 @@ function herd() {
   }
   return every;
 }
+const SEARCH = { x: 344, y: 18, w: 188, h: 24 };
 const pen = (k, scroll) => ({ x: HERD.x + 6 + (k % ACROSS) * WIDE, y: HERD.y + 4 + Math.floor(k / ACROSS) * TALL - scroll, w: WIDE - 6, h: TALL - 6 });
-const lowest = () => Math.max(0, Math.ceil(herd().length / ACROSS) * TALL + 8 - HERD.h);
+const lowest = (n = herd().length) => Math.max(0, Math.ceil(n / ACROSS) * TALL + 8 - HERD.h);
 
 export class HoverPanel {
   constructor() {
     this.menu = null; // 'animals' | 'items' | 'planets'
     this.placing = null; // an animal picked, waiting for a click on the ground: { from, i, name, n }
-    this.tamed = false; // spawn it already tamed
     this.down = 0; // how far down the animals
+    this.query = ''; // what has been typed in the search box
     this.pick = 0; // 0: zoom, 1: size, 2: speed
     this.row = 0; // the chosen planet bar (easiest first)
     this.scroll = 0; // how far down the list, in pixels
@@ -74,9 +93,15 @@ export class HoverPanel {
     globalThis.window?.addEventListener('wheel', e => {
       const d = e.deltaY * (e.deltaMode === 1 ? 30 : 1);
       if (this.menu === 'planets') this.slide(this.scroll + d);
-      if (this.menu === 'animals') this.down = Math.round(Math.max(0, Math.min(lowest(), this.down + d)));
+      if (this.menu === 'animals') this.down = Math.round(Math.max(0, Math.min(lowest(this.animals().length), this.down + d)));
     }, { passive: true });
   }
+
+  /** True while a search box is taking the letters. */
+  typing() { return this.menu === 'animals' || this.menu === 'items'; }
+  matches(name) { return name.toUpperCase().includes(this.query.toUpperCase().trim()); }
+  animals() { return herd().filter(a => this.matches(a.name)); }
+  items() { return GIVE.filter(item => this.matches(giveName(item))); }
 
   slide(to) { this.scroll = Math.round(Math.max(0, Math.min(furthest(PLANETS.length), to))); }
 
@@ -92,7 +117,16 @@ export class HoverPanel {
     const none = { input, commands };
     if (!player || state.phase === 'lobby' || state.school) return none;
     this.mouse = input.mouse;
-    if (input.pressed.has('o')) {
+    const searching = this.typing();
+    if (searching) { // the letters go into the search box
+      for (const k of input.pressed) {
+        if (/^[a-z0-9 ]$/.test(k) && this.query.length < 18) this.query += k;
+        else if (k === 'backspace') this.query = this.query.slice(0, -1);
+        else continue;
+        this.down = 0;
+      }
+    } else this.query = '';
+    if (!searching && input.pressed.has('o')) {
       commands.push({ type: 'hover' });
       this.menu = null;
       sfx('glint', 90);
@@ -101,27 +135,26 @@ export class HoverPanel {
     const { pressed, clicks } = input;
     const hit = r => clicks.some(c => inRect(c, r));
 
-    if (pressed.has('p')) {
+    if (!searching && pressed.has('p')) {
       this.menu = this.menu === 'planets' ? null : 'planets';
       this.placing = null;
       if (this.menu) this.show();
     }
     if (this.menu) {
-      if (pressed.has('x') || pressed.has('escape') || hit(CLOSE)) this.menu = null;
+      if ((!searching && pressed.has('x')) || pressed.has('escape') || hit(CLOSE)) this.menu = null;
       else if (this.menu === 'animals') {
-        const step = (pressed.has('arrowdown') || pressed.has('s') ? TALL : 0) - (pressed.has('arrowup') || pressed.has('w') ? TALL : 0);
-        this.down = Math.max(0, Math.min(lowest(), this.down + step));
+        const step = (pressed.has('arrowdown') ? TALL : 0) - (pressed.has('arrowup') ? TALL : 0), found = this.animals();
+        this.down = Math.max(0, Math.min(lowest(found.length), this.down + step));
         if (hit(TAB_I)) this.menu = 'items';
-        else if (hit(TAME) || pressed.has('f')) { this.tamed = !this.tamed; sfx('select', 60); }
         else if (hit(NONE)) { commands.push({ type: 'hoverSpawnClear' }); this.menu = null; sfx('pop', 60); }
         else {
           const seen = clicks.filter(c => inRect(c, HERD));
-          const k = herd().findIndex((a, i) => seen.some(c => inRect(c, pen(i, this.down))));
-          if (k >= 0) { this.placing = { ...herd()[k], n: 1 }; this.menu = null; sfx('select', 60); }
+          const k = found.findIndex((a, i) => seen.some(c => inRect(c, pen(i, this.down))));
+          if (k >= 0) { this.placing = { ...found[k], n: 1 }; this.menu = null; sfx('select', 60); }
         }
       } else if (this.menu === 'items') {
         if (hit(TAB_A)) this.menu = 'animals';
-        GIVE.forEach((item, i) => { if (hit(cell(i))) { commands.push({ type: 'hoverGive', item }); sfx('select', 60); } });
+        this.items().forEach((item, i) => { if (hit(cell(i))) { commands.push({ type: 'hoverGive', item }); sfx('select', 60); } });
       } else {
         const order = easiestFirst(), n = order.length, was = this.row;
         if (pressed.has('arrowup') || pressed.has('w') || pressed.has('arrowleft') || pressed.has('a')) this.row = (was + n - 1) % n;
@@ -132,24 +165,33 @@ export class HoverPanel {
         if (mouse.down && inRect(mouse, TRACK)) this.slide((mouse.y - TRACK.y) / TRACK.h * (n * STEP) - LIST.h / 2);
         const seen = clicks.filter(c => inRect(c, LIST)), press = r => seen.some(c => inRect(c, r));
         const go = i => { commands.push({ type: 'hoverVisit', planet: order[i] }); this.menu = null; sfx('open', 70); };
+        const up = () => { commands.push({ type: 'hoverSkyCity' }); this.menu = null; sfx('open', 70); };
+        const town = id => { commands.push({ type: 'hoverCity', city: id }); this.menu = null; sfx('open', 70); };
         const finish = i => { commands.push({ type: 'hoverComplete', planet: order[i] }); sfx('select', 60); };
         const battle = (boss, at) => { commands.push({ type: 'hoverBoss', boss, at }); this.menu = null; sfx('open', 70); };
         // 1 and 2: the start and end of the chosen planet's boss; 3 and 4: of its second
         const keyed = ['1', '2', '3', '4'].findIndex(k => pressed.has(k));
-        const chosen = keyed < 0 ? null : fights(order[this.row], card(this.row))[keyed >> 1];
+        const nth = order[this.row] === 'Stormloom' ? keyed - 1 : keyed; // (there, 1 is the sky city)
+        const chosen = nth < 0 ? null : fights(order[this.row], card(this.row))[nth >> 1]; // (the first fights of a long list)
         if (pressed.has('v') || hit(EVERYTHING)) {
           commands.push({ type: 'hoverEverything' });
           this.menu = null;
           sfx('open', 70);
-        } else if (chosen) battle(chosen.id, keyed & 1 ? 'end' : 'start');
+        } else if (chosen) battle(chosen.id, nth & 1 ? 'end' : 'start');
+        else if (keyed === 0 && order[this.row] === 'Stormloom') up();
         else if (pressed.has('enter') || pressed.has('e')) go(this.row);
         else if (pressed.has('c')) finish(this.row);
         else {
+          const open = dropOpen(input.mouse, order, this.scroll);
+          const hit = open && fights(open, card(order.indexOf(open), this.scroll)).find(f => press(f.start) || press(f.end));
+          if (hit) { const f = fights(open, card(order.indexOf(open), this.scroll)).find(q => q.id === hit.id); battle(f.id, press(f.start) ? 'start' : 'end'); return { input: { held: new Set(), pressed: new Set(), clicks: [], downs: [], mouse: { x: 0, y: 0, down: false, inside: false } }, commands }; }
           order.forEach((name, i) => {
-            const r = card(i, this.scroll), there = fights(name, r);
-            const from = there.find(f => press(f.start)), to = there.find(f => press(f.end));
-            if (from) battle(from.id, 'start');
+            const r = card(i, this.scroll), there = FIGHTS.filter(f => f.planet === name).length > MANY ? [] : fights(name, r);
+            const from = there.find(f => press(f.start)), to = there.find(f => press(f.end)), city = cityButtons(name, r).find(press);
+            if (city) town(city.id);
+            else if (from) battle(from.id, 'start');
             else if (to) battle(to.id, 'end');
+            else if (name === 'Stormloom' && press(skyCity(r))) up();
             else if (press(complete(r))) finish(i);
             else if (press(r)) go(i); // anywhere else on its bar
           });
@@ -162,12 +204,11 @@ export class HoverPanel {
     if (this.placing) { // + and - say how many; the next click on the ground puts them there
       const p = this.placing, d = pressed.has('=') || pressed.has('+') ? 1 : pressed.has('-') ? -1 : 0;
       p.n = Math.max(1, Math.min(20, p.n + d));
-      if (pressed.has('f')) this.tamed = !this.tamed;
       const at = clicks.find(c => !BOXES.some(box => inRect(c, box)) && !inRect(c, TP));
       if (pressed.has('x') || pressed.has('escape')) this.placing = null;
       else if (at) {
         const zoom = ZOOMS[player.hover.zoom ?? 5]; // (the view is centred on you)
-        commands.push({ type: 'hoverSpawn', from: p.from, i: p.i, n: p.n, name: p.name, tamed: this.tamed, dx: (at.x - W / 2) / zoom, dy: (at.y - H / 2) / zoom });
+        commands.push({ type: 'hoverSpawn', from: p.from, i: p.i, n: p.n, name: p.name, dx: (at.x - W / 2) / zoom, dy: (at.y - H / 2) / zoom });
         this.placing = null;
         sfx('open', 70);
       }
@@ -198,6 +239,14 @@ export class HoverPanel {
     };
   }
 
+  searchBox(g) {
+    const s = SEARCH;
+    g.color(255, 214, 90); g.fill(s.x - 2, s.y - 2, s.w + 4, s.h + 4);
+    g.color(24, 20, 36); g.fill(s.x, s.y, s.w, s.h);
+    const on = Math.floor(Date.now() / 450) % 2 ? '_' : '';
+    g.text(this.query ? this.query.toUpperCase() + on : `TYPE TO SEARCH${on}`, s.x + 8, s.y + 5, 2, this.query ? '#fff' : rgb(140, 130, 160));
+  }
+
   draw(ctx, state, me) {
     const player = state.players[me];
     if (!player?.hover?.on || state.phase === 'lobby') return;
@@ -218,10 +267,10 @@ export class HoverPanel {
       g.color(10, 8, 14, 200); g.fill(W / 2 - w / 2, 54, w, 14);
       g.text(hint, W / 2 - w / 2 + 6, 58, 1, gold);
       if (this.placing) {
-        const text = `CLICK THE GROUND: ${this.placing.n} X ${this.placing.name}${this.tamed ? ', TAMED' : ''}`;
-        const keys = 'F: TAMED OR WILD    + - HOW MANY    X CANCEL', wide = Math.max(textWidth(text, 2), textWidth(keys)) + 16;
+        const text = `CLICK THE GROUND: ${this.placing.n} X ${this.placing.name}`;
+        const keys = '+ - HOW MANY    X CANCEL', wide = Math.max(textWidth(text, 2), textWidth(keys)) + 16;
         g.color(10, 8, 14, 220); g.fill(W / 2 - wide / 2, 74, wide, 38);
-        g.text(text, W / 2 - textWidth(text, 2) / 2, 79, 2, this.tamed ? rgb(140, 255, 170) : '#fff');
+        g.text(text, W / 2 - textWidth(text, 2) / 2, 79, 2, '#fff');
         g.text(keys, W / 2 - textWidth(keys) / 2, 99, 1, gold);
       }
       return;
@@ -235,14 +284,13 @@ export class HoverPanel {
       button(TAB_I, 'ITEMS', this.menu === 'items' ? [120, 96, 50] : [60, 52, 64], gold, 2);
     }
     if (this.menu === 'animals') {
-      g.text('CLICK ONE, THEN THE GROUND', 270, 26, 1, gold);
-      button(TAME, this.tamed ? 'F: SPAWN TAMED' : 'F: SPAWN WILD', this.tamed ? [50, 120, 70] : [60, 52, 64], '#fff', 2);
+      this.searchBox(g);
       button(NONE, 'REMOVE ALL ANIMALS', [120, 50, 44]);
       ctx.save();
       ctx.beginPath();
       ctx.rect(HERD.x, HERD.y, HERD.w, HERD.h);
       ctx.clip();
-      herd().forEach((a, k) => {
+      this.animals().forEach((a, k) => {
         const r = pen(k, this.down);
         if (r.y + r.h < HERD.y || r.y > HERD.y + HERD.h) return;
         const on = inRect(this.mouse, r) && inRect(this.mouse, HERD);
@@ -255,14 +303,15 @@ export class HoverPanel {
         g.text(a.name, r.x + Math.round((r.w - textWidth(a.name)) / 2), r.y + r.h - 11, 1, on ? gold : '#fff');
       });
       ctx.restore();
-      const more = 'WHEEL OR UP / DOWN FOR MORE';
+      const more = 'CLICK ONE, THEN THE GROUND.  WHEEL OR UP / DOWN FOR MORE';
       g.text(more, W / 2 - textWidth(more) / 2, H - 28, 1, grey);
       return;
     }
     if (this.menu === 'items') {
-      g.text('CLICK A THING TO GIVE IT TO YOURSELF', 270, 26, 1, gold);
+      this.searchBox(g);
+      g.text('CLICK A THING TO HAVE IT', 548, 26, 1, gold);
       let over = null;
-      GIVE.forEach((item, i) => {
+      this.items().forEach((item, i) => {
         const r = cell(i), on = inRect(this.mouse, r);
         if (on) over = item;
         g.color(...(on ? [84, 66, 34] : [36, 32, 42])); g.fill(r.x, r.y, r.w, r.h);
@@ -277,7 +326,7 @@ export class HoverPanel {
       g.text(name, W / 2 - textWidth(name, 2) / 2, H - 38, 2, gold);
       return;
     }
-    g.text('PLANETS   WHEEL SCROLL  ARROWS SELECT  ENTER VISIT  C COMPLETE  1/2 BOSS (3/4 SECOND)', 24, 22, 1, gold);
+    g.text('PLANETS   WHEEL SCROLL  ENTER VISIT  C COMPLETE  1/2 BOSS (3/4 SECOND)', 24, 22, 1, gold);
     if (inRect(this.mouse, EVERYTHING)) { g.color(255, 232, 140); g.fill(EVERYTHING.x - 3, EVERYTHING.y - 3, EVERYTHING.w + 6, EVERYTHING.h + 6); }
     button(EVERYTHING, 'SKIP TO EVERYTHING ENDING  (V)', [130, 100, 30]);
     ctx.save();
@@ -289,6 +338,19 @@ export class HoverPanel {
       if (r.y + r.h > LIST.y && r.y < LIST.y + LIST.h) this.drawCard(g, button, state, name, r, i === this.row);
     });
     ctx.restore();
+    this.dropped = dropOpen(this.mouse, easiestFirst(), this.scroll);
+    if (this.dropped) { // the open drop-down, over everything
+      const name = this.dropped, r = card(easiestFirst().indexOf(name), this.scroll), p = dropPanel(name, r);
+      g.color(255, 232, 140); g.fill(p.x - 2, p.y - 2, p.w + 4, p.h + 4);
+      g.color(30, 24, 38); g.fill(p.x, p.y, p.w, p.h);
+      for (const f of fights(name, r)) {
+        g.text(f.text, f.x, f.y + 5, 1, rgb(255, 232, 140));
+        for (const [box, text, fill] of [[f.start, 'START', [74, 94, 66]], [f.end, 'END', [92, 40, 120]]]) {
+          if (inRect(this.mouse, box)) { g.color(255, 255, 255); g.fill(box.x - 2, box.y - 2, box.w + 4, box.h + 4); }
+          button(box, text, fill);
+        }
+      }
+    }
     const all = PLANETS.length * STEP + 2, thumb = Math.round(TRACK.h * Math.min(1, LIST.h / all));
     g.color(36, 32, 42); g.fill(TRACK.x, TRACK.y, TRACK.w, TRACK.h);
     g.color(255, 214, 90); g.fill(TRACK.x + 3, TRACK.y + Math.round((TRACK.h - thumb) * (this.scroll / (furthest(PLANETS.length) || 1))), TRACK.w - 6, thumb);
@@ -308,8 +370,23 @@ export class HoverPanel {
       g.color(...(k < l ? PIPS[l - 1] : [20, 16, 22]));
       g.fill(r.x + 308 + k * 13, r.y + 52, 10, 8);
     }
+    for (const box of cityButtons(name, r)) {
+      if (inRect(this.mouse, box)) { g.color(255, 232, 140); g.fill(box.x - 2, box.y - 2, box.w + 4, box.h + 4); }
+      button(box, box.text, [40, 120, 190]);
+    }
     button(visit(r), 'VISIT', [74, 94, 66]);
     button(complete(r), done ? 'DONE' : 'COMPLETE', done ? [52, 48, 54] : [74, 94, 66], done ? rgb(196, 190, 176) : '#fff');
+    if (name === 'Stormloom') {
+      const box = skyCity(r);
+      if (inRect(this.mouse, box)) { g.color(255, 232, 140); g.fill(box.x - 2, box.y - 2, box.w + 4, box.h + 4); }
+      button(box, 'GO TO SKY CITY  (1)', [40, 120, 190]);
+    }
+    if (FIGHTS.filter(f => f.planet === name).length > MANY) {
+      const box = dropBtn(r), open = this.dropped === name;
+      if (open || inRect(this.mouse, box)) { g.color(255, 232, 140); g.fill(box.x - 2, box.y - 2, box.w + 4, box.h + 4); }
+      button(box, 'BOSS FIGHTS  v', [150, 60, 60]);
+      return;
+    }
     for (const f of fights(name, r)) {
       g.text(f.text, f.x, f.y + 5, 1, rgb(255, 232, 140));
       for (const [box, text, fill] of [[f.start, 'START', [74, 94, 66]], [f.end, 'END', [92, 40, 120]]]) {

@@ -17,15 +17,17 @@ import { Messages } from './client/messages.js';
 import { validOutfit } from './sim/crew.js';
 import { AvatarPanel } from './client/avatarpanel.js';
 import { SideMenu } from './client/sidemenu.js';
+import { inRing } from './sim/works.js';
 import { loadOutfitArt } from './client/outfitart.js';
 import { BOT_ID } from './sim/bot.js';
 import { HelperPanel } from './client/helperpanel.js';
 import { skipTutorial } from './sim/primer.js';
+import { adminGo } from './sim/hover.js';
+import { openSlides } from './client/slides.js';
 import { setMode, COWORKER, SPECTATOR, AUTO_SPEED } from './sim/autoplay.js';
 import { LobbyPanel } from './client/lobbypanel.js';
 import { HoverPanel } from './client/hoverpanel.js';
 import { UpdatesTab } from './client/updatestab.js';
-import { TonguePanel } from './client/tonguepanel.js';
 import { SongPanel } from './client/songpanel.js';
 import { ART } from './client/worldart.js';
 import { VERSION } from './client/updates.js';
@@ -88,7 +90,6 @@ async function start() {
   const messages = new Messages();
   const hover = new HoverPanel();
   const updates = new UpdatesTab(); // the UPDATES tab, top right
-  const tongue = new TonguePanel();
   const songs = new SongPanel();
   const hoverIsOn = () => session.me === HOST_ID && !!session.state?.players[session.me]?.hover?.on;
   const death = new DeathScreen();
@@ -169,7 +170,13 @@ async function start() {
     },
   });
   /** Which side tabs belong on screen: none over a panel of the screen's own, a mini game or flight school. */
-  function tabsFor(state) {
+  /** In the storm ring there is nothing on the screen but the fight. */
+function inFight(state) {
+  const p = state?.landed === 'Stormloom' && state.players[session.me];
+  return !!p && inRing(p.x, p.y);
+}
+function tabsFor(state) {
+  if (inFight(state)) return false;
     const player = state.players[session.me], area = player.area;
     if (state.school || state.phase === 'lobby' || player.mini?.id || player.sitting > 0) return null;
     if (area === 'deck') return deck.game || deck.dressing || deck.tab >= 0 ? null : 'deck';
@@ -179,8 +186,14 @@ async function start() {
   let crab = false; // TurboBot was started from the title screen
   let playSince = Date.now(); // when this game began, by the real clock (never sped up, slowed down or paused by anything in the game)
   let saved = 0; // how long AUTOSAVED stays up
+  let yours = null; const tests = new WeakSet(); // your own game while you are in TEST MODE, and the games started there (never autosaved)
   const title = new TitleScreen(sky, {
-    play: turbo => { // this page's own game: a new one, unless you have loaded a save
+    play: (turbo, go) => { // this page's own game: a new one, unless you have loaded a save
+      if (go?.test) { // TEST MODE plays in a game of its own; yours is set aside until you are back at the title
+        yours = solo.state;
+        solo.state = createSpaceState({ unlockAll: params.get('unlock') === 'all', seed: Date.now(), outfit: savedOutfit() });
+        tests.add(solo.state);
+      }
       session = solo;
       guide.reset();
       atTitle = false;
@@ -190,6 +203,11 @@ async function start() {
       if (turbo) { // typing CRAB on the title screen: the bot plays the whole game, at TURBO
         skipTutorial(solo.state);
         setMode(solo.state, SPECTATOR, 4);
+      }
+      if (go) { // the secret admin menu on the title screen (F)
+        if (go.planet !== 'Primer') skipTutorial(solo.state);
+        adminGo(solo.state, solo.state.players[solo.me], go);
+        if (go.slides) openSlides();
       }
     },
     tutorial: () => { // a ship of its own, so your flight is left alone and nothing of the school is kept
@@ -202,7 +220,10 @@ async function start() {
     avatar: then => avatar.open(then),
     chosen: () => avatar.chosen,
   });
-  const toTitle = () => { atTitle = true; title.reset(); };
+  const toTitle = () => {
+    if (yours && tests.has(solo.state)) solo.state = yours;
+    yours = null; atTitle = true; title.reset();
+  };
 
   const panel = new LobbyPanel({
     async create(fresh) {
@@ -329,7 +350,7 @@ async function start() {
       // The one place player input meets the simulation.
       const state = session.state;
       const pausing = input.pressed.has('escape') && state && !state.dead && !panel.isOpen && !chat.typing && !cinema.up && tabsFor(state)
-        && !side.up && !songs.open && !tongue.open && !updates.open && !hover.menu && !hover.placing
+        && !side.up && !songs.open && !updates.open && !hover.menu && !hover.placing
         && !screens.planet.ark.up && !ART[state.landed]?.captures?.();
       let commands = [];
       if (wasDead && state && !state.dead) { // a new game, started from the death screen (or a save loaded there)
@@ -359,10 +380,11 @@ async function start() {
         }
         // while a box is open, the screen under it gets no keys or clicks
         const blocked = quiet || reading;
-        chat.busy = !!(state.players[session.me]?.mini?.id || state.players[session.me]?.nearClock); // T is not the chat key there
+        chat.busy = hover.typing() || !!(state.players[session.me]?.mini?.id || state.players[session.me]?.nearClock); // T is not the chat key there
         // hovermode (O) is yours when you are playing alone or hosting; its keys come before everything
-        const book = tongue.update(blocked ? noInput : updates.update(input), state, session.me); // the book of tongues (L) takes the keys while open
-        const raw = songs.update(book.input, hoverIsOn()); // admin mode's SOUNDTRACKS tab (K)
+        const typing = hover.typing(); // hovermode's search box takes the letters
+        const book = typing ? { input, commands: [] } : { input: blocked ? noInput : updates.update(input), commands: [] };
+        const raw = typing ? book.input : songs.update(book.input, hoverIsOn()); // admin mode's SOUNDTRACKS tab (K)
         const hovering = session.me === HOST_ID ? hover.update(raw, state, session.me) : { input: raw, commands: [] };
         const own = hovering.input;
         const free = blocked ? noInput : guide.filter(side.filter(own, tabsFor(state), state)); // (the tabs get their clicks first)
@@ -386,7 +408,7 @@ async function start() {
         for (const event of session.tick([])) messages.notify(event);
       }
       if (session.state) noises.tick(session.state, session.me);
-      if (session === solo && autosave.tick(solo.state, prefs.autosave)) saved = 150;
+      if (session === solo && !tests.has(solo.state) && autosave.tick(solo.state, prefs.autosave)) saved = 150;
       if (saved > 0) saved--;
       input.endTick();
       owed -= TICK_MS;
@@ -491,19 +513,19 @@ async function start() {
         if (tabsFor(session.state)) side.draw(ctx);
         if (session.me === HOST_ID) hover.draw(ctx, session.state, session.me);
         songs.draw(ctx, hoverIsOn());
-        tongue.draw(ctx, session.state, session.me);
         cinema.draw(ctx);
         drawRecall(ctx, session.state);
       }
       fadeIn(session.state);
-      soundHint();
-      songCard(ctx, tune(), session.state.landed);
+      const fight = inFight(session.state);
+      document.getElementById('lobby-open').style.display = fight ? 'none' : '';
+      if (!fight) { soundHint(); songCard(ctx, tune(), session.state.landed); }
       if ((prefs.clock || crab) && !atTitle) { // the play timer, in real time
         const sec = Math.floor((Date.now() - playSince) / 1000), tm = `TIME ${String(Math.floor(sec / 3600)).padStart(2, '0')}:${String(Math.floor(sec / 60) % 60).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`;
         drawText(ctx, tm, VIEW_W - textWidth(tm, 1) - 12, VIEW_H - 32, 1, 'rgb(255,236,170)');
       }
-      if (saved > 0) drawText(ctx, 'AUTOSAVED', VIEW_W - textWidth('AUTOSAVED', 1) - 12, VIEW_H - 18, 1, 'rgb(150,226,255)');
-      updates.draw(ctx);
+      if (saved > 0 && !fight) drawText(ctx, 'AUTOSAVED', VIEW_W - textWidth('AUTOSAVED', 1) - 12, VIEW_H - 18, 1, 'rgb(150,226,255)');
+      if (!fight) updates.draw(ctx);
       menus.draw(ctx);
       messages.draw(ctx);
     } else {

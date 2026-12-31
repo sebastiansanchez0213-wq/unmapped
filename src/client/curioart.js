@@ -6,6 +6,7 @@ import { WORLDS } from '../sim/worlds.js';
 import { rgb } from './g.js';
 import { pixelled } from './pixelled.js';
 import { textWidth } from './pixeltext.js';
+import * as D from './dermafolk.js'; // (Derma's own)
 
 const CELL = 3;
 const box = (g, colour, x, y, w, h) => { g.color(...colour); g.fill(x, y, w, h); };
@@ -117,12 +118,14 @@ export function standingCurios(name, screen, ws, cx, cy, clock, viewer, keep) {
       y: t.y,
       draw: () => {
         const x = Math.round(t.x - cx), y = Math.round(t.y - cy);
-        box(screen, [0, 0, 0, 60], x - 48, y - 4, 96, 10);
-        DRAW[t.sort](pixelled(screen, x, y, CELL), x, y, c, name, clock, Math.max(0, (on[t.key] ?? 0) - clock));
+        const left = Math.max(0, (on[t.key] ?? 0) - clock), top = name === 'Derma' ? D.OVER[t.sort] : TOP[t.sort];
+        if (name === 'Derma') D.drawCurio(screen.ctx, t.sort, t.x, t.y, cx, cy, clock, left, viewer);
+        else box(screen, [0, 0, 0, 60], x - 48, y - 4, 96, 10);
+        if (name !== 'Derma') DRAW[t.sort](pixelled(screen, x, y, CELL), x, y, c, name, clock, left);
         if (viewer && Math.hypot(viewer.x - t.x, viewer.y - t.y) < 240) {
           const text = `${C.CURIOS[name][t.sort]}  (E)`;
-          box(screen, [16, 10, 20, 200], x - textWidth(text) / 2 - 4, y - TOP[t.sort] - 3, textWidth(text) + 8, 13);
-          screen.text(text, x - textWidth(text) / 2, y - TOP[t.sort], 1, rgb(255, 236, 170));
+          box(screen, [16, 10, 20, 200], x - textWidth(text) / 2 - 4, y - top - 3, textWidth(text) + 8, 13);
+          screen.text(text, x - textWidth(text) / 2, y - top, 1, rgb(255, 236, 170));
         }
       },
     }));

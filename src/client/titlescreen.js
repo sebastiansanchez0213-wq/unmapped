@@ -11,15 +11,17 @@ import { sfx } from './audio.js';
 import { UPDATES, VERSION } from './updates.js';
 import { pixelButton } from './buttons.js';
 import { visit } from './visit.js';
+import { AdminMenu } from './titleadmin.js';
+import { TestMenu, TEST_LABEL } from './testmode.js';
 
 const NAME = 'UNMAPPED';
-const BUTTON = ['PLAY', 'SETTINGS', 'TUTORIAL', 'UPDATES']; // everything else is in the settings
-const TONE = ['gold', 'blue', 'teal', 'green'];
-const ICON = ['play', 'gear', 'book', 'star'];
+const BUTTON = ['PLAY', 'SETTINGS', 'TUTORIAL', 'UPDATES', 'TEST MODE']; // everything else is in the settings
+const TONE = ['gold', 'blue', 'teal', 'green', 'gold'];
+const ICON = ['play', 'gear', 'book', 'star', 'play'];
 const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
 
 const button = i => {
-  const w = 200, gap = 22, x0 = W / 2 - Math.trunc((BUTTON.length * w + (BUTTON.length - 1) * gap) / 2);
+  const gap = 12, w = Math.trunc((W - 32 - gap * (BUTTON.length - 1)) / BUTTON.length), x0 = W / 2 - Math.trunc((BUTTON.length * w + (BUTTON.length - 1) * gap) / 2);
   return [x0 + i * (w + gap), H - 82, w, 52];
 };
 const inside = (x, y, [bx, by, bw, bh]) => x >= bx && x < bx + bw && y >= by && y < by + bh;
@@ -56,6 +58,8 @@ export class TitleScreen {
     this.stars = Array.from({ length: 120 }, () => [Math.floor(Math.random() * W), Math.floor(Math.random() * H), 0.15 + Math.random()]);
     this.hop = new Array(NAME.length).fill(0);
     this.board = false;
+    this.admin = new AdminMenu();
+    this.test = new TestMenu();
     this.bigOnly = visit.getItem('unmapped.bigOnly') === '1';
     this.first = 0;
     this.reset();
@@ -74,6 +78,9 @@ export class TitleScreen {
     this.x = this.y = -1;
     this.fade = 0; // counting up to 30 once PLAY is pressed
     this.board = false;
+    this.go = null; // a place chosen in the secret admin menu (F)
+    this.admin?.reset();
+    if (this.test) this.test.on = false;
   }
 
   orbit(i) {
@@ -112,7 +119,17 @@ export class TitleScreen {
     for (const p of this.bits) { p[0] += p[2]; p[1] += p[3]; p[4]--; }
     this.bits = this.bits.filter(p => p[4] > 0);
     if (this.fade) {
-      if (++this.fade >= 30) this.actions.play(this.turbo);
+      if (++this.fade >= 30) this.actions.play(this.turbo, this.go);
+      return;
+    }
+    if (this.admin.on) { // the secret menu: it has the whole screen
+      const go = this.admin.update(input);
+      if (go) { this.go = go; this.admin.on = false; this.start(); }
+      return;
+    }
+    if (this.test.on) { // the planets under test, the same way
+      const go = this.test.update(input);
+      if (go) { this.go = go; this.test.on = false; this.start(); }
       return;
     }
     if (this.board) {
@@ -133,6 +150,7 @@ export class TitleScreen {
     }
     for (const k of input.pressed) { // type CRAB and TurboBot plays the whole game
       if (k.length !== 1) continue;
+      if (k === 'f') { this.admin.toggle(); return; }
       this.typed = (this.typed + k).slice(-4);
       if (this.typed === 'crab') { this.typed = ''; this.turbo = true; this.start(); }
     }
@@ -153,6 +171,7 @@ export class TitleScreen {
       else if (name === 'SETTINGS') this.actions.settings();
       else if (name === 'TUTORIAL') { this.actions.tutorial(); sfx('select'); }
       else if (name === 'UPDATES') this.showUpdates();
+      else if (name === 'TEST MODE') this.test.toggle(); // (what is being worked on, to pick from)
       else if (planet >= 0) {
         const [ox, oy] = this.orbit(planet);
         for (let k = 0; k < 40; k++) {
@@ -176,7 +195,7 @@ export class TitleScreen {
 
   start() {
     if (this.fade) return;
-    if (!this.actions.chosen()) return this.actions.avatar(() => this.start()); // first time: who are you?
+    if (!this.go && !this.actions.chosen()) return this.actions.avatar(() => this.start()); // first time: who are you?
     this.fade = 1;
     sfx('launch', 70);
   }
@@ -227,10 +246,13 @@ export class TitleScreen {
       drawText(ctx, b, mid - Math.trunc(textWidth(b, 1) / 2), top + 26, 1, 'rgb(200,210,240)');
     }
     this.honours(ctx);
-    BUTTON.forEach((text, i) => pixelButton(ctx, button(i), text, { tone: TONE[i], icon: ICON[i], over: !this.board && inside(this.x, this.y, button(i)), scale: 3 }));
+    BUTTON.forEach((text, i) => pixelButton(ctx, button(i), text, { tone: TONE[i], icon: ICON[i], over: !this.board && inside(this.x, this.y, button(i)), scale: 2 }));
+    { const [bx, by, bw, bh] = button(BUTTON.indexOf('TEST MODE')); drawText(ctx, TEST_LABEL, bx + bw / 2 - textWidth(TEST_LABEL, 1) / 2, by + bh + 8, 1, 'rgb(255,214,90)'); }
     const foot = 'POINT AT THE PLANETS.  CLICK THE SKY.';
     drawText(ctx, foot, W / 2 - Math.trunc(textWidth(foot, 1) / 2), H - 12, 1, 'rgb(160,175,220)');
     if (this.board) this.drawBoard(ctx);
+    this.admin.draw(ctx, { x: this.x, y: this.y });
+    this.test.draw(ctx, { x: this.x, y: this.y });
     if (this.fade) {
       ctx.fillStyle = `rgba(0,0,0,${Math.min(1, this.fade / 30)})`;
       ctx.fillRect(0, 0, W, H);

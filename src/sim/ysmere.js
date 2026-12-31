@@ -1,8 +1,9 @@
 // Ysmere (Tempus.java's story): the city to the east, its three ages, the switch in the square, the parts of the
 // key and the shard, the braziers, the Archive and the Hollow Heart. No drawing, no input; the state is plain data.
-// The homes themselves come from YsmereCity (ysmeredata.js).
+// Where the houses stand comes from ysmereplan.js, and which way the wall goes from ysmereshape.js.
 
-import { CITY, DEEP, SKEPS } from './ysmeredata.js';
+import { KINDS, HOUSES, THINGS, GLASS, ALLEYS, SHARE } from './ysmereplan.js';
+import { LEFT, TOP, RIGHT, BOTTOM, NORTH, SOUTH, EAST, TOWERS, edge, wallDots } from './ysmereshape.js';
 import { noise } from './tempusnoise.js';
 import { gain } from './bag.js';
 import { nextRandom } from './rng.js';
@@ -15,8 +16,15 @@ export const SWITCH = { x: FX, y: FY + 150 };
 export const ERA_NAMES = ['THE PRESENT, OVERGROWN', '2000 YEARS AGO', '4000 YEARS AGO'];
 export const RUIN = 0, LUSK = 1, SILVER = 2;
 const DONE = 13;
+/** The place that everything in the city is counted from, in dots of six pixels. */
+export const O = [2333, 1133];
+/** The box round the whole city, in px. */
+export const BOX = { x: (O[0] + LEFT) * 6, y: (O[1] + TOP) * 6, w: (RIGHT - LEFT) * 6, h: (BOTTOM - TOP) * 6 };
+/** Where the roads of the first city cross the outline: north, south and east. */
+export const ENDS = { north: (O[1] + NORTH) * 6, south: (O[1] + SOUTH) * 6, east: (O[0] + EAST) * 6 };
 
-export const cityDist = (x, y) => Math.hypot(Math.max(CITY_X - x, 0, x - CITY_X - CITY_W), Math.max(CITY_Y - y, 0, y - CITY_Y - CITY_H));
+/** How far outside the city's wall a place is, in px; 0 inside it. */
+export const cityDist = (x, y) => Math.max(0, edge(x / 6 - O[0], y / 6 - O[1])) * 6;
 export const moatWob = (x, y) => (noise(x / 170, y / 170, 881) - 0.5) * 70 + (noise(x / 45, y / 45, 883) - 0.5) * 14;
 export function inMoat(x, y) {
   const d = cityDist(x, y);
@@ -29,66 +37,57 @@ export function onBridge(s, x, y) {
   const reach = MOAT_IN + MOAT_W + 90;
   if (s.era >= 1 && !s.bridgeGone && Math.abs(y - GATE_Y) < BRIDGE_HALF && x > CITY_X - reach && x < CITY_X + 30) return true;
   if (s.era !== SILVER) return false;
-  if (Math.abs(x - FX) < BRIDGE_HALF && y > CITY_Y - reach && y < CITY_Y + 30) return true;
-  if (Math.abs(x - FX) < BRIDGE_HALF && y > CITY_Y + CITY_H - 30 && y < CITY_Y + CITY_H + reach) return true;
-  return Math.abs(y - GATE_Y) < BRIDGE_HALF && x > CITY_X + CITY_W - 30 && x < CITY_X + CITY_W + reach;
+  if (Math.abs(x - FX) < BRIDGE_HALF && y > ENDS.north - reach && y < ENDS.north + 30) return true;
+  if (Math.abs(x - FX) < BRIDGE_HALF && y > ENDS.south - 30 && y < ENDS.south + reach) return true;
+  return Math.abs(y - GATE_Y) < BRIDGE_HALF && x > ENDS.east - 30 && x < ENDS.east + reach;
 }
 export const sinking = (s, x, y) => s.era >= 1 && inMoat(x, y) && !onBridge(s, x, y);
 
-export const cityOf = era => (era === SILVER ? DEEP : CITY);
+const spot = (u, v) => [(O[0] + u) * 6 + 3, (O[1] + v) * 6];
+export const housesOf = era => HOUSES[era === SILVER ? 1 : 0];
+export const kindOf = house => KINDS[house[0]];
+const STANDING = [THINGS.filter(t => !['stall', 'jars'].includes(t[0])), THINGS, GLASS];
+/** What stands in the streets of an age: [what, x, foot, its own number]. */
+export const thingsOf = era => STANDING[era];
+/** Where you stand to go into a house: before its door, which some have at the side. */
+export const doorstep = ([, , foot, , door, , side = 0]) => (side ? spot(door + side * 3, foot - 5) : spot(door, foot));
 
-// ---- the shapes of the homes ----
+// ---- what you cannot walk through ----
 
-const spireHalf = v => { // the needle tower: a point that widens to its foot
-  if (v >= 0.33 && v <= 0.38) return 0.42;
-  return v < 0.2 ? 0.02 + 0.13 * (v / 0.2) : v < 0.8 ? 0.15 + 0.17 * ((v - 0.2) / 0.6) : 0.5;
-};
-export function futureSolid(seed, u, v) {
-  const type = Math.abs(seed) % 5, d = Math.abs(u - 0.5);
-  v = Math.max(0, Math.min(0.9999, v));
-  if (type === 0) return d <= spireHalf(v);
-  if (type === 1) {
-    if (v < 0.25) return d <= 0.02;
-    if (v < 0.85) { const k = (v - 0.85) / 0.6; return d <= 0.46 * Math.sqrt(Math.max(0, 1 - k * k)); }
-    return d <= 0.5;
+/** The shrine of the first city: its pillars and its braziers, by their feet. */
+export const PILLARS = [[2147, 1589], [1914, 1730], [1585, 1730], [1352, 1589], [1352, 1390], [1585, 1249], [1914, 1249], [2147, 1390]].map(([x, y]) => ({ x: CITY_X + x, y: CITY_Y + y }));
+export const BRAZIERS = [[1955, 1611], [1544, 1611], [1544, 1368], [1955, 1368]].map(([x, y]) => ({ x: CITY_X + x, y: CITY_Y + y, h: 78 }));
+/** The west gate, a tower and a low post with a lantern, and the towers on the wall: [left side, foot, wide, deep]. */
+export const GATE = [[-7, 232, 24, 12], [-5, 270, 20, 10]]; export { TOWERS };
+const ROUND = new Set(['turret', 'dome', 'glass', 'pod', 'leaf', 'spire']), WIDE = { tree: 1, well: 5, stall: 10, lamp: 1, jars: 4, crystal: 2, beam: 1 }, DEEP = { tree: 2, well: 5, stall: 5, lamp: 2, jars: 3, crystal: 3, beam: 2 }, PAD = 12, MX = LEFT - PAD, MY = TOP - PAD, MW = RIGHT - LEFT + PAD * 2, MH = BOTTOM - TOP + PAD * 2;
+const masks = [];
+/** Every dot of the ground where your feet cannot be, in one age. */
+function mask(era) {
+  if (masks[era]) return masks[era];
+  const m = (masks[era] = new Uint8Array(MW * MH));
+  const put = (x0, y0, x1, y1) => { for (let y = Math.max(MY, y0); y < Math.min(MY + MH, y1); y++) for (let x = Math.max(MX, x0 - 1); x < Math.min(MX + MW, x1 + 1); x++) m[(y - MY) * MW + x - MX] = 1; }; // (you are a little wider than a dot)
+  for (const house of housesOf(era)) { const [, x, foot, w] = house, { name, deep } = kindOf(house), cut = ROUND.has(name) ? 4 : 0; for (let v = 0; v < deep; v++) { const c = Math.max(0, cut - v, cut - (deep - 1 - v)); put(x + c, foot - deep + v, x + w - c, foot - deep + v + 1); } }
+  for (const [what, x, foot] of thingsOf(era)) put(x - WIDE[what], foot - DEEP[what], x + WIDE[what] + 1, foot);
+  if (era === SILVER) {
+    for (const [list, half] of [[PILLARS, 4], [BRAZIERS, 3]]) for (const p of list) { const u = Math.round(p.x / 6) - O[0], v = Math.round(p.y / 6) - O[1]; put(u - half, v - 3, u + half, v); }
+    return m;
   }
-  if (type === 2) {
-    const top = [0, 0.27, 0.40, 0.53, 0.68, 0.85], hw = [0.02, 0.18, 0.26, 0.34, 0.42, 0.5];
-    let i = 0;
-    top.forEach((t, j) => { if (v >= t) i = j; });
-    return d <= hw[i];
-  }
-  if (type === 3) return d <= 0.08 + 0.42 * (Math.min(5, Math.trunc(v * 6)) / 5);
-  const towers = (Math.abs(u - 0.25) <= 0.13 || Math.abs(u - 0.75) <= 0.13) && v >= 0.14;
-  const tips = (Math.abs(u - 0.25) <= 0.025 || Math.abs(u - 0.75) <= 0.025) && v < 0.14;
-  return towers || tips || v >= 0.42 && v <= 0.5 && u > 0.25 && u < 0.75;
+  wallDots(era, (x, y) => put(x, y, x + 1, y + 1)); // (the gate stays open)
+  for (const [x, foot, w, deep] of [...GATE, ...TOWERS]) put(x, foot - deep, x + w, foot);
+  return m;
 }
-function hiveSolid(era, seed, u, v) {
-  if (era === SILVER) return futureSolid(seed, u, v);
-  const g = SKEPS[Math.abs(seed % SKEPS.length)];
-  const r = Math.max(0, Math.min(g.length - 1, Math.trunc(v * g.length))), c = Math.trunc(u * g[0].length);
-  return c >= 0 && c < g[r].length && g[r][c] !== '.';
-}
-
-/** Inside a home, the fountain or the altar, or something standing in the street. */
+/** Inside a house, the wall, the fountain or the altar, or something standing in the street. (x, y) is your middle; your feet are 24 lower. */
 export function solid(s, wx, wy) {
-  const x = wx - CITY_X, y = wy - CITY_Y;
-  if (x < -40 || x > CITY_W + 40 || y < -40 || y > CITY_H + 40) return false;
-  const city = cityOf(s.era), deep = s.era === SILVER;
-  for (const [bx, base, w, h, , seed] of city.buildings) {
-    if (x > bx + 2 && x < bx + w - 2 && y > base - city.D && y < base - 4 && hiveSolid(s.era, seed, (x - bx) / w, (y - (base - h)) / h)) return true;
-  }
+  const u = Math.floor(wx / 6) - O[0] - MX, v = Math.floor((wy + 24) / 6) - O[1] - MY, deep = s.era === SILVER;
+  if (u < 0 || v < 0 || u >= MW || v >= MH) return false;
+  if (mask(s.era)[v * MW + u]) return true;
   const ux = (wx - FX) / ((deep ? 148 : 122) - 18), uy = (wy - FY - 20) / ((deep ? 86 : 70) - 14);
-  if (ux * ux + uy * uy < 1) return true;
-  return city.props.some(([, , px, py, w]) => x > px + 4 && x < px + w - 4 && y > py - 18 && y < py);
+  return ux * ux + uy * uy < 1;
 }
 
 // ---- what is hidden where ----
 
-const at = ([x, y]) => [CITY_X + x, CITY_Y + y];
-const SHARD_HOME = (90317 % 9973 + 7) % CITY.buildings.length;
-const door = b => [CITY_X + b[4], CITY_Y + b[1] + 24];
-export const ARCHIVE = DEEP.buildings[DEEP.archive];
+export const ARCHIVE = HOUSES[1].find(h => kindOf(h).name === 'archive'), ARCHIVE_AT = doorstep(ARCHIVE);
 
 /** The parts of this age's key or shard still to be found: kind 0 lies in an alley, 1 is buried, 2 is inside a home. */
 export function pieces(s) {
@@ -96,12 +95,10 @@ export function pieces(s) {
   const mask = s.era === RUIN ? s.keyParts : s.shardParts;
   return [0, 1, 2].filter(i => !(mask & 1 << i)).map(i => {
     const kind = s.era === RUIN ? (i === 0 ? 0 : 1) : i;
-    const [x, y] = kind === 2 ? door(CITY.buildings[SHARD_HOME]) : at(CITY.alleys[(s.era === RUIN ? 0 : 3) + i]);
+    const [x, y] = kind === 2 ? doorstep(HOUSES[0][SHARE]) : spot(...ALLEYS[(s.era === RUIN ? 0 : 3) + i]);
     return { i, kind, x, y };
   });
 }
-/** The braziers of the shrine: their feet. */
-export const BRAZIERS = DEEP.props.filter(p => p[0] === 3 && p[1] === 1).map(([, , x, y, w, h]) => ({ x: CITY_X + x + w / 2, y: CITY_Y + y, h }));
 
 // ---- the state ----
 
@@ -186,7 +183,7 @@ export function goal(ws, player) {
   if (s.era !== SILVER && !(s.era === RUIN ? s.gotKey : s.gotShard)) return near(pieces(s).map(p => [p.x, p.y]));
   if (s.era !== SILVER) return [SWITCH.x, SWITCH.y];
   if (s.gotHeart) return null;
-  if (!s.gotCell) return door(ARCHIVE);
+  if (!s.gotCell) return ARCHIVE_AT;
   if (s.rites !== 15) return near(BRAZIERS.filter((_, k) => !(s.rites & 1 << k)).map(b => [b.x, b.y + 30]));
   return ws.gotCore ? [FX, FY] : null;
 }
@@ -208,7 +205,7 @@ export function reach(ws, player, add) {
     const d = near(b.x, b.y + 30);
     if (!(s.rites & 1 << k) && d < 80) add(b.x, b.y - b.h - 10, d, { ys: 'brazier', i: k });
   });
-  const [ax, ay] = door(ARCHIVE);
+  const [ax, ay] = ARCHIVE_AT;
   if (!s.gotCell && near(ax, ay) < 60) add(ax, ay - 50, near(ax, ay), { ys: 'cell' });
   if (!s.gotHeart && near(FX, FY) < 160) add(FX, FY - 50, near(FX, FY), { ys: 'heart' });
 }
@@ -342,6 +339,8 @@ function quake(state, ws, out) {
   }
 }
 
+/** A game saved in the old streets can have left you inside a house of the new ones: out to the nearest free spot. */
+function letOut(s, p) { for (let r = 12; r < 600; r += 12) for (let k = 0; k < 16; k++) { const x = Math.round(p.x + Math.cos(k * Math.PI / 8) * r), y = Math.round(p.y + Math.sin(k * Math.PI / 8) * r); if (!solid(s, x, y)) { p.x = x; p.y = y; return; } } }
 /** One tick. `sinkRate(player)` is how fast the sand pulls (0 while time is stopped); `back(player)` sends them back a few seconds. */
 export function tick(state, ws, out, find, sinkRate, back) {
   const s = ws.ys;
@@ -349,6 +348,7 @@ export function tick(state, ws, out, find, sinkRate, back) {
   holds(state, ws, out, find);
   for (const player of out) {
     const me = s.people[player.id];
+    if (ws.clock % 25 === 0 && !player.hover?.on && !player.fly && solid(s, player.x, player.y)) letOut(s, player);
     const { x, y } = player;
     // the old bridge holds for one crossing only
     if (s.era >= 1 && !s.bridgeGone) {

@@ -1,8 +1,9 @@
 // Auto play on Tempus: two rewinds at a clock for the fragments they drop, then round the map for the third,
-// the three alien plants and the four biomes. Ysmere and its sand are left alone.
+// the three alien plants and the three countries. Ysmere and its sand are left alone.
 
 import { MW, MH, VISITABLE, PLANTS, biomeAt, clocks, pickups } from '../tempus.js';
 import * as Y from '../ysmere.js';
+import { firm } from '../timelands.js';
 import { shipPlace } from '../primer.js';
 
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -54,7 +55,7 @@ export function* tempus(h) {
     let best = null;
     for (let x = 500; x < MW - 400; x += 400) {
       for (let y = 500; y < MH - 400; y += 400) {
-        if ([[0, 0], [150, 0], [-150, 0], [0, 150], [0, -150]].some(([i, j]) => biomeAt(x + i, y + j) !== b) || Y.cityDist(x, y) < Y.MOAT_IN + Y.MOAT_W + 500) continue;
+        if ([[0, 0], [150, 0], [-150, 0], [0, 150], [0, -150]].some(([i, j]) => biomeAt(x + i, y + j) !== b) || Y.cityDist(x, y) < Y.MOAT_IN + Y.MOAT_W + 500 || !firm(x, y, 60)) continue;
         if (!best || dist(h.me, { x, y }) < dist(h.me, best)) best = { x, y };
       }
     }

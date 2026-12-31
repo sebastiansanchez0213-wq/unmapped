@@ -1,5 +1,5 @@
 // The story's pictures: the opening, the last world coming into reach, the endings and the true finish. A list of
-// shots, each a drawn picture with words typed under it. E (or a click) goes on; Backspace skips to the end.
+// shots, each a drawn picture with words typed under it. E (or a click) goes on; Q skips to the end.
 
 import { drawWings } from './worngear.js';
 import { visit } from './visit.js';
@@ -663,7 +663,7 @@ export class Cinema {
     if (!this.film) return;
     this.t++;
     const go = input.pressed.has('e') || input.pressed.has('enter') || input.pressed.has(' ') || input.clicks.length > 0;
-    if (input.pressed.has('backspace')) { // straight to the last card
+    if (input.pressed.has('q') || input.pressed.has('backspace')) { // straight to the last card
       if (this.part !== 'end' && this.film.credits) { this.part = 'end'; this.t = 0; }
       else this.film = null;
       return;
@@ -694,7 +694,7 @@ export class Cinema {
       box(g, [214, 170, 80], 0, H - 134, W, 3);
       wrap(words.slice(0, Math.floor(this.typed)), 430).forEach((line, i) => g.text(line, 60, H - 112 + i * 22, 2, '#fff'));
       if (this.typed >= words.length && this.t % 50 < 35) g.text('E', W - 40, H - 28, 2, rgb(255, 224, 140));
-      g.text('BACKSPACE: SKIP', 12, H - 14, 1, rgb(130, 140, 180));
+      g.text('Q: SKIP', 12, H - 14, 1, rgb(130, 140, 180));
       if (this.t < 30) box(g, [10, 8, 20, 255 * (1 - this.t / 30)], 0, 0, W, H - 134);
     } else if (this.part === 'credits') {
       stars(p, this.t, 0.1);

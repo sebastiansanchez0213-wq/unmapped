@@ -1,6 +1,7 @@
 // Gloamhold and Tealmere as they were in their grandest days: the ground, the houses, the lamps and the Lacunari who
 // walk the streets. Lifted from the old Osseon, and drawn here over today's one.
 
+import { calmCanvas } from '../dots.js';
 import * as M from '../../sim/towns/map.js';
 import { CITIES } from '../../sim/towns/data.js';
 import { VIEW_W as W, VIEW_H as H } from '../../sim/space.js';
@@ -244,7 +245,7 @@ function tile(tx, ty) {
       out.data[p] = c[0]; out.data[p + 1] = c[1]; out.data[p + 2] = c[2]; out.data[p + 3] = 255;
     }
   }
-  ctx.putImageData(out, 0, 0);
+  ctx.putImageData(out, 0, 0); calmCanvas(image, 1, 2);
   tiles.set(key, image);
   if (tiles.size > 120) tiles.delete(tiles.keys().next().value);
   return image;

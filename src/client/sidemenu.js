@@ -15,6 +15,8 @@ import { BADGES } from '../sim/badges.js';
 import { sfx } from './audio.js';
 
 // PlanetStyle: main, second and trim colours
+import { NEWS } from './newworlds.js';
+
 const STYLE = {
   Space: [[66, 84, 180], [30, 26, 70], [220, 230, 255]],
   Primer: [[86, 176, 132], [52, 44, 94], [240, 210, 80]], Vigil: [[158, 116, 196], [84, 132, 84], [150, 200, 255]],
@@ -152,7 +154,7 @@ export class SideMenu {
   draw(ctx) {
     if (!this.where) return;
     const planet = this.state.landed && this.where !== 'seat' ? this.state.landed : 'Space';
-    const [main, second, trim] = STYLE[planet] ?? STYLE.Space;
+    const [main, second, trim] = STYLE[planet] ?? NEWS[planet]?.menu ?? STYLE.Space;
     if (this.book.up) this.book.draw(ctx, this.state);
     else if (this.list.panel) {
       ctx.fillStyle = 'rgba(0,0,0,0.43)';
@@ -170,7 +172,7 @@ export class SideMenu {
     ctx.fillRect(x - 4, y - 4, 308, 72);
     ctx.fillStyle = '#241a30';
     ctx.fillRect(x, y, 300, 64);
-    medal(ctx, this.toast.i, x + 8, y + 6, 4, badge.colours ?? STYLE[badge.planet], true);
+    medal(ctx, this.toast.i, x + 8, y + 6, 4, badge.colours ?? STYLE[badge.planet] ?? NEWS[badge.planet]?.menu, true);
     drawText(ctx, 'NEW BADGE!', x + 74, y + 12, 2, '#f3cf62');
     drawText(ctx, badge.name, x + 74, y + 38, 1, '#fff');
   }

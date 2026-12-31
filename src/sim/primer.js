@@ -2,15 +2,18 @@
 // decontamination chamber, wait for the hatch, walk out. The crew share one set of lessons, tools and bag.
 // No drawing, no input; the state is plain data.
 
+import { movesCommand } from './moves.js';
 import { took, winging, canReach, reached } from './worn.js';
-import { grab, drag, drop, arm, holdTick, heldUp, asBefore } from './longstrings.js';
+import { grab, drag, drop, arm, holdTick, heldUp, asBefore, stow } from './longstrings.js';
 import * as D from './deck.js';
+import { skip as skipScene } from './works.js';
+import { CINE } from './puppet.js';
+import { leaving as threadLeaving, arriving as threadArriving } from './thread.js';
 import { has as helperIs } from './helpers.js';
-import { hoverCommand, outside, SPEEDS, petTick } from './hover.js';
+import { hoverCommand, outside, SPEEDS } from './hover.js';
 import { goodTick } from './good.js';
 import { useSwarm, tickSwarm, swift } from './swarmtool.js';
-import { kingUp, tickKing, cut, ARENA } from './sparkking.js';
-import { usePal, tickPal, walkDeep, clickPal } from './pals.js';
+import { cut, ARENA } from './sparkking.js';
 import { WORLDS, BUILT } from './worlds.js';
 import { BAG_LIMIT, TOOL_LIMIT, CARGO_LIMIT, addToBag, itemName } from './bag.js';
 import { TOOL_ITEMS, TOOL_NAME as TIME_TOOL_NAME, TOOL_HOW as TIME_TOOL_HOW } from './tempustime.js';
@@ -124,6 +127,7 @@ function createPrimer() {
 /** The ship is down: the engines stop and the crew come out of their seats. */
 export function land(state, name) {
   state.landed = name;
+  threadArriving(state, name);
   state.airlock = null;
   state.hatch = false;
   state.target = null;
@@ -175,7 +179,6 @@ export function rowsLeft(state, viewer) {
 /** Why the ship cannot leave yet, or null. */
 export function liftProblem(state) {
   if (Object.values(state.players).some(p => p.area === 'planet' && !p.bot)) return 'WAIT: CREW ARE STILL OUTSIDE.';
-  if (state.landed === 'Primer' && kingUp(state)) return 'THE SPARK KING WILL NOT LET YOU LEAVE.';
   if (mayLeave(state)) return null;
   if (state.landed === 'Primer') return "FINISH PIP'S LESSONS BEFORE LIFTING OFF.";
   const left = rowsLeft(state);
@@ -185,6 +188,7 @@ export function liftProblem(state) {
 
 export function liftOff(state) {
   if (!state.progress.done.includes(state.landed)) state.progress.done.push(state.landed);
+  threadLeaving(state, state.landed);
   state.landed = null;
   state.airlock = null;
   state.hatch = false;
@@ -198,7 +202,7 @@ export function solid(primer, x, y, console) {
   if (primer.king && x > ARENA.x0 - 40) return false; // the yard is cleared for the fight: no fences, no gate
   if (!primer.crateBroken && Math.abs(x - CRATE_AT.x) < 30 && y > CRATE_AT.y - 20 && y < CRATE_AT.y + 6) return true;
   if (Math.abs(x - YARD_X0) < 8 && (y < 600 || y > 800)) return true;
-  if (Math.abs(x - GATE_X) < 10 && primer.step < DANGER) return true;
+  if (Math.abs(x - GATE_X) < 10 && (primer.step < DANGER || y < 600 || y > 800)) return true; // (open, it is open only in the middle)
   return Math.hypot(x - console.x, (y - console.y) * 1.6) < 20;
 }
 
@@ -251,13 +255,12 @@ function finish(state, lesson) {
 
 /** Commands from a player standing on Primer. */
 export function primerCommand(state, player, c) {
+  if (movesCommand(state, player, c)) return; // the abilities (moves.js) work on every planet
   // E beside a plant or object that has been moved works as it did where it came from
   if (c.type === 'use' && !player.reach && player.area === 'planet' && asBefore(state, player, () => primerCommand(state, player, c))) return;
   const p = state.primer;
   const world = WORLDS[state.landed];
   // the three aliens and the places below them have first say on E; down there, the planet's own keys do nothing
-  if (c.type === 'use' && !c.past && (!c.auto || c.pal) && player.area === 'planet' && usePal(state, player)) return;
-  if (c.type === 'palClick') return clickPal(state, player, c);
   if (player.deep && !['keys', 'drop', 'analyze', 'wear', 'bag'].includes(c.type)) return;
   if (world?.command?.(state, state.worlds[state.landed], player, c)) return;
   if (world && c.type === 'use' && (c.past || !p.drops.some(d => d.on === state.landed && near(player, d, 55)))) { // past: auto play, reaching over what lies there
@@ -360,6 +363,13 @@ export function primerCommand(state, player, c) {
     case 'drag': drag(state, player, c); break;
     case 'letgo': drop(state, player, barred); break; // ('drop' is the bag's)
     case 'arm': arm(state, player, c, barred); break;
+    case 'skipScene': { // Q: past the cutscene that is playing
+      if (state.landed === 'Stormloom' && state.worlds?.Stormloom) skipScene(state.worlds.Stormloom);
+      const b = state.worlds?.Empyrean?.puppet;
+      if (b?.cine !== undefined && player.puppet) b.cine = CINE;
+      break;
+    }
+    case 'stow': stow(state, player); break;
     case 'use': {
       if (state.landed === 'Primer' && cut(state, player)) break;
       const drop = p.drops.findIndex(d => d.on === state.landed && near(player, d, 55));
@@ -388,10 +398,10 @@ const WING_PUSH = 0.3; // how much faster every tick of flying makes you
 function walk(state, player) {
   const p = state.primer;
   const { x: kx, y: ky, shift } = player.keys;
-  if (heldUp(state, player)) { player.moving = false; return; } // up on somebody's strings
-  if (player.deep) return walkDeep(state, player);
+  if (heldUp(state, player) || player.hop) { player.moving = false; return; } // up on somebody's strings, or in mid-air
   if (player.frozen > 0) player.frozen--;
-  const free = !!WORLDS[state.landed]?.free?.(state.worlds[state.landed], player); // some fights, and the ray, go any of 8 ways
+  const worn = player.power?.kind; // floating or in a second skin (moves.js)
+  const free = !!worn || !!WORLDS[state.landed]?.free?.(state.worlds[state.landed], player); // some fights, and the ray, go any of 8 ways
   const dx = (ky !== 0 && !free) || player.frozen > 0 ? 0 : kx; // else one direction at a time, as in the game
   const dy = player.frozen > 0 ? 0 : ky;
   player.moving = dx !== 0 || dy !== 0;
@@ -411,14 +421,15 @@ function walk(state, player) {
     player.stamina = 1;
     player.winded = false;
     player.frozen = 0;
-  } else if (player.moving) speed *= world?.speed?.(state.worlds[state.landed], player) ?? 1; // ground that drags at you
+  } else if (player.moving && worn !== 'float') speed *= world?.speed?.(state.worlds[state.landed], player) ?? 1; // ground that drags at you
+  if (worn) speed *= worn === 'float' ? 1.2 : 1;
   if (state.primer.bag.includes('null_heart')) speed *= 1.3; // the Heart of Null
   speed *= swift(player); // the Planet Clump, spread
   if (!player.bot && helperIs(state, 'lusk')) speed *= 1.15; // a Lusk sets the pace
-  if (!hover && (winging(state, player) || world?.wings?.(state.worlds[state.landed]))) return fly(state, player, dx, dy);
+  if (!hover && worn !== 'float' && (winging(state, player) || world?.wings?.(state.worlds[state.landed]))) return fly(state, player, dx, dy);
   delete player.fly;
   // heavy water: you are slow to get going, slow to turn and slow to stop
-  const grip = hover ? 0 : world?.heavy?.(state.worlds[state.landed], player) ?? 0;
+  const grip = hover || worn ? 0 : world?.heavy?.(state.worlds[state.landed], player) ?? 0;
   if (!grip) delete player.drift;
   if (!player.moving && !player.drift) return;
   if (player.moving) player.face = dy < 0 ? 'up' : dy > 0 ? 'down' : dx < 0 ? 'left' : 'right';
@@ -432,14 +443,16 @@ function walk(state, player) {
     x = player.x + v.x;
     y = player.y + v.y;
   }
-  [x, y] = world?.slide?.(state.worlds[state.landed], player, x, y) ?? [x, y]; // along a round wall, not stuck on it
+  if (worn !== 'float') [x, y] = world?.slide?.(state.worlds[state.landed], player, x, y) ?? [x, y]; // along a round wall, not stuck on it
   const place = shipPlace(state);
   // in through the open hatch
   if (state.hatch && (player.ride ?? null) === null && Math.abs(x - place.doorX) <= 47 && (place.up ? y > place.ground : y < place.ground) && Math.abs(y - place.ground) < 30) { // (not on the back of a floater)
     stepIn(state, player, x, y);
     return;
   }
-  const blocked = hover ? (a, b) => outside(state.landed, a, b) : world
+  // flying goes anywhere (indoors, past the map's edge, the room's own walls still hold)
+  const aloft = worn === 'float' && !(world && player.x > world.mapW);
+  const blocked = hover || aloft ? (a, b) => outside(state.landed, a, b) : world
     ? (a, b) => world.solid(state.worlds[state.landed], a, b, player) || inHull(state, place, a, b) || Math.hypot(a - place.console.x, (b - place.console.y) * 1.6) < 20
     : (a, b) => solid(p, a, b, place.console);
   const dxs = x - player.x, dys = y - player.y, parts = Math.max(1, Math.ceil(Math.max(Math.abs(dxs), Math.abs(dys)) / 8)); // nothing is stepped through
@@ -536,28 +549,23 @@ export function tickLanded(state) {
     if (stopped || p.known.includes(item)) for (const player of Object.values(state.players)) say(player, stopped ?? `Analysis done: ${name}.`);
   }
   goodTick(state, out);
-  petTick(state);
   const world = WORLDS[state.landed];
   if (world) {
     for (const player of out) {
       tickSwarm(state, player);
       walk(state, player);
-      if (!player.bot) tickPal(state, player);
-      if (player.area !== 'planet' || player.deep || heldUp(state, player)) continue; // that step took you inside, or you hang in the air
+      if (player.area !== 'planet' || player.deep || player.power?.kind === 'float' || heldUp(state, player)) continue; // that step took you inside, or you hang in the air
       const was = { x: player.x, y: player.y };
       world.walked(state, state.worlds[state.landed], player);
       if (!player.hover?.on) keepOffShip(state, player, was);
     }
+    const flyers = out.filter(p => p.power?.kind === 'float').map(p => [p, p.x, p.y]);
     pulling(state, out, () => world.tick?.(state, state.worlds[state.landed], out.filter(p => p.area === 'planet' && !p.deep)));
-    holdTick(state);
+    for (const [p, x, y] of flyers) if (p.power?.kind === 'float' && p.area === 'planet' && !p.deep && !p.ride && !p.launch && !p.sky && (p.x !== x || p.y !== y)) { p.x = x; p.y = y; } // nothing on the ground shoves a flyer, and nothing sends one back
+    holdTick(state, barred);
     return;
   }
-  if (p.king) { // school is not in: only the Spark King
-    for (const player of out) walk(state, player);
-    holdTick(state);
-    tickKing(state, out);
-    return;
-  }
+  p.king = null; // (Primer's final boss has been taken out; old saves may still hold him)
   // Pip slips you another cube if you have lost yours before analysing it
   if (p.step === ANALYSE && !p.bag.includes(CUBE_ITEM) && !p.known.includes(CUBE_ITEM) && state.tick % 200 === 0) addToBag(p, CUBE_ITEM);
 
@@ -595,7 +603,7 @@ export function tickLanded(state) {
     if (p.step === CRATE && player.keys.e && near(player, { x: CRATE_AT.x, y: CRATE_AT.y + 24 }, 60)) holding = true;
     if (p.step === DANGER && player.x > GATE_X + 14) finish(state, DANGER);
   }
-  holdTick(state);
+  holdTick(state, barred);
   if (p.step === CRATE) {
     p.crate = holding ? p.crate + 1 : Math.max(0, p.crate - 2);
     if (p.crate >= CRATE_TICKS) {

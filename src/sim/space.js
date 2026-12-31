@@ -4,6 +4,7 @@
 // it changes only in step(), and step() takes the players' wishes as a list of command objects. A server
 // can later own the state, run step() itself and receive the commands from clients.
 
+import { movesTick, movesCommand } from './moves.js';
 import { arkCommand, arkTick } from './ark.js';
 import { storyTick } from './story.js';
 import { nextRandom } from './rng.js';
@@ -19,7 +20,6 @@ import { createAboard, resetSystems, tickShip, breakOut, die, sheltered, BREACH 
 import { BUILT, land, tickLanded, primerCommand } from './primer.js';
 import { EVENT, CLIENT_DOES, did, canSkip } from './school.js';
 import { hoverCommand } from './hover.js';
-import { tongueCommand, tickTongue } from './tongue.js';
 import { ignite, fix, doorsChanged, FIRE } from './shipsim.js';
 import { GREEN, STORE } from './deck.js';
 
@@ -164,6 +164,7 @@ function tickSchool(state) {
 export function step(state, commands = []) {
   const events = [];
   state.tick++;
+  movesTick(state);
   if (state.phase === 'lobby') { // the flight waits until the host starts
     for (const c of commands) applyCommand(state, c, events);
     return events;
@@ -177,7 +178,6 @@ export function step(state, commands = []) {
   tickSchool(state);
   storyTick(state);
   recallTick(state);
-  tickTongue(state);
 
   if (state.landed) { // standing on a planet: no flight, and the ship's systems rest
     state.moving = false;
@@ -292,8 +292,8 @@ function applyCommand(state, c, events) {
       dropEmptySeatQuestion(state);
       return;
   }
-  if (tongueCommand(state, player, c)) return;
   if (player.id === HOST_ID && hoverCommand(state, player, c)) return;
+  if (player.area === 'deck' && movesCommand(state, player, c)) return;
   if (arkCommand(state, player, c)) return;
   if (state.auto && !c.auto && c.type === 'keys' && player.id === HOST_ID) return; // BOLT has the keys
   if (player.area === 'planet') {

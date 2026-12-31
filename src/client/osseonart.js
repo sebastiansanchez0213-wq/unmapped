@@ -13,73 +13,15 @@ import { drawTide, drawDrop, hudTide, glowTide, blindTide } from './tidemotherar
 import { inked } from '../sim/tidemother.js';
 import { paintCave, darken } from './seacaveart.js';
 import { apart } from './apart.js';
+import { bareGround } from './bonelandart.js'; // (Soulreach's streets are in it)
+import { paintDocks } from './dockart.js';
+import { soulHouse, rayCentre } from './soulreachhomes.js';
+import { mapSoul } from './soulreachground.js';
 import { paintTowns } from './towns/townart.js';
 import { liveRay } from './towns/os3liveray.js';
 import * as Towns from '../sim/towns.js';
 import * as TownMap from '../sim/towns/map.js';
 import { decorate, landColour } from './osseonchart.js';
-
-// ---- the ground: 4 px blocks sampled from squares the game painted ----
-
-const TILE = 256, N = 64;
-const textures = new Map();
-function texture(kind) {
-  let data = textures.get(kind);
-  if (data) return data;
-  const image = frame(`osseon/ground${kind}`, 1);
-  if (!image) return null;
-  data = image.getContext('2d').getImageData(0, 0, 256, 256).data;
-  textures.set(kind, data);
-  return data;
-}
-
-// the squares do not wrap, so every other one is laid mirrored
-const mirrored = a => ((a & 511) < 256 ? a & 511 : 511 - (a & 511));
-
-const tiles = new Map();
-function tile(tx, ty) {
-  const key = `${tx},${ty}`;
-  let image = tiles.get(key);
-  if (image) { tiles.delete(key); tiles.set(key, image); return image; }
-  if (![O.SOUL, O.SEA, O.BLUE].every(texture)) return null;
-  image = document.createElement('canvas');
-  image.width = image.height = N;
-  const ctx = image.getContext('2d'), out = ctx.createImageData(N, N);
-  for (let j = 0; j < N; j++) {
-    for (let i = 0; i < N; i++) {
-      const wx = tx * N + i, wy = ty * N + j, x = wx * 4 + 2, y = wy * 4 + 2;
-      const bay = Towns.bay(x, y), sea = Math.max(O.amount(O.SEA, x, y), bay);
-      const kind = sea >= 0.5 ? O.SEA : O.amount(O.BLUE, x, y) > 0.5 ? O.BLUE : O.SOUL;
-      const data = texture(kind), at = (mirrored(wy) * 256 + mirrored(wx)) * 4, p = (j * N + i) * 4;
-      const dice = Math.abs(Math.sin(Math.floor(wx / 2) * 12.9898 + Math.floor(wy / 2) * 78.233) * 43758.5453) % 1;
-      const foam = sea > 0.36 && sea < 0.5 ? (sea > 0.45 ? 44 : 22) : 0; // the pale line where the acid meets the land
-      for (let k = 0; k < 3; k++) out.data[p + k] = data[at + k] + foam;
-      if (kind === O.BLUE) { // the shore sand is dark teal
-        let speck = dice > 0.97 ? 7 : dice < 0.025 ? -6 : 0; // one even colour, with the odd speck
-        const ripple = Math.sin(wx * 0.33 + wy * 0.86 + Math.sin(wx * 0.06 + wy * 0.02) * 4) > 0.9; // lines of wind-ripple
-        const wet = sea > 0.12 ? (sea - 0.12) / 0.3 : 0; // darker where the acid has just been
-        const big = Math.abs(Math.sin(wx * 91.7 + wy * 17.3) * 9631.3) % 1; // per dot: small pebbles and shells, not blocks
-        if (ripple) speck += 9;
-        let col = [28 + speck, 112 + speck, 106 + speck];
-        if (wet > 0) col = col.map((v, k) => v - wet * [12, 34, 30][k]);
-        if (big > 0.9985) col = [170, 214, 198]; // a shell
-        else if (big > 0.992) col = [20, 82, 80]; // a pebble
-        else if (big < 0.002) col = [56, 140, 124]; // a sprig of weed
-        out.data[p] = col[0] + foam; out.data[p + 1] = col[1] + foam; out.data[p + 2] = col[2] + foam;
-      }
-      // Tealmere's bay is its own clear blue, breaking up into the sea (or the foam) round its rim
-      if (bay >= 0.5 && (bay - 0.5) * 2.4 > dice * 0.9) {
-        const wave = Math.sin(wx / 9 + Math.sin(wy / 7) * 2) * Math.sin(wy / 4) > 0.72 ? 26 : bay < 0.72 ? 20 : 0;
-        out.data[p] = 38 + wave; out.data[p + 1] = 114 + wave; out.data[p + 2] = 176 + wave;
-      }
-      out.data[p + 3] = 255;
-    }
-  }
-  ctx.putImageData(out, 0, 0);
-  tiles.set(key, image);
-  if (tiles.size > 90) tiles.delete(tiles.keys().next().value);
-  return image;
-}
 
 // ---- the townsfolk: Lacunari going up and down the streets, the game's own walking pictures ----
 
@@ -124,88 +66,20 @@ let last = { ws: null, viewer: null };
 /** Only the ground and the bone ring, with nothing on it (a memory of the place). False until its pictures are in. */
 export function groundOsseon(g, camX, camY) {
   const ox = Math.round(camX), oy = Math.round(camY);
-  let whole = true;
-  g.color(150, 140, 130);
-  g.fill(0, 0, W, H);
-  for (let ty = Math.floor(oy / TILE); ty <= Math.floor((oy + H) / TILE); ty++) {
-    for (let tx = Math.floor(ox / TILE); tx <= Math.floor((ox + W) / TILE); tx++) {
-      const image = tile(tx, ty);
-      if (image) g.ctx.drawImage(image, tx * TILE - ox, ty * TILE - oy, TILE, TILE);
-      else whole = false;
-    }
-  }
+  bareGround(g.ctx, ox, oy);
   const ring = frame('osseon/bonering', 1);
   if (ring) centred(g, ring, O.RING[0] - ox, O.RING[1] - oy);
-  return whole && !!ring;
+  return !!ring;
 }
 
-const wob = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
-/** The piers: planks laid by hand, so none quite straight; leaning posts at uneven gaps, sagging rope, odd broken boards. */
-function paintPier(g, ox, oy, clock) {
-  const ctx = g.ctx, R = (x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(Math.round(x - ox), Math.round(y - oy), w, h); };
-  for (const p of O.PIERS) {
-    const top = Math.max(p.top, oy - 24), bottom = Math.min(p.bottom, oy + H + 24);
-    if (bottom <= top) continue;
-    for (let y = Math.floor(top / 12) * 12; y < bottom; y += 12) {
-      const row = y / 12, c = O.pierCentre(p, y), hw = O.pierHalf(p, y);
-      const x0 = c - hw + Math.round(wob(row, p.i) * 12 - 6) + (wob(row, p.i + 9) < 0.1 ? 22 : 0), x1 = c + hw + Math.round(wob(row, p.i + 3) * 12 - 6);
-      const tone = Math.floor(wob(row, p.i + 5) * 4), old = wob(row, p.i + 11) < 0.15;
-      R(x0, y, x1 - x0, 10, old ? '#6a5a44' : ['#8a6238', '#7c5830', '#946a40', '#6e4c2c'][tone]);
-      R(x0, y, x1 - x0, 2, old ? '#8a7a60' : '#c0925c');
-      R(x0, y + 10, x1 - x0, 2, '#2c1c0c');
-      if (wob(row, p.i + 13) < 0.5) { R(x0 + 8 + Math.round(wob(row, 2) * 6), y + 3, 4, 4, '#2c1c0c'); R(x1 - 14 - Math.round(wob(row, 4) * 6), y + 3, 4, 4, '#2c1c0c'); }
-      if (wob(row, p.i + 17) < 0.07) R(x0 + 30 + wob(row, 6) * 80, y + 2, 8, 6, '#1c3c44'); // a gap, with the acid showing through
-      if (wob(row, p.i + 21) < 0.06) R(x1 - 4, y + 2, 16 + Math.round(wob(row, 8) * 14), 8, '#7c5830'); // a loose board sticking out
-    }
-    let y = p.top + Math.round(wob(p.i, 1) * 50);
-    const posts = [];
-    for (; y < p.bottom; y += 70 + Math.round(wob(y, p.i) * 110)) posts.push(y);
-    for (const side of [-1, 1]) {
-      let last = null;
-      for (const py of posts) {
-        const px = O.pierCentre(p, py) + side * (O.pierHalf(p, py) + 10) + Math.round(wob(py, side) * 8 - 4), lean = Math.round((wob(py, 3) - 0.5) * 8), tall = 22 + Math.round(wob(py, 5) * 22);
-        if (py > oy - 80 && py < oy + H + 60 && px > ox - 40 && px < ox + W + 40) {
-          R(px - 6 + lean, py - tall, 12, tall + 20, '#2c1c0c'); R(px - 4 + lean, py - tall, 6, tall + 16, '#6c4a28');
-          R(px - 7 + lean, py - tall - 4, 14, 6, '#3c2814'); R(px - 7 + lean, py - tall - 4, 14, 2, '#a07040');
-          if (wob(py, 7) < 0.4) R(px - 6 + lean, py + 14, 12, 6, '#3c6a5a'); // weed at the waterline
-          if (wob(py, 9) < 0.18) { R(px - 3 + lean, py - tall - 18, 6, 12, '#2c1c0c'); R(px - 2 + lean, py - tall - 16, 4, 8, Math.floor(clock / 14 + py) % 6 ? '#ffd870' : '#ffb840'); } // a lamp
-        }
-        if (last) for (let k = 1; k < 8; k++) { // the rope sags between the posts
-          const u = k / 8, rx = last[0] + (px - last[0]) * u, ry = last[1] + (py - tall + 10 - last[1]) * u + Math.sin(u * Math.PI) * 14;
-          if (ry > oy - 20 && ry < oy + H + 20 && rx > ox - 20 && rx < ox + W + 20) R(rx, ry, 8, 3, '#8a7448');
-        }
-        last = [px + lean, py - tall + 10];
-      }
-    }
-  }
-  const [kx, ky] = O.KEEPER; // the keeper's lamp and crates
-  if (ky > oy - 90 && ky < oy + H + 90) {
-    const sx = kx - 76 - ox, sy = ky - 62 - oy;
-    ctx.fillStyle = '#2c1c0c'; ctx.fillRect(sx, sy, 8, 50); ctx.fillRect(sx - 8, sy - 8, 24, 12);
-    ctx.fillStyle = Math.floor(clock / 14) % 5 ? '#ffd870' : '#ffb840'; ctx.fillRect(sx - 4, sy - 4, 16, 8);
-    for (const [dx, dy, w, h] of [[40, -24, 36, 30], [58, -44, 28, 24]]) { ctx.fillStyle = '#5c4020'; ctx.fillRect(kx + dx - ox, ky + dy - oy, w, h); ctx.fillStyle = '#8a6238'; ctx.fillRect(kx + dx - ox, ky + dy - oy, w, 8); ctx.fillStyle = '#2c1c0c'; ctx.fillRect(kx + dx - ox, ky + dy + h - 4 - oy, w, 4); }
-  }
-}
 export function paintOsseon(g, ws, camX, camY, clock, viewer) {
   last = { ws, viewer };
   const ctx = g.ctx, smooth = ctx.imageSmoothingEnabled;
   ctx.imageSmoothingEnabled = false;
   const ox = Math.round(camX), oy = Math.round(camY);
   const on = (x, y, pad) => x > camX - pad && x < camX + W + pad && y > camY - pad && y < camY + H + pad;
-  g.color(150, 140, 130);
-  g.fill(0, 0, W, H);
-  for (let ty = Math.floor(oy / TILE); ty <= Math.floor((oy + H) / TILE); ty++) {
-    for (let tx = Math.floor(ox / TILE); tx <= Math.floor((ox + W) / TILE); tx++) {
-      const image = tile(tx, ty);
-      if (image) ctx.drawImage(image, tx * TILE - ox, ty * TILE - oy, TILE, TILE);
-    }
-  }
+  bareGround(ctx, ox, oy);
   paintTowns(g, ox, oy);
-  for (const c of M.CITIES) {
-    if (c.old || c.x > ox + W || c.y > oy + H || c.x + c.w < ox || c.y + c.h < oy) continue;
-    const image = frame(`osseon/city${c.id}`, 1);
-    if (image) ctx.drawImage(image, c.x - ox, c.y - oy, c.w, c.h);
-  }
   if (on(O.RING[0], O.RING[1], 900)) centred(g, frame('osseon/bonering', 1), O.RING[0] - ox, O.RING[1] - oy);
   for (const n of O.nodesIn(camX - 40, camY - 40, camX + W + 40, camY + H + 40)) {
     if (ws.taken[n.key]) continue;
@@ -214,14 +88,13 @@ export function paintOsseon(g, ws, camX, camY, clock, viewer) {
     centred(g, frame(`osseon/${n.item}`, 1), n.x - ox, n.y - oy);
     });
   }
-  paintPier(g, ox, oy, clock);
+  paintDocks(g, ox, oy, clock);
   const [hx, hy, hw, hh] = M.RAYHALL;
   if (hx < ox + W && hy < oy + H && hx + hw > ox && hy + hh > oy) {
-    const image = frame('osseon/rayhall', 1);
-    if (image) apart('ray hall', () => g.image(image, hx - ox, hy - 80 - oy));
+    apart('ray hall', () => rayCentre(ctx, hx, hy, hw, hh, ox, oy));
   }
   const houses = O.housesIn(camX - 40, camY - 40, camX + W + 40, camY + H + 40).sort((a, b) => a[1] - b[1]);
-  for (const [x, y, k] of houses) apart(`house ${x},${y}`, () => centred(g, frame(`osseon/house${k}`, 1), x - ox, y - oy));
+  for (const [x, y, , w, h] of houses) apart(`house ${x},${y}`, () => soulHouse(ctx, x, y, w, h, ox, oy));
   const person = (what, x, y, name) => {
     if (!on(x, y, 120)) return;
     apart(`person ${name}`, () => {
@@ -555,15 +428,10 @@ function picture() {
     if (t) box(t.water ? (TownMap.bank(t, x, y) > 0 ? '#2c6c68' : '#2a7cc0') : TownMap.streetDist(t, x, y) < 40 ? '#c09870' : (i + j) % 6 ? '#4c342a' : '#5c4234', i, j, 2, 2);
     else if (bay >= 0.5) box(bay < 0.7 ? '#8cd8e8' : (i * 3 + j) % 22 < 2 ? '#4c9cd0' : '#2672b0', i, j, 2, 2);
   }
-  // each city: its walls at their true line, its floor, and Tealmere's water
+  // Soulreach in its own shape: the line of its old wall, its broad streets and its square
   for (const c of M.CITIES) {
-    const wet = c.id === 4;
     if (c.old) continue; // the old towns are drawn by their own houses, no walls round them
-    rect(rgb(40, 32, 36), [c.x, c.y, c.w, c.h], 2);
-    rect(rgb(232, 220, 190), [c.x, c.y, c.w, c.h]);
-    rect(wet ? rgb(36, 168, 204) : rgb(104, 80, 62), c.inner);
-    for (let x = c.x; x <= c.x + c.w; x += 1600) for (const y of [c.y, c.y + c.h]) box(rgb(250, 242, 222), x * k - 3, y * k - 3, 6, 6); // towers
-    for (let y = c.y; y <= c.y + c.h; y += 1600) for (const x of [c.x, c.x + c.w]) box(rgb(250, 242, 222), x * k - 3, y * k - 3, 6, 6);
+    for (let j = Math.floor(c.y * k); j <= (c.y + c.h) * k; j++) for (let i = Math.floor(c.x * k); i <= (c.x + c.w) * k; i++) { const q = mapSoul((i + 0.5) / k, (j + 0.5) / k); if (q) box(q, i, j, 1, 1); }
   }
   // every house, on its own ground
   for (const [x, y, kind, hw, hh] of [...O.HOUSES, ...Towns.TOWNS.flatMap(t => t.houses.map(h => [h.x, h.y, t.water ? 1 : 0, h.w, h.h]))]) {

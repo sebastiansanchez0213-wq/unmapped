@@ -1,6 +1,7 @@
 // Keyboard and mouse, collected between ticks. Mouse positions are in game pixels (960 x 640).
 
 import { VIEW_W, VIEW_H } from '../sim/space.js';
+import { namesFor } from './binds.js';
 
 const NO_SCROLL = new Set(['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' ', 'tab', 'f5']);
 
@@ -25,10 +26,12 @@ export class Input {
       if (e.target.closest?.('input, button')) return; // typing a lobby code, or pressing a page button
       const key = e.key.toLowerCase();
       if (NO_SCROLL.has(key)) e.preventDefault();
-      if (!e.repeat) this.pressed.add(key);
-      this.held.add(key);
+      for (const name of namesFor(key)) {
+        if (!e.repeat) this.pressed.add(name);
+        this.held.add(name);
+      }
     });
-    window.addEventListener('keyup', e => this.held.delete(e.key.toLowerCase()));
+    window.addEventListener('keyup', e => { for (const name of namesFor(e.key.toLowerCase())) this.held.delete(name); });
     window.addEventListener('blur', () => {
       this.held.clear();
       this.mouse.down = false;

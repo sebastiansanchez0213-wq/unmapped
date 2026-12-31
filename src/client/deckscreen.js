@@ -1,7 +1,9 @@
-﻿// Aboard the ship (the drawing and keys of ShipInterior.java). The camera follows this player; the rest of the
+// Aboard the ship (the drawing and keys of ShipInterior.java). The camera follows this player; the rest of the
 // crew are drawn where they are. Panels (status board, mini-games, wardrobe) and loose particles are this
 // player's own and never go into the shared state.
 
+import { parked } from './parkedship.js';
+import { moveInput, drawMoves, hudMoves } from './moveart.js';
 import { VIEW_W, VIEW_H, tripLeft } from '../sim/space.js';
 import * as D from '../sim/deck.js';
 import * as S from '../sim/shipsim.js';
@@ -18,7 +20,6 @@ import { ShipGame } from './shipgame.js';
 import { textWidth } from './pixeltext.js';
 import { drawCrewMember } from './outfitart.js';
 import { drawHelper } from './helperart.js';
-import { followers } from './palsart.js';
 import { outfitCommands, drawPicker } from './wardrobe.js';
 import { inRect } from './widgets.js';
 import { target as school } from '../sim/school.js';
@@ -113,6 +114,8 @@ export class DeckScreen {
     }
     if (pressed.has('f')) this.followNext(state);
     if (state.landed && pressed.has('j')) this.planet.notes = !this.planet.notes;
+
+    commands.push(...moveInput(input, state, player, m => ({ x: m.x + this.cameraX, y: m.y + this.cameraY }))); // Z and C work aboard too
 
     let x = 0, y = 0;
     if (held.has('a') || held.has('arrowleft')) x -= 1;
@@ -260,21 +263,7 @@ export class DeckScreen {
     const place = P.shipPlace(state), r = P.hullRect(place), ctx = g.ctx;
     const x = Math.round(r.x0 - cx), y = Math.round(r.y0 - cy), w = r.x1 - r.x0, h = r.y1 - r.y0;
     if (x > W || y > H || x + w < 0 || y + h < 0) return;
-    g.color(0, 0, 0, 70); g.fill(x + 8, y + 10, w, h); // its shadow
-    g.color(41, 41, 41); g.fill(x, y, w, h);
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(x + 4, y + 4, w - 8, h - 8);
-    ctx.clip();
-    const plate = hull();
-    for (let px = x + 4; px < x + w; px += 160) for (let py = y + 4; py < y + h; py += 160) g.image(plate, px, py);
-    ctx.restore();
-    // the hatch, in the middle of the face on the ground line, with its step
-    const hx = Math.round(place.doorX - cx) - 24, hy = place.up ? y : y + h - 14;
-    g.color(20, 20, 26); g.fill(hx - 4, hy - 2, 56, 16);
-    g.color(185, 185, 185); g.fill(hx, hy, 48, 12);
-    g.color(244, 204, 92); g.fill(hx - 4, hy, 4, 12); g.fill(hx + 48, hy, 4, 12);
-    g.color(196, 170, 120); g.fill(hx + 12, place.up ? hy + 14 : hy - 4, 24, 4); // the step
+    parked(ctx, x, y, place.up);
   }
 
   draw(ctx, state, me, code) {
@@ -322,6 +311,8 @@ export class DeckScreen {
     if (player.sitting === 0) this.point(g, state, player, deck, cx, cy);
     this.drawBars(g, state, player, cx, cy);
 
+    if (player.area === 'deck') { drawMoves(ctx, state, cx, cy, clock, 'deck', 'ground'); drawMoves(ctx, state, cx, cy, clock, 'deck', 'air'); }
+
     Hud.prompt(g, this.promptText(state, player), player.notice);
     if (state.landed) { // the same notepad and lesson as outside
       this.planet.drawBanner(g, state);
@@ -332,6 +323,8 @@ export class DeckScreen {
       if (prefs.sidebar) Hud.sidePanel(g, state, clock, this.hallName(deck, player), this.roomName(deck, player), alerts, this.tracked(state), code);
       Hud.sideTab(g, prefs.sidebar, alerts);
     }
+
+    if (player.area === 'deck' && !this.game && this.tab < 0) hudMoves(ctx, state, player);
 
     if (this.game) this.game.draw(g, state, player.notice);
     if (player.sitting > 0) {
@@ -401,10 +394,8 @@ export class DeckScreen {
     lines.forEach((line, i) => g.shadowed(line, W - 10 - textWidth(line), 70 + i * 14, 1, rgb(170, 210, 255)));
   }
 
-  /** Aboard, the creatures you have won and your tamed animals float along after you. */
   drawAboard(g, state, player, cx, cy) {
     if (player?.area !== 'deck') return;
-    followers(g, state, player, cx, cy, true).sort((a, b) => a.y - b.y).forEach(f => f.draw());
   }
 
   drawCrew(g, state, me, cx, cy) {

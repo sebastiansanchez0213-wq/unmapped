@@ -1,9 +1,9 @@
-﻿// THE BOOK (web only): L opens the notebook of tongues, over the game like HoverPanel (update(input, state, me) returns
+// THE BOOK (web only): L opens the notebook of tongues, over the game like HoverPanel (update(input, state, me) returns
 // { input, commands }; draw(ctx, state, me)). Two tabs:
 //   LEXICON  the glyphs you have noticed in each language; click one and press the English letter you think it is (it
 //            shows small above the glyph everywhere from then on). The words you have heard are listed with where you
 //            heard them; TEACH tells that people the English word, which works only if your letters for it are right.
-//   CHAT     talk to a pet (Granford) or to the crew (their own script): compose with the glyph keys, or type your
+//   CHAT     talk to the crew (their own script): compose with the glyph keys, or type your
 //            marked letters, and send. They answer from their phrasebook, and what they say is tied to how things are.
 // While it is open the game under it gets no keys or clicks. It also draws the little speech bubble when the one with
 // you speaks, even when shut. The bot never opens it.
@@ -169,7 +169,7 @@ export class TonguePanel {
 
   drawLexicon(ctx, state) {
     const langs = this.langs(state);
-    if (!langs.length) return drawText(ctx, 'NOBODY HAS SPOKEN TO YOU YET. TAME A PET, THEN CHAT WITH IT.', BOX.x + 20, BOX.y + 100, 1, 'rgb(190,196,230)');
+    if (!langs.length) return drawText(ctx, 'NOBODY HAS SPOKEN TO YOU YET. TAME A HELPER, THEN CHAT WITH THEM.', BOX.x + 20, BOX.y + 100, 1, 'rgb(190,196,230)');
     langs.forEach((l, i) => drawButton(ctx, this.chip(i), TONGUE_NAME[l], l === this.lang));
     const lang = this.lang, l = langState(state, lang);
     drawText(ctx, `${TONGUE_NAME[lang]}: ${l.seen.length} OF ${alphabet(lang).length} SIGNS NOTICED`, GRID.x, GRID.y - 22, 1, 'rgb(190,196,230)');
@@ -215,7 +215,7 @@ export class TonguePanel {
 
   drawChat(ctx, state) {
     const sp = speakers(state);
-    if (!sp.length) return drawText(ctx, 'YOU HAVE NO ONE TO TALK TO YET. WIN OVER A CREATURE OR TAME A HELPER.', BOX.x + 20, BOX.y + 100, 1, 'rgb(190,196,230)');
+    if (!sp.length) return drawText(ctx, 'YOU HAVE NO ONE TO TALK TO YET. TAME A HELPER.', BOX.x + 20, BOX.y + 100, 1, 'rgb(190,196,230)');
     const who = sp.find(s => s.id === this.speaker) ?? sp[0], t = tongueOf(state), l = langState(state, who.lang);
     sp.forEach((s, i) => {
       const r = this.person(i), on = s.id === who.id;

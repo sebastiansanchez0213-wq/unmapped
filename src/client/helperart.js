@@ -3,22 +3,26 @@
 
 import { frame } from './gameart.js';
 import { sprite } from './planetdraw.js';
+import { fig } from './dots.js';
 
 const LUSK_W = 76, LUSK_H = 70; // one picture in assets/pip.png: row 0 faces right, row 1 left
 let lusk = null;
 
-// a outline, b body, c light, d shade, e white, f eye, g glow, h hot
-const WISP_PAL = ['#1c1630', '#46707a', '#8cc8c4', '#2c4c58', '#d8d0ec', '#aaffe6', '#78e0c8', '#ffe8a0'];
+// a outline, b body, c light, d shade, e white, f eye, g glow, h hot (BOLT's own letters are further down)
+// Wisp: a thin torn skin of pale stuff that hangs in the air and curls over at the top. No face.
+const WISP_PAL = { p: '#d4dccc', q: '#94bcb4', r: '#557c84', s: '#34505e' };
 const WISP = [
-  ['.....aaaa.....', '....aeeeea....', '...aeeeeeea...', '...aefeefea...', '...aeeeeeea...', '....aeeeea....', '...abccccba...', '..abbcggcbba..', '.abbbcggcbbba.', 'aabbbbccbbbbaa', 'a.abbbbbbbba.a', '..adbbbbbbda..', '..addbbbbdda..', '...adddddda...', '....aaaaaa....'],
-  ['.....aaaa.....', '....aeeeea....', '...aeeeeeea...', '...aefeefea...', '...aeeeeeea...', '....aeeeea....', '...abccccba...', '..abbcggcbba..', '..abbcggcbba..', '.abbbbccbbbba.', '.a.abbbbbba.a.', '...abbbbbba...', '..addbbbbdda..', '..adda..adda..', '...aa....aa...'],
+  ['......ppp.....', '....ppppppq...', '...ppqqq.pqq..', '..ppq.....qr..', '..pqq....r....', '..pqqr........', '...pqqr.......', '...pqqqrr.....', '..ppq.qqqr....', '..pq...qqrr...', '.ppqq.qqqr....', '.pq.qqqqr.....', '....pqqqr.....', '...pq.qr.r....', '...q..qr..s...', '..r...r.......', '..s....s......', '.......s......'],
+  ['.......ppp....', '.....ppppppq..', '....ppqqq.pq..', '...ppq....qr..', '...pqq....r...', '...pqqr.......', '...pqqr.......', '..pqqqrr......', '..pq.qqqr.....', '.ppq...qrr....', '.pqqq.qqr.....', '..pqqqqqr.....', '..pq.pqqr.....', '..q...qr.r....', '...q..r...s...', '...r.r........', '...s..s.......', '......s.......'],
 ];
-const EMBER_PAL = ['#3a0c14', '#d8465a', '#ff8c7c', '#8c1c30', '#fff4e8', '#1a0408', '#ffb45c', '#ffe08c'];
-const EMBER = [
-  ['.g....g.....g.', '..g..g.....g..', '...aaaaaaaa...', '..abccccbbba..', '.abccbbbbbbba.', 'gabeebbbbeebag', '.abefbbbbfeba.', '.abbbbhhbbbba.', 'gabbbhhhhbbbag', '.abbbbhhbbbda.', '..addbbbbdda..', '...aaaaaaaa...', '..g..g..g..g..', '.g...g...g..g.'],
-  ['g....g.....g..', '.g..g.....g...', '...aaaaaaaa...', '..abccccbbba..', '.abccbbbbbbba.', '.abeebbbbeeba.', 'gabfebbbbefbag', '.abbbbhhbbbba.', '.abbbhhhhbbba.', 'gabbbbhhbbbdag', '..addbbbbdda..', '...aaaaaaaa...', '...g.g...g.g..', '..g..g....g.g.'],
+// Ember (the Clotling): a rough clot of dried blood on three uneven stumps of vein, a dull coal showing through a crack in it.
+const CLOT_PAL = { l: '#94404a', c: '#6e2432', d: '#4a1426', v: '#7c3e62', w: '#52284c', e: '#d8702c', h: '#ffc860', k: '#220612', glow: 'eh' };
+const CLOT = [
+  ['.......dd.......', '....lccddd......', '...lllccddd.ld..', '..llcccdkedclcd.', '..lccdccekccccdd', '.llcccckhecdccdd', '.lcccdkehkccccdd', 'lccccckeccccdcd.', 'lcdcccckecccccdd', '.cccccccekcdddd.', '..ddcccckcddddd.', '...dddddddddd...', '....vv..ww.vv...', '...vv...ww..vv..', '...vw...w...vww.', '..vww...........'],
+  ['.......dd.......', '....lccddd......', '...lllccddd.ld..', '..llcccdkhdclcd.', '..lccdccehccccdd', '.llcccckheedccdd', '.lcccdkhhkccccdd', 'lccccckeccccdcd.', 'lcdcccckhecccccd', '.cccccccehcdddd.', '..ddcccckcddddd.', '...dddddddddd...', '...vv...ww..vv..', '...vw...ww..vv..', '..vww...w....vw.', '.vww............'],
 ];
-
+const made = {};
+const written = (kind, k) => made[kind + k] ??= kind === 'hushed' ? fig(WISP[k], WISP_PAL, true, '#1c2438') : fig(CLOT[k], CLOT_PAL, true, '#20040c');
 // a outline, b body, c light, d shade, e screen, f eye, g lamp
 const BOLT_PAL = ['#14121c', '#8a96ac', '#cdd8ea', '#525c74', '#101a28', '#6ef0ff', '#ffcf4a'];
 const BOLT = [
@@ -37,12 +41,10 @@ export function drawHelper(ctx, kind, cx, cy, face = 'down', moving = false, clo
   } else if (kind === 'bolt') {
     sprite({ ctx }, BOLT[moving ? Math.trunc(clock / 7) % 2 : 0], BOLT_PAL, x, foot, 3, face === 'left');
   } else if (kind === 'hushed' || kind === 'corona') {
-    const art = kind === 'hushed' ? WISP : EMBER, pal = kind === 'hushed' ? WISP_PAL : EMBER_PAL;
     const k = Math.trunc(clock / (moving ? 9 : 24)) % 2;
     const up = kind === 'hushed' ? 6 + Math.round(Math.sin(clock * 0.07) * 2) * 3 : moving ? Math.trunc(clock / 7) % 2 * 6 : 0;
-    ctx.fillStyle = kind === 'hushed' ? 'rgba(140,255,220,0.14)' : 'rgba(255,150,90,0.16)';
-    ctx.fillRect(x - 27, foot - 57 - up, 54, 54);
-    sprite({ ctx }, art[k], pal, x, foot - up, 3, face === 'left');
+    const c = written(kind, k), w = c.width * 3, h = c.height * 3, left = x - Math.trunc(w / 2), top = foot - up - h;
+    if (face === 'left') { ctx.save(); ctx.translate(left + w, top); ctx.scale(-1, 1); ctx.drawImage(c, 0, 0, w, h); ctx.restore(); } else ctx.drawImage(c, left, top, w, h);
   } else {
     if (!lusk) { lusk = new Image(); lusk.src = 'assets/pip.png'; }
     const f = moving ? Math.trunc(clock / 3) % 16 : 16 + Math.trunc(clock / 20) % 2;

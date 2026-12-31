@@ -4,6 +4,8 @@
 
 import { standingWild } from './wildlife.js';
 import { standingHaul } from './haulart.js';
+import { paintProving, standingProving, shadeProving } from './provingart.js';
+import { indoorsOf } from './indoorsart.js';
 import { standingCurios } from './curioart.js';
 import { standingBrutes } from './dermabruteart.js';
 import { paintDerma, shadeDerma } from './dermaart.js';
@@ -14,17 +16,21 @@ import { paintLethe, shadeLethe, bannerLethe } from './letheart.js';
 import { standingDread } from './lethedread.js';
 import { paintHollow, overHollow, shadeHollow, bannerHollow } from './hollowart.js';
 import { paintNull, overNull, shadeNull } from './nullart.js';
-import { paintCircuit, shadeCircuit } from './circuitart.js';
+import { paintCircuit, standingCircuit, shadeCircuit } from './circuitart.js';
 import { paintGambit, overGambit, shadeGambit, inputGambit, hudGambit } from './gambitart.js';
 import { paintCorona, underCorona, overCorona, inputCorona, hudCorona, mapUp } from './coronaart.js';
 import { paintVigil, underVigil, overVigil, shadeVigil, hudVigil } from './vigilart.js';
 import { paintFlesheng, overFlesheng, shadeFlesheng, inputFlesheng, hudFlesheng, fleshMapUp } from './fleshengart.js';
 import { paintEmpyrean, shadeEmpyrean, bannerEmpyrean, hudEmpyrean, cameraEmpyrean } from './empyreanart.js';
-import { paintTempus, shadeTempus, inputTempus, hudTempus, tempusMapUp, standingTempus } from './tempusart.js';
+import { standingBones } from './bonelandart.js';
+import { standingFauna } from './fauna.js';
+import { paintTempus, shadeTempus, inputTempus, hudTempus, tempusMapUp, standingTempus, overTempus } from './tempusart.js';
 import { paintOsseon, underOsseon, ridingOsseon, overOsseon, shadeOsseon, bannerOsseon, inputOsseon, hudOsseon, osseonMapUp } from './osseonart.js';
 import { paintWilds } from './wildsart.js';
 import { paintSwarm, standingBots, shadeSwarm, bannerSwarm } from './swarmart.js';
 import { standingEmpyrean, hudBiome } from './empyreanwild.js';
+import { standingCity } from './cityart.js';
+import { standingFight } from './gatefightart.js';
 import { endWash } from './doodletint.js';
 import { paintDoodlum, shadeDoodlum, bannerDoodlum, inputDoodlum, hudDoodlum } from './doodleart.js';
 
@@ -37,10 +43,18 @@ const wild = (name, paint) => (g, ws, cx, cy, clock, viewer) => {
 
 import { standingTowns } from './towns/townart.js';
 import { standingSoul } from './soulreachart.js';
-import { paintStorm, standingStorm, ridingStorm, underStorm, overStorm, bannerStorm } from './stormart.js';
+import { withMap } from './genericmap.js';
+import { artTest, bindArt } from './testart.js';
+import { paintStorm, standingStorm, ridingStorm, underStorm, overStorm, bannerStorm, inputStorm, hudStorm, stormMapUp, cameraStorm, shadeStorm } from './stormart.js';
+
+
+import { NEW_ART } from './newart.js';
 
 export const ART = {
-  Stormloom: { paint: paintStorm, standing: standingStorm, riding: ridingStorm, under: underStorm, over: overStorm, banner: bannerStorm },
+  ...NEW_ART, // (each draws everything of its own world)
+  Test: artTest,
+  Proving: { paint: paintProving, standing: standingProving, shade: shadeProving },
+  Stormloom: { paint: paintStorm, standing: standingStorm, riding: ridingStorm, under: underStorm, over: overStorm, banner: bannerStorm, input: inputStorm, hud: hudStorm, captures: stormMapUp, camera: cameraStorm, shade: shadeStorm },
   Derma: {
     paint: paintDerma, shade: shadeDerma, banner: ws => {
       const p = ws.parasite;
@@ -62,25 +76,30 @@ export const ART = {
   },
   Doodlum: { paint: wild('Doodlum', paintDoodlum), shade: shadeDoodlum, banner: bannerDoodlum, input: inputDoodlum, hud: hudDoodlum },
   Hollowhall: { paint: paintHollow, over: overHollow, shade: shadeHollow, banner: bannerHollow },
-  Circuitra: { paint: wild('Circuitra', paintCircuit), shade: shadeCircuit },
+  Circuitra: { paint: paintCircuit, standing: standingCircuit, shade: shadeCircuit },
   Null: { paint: paintNull, over: overNull, shade: shadeNull },
   Gambit: { paint: wild('Gambit', paintGambit), over: overGambit, shade: shadeGambit, input: inputGambit, hud: hudGambit },
   Corona: { paint: paintCorona, under: underCorona, over: overCorona, input: inputCorona, hud: hudCorona, captures: mapUp },
   Vigil: { paint: paintVigil, under: underVigil, over: overVigil, shade: shadeVigil, hud: hudVigil },
   Flesheng: { paint: paintFlesheng, over: overFlesheng, shade: shadeFlesheng, input: inputFlesheng, hud: hudFlesheng, captures: fleshMapUp },
   Empyrean: {
-    paint: paintEmpyrean, standing: standingEmpyrean, shade: shadeEmpyrean, banner: bannerEmpyrean,
+    paint: paintEmpyrean, standing: (g, ws, cx, cy, clock, viewer) => { const out = standingEmpyrean(g, ws, cx, cy, clock, viewer); return viewer?.gate ? standingFight(ws).map(o => ({ ...o, draw: () => o.draw(g.ctx) })) : viewer?.puppet ? out : out.concat(standingCity(g, ws, cx, cy, clock)); }, shade: shadeEmpyrean, banner: bannerEmpyrean,
     hud: (g, ws) => { hudEmpyrean(g, ws); hudBiome(g); }, camera: cameraEmpyrean,
   },
-  Tempus: { paint: paintTempus, standing: standingTempus, shade: shadeTempus, input: inputTempus, hud: hudTempus, captures: tempusMapUp },
+  Tempus: { paint: paintTempus, standing: (g, ws, cx, cy, clock, viewer, ...rest) => [...standingTempus(g, ws, cx, cy, clock, viewer, ...rest), ...standingFauna('Tempus', g, ws, cx, cy, clock, viewer)], over: overTempus, shade: shadeTempus, input: inputTempus, hud: hudTempus, captures: tempusMapUp },
   Swarm: { paint: paintSwarm, standing: standingBots, shade: shadeSwarm, banner: bannerSwarm },
-  Osseon: { standing: (g, ws, cx, cy, clock, viewer) => [...standingTowns(g, ws, cx, cy, clock, viewer), ...standingSoul(g, ws, cx, cy, clock)], paint: paintOsseon, under: underOsseon, riding: ridingOsseon, over: overOsseon, shade: shadeOsseon, banner: bannerOsseon, input: inputOsseon, hud: hudOsseon, captures: osseonMapUp },
+  Osseon: { standing: (g, ws, cx, cy, clock, viewer) => [...standingTowns(g, ws, cx, cy, clock, viewer), ...standingSoul(g, ws, cx, cy, clock), ...standingBones(g, ws, cx, cy, clock, viewer), ...standingFauna('Osseon', g, ws, cx, cy, clock, viewer)], paint: paintOsseon, under: underOsseon, riding: ridingOsseon, over: overOsseon, shade: shadeOsseon, banner: bannerOsseon, input: inputOsseon, hud: hudOsseon, captures: osseonMapUp },
 };
+
+// every planet gets the M map: its own if it has one, otherwise one sampled from where the ground is solid
+for (const name of Object.keys(ART)) if (name !== 'Gambit' && name !== 'Doodlum') ART[name] = withMap(name, ART[name]);
 
 // every planet also shows the survey stations of the Long Haul (sim/haul.js)
 for (const name of Object.keys(ART)) {
   const own = ART[name].standing;
-  ART[name].standing = (g, ws, cx, cy, clock, viewer, keep) => [...(own?.(g, ws, cx, cy, clock, viewer, keep) ?? []), ...standingHaul(name, g, ws, cx, cy, clock, viewer)];
+  ART[name].standing = (g, ws, cx, cy, clock, viewer, keep, state) => [...(own?.(g, ws, cx, cy, clock, viewer, keep, state) ?? []), ...standingHaul(name, g, ws, cx, cy, clock, viewer)];
 }
 
-
+// the houses you can walk into (sim/indoors.js): last, so that nothing else is drawn in there
+for (const name of ['Osseon', 'Tempus']) ART[name] = indoorsOf(ART[name]);
+bindArt(ART);

@@ -4,8 +4,10 @@
 // hold you. First you break them, by dropping sandbags on them. Then he steps out of the curtains to kill you himself,
 // and drop by drop throws you back to the world
 // where you met an old boss, to beat it again: the Pause, the Shokking, the Soulmaw, the Bug,
-// Captain Inkbeard and the Black King, with a duel against him between each few. After the last the curtains
+// Captain Inkbeard, with a duel against him between each few. After the last the curtains
 // tear: cut his four strings, then strike him. No drawing, no input; the state is plain data.
+import * as King from './shokking.js';
+import { DOOR } from './puppetcity.js';
 import { nextRandom } from './rng.js';
 import * as Pause from './pause.js';
 import { mawFight, MIN_CYCLE, SHARDS } from './osseon.js';
@@ -14,9 +16,11 @@ import { RING } from './osseonmap.js';
 export const ARENA = { x: 19200, y: 15000 }; // the middle of the screen while you fight
 export const FLOOR = { x0: -440, x1: 440, y0: -90, y1: 270 }; // where you can stand, from the middle
 const WIDE = { x0: -450, x1: 450, y0: -250, y1: 260 }; // the memories have the whole screen
-export const MEMORIES = ['pause', 'shokking', 'maw', 'bug', 'inkbeard', 'king'];
-export const CURTAIN = { x: 16200, y: 14960 }; // the middle of the great stage, where you wake him
-export const HEARTS = 4, STRING_TICKS = 70, INTRO = 170;
+export const MEMORIES = ['pause', 'shokking', 'maw', 'bug', 'inkbeard'];
+export const CURTAIN = { x: DOOR[0], y: DOOR[1] }; // the door of the Grand Theatre, where you wake him
+export const HEARTS = 3, STRING_TICKS = 100, INTRO = 170;
+// The opening cutscene: first the worlds on their strings, then he comes down and takes your powers, then he looms.
+export const PROLOGUE = 660, CINE = PROLOGUE + 540 + 420;
 // The weakness: three sandbags hang over the stage. Pull the rope at a peg (E) and its bag comes down that line. It
 // takes a moment to fall, so pull before whoever you want is under it. A bag is hauled up again after a while.
 export const PEGS = [-280, 0, 280], PEG_Y = 200, HANG_Y = -250, FALL = 24, BAG_HIT = 55, RELOAD = 220;
@@ -24,16 +28,15 @@ export const HELPER_HP = 3;// The acts, in order. `kind` says what is on the sta
 const LEAD = 'LEAD HIM UNDER A SANDBAG, THEN PULL ITS ROPE (E)';
 export const PHASES = [
   { kind: 'troupe', name: 'MIRTH AND WOE', hp: HELPER_HP * 2, line: 'The curtain stirs. Meet my helpers. They love to hold things.', hint: 'PULL A ROPE (E) AS A MASK PASSES UNDER ITS SANDBAG' },
-  { kind: 'duel', set: 0, name: 'THE PUPPET MASTER STEPS OUT', hp: 2, line: 'You broke them. Very well. I will end you MYSELF.', hint: LEAD },
+  { kind: 'duel', set: 0, name: 'THE PUPPET MASTER STEPS OUT', hp: 3, line: 'You broke them. Very well. I will end you MYSELF.', hint: LEAD },
   { kind: 'pause', name: 'BACK ON TEMPUS: THE PAUSE', hp: 3, line: 'Remember the day time stopped?', hint: '' },
   { kind: 'shokking', name: 'BACK ON FLESHENG: THE SHOKKING', hp: 3, line: 'Remember what swam in the blood?', hint: '' },
-  { kind: 'duel', set: 1, name: 'THE PUPPET MASTER', hp: 2, line: 'You beat it twice. Can you beat me?', hint: LEAD },
+  { kind: 'duel', set: 1, name: 'THE PUPPET MASTER', hp: 3, line: 'You beat it twice. Can you beat me?', hint: LEAD },
   { kind: 'maw', name: 'BACK ON OSSEON: THE SOULMAW', hp: 3, line: 'Remember what hunted under the bones?', hint: '' },
-  { kind: 'duel', set: 2, name: 'THE PUPPET MASTER', hp: 2, line: 'No little doll walks off my stage.', hint: LEAD },
-  { kind: 'bug', name: 'BACK ON CIRCUITRA: THE BUG', hp: 3, line: 'Remember what was eating the machine?', hint: '' },
+  { kind: 'duel', set: 2, name: 'THE PUPPET MASTER', hp: 3, line: 'No little doll walks off my stage.', hint: LEAD },
+  { kind: 'bug', name: 'BACK ON CIRCUITRA: THE BUG', hp: 1, line: 'Remember what was eating the machine?', hint: '' },
   { kind: 'inkbeard', name: 'BACK ON THE ACID SEA: CAPTAIN INKBEARD', hp: 3, line: 'Remember the captain who would not drown?', hint: '' },
-  { kind: 'king', name: 'BACK ON GAMBIT: THE BLACK KING', hp: 3, line: 'Your last game on the black board. Finish it again.', hint: '' },
-  { kind: 'finale', name: 'THE PUPPET MASTER', hp: 3, line: 'No more memories. Now YOU dance.', hint: 'CUT THE FOUR STRINGS (HOLD E)' },
+  { kind: 'finale', name: 'THE PUPPET MASTER', hp: 5, line: 'No more memories. Now YOU dance.', hint: 'CUT THE FOUR STRINGS (HOLD E)' },
 ];export const MASK = { x: 0, y: -150 }; // where his face comes out of the curtains, from the middle
 export const MOUTH = 48; // its mouth, from there
 export const kind = b => PHASES[b.phase].kind;
@@ -47,7 +50,7 @@ const FINALE = PHASES.length - 1;
 
 const say = (player, text) => { player.notice = text; player.noticeId++; };
 const tell = (player, ...lines) => { player.talk = { n: (player.talk?.n ?? 0) + 1, lines }; };
-const at = ([x, y]) => ({ x: ARENA.x + x, y: ARENA.y + y });
+export const at = ([x, y]) => ({ x: ARENA.x + x, y: ARENA.y + y });
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
 export const fighting = ws => ws.puppet?.state === 'fight';
@@ -68,10 +71,12 @@ export function startPhase(ws, phase) {
   const intro = act === 'duel' ? 120 : INTRO;
   const roped = act === 'troupe' || act === 'duel';
   Object.assign(b, { bags: roped ? PEGS.map(() => ({ s: 'up', t: 0, y: 0 })) : null, me: act === 'duel' ? { x: 0, y: MASK.y, s: 'enter', t: 0, tx: 0, ty: 0 } : null, phase, hp: PHASES[phase].hp, t: -intro, haz: [], open: 0, spot: [0, -20], burst: null, cut: STRINGS.map(() => false), held: STRINGS.map(() => 0) });
-  // the memories run the real fights: the Pause with a third of its clock already wound, the Soulmaw, the chess game
+  // the memories run the real fights: the Pause with a third of its clock already wound, the Soulmaw
   b.real = act === 'pause' ? Object.assign(Pause.spawn(ARENA.x, ARENA.y), { state: Pause.IDLE }) : null;
   b.wind = Pause.WIND_TOTAL / 3;
   b.maw = act === 'maw' ? { state: 'chase', t: 0, hits: 0, cycle: MIN_CYCLE - 900, mx: RING[0], my: RING[1] - 200, attack: null, last: null, step: 0, sx: 0, sy: 0 } : null;
+  // the Shokking too is the real one, shut in on the stage: three cuts left in it
+  b.shok = act === 'shokking' ? { box: [ARENA.x + FLOOR.x0 + 80, ARENA.x + FLOOR.x1 - 80, ARENA.y + FLOOR.y0 + 40, ARENA.y + FLOOR.y1 - 70], king: { state: 'rise', t: King.RISE - 40, x: ARENA.x, y: ARENA.y - 60, tx: ARENA.x, ty: ARENA.y, hits: King.HITS - 3, leaps: 0, todo: 0, turn: 0, cut: 0, mood: 0, young: [] } } : null;
   b.foe = HUNTS[act] ? { x: 0, y: -120, s: 'hunt', t: 0, n: 0, tx: 0, ty: -120, leap: null, alt: 0 } : null;
   b.helpers = act === 'troupe' ? HELPERS.map((name, h) => ({ ...hover(h, 0), walk: 0, hp: HELPER_HP, hurt: 0, tent: [0, 1, 2, 3].map(() => ({ s: 'rest', t: 0, x: 0, y: 0, who: null })) })) : null;
   Object.assign(b, { reach: 120, turn: 0, clock: 0, next: 40, n: 0 });
@@ -208,9 +213,9 @@ export function begin(ws, out) {
   ws.encore = !!ws.won;
   ws.puppet = { state: 'fight' };
   startPhase(ws, 0);
+  Object.assign(ws.puppet, { cine: 0, skip: 0 });
   for (const p of out) {
     Object.assign(p, at(SPAWN), { puppet: { hp: HEARTS, inv: 90 }, frozen: 30 });
-    tell(p, 'PUPPET MASTER: Did you think those choices were yours? I held the string for every one of them.', 'I am the god of this universe. Meet MIRTH and WOE. They love to hold things.', 'Come. Let us remember together.');
   }
 }
 
@@ -284,6 +289,13 @@ export function duelDone(ws, player, result, out) {
   say(player, 'PLAY IT AGAIN');
 }
 
+/** The Bug's desktop has ended: won breaks the memory; lost costs a heart, and it starts up again. */
+export function bugDone(ws, player, won, out) {
+  if (won) return advance(ws, out);
+  player.puppet.wait = 90;
+  if (--player.puppet.hp <= 0) downed(ws, player, out.filter(p => p.puppet).length === 1);
+}
+
 /** One tick inside a memory: the real fight, with a heart lost wherever it would have got you. */
 function remember(state, ws, cast, out) {
   const b = ws.puppet, alone = cast.length === 1;
@@ -307,6 +319,19 @@ function remember(state, ws, cast, out) {
     }
     if (done) return advance(ws, out);
     for (const c of cast) if (down.has(c.id) && struckBy(c)) return;
+  } else if (b.shok) {
+    const k = b.shok.king;
+    King.tickKing(state, b.shok, cast, c => struckBy(c), (c, dx, dy, far = 120) => {
+      const d = Math.hypot(dx, dy) || 1, at = ARENA;
+      c.x = Math.max(at.x + FLOOR.x0, Math.min(at.x + FLOOR.x1, c.x + dx / d * far));
+      c.y = Math.max(at.y + FLOOR.y0, Math.min(at.y + FLOOR.y1, c.y + dy / d * far));
+    });
+    if (ws.puppet !== b || !b.shok) return; // (the memory started over)
+    b.hp = Math.max(0, King.HITS - k.hits);
+    if (k.state === 'death') { b.shok = null; return advance(ws, out); }
+  } else if (kind(b) === 'bug') { // the real desktop, on your own screen
+    for (const c of cast) if (c.mini?.id !== 'bug' && !(c.puppet.wait > 0)) c.mini = { n: (c.mini?.n ?? 0) + 1, id: 'bug' };
+    for (const c of cast) if (c.puppet.wait > 0) c.puppet.wait--;
   } else if (b.maw) { // it fights people standing in its own ring: stand-ins for you there
     const there = cast.map(c => ({ id: c.id, x: c.x - ARENA.x + RING[0], y: c.y - ARENA.y + RING[1], hover: c.hover, frozen: c.puppet.inv > 0 ? 1 : 0, noticeId: 0, zapped: 0 }));
     const f = b.maw, was = f.state;
@@ -318,13 +343,10 @@ function remember(state, ws, cast, out) {
     }
     b.hp = SHARDS - f.hits;
     for (let i = 0; i < cast.length; i++) if (there[i].zapped && struckBy(cast[i])) return;
-  } else { // the Black King: the fight was a game of chess, and so is this
-    if (b.next > 0) { b.next--; return; }
-    for (const c of cast) if (!c.mini?.id) c.mini = { n: (c.mini?.n ?? 0) + 1, id: 'chess', army: { memory: true } };
   }
 }
 
-function strike(state, ws, out) {
+export function strike(state, ws, out) {
   const b = ws.puppet;
   b.hp--;
   b.hurt = 30;
@@ -369,7 +391,7 @@ function over(ws, out) {
   ws.puppet.state = 'beaten';
   leave(ws, out.filter(p => p.puppet));
   for (const p of out) {
-    say(p, 'THE STRINGS ARE CUT');
+    say(p, 'THE STRINGS ARE CUT: YOUR POWERS ARE BACK');
     tell(p, 'The god of the universe is gone, and every world goes on turning.');
   }
 }
@@ -388,6 +410,7 @@ function dies(ws, cast, out) {
 /** Hovermode's N: straight to the end of the fight. His strings are cut and he lies there: one blow finishes him. */
 export function toTheEnd(ws, out) {
   startPhase(ws, FINALE);
+  delete ws.puppet.cine;
   Object.assign(ws.puppet, { t: 0, hp: 1, cut: STRINGS.map(() => true), spot: [0, 40], helpless: true });
   line(ws, 'HE HAS FALLEN. STRIKE HIM (E)', 240);
   for (const p of out) tell(p, 'HOVERMODE: the end of the fight. Walk up to him and press E.');
@@ -410,7 +433,7 @@ export function heat(b) {
 }/** Time to get out of the way, and how fast things fly, at this heat. */
 const tempo = b => {
   const h = heat(b);
-  return { h, warn: n => Math.max(26, Math.round(n * (1 - h * 0.045))), speed: v => v * (1 + h * 0.07) };
+  return { h, warn: n => Math.max(20, Math.round(n * (0.74 - h * 0.035))), speed: v => v * (1.35 + h * 0.08) };
 };
 // ---- his own tricks, one at a time. Each lays its hazards and says how long it lasts ----
 
@@ -509,6 +532,9 @@ function jest(state, b, p, list, rest = 0) {
 }
 /** Is this spot (from the middle) struck by a hazard that is live now? */
 export function struck(h, x, y, pad = 10) {
+  if (h.k === 'flip' || h.k === 'pull') return false; // (they move you; they do not hurt)
+  if (h.k === 'box') return Math.abs(x - h.x) < h.bw / 2 + pad && Math.abs(y - h.y) < h.bh / 2 + pad;
+  if (h.k === 'ring') { const a = Math.atan2(y - h.y, x - h.x) - h.gap; return Math.abs(Math.hypot(x - h.x, y - h.y) - h.rad) < h.w / 2 + pad && Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) > h.arc / 2; }
   if (h.k === 'shard') return Math.hypot(x - h.x, y - h.y) < h.r + pad;
   if (h.k === 'spike') return Math.abs(x - h.x) + Math.abs(y - h.y) < h.r * 1.2 + pad; // a diamond
   const dx = h.x2 - h.x1, dy = h.y2 - h.y1;
@@ -567,6 +593,7 @@ function prowl(state, b, p) {
 
 const keep = (x, y) => [clamp(x, -360, 360), clamp(y, -60, 190)];
 const spike = (b, x, y, r, warn, live = 12, pop = 0) => b.haz.push({ k: 'spike', x, y, r, warn, warned: warn, live, pop });
+const box = (b, x, y, warn) => b.haz.push({ k: 'box', x, y, bw: 180, bh: 100, warn, warned: warn, live: 22 });
 /** n shards in a ring from (x, y), leaving out `gap` of them side by side. */
 function burst(state, b, x, y, n, speed, gap = 0) {
   const from = Math.floor(nextRandom(state) * n);
@@ -579,43 +606,6 @@ function burst(state, b, x, y, n, speed, gap = 0) {
 export const LEAP = 30; // ticks the Shokking is in the air before it comes down
 /** `to`: where it goes while it hunts (null: where it is). Each attack lays its hazards and says how long it lasts. */
 export const HUNTS = {
-  shokking: {
-    each: 3, open: 210, cry: 'IT IS STRANDED! STRIKE IT (E)', to: null,
-    attacks: [
-      (state, b, p, k, f) => { // it leaps where you stand, and the blood flies off it
-        const warn = k.warn(62), [x, y] = keep(p.x, p.y);
-        spike(b, x, y, 84, warn);
-        f.leap = { fx: f.x, fy: f.y, tx: x, ty: y, in: warn, ring: true };
-        return warn + 70;
-      },
-      (state, b, p, k) => { // gobbets of blood, coming down one after another
-        const warn = k.warn(46);
-        for (let i = 0; i < 6; i++) {
-          spike(b, clamp(p.x + (i ? (nextRandom(state) - 0.5) * 340 : 0), FLOOR.x0, FLOOR.x1), clamp(p.y + (i ? (nextRandom(state) - 0.5) * 220 : 0), FLOOR.y0, FLOOR.y1), 38, warn + i * 12);
-        }
-        return warn + 90;
-      },
-    ],
-  },
-  bug: {
-    each: 3, open: 180, cry: 'IT HAS CRASHED! STRIKE IT (E)', to: (p, t) => keep(Math.sin(t * 0.045) * 320, Math.sin(t * 0.071) * 100),
-    attacks: [
-      (state, b, p, k) => { // bad sectors all over the screen, and one under you
-        const warn = k.warn(52);
-        spike(b, p.x, p.y, 44, warn);
-        for (let i = 0; i < 9; i++) spike(b, FLOOR.x0 + 40 + nextRandom(state) * 800, FLOOR.y0 + 30 + nextRandom(state) * 300, 34, warn + (i % 3) * 16);
-        return warn + 70;
-      },
-      (state, b, p, k, f) => { // backups of itself, bouncing about
-        for (let i = 0; i < 4; i++) {
-          const a = Math.PI / 4 + i * Math.PI / 2 + (nextRandom(state) - 0.5) * 0.4, v = k.speed(2.4);
-          b.haz.push({ k: 'shard', x: f.x, y: f.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, bounce: 3, r: 13, warn: 20, live: 420 });
-        }
-        return 190;
-      },
-      (state, b, p, k) => TRICKS.sweep(state, b, p, k), // a scan line crossing, with a gap
-    ],
-  },
   inkbeard: {
     each: 3, open: 200, cry: 'THE CAPTAIN HEAVES UP, SPENT! STRIKE (E)', to: (p, t) => keep(Math.sin(t * 0.012) * 260, -60),
     attacks: [
@@ -736,8 +726,15 @@ export function puppetTick(state, ws, out) {
   const cast = out.filter(p => p.puppet);
   if (b.dying !== undefined) return cast.length ? dies(ws, cast, out) : over(ws, out);
   if (!cast.length) { delete ws.puppet; return; } // everyone left: it waits behind the curtain
+  if (b.cine !== undefined) { // the cutscene: nobody moves until it is over (hold E to skip)
+    for (const c of cast) c.frozen = Math.max(c.frozen ?? 0, 2);
+    b.skip = cast.some(c => c.keys?.e) ? b.skip + 1 : 0;
+    if (++b.cine >= CINE || b.skip >= 40) delete b.cine;
+    return;
+  }
   b.t++;
   if (b.lineT > 0) b.lineT--;
+  b.phase = Math.min(b.phase, FINALE); // (a saved fight from when there was one act more)
   if (b.hurt > 0) b.hurt--;
   if (b.t < 0) return; // the title card
   const aim = cast[Math.floor(b.t / 90) % cast.length], p = { x: aim.x - ARENA.x, y: aim.y - ARENA.y };
@@ -782,6 +779,13 @@ export function puppetTick(state, ws, out) {
       continue;
     }
     h.live--;
+    if (h.k === 'ring') h.rad += h.grow;
+    if (h.k === 'pull') for (const c of cast) stride(c, ARENA.x + h.x, ARENA.y + h.y, h.speed);
+    if (h.k === 'flip') for (const c of cast) { // whichever way you just went, go the other
+      const was = h.prev[c.id];
+      if (was) { c.x = clamp(2 * was[0] - c.x, ARENA.x + WIDE.x0, ARENA.x + WIDE.x1); c.y = clamp(2 * was[1] - c.y, ARENA.y + WIDE.y0, ARENA.y + WIDE.y1); }
+      h.prev[c.id] = [c.x, c.y];
+    }
     if (h.k === 'beam' && h.vx) { h.x1 += h.vx; h.x2 += h.vx; }
     if (h.k === 'shard') {
       if (h.ax !== undefined) { h.vx += h.ax; h.vy += h.ay; }

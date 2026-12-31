@@ -5,6 +5,7 @@
 
 import { canReach, reached, REACH_X, REACH_Y } from './worn.js';
 import { WORLDS } from './worlds.js';
+import { targets } from './movehits.js';
 
 const FAST = 8, FASTER = 13; // how far WASD swings you along in a tick while you hold yourself up (with shift)
 
@@ -57,6 +58,9 @@ export function grab(state, player, c) {
   if (pip && near(at, { x: pip.x, y: pip.y - 30 }, 44)) return start({ kind: 'pip' }, pip);
   const drop = closest((state.primer.drops ?? []).filter(d => d.on === state.landed), at, 34);
   if (drop) return start({ kind: 'drop', last: { x: drop.x, y: drop.y } }, drop);
+  const foe = targets(state).filter(q => q.max && !q.secret && !q.tame && Math.hypot(q.x - at.x, q.y - 16 - at.y) < q.r + 28) // something with a life to take
+    .sort((a, b) => Math.hypot(a.x - at.x, a.y - 16 - at.y) - Math.hypot(b.x - at.x, b.y - 16 - at.y))[0];
+  if (foe) return start({ kind: 'foe', key: foe.key, r: foe.r }, foe);
   const all = [...loose(state.worlds?.[state.landed])]; // (its feet are what it is measured from: tall ones by the middle)
   const animal = closest(all, { x: c.x, y: c.y + 10 }, 48) ?? closest(all, { x: c.x, y: c.y + 46 }, 40);
   if (animal) return start({ kind: 'loose', k: animal.k, last: { x: animal.o.x, y: animal.o.y } }, animal.o);
@@ -83,7 +87,10 @@ export function drag(state, player, c) {
 }
 
 function put(state, h) {
-  if (h.kind === 'player') {
+  if (h.kind === 'foe') {
+    const q = targets(state).find(o => o.key === h.key);
+    if (q) { q.pull?.(h.at.x, h.at.y); q.hold?.(6); }
+  } else if (h.kind === 'player') {
     const o = state.players[h.id];
     if (o?.area === 'planet') { Object.assign(o, h.at, { moving: false }); delete o.drift; delete o.fly; }
   } else if (h.kind === 'pip') {
@@ -120,39 +127,75 @@ export function drop(state, player, barred) {
   put(state, h);
 }
 
-// ---- while you walk on the tentacles: two more to grab with, as the masks do, one each side ----
+// ---- two strings, one each side: they reach out, reel what they catch up beside you, and set it down again ----
 
-export const ARM = { x: 108, y: -34 }; // where each holds what it has, beside you
-const same = (a, b) => !!a && !!b && a.kind === b.kind && (a.kind === 'pip' || (a.kind === 'player' ? a.id === b.id : a.kind === 'thing' ? a.key === b.key
+export const ARM = { x: 120, y: -90 }; // where each holds what it has, beside you
+export const OUT = 9, REEL = 22, SET = 22; // ticks: the string flies out, reels it up to you, sets it down
+const same = (a, b) => !!a && !!b && a.kind === b.kind && (a.kind === 'pip' || (a.kind === 'player' ? a.id === b.id : a.kind === 'thing' || a.kind === 'foe' ? a.key === b.key
   : a.k === b.k && Math.hypot(a.last.x - b.last.x, a.last.y - b.last.y) < 4));
+const ease = u => u * u * (3 - 2 * u);
+/** Part of the way (u, 0 to 1) from a to b, in an arc `high` above the straight line. */
+const along = (a, b, u, high) => ({ x: Math.round(a.x + (b.x - a.x) * ease(u)), y: Math.round(a.y + (b.y - a.y) * ease(u) - Math.sin(Math.PI * u) * high) });
 
 /** Grabber i (0 left, 1 right): catch what is at (c.x, c.y), or if it has something, set that down there. */
-export function arm(state, player, c, barred) {
+export function arm(state, player, c) {
   const i = c.i === 1 ? 1 : 0;
   if (!canReach(state, player) || player.hold_) return;
   const arms = (player.arms ??= [null, null]), have = arms[i];
   if (have) {
-    if (!Number.isFinite(c.x) || !Number.isFinite(c.y) || !inReach(player, c.x, c.y)) return;
-    arms[i] = null;
-    player.hold_ = { ...have, from: { x: player.x, y: player.y }, at: { x: Math.round(c.x + have.off.x), y: Math.round(c.y + have.off.y) } };
-    return drop(state, player, barred);
+    if (have.go || !Number.isFinite(c.x) || !Number.isFinite(c.y) || !inReach(player, c.x, c.y)) return;
+    have.go = { t: 0, from: { ...have.at }, to: { x: Math.round(c.x + have.off.x), y: Math.round(c.y + have.off.y) } };
+    return;
   }
   grab(state, player, c);
   const h = player.hold_;
   delete player.hold_;
-  if (h && !(h.kind === 'player' && h.id === player.id) && !same(h, arms[1 - i])) arms[i] = h;
+  if (h && !(h.kind === 'player' && h.id === player.id) && !same(h, arms[1 - i])) arms[i] = { ...h, t: 0 };
+}
+
+/** The strings put away: whatever they carry is set down below where it hangs. */
+export function stow(state, player) {
+  for (const h of player.arms ?? []) if (h && !h.go) h.go = { t: 0, from: { ...h.at }, to: { x: h.at.x, y: Math.round(player.y) } };
+}
+
+/** It touches down (a person on ground they can stand on). */
+function settle(state, player, h, barred) {
+  const mine = player.hold_;
+  player.hold_ = { ...h, at: h.go.to };
+  drop(state, player, barred);
+  if (mine) player.hold_ = mine;
+}
+
+/** One tick of a string that has hold of something; false once it has let go. */
+function carry(state, player, h, i, barred) {
+  if (h.go) {
+    const u = Math.min(1, ++h.go.t / SET);
+    h.at = along(h.go.from, h.go.to, u, 60);
+    if (u < 1) { put(state, h); return true; }
+    settle(state, player, h, barred);
+    return false;
+  }
+  if (++h.t <= OUT) return true; // the string is still on its way: not touched yet
+  const side = { x: player.x + (i ? ARM.x : -ARM.x), y: player.y + ARM.y };
+  h.at = h.t < OUT + REEL ? along(h.was, side, (h.t - OUT) / REEL, 50)
+    : { x: Math.round(h.at.x + (side.x - h.at.x) * 0.35), y: Math.round(h.at.y + (side.y - h.at.y) * 0.35) }; // it swings a little behind you
+  put(state, h);
+  return true;
 }
 
 /** Every tick, after the world has had its turn: what is held stays where the strings hold it. */
-export function holdTick(state) {
+export function holdTick(state, barred) {
+  const living = h => h.kind !== 'foe' || targets(state).some(q => q.key === h.key);
   for (const player of Object.values(state.players)) {
+    delete player.legs; // (saved by an older version)
     if (player.arms) {
-      if (!canReach(state, player) || !player.arms.some(Boolean)) delete player.arms; // (what they had stays where it is)
-      else player.arms.forEach((h, i) => {
-        if (!h) return;
-        h.at = { x: Math.round(player.x + (i ? ARM.x : -ARM.x)), y: Math.round(player.y + ARM.y) };
-        put(state, h); // carried along beside you
-      });
+      if (!canReach(state, player)) { // what is in the air comes down where it was going
+        player.arms.forEach(h => { if (h?.go) settle(state, player, h, barred); });
+        delete player.arms;
+      } else {
+        player.arms.forEach((h, i) => { if (h && (!living(h) || !carry(state, player, h, i, barred))) player.arms[i] = null; });
+        if (!player.arms.some(Boolean)) delete player.arms;
+      }
     }
     if (!player.hold_) continue;
     if (!canReach(state, player)) { delete player.hold_; continue; } // the mask came off, or a fight began: it stays where it is
@@ -162,17 +205,17 @@ export function holdTick(state) {
       if (x) player.face = x < 0 ? 'left' : 'right';
       else if (y) player.face = y < 0 ? 'up' : 'down';
     }
+    else if (!living(player.hold_)) { delete player.hold_; continue; }
     put(state, player.hold_);
   }
 }
-
 /** Is somebody's strings holding this player up? */
 export const heldUp = (state, player) => Object.values(state.players)
   .some(o => [o.hold_, ...(o.arms ?? [])].some(h => h?.kind === 'player' && h.id === player.id));
 
 /** For a player beside a plant or object that has been moved: where it came from, as seen from them; else null. */
 export function movedSpot(state, player) {
-  const records = Object.entries(state.moved?.[state.landed] ?? {}).filter(([key]) => !/^p-?\d/.test(key)).map(([, r]) => r); // (not the old torn pieces of ground)
+  const records = Object.entries(state.moved?.[state.landed] ?? {}).filter(([key, r]) => !/^p-?\d/.test(key) && !r.broken).map(([, r]) => r); // (not the old torn pieces of ground)
   const rec = closest(records.map(r => ({ o: { x: r.fx + r.dx, y: r.fy + r.dy }, r })), player, 66)?.r;
   return rec && Math.hypot(rec.dx, rec.dy) > 24 ? { x: player.x - rec.dx, y: player.y - rec.dy } : null;
 }

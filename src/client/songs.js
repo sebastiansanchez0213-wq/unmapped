@@ -41,6 +41,11 @@ export const SONGS = {
   'circuitra': 'Green on Black',
   'circuitra_online': 'System Online',
   'pause_boss': 'The Pause Button',
+  'vesper_boss': 'The Storm Crown',
+  'squall_boss': 'Windshear',
+  'haze_boss': 'The Fog Bell',
+  'cirra_boss': 'Hard Frost',
+  'volta_boss': 'Live Wire',
   'osseon_plains': 'Bleached Horizons',
   'osseon_dunes': 'Dunes of Dust and Marrow',
   'osseon_soulsand': 'Soulsand Lament',
@@ -87,3 +92,6 @@ export const SONGS = {
   'circuitra_swarmfield': 'Rebuilding Itself',
   'circuitra_swarmcore': 'The Core Hums',
 };
+
+import { NEWS } from './newworlds.js';
+for (const w of Object.values(NEWS)) Object.assign(SONGS, w.songs);

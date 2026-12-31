@@ -5,18 +5,21 @@
 // Only the first player (you, or a lobby's host) may use it. No drawing, no input.
 
 import { WORLDS } from './worlds.js';
+import { PORT } from './aero.js';
 import { MAP_W, MAP_H, solid as primerSolid, shipPlace, land, putOutside, isTool, TOOL_LIMIT } from './primer.js';
-import { addToBag, itemName } from './bag.js';
+import { gain, itemName } from './bag.js';
 import { TOOL_NAME as TIME_TOOL } from './tempustime.js';
 import { ITEMS } from './items.js';
 import { PLANETS, planetPos } from './starchart.js';
 import { tell, goAboard } from './crew.js';
 import { FIGHTS, jump } from './bossjump.js';
 import { tubes } from './ark.js';
-import { PALS, KINDS, award, introduce } from './pals.js';
 import { HELPERS, tamedBy, whatItDoes } from './helpers.js';
 import { everythingNow } from './story.js';
 import { HEAVEN } from './empyrean.js';
+import { DOOR, districtStart } from './puppetcity.js';
+import { TOWNS } from './towns.js';
+import { GATE_X, GATE_Y } from './ysmere.js';
 
 export const ZOOMS = [0.2, 0.25, 0.33, 0.5, 0.75, 1, 1.5, 2, 3, 4];
 export const SIZES = [0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4, 6];
@@ -47,14 +50,14 @@ function give(state, player, id) {
     p.tools.push(id);
     return say(player, giveName(id));
   }
-  if (!p.tools.includes('bag')) return say(player, 'YOUR BAG IS IN THE ROCKET');
-  if (!addToBag(p, id)) return say(player, 'YOUR BAG IS FULL');
+  if (!p.tools.includes('bag')) p.tools.push('bag');
+  gain(state, player, id); // into the bag, or at your feet when it is full
   say(player, `${giveName(id)} (BAG ${p.bag.length}/5)`);
 }
 
 /** Straight there: the ship is set down on the planet and the crew stand outside its open hatch. */
 export function visit(state, name, words) {
-  if (!PLANETS.includes(name)) return;
+  if (!PLANETS.includes(name) && name !== 'Proving' && name !== 'Test') return; // (the test yard is on no chart)
   const at = planetPos(name);
   Object.assign(state.ship, { x: at.x - 170, y: at.y });
   state.asking = null;
@@ -70,6 +73,18 @@ export function visit(state, name, words) {
     if (player.area !== 'deck' && player.area !== 'planet') continue;
     putOutside(state, player);
     tell(player, words ?? `HOVERMODE: ${name.toUpperCase()}.`);
+  }
+}
+
+/** The title screen's secret admin menu: a new game that begins on this planet, or at the start or end of one of its fights. */
+export function adminGo(state, player, go) {
+  visit(state, go.planet);
+  if (go.boss) boss(state, player, go.boss, go.at);
+  if (go.town) toCity(state, player, go.town);
+  if (go.city) { // the gate of the city in Empyrean
+    const ws = state.worlds.Empyrean, out = Object.values(state.players).filter(p => p.area === 'planet');
+    for (const p of out) p.talk = null;
+    if (ws && out.length) jump(state, ws, out, player, 'city');
   }
 }
 
@@ -110,6 +125,46 @@ function heaven(state, player) {
   say(player, 'HEAVEN');
 }
 
+/** Hovermode's button on Stormloom's bar: straight to the sky city, with no three minutes on the cable. */
+function skyCity(state, player) {
+  visit(state, 'Stormloom');
+  const ws = state.worlds.Stormloom;
+  const out = Object.values(state.players).filter(p => p.area === 'planet');
+  if (!ws || !out.includes(player)) return say(player, 'COULD NOT GET THERE');
+  ws.city = true;
+  out.forEach((p, k) => {
+    delete p.ride;
+    delete p.hop;
+    Object.assign(p, { x: PORT.x + k * 36, y: PORT.y + 40, lift: 0, frozen: 0, talk: null });
+  });
+  say(player, 'THE SKY CITY. PRESS M FOR THE MAP.');
+}
+
+/** Every city there is, for hovermode's list: where you are set down in it. */
+const doorstep = t => { const d = t.doors[0]; return [d.x, d.y + d.h / 2 + 60]; };
+export const CITY_LIST = [
+  { id: 'sky', name: 'THE SKY CITY', planet: 'Stormloom' },
+  { id: 'gloamhold', name: 'GLOAMHOLD', planet: 'Osseon', at: () => doorstep(TOWNS[0]) },
+  { id: 'tealmere', name: 'TEALMERE', planet: 'Osseon', at: () => doorstep(TOWNS[1]) },
+  { id: 'soulreach', name: 'SOULREACH', planet: 'Osseon', at: () => [43590, 46530] },
+  { id: 'lull', name: 'LULL', planet: 'Fathom', at: () => [4950, 5560] },
+  { id: 'village', name: 'THE VILLAGE', planet: 'Coldcourt', at: () => [7150, 8130] },
+  { id: 'castle', name: 'THE CASTLE', planet: 'Coldcourt', at: () => [7800, 6700] },
+  { id: 'ysmere', name: 'YSMERE', planet: 'Tempus', at: () => [GATE_X - 40, GATE_Y] },
+  ...['THE WOOD', 'THE BAND', 'THE PAINT', 'THE HALL'].map((name, i) => ({ id: `puppet${i}`, name, planet: 'Empyrean', at: () => (i === 3 ? [DOOR[0], DOOR[1] + 120] : districtStart(i)) })),
+];
+function toCity(state, player, id) {
+  const c = CITY_LIST.find(q => q.id === id);
+  if (!c) return;
+  if (c.id === 'sky') return skyCity(state, player);
+  visit(state, c.planet);
+  const out = Object.values(state.players).filter(p => p.area === 'planet');
+  if (!out.includes(player)) return say(player, 'COULD NOT GET THERE');
+  const [x, y] = c.at();
+  out.forEach((p, k) => { Object.assign(p, { x: Math.round(x + k * 36), y: Math.round(y), frozen: 0, talk: null }); delete p.puppet; settle(state, p); if (p.safe) p.safe = [p.x, p.y]; });
+  say(player, c.name);
+}
+
 /** Switched off inside a wall: put down at the nearest open ground. */
 function settle(state, player) {
   if (player.area !== 'planet' || !state.landed) return;
@@ -125,53 +180,20 @@ function settle(state, player) {
 }
 
 /** The map's edges still hold, however you move. */
-export const outside = (landed, x, y) => x < 20 || y < 20 || x > (WORLDS[landed]?.mapW ?? MAP_W) - 20 || y > (WORLDS[landed]?.mapH ?? MAP_H) - 20;
+export const outside = (landed, x, y) => y >= (WORLDS[landed]?.skyline ?? -1e9) // a sky city lies off the north of its map
+  && (x < 20 || y < 20 || x > (WORLDS[landed]?.mapW ?? MAP_W) - 20 || y > (WORLDS[landed]?.mapH ?? MAP_H) - 20);
 
 /** Hovermode's commands. True if this was one. */
-const MOST_SPAWNED = 100, MOST_PETS = 20;
 // animals in the menu that are one of the aliens who come with you
-const ALIEN = { LUSK: 'lusk', LACUNARI: 'lacunari', HUSHED: 'hushed', CLOTLING: 'corona' };
 
-/** Spawned already tamed: a creature you can win is simply won, an alien comes with you, any other follows you. */
-function spawnTamed(state, player, c, n) {
-  const kind = KINDS.find(k => PALS[k].name === (c.name === 'VEYL' ? 'VEYL FLOATER' : c.name));
-  if (kind) {
-    award(state, kind);
-    return introduce(state, player, kind);
-  }
-  if (ALIEN[c.name]) {
-    const id = ALIEN[c.name];
-    state.tamed = [...new Set([...tamedBy(state), id])];
-    state.companion = id;
-    state.justTamed = id; // (the page asks who comes along, as when you tame one)
-    return say(player, whatItDoes(HELPERS.find(h => h.id === id)));
-  }
-  const pets = (state.pets ??= []);
-  for (let k = 0; k < n; k++) pets.push([Math.round(player.x + c.dx), Math.round(player.y + c.dy), c.from, Math.trunc(c.i), state.tick + k * 3, player.id]);
-  if (pets.length > MOST_PETS) pets.splice(0, pets.length - MOST_PETS);
-  say(player, `SPAWNED ${n}, TAMED. THEY FOLLOW YOU (NO POWER OF THEIR OWN)`);
-}
+/** A number from 0 to 1 that is the same on every screen. */
+const dice = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
 
-/** Once a tick: your tamed animals keep up with you, each in its own place round you. */
-export function petTick(state) {
-  state.pets?.forEach((pet, k) => {
-    const owner = state.players[pet[5]];
-    if (!owner || owner.area !== 'planet' || owner.deep) return;
-    const a = k * 2.4, r = 90 + 18 * Math.sqrt(k) * 3;
-    const tx = owner.x + Math.cos(a) * r, ty = owner.y + Math.sin(a) * r * 0.6, d = Math.hypot(tx - pet[0], ty - pet[1]);
-    if (d > 600) { pet[0] = Math.round(tx); pet[1] = Math.round(ty); return; } // (you have gone somewhere else)
-    if (d < 24) return;
-    const step = Math.min(d, 2 + d / 40);
-    pet[0] = Math.round((pet[0] + (tx - pet[0]) / d * step) * 10) / 10;
-    pet[1] = Math.round((pet[1] + (ty - pet[1]) / d * step) * 10) / 10;
-  });
-}
 
 /** The animal menu: `n` of one planet's animal (its place in that planet's list, natives.js), where you clicked. */
 function spawn(state, player, c) {
   if (!state.landed || player.area !== 'planet' || !PLANETS.includes(c.from) || ![c.i, c.n, c.dx, c.dy].every(Number.isFinite)) return;
   const n = Math.max(1, Math.min(20, Math.trunc(c.n)));
-  if (c.tamed) return spawnTamed(state, player, c, n);
   const list = ((state.spawned ??= {})[state.landed] ??= []);
   for (let k = 0; k < n; k++) { // the first just there, the rest round it
     const a = k * 2.4, r = 26 * Math.sqrt(k);
@@ -204,8 +226,10 @@ export function hoverCommand(state, player, c) {
   else if (c.type === 'hoverReset') Object.assign(hover, { zoom: NORMAL_ZOOM, size: NORMAL_SIZE, speed: NORMAL_SPEED });
   else if (c.type === 'hoverGive') give(state, player, c.item);
   else if (c.type === 'hoverVisit') visit(state, c.planet);
+  else if (c.type === 'hoverSkyCity') skyCity(state, player);
+  else if (c.type === 'hoverCity') toCity(state, player, c.city);
   else if (c.type === 'hoverSpawn') spawn(state, player, c);
-  else if (c.type === 'hoverSpawnClear') { delete state.spawned?.[state.landed]; delete state.good?.life?.[state.landed]; delete state.pets; say(player, 'ALL ANIMALS REMOVED'); }
+  else if (c.type === 'hoverSpawnClear') { delete state.spawned?.[state.landed]; delete state.good?.life?.[state.landed]; say(player, 'ALL ANIMALS REMOVED'); }
   else if (c.type === 'hoverBoss') boss(state, player, c.boss ?? 'puppet', c.at);
   else if (c.type === 'hoverEverything') everything(state, player);
   else if (c.type === 'hoverComplete' && PLANETS.includes(c.planet) && !state.progress.done.includes(c.planet)) {
