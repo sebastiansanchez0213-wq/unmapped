@@ -508,12 +508,8 @@ export const stormloom = {
     delete player.post;
     delete player.hop;
     delete player.moth;
-    tell(player, 'STORMLOOM: there is no ground here. Islands hang in the clouds, and everything that lives on them learned to fly.',
-      'Bridges join the islands of a chain. Some chains lie out in the open sky, past the last bridge.',
-      
-      'One island to start with: berries, a pond, and the gas vents. Lantern pods stand round the pond, and a rope bridge leads east to a big island of glass.',
-      'Gas vents breathe out round the rim. Stand on one when it erupts and it will throw you up to the clouds. At the edge of a cloud, press E to jump off and float softly back down.',
-      'North-east of your rocket a cable runs up to a city that someone built in the sky. The bubble car stands at the foot of it. It has not moved for a long time.');
+    tell(player, 'STORMLOOM: there is no ground here. Stand on a gas vent as it blows and it throws you up to the clouds.',
+      'A bubble car to a city in the sky stands broken, north-east of your rocket.');
   },
   walked() {},
   /** The choice after a boss: take its power into Cloud Shot, or not. */

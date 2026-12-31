@@ -53,23 +53,8 @@ export const cameraEmpyrean = (ws, player) => (Boss.fighting(ws) && player.puppe
 
 export const bannerEmpyrean = () => null;
 
-/** The gold arrow to the next thing, when it is off the screen. */
+/** No arrow points the way: the notepad and the land do. (The town and heaven keep their own screens.) */
 export function hudEmpyrean(g, ws) {
-  if (last.viewer && inside(last.viewer)) return void (ws && hudCity(g, ws)); // in the town nothing points: it shows the way itself
+  if (last.viewer && inside(last.viewer)) return void (ws && hudCity(g, ws));
   if (ws?.won && ws.after >= 1 && last.viewer && !Boss.fighting(ws)) hudHeaven(g, ws, last.viewer);
-  const v = last.viewer;
-  const to = ws && E.empyrean.next(ws);
-  if (!v || !to) return;
-  const dx = to[0] - v.x, dy = to[1] - v.y, d = Math.hypot(dx, dy);
-  if (d < 420) return;
-  const a = Math.atan2(dy, dx), x = W / 2 + Math.cos(a) * 250, y = H / 2 + Math.sin(a) * 200;
-  const tip = (along, side) => [x + Math.cos(a) * along - Math.sin(a) * side, y + Math.sin(a) * along + Math.cos(a) * side];
-  const draw = (colour, grow) => {
-    const p = [tip(18 + grow, 0), tip(-10 - grow, 12 + grow), tip(-10 - grow, -12 - grow)];
-    const sharp = pixelled(g, 0, 0, 3);
-    sharp.color(...colour);
-    sharp.poly(p.map(c => c[0]), p.map(c => c[1]));
-  };
-  draw([60, 40, 10], 3);
-  draw([255, 214, 90], 0);
 }

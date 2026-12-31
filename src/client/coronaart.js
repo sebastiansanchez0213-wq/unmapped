@@ -9,7 +9,7 @@ import { frame, centred, standing } from './gameart.js';
 import * as life from './coronalifeart.js';
 import { apart } from './apart.js';
 
-const CELL = 12, TILE = 20, SIZE = CELL * TILE;
+const CELL = 6, TILE = 40, SIZE = CELL * TILE;
 const pick = (ramp, i) => ramp[Math.max(0, Math.min(ramp.length - 1, Math.floor(i)))];
 
 // ---- the ground ----
@@ -58,7 +58,9 @@ function tone(b, x, y) {
   if (b === M.MUSCLE) {
     const dir = M.noise(x * 0.0005, y * 0.0005, 41) * Math.PI;
     const band = Math.sin((x * Math.cos(dir) + y * Math.sin(dir)) * 0.02 + M.fbm(x * 0.0012, y * 0.0012, 43) * 4);
-    return ramp(RAMPS[0], 0.55 + band * 0.1 + (grain - 0.5) * 0.3);
+    const u = x * Math.cos(dir) + y * Math.sin(dir), v = -x * Math.sin(dir) + y * Math.cos(dir), thread = M.noise(u * 0.008, v * 0.075, 45), seam = M.noise(u * 0.004, v * 0.02, 46);
+    const step = seam < 0.24 ? 0.4 : thread > 0.72 ? 0.6 : thread < 0.28 ? 0.47 : 0.53;
+    return ramp(RAMPS[0], step + Math.round(band * 1.2 + (grain - 0.5) * 2) * 0.05);
   }
   if (b === M.VEINS) return ramp(RAMPS[1], 0.5 + (M.fbm(x * 0.002, y * 0.002, 31) - 0.5) * 0.5 + (grain - 0.5) * 0.2);
   if (b === M.BRUISE) {

@@ -472,9 +472,7 @@ export class PrimerScreen {
       if (ang != null) [wx, wy] = this.turnPoint(wx, wy, ang); // the words stay upright, at the turned place
       g.shadowed(w.text, wx - textWidth(w.text) / 2, wy, 1, rgb(...w.color, alpha));
     }
-    if (ang != null) this.turnBegin(ctx, ang);
-    if (!this.inventory.panel && !player.deep) this.drawArrow(g, state, player, cx, cy);
-    if (ang != null) ctx.restore();
+    if (!this.inventory.panel && !player.deep) this.drawArrow(g, state, player, cx, cy, ang);
     ctx.restore();
     const ui = (c, gg) => { // the banner, the notepad, what people say and the question boxes
       if (!player.deep && !fighting) this.drawBanner(gg, state);
@@ -596,7 +594,7 @@ export class PrimerScreen {
     g.text(lesson, W / 2 - lw / 2, 10, 1, rgb(200, 255, 200));
   }
   /** Pick.Arrow: the little "E" arrow over whatever E would use. */
-  drawArrow(g, state, player, cx, cy) {
+  drawArrow(g, state, player, cx, cy, ang = null) {
     const p = state.primer;
     const near = (x, y, r) => Math.hypot(player.x - x, player.y - y) < r;
     let at = null;
@@ -610,7 +608,9 @@ export class PrimerScreen {
     else if (p.step === P.CRATE && near(P.CRATE_AT.x, P.CRATE_AT.y + 24, 60)) at = [P.CRATE_AT.x, P.CRATE_AT.y - 40];
     else if (p.step >= P.TELEPORT && near(P.RING.x, P.RING.y, 55)) at = [P.RING.x, P.RING.y - 40];
     if (!at) return;
-    const x = Math.round(at[0] - cx) - 14, y = Math.round(at[1] - cy) - 26 - Math.round(Math.abs(Math.sin(this.arrowTick * 0.12)) * 6) - 17;
+    let sx = at[0] - cx, sy = at[1] - cy;
+    if (ang != null) [sx, sy] = this.turnPoint(sx, sy + 40, ang), sy -= 40;
+    const x = Math.round(sx) - 14, y = Math.round(sy) - 26 - Math.round(Math.abs(Math.sin(this.arrowTick * 0.12)) * 6) - 17;
     const rows = [[6, 16], [6, 16], [6, 16], [6, 16], [6, 16], [6, 16], [0, 28], [2, 24], [4, 20], [6, 16], [8, 12], [10, 8], [12, 4]];
     g.color(10, 8, 14);
     rows.forEach(([from, wide], i) => g.fill(x + from, y + i * 2 + 4, wide, 2));
@@ -683,43 +683,61 @@ export class PrimerScreen {
         goals.unshift([whole ? 'YOU HAVE FINISHED UNMAPPED' : `TRUE FINISH: ARK ${Ark.count(state)}/${Ark.tubes().length}`, whole, true, true]);
       }
     }
-    const W0 = 168, TW = W0 - 30;
-    const rows = [];
-    for (const [text, done, , info] of goals) {
-      let line = '';
-      for (const word of text.split(' ')) {
-        const next = line ? `${line} ${word}` : word;
-        if (line && textWidth(next) > TW) { rows.push([line, done, info ? null : text]); line = word; } else line = next;
-      }
-      if (line) rows.push([line, done, info ? null : text]);
-      rows.push(null);
-    }
-    while (rows.length > 15) rows.pop();
-    const high = Math.min(268, Math.max(W0 - 30, 34 + rows.length * 12 + 10) + 22);
-    const x = 8, y = 92;
+    // The page: what to do now, large on a marker stripe; what comes after, one short line each. What is done is only counted.
+    const W0 = 190, TW = W0 - 34, x = 8, y = 92;
+    const haul = goals.filter(q => q[3] === 'haul'), info = goals.filter(q => q[3] && q[3] !== 'haul'), lift = goals.filter(q => q[0].startsWith('THEN LIFT OFF'));
+    const real = goals.filter(q => !q[3] && !lift.includes(q) && !q[0].startsWith('LESSONS DONE') && q[2] !== true);
+    const extra = goals.filter(q => q[2] === true && !q[3] && !q[1]);
+    const lesson = state.landed === 'Primer' && !p.king;
+    const total = lesson ? LESSON.length : real.length, have = lesson ? Math.min(p.step, LESSON.length) : real.filter(q => q[1]).length;
+    const todo = [...real.filter(q => !q[1]), ...extra];
+    if (!todo.length) todo.push(['LIFT OFF FROM THE PILOT SEAT', false, false, true]);
+    const wrap = (text, width, size) => {
+      const out = []; let line = '';
+      for (const word of text.split(' ')) { const next = line ? `${line} ${word}` : word; if (line && textWidth(next) * size > width) { out.push(line); line = word; } else line = next; }
+      if (line) out.push(line);
+      return out;
+    };
+    const [first, ...rest] = todo;
+    let size = 2, big = wrap(first[0], TW, 2);
+    if (big.length > 3 || big.some(l => textWidth(l) * 2 > TW)) { size = 1; big = wrap(first[0], TW, 1); }
+    big = big.slice(0, 9);
+    const step = size === 2 ? 16 : 11, stripe = big.length * step + 7;
+    const short = text => { let s = text; if (textWidth(s) <= TW) return s; while (s && textWidth(`${s}...`) > TW) s = s.slice(0, -1); return `${s.trimEnd()}...`; };
+    const next = [...rest.slice(0, 4), ...haul.slice(0, 1)], more = rest.length - Math.min(4, rest.length);
+    const high = 50 + info.length * 12 + stripe + 6 + next.length * 14 + (more > 0 ? 12 : 0) + 30;
     g.color(60, 44, 30); g.fill(x, y + 4, W0, high - 4);
     g.color(240, 232, 206); g.fill(x + 2, y + 6, W0 - 4, high - 8);
     g.color(200, 70, 70); g.fill(x + 2, y + 6, W0 - 4, 4);
     for (let k = 10; k < W0 - 6; k += 12) { g.color(40, 34, 40); g.fill(x + k, y, 3, 10); g.color(200, 200, 210); g.fill(x + k + 1, y + 1, 1, 8); }
-    g.color(170, 186, 210);
-    for (let k = 42; k < high - 6; k += 12) g.fill(x + 4, y + k, W0 - 8, 1);
     g.color(220, 120, 120); g.fill(x + 14, y + 10, 1, high - 12);
-    const ink = rgb(40, 34, 60), green = rgb(40, 120, 60);
-    g.text('OBJECTIVES', x + 20, y + 16, 2, ink);
-    g.text('J', x + W0 - 14, y + 18, 1, rgb(120, 110, 120));
+    const ink = rgb(40, 34, 60), green = rgb(40, 120, 60), faint = rgb(112, 102, 120);
+    g.text('OBJECTIVES', x + 20, y + 15, 2, ink);
+    g.text('J', x + W0 - 14, y + 17, 1, rgb(120, 110, 120));
+    if (total) { // one box to a job, filled as they are done
+      const gap = total > 12 ? 1 : 2, w = Math.max(3, Math.min(14, Math.floor((TW - gap * (total - 1)) / total)));
+      for (let k = 0; k < total; k++) { g.color(...(k < have ? [70, 150, 90] : [200, 188, 160])); g.fill(x + 20 + k * (w + gap), y + 34, w, 5); }
+    }
     this.rowsAt = [];
-    rows.forEach((row, i) => {
-      if (!row) return;
-      const [text, done, whole] = row, ry = y + 34 + i * 12;
-      if (!done && whole !== null) this.rowsAt.push({ x: x + 16, y: ry - 2, w: W0 - 22, h: 12, line: whole });
-      if (this.choosing && !done && whole !== null) {
-        g.color(255, 214, 90, 120);
-        g.fill(x + 16, ry - 2, W0 - 22, 11);
-        g.text('?', x + W0 - 12, ry, 1, rgb(170, 60, 40));
-      }
-      g.text(text, x + 20, ry, 1, done ? green : ink);
-      if (done) { g.color(green); g.fill(x + 19, ry + 3, textWidth(text) + 2, 1); }
-    });
+    let ry = y + 46;
+    for (const [text, done] of info) { g.text(short(text), x + 20, ry, 1, done ? green : ink); ry += 12; }
+    const mark = (top, h, goal) => {
+      if (goal[3]) return;
+      this.rowsAt.push({ x: x + 16, y: top, w: W0 - 20, h, line: goal[0] });
+      if (this.choosing) { g.color(255, 214, 90, 150); g.fill(x + 16, top, W0 - 20, h - 1); g.text('?', x + W0 - 11, top + 3, 1, rgb(170, 60, 40)); }
+    };
+    g.color(255, 224, 130); g.fill(x + 16, ry - 2, W0 - 20, stripe);
+    g.color(196, 120, 40); g.fill(x + 16, ry - 2, 2, stripe);
+    mark(ry - 2, stripe, first);
+    big.forEach((line, k) => g.text(line, x + 21, ry + 2 + k * step, size, ink));
+    ry += stripe + 6;
+    for (const goal of next) {
+      mark(ry - 3, 13, goal);
+      g.color(150, 138, 130); g.fill(x + 8, ry + 1, 4, 4);
+      g.text(short(goal[0]), x + 20, ry, 1, faint);
+      ry += 14;
+    }
+    if (more > 0) g.text(`+${more} MORE AFTER THESE`, x + 20, ry, 1, faint);
     this.hintY = high - 22;
     const bx = x + (W0 - 70) / 2, by = y + this.hintY;
     const spent = !!p.hinted?.includes(state.landed);

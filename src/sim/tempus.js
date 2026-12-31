@@ -428,9 +428,8 @@ export const tempus = {
   },
 
   arrive(state, ws, player) {
-    tell(player, 'TEMPUS: the great clocks here have all run down.', 'Far in the east desert lies Ysmere, a city of a thousand clocks, sunk in the sand. Bring it back to your own day, and time will run again.',
-      'Hold E at a clock to wind it back. Let go, and time takes you back with it. Hold T to wind it forward. Press M for a map.',
-      'A freeze switch stands just beside the rocket: tap E on it to stop time.');
+    tell(player, 'TEMPUS: the clocks have all run down. Far east lies Ysmere, sunk in the sand: wake it.',
+      'Hold E at a clock to wind it back, T to wind it on. A freeze switch stands beside your rocket.');
   },
 
   walked(state, ws, player) {
