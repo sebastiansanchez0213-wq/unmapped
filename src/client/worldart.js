@@ -42,7 +42,16 @@ import { paintStorm, standingStorm, ridingStorm, underStorm, overStorm, bannerSt
 export const ART = {
   Stormloom: { paint: paintStorm, standing: standingStorm, riding: ridingStorm, under: underStorm, over: overStorm, banner: bannerStorm },
   Derma: {
-    paint: paintDerma, shade: shadeDerma, banner: ws => `ODDITIES ${ws.odd.filter(Boolean).length} / 9`,
+    paint: paintDerma, shade: shadeDerma, banner: ws => {
+      const p = ws.parasite;
+      if (p?.infected) {
+        const closed = p.tunnels.filter(t => t.closed).length;
+        if (p.boss) return `PARASITE BOSS: ${p.boss.hp} CHUNKS`;
+        if (p.cure >= 4) return 'PARASITE: CURE INTO THE NAVEL';
+        return `PARASITE: TUNNELS ${closed}/4  CURE ${p.cure}/4`;
+      }
+      return `ODDITIES ${ws.odd.filter(Boolean).length} / 9`;
+    },
     standing: (g, ws, cx, cy, clock, viewer, keep) => [...standingBeasts(g, ws, cx, cy, clock, viewer), ...standingBrutes(g, ws, cx, cy, clock, viewer),
       ...standingFolk('Derma', g, ws, cx, cy, clock, viewer, keep), ...standingSwarm(g, cx, cy, clock, viewer, keep), ...standingCurios('Derma', g, ws, cx, cy, clock, viewer, keep)],
   },

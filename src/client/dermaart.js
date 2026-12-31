@@ -81,6 +81,32 @@ export function paintDerma(g, ws, cx, cy, clock) {
     oval(N.x, N.y, 300, 214, rgb(170, 110, 92));
     oval(N.x, N.y + 10, 220, 150, rgb(80, 40, 40));
     if (ws.listened) oval(N.x, N.y + 10, 220, 150, rgb(255, 120, 120, 40));
+    if (ws.parasite?.cure >= 4 && !ws.parasite.boss) oval(N.x, N.y + 10, 220, 150, rgb(120, 255, 120, 60));
+  }
+
+  // parasite lump
+  if (ws.parasite?.infected && ws.parasite.lump && !ws.parasite.lump.dead) {
+    const l = ws.parasite.lump;
+    const d = Math.hypot(l.x - cx - W / 2, l.y - cy - H / 2);
+    if (d < 700) {
+      const pulse = 1 + 0.3 * Math.sin(clock * 0.1);
+      g.color(200, 60, 60, 120 + 60 * Math.sin(clock * 0.15));
+      g.fill(Math.floor(l.x - cx - 14 * pulse), Math.floor(l.y - cy - 14 * pulse), Math.trunc(28 * pulse), Math.trunc(28 * pulse));
+      g.color(255, 200, 200, 90);
+      g.fill(Math.floor(l.x - cx - 8 * pulse), Math.floor(l.y - cy - 8 * pulse), Math.trunc(16 * pulse), Math.trunc(16 * pulse));
+    }
+  }
+
+  // parasite boss holes
+  if (ws.parasite?.boss) {
+    const b = ws.parasite.boss;
+    if (b.hole) {
+      const pulse = 1 + 0.4 * Math.sin(clock * 0.2);
+      g.color(120, 30, 30, 150);
+      g.fill(Math.floor(b.hole.x - cx - 30 * pulse), Math.floor(b.hole.y - cy - 30 * pulse), Math.trunc(60 * pulse), Math.trunc(60 * pulse));
+      g.color(255, 100, 100, 100);
+      g.fill(Math.floor(b.hole.x - cx - 18 * pulse), Math.floor(b.hole.y - cy - 18 * pulse), Math.trunc(36 * pulse), Math.trunc(36 * pulse));
+    }
   }
 
   paintBeasts(g, ws, cx, cy, clock);
@@ -126,7 +152,16 @@ export function paintDerma(g, ws, cx, cy, clock) {
 
 /** The warm pink light over everything, and what the things in the skin are doing to you. */
 export function shadeDerma(g, ws, px, py, clock, player) {
-  g.color(255, 200, 190, 16);
-  g.fill(0, 0, W, H);
+  const me = player?.parasite;
+  if (me && me.grabbed > 0) {
+    g.color(255, 80, 80, 40 + 40 * Math.sin(clock * 0.2));
+    g.fill(0, 0, W, H);
+  } else if (ws.parasite?.infected) {
+    g.color(255, 200, 190, 12 + 8 * Math.sin(clock * 0.05));
+    g.fill(0, 0, W, H);
+  } else {
+    g.color(255, 200, 190, 16);
+    g.fill(0, 0, W, H);
+  }
   hudBeasts(g, ws, player, clock);
 }
