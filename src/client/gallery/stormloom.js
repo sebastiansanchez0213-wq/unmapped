@@ -63,7 +63,7 @@ const vent = (name, s, n) => [name, paint((g, x, y, f) => putVent(g.ctx, x, y, t
 const growth = i => { const [x, y, rx, ry] = S.ISLES[i], list = []; for (let n = 0; n < rx * ry / 800 && list.length < 520; n++) { const px = x + (hash(n, i, 70) * 2 - 1) * rx, py = y + (hash(i, n, 71) * 2 - 1) * ry; if (((px - x) / rx) ** 2 + ((py - y) / ry) ** 2 > 0.8 || S.FLIERS.some(f => f[0] >= 12 && Math.hypot(px - f[1], py - f[2]) < 230) || S.GEYSERS.some(v => Math.hypot(px - v.to[0], py - v.to[1]) < 260) || list.some(p => Math.hypot(p.x - px, p.y - py) < 22)) continue; const h = hash(n, i, 72); list.push({ x: Math.round(px), y: Math.round(py), kind: h < 0.4 ? Math.floor(h * 5) % 2 : h < 0.5 ? 2 : h < 0.62 ? 4 : h < 0.82 ? 5 : 6, n, sc: 0.5 + hash(n, i, 73) * 0.85 }); } return list; };
 const cloudPlant = (name, kind, tint = 0) => { const p = growth([...S.CLOUD][0]).filter(q => q.kind === kind && q.n % 5 === tint && Math.hypot(q.x - DOCK.x, q.y - DOCK.y) > 240).sort((a, b) => Math.abs(a.sc - 1.1) - Math.abs(b.sc - 1.1))[0]; return p ? [name, at(p.x, p.y, `plant${p.x},${p.y}`), { n: 4, every: 12 }] : null; };
 
-const LAND = [20760, 17740], RIDGE = LAND, MARSH = [13604, 16576], GLASS = [25096, 16264], SKY = [24200, 19650], DECK = [16000, -19400], WORKS = [16000, -59650];
+const LAND = [20760, 17740], RIDGE = LAND, MARSH = [19900, 17950], GLASS = [25096, 16264], SKY = [24200, 19650], DECK = [16000, -19400], WORKS = [16000, -59650];
 export default [
   ['MARSH ANIMALS', MARSH, [beast('BOGLET', 20, 10, 7), ['LANTERN MOTH', moth, { n: 8, every: 6 }], beast('MIRE STRIDER', 22, 4, 12)]],
   ['GLASS ANIMALS', GLASS, [beast('PANE CRAWLER', 23, 2, 10), beast('CHIME WISP', 24, 4, 7), beast('PRISMKIN', 25, 6, 13)]],
@@ -77,7 +77,7 @@ export default [
   ['VENTS, BRIDGES, WATER', RIDGE, [
     vent('GAS VENT, RESTING', { rest: true }, 8), vent('GAS VENT, RUMBLING', f => ({ warn: true, u: 0.3 + (f % 5) * 0.12 }), 5), vent('GAS VENT, ERUPTING', f => ({ erupting: true, u: 0.1 + f * 0.09 }), 8),
     ['ROPE BRIDGE', paint((g, x, y) => { const [a, b] = S.BRIDGES[0], [ax, ay] = S.ISLES[a], [bx, by] = S.ISLES[b], mx = (ax + bx) / 2, my = (ay + by) / 2; g.ctx.beginPath(); g.ctx.rect(x - 260, y - 300, 520, 500); g.ctx.clip(); paintBridges(g.ctx, mx - x, my - y + 60); })],
-    ['BOARDWALK', flat('Stormloom', 14520, 17330, 360, 160)], ['RAIN POND', flat('Stormloom', S.POND.x, S.POND.y + S.POND.ry, 1000, 620)],
+    ['RAIN POND', flat('Stormloom', S.POND.x, S.POND.y + S.POND.ry, 1000, 620)],
     cloudIsle('CLOUD ISLAND 1', [...S.CLOUD][0]), cloudIsle('CLOUD ISLAND 2', [...S.CLOUD][3]),
   ]],
   ['PASSING IN THE SKY', SKY, [passing('CLOUD WHALE', 'whale'), passing('FAR ISLET', 'islet'), passing('HOT BALLOON 1', 'balloon', 0), passing('HOT BALLOON 2', 'balloon', 1), passing('HOT BALLOON 3', 'balloon', 2)]],

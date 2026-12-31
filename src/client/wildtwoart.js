@@ -252,3 +252,6 @@ function mossStanding(g, ws, cx, cy, clock, viewer) {
 
 export const artLodestone = { paint: (g, ws, cx, cy) => metalGround(g.ctx, cx, cy - F), standing: lodeStanding };
 export const artMossvale = { paint: (g, ws, cx, cy) => mossGround(g.ctx, cx, cy - F), standing: mossStanding };
+
+/** For the Test world's hall and the slideshow (client/gallery). */
+export const PIECES = { low: BH - FOOT, metal: k => plant(METAL, 'ls', k, 0), mossy: k => plant(MOSSY, 'ms', k, 0), post, part, stub, beacon, magnet, crack, patch, dust, beds, pouch, great, bunch };

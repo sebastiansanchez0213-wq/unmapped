@@ -3,6 +3,7 @@
 // `big` ones are what "BIG UPDATES ONLY" keeps. Keep it to releases worth reading.
 
 export const UPDATES = [
+  { big: true, title: 'VERSION 6.18', text: 'LODESTONE AND MOSSVALE HAVE A BADGE EACH. PIP\'S LESSONS NOW POINT OUT THE BADGES, THE HINT BUTTON AND THE TWO NEW PLANETS.' },
   { big: true, title: 'VERSION 6.17: TWO NEW PLANETS', text: 'LODESTONE, A WORLD OF GRAY METAL: DIG A BROKEN BEACON OUT OF THE GROUND WITH A MAGNET. MOSSVALE, A WORLD OF SICK CREEPING MOSS: KEEP IT OFF YOUR SHIP AND HEAL THE GREAT TREE. LANTERN MARSH HAS MOVED FROM STORMLOOM TO MOSSVALE.' },
   { big: true, title: 'VERSION 6.16.1', text: 'Flying is back to how it was before 6.16. The new badges stay. On Fathom, AUTO PLAY no longer swims back into the ship by mistake.' },
   { big: true, title: 'VERSION 6.16: NEW BADGES', text: 'The badge book is new: 13 redrawn badges, one for each planet and two for Osseon.' },
@@ -118,4 +119,4 @@ export const UPDATES = [
   { big: true, title: 'VERSION 1.1: THE PUPPET MASTER', text: 'A FINAL BOSS, THE BIG BOSS REWORK, THE GODS, HEAVEN AND THE ARK.' },
   { big: true, title: 'VERSION 1.0: FIRST FLIGHT', text: 'THE SHIP, THE FIRST PLANETS AND PIP, IN YOUR BROWSER.' },
 ];
-export const VERSION = '6.17';
+export const VERSION = '6.18';

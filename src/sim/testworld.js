@@ -8,10 +8,11 @@ export const SW = 1440, SH = 960, GAP = 200, EDGE = 160, TOP = 860, STEP_Y = SH 
 
 /** Ysmere in one of its ages: what a plot does to its planet while it is looked at, and gives back what undoes it. */
 const era = n => ws => { const was = ws.ys.era; ws.ys.era = n; return () => { ws.ys.era = was; }; };
+const healed = ws => { const was = ws.step; ws.step = 3; return () => { ws.step = was; }; };
 /** One row for each planet: [planet, [[name, x, y on that planet (the middle of the view), 1 if you may walk on all of it (2: a room, seen without its roof), what it does to the planet]]]. */
 export const ROWS = [
   ['Primer', [['THE TRAINING GROUND', 1260, 700]]],
-  ['Stormloom', [['THE LANDING ISLE', 20330, 17500], ['THE VENT RIDGE', 19900, 18850], ['LANTERN MARSH', 14330, 17270], ['THE GLASS ISLE', 26000, 16100], ['THE CLOUDS', 24200, 19650, 1]]],
+  ['Stormloom', [['THE LANDING ISLE', 20330, 17500], ['THE VENT RIDGE', 19900, 18850], ['THE POND', 19950, 17300], ['THE GLASS ISLE', 26000, 16100], ['THE CLOUDS', 24200, 19650, 1]]],
   ['Flesheng', [['THE FLESH PLAIN', 69120, 46080], ['FLESH FOREST', 34560, 30720], ['FLESH FIELDS', 92160, 23040], ['WHITE GROVE', 61620, 46188], ['CLOT MARSH', 50377, 45251], ['BLOOD POOLS', 57392, 42198], ['SINEW THICKET', 59869, 47278], ['THE BLOOD SEA', 60000, 39800, 1]]],
   ['Corona', [['MUSCLE FLATS', 41100, 2000], ['VEIN FIELDS', 7927, 38265], ['SCAR PLAINS', 48384, 28224], ['BRUISE MARSH', 2000, 2000], ['THE BLOODSTREAM', 62600, 67400, 1]]],
   ['Hush', [['THE SHORE', 4911, 1671], ['THE WOODS', 3002, 1125], ['THE MEADOW', 4093, 6035], ['THE MARSH', 1638, 9580], ['THE BANK', 6275, 7944], ['THE VALLEY', 12002, 5489], ['THE HOLLOW', 14729, 6035], ['THE HIGHLAND', 7911, 853], ['THE STRAND', 6547, 10944], ['THE GLASS FIELD', 20456, 900], ['THE QUIET', 17729, 4944], ['THE VIOLET WOOD', 16911, 8489]]],
@@ -21,6 +22,8 @@ export const ROWS = [
   ['Osseon', [['SOUL SAND VALLEY', 50480, 38420], ['BLUESAND SHORE', 69100, 20860], ['THE ACID SEA', 61911, 36944, 1], ['GLOAMHOLD', 25988, 24840], ['TEALMERE', 72034, 29404], ['SOULREACH', 43590, 46530]]],
   ['Tempus', [['THE LONG DUNES', 15300, 5400], ['THE CLAY PANS', 11600, 10400], ['THE OLD STONE', 14420, 2960], ['THE SLOW RIVER', 5800, 7300], ['THE DRY GRASS', 3300, 5500], ['THE LAKE', 5650, 10010], ['YSMERE', 15750, 8270, 0, era(1)], ['YSMERE, THE GATE', 14500, 8270, 0, era(1)], ['YSMERE, THE NORTH', 16250, 7480, 0, era(1)], ['YSMERE IN RUINS', 15750, 8270, 0, era(0)], ['THE FIRST CITY', 15750, 8270, 0, era(2)]]],
   ['Coldcourt', [['THE SNOWFIELDS', 11161, 1466], ['THE BLACK PINES', 1600, 3200], ['THE GLACIER', 14115, 1400], ['THE HOT SPRINGS', 15800, 5900], ['THE FROZEN LAKE', 13525, 10035], ['THE STONY SHORE', 4661, 11600, 1], ['THE VILLAGE', 7150, 8130], ['THE CASTLE GATE', 7800, 6700], ['THE KITCHENS', 5430, 5560, 2], ['THE YARD', 7800, 4630], ['THE STAFF ROOMS', 10080, 2700, 2], ['THE THRONE ROOM', 7800, 2500, 2]]],
+  ['Lodestone', [['THE METAL WOODS', 2900, 2400], ['THE REED FLATS', 1700, 5300], ['THE FLOWER BEDS', 7800, 5500], ['THE SHARD BARRENS', 6800, 3300], ['A QUICKSILVER LAKE', 1900, 4400]]],
+  ['Mossvale', [['THE MOSSWOOD', 2500, 1800], ['THE SOAK', 2100, 4600], ['THE GLOWCAP HOLLOWS', 7900, 3000], ['THE SUN MEADOW', 6300, 5200], ['THE GREAT TREE', 4800, 3000, 0, healed]]],
   ['Empyrean', [['THE CLOUD MEADOWS', 42500, 7600], ['THE GOLDEN WOOD', 1900, 7600], ['THE BLOSSOM ORCHARD', 22200, 7640], ['THE CRYSTAL GROVE', 6800, 7600], ['THE LINE', 7400, 14466, 1], ['THE ASH FOREST', 36200, 18600], ['THE EMBER FIELDS', 4700, 18600], ['THE OBSIDIAN CRAGS', 2200, 18600], ['THE WOOD QUARTER', 19000, 14680], ['THE GREAT HALL', 21660, 14390]]], // (the Band and Paint quarters are put away for now: veldtmap.js. Theirs were 20390, 12900 and 22740, 14590; the hall stood at 25540, 13990)
 ];
 export const AVE = 900; // how broad the way down the middle is

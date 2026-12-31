@@ -4,16 +4,11 @@
 const KEY = 'unmapped.votes', HERE = typeof location !== 'undefined' && ['localhost', '127.0.0.1'].includes(location.hostname);
 export const WORDS = ['yes', 'change', 'no'];
 let votes = null, sent = '', state = HERE ? 'SENT TO CLAUDE BY ITSELF' : '';
-// Pictures drawn again since you answered. They are the slideshow, and an old 'change' or 'no' about one of them is dropped once, so that you can judge the new one.
-const ROUND = 4, AGAIN = {
-  'Hush|THINGS TO FIND': ['OLD RADIO', 'TAIL FIN', 'FUEL PUMP', 'ENGINE COIL', 'SHIP HORN', 'THE GAP, WALKING', 'THE GAP, LISTENING', 'THE GAP, CHASING', 'THE GAP, FOLDED'],
-  'Derma|BIOME': ['CREASED SKIN', 'FAIR SKIN', 'THE SCALP', 'FRECKLED SKIN', 'GOOSE BUMPS', 'THE SCARS', 'THE NAVEL'],
-  'Derma|THE PARASITE': ['PARASITE, RISEN', 'PARASITE, HOOKS SHUT', 'PARASITE, HIT', 'PARASITE, LYING', 'PARASITE, THROWN DOWN', 'LUMP UNDER THE SKIN', 'SWELLING GROUND', 'TUNNEL MOUTH', 'MOUTH, HALF SHUT', 'MOUTH, SHUT', 'PORE, PUSHED UP', 'DRY FLAKE', 'RING OF FOLDS', 'SKIN ON YOUR SUIT 1', 'SKIN ON YOUR SUIT 2', 'SKIN ON YOUR SUIT 3', 'SKIN ON YOUR SUIT 4'],
-  'Derma|POOLS AND GROUND': ['THE FINGERTIP', 'CREASED SKIN', 'SKIN OVER VEINS'],
-};
-const stale = Object.entries(AGAIN).flatMap(([g, l]) => l.map(n => g + '|' + n)), again = new Set(stale);
-/** Was this slide drawn again? */
-export const drawnAgain = s => again.has(idOf(s));
+// What the slideshow holds: what is new since you last answered.
+const ROUND = 5, NEW_ONES = ['Lodestone', 'Mossvale'];
+const stale = [];
+/** Is this slide new? (The slideshow holds only the planets you have not been asked about.) */
+export const drawnAgain = s => NEW_ONES.includes(s.planet);
 function drop(v) { for (const id of stale) if (v[id] !== 'yes') delete v[id]; return v; }
 function all() {
   if (votes) return votes;

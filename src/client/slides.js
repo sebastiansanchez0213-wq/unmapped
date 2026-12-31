@@ -89,7 +89,7 @@ export function drawSlides(g, clock, { biome, under }) {
   if (s) { if (s.piece) portrait(g, s, clock, under); else biome(g, s.plot, clock); } else g.label('ONE MOMENT', W / 2, H / 2, 2, PALE);
   ctx.restore(); ctx.imageSmoothingEnabled = false;
   ctx.fillStyle = 'rgba(14,12,22,0.88)'; ctx.fillRect(0, 0, W, 36); ctx.fillRect(0, H - FOOT, W, FOOT); ctx.fillStyle = '#6e6884'; ctx.fillRect(0, 36, W, 2); ctx.fillRect(0, H - FOOT, W, 2);
-  g.label('DRAWN AGAIN FOR YOU', W / 2, 15, 1, '#fff2d0');
+  g.label('NEW FOR YOU', W / 2, 15, 1, '#fff2d0');
   ctx.fillStyle = '#241f30'; ctx.fillRect(...OUT); g.label('ESC: OUT', OUT[0] + OUT[2] / 2, OUT[1] + 9, 1, '#9a92b0');
   if (s) { const was = voteOf(s), done = l.reduce((n, q) => n + (voteOf(q) ? 1 : 0), 0);
     g.label(s.name, W / 2, H - FOOT + 11, s.name.length > 44 ? 1 : 2, '#fff'); g.label(`${s.planet.toUpperCase()}    ${at[set] + 1} OF ${l.length}    ANSWERED ${done}`, W / 2, H - FOOT + 34, 1, GOLD);

@@ -20,6 +20,8 @@ export const BADGES = [
     colours: [[16, 112, 128], [4, 30, 40], [214, 255, 246]] }, // its own colours: the sea's, not the sand's
   badge('Tempus', 'STOPPED CLOCK', 'BOSS: THE PAUSE', 'BEAT THE PAUSE AND BRING YSMERE HOME', s => !!world(s, 'Tempus')?.pauseBeaten),
   badge('Coldcourt', 'COLD CROWN', 'BOSS: THE KING', 'GET INTO THE CASTLE AND FACE THE KING', s => !!world(s, 'Coldcourt')?.won || done(s, 'Coldcourt')),
+  badge('Lodestone', 'CLEAR SIGNAL', 'THE BROKEN BEACON', 'DIG UP ITS FIVE PIECES AND REBUILD IT', s => !!world(s, 'Lodestone')?.won || done(s, 'Lodestone')),
+  badge('Mossvale', 'FIRST LIGHT', 'THE SICK TREE', 'HEAL THE GREAT TREE AND PICK ITS BERRIES', s => !!world(s, 'Mossvale')?.won || done(s, 'Mossvale')),
   badge('Empyrean', 'CUT STRINGS', 'BOSS: THE PUPPET MASTER', 'BEAT THE PUPPET MASTER', s => !!s.progress.beaten),
 ];
 
