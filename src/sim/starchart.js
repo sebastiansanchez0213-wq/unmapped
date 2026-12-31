@@ -6,7 +6,7 @@ import { BUILT } from './worlds.js';
 import { NEW_NAMES } from './newnames.js';
 
 const NEW = new Set(NEW_NAMES); // added to the web game after people had saves
-const CHART = [['Primer', 0], ['Stormloom', 1], ['Flesheng', 1], ['Corona', 2], ['Hush', 2, 1], ['Derma', 3], ['Veldt', 3, 1], ['Circuitra', 4], ['Fathom', 4, 1], ['Osseon', 5], ['Tempus', 5], ['Coldcourt', 5, 1], ['Empyrean', 6]]
+const CHART = [['Primer', 0], ['Stormloom', 1], ['Flesheng', 1], ['Corona', 2], ['Hush', 2, 1], ['Derma', 3], ['Lodestone', 3, 1], ['Mossvale', 4, 1], ['Veldt', 3, 1], ['Circuitra', 4], ['Fathom', 4, 1], ['Osseon', 5], ['Tempus', 5], ['Coldcourt', 5, 1], ['Empyrean', 6]]
   .filter(([name, , fresh]) => !fresh || NEW.has(name)); // (a new world is on the chart once it is in newnames.js)
 export const PLANETS = CHART.map(([name]) => name);
 const LEVELS = CHART.map(([, l]) => l); // every level needs a planet, or the ones above it never open

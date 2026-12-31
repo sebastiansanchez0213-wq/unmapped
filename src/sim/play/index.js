@@ -19,8 +19,9 @@ import { hush } from './hush.js';
 import { stormPlay } from './stormloom.js';
 import { fathomPlay } from './fathom.js';
 import { coldcourtPlay } from './coldcourt.js';
+import { lodePlay, mossPlay } from './wildtwo.js';
 
 export const PLAYS = { Stormloom: stormPlay, Primer: primer, Derma: derma, Lethe: lethe, Hollowhall: hollowhall, Empyrean: empyrean,
   Circuitra: circuitra, Doodlum: doodlum, Vigil: vigil, Flesheng: flesheng, Null: nullPlanet,
   Gambit: gambit,
-  Corona: corona, Tempus: tempus, Osseon: osseon, Swarm: swarm, Hush: hush, Fathom: fathomPlay, Coldcourt: coldcourtPlay };
+  Corona: corona, Tempus: tempus, Osseon: osseon, Swarm: swarm, Hush: hush, Fathom: fathomPlay, Coldcourt: coldcourtPlay, Lodestone: lodePlay, Mossvale: mossPlay };

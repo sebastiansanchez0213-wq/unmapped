@@ -4,9 +4,10 @@
 // Once all three are fitted the car goes up to the sky city, and Vesper. No drawing, no input.
 
 import * as S from './stormloom.js';
+import { LAMPS } from './stormlamps.js';
 
-export const PODS = [[14860, 16480], [12960, 17080], [13760, 18230]];        // the dark lantern pods, at the three ends of the boardwalks
-export const LIT = [14330, 17130];                                           // and the one in the middle that still has its moth
+export const PODS = LAMPS.slice(1);                                         // the dark lantern pods, round the pond
+export const LIT = LAMPS[0];                                               // and the one that still has its moth
 export const TREES = [[26330, 16890, 1], [27780, 17820, 0], [25330, 18240, 2]]; // the three great trees of lightning glass, and the note each one has
 export const NOTES = ['LOW', 'HIGH', 'MIDDLE'];                              // (the wisps' tune is these three, in this order)
 export const ARCH = [24560, 16905];                                          // where the crawler sits, under the first glass arch
@@ -21,6 +22,7 @@ const dist = (a, x, y) => Math.hypot(a.x - x, a.y - y);
 /** What has been done for the car. A part is 0 (still lost), 1 (in your hands) or 2 (fitted). */
 export function grow(ws) {
   const c = ws.car ??= {};
+  if (c.bog && c.bog[0] < 17000) c.bog = [PODS[0][0] + 90, PODS[0][1] + 60]; // (saved when there was a marsh)
   c.lit ??= [false, false, false]; c.lamp ??= 0; c.glass ??= 0; c.wheel ??= 0; c.rung ??= 0;
   if (ws.city || ws.works?.step > 0) { c.seen = true; for (const k of PARTS) c[k] = 2; } // (a save that has been up there, or a jump: the car runs)
   return c;
@@ -103,7 +105,7 @@ export function act(state, ws, player, t, tell) {
     ws.seen[21] = true; player.moth = true;
     (ws.cl[t.k] ??= { ox: 0, oy: 0, mood: 0 }).held = { until: state.tick + 1800, x: -99999, y: -99999 }; // (it is with you now; another comes to these reeds by and by)
     say(player, 'A LANTERN MOTH SITS DOWN ON YOUR SHOULDER');
-    if (!c.moth) { c.moth = true; tell(player, 'It carries a small lamp where its middle should be. It turns to look at the great pods along the boardwalk. One of them is lit. Three are dark.'); }
+    if (!c.moth) { c.moth = true; tell(player, 'It carries a small lamp where its middle should be. It turns to look at the great pods round the pond. One of them is lit. Three are dark.'); }
   } else if (kind === 'car_pod') {
     if (!player.moth) return say(player, 'A GREAT POD, DARK INSIDE. THE LIT ONE HAS A LANTERN MOTH IN IT');
     delete player.moth;
@@ -182,7 +184,7 @@ export function rows(ws) {
   if (!c.seen && !PARTS.some(k => c[k]) && !c.moth && !c.crawl && !c.worm) return [['LOOK AT THE BUBBLE CAR, NORTH-EAST OF THE ROCKET', false], ['MEND THE BUBBLE CAR', false]];
   const n = c.lit.filter(Boolean).length, row = (part, name, text) => [c[part] === 2 ? `${name}: FITTED` : c[part] ? `${name}: TAKE IT TO THE CAR` : `${name}: ${text}`, c[part] === 2];
   return [
-    row('lamp', 'LAMP', c.bog ? (berries(ws) >= 3 ? 'GIVE THE BOGLET YOUR SKYBERRIES' : c.bogmet ? `BRING THE BOGLET SKYBERRIES (${berries(ws)}/3)` : 'A BOGLET CAME TO THE LAST POD') : c.moth || ws.reached[1] ? `LIGHT THE DARK MARSH PODS (${n}/3)` : 'WET PRINTS LEAD WEST TO THE MARSH'),
+    row('lamp', 'LAMP', c.bog ? (berries(ws) >= 3 ? 'GIVE THE BOGLET YOUR SKYBERRIES' : c.bogmet ? `BRING THE BOGLET SKYBERRIES (${berries(ws)}/3)` : 'A BOGLET CAME TO THE LAST POD') : c.moth || ws.reached[1] ? `LIGHT THE DARK POND PODS (${n}/3)` : 'WET PRINTS LEAD TO THE POND'),
     row('glass', 'WINDOW', c.pane ? (c.crawl ? 'GIVE THE CRAWLER THE NEW PANE' : 'WHO WOULD WEAR A NEW PANE?') : c.tune ? 'RING THE GREAT TREES: LOW, HIGH, MIDDLE' : c.crawl ? 'A NEW PANE FOR THE CRAWLER' : 'DRAGGED EAST TO THE GLASS ISLE'),
     row('wheel', 'WHEEL', c.song ? 'SING TO THE HALOWORM IN THE NORTH' : c.half ? 'THE KNOT ON THE WEST CLOUDS' : c.worm ? 'LEARN A SONG ON THE EAST CLOUDS' : 'SOMETHING IN THE CLOUDS HAS IT'),
   ];

@@ -5,5 +5,6 @@ import { HUSH } from './hushextras.js';
 import { VELDT } from './veldtextras.js';
 import { FATHOM } from './fathomextras.js';
 import { COLDCOURT } from './coldcourtextras.js';
+import { LODESTONE, MOSSVALE } from './wildtwoextras.js';
 
-export const NEWS = { Hush: HUSH, Veldt: VELDT, Fathom: FATHOM, Coldcourt: COLDCOURT };
+export const NEWS = { Hush: HUSH, Veldt: VELDT, Fathom: FATHOM, Coldcourt: COLDCOURT, Lodestone: LODESTONE, Mossvale: MOSSVALE };

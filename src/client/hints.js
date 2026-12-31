@@ -64,9 +64,9 @@ const RULES = {
   Stormloom: [
     [['LOOK AT THE BUBBLE CAR'], 'It stands on a round white plate at the foot of the cable, a short walk north-east of your rocket. Press E at it.'],
     [['BOGLET CAME'], 'The pod you lit last: a boglet with a light in its belly sits beside it. Press E.'],
-    [['SKYBERR'], 'Five skyberry bushes grow round the island you landed on. Follow the worn paths, press E at three of them, and go back to the boglet in the marsh.'],
-    [['DARK MARSH PODS'], 'Press E by a lantern moth and it sits on your shoulder. Then press E at a dark great pod. They stand at the three ends of the boardwalk: north, west and south.'],
-    [['WET PRINTS'], 'The rope bridge on the west side of the landing isle leads to Lantern Marsh.'],
+    [['SKYBERR'], 'Five skyberry bushes grow round the island you landed on. Follow the worn paths, press E at three of them, and go back to the boglet by the pods.'],
+    [['DARK POND PODS'], 'Press E by a lantern moth and it sits on your shoulder. Then press E at a dark great pod. They stand round the pond: north, west and south of it.'],
+    [['WET PRINTS'], 'The pond is on the west side of the landing isle. The great pods stand round it.'],
     [['GREAT TREES'], 'Each of the three thickest glass trees rings one note when you press E. Find out which is which, then ring them in the order the wisps do.'],
     [['WINDOW: A NEW PANE'], 'Listen to the chime wisps (E), the small glass bells that float over the isle. Then ring the three great glass trees in the same order.'],
     [['CRAWLER THE NEW', 'WHO WOULD'], 'The pane crawler sits under the first glass arch, near the end of the rope bridge.'],

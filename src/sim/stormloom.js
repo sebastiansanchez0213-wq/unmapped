@@ -1,6 +1,7 @@
 // Stormloom: no ground at all. Island chains hang in the clouds of a gas giant; bridges join the islands of a chain,
 // and only a Cloudwing can carry you from one chain to the next. Nothing here builds or speaks: it is all wildlife.
 
+import { LAMPS } from './stormlamps.js';
 import { gain } from './bag.js';
 import { ITEMS } from './items.js';
 import { fbm, noise } from './smallplanet.js';
@@ -76,11 +77,11 @@ for (const [dx, dy, rx, ry] of [
 
 /** How far island `i` reaches at angle `a`, as a share of its oval: the coast is not a smooth line. */
 // Two more places on the ground, reached over rope bridges from the landing island: a marsh to the west and one big island of glass to the east.
-export const MARSH = ISLES.length; ISLES.push([14200, 17300, 2000, 1500, 1]);
+export const MARSH = ISLES.length; ISLES.push([14200, 17300, 1, 1, 1]); // (Lantern Marsh moved to Mossvale: the entry stays so nothing else is renumbered)
 export const GLASS = ISLES.length; ISLES.push([26300, 17200, 2700, 1950, 2]); // one big island of glass
-LOOKS.push(3, 4); CHAINS.push('LANTERN MARSH', 'THE GLASS ISLE');
-BRIDGES.push([0, MARSH], [0, GLASS]);
-const GROUND_IDS = [0, MARSH, GLASS];
+LOOKS.push(3, 4); CHAINS.push('', 'THE GLASS ISLE');
+BRIDGES.push([0, GLASS]);
+const GROUND_IDS = [0, GLASS];
 /** The marsh is wet where the channels and ponds run: 0 dry bank, 1 shallow water, 2 deep. Worked out from where you stand, so the picture and your feet agree. */
 export function marshWet(x, y) {
   if (offBoards(x, y) < 38) return 0;
@@ -99,7 +100,7 @@ export function rim(i, x, y) {
   if (i === GLASS && Math.hypot(X - 23430, Y - 16490) < 170) return -20; // (one crumb you could be stranded on: gone)
   return (Math.min(c, 1.23) - d) * r;
 }
-export const RIMMED = i => i === 0 || i === MARSH || i === GLASS;
+export const RIMMED = i => i === 0 || i === GLASS;
 
 export function isleAt(x, y, margin = 0) {
   for (let i = 0; i < ISLES.length; i++) {
@@ -229,9 +230,8 @@ CHAINS.forEach((_, c) => {
 
 // the life of the marsh and of the glass island: [kind, home x, home y, how far it ranges] (each wanders round its home)
 for (const [kind, x, y, r] of [
-  [20, 13400, 17000, 500], [20, 14800, 17800, 450], [20, 13000, 18200, 400], [20, 15200, 16800, 450], [20, 14000, 16500, 380],
-  [21, 14000, 16600, 700], [21, 15000, 17500, 650], [21, 13300, 17600, 600], [21, 14600, 16400, 500], [21, 13700, 18100, 500],
-  [22, 13800, 17900, 600], [22, 14900, 16900, 600], [22, 14400, 17400, 400],
+  [20, POND.x - 200, POND.y, 220], [20, POND.x + 240, POND.y + 60, 200], // (round the pond on the landing isle)
+  [21, POND.x - 300, POND.y - 260, 320], [21, POND.x + 340, POND.y - 180, 300], [21, POND.x, POND.y + 300, 320], [22, POND.x, POND.y, 180],
   [23, 25000, 17000, 700], [23, 27200, 17800, 700], [23, 26000, 18300, 600], [23, 27500, 16500, 600], [23, 25400, 16200, 500],
   [24, 25500, 16500, 900], [24, 26800, 17200, 900], [24, 24800, 17800, 600], [24, 27800, 17500, 700],
   [25, 26300, 17000, 600], [25, 25100, 17600, 500], [25, 27300, 16800, 600], [25, 26400, 18100, 500],
@@ -241,7 +241,7 @@ for (const [kind, x, y, r] of [
 export const KINDS = [...new Set(FLIERS.map(f => f[0]))];
 export const CLOUD_KINDS = [15, 16, 17, 19];
 export const GROUND_KINDS = [20, 21, 22, 23, 24, 25];
-export const inMarsh = (x, y) => inIsle(MARSH, x, y, 0);
+export const inMarsh = () => false;
 export const onGlass = (x, y) => inIsle(GLASS, x, y, 0);
 
 export function flierAt(k, tick, ws) {
@@ -262,6 +262,7 @@ Object.assign(ITEMS, {
 /** Where they lie: a couple on every island, two kinds to a chain, so getting all four means leaving the landing isles. */
 export const SNODES = [];
 ISLES.forEach(([x, y, rx, ry, c], i) => {
+  if (i === MARSH) { for (let k = 0; k < 3; k++) SNODES.push({ x: POND.x - 500 + k * 500, y: POND.y + (k === 1 ? -620 : 620), kind: (c + k % 2) % 4 }); return; }
   if (CLOUD.has(i)) { SNODES.push({ x: Math.round(x + rx * 0.2), y: Math.round(y), kind: i % 4, cloud: true }); return; } // one on each cloud
   const n = SOLO ? 12 : rx > 800 ? 3 : 2;
   for (let k = 0; k < n; k++) {
@@ -284,7 +285,7 @@ export const FEET = 26; // a person's feet are this far under (x, y)
 /** [kind, x, y, variant]: the big ones, put where they are by hand. (x, y) is the middle of the foot. */
 const GIANTS = [
   ['sailG', 19990, 16770, 0], ['mast', 20730, 16560, 0], ['ringG', 21560, 17330, 0], ['harpG', 19960, 17640, 0], ['sailG', 20180, 18420, 1], ['hookG', 19060, 16820, 0], ['mast', 21560, 18220, 1], ['mesaG', 20960, 15640, 0], ['mesaG', 19560, 15900, 1],
-  ['podG', 14330, 17130, 0], ['podG', 14860, 16480, 1], ['podG', 12960, 17080, 2], ['podG', 13760, 18230, 0], ['stilt', 15560, 17060, 0], ['stilt', 13480, 16500, 1],
+  ...LAMPS.map(([x, y], i) => ['podG', x, y, i % 3]),
   ['archG', 24560, 16900, 0], ['fulgG', 26330, 16890, 0], ['fulgG', 27780, 17820, 1], ['fulgG', 25330, 18240, 2], ['archG', 27620, 16290, 1],
 ];
 for (const [k, [x, y]] of GEYSERS.map(v => [v.x, v.y]).entries()) GIANTS.push(['chimG', x - 96, y - 104, k % 2], ['chim', x + 70, y - 96, k], ['chim', x + 158, y - 20, k + 1], ['chim', x - 176, y + 4, k + 2]);
@@ -510,7 +511,7 @@ export const stormloom = {
     tell(player, 'STORMLOOM: there is no ground here. Islands hang in the clouds, and everything that lives on them learned to fly.',
       'Bridges join the islands of a chain. Some chains lie out in the open sky, past the last bridge.',
       
-      'One island to start with: berries, a pond, and the gas vents. Rope bridges lead west to a lantern marsh and east to a big island of glass.',
+      'One island to start with: berries, a pond, and the gas vents. Lantern pods stand round the pond, and a rope bridge leads east to a big island of glass.',
       'Gas vents breathe out round the rim. Stand on one when it erupts and it will throw you up to the clouds. At the edge of a cloud, press E to jump off and float softly back down.',
       'North-east of your rocket a cable runs up to a city that someone built in the sky. The bubble car stands at the foot of it. It has not moved for a long time.');
   },
@@ -582,7 +583,7 @@ export const stormloom = {
       const i = isleAt(p.x, p.y);
       if (i < 0) continue;
       const c = ISLES[i][4];
-      if (!ws.reached[c]) { ws.reached[c] = true; say(p, `YOU REACHED ${CHAINS[c]}  (${count(ws.reached)} OF ${CHAINS.length})`); }
+      if (!ws.reached[c]) { ws.reached[c] = true; say(p, `YOU REACHED ${CHAINS[c]}  (${count(ws.reached.filter((_, k) => CHAINS[k]))} OF ${CHAINS.filter(Boolean).length})`); }
     }
     Works.rodSync(ws, out);
     Works.tick(state, ws, out.filter(p => p.y < Aero.SKYLINE && !p.ride));

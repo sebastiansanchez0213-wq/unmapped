@@ -9,7 +9,7 @@ import { pixelButton } from './buttons.js';
 import { mainColor, blurb, css } from './planetart.js';
 import { sfx } from './audio.js';
 
-export const TESTING = ['Hush', 'Fathom', 'Coldcourt', 'Empyrean'].filter(p => PLANETS.includes(p)); // (on Empyrean: the city)
+export const TESTING = ['Lodestone', 'Mossvale', 'Coldcourt', 'Empyrean'].filter(p => PLANETS.includes(p)); // (on Empyrean: the city)
 export const TEST_LABEL = 'THE NEW PLANETS';
 
 const BOX = [60, 44, 840, 540], CW = 392, CH = 216, GAP = 16;
