@@ -491,6 +491,7 @@ export { SALVAGE };
 /** Loose supplies adrift on the deck, worth going to find. */
 function salvage(state, aboardNow) {
   const a = state.aboard, g = state.systems, deck = D.deckLayout(a.layout);
+  if (a.salvage) a.salvage = a.salvage.filter(s => D.roomAt(deck, s.x, s.y) >= 0); // (an old save: from a ship with other rooms)
   const loose = () => {
     const pool = nextRandom(state) < 0.5 ? deck.sides : deck.mains;
     const r = pool[Math.floor(nextRandom(state) * pool.length)];
@@ -521,6 +522,7 @@ function closeDoors(state, aboardNow) {
   const a = state.aboard, doors = D.deckLayout(a.layout).doors;
   let changed = false;
   doors.forEach((d, i) => {
+    if (d.arch) { a.doorOpen[i] = true; a.doorAway[i] = 0; return; } // nothing to shut
     if (!a.doorOpen[i]) return;
     if (aboardNow.some(p => toDoor(p, d) < 230)) a.doorAway[i] = 0;
     else if (++a.doorAway[i] > 200 || aboardNow.length === 0) {
@@ -531,10 +533,19 @@ function closeDoors(state, aboardNow) {
   if (changed) S.doorsChanged(a);
 }
 
+/** Somehow inside a wall (an old save, from a ship with other rooms): back to the bridge. */
+function backAboard(state, player) {
+  const deck = D.deckLayout(state.aboard.layout), { x, y } = player;
+  if (D.roomAt(deck, x, y) >= 0 || deck.doors.some(d => D.inside(d, -30, x, y)) || (state.landed && inPassage(state, x, y))) return;
+  const at = deck.stations[D.BRIDGE];
+  Object.assign(player, { x: at.x, y: at.y + 60, vx: 0, vy: 0, through: null });
+}
+
 export function tickCrew(state) {
   const a = state.aboard, g = state.systems;
   const aboardNow = Object.values(state.players).filter(p => p.area === 'deck');
   for (const player of aboardNow) {
+    backAboard(state, player);
     if (player.sitting > 0) {
       if (++player.sitting >= SIT_TICKS) { // strapped in: now at the controls
         still(player);

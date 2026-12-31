@@ -12,8 +12,8 @@ import * as P from '../sim/primer.js';
 import { displayName } from '../sim/names.js';
 import { G, rgb, mod } from './g.js';
 import { JavaRandom } from '../sim/rng.js';
-import { glow, hull, floor, flame, vignette } from './shipart.js';
-import * as Decor from './shipdecor.js';
+import { glow, flame } from './shipart.js';
+import * as Rooms from './shiprooms.js';
 import * as Hud from './shiphud.js';
 import { prefs, savePrefs } from './prefs.js';
 import { ShipGame } from './shipgame.js';
@@ -27,7 +27,6 @@ import { target as school } from '../sim/school.js';
 const W = VIEW_W, H = VIEW_H;
 const PLAYER_X = Hud.SIDE + (W - Hud.SIDE) / 2;
 const EMBER = 0, SPARK = 1, AIR = 2, FOAM = 3, DEBRIS = 4, DUST = 5;
-const { RW, RH, MAIN_W, MAIN_H, SIDE_W, SIDE_H } = D;
 const random = n => Math.floor(Math.random() * n);
 
 export class DeckScreen {
@@ -221,18 +220,26 @@ export class DeckScreen {
   drawShip(g, state, cx, cy, clock) {
     const a = state.aboard;
     const deck = D.deckLayout(a.layout);
-    this.drawDeck(g, state, deck, cx, cy, clock);
-    this.drawFire(g, state, cx, cy, clock, false);
+    const seen = (r, out = 10) => r.x - cx < W + out && r.x + r.w - cx > -out && r.y - cy < H + out && r.y + r.h - cy > -out;
+    deck.walled.forEach((r, n) => { if (seen(r)) Rooms.room(g.ctx, deck, n, r.x - cx, r.y - cy); });
     for (let i = 0; i < 10; i++) {
-      const x = deck.stations[i].x - cx, y = deck.stations[i].y - cy;
-      if (x < -360 || x > W + 360 || y < -520 || y > H + 520) continue;
-      this.animate(g, state, i, deck.rooms[i].x - cx, deck.rooms[i].y - cy, clock);
-      if (i === D.NAV) this.drawSeat(g, deck.seat.x - cx, deck.seat.y - cy, clock);
-      this.drawStation(g, x, y, i, clock);
-      if (a.fault[i] === S.BREACH || a.fault[i] === S.SHORT) this.drawFault(g, state, i, deck.faultAt[i].x - cx, deck.faultAt[i].y - cy, clock);
+      const r = deck.rooms[i], x = r.x - cx, y = r.y - cy;
+      if (!seen(r)) continue;
+      Rooms.moving(g, state, i, x, y, clock);
+      Rooms.glass(g, i, x, y, clock);
+      if (a.fault[i] === S.SHORT && mod(clock * 7 + i, 23) < 8) { g.color(8, 4, 20, 120); g.fill(x + 12, y + 12, r.w - 24, r.h - 24); } // the lights flicker
+      if (a.fault[i] !== S.NONE) { g.color(255, 40, 20, 12 + 14 * Math.trunc(clock / 16 % 3)); g.fill(x + 12, y + 12, r.w - 24, r.h - 24); }
+      this.sign(g, D.ROOM[i], x + Rooms.signOf(i, deck, r), y + 12);
     }
-    for (let i = 10; i <= D.HULL; i++) this.drawSpot(g, deck.spots[i].x - cx, deck.spots[i].y - cy, i, clock);
-    this.drawWardrobe(g, deck.wardrobe.x - cx, deck.wardrobe.y - cy);
+    deck.sides.forEach((r, s) => { if (seen(r)) this.sign(g, D.SIDE_NAME[s], r.x - cx + Rooms.signOf(s + 10, deck, r), r.y - cy + 12); });
+    deck.doors.forEach((d, i) => {
+      if (!seen(d, 60)) return;
+      const open = d.arch || a.doorOpen[i], opening = Math.max(0, ...Object.values(state.players).filter(p => p.opening === i).map(p => p.openT));
+      Rooms.door(g, d, d.x - cx, d.y - cy, open ? 1 : opening / C.doorTicks(state) * 0.8, open, clock);
+    });
+    this.drawFire(g, state, cx, cy, clock, false);
+    if (seen(deck.rooms[D.NAV])) Rooms.seat(g.ctx, deck.seat.x - cx, deck.seat.y - cy);
+    for (let i = 0; i < 10; i++) if ((a.fault[i] === S.BREACH || a.fault[i] === S.SHORT) && seen(deck.rooms[i])) this.drawFault(g, state, i, deck.faultAt[i].x - cx, deck.faultAt[i].y - cy, clock);
     this.drawMarks(g, state, deck, cx, cy, clock);
     this.drawSalvage(g, state, cx, cy, clock);
     this.drawDecon(g, state, cx, cy, clock);
@@ -240,24 +247,8 @@ export class DeckScreen {
 
   /** The ship's outside, seen standing on the ground: plating round every room. */
   drawHull(g, state, cx, cy) {
-    const deck = D.deckLayout(state.aboard.layout), ctx = g.ctx;
-    const round = out => deck.walled.map(r => [r.x - cx - out, r.y - cy - out, r.w + out * 2, r.h + out * 2])
-      .filter(([x, y, w, h]) => x < W && y < H && x + w > 0 && y + h > 0);
-    g.color(0, 0, 0, 70);
-    for (const [x, y, w, h] of round(P.HULL_EDGE)) g.fill(x + 10, y + 16, w, h); // its shadow
-    g.color(41, 41, 41);
-    for (const [x, y, w, h] of round(P.HULL_EDGE)) g.fill(x, y, w, h);
-    const inner = round(P.HULL_EDGE - 6);
-    if (inner.length === 0) return;
-    ctx.save();
-    ctx.beginPath();
-    for (const r of inner) ctx.rect(...r);
-    ctx.clip();
-    const plate = hull();
-    for (let x = -mod(cx, 160); x < W; x += 160) for (let y = -mod(cy, 160); y < H; y += 160) g.image(plate, x, y);
-    ctx.restore();
+    Rooms.shell(g, D.deckLayout(state.aboard.layout), cx, cy, state.tick, 0, W, H);
   }
-
   /** Outside, the landed ship is a small compact hull with its hatch on the ground (cx, cy: the planet's view). */
   drawPad(g, state, cx, cy) {
     const place = P.shipPlace(state), r = P.hullRect(place), ctx = g.ctx;
@@ -287,10 +278,10 @@ export class DeckScreen {
     this.moveBits(state, deck, cx, cy);
     if (state.landed) {
       const place = P.shipPlace(state);
-      if (this.touchdown < 1) this.drawSpace(g, deck, cx, cy);
+      if (this.touchdown < 1) this.drawSpace(g, state, deck, cx, cy, clock);
       this.planet.drawWorld(ctx, g, state, me, cx + place.x, cy + place.y, k);
     } else {
-      this.drawSpace(g, deck, cx, cy);
+      this.drawSpace(g, state, deck, cx, cy, clock);
       this.drawShip(g, state, cx, cy, clock);
       this.drawAboard(g, state, player, cx, cy);
       this.drawCrew(g, state, me, cx, cy);
@@ -299,7 +290,6 @@ export class DeckScreen {
     this.drawFire(g, state, cx, cy, clock, true);
     this.drawBits(g, cx, cy);
     this.drawSpray(g, state, player, cx, cy, clock);
-    if (!state.landed) g.image(vignette(W, H), 0, 0);
     if (state.systems.power < 20 && !state.landed) { g.color(0, 0, 12, 90 + (clock % 47 < 3 ? 60 : 0)); g.fill(0, 0, W, H); } // the lights are failing
     if (player.scald > 0 && Math.trunc(player.scald / 8) % 2 === 0) { g.color(255, 60, 20, 60); g.fill(0, 0, W, H); }
 
@@ -339,15 +329,12 @@ export class DeckScreen {
     if (this.tab >= 0) Hud.board(g, state, me, this.tab, clock, alerts);
   }
 
-  /** The bare plating round the rooms while in flight. */
-  drawSpace(g, deck, cx, cy) {
-    const plate160 = hull();
-    for (let x = -mod(cx, 160); x < W; x += 160) {
-      for (let y = -mod(cy, 160); y < H; y += 160) {
-        const covered = deck.walled.some(r => x + cx >= r.x - 8 && x + cx + 160 <= r.x + r.w + 8 && y + cy >= r.y - 8 && y + cy + 160 <= r.y + r.h + 12);
-        if (!covered) g.image(plate160, x, y);
-      }
-    }
+  /** In flight: the ship's shell with the stars going by. */
+  drawSpace(g, state, deck, cx, cy, clock) {
+    const { speed, dirX } = state.ship;
+    this.gone = (this.gone ?? 0) + (state.landed ? 0 : speed * 0.12 * Math.max(0.4, Math.abs(dirX)));
+    Rooms.space(g, cx * 0.5 + this.gone, cy * 0.5, W, H);
+    Rooms.shell(g, deck, cx, cy, clock, state.landed ? 0 : Math.min(1, speed / 25), W, H);
   }
   promptText(state, player) {
     const a = state.aboard;
@@ -371,14 +358,14 @@ export class DeckScreen {
   hallName(deck, p) {
     const m = deck.mains.findIndex(r => D.inside(r, 0, p.x, p.y));
     if (m >= 0) return D.MAIN_NAME[m];
-    return D.inside(deck.rooms[D.NAV], 0, p.x, p.y) ? 'THE NOSE' : 'SIDE ROOM';
+    return p.x < deck.mains[1].x ? 'STERN' : p.x < deck.mains[2].x ? 'MIDSHIPS' : 'BOW';
   }
 
   roomName(deck, p) {
     const side = deck.sides.findIndex(r => D.inside(r, 0, p.x, p.y));
     if (side >= 0) return D.SIDE_NAME[side];
     const bay = D.bayAt(deck, p.x, p.y);
-    return bay >= 0 ? D.ROOM[bay] : 'DOORWAY';
+    return bay >= 0 ? D.ROOM[bay] : deck.mains.some(r => D.inside(r, 0, p.x, p.y)) ? 'PASSAGE' : 'DOORWAY';
   }
 
   /** What the ship is doing out there, in the corner. */
@@ -496,7 +483,7 @@ export class DeckScreen {
       else if (b.kind === SPARK) { g.color(190, 235, 255, life * 16); g.line(x, y, x - Math.trunc(b.sx * 2), y - Math.trunc(b.sy * 2)); g.fill(x - 1, y - 1, 3, 3); }
       else if (b.kind === AIR) { g.color(235, 245, 255, 130); g.line(x, y, x - Math.trunc(b.sx * 2), y - Math.trunc(b.sy * 2)); }
       else if (b.kind === DEBRIS) { g.color(52, 60, 74); g.fill(x - 4, y - 3, 8 + life % 3, 6); g.color(196, 208, 224); g.fill(x - 4, y - 3, 5, 2); }
-      else if (b.kind === FOAM) { const s = 6 + Math.trunc(Math.max(0, 18 - life) / 2); g.color(240, 250, 255, Math.min(230, 60 + life * 10)); g.oval(x - s / 2, y - s / 2, s, s); }
+      else if (b.kind === FOAM) { const s = 4 * (1 + Math.trunc(Math.max(0, 18 - life) / 6)); g.color(240, 250, 255, Math.min(230, 60 + life * 10)); g.fill(x - s / 2, y - s / 2, s, s); }
       else { g.color(255, 255, 255, Math.min(90, Math.min(life, 200 - life) * 4 + 4)); g.fill(x, y, 2, 2); }
     }
   }
@@ -529,143 +516,12 @@ export class DeckScreen {
     }
   }
 
-  // ---- the deck itself ----
-
-  drawDeck(g, state, deck, cx, cy, clock) {
-    const a = state.aboard;
-    const seen = r => r.x - cx < W + 10 && r.x + r.w - cx > -10 && r.y - cy < H + 10 && r.y + r.h - cy > -10;
-    // built up in passes so that wherever rooms meet, the walls open into each other
-    const near = deck.walled.filter(seen);
-    g.color(50, 50, 50);
-    for (const r of near) g.fill(r.x - cx - 8, r.y - cy - 8, r.w + 16, r.h + 20);
-    g.color(243, 243, 243);
-    for (const r of near) g.fill(r.x - cx - 3, r.y - cy - 3, r.w + 6, r.h + 6);
-    for (const r of near) { // pipes run along the walls
-      g.color(196, 128, 74); g.fill(r.x - cx, r.y - cy + 1, r.w, 4);
-      g.color(150, 150, 150); g.fill(r.x - cx + 1, r.y - cy, 4, r.h);
-    }
-    g.color(161, 161, 161);
-    for (const r of near) g.fill(r.x - cx + 7, r.y - cy + 7, r.w - 14, r.h - 14);
-    g.color(195, 195, 195);
-    for (const r of near) g.fill(r.x - cx + 12, r.y - cy + 20, r.w - 24, r.h - 30);
-    deck.walled.forEach((room, k) => {
-      if (!seen(room)) return;
-      const x = room.x - cx, y = room.y - cy, rw = room.w, rh = room.h;
-      g.color(161, 161, 161); g.fill(x + 12, y + 12, rw - 24, rh - 24);
-      g.image(floor(rw - 36, rh - 40), x + 18, y + 24);
-      for (let side = 0; side < 2; side++) { // portholes onto space
-        const px = x + (side === 0 ? 40 : rw - 94), py = y + 34;
-        g.color(243, 243, 243); g.oval(px - 5, py - 5, 64, 64);
-        g.color(8, 12, 30); g.oval(px, py, 54, 54);
-        g.color('#fff');
-        for (let s = 0; s < 6; s++) g.fill(px + 10 + mod(s * 17 + k * 7 - Math.trunc(clock / (4 + s % 3)), 34), py + 10 + (s * 13 + k * 5) % 34, 2, 2);
-        g.color(255, 255, 255, 70); g.oval(px + 8, py + 6, 20, 12);
-      }
-    });
-    deck.mains.forEach((r, m) => {
-      if (!seen(r)) return;
-      const x = r.x - cx, y = r.y - cy;
-      Decor.hall(g, m, x, y, MAIN_W, MAIN_H);
-      this.plate(g, D.MAIN_NAME[m], x + MAIN_W / 2, y + 62, 5);
-      g.color(236, 198, 96, 170);
-      for (let k = 1; k < 3; k++) for (let d = y + 130; d < y + MAIN_H - 50; d += 44) g.fill(x + 20 + k * 580 - 13, d, 6, 24);
-    });
-    for (let i = 0; i < 10; i++) {
-      const r = deck.rooms[i];
-      if (!seen(r)) continue;
-      const x = r.x - cx, y = r.y - cy;
-      const alarm = a.fault[i] !== S.NONE;
-      const dark = a.fault[i] === S.SHORT && mod(clock * 7 + i, 23) < 8;
-      if (!dark) g.image(glow(420, 255, 255, 255, 70), x + RW / 2 - 210, y + RH / 2 - 210);
-      else { g.color(0, 0, 20, 110); g.fill(x + 12, y + 12, RW - 24, RH - 24); }
-      if (alarm) { g.color(255, 40, 20, 18 + Math.trunc(30 * Math.abs(Math.sin(clock * 0.07)))); g.fill(x + 12, y + 12, RW - 24, RH - 24); }
-      g.image(glow(200, 255, 255, 255, 80), deck.stations[i].x - cx - 100, deck.stations[i].y - cy - 100);
-      Decor.bay(g, i, x, y, clock, state);
-      this.plate(g, D.ROOM[i], x + RW / 2, y + 22, 3);
-    }
-    deck.sides.forEach((r, s) => {
-      if (!seen(r)) return;
-      const x = r.x - cx, y = r.y - cy;
-      g.image(glow(380, 255, 255, 255, 70), x + SIDE_W / 2 - 190, y + SIDE_H / 2 - 190);
-      Decor.side(g, s, x, y, clock);
-      this.plate(g, D.SIDE_NAME[s], x + SIDE_W / 2, y + 30, 3);
-    });
-    deck.doors.forEach((d, i) => { if (seen(d)) this.drawDoor(g, state, d, i, cx, cy, clock); });
+  /** A room's name, on a small plate on its back wall. */
+  sign(g, name, mid, y) {
+    const w = textWidth(name, 2) + 16;
+    g.color('#241d30'); g.fill(Math.round(mid - w / 2), Math.round(y), w, 22);
+    g.text(name, mid - w / 2 + 8, y + 4, 2, '#e8dcc8');
   }
-
-  /** Two sliding leaves with hazard stripes: they draw apart as someone holds E; a red lamp shut, green open. */
-  drawDoor(g, state, d, i, cx, cy, clock) {
-    const x = d.x - cx, y = d.y - cy, w = d.w, h = d.h, upright = h > w;
-    const open = state.aboard.doorOpen[i];
-    const opening = Math.max(0, ...Object.values(state.players).filter(p => p.opening === i).map(p => p.openT));
-    const apart = open ? 1 : opening / C.doorTicks(state) * 0.8;
-    g.color(50, 50, 50); g.fill(upright ? x : x - 12, upright ? y - 12 : y, upright ? w : w + 24, upright ? h + 24 : h);
-    g.color(185, 185, 185); g.fill(x, y, w, h);
-    const span = upright ? h : w, leaf = Math.trunc(Math.trunc(span / 2) * (1 - apart * 0.92));
-    for (let side = 0; side < 2; side++) {
-      const from = side === 0 ? 0 : span - leaf;
-      const lx = upright ? x + 18 : x + from, ly = upright ? y + from : y + 18, lw = upright ? w - 36 : leaf, lh = upright ? leaf : h - 36;
-      g.color(223, 223, 223); g.fill(lx, ly, lw, lh);
-      g.color(250, 250, 250); g.fill(lx, ly, upright ? 4 : lw, upright ? lh : 4);
-      g.color(244, 204, 92);
-      for (let k = 6; k + 10 < leaf; k += 24) g.fill(upright ? lx + 8 : lx + k, upright ? ly + k : ly + 8, upright ? lw - 16 : 10, upright ? 10 : lh - 16);
-      g.color(41, 41, 41); g.rect(lx, ly, Math.max(0, lw - 1), Math.max(0, lh - 1));
-    }
-    if (open) g.color(110, 255, 140);
-    else g.color(...(Math.trunc(clock / 25) % 2 === 0 ? [255, 100, 80] : [170, 60, 50]));
-    g.fill(upright ? x + w / 2 - 6 : x - 10, upright ? y - 10 : y + h / 2 - 6, upright ? 12 : 8, upright ? 8 : 12);
-  }
-
-  plate(g, name, mid, y, scale) {
-    const w = textWidth(name, scale) + 24, h = scale * 7 + 13;
-    g.color(41, 41, 41); g.fill(mid - Math.trunc(w / 2), y, w, h);
-    g.color(242, 242, 242); g.rect(mid - Math.trunc(w / 2), y, w - 1, h - 1);
-    g.text(name, mid - textWidth(name, scale) / 2, y + 7, scale, '#fff');
-  }
-
-  drawSeat(g, x, y, clock) {
-    g.color(0, 0, 0, 80); g.fill(x - 40, y + 30, 80, 12);
-    g.color(220, 220, 218); g.fill(x - 12, y + 18, 24, 20); g.fill(x - 30, y + 34, 60, 8); // the post and foot
-    g.color(60, 60, 60); g.fill(x - 34, y - 34, 68, 58);
-    g.color(238, 238, 234); g.fill(x - 28, y - 28, 56, 46); // the cushion
-    g.color(200, 200, 198); g.fill(x - 44, y - 6, 12, 32); g.fill(x + 32, y - 6, 12, 32); // arm rests
-    g.color(...(Math.trunc(clock / 20) % 2 === 0 ? [255, 214, 90] : [180, 140, 50]));
-    g.fill(x - 42, y - 12, 8, 6); g.fill(x + 34, y - 12, 8, 6);
-    g.label('PILOT SEAT', x, y - 50, 1, rgb(255, 226, 130));
-  }
-
-  drawStation(g, x, y, i, clock) {
-    const light = [[150, 220, 240], [151, 205, 237], [233, 171, 173], [150, 230, 220], [240, 240, 240],
-      [250, 150, 80], [120, 180, 250], [248, 190, 108], [151, 221, 175], [179, 205, 231]][i];
-    g.color(0, 0, 0, 90); g.fill(x - 50, y + 28, 100, 10);
-    g.color(8, 11, 14); g.fill(x - 48, y - 32, 96, 66);
-    g.color(226, 226, 224); g.fill(x - 44, y - 28, 88, 56);
-    g.color(21, 29, 33); g.fill(x - 38, y - 24, 76, 36);
-    g.color(...light); g.fill(x - 32, y - 20, 64, 28);
-    g.color(20, 30, 40);
-    for (let k = 0; k < 7; k++) { const h = 4 + mod(k * 7 + i * 5 + Math.trunc(clock / 12), 16); g.fill(x - 28 + k * 9, y + 6 - h, 5, h); }
-    for (let k = 0; k < 6; k++) {
-      if ((Math.trunc(clock / 20) + k + i) % 3 === 0) g.color('#fff'); else g.color(...light);
-      g.fill(x - 34 + k * 13, y + 16, 7, 6);
-    }
-    g.label(D.ROOM[i], x, y + 42, 1, '#fff');
-  }
-
-  /** A smaller console: the side rooms' own, and hull repair. */
-  drawSpot(g, x, y, i, clock) {
-    if (x < -80 || x > W + 80 || y < -80 || y > H + 80) return;
-    const name = ['BUNK', 'STOVE', 'UPGRADES', 'WORKBENCH', 'SALVAGE LINE', 'HULL REPAIR'][i - 10];
-    const c = [[150, 170, 240], [250, 160, 90], [120, 240, 190], [240, 210, 120], [140, 220, 250], [240, 130, 110]][i - 10];
-    g.color(0, 0, 0, 80); g.fill(x - 36, y + 20, 72, 8);
-    g.color(20, 20, 24); g.fill(x - 34, y - 22, 68, 46);
-    g.color(226, 226, 224); g.fill(x - 30, y - 18, 60, 38);
-    g.color(...c); g.fill(x - 24, y - 13, 48, 20);
-    g.color(20, 30, 40); for (let k = 0; k < 5; k++) g.fill(x - 20 + k * 9, y - 9 + (Math.trunc(clock / 12) + k * 3) % 9, 5, 3);
-    if (Math.trunc(clock / 25) % 2 === 0) g.color('#fff'); else g.color(...c);
-    g.fill(x - 24, y + 11, 8, 5);
-    g.label(name, x, y + 30, 1, '#fff');
-  }
-
   /** While landed: the chamber's ring on the floor and the hatch to the outside. */
   drawDecon(g, state, cx, cy, clock) {
     if (!state.landed) return;
@@ -673,25 +529,24 @@ export class DeckScreen {
     const x = spot.x - cx, y = spot.y - cy;
     if (x < -200 || x > W + 200 || y < -200 || y > H + 200) return;
     const t = state.airlock ? state.airlock.t : 0;
-    g.color(90, 200, 220, 45); g.oval(x - spot.r, y - spot.r * 0.7, spot.r * 2, spot.r * 1.4);
-    g.color(...(Math.trunc(clock / 20) % 2 === 0 ? [140, 255, 230] : [90, 180, 170])); g.ring(x - spot.r, y - spot.r * 0.7, spot.r * 2, spot.r * 1.4);
+    g.color(90, 200, 220, Math.trunc(clock / 20) % 2 === 0 ? 60 : 36); g.fill(x - 76, y - 52, 152, 104);
     const open = state.hatch ? 1 : Math.max(0, Math.min(1, (t - P.SCRUB_TICKS) / (P.CYCLE_TICKS - P.SCRUB_TICKS)));
     const hatch = P.hatchRect(state.aboard.layout);
     const place = P.shipPlace(state);
     const hx = hatch.x - cx, edge = place.edge - cy;
     // the way out: from the room, through the plating, to the ground
     const from = place.up ? edge : hatch.y - cy, to = place.up ? hatch.y + hatch.h - cy : edge;
-    g.color(20, 20, 26); g.fill(hx - 4, from, hatch.w + 8, to - from);
-    g.color(185, 185, 185); g.fill(hx + 4, from, hatch.w - 8, to - from);
+    g.color('#16101e'); g.fill(hx - 8, from, hatch.w + 16, to - from);
+    g.color('#302e42'); g.fill(hx, from, hatch.w, to - from);
     g.color(196, 170, 120); g.fill(hx + hatch.w / 2 - 30, place.up ? edge - 22 : edge, 60, 22); // the step down
     g.color(150, 128, 92); g.fill(hx + hatch.w / 2 - 30, place.up ? edge - 12 : edge + 10, 60, 3);
     const doorY = place.up ? edge : edge - 18;
-    g.color(223, 223, 223);
+    g.color('#c4c0d0');
     const leaf = hatch.w / 2 * (1 - open);
     g.fill(hx, doorY, leaf, 18); g.fill(hx + hatch.w - leaf, doorY, leaf, 18);
-    g.color(244, 204, 92); g.fill(hx - 8, doorY, 8, 18); g.fill(hx + hatch.w, doorY, 8, 18);
+    g.color('#d8662e'); g.fill(hx - 8, doorY, 8, 18); g.fill(hx + hatch.w, doorY, 8, 18);
     g.label(state.hatch ? 'HATCH OPEN' : 'OUTER HATCH', x, place.up ? hatch.y - cy + hatch.h + 8 : hatch.y - cy - 16, 1, '#fff');
-    g.label('DECON CHAMBER', x, y + (hatch.up ? 30 : -34), 1, rgb(170, 255, 236));
+    g.label('DECON CHAMBER', x, y + (hatch.up ? 34 : -42), 1, rgb(170, 255, 236));
   }
 
   /** Disinfectant mist, going out and coming back. */
@@ -704,15 +559,6 @@ export class DeckScreen {
       g.color(190, 255, 240, 150); g.fill(x, y, 3, 3);
     }
     g.label('DECONTAMINATING', spot.x - cx, spot.y - cy - 62, 2, rgb(170, 255, 236));
-  }
-
-  drawWardrobe(g, x, y) {
-    if (x < -80 || x > W + 80 || y < -80 || y > H + 80) return;
-    g.color(41, 41, 41); g.fill(x - 36, y - 34, 72, 56);
-    g.color(226, 226, 224); g.fill(x - 32, y - 30, 30, 48); g.fill(x + 2, y - 30, 30, 48);
-    g.color(140, 122, 168); g.fill(x - 32, y - 30, 64, 6);
-    g.color(41, 41, 41); g.fill(x - 8, y - 8, 3, 10); g.fill(x + 5, y - 8, 3, 10);
-    g.label('LOCKERS', x, y + 28, 1, '#fff');
   }
 
   drawWardrobePanel(ctx, g, player) {
@@ -746,61 +592,6 @@ export class DeckScreen {
       g.color(...tint[s.kind]); g.fill(x - 14, y - 12, 28, 24);
       g.color(255, 255, 255, 170); g.fill(x - 14, y - 12, 28, 4); g.fill(x - 3, y - 12, 6, 24);
       g.label(C.SALVAGE[s.kind], x, y + 20, 1, rgb(170, 255, 200));
-    }
-  }
-
-  /** The moving parts of a room: the bridge window, the reactor core, fans, the med monitor. */
-  animate(g, state, i, rx, ry, clock) {
-    const a = state.aboard;
-    const cx = rx + RW / 2;
-    if (i === D.REACTOR) {
-      const heat = a.heat, pulse = a.reactor === 0 ? 0 : Math.trunc(Math.abs(Math.sin(clock * (0.04 + a.reactor * 0.05))) * 18);
-      const core = [Math.min(255, 60 + heat * 2), Math.max(40, 220 - heat * 2), Math.max(40, 255 - heat * 3)];
-      g.color(...core, 60); g.oval(cx - 90 - pulse, ry + 100 - pulse, 180 + pulse * 2, 180 + pulse * 2);
-      g.color(100, 114, 128); g.oval(cx - 74, ry + 116, 148, 148);
-      g.color(...core); g.oval(cx - 40 - pulse / 2, ry + 150 - pulse / 2, 80 + pulse, 80 + pulse);
-      g.color('#fff'); g.fill(cx - 8, ry + 182, 16, 16);
-    } else if (i === D.COOLANT) {
-      const turn = a.pumpOn && a.coolant > 0 ? clock * 0.2 : 0.4;
-      for (const side of [-1, 1]) {
-        const x = cx + side * 140, y = ry + 190;
-        g.color(20, 28, 36); g.oval(x - 56, y - 56, 112, 112);
-        g.color(130, 190, 220);
-        for (let k = 0; k < 4; k++) Decor.blade(g, x, y, turn * side + k * Math.PI / 2, 0.6, 50, 46);
-      }
-      g.color(90, 106, 124); g.fill(cx - 22, ry + 110, 44, 160);
-      const level = Math.trunc(a.coolant * 148 / 100);
-      g.color(80, 170, 240); g.fill(cx - 16, ry + 264 - level, 32, level);
-    } else if (i === D.BRIDGE) {
-      g.color(4, 8, 18); g.fill(rx + 60, ry + 70, RW - 120, 150);
-      g.color(210, 220, 255);
-      for (let k = 0; k < 26; k++) g.fill(rx + 64 + mod(k * 97 - clock * (1 + k % 3), RW - 130), ry + 76 + (k * 53) % 138, 2 + k % 2, 2);
-      g.color(130, 150, 164); g.rect(rx + 60, ry + 70, RW - 121, 149); g.fill(cx - 2, ry + 70, 4, 150);
-      g.color(150, 166, 182); g.fill(cx - 28, ry + 264, 56, 58); g.fill(cx - 40, ry + 316, 80, 12);
-    } else if (i === D.LIFE) {
-      for (let k = 0; k < 4; k++) {
-        const x = rx + 60 + k * 125;
-        g.color(18, 40, 46); g.fill(x, ry + 100, 66, 130);
-        const level = Math.trunc((k % 2 === 0 ? a.water : a.filter) * 118 / 100);
-        g.color(...(k % 2 === 0 ? [80, 160, 230] : [190, 220, 200])); g.fill(x + 6, ry + 224 - level, 54, level);
-        g.color('#fff'); g.fill(x + 14 + (k * 11) % 30, ry + 220 - (clock + k * 40) % Math.max(1, level + 1), 4, 4);
-        const name = k % 2 === 0 ? 'WATER' : 'FILTER';
-        g.text(name, x + 33 - textWidth(name) / 2, ry + 238, 1, '#fff');
-      }
-    } else if (i === D.MED) {
-      for (let side = 0; side < 2; side++) {
-        const x = rx + 50 + side * 320;
-        g.color(200, 210, 214); g.fill(x, ry + 110, 140, 70);
-        g.color(240, 244, 244); g.fill(x + 6, ry + 116, 40, 58);
-        g.color(110, 150, 170); g.fill(x + 50, ry + 116, 84, 58);
-      }
-      g.color(220, 70, 70); g.fill(cx - 12, ry + 70, 24, 70); g.fill(cx - 35, ry + 93, 70, 24);
-      g.color(12, 24, 20); g.fill(cx - 110, ry + 200, 220, 56);
-      g.color(120, 240, 160);
-      for (let x = 0; x < 212; x += 4) {
-        const p = mod(x + clock * 3, 70);
-        g.fill(cx - 106 + x, ry + 228 + (p < 6 ? -18 : p < 12 ? 12 : 0), 4, 3);
-      }
     }
   }
 

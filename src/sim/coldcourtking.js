@@ -194,19 +194,31 @@ function spin(f, wx, wy, here) { // like a top: straight on, off the walls, a li
   if (slow && f.s >= SLOW) { set(f, 'down'); f.x = Math.round(clamp(f.x, -260, 170)); f.y = Math.round(clamp(f.y, 120, 236)); if (!(f.band > 0)) f.band = Math.round(BAND * (1 + (f.crowd - 1) * 0.4)); f.shake = (f.shake ?? 0) + 1; all(here, 'OVER IT GOES! HIT THE GOLD BAND (E)'); }
 }
 
-/** For the players' moves (movehits.js). While something sits fast or lies there, that is what they hit. At other times a blow only rings on the
-    gold: enough of them (POISE) and it stumbles, then it stands firm for a while. Spinning, every blow slows it down. */
-export const POISE = 18, FIRM = 420;
+/** For the players' moves (movehits.js). Like every other boss it can be hurt at any moment, only not while it is up in the air. A blow
+    on the crown goes to the leg that is nearest to breaking, and on its last three legs to the gold band. What sits fast in the
+    floor, or lies there, is hurt half as much again. */
 export function foes(ws) {
   const f = ws.fight; if (!f?.legs) return []; const crew = (p, out) => (out ?? [p]).filter(q => q.king), o = { own: true, boss: true, fight: true, push() {}, pull() {}, hold() {} };
-  const list = f.dying || f.t < 0 ? [] : weak(f).map(([x, y, , k]) => ({ x: STAGE.x + x, y: STAGE.y + y - 20, r: k < 0 ? 96 : 40, key: 'ccking' + k, hp: Math.max(1, k < 0 ? f.band : f.legs[k].hp), max: k < 0 ? BAND : LIFE, ...o, hit(p, out, dmg = 3) { blow(f, crew(p, out), k, Math.min(14, dmg), p); } }));
-  if (list.length || f.st === 'air') return list.length ? list : [{ x: STAGE.x + f.x, y: STAGE.y - 2000, r: 1, key: 'ccking', hp: 1, max: 1, hit() {}, ...o }]; // (out of reach)
-  return [{
-    x: STAGE.x + f.x, y: STAGE.y + f.y - 30, r: 84, key: 'ccking', hp: POISE - (f.poise ?? 0), max: POISE, ...o,
-    hit(p, out, dmg = 3) {
-      if (f.dying || f.t < 0) return; if (f.st === 'spin') { f.left -= dmg * 4; f.hitAt = f.t; return; }
-      if (!['walk', 'raise', 'crouch'].includes(f.st) || f.t < (f.firm ?? 0)) return; f.poise = (f.poise ?? 0) + dmg; f.rang = f.t; if (!f.told3) { f.told3 = 1; say(p, 'BONG. IT WOBBLES. GO ON, AND IT STUMBLES'); }
-      if (f.poise < POISE) return; f.poise = 0; f.firm = f.t + FIRM; f.k = -1; set(f, 'hurt'); all(crew(p, out), 'IT STUMBLES! CATCH YOUR BREATH');
-    },
-  }];
+  if (f.st === 'air') return [{ x: STAGE.x + f.x, y: STAGE.y - 2000, r: 1, key: 'ccking', hp: 1, max: 1, hit() {}, ...o }]; // (out of reach)
+  const open = f.dying || f.t < 0 ? [] : weak(f).map(([x, y, , k]) => ({ x: STAGE.x + x, y: STAGE.y + y - 20, r: k < 0 ? 96 : 40, key: 'ccking' + k, hp: Math.max(1, k < 0 ? f.band : f.legs[k].hp), max: k < 0 ? BAND : LIFE, ...o, hit(p, out, dmg = 3) { blow(f, crew(p, out), k, Math.min(14, dmg * 1.5), p); } }));
+  if (open.length) return open;
+  const k = f.phase === 2 ? -1 : weakest(f), left = k < 0 ? (f.band > 0 ? f.band : BAND) : f.legs[k].hp;
+  return [{ x: STAGE.x + f.x, y: STAGE.y + f.y - 30, r: 84, key: 'ccking', hp: Math.max(1, left), max: k < 0 ? BAND : LIFE, ...o, hit(p, out, dmg = 3) { struck(f, crew(p, out), Math.min(14, dmg), p); } }];
+}
+/** The leg nearest to breaking; but never the last one on its side. */
+function weakest(f) {
+  const l = alive(f), side = s => l.filter(k => Math.sign(HIP[k][0]) === s).length, ok = l.filter(k => side(Math.sign(HIP[k][0])) > 1);
+  return (ok.length ? ok : l).reduce((a, b) => (f.legs[b].hp < f.legs[a].hp ? b : a));
+}
+/** A blow on the crown itself, whatever it is doing. */
+function struck(f, here, dmg, p) {
+  if (f.dying || f.t < 0 || f.st === 'hurt' || f.st === 'rise') return; // (a moment to get its balance back)
+  f.rang = f.t; if (!f.told3) { f.told3 = 1; say(p, 'BONG! IT FEELS THAT. WHERE IT SITS FAST, IT HURTS MORE'); }
+  if (f.phase === 2) {
+    if (f.st === 'spin') { f.left -= dmg * 4; f.hitAt = f.t; }
+    if (!(f.band > 0)) f.band = Math.round(BAND * (1 + (f.crowd - 1) * 0.4));
+    f.band -= dmg; if (f.band <= 0) topple(f, here); return;
+  }
+  const k = weakest(f), l = f.legs[k]; l.hp -= dmg; l.rang = f.t; if (l.hp > 0) return;
+  for (const i of alive(f)) Object.assign(f.legs[i], { up: 0, z: 0 }); snap(f, here, k);
 }

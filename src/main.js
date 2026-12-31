@@ -80,7 +80,7 @@ async function start() {
     return validOutfit(n) ? n : 0;
   };
 
-  const solo = new LocalSession(createSpaceState({ unlockAll: params.get('unlock') === 'all', seed: Date.now(), outfit: savedOutfit() }));
+  const solo = new LocalSession(createSpaceState({ unlockAll: false, seed: Date.now(), outfit: savedOutfit() }));
   let session = solo;
   let lobby = null;
 
@@ -142,7 +142,7 @@ async function start() {
     atTitle: () => atTitle,
     newGame: () => {
       session = solo;
-      solo.state = createSpaceState({ unlockAll: params.get('unlock') === 'all', seed: Date.now(), outfit: savedOutfit() });
+      solo.state = createSpaceState({ unlockAll: false, seed: Date.now(), outfit: savedOutfit() });
       title.start();
     },
     avatar: () => avatar.open(),
@@ -191,7 +191,7 @@ function tabsFor(state) {
     play: (turbo, go) => { // this page's own game: a new one, unless you have loaded a save
       if (go?.test) { // TEST MODE plays in a game of its own; yours is set aside until you are back at the title
         yours = solo.state;
-        solo.state = createSpaceState({ unlockAll: params.get('unlock') === 'all', seed: Date.now(), outfit: savedOutfit() });
+        solo.state = createSpaceState({ unlockAll: false, seed: Date.now(), outfit: savedOutfit() });
         tests.add(solo.state);
       }
       session = solo;
@@ -200,12 +200,12 @@ function tabsFor(state) {
       showing = '';
       crab = !!turbo;
       playSince = Date.now();
-      if (turbo) { // typing CRAB on the title screen: the bot plays the whole game, as a crab, at STEADY
+      if (turbo) { // the bot plays the whole game, as a crab, at STEADY
         skipTutorial(solo.state);
         solo.state.players[solo.me].outfit = 'crab';
         setMode(solo.state, SPECTATOR, 2);
       }
-      if (go) { // the secret admin menu on the title screen (F)
+      if (go) {
         if (go.planet !== 'Primer') skipTutorial(solo.state);
         adminGo(solo.state, solo.state.players[solo.me], go);
         if (go.slides) openSlides();
@@ -230,7 +230,7 @@ function tabsFor(state) {
     async create(fresh) {
       const made = await Lobby.create();
       if (fresh) { // only once the lobby exists, so a failed try keeps your game
-        solo.state = createSpaceState({ unlockAll: params.get('unlock') === 'all', seed: Date.now(), outfit: savedOutfit() });
+        solo.state = createSpaceState({ unlockAll: false, seed: Date.now(), outfit: savedOutfit() });
         guide.reset();
       }
       enter(made);
@@ -282,7 +282,6 @@ function tabsFor(state) {
     if (file) bossSong(file).then(() => messages.say(`BOSS SONG SET: ${file.name.toUpperCase()}`), () => messages.say('THAT FILE HAS NO SOUND THIS BROWSER CAN PLAY.'));
   });
   window.addEventListener('pagehide', () => lobby?.leave());
-  window.unmapped = { get state() { return session.state; } }; // for looking at in the browser console
 
   let skipping = prefs.skipTutorial;
   let modeWas = ''; // the mode and speed last agreed between the setting and the game
@@ -332,7 +331,7 @@ function tabsFor(state) {
         }
         modeWas = now.join(' ');
       } else {
-        if (session === solo && solo.state?.auto && !crab) setMode(solo.state, 0); // (CRAB on the title screen starts TurboBot without the setting)
+        if (session === solo && solo.state?.auto && !crab) setMode(solo.state, 0);
         modeWas = '';
       }
 

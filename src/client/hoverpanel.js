@@ -16,6 +16,7 @@ import { picture } from './inventory.js';
 import { inRect } from './widgets.js';
 import { allOf } from './natives.js';
 import { sfx } from './audio.js';
+import { unlocked } from './lock.js';
 
 const BOXES = [-1, 0, 1].map(k => ({ x: W / 2 - 66 + k * 138, y: 28, w: 132, h: 22 })); // zoom, size, speed
 const CLOSE = { x: W - 40, y: 12, w: 28, h: 26 };
@@ -116,6 +117,11 @@ export class HoverPanel {
     const player = state.players[me], commands = [];
     const none = { input, commands };
     if (!player || state.phase === 'lobby' || state.school) return none;
+    if (!unlocked()) { // (a save made with it on wakes up without it)
+      this.menu = this.placing = null;
+      if (player.hover?.on) commands.push({ type: 'hover' });
+      return none;
+    }
     this.mouse = input.mouse;
     const searching = this.typing();
     if (searching) { // the letters go into the search box

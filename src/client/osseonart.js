@@ -452,13 +452,7 @@ function picture() {
 
 export const osseonMapUp = () => open;
 
-// the travel buttons along the bottom of the map: [x, y, wide, high]
-const button = i => [W / 2 - 382 + i * 192, H - 44, 180, 30];
-export function inputOsseon({ input, busy, commands }) {
-  if (open) for (const c of input.clicks) O.PLACES.forEach(([to], i) => {
-    const [x, y, w, h] = button(i);
-    if (c.x >= x && c.x <= x + w && c.y >= y && c.y <= y + h) { commands.push({ type: 'cityTp', to }); open = false; }
-  });
+export function inputOsseon({ input, busy }) {
   if (!busy && input.pressed.has('m')) open = !open;
   else if (input.pressed.has('escape')) open = false;
 }
@@ -507,11 +501,4 @@ export function hudOsseon(g, ws) {
   g.color(20, 14, 26); g.fill(sx - 3, sy - 14, long + 6, 24);
   g.color(255, 255, 255); g.fill(sx, sy, long, 2); g.fill(sx, sy - 3, 2, 8); g.fill(sx + long - 2, sy - 3, 2, 8);
   g.label('10000 PACES', sx + long / 2, sy - 11, 1, '#fff');
-  O.PLACES.forEach(([, name], i) => { // click to travel
-    const [x, y, w, h] = button(i);
-    g.color(20, 14, 26); g.fill(x - 3, y - 3, w + 6, h + 6);
-    g.color(128, 90, 54); g.fill(x, y, w, h);
-    g.color(212, 160, 88); g.fill(x, y, w, 3);
-    g.label(`GO: ${name}`, x + w / 2, y + 9, 2, '#ffe8b0');
-  });
 }

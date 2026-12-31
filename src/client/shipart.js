@@ -17,23 +17,19 @@ function once(key, make) {
   return image;
 }
 
-/** A soft round patch of colour, fading to nothing at the edge. */
+/** A patch of light, in three flat steps of square dots with a ragged rim. */
 export function glow(size, r, g, b, alpha) {
   return once(`glow ${size},${r},${g},${b},${alpha}`, () => {
-    const c = canvas(size, size), ctx = c.getContext('2d');
-    const data = ctx.createImageData(size, size);
-    for (let y = 0; y < size; y++) {
-      for (let x = 0; x < size; x++) {
-        const d = Math.hypot(x - size / 2, y - size / 2) / (size / 2);
-        const a = d >= 1 ? 0 : alpha * (1 - d) * (1 - d * d * 0.3);
-        data.data.set([r, g, b, a], (y * size + x) * 4);
+    const c = canvas(size, size), k = new G(c.getContext('2d')), mid = size / 2;
+    for (let y = 0; y < size; y += 4) {
+      for (let x = 0; x < size; x += 4) {
+        const d = (Math.hypot(x + 2 - mid, y + 2 - mid) + ((x * 7 + y * 13) % 5 - 2) * 1.5) / mid;
+        if (d < 1) { k.color(r, g, b, alpha * (d < 0.4 ? 0.62 : d < 0.7 ? 0.36 : 0.16)); k.fill(x, y, 4, 4); }
       }
     }
-    ctx.putImageData(data, 0, 0);
     return c;
   });
 }
-
 /** One 160 px plate of the hull: bevelled edges, rivets, a few scratches. */
 export function hull() {
   return once('hull', () => {
@@ -80,7 +76,7 @@ export function floor(w, h) {
 export function flame(size, f) {
   const k = f & 7;
   return once(`flame ${size} ${k}`, () => {
-    const w = 14, h = 20, px = 3 + size * 2;
+    const w = 14, h = 20, px = size < 2 ? 4 : 8;
     const c = canvas(w * px, h * px), g = new G(c.getContext('2d'));
     for (let y = 0; y < h; y++) {
       for (let x = 0; x < w; x++) {

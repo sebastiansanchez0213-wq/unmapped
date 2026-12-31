@@ -1,4 +1,4 @@
-// The secret admin menu on the title screen (press F): click a planet to start a game standing on it, or double click to pick a stage
+// Click a planet to start a game standing on it, or double click to pick a stage
 // there (arriving, or the start or end of one of its boss fights). Plain drawing and clicks; the title screen starts the game.
 
 import { PLANETS, label } from '../sim/starchart.js';

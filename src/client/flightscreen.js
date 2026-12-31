@@ -9,9 +9,10 @@ import { Camera } from './camera.js';
 import { drawShadowed, textWidth } from './pixeltext.js';
 import { globe, mainColor, css } from './planetart.js';
 import { CORNER, StarChartScreen, drawCorner } from './chart.js';
-import { DIAL, dialValue, drawDial, makeFlame, drawFlame, drawButton, drawDialogue, inRect } from './widgets.js';
+import { DIAL, dialValue, drawDial, drawButton, drawDialogue, inRect } from './widgets.js';
+import { drawFar } from './shiprooms.js';
 
-const ROCKET_W = 76, ROCKET_L = 166;
+const ROCKET_W = 112, ROCKET_L = 188;
 const SKY_W = 1200, SKY_H = 800;
 const YES = { x: 475, y: 575, w: 50, h: 26 };
 const NO = { x: 545, y: 575, w: 50, h: 26 };
@@ -58,8 +59,8 @@ function makeTrailParticle(ship) {
   const angle = Math.atan2(ship.dirY, ship.dirX) + Math.PI + (Math.random() - 0.5) * 0.35;
   const speed = 1.2 + Math.random() * 1.6;
   return {
-    x: ship.x - ship.dirX * 40 + (Math.random() - 0.5) * 14,
-    y: ship.y - ship.dirY * 40 + (Math.random() - 0.5) * 14,
+    x: ship.x - ship.dirX * 110 + (Math.random() - 0.5) * 50,
+    y: ship.y - ship.dirY * 110 + (Math.random() - 0.5) * 50,
     vx: Math.cos(angle) * speed,
     vy: Math.sin(angle) * speed,
     life: 1,
@@ -80,7 +81,7 @@ export class FlightScreen {
     this.speedShown = true;
     this.mapShown = true;
     this.dragging = false;
-    this.flame = [];
+    this.burn = 0; // how hard the engines push, 0 to 1
     this.trail = []; // engine exhaust particles
     this.shake = 0;  // screenshake ticks remaining
     this.askedTyped = 0;
@@ -103,7 +104,7 @@ export class FlightScreen {
     this.askedTyped = state.asking ? this.askedTyped + 1 : 0;
 
     const accelerating = !state.asking && state.ship.speed < state.ship.throttle - 0.05;
-    this.flame = makeFlame(accelerating ? 0.4 + 0.6 * state.ship.speed / MAX_SPEED : 0);
+    this.burn += ((accelerating ? 1 : state.moving ? 0.2 + 0.5 * state.ship.speed / MAX_SPEED : 0) - this.burn) * 0.08;
 
     // engine exhaust trail: more particles the faster you fly
     if (state.ship.speed > 1 && state.moving && !state.asking) {
@@ -254,15 +255,8 @@ export class FlightScreen {
       drawShadowed(ctx, name, Math.round(at.x) - textWidth(name) / 2, Math.round(at.y + planet.size / 2) + 5, 1, '#fff');
     }
 
-    drawFlame(ctx, this.flame, ship, ROCKET_L);
-    ctx.save();
-    ctx.translate(VIEW_W / 2 + sx, VIEW_H / 2 + sy);
-    ctx.rotate((Math.round(Math.atan2(ship.dirY, ship.dirX) * 180 / Math.PI) + 91) * Math.PI / 180);
-    ctx.imageSmoothingEnabled = true;
-    ctx.drawImage(this.images.rocket, -ROCKET_W / 2, -ROCKET_L / 2, ROCKET_W, ROCKET_L);
-    ctx.restore();
-    ctx.imageSmoothingEnabled = false;
-    ctx.translate(-sx, -sy); // undo shake for UI overlays
+    drawFar(ctx, VIEW_W / 2, VIEW_H / 2, Math.atan2(ship.dirY, ship.dirX), this.burn > 0.05 ? this.burn : 0, state.tick);
+    ctx.imageSmoothingEnabled = false;    ctx.translate(-sx, -sy); // undo shake for UI overlays
 
     if (this.radioShown) {
       const picture = radioPictures[state.radio?.link ? 'radio' : 'connect'];
@@ -301,9 +295,7 @@ export class FlightScreen {
       const nx = mod(Math.round(n.x - x * n.depth), VIEW_W + n.w) - n.w;
       const ny = mod(Math.round(n.y - y * n.depth), VIEW_H + n.h) - n.h;
       ctx.fillStyle = n.color;
-      ctx.beginPath();
-      ctx.ellipse(nx + n.w / 2, ny + n.h / 2, n.w / 2, n.h / 2, 0, 0, Math.PI * 2);
-      ctx.fill();
+      for (let v = 0; v < n.h; v += 16) { const half = Math.round(n.w / 2 * Math.sqrt(1 - (2 * (v + 8) / n.h - 1) ** 2) / 16 + ((v * 7) % 5 - 2)) * 16; if (half > 0) ctx.fillRect(Math.round((nx + n.w / 2) / 4) * 4 - half, Math.round((ny + v) / 4) * 4, half * 2, 16); } // stepped, in squares
     }
 
     for (const dx of [0, SKY_W]) {
@@ -322,10 +314,9 @@ export class FlightScreen {
     if (this.trail.length === 0) return;
     for (const p of this.trail) {
       const a = Math.max(0, Math.min(1, p.life));
-      ctx.fillStyle = `hsla(45, 100%, 65%, ${a * 0.55})`;
-      ctx.beginPath();
-      ctx.arc(Math.round(p.x), Math.round(p.y), p.size * a, 0, Math.PI * 2);
-      ctx.fill();
+      const at = this.camera.toScreen(p.x, p.y);
+      ctx.fillStyle = a > 0.6 ? '#f8c050' : a > 0.3 ? '#a85038' : '#4c3444';
+      ctx.fillRect(Math.round(at.x / 4) * 4, Math.round(at.y / 4) * 4, 4, 4);
     }
   }
 

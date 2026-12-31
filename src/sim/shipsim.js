@@ -54,7 +54,7 @@ export function createAboard(layout) {
     parts: 0, food: 0, jobsDone: 0, meal: 0, tired: 0, line: 0,
     level: new Array(6).fill(0), job: new Array(JOB_SLOTS).fill(0), crop: [70, 35, 90, 10],
     jobT: 0, cropT: 0, secondT: 0,
-    doorOpen: new Array(8).fill(false), doorAway: new Array(8).fill(0),
+    doorOpen: new Array(17).fill(false), doorAway: new Array(17).fill(0),
     salvage: null, salvageWait: 0,
   };
 }
@@ -97,7 +97,7 @@ function isOpen(aboard, i) {
   if (i < 0 || i >= GRID.COLS * GRID.ROWS) return false;
   if (floorGrid(aboard.layout)[i]) return true;
   const { x, y } = cellMiddle(i);
-  return D.deckLayout(aboard.layout).doors.some((d, k) => aboard.doorOpen[k] && D.inside(d, 0, x, y));
+  return D.deckLayout(aboard.layout).doors.some((d, k) => (d.arch || aboard.doorOpen[k]) && D.inside(d, 0, x, y));
 }
 
 function light(aboard, i, strength) {

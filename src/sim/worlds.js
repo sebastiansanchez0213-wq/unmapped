@@ -23,7 +23,7 @@ const PLAIN = { Stormloom: stormloom, Derma: withCurios('Derma', withFolk('Derma
 export const WORLDS = Object.fromEntries(Object.entries(PLAIN).map(([name, spec]) => [name, withHaul(name, spec)]));
 for (const [name, look] of [['Osseon', 'bone'], ['Tempus', 'honey']]) WORLDS[name] = withIndoors(WORLDS[name], name, look); // houses you can walk into
 Object.assign(WORLDS, NEW_SIMS);
-WORLDS.Test = testworld; // a piece of every biome: the title screen's F menu only
+WORLDS.Test = testworld; // a piece of every biome
 bind(WORLDS);
 WORLDS.Proving = proving; // the punching bag yard: admin only, on no chart
 

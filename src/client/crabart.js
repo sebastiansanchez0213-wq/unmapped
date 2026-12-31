@@ -1,4 +1,4 @@
-// Type CRAB on the title screen and the bot plays the whole game, as this: a crab, wherever the astronaut would be drawn.
+// The bot can play the whole game as this: a crab, wherever the astronaut would be drawn.
 
 const INK = { k: '#5a1820', o: '#e0502c', l: '#ff8a50', d: '#b03424', s: '#ffb878', e: '#ffffff' };
 // half of it, left to right; the other half is its mirror image

@@ -44,9 +44,9 @@ export function weak(f) {
 /** The way a thrown body lies on the floor: how far along the line and how far beside it (x, y) is. */
 const beside = (f, x, y) => { const dx = x - f.x, dy = (y - f.y) * 1.25, c = Math.cos(f.a), s = Math.sin(f.a); return [dx * c + dy * s, Math.abs(-dx * s + dy * c)]; };
 
-function blow(f, here, dmg) {
-  if (f.dying || !weak(f).length) return;
-  f.hp -= f.st === 'spit' ? dmg * 0.5 : dmg; f.hurt = f.t;
+function blow(f, here, dmg, under = false) { // (under: a power, through the floor)
+  if (f.dying || (!under && !weak(f).length)) return;
+  f.hp -= f.st === 'spit' && !under ? dmg * 0.5 : dmg; f.hurt = f.t;
   if (f.hp > 0) return;
   f.hits++; f.shake++; f.gobs = [];
   if (f.grab) f.grab = null;
@@ -141,9 +141,15 @@ export function tick(ws, out) {
 /** E on the skin, stage four: under it for a moment. May they, now? (with it right below you, it has you by the foot) */
 export function maySink(f, p) { return !!p.worm && !f.dying && f.t > 0 && !f.grab && !(p.worm.sunk > 0) && !(p.worm.down > 0) && !p.worm.lock && !weak(f).some(q => Math.hypot(p.x - ARENA.x - q[0], p.y - ARENA.y - q[1]) < q[2] + 20) && !f.holes.some(h => !h.gone && Math.hypot(p.x - ARENA.x - h.x, p.y - ARENA.y - h.y) < 100); }
 
-/** For the players' moves (movehits.js). */
+/** For the players' moves (movehits.js). Like every other boss it can be hurt at any moment, also as a lump under the floor. Out in the
+    open it is hurt half as much again. (Only while it dives, for a breath, nothing lands.) */
 export function foes(ws) {
   const f = ws.worm; if (!f) return []; const o = { own: true, boss: true, fight: true, push() {}, pull() {}, hold() {} }, crew = (p, out) => (out ?? [p]).filter(q => q.worm), list = weak(f), max = Math.round(LIFE[f.phase] * more(f));
-  if (!list.length) return [{ x: ARENA.x, y: ARENA.y - 4000, r: 1, key: 'worm', hp: 1, max: 1, hit() {}, ...o }]; // (out of reach)
-  return list.slice(0, 1).map(([x, y]) => ({ x: ARENA.x + x, y: ARENA.y + y - 30, r: 62, key: 'worm', hp: Math.max(1, f.hp), max, ...o, hit(p, out, dmg = 3) { blow(f, crew(p, out), Math.min(14, dmg)); } }));
+  if (f.dying || f.t < 0 || f.st === 'dive') return [{ x: ARENA.x, y: ARENA.y - 4000, r: 1, key: 'worm', hp: 1, max: 1, hit() {}, ...o }]; // (out of reach)
+  const [x, y] = list[0] ?? [f.x, f.y], bare = list.length && f.st !== 'spit' ? 1.5 : 1;
+  return [{ x: ARENA.x + x, y: ARENA.y + y - (list.length ? 30 : 10), r: 62, key: 'worm', hp: Math.max(1, f.hp), max, ...o, hit(p, out, dmg = 3) {
+    if (f.st === 'dive') return;
+    if (!list.length && !f.told3) { f.told3 = 1; say(p, 'IT FEELS THAT THROUGH THE FLOOR'); }
+    blow(f, crew(p, out), Math.min(14, dmg * bare), true);
+  } }];
 }

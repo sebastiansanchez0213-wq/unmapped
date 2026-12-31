@@ -2,6 +2,7 @@
 // player's own figure: the slash, the dash's afterimages, the bolts, the hook and its chain, the fire, the lock-on corners, the two
 // boxes at the bottom (Z and C), the question beside a hidden item, and the admin's list (I).
 
+import { unlocked } from './lock.js';
 import { bound, keyName } from './binds.js';
 import { carried, CHARGED, TOGGLES, toggledOn, juice, JUICE, JUICE_MIN, MOVES, MOVE_IDS, HIDDEN, RANGE, PASSIVE, kit, nearSpot } from '../sim/moves.js';
 import { targets } from '../sim/movehits.js';
@@ -56,7 +57,8 @@ export function moveInput(input, state, player, view, seen = [], fire = false) {
   if ((player.area !== 'planet' && player.area !== 'deck') || player.mini?.id) { admin = false; shown = null; return out; }
   const k = kit(player), won = player.got ? player.got.id + !!player.got.learned : '';
   if (won !== cheered) { cheered = won; if (won) sfx('glint', 100); }
-  if (pressed.has('i')) { admin = !admin; adminScroll = 0; sfx(admin ? 'open' : 'close', 60); }
+  if (!unlocked()) admin = false;
+  else if (pressed.has('i')) { admin = !admin; adminScroll = 0; sfx(admin ? 'open' : 'close', 60); }
   if (admin) {
     if (pressed.has('escape')) admin = false;
     if (pressed.has('arrowdown') || pressed.has('s')) scrollBy(ROW_H);

@@ -30,7 +30,7 @@ function colour(state, k, clock) {
 }
 
 function heading(g, text, y, accent) {
-  g.color(44, 46, 54); g.fill(4, y, SIDE - 8, 14);
+  g.color('#38344c'); g.fill(4, y, SIDE - 12, 14);
   g.color(accent); g.fill(4, y, 4, 14);
   g.text(text, 14, y + 4, 1, '#fff');
   return y + 18;
@@ -39,8 +39,8 @@ function heading(g, text, y, accent) {
 /** The side panel. `tracked` is the duty-log place the arrow follows, or -1. */
 export function sidePanel(g, state, clock, hall, room, alerts, tracked, code) {
   const a = state.aboard, sys = state.systems;
-  g.color(18, 18, 22); g.fill(0, 0, SIDE, VIEW_H);
-  g.color(220, 220, 220); g.fill(SIDE - 2, 0, 2, VIEW_H);
+  g.color('#1e1a2c'); g.fill(0, 0, SIDE, VIEW_H);
+  g.color('#d8662e'); g.fill(SIDE - 4, 0, 4, VIEW_H);
   g.text(hall, 10, 8, 1, DIM);
   g.text(room, 10, 20, textWidth(room, 2) <= SIDE - 16 ? 2 : 1, '#fff');
   let y = 40;
@@ -100,8 +100,8 @@ export function sidePanel(g, state, clock, hall, room, alerts, tracked, code) {
 export const sideTabRect = shown => ({ x: shown ? SIDE : 0, y: VIEW_H / 2 - 46, w: 20, h: 92 });
 export function sideTab(g, shown, alerts) {
   const r = sideTabRect(shown);
-  g.color(18, 18, 22); g.fill(r.x, r.y, r.w, r.h);
-  g.color(220, 220, 220); g.fill(r.x + r.w - 2, r.y, 2, r.h); g.fill(r.x, r.y, r.w, 2); g.fill(r.x, r.y + r.h - 2, r.w, 2);
+  g.color('#1e1a2c'); g.fill(r.x, r.y, r.w, r.h);
+  g.color('#d8662e'); g.fill(r.x + r.w - 2, r.y, 2, r.h); g.fill(r.x, r.y, r.w, 2); g.fill(r.x, r.y + r.h - 2, r.w, 2);
   const warn = !shown && alerts.length > 0;
   [...(shown ? 'HIDE' : 'SHIP')].forEach((letter, i) => g.text(letter, r.x + 5, r.y + 14 + i * 14, 1, warn ? rgb(255, 120, 100) : '#fff'));
   g.text('Q', r.x + 5, r.y + 76, 1, GOLD);
@@ -110,8 +110,8 @@ export function sideTab(g, shown, alerts) {
 /** The bar along the bottom of the deck: what E would do now, and what last happened. */
 export function prompt(g, text, notice) {
   const x = SIDE + 8, w = VIEW_W - SIDE - 190, y = VIEW_H - 66;
-  g.color(14, 14, 14, 230); g.fill(x, y, w, 58);
-  g.color(91, 106, 116); g.rect(x, y, w - 1, 57);
+  g.color('#1e1a2c'); g.fill(x, y, w, 58);
+  g.color('#d8662e'); g.fill(x, y, w, 4);
   g.text(text, x + 10, y + 8, textWidth(text, 2) <= w - 16 ? 2 : 1, rgb(194, 235, 208));
   let line = y + 30;
   for (const s of wrap(notice, w - 20)) {
@@ -126,13 +126,13 @@ export function plan(g, state, me, x, y, scale, clock) {
   const a = state.aboard, deck = D.deckLayout(a.layout);
   const at = (v) => Math.trunc(v / scale);
   g.color(14, 14, 14, 230); g.fill(x - 4, y - 4, at(D.MAP_W) + 8, at(D.MAP_H) + 8);
-  g.color(130, 130, 130);
+  g.color('#6c6884');
   for (const r of deck.walled) g.fill(x + at(r.x), y + at(r.y), at(r.w), at(r.h));
   g.color(236, 198, 96);
   for (const d of deck.doors) g.fill(x + at(d.x + d.w / 2) - 1, y + at(d.y + d.h / 2) - 1, 3, 3);
   for (let i = 0; i < 10; i++) {
     const r = deck.rooms[i];
-    if (a.fault[i] === S.NONE) g.color(205, 205, 205);
+    if (a.fault[i] === S.NONE) g.color('#b8b4c8');
     else g.color(...(Math.trunc(clock / 15) % 2 === 0 ? [255, 80, 60] : [140, 40, 30]));
     g.fill(x + at(r.x), y + at(r.y), at(r.w), at(r.h));
   }
@@ -170,8 +170,8 @@ export const tabRect = i => ({ x: 52, y: 100 + i * 52, w: 161, h: 45 });
 export function board(g, state, me, tab, clock, alerts) {
   const a = state.aboard;
   g.color(0, 0, 0, 170); g.fill(0, 0, VIEW_W, VIEW_H);
-  g.color(20, 20, 22); g.fill(40, 40, 880, 560);
-  g.color(190, 190, 190); g.rect(40, 40, 879, 559); g.rect(43, 43, 873, 553);
+  g.color('#1e1a2c'); g.fill(40, 40, 880, 560);
+  g.color('#d8662e'); g.fill(40, 40, 880, 4); g.fill(40, 596, 880, 4);
   g.text('SHIP STATUS', 60, 60, 3, rgb(200, 240, 250));
   TABS.forEach((name, i) => {
     const y = 100 + i * 52;
