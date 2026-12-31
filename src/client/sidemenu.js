@@ -169,12 +169,12 @@ export class SideMenu {
   announce(ctx) {
     const badge = BADGES[this.toast.i], x = W / 2 - 150, y = 96;
     ctx.fillStyle = '#f3cf62';
-    ctx.fillRect(x - 4, y - 4, 308, 72);
+    ctx.fillRect(x - 4, y - 4, 308, 96);
     ctx.fillStyle = '#241a30';
-    ctx.fillRect(x, y, 300, 64);
+    ctx.fillRect(x, y, 300, 88);
     medal(ctx, this.toast.i, x + 8, y + 6, 4, badge.colours ?? STYLE[badge.planet] ?? NEWS[badge.planet]?.menu, true);
-    drawText(ctx, 'NEW BADGE!', x + 74, y + 12, 2, '#f3cf62');
-    drawText(ctx, badge.name, x + 74, y + 38, 1, '#fff');
+    drawText(ctx, 'NEW BADGE!', x + 90, y + 22, 2, '#f3cf62');
+    drawText(ctx, badge.name, x + 90, y + 50, 1, '#fff');
   }
 
   pennants(ctx, main, second, trim) {

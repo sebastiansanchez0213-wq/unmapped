@@ -16,7 +16,8 @@ import { helperOf } from './helpers.js';
 import { setAutoplay, tickAutoplay } from './autoplay.js';
 import { recallTick } from './sparkking.js';
 import { tickWork } from './work.js';
-import { createAboard, resetSystems, tickShip, breakOut, die, sheltered, BREACH } from './shipsim.js';
+import { tickVoyage, voyageCommand } from './voyage.js';
+import { createAboard, resetSystems, tickShip, die, sheltered, BREACH } from './shipsim.js';
 import { BUILT, land, tickLanded, primerCommand } from './primer.js';
 import { EVENT, CLIENT_DOES, did, canSkip } from './school.js';
 import { hoverCommand } from './hover.js';
@@ -36,8 +37,8 @@ const TURN_RATE = 0.08;
 const NEEDLE_RATE = 0.08;
 const EDGE = 260000;
 const MINUTE = 60000;
-const NEAREST = 18000, PER_MINUTE = 22000; // space pixels: a trip is a minute to the nearest world, ten to the farthest
-export const tripMs = distance => Math.round(MINUTE * Math.max(1, Math.min(10, 1 + (distance - NEAREST) / PER_MINUTE)));
+const NEAREST = 18000, PER_MINUTE = 15000; // space pixels: a trip is two minutes to the nearest world, ten to the farthest
+export const tripMs = distance => Math.round(MINUTE * Math.max(2, Math.min(10, 2 + (distance - NEAREST) / PER_MINUTE)));
 const LAST_LOOK_MS = 20000; // the planet you are bound for only comes into sight this long before you get there
 const FULL_SPEED_RATE = 1.25; // at full speed the countdown runs this many times as fast
 const PULL_UP = 200;
@@ -109,7 +110,7 @@ export function createSpaceState({ unlockAll = false, seed = 1, outfit = 0 } = {
     arrived: false,
     asking: null, // planet the "Land on X?" question is about
     trip: { to: null, startedAt: 0, departed: false },
-    asteroid: { at: 150000, impactAt: 0, warning: false },
+    sky: null, // what is flying past (voyage.js)
     notice: { text: '', ticks: 0 },
     moving: false,
   };
@@ -123,7 +124,6 @@ export function createSchoolState(outfit, seed) {
   const state = createSpaceState({ seed, outfit });
   state.school = { step: 0, done: 0 };
   state.progress.school = true; // Primer is out there (starchart.js)
-  state.asteroid.at = Infinity;
   return state;
 }
 
@@ -159,6 +159,7 @@ function tickSchool(state) {
  *   { type: 'setCourse', planet }    autopilot, from the star chart
  *   { type: 'askLand', planet }      a planet was clicked
  *   { type: 'answerLand', yes }
+ *   { type: 'slide', x, y } / { type: 'blast' }   dodging and cutting on the way (voyage.js)
  * Returns the list of things that happened that a player should be told about.
  */
 export function step(state, commands = []) {
@@ -201,9 +202,8 @@ export function step(state, commands = []) {
     state.trip.startedAt = state.timeMs;
     state.trip.length = MINUTE; // flying by hand, the distance itself takes the time
   }
-  checkAsteroidField(state);
-
   for (const c of commands) applyCommand(state, c, events);
+  tickVoyage(state, seated(state) && !state.auto, !!state.auto || state.players[BOT_ID]?.atHelm === true, tripLeft(state));
 
   // the needle climbs gradually up to the throttle setting
   if (ship.speed < ship.throttle) ship.speed = Math.min(ship.throttle, ship.speed + NEEDLE_RATE);
@@ -313,6 +313,10 @@ function applyCommand(state, c, events) {
 function helm(state, c, events) {
   const ship = state.ship;
   switch (c.type) {
+    case 'slide':
+    case 'blast':
+      voyageCommand(state, c);
+      break;
     case 'nudgeThrottle':
       setThrottle(state, ship.throttle + Math.sign(c.delta) * KEY_STEP);
       break;
@@ -376,7 +380,7 @@ function steerTo(state, name) {
     state.trip.to = name;
     state.trip.startedAt = state.timeMs;
     state.trip.departed = true;
-    state.trip.length = tripMs(Math.hypot(p.x - state.ship.x, p.y - state.ship.y));
+    state.trip.length = state.school ? MINUTE : tripMs(Math.hypot(p.x - state.ship.x, p.y - state.ship.y));
   }
 }
 
@@ -484,31 +488,6 @@ function nearestPlanetDistance(state) {
     nearest = Math.min(nearest, Math.hypot(p.x - state.ship.x, p.y - state.ship.y));
   }
   return nearest;
-}
-
-function checkAsteroidField(state) {
-  const field = state.asteroid, sys = state.systems, now = state.timeMs;
-  if (!state.moving) return;
-  if (!field.warning && now >= field.at) {
-    field.warning = true;
-    field.impactAt = now + 4000;
-    state.notice = { text: 'ASTEROID FIELD AHEAD - SLOW DOWN WITH Q TO AVOID IMPACT', ticks: 240 };
-    return;
-  }
-  if (!field.warning || now < field.impactAt) return;
-  field.warning = false;
-  field.at = now + (200 + Math.floor(nextRandom(state) * 201)) * 1000;
-  let text;
-  if (state.ship.speed < 12) text = 'ASTEROID FIELD CLEARED AT LOW SPEED';
-  else if (sys.shield > 0) {
-    sys.shield = Math.max(0, sys.shield - 22);
-    text = `ASTEROID IMPACT - SHIELDS ABSORBED THE HIT (${sys.shield}%)`;
-  } else {
-    sys.hull = Math.max(0, sys.hull - 12);
-    breakOut(state, BREACH);
-    text = 'ASTEROID IMPACT - HULL BREACHED. SEAL IT ABOARD THE SHIP';
-  }
-  state.notice = { text, ticks: 180 };
 }
 
 function tickShipSystems(state, events) {
