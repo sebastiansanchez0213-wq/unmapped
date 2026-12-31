@@ -1,5 +1,5 @@
 // What the rest of the client needs to know about Veldt: its map colours, hints, planet picture, card and songs.
-// One tune, three ways: woven whole in the daytime, with half its notes pulled out at night, and cut up in the fight.
+// One tune, two ways: woven whole in the daytime, and with half its notes pulled out at night.
 
 const bars = (...b) => b.join(' | ');
 const sec = (name, prog, lead, more = {}) => ({ name, prog, lead, ...more });
@@ -9,9 +9,6 @@ const WEAVE_B = bars('A5:4 C6:2 A5:4 F5:2', 'G5:4 E5:2 G5:6', 'F5:4 A5:2 D6:4 C6
 const WEAVE_C = bars('A4:2 C5:2 E5:2 D5:2 C5:2 E5:2', 'D5:4 B4:2 G4:4 B4:2', 'D5:2 F#5:2 A5:2 G5:2 F#5:2 D5:2', 'E5:4 G5:2 A5:6', 'G5:2 E5:2 G5:2 C6:4 B5:2', 'A5:2 G5:2 D5:2 B4:4 D5:2', 'C5:4 E5:2 G#4:4 B4:2', 'A4:10 r:2');
 const BARE_A = bars('A4:2 r:2 E5:2 r:2 C5:4', 'D5:6 r:6', 'D5:2 r:2 A5:4 r:4', 'E5:6 r:6', 'G5:2 r:4 C6:6', 'r:4 D5:2 B4:6', 'F5:2 r:4 B5:4 r:2', 'E5:6 r:6');
 const BARE_B = bars('A4:6 C5:6', 'B4:6 r:6', 'F4:6 A4:6', 'G#4:8 r:4');
-const SNIP_A = bars('A5:3 E5:3 A5:2 G#5:2', 'A5:3 C6:3 B5:2 A5:2', 'F5:3 A5:3 C6:2 A5:2', 'G#5:3 E5:3 r:4', 'A5:3 E5:3 A5:2 B5:2', 'D6:3 C6:3 A5:2 F5:2', 'F5:2 A5:2 C6:2 D6:2 F6:2', 'E6:6 r:4');
-const SNIP_B = bars('E5:1 r:2 E5:1 r:2 F5:1 r:3', 'r:3 F5:1 r:2 D5:1 r:3', 'E5:1 r:2 A5:1 r:2 G#5:1 r:3', 'r:6 B4:2 E5:2');
-const SNIP_C = bars('G5:4 E5:2 C6:4', 'B5:4 G5:2 D5:4', 'F5:4 A5:2 D6:4', 'C6:4 B5:2 A5:4', 'A5:4 C6:2 F6:4', 'D6:4 B5:2 G5:4', 'G#5:4 B5:2 E6:4', 'A5:8 r:2');
 
 export const VELDT = {
   places: [['GATE QUARTER', 5000, 6700], ['WOOL QUARTER', 5500, 3000], ['DYE WORKS', 7700, 5700], ['LOOM QUARTER', 10300, 5700]], // names on the M map
@@ -22,9 +19,9 @@ export const VELDT = {
     [['CLOTHS AT THE VATS'], 'DIP ONLY WHILE A VAT IS BRIGHT. RED AND YELLOW GIVE ORANGE.'],
     [['BARE ROOFS'], 'CLIMB THE LADDER. LOOK AT THE BRIGHT PART AND CARRY THE PATTERN ON.'],
     [['GOLD THREAD'], 'STAY CLOSE BEHIND ITS END. IT GOES IN AT DOORS, UP STAIRS, OVER PLANKS.'],
-    [['WATCH-TOWER'], 'CLIMB IT, THEN LOOK ROUND WITH THE ARROWS. ONE ROOF BREATHES.'],
+    [['WATCH-TOWER'], 'CLIMB IT, THEN LOOK ROUND WITH THE ARROWS. ONE HOUSE IS TIED TO THE SKY.'],
     [['BELL HOUSE'], 'PULL WITH E WHEN THE KNOT IS LOW AND GOLD. FOUR GOOD PULLS.'],
-    [['UNPICKER'], 'IT PUTS A LEG IN A HOLE. RUN THE SHUTTLE ALONG THAT HOLE TO TIE IT.'],
+    [['COSTUME STORE'], 'HOLD E AT EACH OF THE THREE DUMMIES INSIDE. THEN THE STORE OPENS.'],
   ],
   ball: {
     style: [[185, 131, 80, 255], [140, 138, 68, 255], 'THE TOWN THAT WEAVES'],
@@ -44,7 +41,7 @@ export const VELDT = {
     },
   },
   menu: [[185, 131, 80], [140, 138, 68], [255, 220, 130]],
-  songs: { veldt: 'Over One, Under One', veldt_night: 'Somebody Is Pulling the Threads', veldt_boss: 'The Unpicker' },
+  songs: { veldt: 'Over One, Under One', veldt_night: 'Somebody Is Pulling the Threads' },
   pieces: {
     veldt: {
       title: 'Over One, Under One', bpm: 104, steps: 12, hall: 0.3, loud: 0.13, feel: 1.1, voices: { lead: 'accordion', pad: 'strings', bass: 'contra', arp: 'harp', counter: 'oboe' },
@@ -63,16 +60,6 @@ export const VELDT = {
         sec('a', 'Am G D Am C G F Em', BARE_A, { bass: 'long', arp: 'broken:6:0', drums: 'drip' }),
         sec('b', 'Am Em F E', BARE_B, { v: { lead: 'cello' }, bass: 'root', arp: 'roll:2:12', drums: 'step' }),
         sec('a2', 'Am G D Am C G F Em', BARE_A, { v: { lead: 'ocarina' }, bass: 'long', arp: 'broken:4:0', drums: 'step' }),
-      ],
-    },
-    veldt_boss: {
-      title: 'The Unpicker', bpm: 136, steps: 10, hall: 0.32, loud: 0.14, voices: { lead: 'violin', pad: 'strings', bass: 'contra', arp: 'pizz', counter: 'horn' },
-      drums: { snip: { taiko: 'x.....x...', tick: 'x..x..x.x.', wood: '...x....o.' }, wait: { tick: 'x..x......', heart: 'x..o......' }, whole: { taiko: 'x...x.x...', bongo: 'x..x..x.x.', shaker: 'oooooooooo' } }, mix: { pad: 0.5 },
-      sections: [
-        sec('a', 'Am Am F E Am Dm F E', SNIP_A, { pad: 'stab', stab: [0, 3, 6], bass: 'pulse', arp: 'broken:2:0', drums: 'snip' }),
-        sec('b', 'Am Bb Am E', SNIP_B, { v: { lead: 'pizz' }, bass: 'root', drums: 'wait' }),
-        sec('a2', 'Am Am F E Am Dm F E', SNIP_A, { double: { voice: 'horn', shift: -12, gain: 0.5 }, pad: 'stab', stab: [0, 3, 6], bass: 'gallop', arp: 'broken:2:0', drums: 'snip', vol: 1.05 }),
-        sec('c', 'C G Dm Am F G E Am', SNIP_C, { v: { lead: 'horn' }, double: { voice: 'violin', shift: 12, gain: 0.5 }, bass: 'pulse', arp: 'broken:2:0', drums: 'whole', vol: 1.08, hit: 'gong' }), // the town's own tune, holding
       ],
     },
   },

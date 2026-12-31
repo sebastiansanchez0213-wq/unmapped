@@ -2,14 +2,14 @@
 // to a dot. They all look east; the caller flips them. Pictures 0 to 3 are the way they move, 4 and 5 what they do when they stop.
 // The user picked them out of seventeen ideas, and wanted them in the colours of the land.
 
-import { tone, mix, hash, noise, part, poly, lump, bar, line, raw, get, rect, scaled, rough, picture } from './dots.js';
+import { tone, mix, hash, noise, poly, lump, bar, line, raw, rect, scaled, rough, picture } from './dots.js';
 
 const TAU = Math.PI * 2, mod = (a, n) => ((a % n) + n) % n;
 /** How many dots a picture reaches below the ground it stands on. */
 export const LOW = 3;
 const made = (name, w, h, s, paint, rag = 0.08) => { const W = Math.ceil(w * s), H = Math.ceil((h - LOW - 1) * s) + LOW + 1; return picture(`timebeast ${name} ${s}`, W, H, () => { const was = rough(rag); scaled(s, () => paint((W >> 1) / s, (H - LOW - 1) / s)); rough(was); }); };
 const skin = edge => ({ edge, light: 0.12, shade: 0.16 });
-/** The two that roll: how far round picture f is, 0 to 1, from one foot to the next. */
+/** The one that rolls: how far round picture f is, 0 to 1, from one foot to the next. */
 const turned = f => (f > 9 ? (f - 10) / 12 : f / 4);
 /** Where a foot is in its step: [forward, up]. */
 const step = (f, off, far = 3, up = 3) => { const a = (f / 4 + off) * TAU; return f > 3 ? [0, 0] : [Math.cos(a) * far, Math.max(0, Math.sin(a)) * up]; };
@@ -120,19 +120,6 @@ function train(f, s) {
   });
 }
 
-// ---- the wheel, on the dunes: a hoop of plates that rolls. What hangs in the middle of it never turns
-const WHEEL = { plate: '#cbb28a', dark: '#63482f', foot: '#8c7050', core: '#8f5a32', web: '#e6d8b8', tip: '#b8743a', edge: '#2c2016' };
-function wheel(f, s) {
-  return made(`wheel ${f}`, 44, 40, s, (x, b) => {
-    const P = WHEEL, E = skin(P.edge), sit = f > 3 && f < 10, R = 14, r = 8.4, fy = sit ? 0.84 : 1, cy = b - (R + 2) * fy, one = TAU / 8, rot = (sit ? 0.5 : turned(f)) * one, far = (p, q) => Math.hypot(p - x, (q - cy) / fy), part8 = (p, q) => (Math.atan2((q - cy) / fy, p - x) - rot + TAU * 2) / one;
-    for (let i = 0; i < 8; i++) { const a = i * one + rot + one / 2, c = Math.cos(a), d = Math.sin(a); bar([[x + c * (R - 1), cy + d * (R - 1) * fy, 1.6], [x + c * (R + 3), Math.min(b, cy + d * (R + 3) * fy), 0.9]], P.foot, null, E); }
-    for (const [a, l] of [[-2.5, r], [-0.64, r], [0.7, r], [2.44, r], [-1.5, r]]) line(x, cy, x + Math.cos(a) * l, cy + Math.sin(a) * l * fy, P.web);
-    if (sit) for (const [d, k] of [[-3, 0], [0, 1], [3, 0]]) for (let v = 2; v < b - cy; v++) raw(x + d + Math.sin(v * 0.5 + f * 2 + d) * 0.8, cy + v, v > b - cy - 3 ? P.tip : k ? P.web : tone(P.web, -0.2));
-    part((p, q) => { const m = far(p, q), w = Math.abs(mod(part8(p, q), 1) - 0.5); return m < R - (w > 0.4 ? 1.3 : 0) && m > r; }, [x - R, cy - R, x + R, cy + R], P.plate, (p, q, c) => { const k = part8(p, q), m = far(p, q); return mod(k, 1) < 0.1 ? P.dark : m < r + 1.7 ? tone(c, -0.3) : Math.floor(k) % 2 ? tone(c, -0.14) : m > R - 2 ? tone(c, 0.16) : c; }, E);
-    lump(x, cy + 1, 3.6, 3, P.core, (p, q, c) => (q < cy ? tone(c, 0.24) : c), E);
-  });
-}
-
 // ---- the chimney, on the stone: a tall mouth on a skirt of roots. It lights up from the bottom to the top as it breathes
 const CHIMNEY = { hide: '#9a8a60', ring: '#635636', vent: '#f0c060', lip: '#b9683c', root: '#ab9a70', in: '#24170f', edge: '#231a10' };
 function chimney(f, s) {
@@ -187,7 +174,7 @@ function knot(f, s) {
   });
 }
 
-const KIND = { spring, slab, bell, purse, drift, tall, train, wheel, chimney, triple, yoke, knot };
+const KIND = { spring, slab, bell, purse, drift, tall, train, chimney, triple, yoke, knot };
 export const TIME_KINDS = Object.keys(KIND);
 /** Picture f of one of them; a young one is smaller. */
 export const timeBeast = (kind, f, young = false) => KIND[kind](f, young ? 0.68 : 1);

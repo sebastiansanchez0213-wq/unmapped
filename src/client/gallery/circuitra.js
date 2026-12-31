@@ -10,9 +10,9 @@ import { paint, item, many } from './kit.js';
 
 const D = { d: 4 }, D3 = { d: 3 };
 // ---- the small things and animals, out of smallOnes(): kind, which of three, the country, a frame of two
-const ZONED = [0, 1, 9, 11, 4], BLINKS = [3, 8, 9];
-const small = (k, v = 0, z = 0, f = 0) => { let at = 0; for (let j = 0; j < k; j++) at += 3 * (ZONED.includes(j) ? 4 : 1) * (BLINKS.includes(j) ? 2 : 1); const zs = ZONED.includes(k) ? 4 : 1, fs = BLINKS.includes(k) ? 2 : 1; return smallOnes()[at + v * zs * fs + (ZONED.includes(k) ? z : 0) * fs + (f % fs)](); };
-const beast = (name, k, every, air = 0) => [name, f => smallOnes().at(-10 + k * 2 + (f & 1))(), { d: 3, n: 2, every, air }];
+const ZONED = [0, 1, 9, 11, 4], LANDS = [0, 1, 3], BLINKS = [3, 8, 9];
+const small = (k, v = 0, z = 0, f = 0) => { let at = 0; for (let j = 0; j < k; j++) at += 3 * (ZONED.includes(j) ? 3 : 1) * (BLINKS.includes(j) ? 2 : 1); const zs = ZONED.includes(k) ? 3 : 1, fs = BLINKS.includes(k) ? 2 : 1; return smallOnes()[at + v * zs * fs + (ZONED.includes(k) ? LANDS.indexOf(z) : 0) * fs + (f % fs)](); };
+const beast = (name, k, every, air = 0) => [name, f => smallOnes().at(-8 + k * 2 + (f & 1))(), { d: 3, n: 2, every, air }];
 // ---- wire snakes (drawn straight onto the screen)
 const snake = i => paint((g, x, y, f) => M.snake(g.ctx, { dir: 0, body: Array.from({ length: 14 }, (_, j) => [52 - j * 9, Math.round(Math.sin(j * 0.7 + f * 1.05) * 14)]) }, i, -x, -(y - 24), f * 6));
 // ---- the Bug, on its old desktop (the game draws it 1.6 times as big as its own dots)
@@ -26,13 +26,13 @@ const desk = (name, set, [bx, by, bw, bh], o = {}) => [name, paint((g, x, y, f) 
 }), o];
 const HM = { x: 2150, y: 700 };
 
-const SAND = [3000, 3880], ASH = [4840, 3000], GLASS = [4680, 520], RUST = [1000, 2920], BOARD = [2760, 840]; // a clean stretch of each country (the hall paints it without the machines)
+const SAND = [3000, 3880], ASH = [4840, 3000], RUST = [1000, 2920], BOARD = [2760, 840]; // a clean stretch of each country (the hall paints it without the machines)
 const big = (name, k, n) => many(name, n, v => giant(k, v), D);
 export default [
   ['ANIMALS AND FOES', SAND, [
     ['BUG', f => M.bug(f & 1), { d: 3, n: 2, every: 6 }], ['STATIC MOTH', f => M.moth(f & 3), { d: 3, n: 4, every: 5, air: 36 }],
     ['RED WIRE SNAKE', snake(0), { n: 6, every: 7 }], ['BLUE WIRE SNAKE', snake(1), { n: 6, every: 7 }], ['YELLOW WIRE SNAKE', snake(2), { n: 6, every: 7 }], ['PURPLE WIRE SNAKE', snake(3), { n: 6, every: 7 }],
-    beast('CURSOR MOUSE', 0, 8), beast('PIXEL CRAB', 1, 8), beast('GLOWFLY', 2, 4, 30), beast('SOLDER SNAIL', 3, 16), beast('HOVER DRONE', 4, 4, 34),
+    beast('CURSOR MOUSE', 0, 8), beast('GLOWFLY', 1, 4, 30), beast('SOLDER SNAIL', 2, 16), beast('HOVER DRONE', 3, 4, 34),
   ]],
   ['THE BUG IN THE VAULT', BOARD, [
     bug('THE BUG', {}), bug('THE BUG, STUNNED', { stunT: 200 }), bug('BUG COPY', { copy: true }),
@@ -60,11 +60,10 @@ export default [
   ]],
   ['BLACK SAND GROWTH', SAND, [...big('HORSESHOE MAGNET', 'shoe', 2), ...big('GROUND ROD', 'rod', 2), ...big('GIANT COIL', 'coil', 2)]],
   ['ASH HEAT SINKS', ASH, [...big('FIN BLOCK', 'fins', 4), ...big('BIG FAN', 'fan', 2), ...big('PLATE STACK', 'stack', 2)]],
-  ['GLASS COUNTRY', GLASS, [...big('GLASS PANE', 'pane', 4), ...big('GLASS SHARDS', 'shard', 3), ...big('GLASS TUBE', 'tube', 2)]],
   ['RUST COUNTRY', RUST, [...big('GIANT COG', 'cog', 3), ...big('GIANT SCREW', 'screw', 3), ...big('CABLE TRUNK', 'trunk', 2), ...big('SCRAP MOUND', 'heap', 2)]],
   ['CHIPS AND PARTS', BOARD, [...big('CHIP HOUSE', 'chip', 4), ...big('CAPACITOR TOWER', 'can', 4), ...big('GIANT RESISTOR', 'ohm', 3), ...big('CRYSTAL CAN', 'xtal', 2)]],
   ['SMALL THINGS', SAND, [
-    ['CHIPS OF SAND GLASS', () => small(0, 0, 0), D], ['CLINKER BITS', () => small(0, 1, 1), D], ['GLASS SPLINTERS', () => small(0, 2, 2), D], ['LOOSE BOLTS', () => small(0, 0, 4), D],
+    ['CHIPS OF SAND GLASS', () => small(0, 0, 0), D], ['CLINKER BITS', () => small(0, 1, 1), D], ['LOOSE BOLTS', () => small(0, 1, 0), D],
     ['BLACK GLASS ROCK', () => small(1, 0, 0), D], ['BLACK GLASS ROCK 2', () => small(1, 1, 0), D], ['RUST ROCK', () => small(1, 2, 3), D],
     ['RED CABLE COIL', () => small(2, 0), D], ['BLUE CABLE COIL', () => small(2, 1), D], ['YELLOW CABLE COIL', () => small(2, 2), D],
     ['OLD MONITOR', f => small(3, 0, 0, f), { d: 4, n: 2, every: 16 }], ['OLD MONITOR 2', f => small(3, 1, 0, f), { d: 4, n: 2, every: 16 }],

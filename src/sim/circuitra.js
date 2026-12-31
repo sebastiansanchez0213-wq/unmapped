@@ -48,11 +48,11 @@ export const beachCell = (x, y) => {
   for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) if (seaCell(x + i, y + j)) return true;
   return false;
 };
-// The five countries: 0 black sand, 1 ash, 2 glass, 3 rust, 4 circuit board. Each spot belongs to the nearest of these
+// The four countries: 0 black sand, 1 ash, 3 rust, 4 circuit board (2 has left the game). Each spot belongs to the nearest of these
 // places (px, unmirrored), with the borders pushed about by noise; along the sea it is black sand everywhere.
 const COUNTRY = [
   [3000, 2350, 4], [3150, 1450, 4], [2850, 480, 4], [7700, 700, 4], [6100, 3400, 4], [1500, 2700, 3], [450, 2150, 3], [7600, 2200, 3], [9300, 3700, 3],
-  [250, 450, 1], [1300, 850, 1], [4700, 3200, 1], [9100, 2100, 1], [4350, 350, 2], [4950, 1200, 2], [9450, 650, 2], [6300, 550, 0], [6050, 1950, 0], [3000, 3500, 0], [7700, 3650, 0],
+  [250, 450, 1], [1300, 850, 1], [4700, 3200, 1], [9100, 2100, 1], [4350, 350, 4], [4950, 1200, 4], [9450, 650, 0], [6300, 550, 0], [6050, 1950, 0], [3000, 3500, 0], [7700, 3650, 0],
 ];
 export function regionAt(x, y) {
   if (SHORE[Math.max(0, Math.min(CX - 1, Math.floor(x / CELL)))] * CELL - y < 170 + noise(x / 260, 7.5, 72) * 200) return 0;
@@ -71,7 +71,7 @@ function landCell(cx, cy) {
   return [cx * CELL + 5, y * CELL + 5];
 }
 
-const TERM = [3130, 1950], MEM = [1400, 900], ANT = [4700, 900], CPU = [3000, 520], VAULT = [2660, 670];
+const TERM = [3130, 1950], MEM = [1400, 900], ANT = [8200, 800], CPU = [3000, 520], VAULT = [2660, 670];
 const CORE = [1800, Math.min(SHORE[180] * CELL - 260, 2200)];
 export const PLACE = { term: TERM, core: CORE, mem: MEM, ant: ANT, cpu: CPU, vault: VAULT };
 const NODES = [TERM, CORE, MEM, ANT, CPU];
@@ -110,11 +110,10 @@ export const BIG = {
   chip: [[66, 34], [62, 38], [84, 26], [56, 30], [60, 34]], can: [[28, 12], [22, 10], [34, 14], [24, 10]], ohm: [[62, 8], [54, 8], [70, 9]], xtal: [[40, 14], [34, 12]],
   cog: [[70, 16], [52, 14], [84, 18]], screw: [[18, 9], [16, 8], [20, 9]], trunk: [[92, 24], [74, 22]], heap: [[64, 24], [48, 20]],
   fins: [[60, 24], [46, 22], [76, 22], [40, 20]], fan: [[58, 30], [50, 26]], stack: [[34, 14], [40, 16]],
-  pane: [[56, 10], [44, 10], [70, 12], [38, 9]], shard: [[30, 10], [40, 12], [26, 10]], tube: [[72, 26], [60, 24]],
   shoe: [[52, 12], [44, 12]], rod: [[20, 10], [24, 12]], coil: [[58, 22], [46, 20]],
 };
-const LIVES = [[['shoe', 3], ['rod', 4], ['coil', 3]], [['fins', 6], ['stack', 2], ['fan', 2]], [['pane', 5], ['shard', 4], ['tube', 2]], [['cog', 4], ['screw', 5], ['trunk', 2], ['heap', 3]], [['chip', 5], ['can', 5], ['ohm', 3], ['xtal', 2]]];
-const LEAD = [['shoe', 'coil', 'shoe'], ['fins', 'fan', 'stack', 'fins'], ['tube', 'pane'], ['cog', 'heap', 'trunk'], ['chip']]; // the biggest of a stand goes down first
+const LIVES = [[['shoe', 3], ['rod', 4], ['coil', 3]], [['fins', 6], ['stack', 2], ['fan', 2]], [], [['cog', 4], ['screw', 5], ['trunk', 2], ['heap', 3]], [['chip', 5], ['can', 5], ['ohm', 3], ['xtal', 2]]];
+const LEAD = [['shoe', 'coil', 'shoe'], ['fins', 'fan', 'stack', 'fins'], [], ['cog', 'heap', 'trunk'], ['chip']]; // the biggest of a stand goes down first
 const NEAR_PAD = [['chip', 0, 2700, 2330], ['chip', 1, 2580, 2690], ['can', 0, 3350, 2290], ['can', 1, 3450, 2345], ['ohm', 0, 3330, 2590], ['chip', 2, 3560, 2140], ['can', 2, 2480, 2380], ['chip', 3, 2640, 2020], ['xtal', 0, 2790, 2880], ['chip', 4, 3150, 2960]];
 /** The story's places as they lie on the screen, both ways up, each with about half its width: nothing big may stand in front of them, nothing small on them. */
 let sights = null;
@@ -123,7 +122,7 @@ const inSight = () => sights ??= [false, true].flatMap(flip => {
   return [[...put(TERM), 70], [...put(CORE), 80], [...put(MEM), 130], [...put(ANT), 100], [...put(CPU), 215], [...put(VAULT), 80], ...[0, 1, 2, 3].map(k => [...simonPad(ws, k), 60]), ...[30, 90, 150].map(y => [gx + 120, gy + y, 150]),
     ...TPAD.map(p => [...put(p), 70]), ...PICKUPS().map(p => [...put([p.x, p.y]), 50])].map(([x, y, r]) => ({ flip, x, y, r }));
 });
-const LOWER = { ohm: 160, xtal: 190, heap: 180, shard: 200, coil: 180 }; // how far up the screen it reaches from its foot; the rest 260
+const LOWER = { ohm: 160, xtal: 190, heap: 180, coil: 180 }; // how far up the screen it reaches from its foot; the rest 260
 export const hides = (k, v, x, y) => inSight().find(s => { const f = Y(s, y); return Math.abs(s.x - x) < BIG[k][v][0] * 2 + s.r && f > s.y - 30 && f - (LOWER[k] ?? 260) < s.y + 40; });
 const PEN = 600;
 let bigs = null, pens = null;
@@ -254,6 +253,23 @@ const count = list => list.filter(Boolean).length;
 export const rot = m => ((m << 1) | (m >> 3)) & 15;
 export const nodesOn = ws => ws.coreOn && ws.memOn && ws.antOn;
 export const stage = ws => (!ws.talked ? 0 : !nodesOn(ws) ? 1 : !ws.rebooted ? 2 : 3);
+// The bugs to debug lie all over the land: two count in the west, two in the middle and two in the east.
+export const BUGS = 6;
+const AREA = ['WEST', 'MIDDLE', 'EAST'], EACH = 2;
+export const areaOf = x => (x < 3400 ? 0 : x < 6700 ? 1 : 2);
+/** How many count so far in each area. (A save from before they were told apart keeps its number, the west filled first.) */
+export const tally = ws => ws.areas ?? AREA.map((_, a) => Math.max(0, Math.min(EACH, (ws.debugged ?? 0) - a * EACH)));
+const bugsDone = ws => tally(ws).reduce((a, b) => a + b, 0);
+const bugsLeft = ws => AREA.filter((_, a) => tally(ws)[a] < EACH).join(', ');
+/** A bug is debugged, by hand or by a blow (movehits.js). */
+export function debug(ws, b, player) {
+  b.dead = 3000;
+  const a = areaOf(b.hx ?? b.x), areas = ws.areas ??= tally(ws);
+  if (areas[a] < EACH) { areas[a]++; ws.debugged = bugsDone(ws); say(player, `DEBUGGED (${ws.debugged}/${BUGS})`); } else say(player, bugsLeft(ws) ? `DEBUGGED. ENOUGH OF THESE: THE REST ARE ${bugsLeft(ws)}` : 'DEBUGGED');
+}
+/** What still keeps the vault shut. */
+export const shutBy = ws => [!ws.rebooted && 'REBOOT ROOT', bugsDone(ws) < BUGS && `DEBUG ${BUGS - bugsDone(ws)} BUGS (${bugsLeft(ws)})`, count(ws.seen) < 5 && `VISIT THE OTHER NODES (${count(ws.seen)}/5)`].filter(Boolean);
+export const vaultOpen = ws => ws.bugBeaten || !shutBy(ws).length;
 export const padOn = (ws, k) => k === 0 || (k === 1 && ws.coreOn) || (k === 2 && ws.memOn) || (k === 3 && ws.antOn) || (k === 4 && (ws.rebooted || nodesOn(ws)));
 const nextPad = (ws, k) => { for (let j = 1; j <= 5; j++) { const q = (k + j) % 5; if (padOn(ws, q)) return q; } return k; };
 
@@ -295,7 +311,7 @@ export function moth(ws, k, tick) {
 }
 
 const PICKUPS = () => [
-  { what: 'rod', ...cellSpot(150, 230) }, { what: 'shard', ...cellSpot(440, 150) }, { what: 'shard', ...cellSpot(220, 120) }, { what: 'shard', ...cellSpot(390, 210) },
+  { what: 'rod', ...cellSpot(150, 230) }, { what: 'shard', ...cellSpot(220, 120) }, { what: 'shard', ...cellSpot(590, 345) }, { what: 'shard', ...cellSpot(900, 270) },
 ];
 function cellSpot(cx, cy) { const [x, y] = landCell(cx, cy); return { x, y }; }
 
@@ -380,12 +396,14 @@ function talkTerminal(ws, player) {
     ws.talked = true;
     return tell(player, '> HELLO, USER.  > THIS PLANET IS A COMPUTER. I AM ITS LAST TERMINAL. THE SPARKS YOU SEE ARE ALL THAT IS LEFT OF ITS THOUGHTS.',
       `> ROOT, THE GREAT CPU IN THE ${north}, CRASHED LONG AGO. SOMETHING GOT IN. TO REBOOT IT, BRING ITS NODES BACK ONLINE:`,
-      `> POWER: THE CORE BY THE ELECTRIC SEA, WEST.  > MEMORY: THE BANK, ${north}-WEST.  > SIGNAL: THE ANTENNA, ${north}-EAST.`,
-      '> DO THEM IN ANY ORDER. FOLLOW THE TRACES IN THE SAND. EACH NODE THAT WAKES LIGHTS ITS TELEPORT PAD. AND WATCH FOR BUGS.');
+      `> POWER: THE CORE BY THE ELECTRIC SEA, WEST.  > MEMORY: THE BANK, ${north}-WEST.  > SIGNAL: THE ANTENNA, FAR IN THE ${north}-EAST.`,
+      '> DO THEM IN ANY ORDER. FOLLOW THE TRACES IN THE SAND. EACH NODE THAT WAKES LIGHTS ITS TELEPORT PAD.', '> AND DEBUG THE BUGS: TWO IN THE WEST, TWO IN THE MIDDLE, TWO IN THE EAST. THE VAULT BY ROOT STAYS SHUT UNTIL ALL OF IT IS DONE.');
   }
+  if (ws.rebooted && !vaultOpen(ws)) return tell(player, `> ROOT IS AWAKE. THE THING THAT KILLED IT IS SHUT IN THE VAULT.  > BEFORE IT OPENS: ${shutBy(ws).join(', ')}.`);
+  if (ws.rebooted && !ws.bugBeaten) return tell(player, '> THE VAULT BY ROOT IS OPEN. THE BUG IS IN THERE. DELETE IT.');
   if (ws.rebooted) return tell(player, '> REBOOT COMPLETE. ALL SYSTEMS NOMINAL. THANK YOU, USER. >_');
   if (nodesOn(ws)) return tell(player, '> ALL NODES ONLINE. GO TO ROOT AND BOOT IT. > WARNING: THE THING THAT KILLED IT MAY STILL BE INSIDE.');
-  tell(player, `> NODES ONLINE: ${count([ws.coreOn, ws.memOn, ws.antOn])}/3. ${ws.coreOn ? '' : "> THE CORE'S SOCKET TAKES A GROUNDING ROD. TURN ITS TILES UNTIL THE CURRENT RUNS THROUGH. "}${ws.memOn ? '' : '> THE MEMORY BANK NEEDS 3 DATA SHARDS. THEY LIE OUT ON THE SAND. '}${ws.antOn ? '' : '> THE ANTENNA WANTS ITS SIGNAL REPEATED, PAD BY PAD.'}`);
+  tell(player, `> NODES ONLINE: ${count([ws.coreOn, ws.memOn, ws.antOn])}/3. ${ws.coreOn ? '' : "> THE CORE'S SOCKET TAKES A GROUNDING ROD. TURN ITS TILES UNTIL THE CURRENT RUNS THROUGH. "}${ws.memOn ? '' : '> THE MEMORY BANK NEEDS 3 DATA SHARDS. ONE LIES NORTH-WEST, ONE IN THE MIDDLE, ONE FAR EAST. '}${ws.antOn ? '' : '> THE ANTENNA WANTS ITS SIGNAL REPEATED, PAD BY PAD.'}`);
 }
 
 const newSimon = (state, round, wait) => ({ round, seq: Array.from({ length: 12 }, () => Math.floor(nextRandom(state) * 4)), show: 0, t: wait, in: -1, last: -1, lit: -1, litT: 0 });
@@ -406,7 +424,7 @@ function use(state, ws, player) {
     say(player, 'WATCH THE PADS, THEN STEP ON THEM IN THE SAME ORDER');
   } else if (t.vault) {
     if (ws.bugBeaten) say(player, 'THE VAULT IS QUIET NOW. THE BUG IS GONE.');
-    else if (!ws.rebooted) say(player, 'SEALED. ROOT MUST BE AWAKE TO OPEN IT.');
+    else if (!vaultOpen(ws)) say(player, `SHUT. FIRST: ${shutBy(ws).join(', ')}`);
     else if (!state.primer.bag.includes('root_key')) say(player, 'THE LOCK WANTS THE ROOT KEY.');
     else player.mini = { n: (player.mini?.n ?? 0) + 1, id: 'bug' };
   } else if (t.cpu) {
@@ -424,9 +442,7 @@ function use(state, ws, player) {
     gain(state, player, p.what === 'rod' ? 'grounding_rod' : 'data_shard');
     if (p.what === 'rod') { ws.rod = true; say(player, 'A GROUNDING ROD'); } else { ws.shards++; say(player, `A DATA SHARD (${ws.shards}/3)`); }
   } else if (t.bug !== undefined) {
-    ws.bugs[t.bug].dead = 3000;
-    ws.debugged++;
-    say(player, 'DEBUGGED');
+    debug(ws, ws.bugs[t.bug], player);
   }
 }
 
@@ -600,6 +616,7 @@ export const circuitra = {
     if (out.length === 0) return;
     animals(state, ws, out);
     simon(state, ws, out);
+    if (!ws.opened && vaultOpen(ws) && !out.some(p => p.choice)) { ws.opened = true; if (!ws.bugBeaten) for (const p of out) say(p, 'THE VAULT BY ROOT HAS OPENED'); }
     if (ws.boot && ++ws.boot >= 200) {
       ws.boot = 0;
       ws.rebooted = true;
@@ -640,15 +657,11 @@ export const circuitra = {
   use,
 
   objectives(ws) {
-    const st = stage(ws), seen = count(ws.seen), bugs = Math.min(6, ws.debugged);
-    const rows = [[st >= 3 ? 'STORY: DONE' : `STORY ${st + 1}/3: ${STAGE[st]}`, st >= 3, true]];
-    if (st === 1) {
-      rows.push(['POWER CORE (WEST, BY THE SEA)', ws.coreOn, true], [`ANTENNA: REPEAT ITS SIGNAL (EAST)`, ws.antOn, true],
-        [`MEMORY BANK: 3 DATA SHARDS (WEST) (${ws.shards}/3)`, ws.memOn, true]);
-    }
-    if (ws.rebooted) rows.push([ws.bugBeaten ? 'THE BUG: DELETED' : 'FINAL: THE VAULT BY ROOT. DELETE THE BUG', ws.bugBeaten, true]);
-    rows.push([bugs >= 6 ? 'BUGS: 6 DEBUGGED' : `DEBUG 6 BUGS: E WHEN CLOSE (${bugs}/6)`, bugs >= 6]);
-    rows.push([seen >= 5 ? 'NODES: ALL 5 VISITED' : `VISIT ALL 5 NODES (${seen}/5)`, seen >= 5]);
+    const st = stage(ws), seen = count(ws.seen), bugs = bugsDone(ws); // (short: all of it has to fit on the page)
+    const rows = st === 1 ? [['POWER CORE: WEST, BY THE SEA', ws.coreOn], [`MEMORY: 3 DATA SHARDS (${ws.shards}/3)`, ws.memOn], ['ANTENNA: FAR EAST', ws.antOn]] : [[STAGE[st], st >= 3]];
+    rows.push([bugs >= BUGS ? 'BUGS: 6 DEBUGGED' : `DEBUG 6 BUGS (${bugs}/6): ${bugsLeft(ws)}`, bugs >= BUGS]);
+    rows.push([`VISIT 5 NODES (${seen}/5)`, seen >= 5]);
+    rows.push([ws.bugBeaten ? 'THE BUG: DELETED' : vaultOpen(ws) ? 'THE VAULT BY ROOT IS OPEN: DELETE THE BUG' : 'THE BUG: VAULT SHUT UNTIL ALL IS DONE', !!ws.bugBeaten]);
     return rows;
   },
 
@@ -666,7 +679,9 @@ export const circuitra = {
     }
     if (!ws.antOn) return to(ANT, 'ANTENNA');
     if (!ws.rebooted) return to(CPU, 'ROOT');
-    return ws.bugBeaten ? null : to(VAULT, 'THE VAULT');
+    if (ws.bugBeaten) return null;
+    const bug = bugsDone(ws) < BUGS && ws.bugs.find(b => !b.dead && tally(ws)[areaOf(b.hx)] < EACH);
+    return bug ? [bug.x, bug.y, 'A BUG'] : to(VAULT, 'THE VAULT');
   },
 
   music: (ws, player) => (player?.mini?.id ? 'pause_boss' : ws.rebooted ? 'circuitra_online' : 'circuitra'),

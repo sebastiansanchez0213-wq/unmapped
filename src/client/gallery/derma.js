@@ -6,12 +6,13 @@ import { spot, hash } from '../../sim/smallplanet.js';
 import { stateOf } from '../../sim/testworld.js';
 import * as P from '../dermabeastdots.js';
 import { standingBeasts, paintBeasts } from '../dermabeastart.js';
-import { standingBrutes } from '../dermabruteart.js';
 import { standingLife } from '../dermalife.js';
 import { standingFlora } from '../dermaflora.js';
 import { paintOdd, standingOdd } from '../dermaodd.js';
 import { drawSight, drawCurio, drawFind, drawTame } from '../dermafolk.js';
 import { ART } from '../worldart.js';
+import { poses, patches } from '../parasiteart.js';
+import { drawCrewMember } from '../outfitart.js';
 import { paint } from './kit.js';
 
 // a piece whose foot is simply the bottom middle of what was painted
@@ -27,14 +28,8 @@ const beast = (kind, mode, more = {}) => low(paint((g, x, y, f) => {
 const under = low(paint((g, x, y, f) => paintBeasts(g, { beasts: [{ kind: 'listener', x: X, y: Y, mode: 'rest', timer: 0 }] }, X - x, Y - y + 60, 900 + f * 5)));
 const husk = v => () => P.husk(v);
 
-// ---- the brutes
-const brute = (kind, mode, more = {}) => low(paint((g, x, y, f) => {
-  const b = { kind, x: X, y: Y, hp: 3, mode, timer: 20, hurt: 0, face: 1, aim: [X, Y - 30], ...more };
-  standingBrutes(g, { brutes: [b] }, X - x, Y - y, 900 + f * 6, null)[0]?.draw();
-}));
-
 // ---- the small ones: found where a herd of that kind really lives (the same sum as dermalife.js makes)
-const HOME = [['finger', 'mite', 'finger'], ['louse', 'mite'], ['mite', 'finger'], ['freckle'], ['downy'], ['stitcher'], ['crab'], ['worm'], ['limpet']];
+const HOME = [['finger', 'mite', 'finger'], ['louse', 'mite'], ['mite', 'finger'], ['freckle'], ['downy'], ['mite', 'finger'], ['crab'], ['worm'], ['limpet']];
 function herds(kind) {
   const out = [];
   for (let j = 1; j < 20 && out.length < 8; j++) for (let i = 1; i < 28 && out.length < 8; i++) {
@@ -80,7 +75,17 @@ const ground = (x, y) => patch(() => [x, y]);
 // calm pieces of each kind of skin: no pools, no oddities, next to nothing growing
 const FAIR = [12800, 14848], SCALP = [8704, 6656], FRECK = [16896, 6144], SCARS = [22272, 16384], DRY = [1280, 5120], NAILS = [20480, 5120];
 
+// ---- the Parasite, its tunnels, and the skin on your suit
+const worm = f => () => f(poses), skinned = n => low(paint((g, x, y) => { drawCrewMember(g.ctx, 0, x, y - 30, 60, 'down', false, 0); patches(g.ctx, { tale: { stage: n } }, { face: 'down' }, x, y - 30); }));
+
 export default [
+  ['THE PARASITE', FAIR, [
+    ['PARASITE, RISEN', f => poses.up([0, 1, 2, 1][f], 0), { d: 6, n: 4, every: 10 }], ['PARASITE, HOOKS SHUT', worm(p => p.up(1, 1)), { d: 6 }], ['PARASITE, HIT', worm(p => p.up(1, 0, 1)), { d: 6 }],
+    ['PARASITE, LYING', worm(p => p.lie(0)), { d: 6 }], ['PARASITE, THROWN DOWN', worm(p => p.lie(3)), { d: 6 }],
+    ['LUMP UNDER THE SKIN', f => poses.bulge(1, f), { d: 6, n: 3, every: 7 }], ['SWELLING GROUND', f => poses.bulge(2, f), { d: 6, n: 3, every: 4 }],
+    ['TUNNEL MOUTH', worm(p => p.hole(0)), { d: 6 }], ['MOUTH, HALF SHUT', worm(p => p.hole(2)), { d: 6 }], ['MOUTH, SHUT', worm(p => p.hole(4)), { d: 6 }], ['PORE, PUSHED UP', f => poses.pore(1 + f), { d: 6, n: 2, every: 9 }],
+    ['DRY FLAKE', worm(p => p.flake(0)), { d: 6 }], ['RING OF FOLDS', worm(p => p.ring()), { d: 6 }], ...[1, 2, 3, 4].map(n => [`SKIN ON YOUR SUIT ${n}`, skinned(n), {}]),
+  ]],
   ['THE FOUR IN THE SKIN', FAIR, [
     ['CRAWLING SPINE', beast('spine', 'hunt'), { n: 6, every: 6 }], ['SPINE, REARING', beast('spine', 'rear'), Q],
     ['STARER', beast('starer', 'frozen'), { n: 1 }], ['STARER, RUNNING', beast('starer', 'hunt'), { n: 6, every: 5 }], ['STARER, BLINKING', beast('starer', 'blink'), { n: 1 }],
@@ -88,14 +93,9 @@ export default [
     ['LEAPER', beast('leaper', 'rest'), { n: 6, every: 9 }], ['LEAPER, CROUCHING', beast('leaper', 'crouch'), Q], ['LEAPER, ON ITS BACK', beast('leaper', 'tangled'), { n: 6, every: 5 }],
     ['DEAD BEAST', husk(0), { d: 4 }],
   ]],
-  ['THE BRUTES', FAIR, [
-    ['KNUCKLE HULK', brute('knuckle', 'walk'), { n: 4, every: 11 }], ['HULK, REARING', brute('knuckle', 'windup', { timer: 12 }), {}], ['HULK, SLAMMING', brute('knuckle', 'slam'), {}], ['HULK, STUCK', brute('knuckle', 'stuck'), { n: 4, every: 8 }],
-    ['GAPING MOUND', brute('gulper', 'idle'), { n: 6, every: 9 }], ['MOUND, GAPING', brute('gulper', 'gape', { timer: 12 }), {}], ['MOUND, TONGUE OUT', brute('gulper', 'lash', { aim: [X + 230, Y] }), {}],
-    ['BRISTLE BULL', brute('bull', 'walk'), { n: 4, every: 11 }], ['BULL, PAWING', brute('bull', 'paw'), Q], ['BULL, CHARGING', brute('bull', 'charge'), { n: 4, every: 4 }], ['BULL, DAZED', brute('bull', 'dazed'), { n: 6, every: 7 }],
-  ]],
   ['LITTLE CREATURES', FAIR, [
     ['FINGER SPROUT 1', small('finger', 0), Q], ['FINGER SPROUT 2', small('finger', 1), Q], ['MARCHING MITE', small('mite', 0), Q],
-    ['BIG LOUSE', small('louse', 0), Q], ['FRECKLE BUG', small('freckle', 0), {}], ['DOWNY', small('downy', 0), {}], ['STITCHER', small('stitcher', 0), Q],
+    ['BIG LOUSE', small('louse', 0), Q], ['FRECKLE BUG', small('freckle', 0), {}], ['DOWNY', small('downy', 0), {}],
     ['SKIN CRAB', small('crab', 0), Q], ['SKIN WORM', small('worm', 0), Q], ['LIMPET 1', small('limpet', 0), {}], ['LIMPET 2', small('limpet', 1), {}],
     ['SKIN MOTH', tame(0, 0), { n: 2, every: 7, air: 30 }], ['PORE WORM', tame(1), { n: 2, every: 16 }], ['DUST MITE', tame(2), { n: 2, every: 9 }], ['FUZZ HOPPER', tame(3), {}], ['HOPPER, JUMPING', tame(3, 9), {}],
   ]],
@@ -125,8 +125,8 @@ export default [
     ['FALLEN EYELASH', sight(0)], ['BOUNCING BLISTER', sight(1)], ['SWEAT SPRING', sight(2), { n: 3, every: 16 }], ['OLD SPLINTER', sight(3)], ['TICKLE PATCH', sight(4)], ['DRUM MEMBRANE', sight(5)],
   ]],
   ['POOLS AND GROUND', null, [
-    ['SWEAT POOL 1', poolPiece(0)], ['SWEAT POOL 2', poolPiece(1)], ['FAIR SKIN', ground(...FAIR)], ['SCALP SKIN', ground(9411, 4671)], ['THE WHORL', ground(6547, 4262)], ['FRECKLES', ground(13502, 4671)],
-    ['GOOSE BUMP SKIN', ground(1229, 1100)], ['SCAR LINES', ground(18411, 11216)], ['CRACKED DRY SKIN', ground(1638, 5080)], ['VEIN SKIN', ground(7365, 11625)], ['NAIL GROUND', ground(19229, 5080)],
+    ['SWEAT POOL 1', poolPiece(0)], ['SWEAT POOL 2', poolPiece(1)], ['FAIR SKIN', ground(...FAIR)], ['SCALP SKIN', ground(9411, 4671)], ['THE FINGERTIP', ground(6547, 4262)], ['FRECKLES', ground(13502, 4671)],
+    ['GOOSE BUMP SKIN', ground(1229, 1100)], ['SCAR LINES', ground(18411, 11216)], ['CREASED SKIN', ground(1638, 5080)], ['SKIN OVER VEINS', ground(7365, 11625)],
   ]],
   ['THINGS TO FIND', null, [
     ['SALT GRAINS', find('coins', 0.02)], ['SWOLLEN POUCH', find('cache', 0.02)], ['SCAB CRUST', find('heap', 0.001)],

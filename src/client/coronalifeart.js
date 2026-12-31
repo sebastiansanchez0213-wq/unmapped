@@ -6,11 +6,8 @@ import * as M from '../sim/coronamap.js';
 import * as C from '../sim/corona.js';
 import { frame, centred, standing } from './gameart.js';
 import { apart } from './apart.js';
-import { plant, shade } from './coronaplants.js';
-import { picture, stamp, tone, dot, line, poly, lump, bar } from './dots.js';
-import { beast, WIDE as WIDEST } from './coronabeasts.js';
 
-// ---- what each country grows for itself, in groups with open ground between (the same in the same place every time)
+// ---- the plants painted into the ground (the same in the same place every time) ----
 
 const CELL = 170;
 function hash(x, y, s) {
@@ -18,13 +15,44 @@ function hash(x, y, s) {
   h = Math.imul(h ^ (h >>> 13), 1274126177);
   return (h ^ (h >>> 16)) & 0x7fffffff;
 }
-const WIDE = [[24, 18, 32, 14], [22, 24, 26, 14], [34, 24, 22, 32], [18, 18, 24, 28]]; // their shadows, in dots
-export const plantsIn = (camX, camY) => C.sceneryIn(camX - 120, camY - 20, camX + VIEW_W + 120, camY + VIEW_H + 200).map(p => ({ x: p.x, y: p.y, image: plant(p.b, p.kind, p.v), wide: WIDE[p.b][p.kind] }));
+const onRoad = (x, y) => { const q = M.vessels.at(x, y); return !!q && q[1] <= 0; };
+
+const planted = new Map();
+function plantIn(ci, cj) {
+  const key = `${ci},${cj}`;
+  let p = planted.get(key);
+  if (p !== undefined) return p;
+  p = null;
+  const h = hash(ci, cj, 17), x = ci * CELL + 25 + (h % 120), y = cj * CELL + 30 + ((h >>> 8) % 115);
+  const biome = M.biome(x, y);
+  if (h % 100 < (biome === M.VEINS ? 44 : biome === M.SCAR ? 26 : biome === M.BRUISE ? 40 : 34)
+    && !onRoad(x, y + 10) && !onRoad(x, y - 40) && !onRoad(x - 30, y) && !onRoad(x + 30, y)
+    && Math.hypot(x - C.corona.pad.x, y - C.corona.pad.y) >= 220 && !M.mouths.some(m => Math.hypot(x - m[0], y - m[1]) < 190)) {
+    const r = (h >>> 11) % 100;
+    // each country grows its own mix: 0 flesh tree, 1 artery palm, 2 polyps, 3 valve flower, 4 flesh bush, 5 gristle rock
+    const kind = biome === M.VEINS ? (r < 34 ? 0 : r < 62 ? 1 : r < 82 ? 2 : 3)
+      : biome === M.SCAR ? (r < 55 ? 5 : r < 80 ? 3 : 0)
+        : biome === M.BRUISE ? (r < 40 ? 1 : r < 70 ? 2 : 4)
+          : biome === 4 ? (r < 40 ? 2 : r < 70 ? 4 : 0)
+            : (r < 30 ? 4 : r < 58 ? 5 : r < 78 ? 2 : 3);
+    p = [x, y, kind, (h >>> 4) & 1, biome];
+  }
+  if (planted.size > 30000) planted.clear();
+  planted.set(key, p);
+  return p;
+}
 const cellsIn = (camX, camY, each) => {
   for (let cj = Math.floor((camY - 40) / CELL) - 1; cj <= Math.floor((camY + VIEW_H + 160) / CELL); cj++) {
     for (let ci = Math.floor((camX - 120) / CELL); ci <= Math.floor((camX + VIEW_W + 120) / CELL); ci++) each(ci, cj);
   }
 };
+
+export function plants(g, camX, camY) {
+  cellsIn(camX, camY, (ci, cj) => {
+    const p = plantIn(ci, cj);
+    if (p) apart(`plant ${ci},${cj}`, () => standing(g, frame(`corona/plant${p[2]}_${p[3]}_${p[4]}`, 1), p[0] - camX, p[1] - camY));
+  });
+}
 /** Clots drifting in the blood. */
 export function deepPlants(g, camX, camY) {
   cellsIn(camX, camY - C.DY, (ci, cj) => {
@@ -35,44 +63,12 @@ export function deepPlants(g, camX, camY) {
 
 // ---- the animals ----
 
-export function animals(g, camX, camY, herd, put, clock) {
-  herd.forEach((c, i) => {
-    if (c.x < camX - 90 || c.x > camX + VIEW_W + 90 || c.y < camY - 40 || c.y > camY + VIEW_H + 190) return;
-    if (WIDEST[c.sp]) shade(g.ctx, c.x + 4, c.y + 4, WIDEST[c.sp], camX, camY);
-    put(c.y, c.x, 72, 150, `herd ${i}`, () => stamp(g.ctx, beast(c, clock), c.x, c.y + 9, camX, camY, 3, !!c.left));
-  });
-}
-/** A heartsnail, in or out of its beat: a knotted red organ with a leaning spout, dragged along by one long hook over a row of stumps. */
-let snailPictures = null;
-const creeper = n => picture(`corona creeper ${n}`, 24, 17, () => {
-  const beat = n === 1, cut = n === 2, stump = (q, r, k) => ((q + 400) % 3 === 0 ? tone(k, -0.22) : k);
-  // the stumps it creeps on, no two alike, and the one long hook in front
-  for (const [x, len, lean] of [[3, 3, -2], [7, 2, 0], [10, 3, 1], [14, 2, -1]]) bar([[x, 12, 1.2], [x + lean + (beat && x % 2 ? 1 : 0), 12 + len, 0.6]], '#b88474', null, { rag: 0 });
-  bar([[13, 12, 1.8], [18, 9, 1.4], [21.5 + (beat ? 0.5 : 0), 10, 1], [21, 14, 0.5]], '#f4dcc8', null, { rag: 0 });
-  poly([[1, 13], [3, 10], [9, 11], [15, 10], [17, 12], [13, 14], [6, 13]], '#e2b49c', stump, { rag: 0 });
-  if (cut) { // only the raw cradle is left
-    poly([[4, 11], [5, 8], [7, 10], [9, 9], [11, 11], [13, 8], [14, 11]], '#8c2238', null, { rag: 0 }); dot(7, 10, '#ff9a98'); dot(11, 10, '#c83a48'); return;
-  }
-  const g = beat ? 1 : 0;
-  bar([[7, 6, 2], [5, 3 - g, 1.5], [2, 3 - g, 1.2]], '#7a64c0', stump, { rag: 0 }); dot(1, 2 - g, '#2a1040'); dot(1, 3 - g, '#2a1040');
-  lump(9, 8 - g * 0.5, 5.4 + g * 0.6, 3.6 + g * 0.7, '#c83a48', null, { rag: 0, n: 2.3, k: 0.16, ph: 2 });
-  lump(13, 6 - g, 2.8 + g * 0.4, 2.8 + g * 0.4, '#a82a40', null, { rag: 0, n: 2.4, k: 0.12, ph: 4 });
-  line(6, 7, 9, 9, '#8c2238'); line(9, 9, 12, 9, '#8c2238'); line(10, 6, 9, 9, '#8c2238');
-  dot(7, 6 - g, '#ff9a98'); dot(8, 6 - g, '#ff9a98'); dot(12, 5 - g, '#ff9a98');
-});
-export function snail(ctx, x, y, cx, cy, beat, left, cut) {
-  snailPictures ??= [creeper(0), creeper(1), creeper(2)];
-  shade(ctx, x, y + 2, 12, cx, cy);
-  stamp(ctx, snailPictures[cut ? 2 : beat ? 1 : 0], x, y + 4, cx, cy, 3, left);
-}
-/** Daylight coming down a cave mouth, in flat steps. */
-export function wayUp(ctx, x, y, cx, cy, big = 1, light = '255,216,190') {
-  for (const [r, k] of [[92 * big, 0.12], [60 * big, 0.18], [32 * big, 0.3]]) {
-    for (let j = -Math.round(r / 10) * 8; j < r * 0.8; j += 8) {
-      const w = Math.round(Math.sqrt(Math.max(0, 1 - ((j + 4) / r / 0.8) ** 2)) * r * 1.35 / 8) * 8;
-      ctx.fillStyle = `rgba(${light},${k})`;
-      ctx.fillRect(Math.round((x - w) / 4) * 4 - cx, Math.round((y + j) / 4) * 4 - cy, w * 2, 8);
-    }
+export function animals(g, camX, camY, herd) {
+  for (const c of [...herd].sort((a, b) => a.y - b.y)) {
+    if (c.x < camX - 90 || c.x > camX + VIEW_W + 90 || c.y < camY - 40 || c.y > camY + VIEW_H + 190) continue;
+    apart(`herd ${herd.indexOf(c)}`, () => {
+    standing(g, frame(`corona/species${c.sp}`, 10, c.biome * 2 + c.anim, { flip: !!c.left }), c.x - camX, c.y - camY);
+    });
   }
 }
 

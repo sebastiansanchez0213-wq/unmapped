@@ -7,6 +7,7 @@ import { WORLDS } from './worlds.js';
 import { FLIERS, flierAt } from './stormloom.js';
 import { targetsIn } from './works.js';
 import { WILDS, wildsOf, beastAt, BREAK } from './wilds.js';
+import { debug } from './circuitra.js';
 import { CFG, TYPES } from './deep.js';
 import * as Tide from './tidemother.js';
 import { SHARDS } from './osseon.js';
@@ -14,6 +15,7 @@ import { CUTS } from './sparkking.js';
 import { addProps } from './props.js';
 import { PAIN, HITS as SHOK_HITS } from './shokking.js';
 import { WIND_TOTAL, INTRO, DYING } from './pause.js';
+import { pay } from './dermabeasts.js';
 
 const say = (player, text) => { player.notice = text; player.noticeId = (player.noticeId ?? 0) + 1; };
 const tell = (player, ...lines) => { player.talk = { n: (player.talk?.n ?? 0) + 1, lines }; };
@@ -47,24 +49,11 @@ export function enemies(state) {
       { push: (dx, dy) => { b.vx += dx * 0.25; b.vy += dy * 0.25; }, pull: (x, y) => { b.x = x; b.y = y; }, hold: n => { b.held = Math.max(b.held, n); } });
   });
 
-  // Derma: the four that hunt you, and the big brutes
+  // Derma: the four that hunt you
   (ws.beasts ?? []).forEach((b, k) => {
     if (b.dead || !b.kind) return;
-    add(b.x, b.y, 30, 'b' + k, { ...bar(b, b.hp, 10), fight: !!b.awake }, (p, out, dmg) => { if (!wound(state, b, dmg, 10)) { b.hurt = 12; return; } b.hp--; b.hurt = 24; if (b.kind === 'spine') b.body?.pop(); if (b.hp <= 0) { Object.assign(b, { dead: true, awake: false, mode: 'dead' }); say(p, 'IT IS DEAD'); } },
+    add(b.x, b.y, 30, 'b' + k, { ...bar(b, b.hp, 10), fight: !!b.awake }, (p, out, dmg) => { if (!wound(state, b, dmg, 10)) { b.hurt = 12; return; } b.hp--; b.hurt = 24; if (b.kind === 'spine') b.body?.pop(); if (b.hp <= 0) { Object.assign(b, { dead: true, awake: false, mode: 'dead' }); say(p, `IT IS DEAD${pay(ws)}`); } },
       { pull: (x, y) => { b.x = x; b.y = y; }, push: (dx, dy) => { b.x += dx * 0.4; b.y += dy * 0.4; }, hold: n => { b.timer = Math.max(b.timer ?? 0, n); } });
-  });
-  (ws.brutes ?? []).forEach((b, k) => {
-    if (b.mode === 'dead') return;
-    add(b.x, b.y, 45, 'r' + k, bar(b, b.hp, 20), (p, out, dmg) => {
-      b.hurt = 12;
-      if (!wound(state, b, dmg, 20)) return;
-      b.hurt = 24;
-      if (--b.hp > 0) return say(p, 'IT BELLOWS');
-      Object.assign(b, { mode: 'dead', timer: 900 });
-      (ws.slain ??= {})[b.key] = true;
-      if (ws.folk) ws.folk.coins += 6;
-      say(p, 'IT IS DOWN');
-    }, { pull: (x, y) => { b.x = x; b.y = y; }, hold: n => { b.cool = Math.max(b.cool ?? 0, n); } });
   });
 
   // the lurkers and guardians of the long stories
@@ -83,22 +72,14 @@ export function enemies(state) {
     }, { pull: (x, y) => { f.x = x; f.y = y; }, hold: () => { if (f.st !== 'idle') set2(f, 'recover'); } });
   }
 
-  // Flesheng's mites, Doodlum's scribbles, Circuitra's bugs
+  // Flesheng's pests, Doodlum's scribbles, Circuitra's bugs
   for (const q of ws.pests ?? []) add(q.x, q.y, 14, 'q' + q.n, bar(q, q.hp, 8), (p, out, dmg) => { q.flash = 9; if (wound(state, q, dmg, 8) && --q.hp <= 0) ws.pests = ws.pests.filter(o => o !== q); }, { pull: (x, y) => { q.x = x; q.y = y; }, push: (dx, dy) => { q.x += dx * 0.3; q.y += dy * 0.3; } });
   (ws.hounds ?? []).forEach((h, k) => add(h.x, h.y - 10, 24, 'h' + k, bar(h, 1, 20), (p, out, dmg) => { if (!wound(state, h, dmg, 20)) return; ws.hounds = ws.hounds.filter(o => o !== h); say(p, 'RUBBED OUT!'); }, { pull: (x, y) => { h.x = x; h.y = y + 10; }, push: (dx, dy) => { h.x += dx * 0.4; h.y += dy * 0.4; } }));
   (ws.bats ?? []).forEach((b, k) => add(b.x, b.y - 30, 24, 'w' + k, bar(b, 1, 12), (p, out, dmg) => { if (!wound(state, b, dmg, 12)) return; ws.bats = ws.bats.filter(o => o !== b); say(p, 'RUBBED OUT!'); }, { pull: (x, y) => { b.x = x; b.y = y + 30; } }));
-  (ws.bugs ?? []).forEach((b, k) => { if (!b.dead) add(b.x, b.y, 24, 'g' + k, bar(b, 1, 16), (p, out, dmg) => { if (!wound(state, b, dmg, 16)) return; b.dead = 3000; ws.debugged++; say(p, 'DEBUGGED'); }, { pull: (x, y) => { b.x = x; b.y = y; } }); });
+  (ws.bugs ?? []).forEach((b, k) => { if (!b.dead) add(b.x, b.y, 24, 'g' + k, bar(b, 1, 16), (p, out, dmg) => { if (!wound(state, b, dmg, 16)) return; debug(ws, b, p); }, { pull: (x, y) => { b.x = x; b.y = y; } }); });
 
   // ---- the big ones: lives of 30 to 70 points each ----
   const boss = (x, y, r, key, o, lives, each, take) => { const per = each * 3; add(x, y, r, key, { ...bar(o, lives, per), boss: true }, (p, out, dmg) => { if (wound(state, o, dmg, per, 40)) take(p, out); }); }; // (bosses are meant to be very hard)
-  const w = ws.wr;
-  if (w && !['hidden', 'sinking'].includes(w.state)) boss(w.x, w.y, 60, 'wr', w, 3 - w.wounds, 40, p => {
-    if (++w.wounds < 3) { say(p, `WOUNDED IT ${w.wounds}/3`); return set(w, 'hunting'); }
-    Object.assign(w, { angry: false, x: w.mx, y: w.my });
-    ws.wranglerBeaten = true;
-    set(w, 'sinking');
-    say(p, 'THE WRANGLER IS BEATEN');
-  });
   const s = ws.shok;
   if (s && s.state !== 'diving') boss(s.x, s.y, 120, 'sh', s, 3 - (s.cuts ?? 0), 30, p => {
     s.cuts = (s.cuts ?? 0) + 1;

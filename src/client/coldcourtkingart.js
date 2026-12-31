@@ -1,125 +1,191 @@
-// THE KING, drawn in pieces that move by themselves, because four hundred people are working him: two boots, a robe, a
-// breastplate with a door in it, two arms, a helmet with far too many eyes in the slit. And what he does to the floor:
-// cracks, rings of ice, the shadow of a boot, the sweep of the sceptre. All 4 px a dot. Rules in sim/coldcourtking.js.
+// THE CROWN, drawn: a gold crown as big as a house on seven legs of ice, a red cushion bulging out of it, snow on its rim, and
+// the very small King on top. 6 px a dot, all on one grid. The legs are two pieces and a knee, laid from the crown to where the
+// point stands on the floor, so a foot that carries weight never slides. Leaning, spinning and tipping over are drawn again dot
+// by dot, a step at a time. Rules in sim/coldcourtking.js.
 
-import { D, tone, mix, hash, dot, get, rect, line, poly, quad, part, bar, lump, stack, snowOn, icicles, picture, stamp, rough, course, steel, grain, RED, GOLD, INK, SNOWLIT, FROST, AMBER } from './coldcourtkit.js';
-import { MACHINES, flame } from './coldcourtrooms.js';
-import { STAGE, FLOOR, LAMPS, WINCH, DROP, LIFTT, LOCK, SWING, REACH, WAVE, HEARTS, FREED, gap, ring, plate, hem } from '../sim/coldcourtking.js';
+import { STAGE, FLOOR, HEARTS, HIP, NEAR, LOCK, STUCK, AIR, ALOCK, WIND, CAGE, LIFE, BAND, ROUNDS, PILES, INTRO, alive, weak } from '../sim/coldcourtking.js';
+import { INK as NIGHT, picture, rough, dot } from './coldcourtkit.js';
 import { drawMini } from './coldcourtstaffart.js';
-import { JOBS } from '../sim/coldcourtstaff.js';
 
-const C = '#8296dc', ROBE = '#6a3a94', md = (a, n) => ((a % n) + n) % n;
-const plates = b => (x, y, c) => (md(y - b, 9) === 0 ? tone(c, -0.24) : md(y - b, 9) === 1 ? tone(c, 0.18) : hash(x >> 2, md(y, 9) >> 1, 5) < 0.06 ? tone(c, 0.12) : c);
-const goldT = (x, y, c) => (md(x * 2 + y, 9) === 0 ? tone(c, 0.3) : md(x - y, 13) === 0 ? tone(c, -0.2) : c);
-const faces = (x, y, n, s) => { for (let i = 0; i < n; i++) { const u = x + i * 5 + (hash(i, s, 3) < 0.5 ? 1 : 0), v = y + (hash(i, s, 4) < 0.4 ? 1 : 0); rect(u, v, 2, 2, '#fff4c0'); rect(u + 3, v, 2, 2, '#fff4c0'); dot(u + 1, v + 1, INK); dot(u + 3, v + 1, INK); } };
-const PIECE = {
-  boot: [26, 24, (x, b) => { poly([[x - 8, b - 1], [x - 8, b - 19], [x + 5, b - 19], [x + 6, b - 9], [x + 11, b - 6], [x + 11, b - 1]], tone(C, -0.06), plates(b)); quad(x - 9, b - 22, 16, 5, tone(C, 0.2)); quad(x - 9, b - 2, 21, 2, '#3c3c80'); rect(x - 6, b - 11, 9, 2, GOLD); }],
-  leg: [18, 24, (x, b) => { quad(x - 6, b - 22, 12, 22, C, plates(b)); quad(x - 7, b - 15, 14, 8, tone(C, 0.18)); }],
-  robe0: [84, 56, (x, b) => robe(x, b, 0)], robe1: [104, 56, (x, b) => robe(x, b, 1)],
-  chest: [60, 46, (x, b) => chest(x, b, 0)], chestL: [60, 46, (x, b) => chest(x, b, -1)], chestR: [60, 46, (x, b) => chest(x, b, 1)], chestM: [60, 46, (x, b) => chest(x, b, 2)],
-  head: [48, 40, (x, b) => head(x, b, false)], bare: [48, 40, (x, b) => head(x, b, true)],
-  arm: [30, 40, (x, b) => { quad(x - 12, b - 38, 22, 12, tone(C, 0.16), plates(b)); for (const k of [-8, 0]) rect(x + k, b - 33, 2, 2, GOLD); quad(x - 6, b - 27, 12, 17, C, plates(b)); glove(x, b); }],
-  sceptre: [22, 76, (x, b) => { quad(x - 2, b - 56, 4, 56, GOLD, goldT); for (const k of [6, 28, 46]) quad(x - 4, b - k - 4, 8, 4, tone(GOLD, 0.24)); poly([[x - 8, b - 60], [x - 6, b - 69], [x, b - 75], [x + 6, b - 69], [x + 8, b - 60], [x + 4, b - 55], [x - 4, b - 55]], '#9cc8f0', (p, q, c) => (p < x - 1 ? tone(c, 0.3) : c)); rect(x - 7, b - 57, 14, 2, GOLD); }],
-  glove: [28, 26, (x, b) => { glove(x, b - 2); quad(x - 8, b - 23, 16, 9, tone(C, 0.16), plates(b)); }],
-  heap: [130, 52, (x, b) => { // what is left when everybody has gone: his clothes
-    poly([[x - 58, b - 2], [x - 50, b - 12], [x - 28, b - 17], [x + 4, b - 13], [x + 34, b - 18], [x + 54, b - 9], [x + 60, b - 2]], ROBE, (p, q, c) => (md(p + q * 2, 11) < 2 ? tone(c, -0.3) : md(p + q * 2, 11) === 6 ? tone(c, 0.18) : c)); for (let i = -58; i < 60; i++) for (let j = 0; j < 4; j++) dot(x + i, b - 1 - j, j === 0 ? '#6c68a8' : hash((x + i) >> 1, j >> 1, 6) < 0.14 ? '#4c3c60' : '#f2eefc');
-    for (const [u, f] of [[-44, -1], [38, 1]]) { quad(x + u - 6, b - 30, 12, 22, tone(C, -0.06), plates(b)); quad(x + u - 8, b - 32, 16, 5, tone(C, 0.2)); quad(x + u - 7 + (f > 0 ? 0 : -5), b - 12, 19, 8, tone(C, -0.1)); rect(x + u - 5, b - 20, 9, 2, GOLD); }
-    poly([[x - 26, b - 8], [x - 30, b - 34], [x - 22, b - 44], [x + 12, b - 40], [x + 20, b - 32], [x + 14, b - 6]], C, plates(b)); poly([[x - 24, b - 9], [x - 24, b - 14], [x + 14, b - 11], [x + 14, b - 6]], GOLD, goldT); quad(x - 14, b - 35, 18, 20, '#241c4c'); rect(x - 12, b - 33, 1, 14, '#5c4c90'); for (const k of [-8, -2]) line(x + k, b - 35, x + k + 1, b - 24, '#e8c898'); quad(x + 4, b - 34, 7, 20, tone(C, 0.24));
-    bar([[x - 30, b - 5, 1.6], [x + 48, b - 11, 1.6]], GOLD, goldT); }],
-  string: [4, 160, (x, b) => { for (let j = 0; j < 160; j++) { dot(x, b - 1 - j, j % 5 ? '#ffd860' : '#fff6c0'); dot(x + 1, b - 1 - j, '#b07820'); } }],
+const Z = 6, INK = '#1b2054', EDGE = '#4a2038', S0 = '#f3f8ff', S1 = '#c3d4f6', I0 = '#a9dcf2', I1 = '#6fa9de', I2 = '#456fb8', I3 = '#2b4590', G0 = '#ffdf84', G1 = '#e2a838', G2 = '#a06428', R0 = '#d8485c', R1 = '#a02c50', R2 = '#f07a78', HOLE = '#3a1c48';
+const PI = Math.PI, round = Math.round, sin = Math.sin, cos = Math.cos, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+// ---- the grid: every shape is one layer with its own dark outline. (0, 0) is where the picture is hung up
+let W, H, OX, OY, base, T, turn = null;
+const kept = new Map();
+/** A picture w by h dots with its own (0, 0) at (ox, oy); kept once drawn. */
+function make(key, w, h, ox, oy, paint) {
+  let c = kept.get(key); if (c) return c;
+  W = w; H = h; OX = ox; OY = oy; base = new Array(w * h).fill(null); turn = null; paint(); turn = null;
+  c = Object.assign(document.createElement('canvas'), { width: w, height: h }); const x = c.getContext('2d');
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) if (base[j * w + i]) { x.fillStyle = base[j * w + i]; x.fillRect(i, j, 1, 1); }
+  c.ox = ox; c.oy = oy; if (kept.size > 900) kept.clear(); kept.set(key, c); return c;
+}
+const layer = (fn, ink = INK) => { T = new Array(W * H).fill(null); fn(); const t = T; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = y * W + x; if (t[i]) base[i] = t[i]; else if ((x && t[i - 1]) || (x < W - 1 && t[i + 1]) || (y && t[i - W]) || (y < H - 1 && t[i + W])) base[i] = ink; } };
+const poly = (pts, c, on) => {
+  const p = pts.map(q => { const [a, b] = turn ? turn(q[0], q[1]) : q; return [a + OX, b + OY]; }), ys = p.map(q => q[1]);
+  for (let y = Math.max(0, Math.floor(Math.min(...ys))); y <= Math.min(H - 1, Math.max(...ys)); y++) {
+    const Y = y + 0.5, xs = []; for (let i = 0; i < p.length; i++) { const [a, b] = p[i], [d, e] = p[(i + 1) % p.length]; if ((b <= Y) !== (e <= Y)) xs.push(a + (Y - b) / (e - b) * (d - a)); }
+    xs.sort((a, b) => a - b); for (let k = 0; k + 1 < xs.length; k += 2) for (let x = Math.max(0, Math.ceil(xs[k] - 0.5)); x + 0.5 < xs[k + 1] && x < W; x++) if (!on || T[y * W + x]) T[y * W + x] = c;
+  }
 };
-function glove(x, b) { quad(x - 7, b - 11, 14, 10, tone(C, -0.1)); for (let i = 0; i < 4; i++) quad(x - 7 + i * 4, b - 4, 3, 4, C); rect(x - 6, b - 11, 12, 2, GOLD); }
-function robe(x, b, out) { // heavy, ermine along the hem; out: flung to the left
-  const p = out ? [[x - 14, b - 52], [x + 26, b - 52], [x + 34, b - 8], [x + 14, b - 4], [x - 16, b - 8], [x - 44, b - 2], [x - 50, b - 14], [x - 34, b - 28]] : [[x - 20, b - 52], [x + 20, b - 52], [x + 27, b - 30], [x + 36, b - 3], [x - 36, b - 3], [x - 27, b - 30]];
-  poly(p, ROBE, (u, v, c) => { const f = md(u + Math.round((v - b) * (u - x) * 0.006) + (out ? v >> 1 : 0), 13); return f < 2 ? tone(c, -0.34) : f === 6 || f === 7 ? tone(c, 0.18) : md(u, 13) === 10 && md(v, 12) === 5 ? GOLD : c; });
-  for (let i = -52; i < 50; i++) { let y = b; while (y > b - 40 && !get(x + i, y)) y--; if (y <= b - 40) continue; for (let j = 0; j < 7; j++) dot(x + i, y - j, j === 0 ? '#6c68a8' : hash((x + i) >> 1, (y - j) >> 1, 6) < 0.12 ? '#4c3c60' : j > 5 ? '#c8c0e0' : '#f2eefc'); }
+const box = (x, y, w, h, c, on) => poly([[x, y], [x + w, y], [x + w, y + h], [x, y + h]], c, on);
+/** Hang a picture up at (x, y), in dots from the middle of the hall. */
+const hang = (ctx, c, x, y, cx, cy) => { ctx.imageSmoothingEnabled = false; ctx.drawImage(c, STAGE.x + (round(x) - c.ox) * Z - cx, STAGE.y + (round(y) - c.oy) * Z - cy, c.width * Z, c.height * Z); };
+/** Single dots, on the same grid. */
+const dots = (ctx, x, y, w, h, c, cx, cy) => { ctx.fillStyle = c; ctx.fillRect(STAGE.x + round(x) * Z - cx, STAGE.y + round(y) * Z - cy, w * Z, h * Z); };
+
+// ---- the crown itself. (0, 0): the middle of the lower edge of its band
+const A = [26, 7.5], TOP = -10, E = (v, a0, a1, r = A, n = 22) => Array.from({ length: n + 1 }, (_, k) => { const a = a0 + (a1 - a0) * k / n; return [cos(a) * r[0], v + sin(a) * r[1]]; });
+const SEAT = [0, -22], TINE = 13; // where the King sits; how long a gold point is
+const tineAt = k => [HIP[k][0], k < NEAR ? [0, 4, 4, 1][k] : -3];
+/** How the whole crown leans: lean in dots at its rim (a stair of whole dots), tip in degrees. */
+const leaning = (lean, tip) => { const a = tip * PI / 180, c = cos(a), s = sin(a); return (u, v) => (tip ? [u * c - v * s, u * s + v * c] : [u, v + round(u * lean / 22)]); };
+function tine(x, y, far, stump) {
+  const w = far ? 9 : 11, [a, b, c] = far ? [G2, G2, '#70402c'] : [G0, G1, G2];
+  if (stump) layer(() => { poly([[x - 3, y + 9], [x + 3, y + 9], [x + 3, y + 15], [x + 1, y + 13], [x - 1, y + 17], [x - 3, y + 14]], far ? I2 : I0); poly([[x, y + 9], [x + 3, y + 9], [x + 3, y + 15], [x + 1, y + 13], [x, y + 14]], far ? I3 : I2, 1); });
+  layer(() => { poly([[x - w / 2, y], [x + w / 2, y], [x + w * 0.3, y + TINE - 3], [x, y + TINE], [x - w * 0.3, y + TINE - 3]], b); poly([[x + w * 0.15, y], [x + w / 2, y], [x + w * 0.3, y + TINE - 3], [x, y + TINE]], c, 1); if (!far) poly([[x - w / 2, y], [x - w * 0.28, y], [x - w * 0.16, y + TINE - 5], [x - w * 0.3, y + TINE - 3]], a, 1); }, EDGE);
 }
-function chest(x, b, open) {
-  poly([[x - 17, b], [x - 24, b - 32], [x - 18, b - 39], [x + 18, b - 39], [x + 24, b - 32], [x + 17, b]], C, plates(b)); quad(x - 19, b - 5, 38, 5, GOLD, goldT); quad(x - 5, b - 6, 10, 7, tone(GOLD, 0.24)); poly([[x - 8, b - 26], [x, b - 34], [x + 10, b - 27], [x + 4, b - 26], [x - 1, b - 28], [x - 1, b - 18], [x + 6, b - 17], [x - 2, b - 12], [x - 9, b - 18]], '#ffe08a');
-  quad(x - 21, b - 42, 42, 6, '#f2eefc', (p, q, c) => (hash(p >> 1, q >> 1, 6) < 0.12 ? '#4c3c60' : c)); rect(x - 16, b - 38, 1, 28, tone(C, 0.4));
-  if (open) { const u = open === 2 ? x : x + open * 11; quad(u - 9, b - 34, 18, 26, '#3a1c3c', (p, q) => (q > b - 16 ? '#8c4438' : q > b - 24 ? '#64304a' : '#3a1c3c')); faces(u - 7, b - 30, 3, 1); faces(u - 6, b - 24, 2, 2); faces(u - 7, b - 18, 3, 3); quad(u + (open < 0 ? -15 : 9), b - 34, 7, 26, tone(C, 0.2)); for (const k of [-6, 5]) line(u + k, b - 40, u + k, b - 34, '#ffd860'); }
+/** lean, tip; way: the picture of the spin, 0 to 11, or -1; gone: a bit for every leg that is off; empty: its cushion has fallen out. */
+function crown({ lean = 0, tip = 0, way = -1, gone = 0, empty = 0, rang = 0 } = {}) {
+  return make(`crown ${lean} ${tip} ${way} ${gone} ${empty} ${rang}`, 84, 84, 42, 44, () => {
+    turn = leaning(lean, tip); const g = rang ? ['#fff6d0', G0, G1] : [G0, G1, G2], S = pts => pts.map(([x, y]) => [(x - 44) * 0.68, (y - 42) * 0.68]);
+    const ringed = way < 0 ? null : HIP.map((_, k) => (k + way * 7 / 12) * 2 * PI / 7);
+    if (ringed) ringed.forEach(a => { if (sin(a) < -0.1) tine(cos(a) * 21, -3, 1); }); else for (let k = NEAR; k < HIP.length; k++) tine(...tineAt(k), 1, gone >> k & 1);
+    layer(() => { poly(E(TOP, 0, 2 * PI), g[2]); poly(E(TOP, 0, 2 * PI, [23, 5.5]), HOLE, 1); }, EDGE);
+    if (!empty) layer(() => { poly(S([[12, 31], [14, 21], [20, 13], [32, 9], [46, 8], [60, 11], [70, 17], [77, 25], [79, 31], [60, 37], [28, 37]]), R0); poly(S([[79, 31], [77, 25], [70, 17], [60, 11], [55, 10], [61, 20], [62, 37]]), R1, 1); poly(S([[20, 16], [32, 10], [35, 12], [25, 19], [20, 25], [16, 25]]), R2, 1); }, '#4a1440');
+    if (ringed) ringed.forEach(a => { if (sin(a) >= -0.1) tine(cos(a) * 21, sin(a) * 5, 0); }); else for (let k = 0; k < NEAR; k++) tine(...tineAt(k), 0, gone >> k & 1);
+    layer(() => { poly([...E(TOP, PI, 0), ...E(0, 0, PI)], g[1]); poly([...E(TOP, PI, 0.95), ...E(TOP + 3, 0.95, PI)], g[0], 1); poly([...E(TOP, 0.95, 0), ...E(0, 0, 0.95)], g[2], 1); poly([...E(-2.8, 0.95, PI), ...E(0, PI, 0.95)], g[2], 1); }, EDGE);
+    // its stones, and the snow on its rim; they go round with it
+    const jewel = (x, y) => layer(() => { poly([[x, y - 5], [x + 5, y], [x, y + 5], [x - 5, y]], '#62c8f0'); poly([[x, y - 5], [x, y], [x - 5, y]], S0, 1); poly([[x + 5, y], [x, y + 5], [x, y]], I2, 1); }, EDGE), ruby = (x, y) => layer(() => { box(x - 2, y - 2, 4, 5, R0); box(x - 2, y - 2, 2, 2, R2, 1); }, EDGE);
+    if (way < 0) { jewel(0, 2); ruby(-15, 0); ruby(15, 0); } else [0, 1, 2].forEach(k => { const a = way * PI / 6 + k * 2 * PI / 3; if (sin(a) > 0.25) (k ? ruby : jewel)(round(cos(a) * 24), round(-6 + sin(a) * 8)); });
+    const drift = (p, q) => layer(() => { poly(S(p), S0); poly(S(q), S1, 1); });
+    if (way < 0 || way % 6 < 3) drift([[4, 30], [6, 23], [12, 19], [18, 19], [17, 25], [18, 32], [22, 38], [16, 39], [9, 36]], [[8, 35], [13, 33], [22, 38], [16, 39]]);
+    if (way < 0 || way % 6 > 1) drift([[60, 37], [70, 32], [77, 22], [83, 24], [84, 31], [74, 38], [62, 41]], [[62, 41], [74, 35], [84, 28], [84, 31], [74, 38]]);
+  });
 }
-function head(x, b, bare) {
-  quad(x - 13, b - 21, 26, 20, tone(C, 0.1), plates(b)); quad(x - 15, b - 23, 30, 5, tone(C, 0.24)); quad(x - 10, b - 16, 20, 6, '#1a1238'); if (!bare) faces(x - 9, b - 15, 4, 7); quad(x - 1, b - 17, 3, 16, tone(C, 0.3)); for (const s of [-8, -4, 5, 9]) rect(x + s, b - 7, 1, 3, '#2c2c70');
-  for (let i = 0; i < 5; i++) poly([[x - 15 + i * 6, b - 22], [x - 15 + i * 6, b - 26], [x - 12 + i * 6, b - 34], [x - 9 + i * 6, b - 26], [x - 9 + i * 6, b - 22]], GOLD, goldT); for (let i = 0; i < 4; i++) rect(x - 12 + i * 7, b - 25, 3, 3, ['#e8485c', '#8ce0f0'][i % 2]); poly([[x + 10, b - 27], [x + 14, b - 39], [x + 21, b - 35], [x + 23, b - 18], [x + 18, b - 26], [x + 14, b - 22]], RED, grain); snowOn(x - 16, x + 10, b - 38, b - 20, 1, 5); icicles(x - 12, x + 13, b - 1, 5, 4);
+/** One gold point by itself, without the band: to lay over a leg that stands far out in front. */
+const point = (k, lean) => make(`point ${k} ${lean}`, 84, 84, 42, 44, () => { turn = leaning(lean, 0); tine(...tineAt(k), 0); const was = base.slice(); layer(() => poly([...E(TOP, PI, 0), ...E(0, 0, PI)], '#000000'), '#000000'); base = base.map((c, i) => (c === was[i] ? c : null)); });
+
+// ---- a leg: from the crown at (0, 0) to its point at (dx, dy), with the knee pushed out to the side
+const LONG = [[18, 23], [15, 21], [15, 21], [18, 23], [12, 16], [10, 14], [12, 16]];
+function leg(k, dx, dy, o = {}) {
+  dx = round(dx); dy = round(dy); const far = k >= NEAR, s = o.side ?? (Math.sign(HIP[k][0]) || 1), pad = 6, c = Math.max(3, Math.hypot(dx, dy)); let [a, b] = LONG[k];
+  if (o.high) { a *= 1.25; b *= 1.2; } if (o.straight || c >= a + b) { const q = c / (a + b); a *= q; b *= q; } else if (c < b - a + 1) b = c + a - 1;
+  const m = clamp((a * a + c * c - b * b) / (2 * c), -a, a), n = Math.sqrt(Math.max(0, a * a - m * m)), ux = dx / c, uy = dy / c; let px = -uy, py = ux; if (o.high ? py > 0 : px * s < 0 || (Math.abs(px) < 0.12 && py > 0)) { px = -px; py = -py; }
+  const kx = ux * m + px * n, ky = uy * m + py * n, x0 = Math.min(0, dx, kx) - pad, y0 = Math.min(0, dy, ky) - pad, w = Math.ceil(Math.max(0, dx, kx) - x0 + pad), h = Math.ceil(Math.max(0, dy, ky) - y0 + pad);
+  return make(`leg ${k} ${dx} ${dy} ${s} ${o.straight ? 1 : o.high ? 2 : 0} ${o.rang ? 1 : 0} ${o.cracked ? 1 : 0}`, w, h, -Math.floor(x0), -Math.floor(y0), () => {
+    const [lit, mid, dim] = o.rang ? [S0, S0, I0] : far ? [I1, I2, I3] : [S0, I0, I2];
+    const piece = (x1, y1, x2, y2, w1, w2, spur) => {
+      const l = Math.hypot(x2 - x1, y2 - y1) || 1, vx = (x2 - x1) / l, vy = (y2 - y1) / l; let nx = -vy, ny = vx; if (nx > 0 || (nx === 0 && ny > 0)) { nx = -nx; ny = -ny; } // (nx, ny): towards the light
+      const at = (x, y, r) => [x + nx * r, y + ny * r], tip = spur ? [[x1 - vx * spur, y1 - vy * spur]] : [];
+      layer(() => { poly([at(x1, y1, w1), at(x2, y2, w2), at(x2, y2, -w2), at(x1, y1, -w1), ...tip], mid); poly([at(x1, y1, 0.2), at(x2, y2, 0), at(x2, y2, -w2 - 1), at(x1, y1, -w1 - 1), ...tip], dim, 1); if (!far || o.rang) poly([at(x1, y1, w1 + 1), at(x2 - vx * l * 0.3, y2 - vy * l * 0.3, w2 + 1.4), at(x1, y1, w1 * 0.45)], lit, 1); });
+    };
+    piece(0, 0, kx, ky, 2.6, 2, 0); piece(kx, ky, dx, dy, far ? 2.4 : 3, 0.55, n > 2.5 ? 3 : 1.5);
+    if (o.cracked) { const x = kx + (dx - kx) * 0.4, y = ky + (dy - ky) * 0.4; T = base; poly([[x - 2, y - 1], [x + 1, y], [x, y + 2], [x + 2, y + 3], [x - 1, y + 3], [x - 1, y + 1], [x - 3, y]], I3, 1); }
+  });
 }
-const pc = k => { const [w, h, f] = PIECE[k]; return picture('ccking' + k, w, h, () => { rough(0); f(w >> 1, h); }); };
-const mc = (k, v = 0) => { const d = MACHINES[k], [w, h] = d.size(v); return picture('ccmach' + k + v, w, h, () => d.p(v, w >> 1, h - d.m)); };
+/** Small things of the same ice. */
 const SMALL = {
-  spike: [10, 16, (x, b) => { for (const [i, h] of [[-3, 7], [2, 9], [0, 13]]) poly([[x + i - 2, b], [x + i, b - h], [x + i + 2, b]], '#a8d4f4', (p, q, c) => (p < x + i ? tone(c, 0.4) : tone(c, -0.12)), { edge: '#4c68b8' }); }],
-  icicle: [14, 34, (x, b) => { poly([[x - 6, b - 32], [x + 6, b - 32], [x + 3, b - 14], [x, b - 1], [x - 3, b - 14]], '#a8d4f4', (p, q, c) => (p < x - 1 ? tone(c, 0.4) : c), { edge: '#4c68b8' }); }],
-  smash: [30, 14, (x, b) => { for (const [i, h] of [[-12, 5], [-7, 9], [-2, 5], [4, 10], [10, 6]]) poly([[x + i - 3, b], [x + i, b - h], [x + i + 3, b]], '#a8d4f4', null, { edge: '#4c68b8' }); }],
-  crack: [44, 26, (x, b) => { const m = b - 13; for (const [i, j, k, l] of [[0, 0, -20, -5], [0, 0, 18, -8], [0, 0, 20, 7], [0, 0, -14, 9], [0, 0, 3, 11], [0, 0, -4, -11], [-12, -3, -16, 4], [11, -5, 14, 1], [9, 3, 6, 9]]) { line(x + i, m + j, x + (i + k) / 2, m + (j + l) / 2 + 1, '#2c3c90', 2); line(x + (i + k) / 2, m + (j + l) / 2 + 1, x + k, m + l, '#2c3c90'); dot(x + (i + k) / 2, m + (j + l) / 2, '#e8f6ff'); } quad(x - 5, m - 3, 10, 6, '#5c7cc8', null, { edge: '#2c3c90' }); }],
-  hole: [48, 28, (x, b) => { const m = b - 14; part((p, q) => Math.abs(p - x) / 21 + Math.abs(q - m) / 15 < 1.18 && Math.abs(p - x) < 20 && Math.abs(q - m) < 11, [x - 22, m - 13, x + 22, m + 13], '#1c2c74', (p, q, c) => (q < m - 6 ? '#0f1844' : (p + q * 3) % 11 < 2 ? '#3c5cb0' : c), { edge: '#d8f0ff', light: 0.1, shade: 0 }); }],
-  drop: [28, 20, (x, b) => { quad(x - 10, b - 13, 20, 12, '#5c78b0'); lump(x, b - 13, 9, 3, '#e07848', null, { k: 0 }); }],
+  collar: [15, 7, 7, 4, () => { for (const [x, y, h] of [[-5, 1, 3], [4, 1, 4], [-2, 2, 3], [1, 2, 2]]) layer(() => { poly([[x - 1.6, y], [x + 0.5, y - h], [x + 2.4, y]], S0); poly([[x + 0.6, y - h], [x + 2.4, y], [x + 0.6, y]], I0, 1); }, I2); }],
+  crack: [17, 9, 8, 4, () => { T = base; for (const [x, y, w] of [[-2, -1, 4], [-3, 0, 6], [-1, 1, 3], [-6, -1, 3], [-8, -2, 2], [3, -2, 3], [6, -3, 2], [3, 1, 3], [6, 2, 2], [-5, 2, 3], [-1, 2, 1], [0, 3, 1]]) box(x, y, w, 1, I3); box(-2, -1, 2, 1, S1); }],
+  bits: [23, 9, 11, 7, () => { for (const [x, y, w, h] of [[-8, 0, 5, 3], [-2, 1, 4, 5], [5, 0, 6, 3], [1, -3, 3, 2]]) layer(() => { poly([[x - w / 2, y], [x - w / 4, y - h], [x + w / 2, y - h / 2], [x + w / 3, y]], I0); poly([[x, y], [x + w / 2, y - h / 2], [x + w / 3, y]], I2, 1); }); }],
+  clump: [8, 8, 4, 4, () => { layer(() => { poly([[-3, -1], [-1, -3], [1, -3], [3, -1], [3, 1], [1, 3], [-1, 3], [-3, 1]], S0); poly([[3, 0], [3, 1], [1, 3], [-1, 3], [-2, 2], [1, 1], [2, -1]], S1, 1); }, I2); }],
+  pile: [24, 11, 12, 9, () => { layer(() => { poly([[-10, 1], [-9, -3], [-5, -5], [-2, -8], [2, -8], [5, -5], [9, -4], [11, 1]], S0); poly([[-6, 1], [2, -1], [5, -5], [9, -4], [11, 1]], S1, 1); }, I2); }],
+  cushion: [44, 20, 22, 17, () => { layer(() => { poly([[-16, 0], [-17, -6], [-13, -10], [-4, -12], [7, -12], [14, -9], [17, -5], [15, 0], [4, 2], [-7, 2]], R0); poly([[4, 2], [15, 0], [17, -5], [14, -9], [11, -10], [11, -4], [7, -1], [-10, 0], [-7, 2]], R1, 1); poly([[-13, -6], [-11, -9], [-3, -11], [-2, -9], [-9, -7], [-11, -4]], R2, 1); }, '#4a1440'); }],
+  puddle: [21, 7, 10, 3, () => { T = base; for (const [x, y, w] of [[-6, -2, 11], [-9, -1, 18], [-10, 0, 20], [-8, 1, 17], [-4, 2, 8]]) box(x, y, w, 1, I1); box(-6, -1, 5, 1, S0); box(2, 0, 3, 1, I0); }],
 };
-const sm = k => { const [w, h, f] = SMALL[k]; return picture('ccks' + k, w, h, () => { rough(0); f(w >> 1, h); }); };
-/** Squares of floor, 16 px each, washed with a flat colour where inside(x, y) (from the middle of the hall). */
-function wash(ctx, cx, cy, inside, colour, k = 1) { ctx.fillStyle = colour; for (let y = Math.floor(FLOOR.y0 / 16) * 16; y < FLOOR.y1 + 26; y += 16) for (let x = Math.floor(FLOOR.x0 / 16) * 16; x < FLOOR.x1; x += 16) if (inside(x + 8, y + 8) && (k === 1 || ((x + y) / 16 & 1))) ctx.fillRect(STAGE.x + x - cx, STAGE.y + y - cy, 16, 16); }
+const sm = k => { const [w, h, ox, oy, p] = SMALL[k]; return make(k, w, h, ox, oy, p); };
+/** The gold string that fetches you. (4 px a dot, like the things of the castle.) */
+const string = () => picture('ccstring', 4, 160, () => { rough(0); for (let j = 0; j < 160; j++) { dot(2, 159 - j, j % 5 ? '#ffd860' : '#fff6c0'); dot(3, 159 - j, '#b07820'); } });
+
+/** How everything is held just now: how high the crown is (dots), how it leans, and what it does with its legs. */
+function stance(f) {
+  const { st, s, t } = f, sd = f.k >= 0 ? Math.sign(HIP[f.k][0]) || 1 : 1; let high = 36, lean = 0, tip = 0, way = -1, pose = 'idle', legs = 'floor';
+  if (st === 'walk') { let l = 0, up = 0, jolt = 0; f.legs.forEach((q, k) => { if (q.gone) return; if (q.z > 20) { up++; l += Math.sign(HIP[k][0]) * (k < NEAR ? 2 : 1); } if (k < NEAR && t - (q.at ?? -99) < 5) jolt = 2; }); lean = clamp(l, -2, 2); high += (up ? 1 : -1) - jolt; } // up with a leg, down with the weight on it
+  if (f.t < 0) { const u = clamp((f.t + INTRO - 20) / 60, 0, 1); high = 13 + round(23 * u); lean = u > 0 && u < 1 ? ((t >> 3) & 1 ? 1 : -1) : 0; pose = 'panic'; }
+  if (st === 'raise') { lean = -sd * (s > 14 ? 3 : s > 6 ? 2 : 1); high += s > 10 ? 1 : 0; pose = 'cheer'; }
+  if (st === 'stab' || st === 'pull') { lean = sd * 3; high -= 4; }
+  if (st === 'stuck') { const pull = s > STUCK - 50 ? (t >> 2) & 1 : ((s % 60) > 34 ? (t >> 3) & 1 : 0); lean = sd * (pull ? 1 : 3); high -= pull ? 1 : 4; pose = 'panic'; }
+  if (st === 'hurt') { lean = [3, 4, 2, -2, -3, -1, 1, 0][Math.min(7, s >> 3)]; high -= s < 40 ? 4 : 2; pose = 'panic'; }
+  if (st === 'crouch') high -= Math.min(15, s);
+  if (st === 'air') { legs = 'hang'; high = s < 30 ? 21 + ((s * s) >> 1) : s > AIR - 9 ? 27 + (AIR - s) * 14 : 400; pose = 'fall'; }
+  if (st === 'cage') { legs = 'bars'; const q = f.in.length ? s % 130 : 0; high = s < 6 ? 25 : q > 122 ? 25 : 28; lean = q > 96 ? ((t >> 2) & 1 ? 1 : -1) : 0; pose = f.in.length ? 'cheer' : 'panic'; }
+  if (st === 'wind') { legs = 'top'; way = Math.floor(s * s / 90) % 12; high = 36 - Math.min(6, s >> 2); lean = (s >> 3) & 1 ? 1 : -1; pose = 'panic'; }
+  if (st === 'spin') { legs = 'top'; way = (t >> 1) % 12; high = 30; lean = t - (f.bump ?? -99) < 14 ? (f.vx > 0 ? -2 : 2) : 0; pose = 'panic'; }
+  if (st === 'slow') { legs = 'top'; way = Math.floor(s < 50 ? s * 0.4 : 20 + (s - 50) * 0.14) % 12; high = s > 60 ? 28 : 30; lean = round(sin(s * 0.22) * (1 + s / 20)); pose = 'panic'; }
+  if (st === 'down' || st === 'rise' || f.dying) { const u = clamp(f.dying ? 9 : st === 'down' ? s >> 2 : (46 - s) >> 3, 0, 6); tip = [0, 14, 32, 52, 72, 66, 72][u]; high = [28, 28, 28, 27, 26, 26, 26][u]; legs = tip ? 'air' : 'bars'; pose = 'hold'; }
+  return { high, lean, tip, way, pose, x: round(f.x / Z), y: round(f.y / Z), legs };
+}
+
+/** Squares of floor, 12 px each, washed with a flat colour where inside(x, y) (from the middle of the hall). */
+function wash(ctx, cx, cy, inside, colour) { ctx.fillStyle = colour; for (let y = Math.floor(FLOOR.y0 / 12) * 12; y < FLOOR.y1 + 24; y += 12) for (let x = FLOOR.x0 - 12; x < FLOOR.x1 + 12; x += 12) if (inside(x + 6, y + 6)) ctx.fillRect(STAGE.x + x - cx, STAGE.y + y - cy, 12, 12); }
+const WARNING = 'rgba(255,84,96,0.62)', DARK = 'rgba(22,16,66,0.52)';
 
 /** What lies flat on the floor during the fight. */
 export function fightFloor(ctx, ws, cx, cy) {
-  const f = ws.fight, put = (c, x, y, d = D) => stamp(ctx, c, STAGE.x + x, STAGE.y + y, cx, cy, d);
-  // the edge of the fight: a rope the staff have put up
-  for (const c of f.cracks) put(sm('crack'), c[0], c[1] + 50); if (f.hole) put(sm('hole'), f.hole[0], f.hole[1] + 54);
-  if (f.phase === 2 && f.st !== 'reel' && f.st !== 'trip') for (const k of [0, 1]) if (f.lamp[k] < DROP) { const [x, y] = LAMPS[k], hot = Math.hypot(f.x - x, (f.y - y) * 1.1) < 105; wash(ctx, cx, cy, (a, b) => ((a - x) / 118) ** 2 + ((b - y) / 78) ** 2 < 1, hot ? 'rgba(255,190,70,0.4)' : 'rgba(26,18,70,0.42)'); }
-  if (f.st === 'lift') { const [x, y] = f.to, lock = f.s >= LOCK, r = 74 - Math.min(1, f.s / LIFTT) * 14; wash(ctx, cx, cy, (a, b) => Math.abs(a - x) < r && Math.abs(b - y) < r * 0.72 && Math.abs(a - x) + Math.abs(b - y) < r * 1.35, lock && f.s & 2 ? 'rgba(255,90,90,0.6)' : 'rgba(26,18,70,0.55)'); }
-  if (f.st === 'sweep' && f.s < SWING + 12) wash(ctx, cx, cy, (a, b) => (a - f.x) * f.dir > -20 && Math.hypot(a - f.x, (b - f.y) * 1.35) < REACH, f.s < SWING ? (f.s & 8 ? 'rgba(255,96,96,0.4)' : 'rgba(255,96,96,0.26)') : 'rgba(255,255,255,0.6)', f.s < SWING - 14 ? 2 : 1);
-  if (f.st === 'slam') { const [x, y] = f.to; wash(ctx, cx, cy, (a, b) => Math.hypot(a - x, (b - y) * 1.3) < 74, f.s > 13 && f.s & 2 ? 'rgba(255,90,90,0.6)' : 'rgba(26,18,70,0.55)'); }
-  if (f.st === 'clap') for (const g of f.gl) wash(ctx, cx, cy, (a, b) => Math.abs(b - g[1]) < 40, f.s < 38 ? 'rgba(255,96,96,0.3)' : 'rgba(255,255,255,0.12)', f.s < 26 ? 2 : 1);
-  for (const i of f.ice) if (i.t < 0) wash(ctx, cx, cy, (a, b) => Math.abs(a - i.x) < 36 && Math.abs(b - i.y) < 26, i.t > -16 && i.t & 2 ? 'rgba(255,90,90,0.55)' : 'rgba(26,18,70,0.46)');
+  const f = ws.fight; if (!f?.legs) return;
+  const { st, s, t } = f, a = stance(f), oval = (x, y, w, h, c) => wash(ctx, cx, cy, (i, j) => ((i - x) / w) ** 2 + ((j - y) / h) ** 2 < 1, c);
+  for (const [x, y] of f.marks) hang(ctx, sm('crack'), x / Z, y / Z, cx, cy);
+  if (st !== 'air' && !f.dying) for (const [j, w] of [[-3, 34], [-2, 46], [-1, 52], [0, 56], [1, 52], [2, 46], [3, 34]]) dots(ctx, a.x - w / 2, a.y + j, w, 1, 'rgba(22,16,66,0.4)', cx, cy);
+  if (a.legs === 'floor') for (const k of alive(f)) { const l = f.legs[k]; dots(ctx, l.x / Z - 2, l.y / Z, l.z > 20 ? 3 : 5, 1, 'rgba(18,12,58,0.6)', cx, cy); }
+  if (st === 'raise') oval(f.to[0], f.to[1], 30 + s * 0.42, 24 + s * 0.34, s >= LOCK && s & 4 ? WARNING : DARK);
+  if (st === 'stab' && s < 8) oval(f.to[0], f.to[1], 50, 40, WARNING);
+  if (st === 'air' && s > 14) { const u = 0.34 + 0.66 * Math.min(1, s / ALOCK); oval(f.to[0], f.to[1], CAGE[0] * u, CAGE[1] * u, s >= ALOCK && s & 4 ? WARNING : DARK); }
+  if (st === 'wind') { const c = cos(f.dir), d = sin(f.dir); wash(ctx, cx, cy, (i, j) => { const u = (i - f.x) * c + (j - f.y) * d, v = Math.abs((j - f.y) * c - (i - f.x) * d); return u > 60 && u < 420 && v < 44 - ((u + 996 - t * 4) % 84) && (u + 996 - t * 4) % 84 < 40; }, s > WIND - 24 && s & 4 ? WARNING : 'rgba(255,84,96,0.42)'); }
+  if (st === 'spin' || st === 'slow') for (let i = 0; i < 14; i++) { const q = i * 0.9 + t * 0.3, r = 0.8 + (i % 4) * 0.36; dots(ctx, a.x + cos(q) * 12 * r, a.y + sin(q) * 6 * r, 3, 1, i % 3 ? S1 : S0, cx, cy); }
+  for (const q of f.snow) dots(ctx, q.x / Z - 3, q.y / Z + 3, 6, 1, 'rgba(18,12,58,0.5)', cx, cy);
+  if (f.dying > 140) for (const [i, j] of [[-22, 3], [-8, 5]]) hang(ctx, sm('puddle'), a.x + i, a.y + j, cx, cy);
 }
-const bearer = i => ({ job: JOBS[(i * 5 + 3) % JOBS.length], k: i, carry: null });
 /** Everything upright in the fight, sorted later by its feet. */
-export function fightThings(ctx, ws, cx, cy, shake = 0) {
-  const f = ws.fight, out = [], X = STAGE.x, Y = STAGE.y, st = f.st, up = (y, draw) => out.push({ y: Y + y, draw }), put = (c, x, y, flip = false, d = D) => stamp(ctx, c, X + x, Y + y, cx, cy, d, flip);
-  const mini = (x, y, pose, i, o = {}) => up(y, () => drawMini(ctx, { ...bearer(i), x: X + x, y: Y + y, pose, dir: x > f.x ? 'left' : 'right', t: f.t + 400 + i * 7, ...o }, cx, cy));
-  // rings of ice
-  for (const w of f.waves) if (w.t > 0) { const R = 50 + w.t * WAVE, n = Math.min(110, Math.round(R * 6 / 26)), c = sm('spike'); for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2; if (gap(w, a)) continue; const u = Math.cos(a), v = Math.sin(a), r = R / ring(u, v), x = w.x + u * r, y = w.y + v * r; if (x < FLOOR.x0 - 10 || x > FLOOR.x1 + 10 || y < FLOOR.y0 - 20 || y > FLOOR.y1 + 10) continue; up(y, () => put(c, x, y + 8 + (hash(i, w.t >> 3, 5) < 0.4 ? 4 : 0))); } }
-  for (const i of f.ice) up(i.y, () => (i.t < -14 ? 0 : i.t < 0 ? put(sm('icicle'), i.x, i.y + i.t * 22) : put(i.t < 5 ? sm('icicle') : sm('smash'), i.x, i.y + 6)));
-  if (f.phase >= 2 && st !== 'empty' || f.phase === 2) for (const k of [0, 1]) { const [x, y] = LAMPS[k], q = f.lamp[k], fall = q ? Math.min(1, q / DROP) : 0, H = f.phase > 2 || (q > DROP && f.x === x && (st === 'trip' || st === 'reel')) ? 420 : 300 - fall * 270; if (H > 400) { up(WINCH[k][1], () => (f.phase > 2 ? 0 : put(mc('winch', 1), WINCH[k][0], WINCH[k][1] + 18))); continue; } up(q > DROP ? y : 400, () => { put(mc('chandelier', q > DROP ? 1 : 0), x, y + 44 - H); ctx.fillStyle = '#c8902c'; for (let j = y - H - 90; j > -420; j -= 12) ctx.fillRect(Math.round((X + x) / 4) * 4 - 4 - cx, Math.round((Y + j) / 4) * 4 - cy, 4, 8); }); const [a, b] = WINCH[k]; up(b, () => put(mc('winch', q ? 1 : 0), a, b + 18)); mini(a + (k ? -34 : 34), b + 4, q ? 'panic' : 'cheer', 60 + k); }
-
-  if (f.phase < 3 || st === 'reel') king(f, up, put, mini, ws);
-  else if (st === 'empty') { const [x, y] = f.fallAt ?? [f.x, f.y], u = Math.min(1, f.s / 20); up(y, () => { put(pc('heap'), x, y + 12); if (f.s < 150) put(pc('bare'), x + 50 + u * 30, y + 30 - Math.sin(u * 3.14) * 60); else put(pc('bare'), x + 80 - (f.s - 150) * 1.2, y + 30 - (f.s - 150) * 3.2); }); }
-  else { // a helmet, two gloves and a string
-    const z = st === 'slam' ? (f.s < 24 ? 130 : f.s < 34 ? 130 - (f.s - 24) * 13 : 0) : st === 'stuck' ? 0 : 74 + Math.round(Math.sin(f.t * 0.06) * 8), jig = st === 'stuck' && f.s > 120 ? ((f.s >> 2) & 1) * 4 : 0; const hx = f.dying ? f.x + Math.min(70, f.dying * 1.4) : f.x, hz = f.dying ? 0 : z;
-    if (!f.dying) up(f.y - 1, () => put(pc('string'), f.x + jig, f.y - hz - 150)); else if (f.dying < 90) up(f.y - 1, () => put(pc('string'), f.x, f.y - 150 - f.dying * 7));
-    up(f.y, () => { put(pc('bare'), hx + jig, f.y - hz + (f.dying ? Math.max(0, 12 - f.dying) : 0)); if (f.soup) { const px = Math.round((X + hx + jig - 6) / 4) * 4 - cx, py = Math.round((Y + f.y - hz - 58) / 4) * 4 - cy, look = (f.t >> 4) & 1; for (const [u, v, w, h, c] of [[-4, 4, 28, 20, '#8a78d0'], [-4, 0, 28, 4, GOLD], [-4, -8, 4, 8, GOLD], [8, -8, 4, 8, GOLD], [20, -8, 4, 8, GOLD], [0, 8, 8, 8, '#ffffff'], [12, 8, 8, 8, '#ffffff'], [4 * look, 12, 4, 4, INK], [12 + 4 * look, 12, 4, 4, INK]]) { ctx.fillStyle = c; ctx.fillRect(px + u, py + v, w, h); } } if (f.soup && !f.dying) for (let i = 0; i < 4; i++) { ctx.fillStyle = '#f08848'; ctx.fillRect(Math.round((X + f.x - 40 + i * 24) / 4) * 4 - cx, Math.round((Y + f.y - hz - 90 + ((f.t * 2 + i * 23) % 70)) / 4) * 4 - cy, 8, 8); } });
-    if (!f.dying) f.gl.forEach((g, k) => up(g[1], () => { put(pc('glove'), g[0], g[1] - (st === 'clap' ? 0 : 26 + Math.sin(f.t * 0.08 + k) * 6), !!k); }));
+export function fightThings(ctx, ws, cx, cy, alone = false) { // (alone: nobody else in the picture)
+  const f = ws.fight, out = []; if (!f?.legs) return out;
+  const { st, s, t } = f, a = stance(f), up = (y, draw) => out.push({ y: STAGE.y + y, draw }), put = (c, x, y) => hang(ctx, c, x, y, cx, cy), mini = (x, y, pose, o = {}) => up(y, () => drawMini(ctx, { job: 'bare', k: 0, t: t + 400, x: STAGE.x + x, y: STAGE.y + y, pose, dir: 'down', ...o }, cx, cy));
+  const gone = f.legs.reduce((m, l, k) => m | (l.gone ? 1 << k : 0), 0), Y = a.y - a.high, lay = leaning(a.lean, a.tip), rang = t - (f.rang ?? -99) < 5 ? 1 : 0, left = alive(f), melt = f.dying ? clamp((f.dying - 110) / 90, 0, 1) : 0;
+  // the legs, each by itself
+  if (a.legs === 'top') left.forEach((_, i) => { const q = (i / left.length + a.way / 12) * 2 * PI, x = cos(q) * 18, far = sin(q) < 0, y = sin(q) * 5 + 8, [u, v] = lay(x, y); up(f.y + (far ? -8 : 8), () => put(leg(far ? 5 : 1, -x * 0.94, a.high - v + 1, { straight: 1, side: x < 0 ? -1 : 1 }), a.x + u, Y + v)); });
+  else for (const k of left) {
+    const l = f.legs[k], [x0, y0] = tineAt(k), [u, v] = lay(x0, y0 + 10), X = a.x + round(u), V = Y + round(v), o = { rang: t - (l.rang ?? -99) < 5, cracked: l.hp < LIFE * 0.55 }; let x = round(l.x / Z), y = round((l.y - l.z) / Z), foot = l.y;
+    if (a.legs === 'hang') { x = X + round(HIP[k][0] * 0.12); y = V + 19; o.straight = 1; foot = f.y; }
+    if (a.legs === 'bars') o.straight = 1;
+    const high = st === 'raise' && k === f.k; if (high) { const e = HIP[k][0] < 0 ? -1 : 1, n = Math.min(14, s); if ((x - X) * e < n) x = X + e * n; o.high = 1; foot = Math.max(foot, f.y + 61); } // held up, the knee over the band
+    if (a.legs === 'air') { if (melt >= 1) continue; const [p, q] = lay(HIP[k][0] * 1.25, y0 + 10 + 24 * (1 - melt * 0.94)), w = f.dying ? 0 : 2; x = a.x + round(p + sin(t * 0.16 + k * 2) * w); y = Y + round(q + cos(t * 0.2 + k) * w); foot = f.y - 2; o.side = -1; }
+    up(Math.max(foot, k < NEAR ? f.y - 1 : 0), () => {
+      put(leg(k, x - X, y - V, o), X, V); if ((st === 'stuck' && k === f.k) || st === 'cage') put(sm('collar'), x, round(l.y / Z));
+      if (k < NEAR && foot > f.y + 60 && !a.tip && !high) put(point(k, a.lean), a.x, Y); // its gold point stays in front of it
+      const n = t - (l.at ?? -99); if (a.legs !== 'air' && n >= 0 && n < 10 && t > 0) for (const [i, j, c] of [[-1, 0.9, S0], [1.1, 1.3, I0], [0.5, 1.9, S0], [-0.5, 1.6, I0]]) dots(ctx, x + i * (2 + n * 0.6), Math.min(y, y - n * j + n * n * 0.16), 1, 1, c, cx, cy); // chips of ice
+    });
   }
-  // everybody who is out already: along the south side, helping
-  const n = f.phase ? [0, 14, 26, 34][f.phase] : 0; for (let i = 0; i < n; i++) { const fresh = f.t - (f.out ?? -999), k = Math.min(1, Math.max(0, (fresh - i * 2) / 60)), tx = -410 + (i % 17) * 51 + (i > 16 ? 24 : 0), ty = 300 + (i > 16 ? 22 : 0); const isNew = i >= [0, 0, 14, 26][f.phase]; if (isNew && k < 1 && f.outAt) mini(f.outAt[0] + (tx - f.outAt[0]) * k, f.outAt[1] + (ty - f.outAt[1]) * k, k > 0 ? 'panic' : 'fall', i, { lift: Math.sin(k * 3.14) * 40 }); else if (!(f.phase === 3 && st !== 'empty' && i < 8)) mini(tx, ty, st === 'reel' ? 'cheer' : f.dying ? 'cheer' : ['cheer', 'idle', 'hop'][i % 3], i, { dir: 'up' }); }
-  if (f.phase === 1 && st === 'swept') { const q = hem(f); for (let i = 0; i < 6; i++) mini(q[0] + (i - 2.5) * 20, q[1] + 16 + (i % 2) * 8, 'panic', 70 + i); }
-  if (st === 'reel') { const q = plate(f); for (let i = 0; i < 4; i++) mini(q[0] + (i - 1.5) * 26, q[1] + 20 + (i % 2) * 8, 'hold', 80 + i); }
+  f.legs.forEach(l => { if (l.gone && t - l.broke < 110) up(l.y - 4, () => put(sm('bits'), l.x / Z, l.y / Z)); });
+  // the crown, and him on it
+  const off = f.dying > 6; up(f.y + (a.tip ? 0 : 60), () => {
+    put(crown({ lean: a.lean, tip: a.tip, way: a.way, gone: a.way < 0 ? gone : 0, empty: off ? 1 : 0, rang }), a.x, Y);
+    if (st === 'spin') for (let i = 0; i < 4; i++) dots(ctx, a.x + (t * 3 + i * 17) % 57 - 32, Y - 14 + i * 7, 7, 1, S0, cx, cy); // so fast that it leaves lines
+    if (off) return; const [u, v] = lay(...SEAT); drawMini(ctx, { job: 'king', k: 1, x: STAGE.x + (a.x + round(u)) * Z, y: STAGE.y + (Y + round(v) + (a.tip > 40 ? 6 : 1)) * Z, pose: a.pose, dir: a.way >= 0 ? ['down', 'left', 'up', 'right'][(a.way >> 1) % 4] : 'down', t: t + 400 }, cx, cy, false);
+  });
+  for (const q of f.snow) up(q.y, () => put(sm('clump'), q.x / Z, q.y / Z));
+  for (const b of f.balls) { const u = b.t / 20; up(f.y + 70, () => put(sm('clump'), (b.x + (f.x - b.x) * u) / Z, (b.y + (f.y - b.y) * u) / Z - 6 - sin(u * PI) * 14 - u * 20)); }
+  if (t - (f.hitAt ?? -99) < 12) up(f.y + 62, () => { const n = t - f.hitAt; for (const [i, j] of [[-1, -1], [1, -1], [-1.4, 0.2], [1.4, 0.2], [0, -1.5]]) dots(ctx, a.x + i * (6 + n), Y - 6 + j * (5 + n * 0.6), 2, 2, S0, cx, cy); });
+  // two of the staff, and what they do about it
+  if (!alone) PILES.forEach(([x, y], k) => { if (f.phase === 2 && !f.dying) up(y, () => put(sm('pile'), x / Z, y / Z)); mini(x + (k ? 40 : -40), y + 10, f.pile[k] > 20 ? 'throw' : f.dying || st === 'hurt' || st === 'down' ? 'cheer' : st === 'spin' || st === 'air' || (st === 'raise' && s > LOCK) ? 'panic' : 'idle', { dir: k ? 'left' : 'right', k: k * 2, job: k ? 'cook' : 'guard' }); });
+  if (off) { // the King, on his cushion on the floor, and somebody with soup
+    const d = f.dying, u = clamp((d - 6) / 24, 0, 1), w = clamp((d - 16) / 30, 0, 1), x0 = f.x + 140, X = f.x + 246, V = f.y + 22;
+    up(V, () => put(sm('cushion'), (x0 + (X - x0) * u) / Z, (V - (1 - u) * 150 - sin(u * PI) * 40) / Z));
+    up(V + 1, () => drawMini(ctx, { job: 'king', k: 1, x: STAGE.x + x0 + (X - x0) * w, y: STAGE.y + V - 58 - (1 - w) * 130 - sin(w * PI) * 70, pose: d < 46 ? 'fall' : d < 175 ? 'shiver' : d < 270 ? 'feast' : 'cheer', dir: 'down', t: t + d }, cx, cy, false));
+    if (d > 70 && !alone) mini(Math.max(X - 40, 480 - (d - 70) * 3), V + 34, X - 40 < 480 - (d - 70) * 3 ? 'walk' : 'cheer', { dir: 'left', job: 'cook', carry: d < 190 ? 'soup' : '', t: t + d });
+  }
   return out;
 }
-function king(f, up, put, mini, ws) {
-  const { x, y, st, s } = f, t = f.t, reel = st === 'reel' || st === 'trip', open = st === 'reel', tilt = reel ? Math.min(1, s / 14) : 0, dir = f.dir ?? 1, wob = reel ? Math.round(Math.sin(t * 0.25)) * 4 : 0, walk = st === 'chase', step = walk ? Math.sin(t * 0.16) : 0;
-  const rise = f.t < 0 ? Math.min(1, (f.t + 170) / 80) : 1, bob = st === 'stand' || walk ? Math.round(Math.sin(t * 0.09)) * 4 : 0, low = (1 - rise) * 90 + (reel ? tilt * 26 : 0) + (st === 'land' && s < 10 ? 14 : 0), lx = reel ? dir * tilt * (f.phase === 2 ? 0 : 34) + wob : st === 'sweep' ? (s < SWING ? -dir * 14 : dir * 18) : 0;
-  const lift = st === 'lift' ? Math.min(1, s / 12) * (s > LIFTT - 6 ? (LIFTT - s) / 6 : 1) * 74 : 0, fx = st === 'lift' ? f.to[0] - x : 0, fy = st === 'lift' ? f.to[1] - y : 0, side = f.face < 0;
-  up(y, () => {
-    // legs
-    put(pc('leg'), x - 40 + lx * 0.3, y - 50 + low * 0.4); put(pc('leg'), x + 40 + lx * 0.3 + fx * 0.2, y - 50 - lift * 0.6 + low * 0.4); put(pc('boot'), x - 42 + step * 8, y + 10 - Math.max(0, step) * 22 + (reel && f.phase === 0 ? 30 * tilt : 0), true); if (!lift) put(pc('boot'), x + 44 - step * 8, y + 12 - Math.max(0, -step) * 22);
-    const flung = st === 'swept' || (reel && f.phase === 1) || (st === 'sweep' && s > SWING); put(pc(flung ? 'robe1' : 'robe0'), x + lx * 0.6 + (flung ? -dir * 34 : 0), y - 18 + low, flung && dir < 0);
-    if (lift) { const k = Math.min(0.85, lift / 74); put(pc('leg'), x + 40 + fx * k * 0.6, y - 20 + fy * k * 0.5 - lift * 0.7); put(pc('boot'), x + 44 + fx * k, y + 12 + fy * k - lift); }
-    const by = y - 152 + low - bob, a2 = reel ? -26 : 0;
-    // the arm with the sceptre
-    if (st === 'sweep') { const k = s < SWING ? 0 : Math.min(1, (s - SWING) / 12); if (k === 0) { put(pc('sceptre'), x - dir * 96 + lx, by - 60 - (s > 20 ? 20 : 0)); put(pc('arm'), x - dir * 88 + lx, by + 10 - (s > 20 ? 30 : 0), dir > 0); } }
-    else { const h = st === 'call' ? -70 : st === 'swept' ? 40 : 0; put(pc('sceptre'), x - 116 + lx, by + 138 + h + a2); put(pc('arm'), x - 92 + lx, by + 58 + h + a2); }
-    put(pc('arm'), x + 92 + lx, by + 58 + a2 + (st === 'lift' ? -20 : 0), true);
-    put(pc(open ? (f.phase === 2 ? 'chestM' : plate(f)[0] < x ? 'chestL' : 'chestR') : 'chest'), x + lx, by + 48); put(pc('head'), x + lx * 1.4 + (side ? -6 : 6), by - 92 + (reel && f.phase === 2 ? 10 : 0), side !== !!(f.phase === 2 && f.hits));
-    if (reel && f.phase === 2) put(mc('chandelier', 1), x + lx * 1.4, by - 80);
-    if (rise === 1) put(pc('string'), x + lx * 1.4, by - 206);
-  });
-  if (st === 'sweep' && s >= SWING && s < SWING + 12) { const k = (s - SWING) / 12, a = -1.3 + k * 2.6; for (let r = 60; r < REACH; r += 20) { const u = x + Math.cos(a) * r * dir, v = y - 30 + Math.sin(a) * r / 1.35; up(v + 30, () => put(r > REACH - 24 ? sm('spike') : pc('glowbar'), u, v)); } }
-  // one of them is always falling out of it
-  if (st === 'stand' && f.t > 0 && ((t >> 5) & 3) === 0) mini(x + 60, y + 14, 'panic', 90);
-}
-PIECE.glowbar = [8, 8, (x, b) => { quad(x - 3, b - 7, 6, 6, GOLD, goldT); }];
-/** Hearts, and how many are out. Drawn over everything. */
+
+/** Hearts, the legs it has left, and what E would do here. Drawn over everything. */
 export function fightHud(g, ws, p) {
-  const f = ws.fight, hp = p.king?.hp ?? 0, c = g.ctx; c.fillStyle = 'rgba(26,18,58,0.78)'; c.fillRect(12, 564, 208, 64);
-  for (let i = 0; i < HEARTS; i++) { const x = 28 + i * 36, y = 592, k = i < hp; c.fillStyle = '#1a1030'; c.fillRect(x, y + 4, 28, 12); c.fillRect(x + 4, y, 8, 24); c.fillRect(x + 16, y, 8, 24); c.fillRect(x + 8, y + 4, 12, 24); c.fillStyle = k ? '#e8485c' : '#4c4478'; c.fillRect(x + 4, y + 4, 8, 8); c.fillRect(x + 16, y + 4, 8, 8); c.fillRect(x + 4, y + 8, 20, 8); c.fillRect(x + 8, y + 16, 12, 4); c.fillRect(x + 12, y + 20, 4, 4); if (k) { c.fillStyle = '#ffb0b0'; c.fillRect(x + 4, y + 4, 4, 4); } }
-  g.label(`${FREED[f.phase]} OF 400 ARE OUT`, 116, 576, 1, '#ffe08a');
+  const f = ws.fight, hp = p.king?.hp ?? 0, c = g.ctx; if (!f?.legs) return;
+  c.fillStyle = 'rgba(26,18,58,0.78)'; c.fillRect(12, 580, 208, 48); c.fillRect(740, 564, 208, 64);
+  for (let i = 0; i < HEARTS; i++) { const x = 28 + i * 36, y = 592, k = i < hp; c.fillStyle = NIGHT; c.fillRect(x, y + 4, 28, 12); c.fillRect(x + 4, y, 8, 24); c.fillRect(x + 16, y, 8, 24); c.fillRect(x + 8, y + 4, 12, 24); c.fillStyle = k ? '#e8485c' : '#4c4478'; c.fillRect(x + 4, y + 4, 8, 8); c.fillRect(x + 16, y + 4, 8, 8); c.fillRect(x + 4, y + 8, 20, 8); c.fillRect(x + 8, y + 16, 12, 4); c.fillRect(x + 12, y + 20, 4, 4); if (k) { c.fillStyle = '#ffb0b0'; c.fillRect(x + 4, y + 4, 4, 4); } }
+  g.label('THE CROWN', 844, 576, 1, '#ffe08a'); const more = 1 + ((f.crowd ?? 1) - 1) * 0.4;
+  if (f.phase === 2) { const n = f.dying ? 0 : (ROUNDS - f.round - (f.band > 0 ? 1 - Math.min(1, f.band / (BAND * more)) : 0)) / ROUNDS; c.fillStyle = NIGHT; c.fillRect(760, 594, 168, 20); for (let i = 0; i < 20; i++) { c.fillStyle = i < Math.ceil(n * 20) ? (f.st === 'down' ? '#fff0b0' : G1) : '#4c4478'; c.fillRect(764 + i * 8, 598, 8, 12); } } // the band
+  else f.legs.forEach((l, k) => { const x = 758 + k * 25, u = l.gone ? 0 : l.hp / LIFE; c.fillStyle = NIGHT; c.fillRect(x, 590, 20, 12); c.fillRect(x + 4, 600, 12, 12); c.fillRect(x + 8, 610, 4, 8); c.fillStyle = u ? (f.k === k ? S0 : I0) : '#4c4478'; c.fillRect(x + 4, 594, 12, 8); c.fillRect(x + 8, 602, 4, 8); if (u && u < 0.6) { c.fillStyle = I2; c.fillRect(x + 12, 594, 4, 8); } });
+  if (f.dying || f.t < 0 || p.king?.down > 0) return; const x = p.x - STAGE.x, y = p.y - STAGE.y, hit = weak(f).find(q => Math.hypot(x - q[0], y - q[1]) < q[2]);
+  const text = hit ? (hit[3] < 0 ? 'E: HIT THE BAND' : 'E: HIT THE LEG') : ['spin', 'wind'].includes(f.st) && PILES.some(q => Math.hypot(x - q[0], y - q[1]) < 84) ? 'E: THROW A SNOWBALL' : ''; if (text) { c.fillStyle = 'rgba(26,18,58,0.78)'; c.fillRect(380, 596, 200, 28); g.label(text, 480, 610, 1, '#ffe08a'); }
 }
-export { pc, mc, sm };
+export { sm, string, crown, leg, Z };

@@ -19,13 +19,14 @@ import { soulHouse, rayCentre } from './soulreachhomes.js';
 import { mapSoul } from './soulreachground.js';
 import { paintTowns } from './towns/townart.js';
 import { liveRay } from './towns/os3liveray.js';
+import { lacunari } from './towns/os3sprites.js';
+import { osseonPerson } from './osseonpeople.js';
 import * as Towns from '../sim/towns.js';
 import * as TownMap from '../sim/towns/map.js';
 import { decorate, landColour } from './osseonchart.js';
 
-// ---- the townsfolk: Lacunari going up and down the streets, the game's own walking pictures ----
+// ---- the townsfolk: Lacunari going up and down the streets ----
 
-const WALK = ['lacuraniwalkdown', 'lacuraniwalkup', 'lacuraniwalkleft', 'lacuraniwalkright', 'lacuranicarverwalkdown', 'lacuraniguardwalkdown'];
 let folk = null;
 function townsfolk() {
   if (folk) return folk;
@@ -53,8 +54,7 @@ function drawFolk(g, ox, oy, tick) {
     const way = f.across ? (going ? 3 : 2) : going ? 0 : 1;
     apart(`walker ${f.x},${f.y}`, () => {
     shadow(g, x - ox, y - oy + 13, 24);
-    const image = frame(`osseon/${WALK[way]}`, 1);
-    if (image) g.ctx.drawImage(image, Math.round(x - ox - 15), Math.round(y - oy - 15), 30, 30);
+    lacunari(g.ctx, x - ox, y - oy + 15, { tone: f.t % 8, way, step: Math.floor((tick + f.t) / 12) % 2 });
     });
   }
 }
@@ -71,6 +71,15 @@ export function groundOsseon(g, camX, camY) {
   if (ring) centred(g, ring, O.RING[0] - ox, O.RING[1] - oy);
   return !!ring;
 }
+
+/** The four people who have a place of their own: the Pier Keeper, the clerk, and the two who trade in Soulreach. */
+const POSTS = [['PIER KEEPER', ...O.KEEPER, 'keeper', 118], ['RAY CENTER', ...O.DESK, 'clerk', 112], ['ASHWRIGHT', O.ASHWRIGHT[0] + 34, O.ASHWRIGHT[1] + 10, 6, 52], ['EXCHANGE', O.EXCHANGE[0] + 34, O.EXCHANGE[1] + 10, 2, 52]];
+export const standingPosts = (g, cx, cy, clock) => POSTS.filter(([, x, y]) => x > cx - 120 && x < cx + W + 120 && y > cy - 60 && y < cy + H + 160).map(([name, x, y, look, high]) => ({ id: `person ${name}`, y: y - 9, draw: () => apart(`person ${name}`, () => {
+  const X = Math.round(x) - Math.round(cx), Y = Math.round(y) - Math.round(cy);
+  shadow(g, X, Y + 13, high > 60 ? 44 : 24);
+  if (typeof look === 'number') lacunari(g.ctx, X, Y + 15, { tone: look }); else osseonPerson(g.ctx, look, X, Y + 16, clock);
+  g.shadowed(name, X - name.length * 3, Y - high, 1, rgb(240, 230, 208));
+}) }));
 
 export function paintOsseon(g, ws, camX, camY, clock, viewer) {
   last = { ws, viewer };
@@ -95,20 +104,7 @@ export function paintOsseon(g, ws, camX, camY, clock, viewer) {
   }
   const houses = O.housesIn(camX - 40, camY - 40, camX + W + 40, camY + H + 40).sort((a, b) => a[1] - b[1]);
   for (const [x, y, , w, h] of houses) apart(`house ${x},${y}`, () => soulHouse(ctx, x, y, w, h, ox, oy));
-  const person = (what, x, y, name) => {
-    if (!on(x, y, 120)) return;
-    apart(`person ${name}`, () => {
-    shadow(g, x - ox, y - oy + 13, 24);
-    const image = frame(`osseon/${what}`, 1);
-    if (image) ctx.drawImage(image, Math.round(x - ox - 15), Math.round(y - oy - 15), 30, 30);
-    g.shadowed(name, x - ox - name.length * 3, y - oy - 30, 1, rgb(240, 230, 208));
-    });
-  };
   drawFolk(g, ox, oy, clock);
-  person('lacuraniwalkdown', O.KEEPER[0], O.KEEPER[1], 'PIER KEEPER');
-  person('lacuranicarverwalkdown', O.DESK[0], O.DESK[1], 'RAY CENTER');
-  person('lacuraniwalkdown', O.ASHWRIGHT[0] + 34, O.ASHWRIGHT[1] + 10, 'ASHWRIGHT');
-  person('lacuraniwalkdown', O.EXCHANGE[0] + 34, O.EXCHANGE[1] + 10, 'EXCHANGE');
   if (on(O.EXCHANGE[0], O.EXCHANGE[1], 300)) apart('exchange sign', () => standing(g, frame('osseon/sign', 12, Math.floor(clock / 8) % 12), O.EXCHANGE[0] - ox - 110, O.EXCHANGE[1] - oy + 30));
   if (ws.fight) drawFight(g, ws.fight, ox, oy, clock);
   paintCave(g, O.seaCave(), ox, oy, clock, ws.hoards);

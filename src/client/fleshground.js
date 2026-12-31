@@ -1,103 +1,121 @@
-// Flesheng: the ground. Muscle in long bundles with pale sinew between them, and one other material for each country:
-// villi, papillae, folds, fat, bone, clots, scab, marrow. 4 pixels a dot, painted in squares as you come to them.
+// Flesheng: the ground, six pixels to a dot, painted a square at a time. The whole planet is one old wound that has closed
+// over: dry crust, cracked and crumbling, lying in sheets of angular chips one upon the other, with grit and loose flakes
+// on it, raw red only at the bottom of the longest cracks, and here and there a thick dark pool.
 
-import { land, tone, hash, noise, fbm } from './dots.js';
+import { land, mix, hash, noise, int32 } from './dots.js';
 import * as L from '../sim/fleshland.js';
-import { gore, blood, splash } from './fleshgore.js';
+import { splash, lake, FROM, liquid } from './fleshgore.js';
 
-const N = 32, D = 4, W = N + 6; // dots in a square; a square with its rim
-const cl = (v, a, b) => (v < a ? a : v > b ? b : v);
+const N = 32, D = 6, UP = 7, SIDE = 2, W = N + SIDE * 2, H = N + UP + SIDE, WH = W * H; // dots in a square, and its rim
+const ramp = c => Uint32Array.from([-0.56, -0.36, -0.17, 0, 0.12, 0.3].map(k => (k < 0 ? mix(c, '#22070a', -k) : mix(c, '#ffc796', k))), int32), ramps = l => l.map(ramp), ink = new Map();
+const dye = c => { let v = ink.get(c); if (v === undefined) ink.set(c, v = int32(c)); return v; };
 
-// ---- which way the flesh runs: bundles follow the level lines of this, so they curve round whatever swells
-const PADX = L.PAD.x / D, PADY = (L.PAD.y - 90) / D;
-const flow = (x, y) => {
-  const p = Math.hypot(x - PADX, (y - PADY) * 1.3);
-  return noise(x + 31, y + 7, 210, 61) * 8 + noise(x * 0.8 + y * 0.6, y * 0.8 - x * 0.6, 84, 62) * 2.6 + (p < 260 ? 2.6 * (1 - p / 260) ** 2 : 0);
+// ---- the crusts. of: its sheets from the lowest up; at: how far the patches must swell for the next sheet to lie there;
+// long: how wide those patches are; rough: how much single chips go their own way; crackle: how much of it is crazed (less is
+// more); flakes and grit: how many lie about
+const CRUST = {
+  [L.MUSCLE]: { of: ramps(['#6b2e25', '#82402f', '#935039']), at: [0.45, 0.63], long: 74, rough: 0.09, crackle: 0.6, flakes: 0.05, grit: 0.05 }, // old brown scab
+  [L.FOREST]: { of: ramps(['#562f27', '#6b3e31']), at: [0.52], long: 52, rough: 0.12, crackle: 0.7, flakes: 0.2, grit: 0.1 }, // crumbled to mould
+  [L.FIELD]: { of: ramps(['#85402e', '#9b563b']), at: [0.5], long: 90, rough: 0.06, crackle: 0.63, flakes: 0.03, grit: 0.05 }, // rust, crazed in the open
+  [L.GROVE]: { of: ramps(['#8f5648', '#b58877', '#c59a87']), at: [0.36, 0.6], long: 84, rough: 0.1, crackle: 0.64, flakes: 0.04, grit: 0.03 }, // nearly healed, peeling
+  [L.MARSH]: { of: ramps(['#401c1d', '#502626', '#5e312c']), at: [0.38, 0.6], long: 34, rough: 0.16, crackle: 0.58, flakes: 0.03, grit: 0.03 }, // black clot crust
+  [L.POOLS]: { of: ramps(['#5e2d25', '#70392c', '#814835', '#925941']), at: [0.4, 0.51, 0.62], long: 66, rough: 0.03, crackle: 0.66, flakes: 0.05, grit: 0.05 }, // dried down in steps
+  [L.THICKET]: { of: ramps(['#562a2b', '#693632', '#7e453a']), at: [0.36, 0.68], long: 0, rough: 0.12, crackle: 0.7, flakes: 0.06, grit: 0.06 }, // splintered into ledges
+  [L.HOLLOW]: { of: ramps(['#5a3022', '#845230', '#97633a']), at: [0.44, 0.62], long: 48, rough: 0.1, crackle: 0.72, flakes: 0.03, grit: 0.07, pits: 0.3 }, // yellow, eaten into holes
+  [L.FAT]: { of: ramps(['#8f5739', '#b38355', '#c29263']), at: [0.38, 0.64], long: 100, rough: 0.06, crackle: 0.52, flakes: 0.03, grit: 0.04 }, // tallow, dried hard
+  [L.BONE]: { of: ramps(['#74352a', '#ac8f7b', '#bfa38c']), at: [0.46, 0.57], long: 62, rough: 0.07, crackle: 0.7, flakes: 0.05, grit: 0.05 }, // bone coming through
 };
-const V = N + 2, run = { a: new Float64Array(V * V), x: 0, y: 0 }; // the flow over the square being painted, worked out once
-const runs = (x0, y0) => { if (run.a[0] && run.x === x0 && run.y === y0) return; run.x = x0; run.y = y0; for (let j = 0; j < V; j++) for (let i = 0; i < V; i++) run.a[j * V + i] = flow(x0 + i, y0 + j); };
-/** Muscle: c is its colour, `pale` the share of seams that are sinew, `fine` how plainly the fibres show. */
-function muscle(x, y, c, sinew, pale = 0.45, fine = 1) {
-  const i0 = (y - run.y) * V + x - run.x, q = run.a[i0], gx = run.a[i0 + 2] - q, gy = run.a[i0 + 2 * V] - q, G = Math.hypot(gx, gy), g = G / 2 || 1e-6, b = Math.floor(q), f = q - b, e = Math.min(f, 1 - f) / g, k = f < 0.5 ? b : b + 1;
-  const lit = (1 - 2 * f) * (gx + gy) / (G * 1.414 || 1), away = noise(x, y, 46, 65);
-  if (away > 0.23) {
-    if (hash(k, 3, 64) < pale) { const w = away > 0.62 ? 2.1 : 1.15; if (e < w) return lit > 0 ? sinew : tone(sinew, -0.2); if (e < w + 1.1) return tone(c, lit > 0 ? -0.34 : -0.16); } else if (e < 0.95) return tone(c, -0.36);
-  }
-  const wide = 1 / (5 * g), s = f * 5, i = Math.floor(s), h = hash(b * 9 + i, k, 66);
-  let v = h < 0.24 ? -0.07 : h > 0.8 ? 0.06 : 0;
-  if (wide > 2.6 && (s - i) * wide < 1 && noise(x, y, 12, 67) > 0.56 - 0.1 * fine) v -= 0.13 * fine;
-  v += e < 14 ? (lit > 0.6 ? 0.15 : lit > 0.28 ? 0.07 : lit < -0.7 ? -0.22 : lit < -0.32 ? -0.1 : 0) : 0;
-  return v ? tone(c, Math.round(v * 100) / 100) : c;
-}
-/** The nearest two of a crowd of cells about n dots wide: [distance to the seam between them, a number for the cell, lit side]. */
-const cell = [0, 0, 0];
-function cells(x, y, n, s, flat = 1) {
-  y *= flat; const i = Math.floor(x / n), j = Math.floor(y / n); let a = 1e9, b = 1e9, id = 0, ox = 0, oy = 0;
-  for (let v = j - 1; v <= j + 1; v++) for (let u = i - 1; u <= i + 1; u++) { const px = (u + 0.15 + hash(u, v, s) * 0.7) * n, py = (v + 0.15 + hash(u, v, s + 1) * 0.7) * n, d = Math.max(Math.abs(x - px), Math.abs(y - py)) * 0.55 + Math.hypot(x - px, y - py) * 0.45; if (d < a) { b = a; a = d; id = hash(u, v, s + 2); ox = x - px; oy = y - py; } else if (d < b) b = d; }
-  cell[0] = b - a; cell[1] = id; cell[2] = -(ox + oy) / n; return cell;
-}
-const VILLI = (x, y, c, k) => { const row = Math.floor(y / 4), m = y - row * 4, u = (((x + (row & 1) * 3) % 6) + 6) % 6; return m === 3 && (u === 0 || u === 5) ? tone(c, -0.26 * k) : m === 0 && u > 1 && u < 4 ? tone(c, 0.15 * k) : m === 3 && u > 0 && u < 5 ? tone(c, -0.12 * k) : c; };
+const SHORE = { of: ramps(['#351517', '#451d1c']), crackle: 0.52, flakes: 0.06, grit: 0.05 };
+/** Which country lies on top where two meet. */
+const HIGH = { [L.HOLLOW]: 1, [L.MARSH]: 2, [L.POOLS]: 2, [L.MUSCLE]: 3, [L.THICKET]: 4, [L.FOREST]: 5, [L.FIELD]: 6, [L.BONE]: 7, [L.GROVE]: 8, [L.FAT]: 9 };
 
-const PAINT = {
-  [L.MUSCLE]: (x, y) => muscle(x, y, '#7b3a5c', '#c39aa4', 0.6),
-  [L.FOREST]: (x, y) => { const n = fbm(x, y, 30, 71); if (n > 0.55) return VILLI(x, y, n > 0.64 ? '#4a2a4e' : '#432546', n > 0.57 ? 1 : 0.6); return muscle(x, y, '#3c1e3e', '#7a5674', 0.2, 0.7); },
-  [L.FIELD]: (x, y) => { const n = fbm(x, y, 34, 72); if (n < 0.53) return muscle(x, y, '#99607a', '#c096a4', 0.35, 0.8); const c = n > 0.6 ? '#ab7086' : '#a3677e', r = Math.floor(y / 5), m = y - r * 5, q = x + (r & 1) * 3 + 7000, u = q % 7; if (n < 0.54) return tone(c, -0.26); if (hash(Math.floor(q / 7), r, 73) < 0.14 || u > 3 || m > 3) return c; return m === 3 ? (u > 0 && u < 3 ? tone(c, -0.26) : c) : m === 0 ? (u > 0 && u < 3 ? tone(c, 0.2) : c) : u === 0 ? tone(c, 0.16) : u === 3 ? tone(c, -0.2) : tone(c, 0.06); },  [L.GROVE]: (x, y) => muscle(x, y, '#a78da6', '#cdbccb', 0.3, 0.6),
-  [L.MARSH]: (x, y) => { const [e, id, l] = cells(x, y, 23, 74, 1.3); if (e < 1.3) return hash(x >> 2, y >> 1, 75) > 0.12 ? '#6d1c38' : '#a03048'; const c = id < 0.3 ? '#53263f' : id > 0.72 ? '#633049' : '#5b2b45'; return e < 2.6 ? tone(c, l > 0 ? 0.13 : -0.26) : l > 0.34 ? tone(c, 0.06) : hash(x >> 1, y >> 1, 85) > 0.985 ? '#7a2844' : c; },
-  [L.POOLS]: (x, y) => { const n = fbm(x, y, 62, 76) * 6, i = Math.floor(n), f = n - i, c = i & 1 ? '#7f4a5e' : '#754459', far = noise(x, y, 30, 77); return f < 0.05 && far > 0.36 ? '#ae7f82' : f < 0.12 ? tone(c, 0.12) : f > 0.93 ? tone(c, -0.26) : cells(x, y, 26, 81, 1.4)[0] < 0.8 && far > 0.5 ? tone(c, -0.24) : c; },  [L.THICKET]: (x, y) => muscle(x, y, '#6c3a66', '#cbaaa8', 0.8, 1.2),
-  [L.HOLLOW]: (x, y) => { const [e, id, l] = cells(x, y, 16, 78, 1.25), n = noise(x, y, 40, 96), w = 1.4 + n * 2.6; if (e < w) return e < 0.9 ? '#84605a' : l > 0 ? '#74524e' : '#664446'; if (id > 0.95) return e > w + 3 ? '#e8a048' : '#9a5630'; return e < w + 1.4 && l < 0.1 ? '#321829' : id > 0.4 ? '#472638' : '#50293e'; },  [L.FAT]: (x, y) => { // soft terraces of fat in big lobes, with a few thin veins
-    const n = fbm(x, y, 86, 79) * 7, lift = Math.floor(n), f = n - lift, c0 = lift & 1 ? '#caa468' : '#c1995e', vein = Math.abs(fbm(x, y, 46, 100) - 0.5); if (f < 0.045) return '#e6cb95'; if (f < 0.1) return tone(c0, 0.18); if (f > 0.93) return tone(c0, -0.24); if (vein < 0.006 && noise(x, y, 40, 101) > 0.56) return '#ad6a58';
-    const [e, id, l] = cells(x + (noise(x, y, 9, 97) - 0.5) * 7, y + (noise(x, y, 9, 98) - 0.5) * 7, 27, 80, 1.25), c = id < 0.3 ? tone(c0, -0.05) : id > 0.75 ? tone(c0, 0.06) : c0; return e < 0.9 ? tone(c, -0.17) : l > 0.4 && e > 2.5 ? tone(c, 0.13) : l < -0.5 ? tone(c, -0.08) : c;
-  },  [L.BONE]: (x, y) => { const [e, id, l] = cells(x, y, 40, 82, 1.35), n = fbm(x, y, 24, 83), c = id < 0.35 ? '#93808e' : id > 0.75 ? '#a5929a' : '#9b8894'; if (n > 0.66) return muscle(x, y, '#77405f', '#b48c9a', 0.3); if (n > 0.645) return tone(c, -0.36); if (e < 1) return tone(c, -0.4); if (e < 2.2) return tone(c, l > 0 ? 0.2 : -0.14); return hash(x >> 1, y, 84) > 0.985 ? tone(c, -0.2) : n < 0.33 ? tone(c, 0.07) : c; },
-};
-/** Which country lies on top where two meet: its edge shows as a lip. */
-const HIGH = { [L.GROVE]: 6, [L.FAT]: 7, [L.BONE]: 5, [L.FIELD]: 4, [L.FOREST]: 3, [L.THICKET]: 2, [L.MUSCLE]: 1, [L.POOLS]: 2, [L.MARSH]: 2, [L.HOLLOW]: 0 };
-const LIP = { [L.GROVE]: '#c4aec2', [L.FAT]: '#dcbc80', [L.BONE]: '#b3a2a8', [L.FIELD]: '#b87c90', [L.FOREST]: '#7a4a80', [L.THICKET]: '#8a5a80', [L.MUSCLE]: '#8d4a6a', [L.POOLS]: '#b98a88', [L.MARSH]: '#6c3450', [L.HOLLOW]: '#94695e' };
+/** A grain of chance for one dot (the kit's own hash shows its pattern when it is used on every dot). */
+const chance = (x, y, s) => { let h = (x * 73856093) ^ (y * 19349663) ^ (s * 83492791); h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d); h = Math.imul(h ^ (h >>> 12), 0x297a2d39); return ((h ^ (h >>> 15)) >>> 0) / 4294967296; };
+/** Patches with torn edges, 0 to 1. */
+const patch = (x, y, long, s) => noise(x * 0.8 + y * 0.6 + 900, y * 0.8 - x * 0.6, long, s) * 0.6 + noise(x * 0.94 - y * 0.34, y * 0.94 + x * 0.34, long / 2.4, s + 1) * 0.28 + noise(x, y, long / 6, s + 2) * 0.12;
+/** Where the long cracks run: along the chips on whose two sides this has another sign. */
+const rift = (x, y) => noise(x * 0.8 - y * 0.6 + 400, y * 0.8 + x * 0.6, 120, 415) * 0.7 + noise(x, y, 44, 416) * 0.3 - 0.5;
 
-// ---- the sea of blood, and the crust round it
-const SEA = ['#7a0418', '#990a1c', '#b61020', '#d02026', '#ee4a40', '#ff9a84'], CRUST = ['#3a1226', '#50203a', '#652e4a', '#743a56'];
-function sea(x, y, s, near) {
-  const wave = Math.sin(y * 0.34 + noise(x * 0.032, y * 0.052, 1, 3) * 8 + x * 0.05); let k = 1 + Math.trunc((s - 0.5) * 3.2); if (wave > 0.84) k++; else if (wave < -0.88) k--;
-  if (near < 1.5) return noise(x, y, 9, 86) > 0.36 ? '#ffb8a4' : SEA[4]; if (near < 4.5 && noise(x * 0.7, y, 7, 87) > 0.52) return SEA[5]; if (near < 7) k++;
-  return SEA[cl(k, 0, 4)];
-}
-
-let sq = null;
-const ids = new Uint8Array(W * W), wet = new Float32Array(W * W);
-function look(i, j) {
-  const x0 = i * N, y0 = j * N, near = L.biomesNear((x0 + N / 2) * D, (y0 + N / 2) * D, 400); let one = -1, shore = false;
-  for (let b = -2; b <= 2; b++) for (let a = -2; a <= 2; a++) { const px = (x0 + N / 2 + a * 28) * D, py = (y0 + N / 2 + b * 28) * D, t = L.landAt(px, py, near); one = one === -1 || one === t ? t : -2; if (L.seaness(px, py) > 0.02) shore = true; }
-  sq = { i, j, x0, y0, one: one === -2 ? null : one, shore }; if (![L.FAT, L.MARSH, L.POOLS, L.HOLLOW].includes(one)) runs(x0, y0);
-  if (!sq.shore && sq.one !== null) return;
-  for (let b = 0; b < W; b++) for (let a = 0; a < W; a++) {
-    const x = x0 + a - 3, y = y0 + b - 3, k = b * W + a;
-    if (shore) wet[k] = L.seaness(x * D + 2, y * D + 2);
-    if (sq.one === null) { const u = (noise(x, y, 30, 88) - 0.5) * 60 + (noise(x, y, 9, 89) - 0.5) * 16, v = (noise(x, y, 30, 90) - 0.5) * 60 + (noise(x, y, 9, 91) - 0.5) * 16; ids[k] = L.landAt((x + u) * D, (y + v) * D, near); }
-  }
-}
-function colour(x, y) {
-  const i = Math.floor(x / N), j = Math.floor(y / N); if (!sq || sq.i !== i || sq.j !== j) look(i, j);
-  const k = (y - sq.y0 + 3) * W + x - sq.x0 + 3; let id = sq.one, c = null;
-  if (sq.shore && wet[k] > 0) {
-    const s = wet[k], g = Math.hypot(wet[k + 1] - wet[k - 1], wet[k + W] - wet[k - W]) / 2 + 0.0022, far = Math.abs(s - 0.5) / g;
-    if (s >= 0.5) return sea(x, y, s, far);
-    const wob = far * 1.25 + (noise(x, y, 26, 92) - 0.5) * 18 + (noise(x, y, 6, 93) - 0.5) * 5 + (s < 0.16 ? (0.16 - s) * 300 : 0);
-    if (far < 1.3) return '#260816';
-    if (wob < 44) { // the crust, dried on in steps
-      const n = wob < 11 ? 0 : wob < 24 ? 1 : wob < 34 ? 2 : 3, a = wob - [-20, 11, 24, 34][n], b = CRUST[n], plate = cells(x, y, 15, 94, 1.4);
-      if (n && a < 1.4) return tone(b, wet[k + W] > wet[k - W] ? 0.36 : -0.1); if (n && a < 2.6) return tone(b, -0.4);
-      if (plate[0] < 0.9) return tone(b, -0.3); return n === 0 && noise(x, y, 8, 95) > 0.66 ? '#7c1a30' : plate[1] < 0.3 ? tone(b, 0.07) : b;
+// ---- chips: everything is decided for a whole chip of crust at once, so that every edge breaks along them
+const C = 7, FLAT = 1.25, CW = 12, CH = 15;
+const px = new Float32Array(CW * CH), py = new Float32Array(CW * CH), high = new Int16Array(CW * CH), step = new Int8Array(CW * CH), group = new Float64Array(CW * CH), sort = new Array(CW * CH), crazed = new Uint8Array(CW * CH), split = new Int8Array(CW * CH), below = new Uint8Array(CW * CH);
+let ci = 0, cj = 0;
+function chip(k, i, j, one, near, shore) {
+  const x = px[k] = (i + 0.04 + hash(i, j, 201) * 0.92) * C, y = py[k] = (j + 0.04 + hash(i, j, 202) * 0.92) * C / FLAT, X = x * D, Y = y * D;
+  const id = one >= 0 ? one : L.landAt(X + (noise(x, y, 26, 88) - 0.5) * 230 + (noise(x, y, 9, 89) - 0.5) * 90, Y + (noise(x, y, 26, 90) - 0.5) * 230 + (noise(x, y, 9, 91) - 0.5) * 90, near), own = hash(i, j, 203); let S = CRUST[id], s = 0, top = HIGH[id] * 8;
+  // two or three chips often hold together as one
+  const to = hash(i, j, 204); group[k] = to < 0.3 ? (i + 1) * 9973 + j : to < 0.55 ? i * 9973 + j + 1 : i * 9973 + j;
+  const sea = shore ? L.seaness(X, Y) : 0;
+  if (sea > 0.02) { const g = Math.hypot(L.seaness(X + 24, Y) - L.seaness(X - 24, Y), L.seaness(X, Y + 24) - L.seaness(X, Y - 24)) / 8 + 0.002; if ((0.5 - sea) / g < 9 + own * 5) { S = SHORE; s = own > 0.6 ? 1 : 0; top = 4; } }
+  if (S !== SHORE) {
+    if (lake(x, y) + (own - 0.5) * 0.05 > FROM(id)) { S = null; s = -1; }
+    else {
+      let v; if (S.long) v = patch(x, y, S.long, 210); else { const t = (x * 0.42 + y * 0.9) / 30 + noise(x, y, 70, 211) * 2.2; v = t - Math.floor(t); if (noise(x, y, 30, 212) < 0.34) v = 0.5; } // (ledges: up in two steps, then down again)
+      v += (own - 0.5) * S.rough; while (s < S.at.length && v > S.at[s]) s++;
     }
-    if (wob < 45.5) return tone(CRUST[3], -0.4);
   }
-  if (id === null) {
-    id = ids[k]; const up = HIGH[id], lo = q => HIGH[ids[q]] < up;
-    if (lo(k + 1) || lo(k - 1) || lo(k + W) || lo(k - W)) c = lo(k + W) || lo(k + 1) ? tone(LIP[id], -0.42) : LIP[id];
-    else if (lo(k + 2 * W) || lo(k + 2)) c = tone(LIP[id], -0.08);
-    else if (HIGH[ids[k - W]] > up || HIGH[ids[k - 2 * W]] > up || HIGH[ids[k - 3 * W]] > up || HIGH[ids[k - 1]] > up) c = tone(PAINT[id](x, y), -0.34);
-  }
-  return blood(x, y, c ?? PAINT[id](x, y), id);
+  sort[k] = S; step[k] = s; high[k] = top + s; crazed[k] = S && patch(x, y, 58, 220) > S.crackle ? 1 : 0; split[k] = noise(x, y, 80, 221) > 0.5 ? Math.sign(rift(x, y)) : 0;
 }
-export const ground = land(colour, { n: N, keep: 420, after: splash, tint: gore, calm: 2 });
+
+const a1 = new Uint8Array(WH), up = new Int16Array(WH), gap = new Uint8Array(WH), wet = new Float32Array(WH);
+/** Loose flakes: how light this dot of one is, or 0 where there is none. */
+function flake(x, y, much, s) {
+  const i = Math.floor(x / 9), j = Math.floor(y / 7), h = hash(i, j, s); if (h > much) return 0;
+  const w = 2 + Math.floor(hash(i, j, s + 1) * 2.6), t = w > 2 ? 2 : 1, u = x - i * 9 - Math.floor(hash(i, j, s + 2) * (10 - w)), v = y - j * 7 - Math.floor(hash(i, j, s + 3) * (7 - t)); // t: the dot of shadow under it
+  if (u < 0 || v < 0 || u >= w || v > t || (w > 3 && v === 0 && u === (h * 97 < 1 ? 0 : 3))) return 0; return v === t ? 1 : v === 0 ? 5 : 4;
+}
+/** Holes eaten into it: 1 dark, 2 the wall in shade, 5 the lip that takes the light; 0 where there is none. */
+function pit(x, y, much, s) {
+  const i = Math.floor(x / 11), j = Math.floor(y / 9), h = hash(i, j, s); if (h > much) return 0;
+  const w = 2 + Math.floor(hash(i, j, s + 1) * 4), t = w > 3 ? 3 : 2, u = x - i * 11 - Math.floor(hash(i, j, s + 2) * (11 - w)), v = y - j * 9 - Math.floor(hash(i, j, s + 3) * (8 - t)); if (u < 0 || u >= w || v < 0 || v > t) return 0;
+  if (w > 3 && ((v === 0 && u === 0) || (v === t - 1 && u === w - 1))) return 0; return v === t ? 5 : v === 0 ? 1 : 2;
+}
+/** The sea of blood: bright, wide and slow, in flat pieces, with a broken line of foam where it meets the crust. */
+const SEA = ['#8f0d18', '#a3121c', '#b71c21', '#cf3a30', '#f0a48e'].map(int32);
+function sea(x, y, q, h) {
+  const g = Math.hypot(wet[q + 1] - wet[q - 1], wet[q + W] - wet[q - W]) / 2 + 0.002, far = (wet[q] - 0.5) / g + (h - 0.5) * 0.7;
+  if (far < 1) return SEA[4]; if (far < 2.4) return SEA[3]; if (far > 4.4 && far < 5.5 && noise(x, y, 9, 189) > 0.5) return SEA[3];
+  const n = noise(x * 0.3, y * 0.95 + noise(x, y, 40, 196) * 14, 9, 190) * 0.66 + noise(x * 0.34, y, 4, 191) * 0.34; return SEA[n > 0.68 ? 2 : n < 0.3 ? 0 : 1];
+}
+
+function square(x0, y0, n) {
+  const c = Object.assign(document.createElement('canvas'), { width: n, height: n }), k = c.getContext('2d'), im = k.createImageData(n, n), out = new Uint32Array(im.data.buffer), mx = (x0 + n / 2) * D, my = (y0 + n / 2) * D, near = L.biomesNear(mx, my, 460); let one = -1, shore = false;
+  for (let b = -2; b <= 2; b++) for (let a = -2; a <= 2; a++) { const t = L.landAt(mx + a * 150, my + b * 150, near); one = one === -1 || one === t ? t : -2; if (L.seaness(mx + a * 105, my + b * 105) > 0.01) shore = true; }
+  ci = Math.floor((x0 - SIDE) / C) - 2; cj = Math.floor((y0 - UP) * FLAT / C) - 2;
+  for (let j = 0; j < CH; j++) for (let i = 0; i < CW; i++) chip(j * CW + i, ci + i, cj + j, one, near, shore);
+  for (let j = 1; j < CH - 1; j++) for (let i = 1; i < CW - 1; i++) { const q = j * CW + i; below[q] = high[q - 1] > high[q] || high[q - CW] > high[q] || high[q - CW - 1] > high[q] || high[q - CW + 1] > high[q] ? 1 : 0; }
+  // whose chip each dot is, and how near the seam to the next
+  for (let v = 0, q = 0; v < H; v++) for (let u = 0; u < W; u++, q++) {
+    const x = x0 + u - SIDE, y = y0 + v - UP; if (shore) wet[q] = L.seaness(x * D + 3, y * D + 3);
+    const fx = x + (noise(x, y, 4, 230) - 0.5) * 3 + (chance(x, y, 231) - 0.5) * 0.9, fy = y + (noise(x, y, 4, 232) - 0.5) * 3 + (chance(x, y, 233) - 0.5) * 0.9, i = Math.floor(fx / C) - ci, j = Math.floor(fy * FLAT / C) - cj; let a = 1e9, b = 1e9, A = 0, B = 0;
+    for (let t = Math.max(0, j - 1); t <= j + 1 && t < CH; t++) for (let s = Math.max(0, i - 1); s <= i + 1 && s < CW; s++) { const p = t * CW + s, e = Math.hypot(px[p] - fx, (py[p] - fy) * FLAT); if (e < a) { b = a; B = A; a = e; A = p; } else if (e < b) { b = e; B = p; } }
+    a1[q] = A; up[q] = high[A]; gap[q] = 0; if (shore && wet[q] >= 0.5) { up[q] = -50; continue; }
+    if (high[A] === high[B] && sort[A]) { const e = b - a; if (split[A] * split[B] < 0) { if (e < 2.1) gap[q] = e < 1 ? 3 : 2; } else if (e < 1.05 && crazed[A] && crazed[B] && group[A] !== group[B]) gap[q] = 1; }
+  }
+  for (let v = 0, o = 0; v < n; v++) for (let u = 0; u < n; u++, o++) {
+    const q = (v + UP) * W + u + SIDE, x = x0 + u, y = y0 + v, l = up[q], h = chance(x, y, 240), A = a1[q], S = sort[A]; let shade = 0, wall = null;
+    for (let t = 1; t < UP; t++) { // the broken front of whatever lies higher, just above here, and its shadow
+      const p = q - t * W; if (up[p] <= l) continue; const M = sort[a1[p]]; if (!M) continue;
+      const tall = l === -50 ? 4 : up[p] - l > 4 ? 3 : up[p] - l > 1 ? 2 : 1 + (chance(x >> 2, y >> 2, 241) > 0.5 ? 1 : 0), P = M.of[step[a1[p]]];
+      if (t <= tall) wall = h < 0.16 ? P[2] : t === 1 ? P[1] : P[0]; else if (t === tall + 1) shade = 1; break;
+    }
+    if (wall !== null) { out[o] = wall; continue; }
+    if (l === -50) { out[o] = shade ? SEA[0] : sea(x, y, q, h); continue; }
+    if (!S) { out[o] = dye(liquid(x, y, shade || up[q - 1] > l ? 1 : up[q + 1] > l || up[q + W] > l ? 0 : 0.5)); continue; }
+    const P = S.of[step[A]], g = gap[q];
+    if (g) { out[o] = g === 3 ? (h > 0.3 ? RAW[1] : RAW[0]) : g === 2 ? P[0] : P[1]; continue; }
+    if (up[q + W] < l) { out[o] = h < 0.12 ? P[3] : P[5]; continue; } // its edge, in the light
+    if (up[q - 1] < l) { out[o] = P[4]; continue; } if (shade || up[q - 1] > l) { out[o] = P[1]; continue; } if (up[q + 1] < l) { out[o] = P[2]; continue; }
+    if (gap[q - W] && h > 0.35) { out[o] = P[4]; continue; } // the raised lip of a crack
+    if (S.pits) { const p = pit(x, y, patch(x, y, 40, 242) > 0.5 ? S.pits * 1.6 : S.pits * 0.25, 243); if (p) { out[o] = p === 1 ? P[0] : P[p]; continue; } }
+    const f = flake(x, y, below[A] ? 0.32 : S.flakes, 245); if (f) { const T = S.of[Math.min(S.of.length - 1, step[A] + 1)]; out[o] = f === 1 ? P[1] : T[f]; continue; }
+    const dull = noise(x * 0.8 + y * 0.6 + 900, y * 0.8 - x * 0.6, 44, 246) * 0.7 + noise(x, y, 13, 247) * 0.3 + (chance(x, y, 247) - 0.5) * 0.1 > 0.58 ? 2 : 3; out[o] = P[h < S.grit ? dull - 1 : h > 1 - S.grit * 0.6 ? dull + 1 : dull];
+  }
+  splash(x0, y0, n, (x, y, c) => { const q = (y - y0 + UP) * W + x - x0 + SIDE; if (up[q] > 0 && sort[a1[q]] && !gap[q]) out[(y - y0) * n + x - x0] = dye(c); });
+  k.putImageData(im, 0, 0); return c;
+}
+const RAW = ['#5a1518', '#8f2a24'].map(int32);
+export const ground = land(null, { n: N, d: D, keep: 420, maker: square });
 
 const seen = new Map(), S = N * D; let blank = null;
 const old = (i, j) => { const k = i * 100003 + j; if (seen.has(k)) { seen.delete(k); seen.set(k, 1); return true; } return false; };
@@ -106,7 +124,7 @@ const paint = (ctx, i, j) => { ground(ctx, i * S, j * S, 1, 1); seen.set(i * 100
 export function lay(ctx, cx, cy, most = 30) {
   const until = performance.now() + most; ctx.imageSmoothingEnabled = false;
   for (let j = Math.floor(cy / S); j * S < cy + 640; j++) for (let i = Math.floor(cx / S); i * S < cx + 960; i++) {
-    const X = i * S - cx, Y = j * S - cy; if (!old(i, j) && performance.now() > until) { const x = (i + 0.5) * S, y = (j + 0.5) * S; ctx.fillStyle = L.isSea(x, y) ? '#b61020' : MAPPED[L.landAt(x, y)]; ctx.fillRect(X, Y, S, S); continue; }
+    const X = i * S - cx, Y = j * S - cy; if (!old(i, j) && performance.now() > until) { const x = (i + 0.5) * S, y = (j + 0.5) * S; ctx.fillStyle = L.isSea(x, y) ? '#ad101b' : MAPPED[L.landAt(x, y)]; ctx.fillRect(X, Y, S, S); continue; }
     ctx.translate(X, Y); paint(ctx, i, j); ctx.translate(-X, -Y);
   }
 }
@@ -115,6 +133,6 @@ export function ahead(cx, cy, until) {
   const a = Math.floor(cx / S), b = Math.floor(cy / S), c = Math.floor((cx + 959) / S), d = Math.floor((cy + 639) / S);
   blank ??= Object.assign(document.createElement('canvas'), { width: 4, height: 4 }).getContext('2d');
   for (let m = 1; m < 3; m++) for (let j = b - m; j <= d + m; j++) for (let i = a - m; i <= c + m; i++) if (i === a - m || i === c + m || j === b - m || j === d + m) { if (performance.now() > until) return; if (!old(i, j)) paint(blank, i, j); }
-}/** One colour for each country, for the map. */
-export const MAPPED = { [L.MUSCLE]: '#7b3a5c', [L.FOREST]: '#3c1e3e', [L.FIELD]: '#a86c80', [L.GROVE]: '#d8c8d6', [L.MARSH]: '#472036', [L.POOLS]: '#8f5a66', [L.THICKET]: '#8c5a86', [L.HOLLOW]: '#d08838', [L.FAT]: '#d2ad6e', [L.BONE]: '#a5929a' };
-for (const id in MAPPED) MAPPED[id] = gore(MAPPED[id]);
+}
+/** One colour for each country, for the map. */
+export const MAPPED = { [L.MUSCLE]: '#7c3b2c', [L.FOREST]: '#60362c', [L.FIELD]: '#944e37', [L.GROVE]: '#bd907f', [L.MARSH]: '#482121', [L.POOLS]: '#80402f', [L.THICKET]: '#6b3833', [L.HOLLOW]: '#895732', [L.FAT]: '#b8895a', [L.BONE]: '#b69984' };

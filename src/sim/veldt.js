@@ -1,23 +1,23 @@
 // VELDT, the Puppet Master's town in Empyrean: a show that never ends. He has everybody on strings, playing the same happy
 // day over and over for nobody. Four quarters make what the show needs (stage wood, the band, paint and faces, costumes)
 // and the dolls carry it up the one main street to the great hall. You cut them free, a quarter at a time: every step is
-// a different thing to do, every leader leaves you a tool, and he waits behind the great hall's door (puppet.js).
+// a different thing to do, behind each quarter's gate lies a tool, and he waits behind the great hall's door (puppet.js).
 // The town counts in its own numbers; veldtlink.js sets it down in Empyrean. No drawing, no input.
 
-import { MW, MH, PAD, SITE, PEN, DYE, MARKS, BRAZIERS, REST, BARS, HARP, YARDS, SQUARES, along, long, quarterAt, hash } from './veldtmap.js';
+import { MW, MH, PAD, SITE, PEN, DYE, MARKS, BRAZIERS, REST, BARS, HARP, YARDS, SQUARES, along, long, quarterAt, hash, on, WOOD_ONLY } from './veldtmap.js';
 import { HOUSES, PEOPLE, byId, blocked, clear, standing } from './veldttown.js';
 import { segDist } from './veldtplan.js';
 import { roomAt, roomSolid, roomsOf, room, FAR } from './veldtrooms.js';
 import * as Story from './veldtstory.js';
 import * as Foes from './veldtfoes.js';
 import * as Gate from './gatefight.js';
-import * as Boss from './veldtboss.js';
+
 import * as Say from './veldtsay.js';
 import { route, STEPS, LAP, LEG } from './veldtstory.js';
 import { way, onWay } from './veldtway.js';
 
 export { MW, MH, PAD, MW as mapW };
-const { GATE, WELL, PLATES, DOORS, HINGE, ROPES, FIRE, GOATS, RACE, MARIONETTE, CELLAR, MILL, DYES, FIVE, MASK, GUARDS, ROOFS_, PLANKS, TOWER, UNPICKER, BELL, HALL, MASTER, DONE, partOf, LEADER, QNAME, TOOL } = Story;
+const { GATE, WELL, PLATES, DOORS, HINGE, ROPES, FIRE, GOATS, RACE, MARIONETTE, CELLAR, MILL, DYES, FIVE, MASK, GUARDS, ROOFS_, PLANKS, TOWER, STORE, BELL, HALL, MASTER, DONE, partOf, LEADER, QNAME, TOOL, landed } = Story;
 export { Story };
 const { hypot, abs, min, max, floor, round, cos, sin, PI } = Math;
 const say = (p, s) => { p.notice = s; p.noticeId = (p.noticeId ?? 0) + 1; };
@@ -29,7 +29,7 @@ export const done = (ws, q) => (ws.step ?? 0) > LEADER[q];
 export const has = (ws, tool) => done(ws, tool); // 0 shears, 1 lamp, 2 mask, 3 needle
 export const night = ws => ws.step >= BELL && !ws.won;
 
-// ---- the stages, past the rooms: two roofs, the planks, the great loom, the leaders' floors, the hall of doors, the cellar
+// ---- the stages, past the rooms: two roofs, the planks, the rooms behind the gates, the hall of doors, the cellar
 const SX = 80000;
 byId('chase2').bare = true; byId('weaver').bare = true;
 export const ROOFS = [
@@ -56,7 +56,7 @@ export function shutter(ws, i) { const [, off, per] = RUN.doors[i], t = (ws.t + 
 export const CEL = { x: 88000, y: 5000, w: 1560, h: 760, walls: [[320, 0, 52, 500], [640, 260, 52, 500], [960, 0, 52, 480], [1260, 240, 52, 520]], ladders: [['hatchW', 86, 120], ['hatchG', 830, 690], ['hatchD', 1480, 640]], patch: [1150, 690] };
 export const inCellar = (x, y) => x > CEL.x - 400 && x < CEL.x + 2400 && y > 4000 && y < 6500;
 const cellSolid = (x, y) => { const a = x - CEL.x, b = y - CEL.y; return a < 26 || a > CEL.w - 26 || b < 34 || b > CEL.h - 10 || CEL.walls.some(([u, v, w, h]) => a > u - 12 && a < u + w + 12 && b > v - 6 && b < v + h + 8); };
-export const place = p => (!p || inTown(p.x) ? 'town' : roomAt(p.x, p.y) ? 'room' : p.vg && Gate.inStage(p.x, p.y) ? 'stage' : Boss.inArena(p.x, p.y) ? 'loom' : roofAt(p.x, p.y) ? 'roof' : onPlank(p.x, p.y) ? 'plank' : inRun(p.x, p.y) ? 'run' : inCellar(p.x, p.y) ? 'cellar' : Gate.inStage(p.x, p.y) ? 'stage' : 'town');
+export const place = p => (!p || inTown(p.x) ? 'town' : roomAt(p.x, p.y) ? 'room' : p.vg && Gate.inStage(p.x, p.y) ? 'stage' : roofAt(p.x, p.y) ? 'roof' : onPlank(p.x, p.y) ? 'plank' : inRun(p.x, p.y) ? 'run' : inCellar(p.x, p.y) ? 'cellar' : Gate.inStage(p.x, p.y) ? 'stage' : 'town');
 
 // ---- what has come back: warmth and colour run outward from where you did it; the hung things come down by thirds
 const reached = (ws, list, x, y) => (list ?? []).some(([a, b, t, r]) => { const d = hypot(x - a, (y - b) * 1.2); return d < r && (ws.t - t) * 9 > d; });
@@ -74,12 +74,12 @@ export function dollAt(ws, q) {
 }
 /** The carriers: up the main street, all day, with what their quarter makes. In a free quarter nobody carries any more. */
 const FROM = [[4320, 5560], [5280, 3640], [7560, 3900], [9300, 4960]];
-export const CARRIERS = FROM.flatMap((a, q) => { const pts = way(a, [SITE.hall[0], SITE.hall[1] + 60]), n = long(pts), m = [7, 6, 5, 3][q]; return Array.from({ length: m }, (_, i) => ({ q, i, n, pts, off: n * i / m })); });
+export const CARRIERS = FROM.flatMap((a, q) => { if (!on(QNAME[q])) return []; const pts = way(a, [SITE.hall[0], SITE.hall[1] + 60]), n = long(pts), m = [7, 6, 5, 3][q]; return Array.from({ length: m }, (_, i) => ({ q, i, n, pts, off: n * i / m })); });
 export function carrierAt(ws, c) { const s = (c.off + ws.t * 1.05) % c.n, [x, y, dx, dy] = along(c.pts, s); return { x: x - dy * 26, y: y + dx * 26, flip: dx < 0, up: dy < -0.7, s }; }
 export const carrying = (ws, c) => !night(ws) && !ws.won && !done(ws, c.q) && !(c.q === 1 && ws.step < RACE) && !(c.q === 0 && ws.step < HINGE);
 
-/** Is this house's pattern gone just now? In the costume quarter all are, until its leader is beaten. */
-export function bareNow(ws, b) { const k = ROOFS.findIndex(r => r.b === b); if (k >= 0) return !ws.roofs?.[k]; return b.q === 'loom' && b.id !== 'hall' && b.id !== 'mover' && !(ws.step > UNPICKER) && hash(b.i, 8, 3) < 0.7; }
+/** Is this house's pattern gone just now? In the costume quarter all are, until its store is open. */
+export function bareNow(ws, b) { const k = ROOFS.findIndex(r => r.b === b); if (k >= 0) return !ws.roofs?.[k]; return b.q === 'loom' && b.id !== 'hall' && b.id !== 'mover' && !(ws.step > STORE) && hash(b.i, 8, 3) < 0.7; }
 
 // ---- the bell, the vats
 export const ROPE = [byId('bell').x + 56, byId('bell').y + 6];
@@ -90,16 +90,15 @@ export function vat(ws, i) { if (ws.step < DYES) return [0, 0]; const h = (ws.t 
 export const WANT = [3, 6, 5]; // orange, green, purple: red is 1, yellow 2, blue 4; 8 is mud
 
 /** Everybody you freed, quarter by quarter, when the bell calls them. */
-export const CROWD = Array.from({ length: 36 }, (_, i) => { const g = i % 4, k = floor(i / 4), sx = (k % 2 ? 1 : -1) * (150 + floor(k / 2) * 66 + (g * 31) % 50), to = clear(SITE.plaza[0] + sx, SITE.plaza[1] + 150 + g * 40), all = way(FROM[g], to), n = long(all), from = max(0, n - 1500), pts = [along(all, from).slice(0, 2), ...all.slice(1).filter((_, j) => long(all.slice(0, j + 2)) > from)]; return { i, g, k, pts, n: long(pts) }; });
+export const CROWD = Array.from({ length: 36 }, (_, i) => { const g = i % 4, k = floor(i / 4), sx = (k % 2 ? 1 : -1) * (150 + floor(k / 2) * 66 + (g * 31) % 50), to = clear(SITE.plaza[0] + sx, SITE.plaza[1] + 150 + g * 40), all = way(FROM[on(QNAME[g]) ? g : 0], to), n = long(all), from = max(0, n - 1500), pts = [along(all, from).slice(0, 2), ...all.slice(1).filter((_, j) => long(all.slice(0, j + 2)) > from)]; return { i, g, k, pts, n: long(pts) }; });
 export function crowdAt(ws, c) { const t0 = ws.rung?.[c.g]; if (t0 === undefined) return null; const s = (ws.t - t0) * 3.1 - c.k * 62; if (s < 0) return null; const [x, y, dx] = along(c.pts, s); return { x, y, still: s >= c.n, flip: s >= c.n ? x > SITE.plaza[0] : dx < 0 }; }
 
-// ---- things to find: a patch for each tool and one from the porter; each is one more heart
-export const PATCHES = [{ tool: 0, at: clear(4200, 6420) }, { tool: 1, at: [CEL.x + CEL.patch[0], CEL.y + CEL.patch[1]] }, { tool: 2, at: [YARDS.mask.x + 30, YARDS.mask.y + 10] }, { tool: 3, at: [YARDS.needle.x + 50, YARDS.needle.y + 6] }, { tool: -1, at: clear(4990, 7700) }];
+// ---- things to find: a patch for each tool and one in the far south; each is one more heart
+export const PATCHES = WOOD_ONLY ? [{ tool: 0, at: clear(4200, 6420) }, { tool: -1, at: clear(6300, 6720) }, { tool: -1, at: clear(4480, 4520) }, { tool: -1, at: [YARDS.needle.x + 50, YARDS.needle.y + 6] }, { tool: -1, at: clear(4990, 7700) }] : [{ tool: 0, at: clear(4200, 6420) }, { tool: 1, at: [CEL.x + CEL.patch[0], CEL.y + CEL.patch[1]] }, { tool: 2, at: [YARDS.mask.x + 30, YARDS.mask.y + 10] }, { tool: 3, at: [YARDS.needle.x + 50, YARDS.needle.y + 6] }, { tool: -1, at: clear(4990, 7700) }];
 /** Rings on posts: with needle and thread you swing from the one to the other. */
-export const RINGS = [[[4070, 6180], [YARDS.needle.x - 72, YARDS.needle.y + 24]], [[10360, 2930], [9640, 5560]], [[7800, 5540], [4840, 5880]], [[10700, 5230], [11180, 6480]]].map(([a, b], i) => [clear(...a), i ? clear(...b) : b]);
+export const RINGS = WOOD_ONLY ? [] : [[[4070, 6180], [YARDS.needle.x - 72, YARDS.needle.y + 24]], [[10360, 2930], [9640, 5560]], [[7800, 5540], [4840, 5880]], [[10700, 5230], [11180, 6480]]].map(([a, b], i) => [clear(...a), i ? clear(...b) : b]);
 /** Two quiet spots, kept free for the hidden powers. */
 export const QUIET = [clear(7664, 7330), clear(11190, 6540)];
-export const FLOCKS = [[2900, 4500], [3000, 7900], [12300, 5400], [8700, 2300]].map(p => clear(...p));
 
 // ---- goats: they know the way home, but only go when you are behind them
 const F = 32, FX = 3300, FY = 2500, FW = 128, FH = 168; let field = null, front = null;
@@ -132,18 +131,20 @@ function goat(ws, g, out) {
 
 // ---- the story's joints
 function advance(ws, step, out) {
-  if (ws.step >= step) return; ws.step = step; ws.since = ws.t; ws.riv = null; const t = ws.t;
+  if (ws.step >= step) return; ws.step = landed(step); ws.since = ws.t; ws.riv = null; const t = ws.t;
   if (step === PLATES || step === DOORS || step === HINGE) { ws.fell ??= [0, 0, 0]; ws.fell[step - PLATES] = t; }
-  const q = LEADER.indexOf(step - 1); if (q >= 0) { (ws.freed ??= [0, 0, 0, 0])[q] = t; for (const f of ws.foes) if (f.q === QNAME[q] && f.k !== 'porter' && !f.free) { f.free = t; f.s = 'free'; f.low = 1; } if (q === 1) (ws.warm ??= []).push([5290, 3452, t, 9999]); if (q === 2) (ws.tint ??= []).push([7700, 6230, t, 9999]); for (const p of out ?? []) { p.vgot = { k: q, t: 170 }; p.vhp = Foes.hearts(ws); } }
+  const q = LEADER.indexOf(step - 1); if (q >= 0) { (ws.freed ??= [0, 0, 0, 0])[q] = t; for (const f of ws.foes) if (f.q === QNAME[q] && !f.free) { f.free = t; f.s = 'free'; f.low = 1; } if (q === 1) (ws.warm ??= []).push([5290, 3452, t, 9999]); if (q === 2) (ws.tint ??= []).push([7700, 6230, t, 9999]); for (const p of out ?? []) { p.vgot = { k: q, t: 170 }; p.vhp = Foes.hearts(ws); } }
+  if (step !== ws.step && ws.step === HALL) { ws.bell = { n: 4, t0: t }; ws.rung = [t, t + 40, t + 80, t + 120]; ws.open = t; } // (no bell to ring: everybody comes by themselves)
   if (step === GOATS) ws.goats = herd(); if (step === DYES) (ws.tint ??= []).push([6970, 5050, t, 760]); if (step === FIVE) (ws.tint ??= []).push([7640, 5320, t, 1050]);
 }
 /** The town as it would be at the start of a step: for old saves, the test menu, and tests. */
 export function jump(ws, step) {
-  const t = ws.t = max(ws.t ?? 0, 6000), old = t - 4000, up = q => step > LEADER[q]; Object.assign(ws, { step, since: t - 300, won: false, gf: null, boss: null, riv: null, show: null, five: null, race: null, off: 0, gate: step > GATE ? [1, 1] : [0, 0], fell: [step >= PLATES ? old : 0, step >= DOORS ? old : 0, step >= HINGE ? old : 0], freed: [0, 1, 2, 3].map(q => (up(q) ? old - 3000 : 0)), fire: [0, 1, 2, 3, 4].map(() => (step > FIRE ? 1 : 0)), warm: [], tint: [], mill: step > MILL ? [1, 1, 1] : [0, 0, 0], hung: step > DYES ? [1, 1, 1] : [0, 0, 0], roofs: step > ROOFS_ ? [1, 1] : [0, 0], weave: [null, null], bell: { n: step > BELL ? 4 : 0, t0: 0 }, rung: step > BELL ? [old, old, old, old] : [], tied: { ...ws.tied, north: step > ROPES ? 1 : 0 } });
+  step = landed(step);
+  const t = ws.t = max(ws.t ?? 0, 6000), old = t - 4000, up = q => step > LEADER[q]; Object.assign(ws, { step, since: t - 300, won: false, gf: null, riv: null, show: null, five: null, race: null, off: 0, gate: step > GATE ? [1, 1] : [0, 0], fell: [step >= PLATES ? old : 0, step >= DOORS ? old : 0, step >= HINGE ? old : 0], freed: [0, 1, 2, 3].map(q => (up(q) ? old - 3000 : 0)), fire: [0, 1, 2, 3, 4].map(() => (step > FIRE ? 1 : 0)), warm: [], tint: [], mill: step > MILL ? [1, 1, 1] : [0, 0, 0], hung: step > DYES ? [1, 1, 1] : [0, 0, 0], roofs: step > ROOFS_ ? [1, 1] : [0, 0], weave: [null, null], bell: { n: step > BELL ? 4 : 0, t0: 0 }, rung: step > BELL ? [old, old, old, old] : [], tied: { ...ws.tied, north: step > ROPES ? 1 : 0 } });
   if (step > FIRE) ws.warm = BRAZIERS.map(([x, y]) => [x, y, old, 420]); if (up(1)) ws.warm.push([5290, 3452, old, 9999]); if (step > MILL) ws.tint.push([6970, 5050, old, 760]); if (step > DYES) ws.tint.push([7640, 5320, old, 1050]); if (up(2)) ws.tint.push([7700, 6230, old, 9999]);
-  ws.goats = herd(); if (step > GOATS) ws.goats.forEach((g, k) => { g.in = 1; g.x = PEN.x + (k - 1) * 60; g.y = PEN.y + (k % 2) * 30; }); if (step < GOATS) ws.goats = []; const was = ws.porter; ws.foes = Foes.muster(); for (const f of ws.foes) if (f.k === 'porter' ? was : up(QNAME.indexOf(f.q))) { f.free = 1; f.s = 'free'; f.low = 1; } return ws;
+  ws.goats = herd(); if (step > GOATS || !on('wool')) ws.goats.forEach((g, k) => { g.in = 1; g.x = PEN.x + (k - 1) * 60; g.y = PEN.y + (k % 2) * 30; }); if (step < GOATS && on('wool')) ws.goats = []; ws.foes = Foes.muster(); for (const f of ws.foes) if (up(QNAME.indexOf(f.q))) { f.free = 1; f.s = 'free'; f.low = 1; } return ws;
 }
-export const fixed = ws => { ws.t ??= 0; ws.step ??= 0; if (!ws.foes) { const s = ws.won ? DONE : min(DONE, ws.step), won = ws.won; jump(ws, s); ws.won = !!won; } ws.snip ??= {}; ws.patch ??= [0, 0, 0, 0, 0]; ws.tied ??= {}; ws.flocks ??= FLOCKS.map(() => -9999); return ws; };
+export const fixed = ws => { ws.t ??= 0; ws.step ??= 0; if (!ws.foes) { const s = ws.won ? DONE : min(DONE, ws.step), won = ws.won; jump(ws, s); ws.won = !!won; } ws.snip ??= {}; ws.patch ??= [0, 0, 0, 0, 0]; ws.tied ??= {}; delete ws.flocks; delete ws.boss; if ('porter' in ws || ws.foes.some(f => !Foes.HP[f.k])) { delete ws.porter; ws.foes = ws.foes.filter(f => Foes.HP[f.k]); } return ws; }; // (an old save may have been in a fight that is gone: its step is the costume store now)
 
 const put = (p, x, y, face = 'down') => { Object.assign(p, { x: round(x), y: round(y), face, frozen: 10, vfade: 16 }); delete p.drift; delete p.lift; };
 const by = (p, [x, y], k = 0) => { const [a, b] = clear(x + k * 46, y); put(p, a, b - 24, 'down'); };
@@ -156,7 +157,7 @@ const reachable = (ws, [x, y]) => QNAME.indexOf(quarterAt(x, y)) <= min(3, partO
 
 /** Shut ways, as they are now. */
 export const shut = (ws, k) => (k === 'gate' ? ws.step === GATE : BARS[k].by === 'ropes' ? !ws.tied?.[k] : !has(ws, 2));
-const barred = (ws, x, y) => { for (const k in BARS) { const { a, b } = BARS[k]; if (abs(x - a[0]) < 300 && abs(y - a[1]) < 300 && shut(ws, k) && segDist(x, y, a[0], a[1], b[0], b[1]) < 17) return true; } if (!has(ws, 2) && abs(x - YARDS.mask.x + YARDS.mask.hw) < 16 && abs(y - YARDS.mask.y) < 44) return true; if (ws.step < HALL && abs(x - 10440) < 400 && abs(y - 5000) < 400) for (let i = 1; i < HARP.length; i++) if (segDist(x, y, ...HARP[i - 1], ...HARP[i]) < 14) return true; return false; };
+const barred = (ws, x, y) => { for (const k in BARS) { const { a, b } = BARS[k]; if (abs(x - a[0]) < 300 && abs(y - a[1]) < 300 && shut(ws, k) && segDist(x, y, a[0], a[1], b[0], b[1]) < 17) return true; } if (!has(ws, 2) && abs(x - YARDS.mask.x + YARDS.mask.hw) < 16 && abs(y - YARDS.mask.y) < 44) return true; if (ws.step < HALL && abs(x - hall.x) < 400 && abs(y - hall.y - 200) < 400) for (let i = 1; i < HARP.length; i++) if (segDist(x, y, ...HARP[i - 1], ...HARP[i]) < 14) return true; return false; };
 
 // ---- E held down: strings, ropes, winches
 export const PLATE = [[5250, 7230], [5530, 7300]], KNOTS = [[3585, 5946], [3705, 5946]], MROPES = [[6900, 5086], [6972, 5104], [7048, 5086]], CRATE = PATCHES[0].at;
@@ -164,9 +165,9 @@ function holds(ws, p) {
   const list = [], add = (id, x, y, r, n, f, no) => { if (far(p, x, y) < r) list.push({ id, x, y, n, f, no, d: far(p, x, y) }); }, s = ws.step, shears = has(ws, 0) ? null : 'TOO THICK FOR YOUR HANDS. YOU NEED SHEARS';
   if (inRun(p.x, p.y)) { if (s === DOORS) add('run', RUN.x + RUN.winch[0], RUN.y + RUN.winch[1], 80, 70, out => { advance(ws, HINGE, out); const m = byId('market'); for (const q of out) if (inRun(q.x, q.y)) outside(q, m); }); return list; }
   if (!inTown(p.x)) return list;
-  if (s === GATE) KNOTS.forEach(([x, y], i) => { if (!ws.gate[i]) add('g' + i, x, y, 74, 55, out => { ws.gate[i] = ws.t || 1; if (ws.gate[0] && ws.gate[1]) advance(ws, WELL, out); else say(p, 'SNAP. THE PORTER SITS DOWN AND LOOKS AT ITS HANDS'); }); });
+  if (s === GATE) KNOTS.forEach(([x, y], i) => { if (!ws.gate[i]) add('g' + i, x, y, 74, 55, out => { ws.gate[i] = ws.t || 1; if (ws.gate[0] && ws.gate[1]) advance(ws, WELL, out); else say(p, 'SNAP. ONE STRING LEFT ON THE GATE'); }); });
   if (s === WELL) add('well', MARKS.well.x, MARKS.well.y + 20, 104, 90, out => advance(ws, PLATES, out), Foes.guarded(ws, 4680, 5790, 200) ? 'TWO SHIELD DOLLS GUARD IT. GET BEHIND THEM' : null);
-  if (!ws.tied.north) add('north', 5305, 4100, 96, 80, out => { ws.tied.north = ws.t || 1; if (s === ROPES) advance(ws, FIRE, out); }, shears); if (!ws.tied.west) add('west', 3600, 3050, 96, 60, () => { ws.tied.west = ws.t || 1; say(p, 'THE WEST GATE IS OPEN. A SHORT WAY OUT'); }, shears);
+  if (BARS.north && !ws.tied.north) add('north', 5305, 4100, 96, 80, out => { ws.tied.north = ws.t || 1; if (s === ROPES) advance(ws, FIRE, out); }, shears); if (BARS.west && !ws.tied.west) add('west', 3600, 3050, 96, 60, () => { ws.tied.west = ws.t || 1; say(p, 'THE WEST GATE IS OPEN. A SHORT WAY OUT'); }, shears);
   if (!ws.tied.crate) add('crate', CRATE[0], CRATE[1], 70, 50, () => { ws.tied.crate = ws.t || 1; patch(ws, p, 0); }, shears);
   if (s === MILL) MROPES.forEach(([x, y], i) => { if (!ws.mill[i]) add('m' + i, x, y, 60, 52, out => { ws.mill[i] = ws.t || 1; const n = ws.mill.filter(Boolean).length; if (n === 3) advance(ws, DYES, out); else say(p, `SNIP. THE WHEEL SHUDDERS  ${n}/3`); }); });
   for (const q of standing(p.x - 120, p.y - 100, p.x + 120, p.y + 160)) { const a = dollAt(ws, q); if (!a.free && a.lift < 20) add('d' + q.i, q.x, q.y, 64, 45, () => { ws.snip[q.i] = ws.t || 1; ws.cuts = (ws.cuts ?? 0) + 1; if ((p.vhp ?? 0) < Foes.hearts(ws)) p.vhp++; say(p, Say.CUT[ws.cuts % Say.CUT.length]); }); }
@@ -174,7 +175,7 @@ function holds(ws, p) {
 }
 function patch(ws, p, i) { if (ws.patch[i]) return; ws.patch[i] = 1; p.vhp = Foes.hearts(ws); say(p, 'A PATCH! ONE MORE HEART'); }
 function holding(ws, p, out) {
-  if (!p.keys?.e || p.vscene || p.hop || p.watch || p.vg || p.vb) { if (p.vhold) p.vhold = null; return; } const h = holds(ws, p).sort((a, b) => a.d - b.d)[0]; if (!h) { p.vhold = null; return; }
+  if (!p.keys?.e || p.vscene || p.hop || p.watch || p.vg) { if (p.vhold) p.vhold = null; return; } const h = holds(ws, p).sort((a, b) => a.d - b.d)[0]; if (!h) { p.vhold = null; return; }
   if (h.no) { if (p.vhold?.id !== h.id) { p.vhold = { id: h.id, t: 0, n: 0, x: h.x, y: h.y }; say(p, h.no); } return; } if (p.vhold?.id !== h.id) p.vhold = { id: h.id, t: 0, n: h.n, x: h.x, y: h.y }; if (++p.vhold.t >= h.n) { p.vhold = null; h.f(out); }
 }
 
@@ -197,7 +198,7 @@ function acts(ws, p) {
   if (where !== 'town') return list;
   // the story
   if (s === HINGE) add(MARKS.door.x, MARKS.door.y + 20, 110, () => begin(ws, 0, p), 130); if (s === MARIONETTE) add(MARKS.forge.x, MARKS.forge.y + 20, 120, () => begin(ws, 2, p), 130); if (s === MASK) add(MARKS.mask.x, MARKS.mask.y + 20, 120, () => begin(ws, 1, p), 130);
-  if (s === UNPICKER) add(mover.dx, mover.dy + 14, 90, () => { const all = crew(p, crewAll(p)); for (const q of all) say(q, 'THE ROOF STANDS UP'); all.forEach((q, k) => { q.hop = { kind: 'pulled', t: 0, n: 50, x0: q.x, y0: q.y, x1: mover.x, y1: mover.y - 80, k }; }); }, 130);
+  if (s === STORE) add(mover.dx, mover.dy + 14, 110, () => begin(ws, 3, p), 130);
   if (s >= FIRE && s <= GOATS) add(MARKS.forge.x + 96, MARKS.forge.y + 14, 86, () => { p.vfire = 1250; say(p, 'A BURNING STICK. IT LASTS A WHILE. NOT LONG'); }, 70);
   if (s === FIRE) BRAZIERS.forEach(([x, y], i) => { if (!ws.fire[i]) add(x, y + 14, 74, () => { if (!p.vfire) return say(p, 'COLD AS A STONE. FETCH FIRE AT THE FORGE'); ws.fire[i] = ws.t || 1; (ws.warm ??= []).push([x, y, ws.t, 420]); p.vfire = 1250; const n = ws.fire.filter(Boolean).length; say(p, `IT CATCHES. SOMEBODY PLAYS A NOTE  ${n}/5`); if (n === 5) advance(ws, GOATS, crewAll(p)); }, 80); });
   if (s === RACE && !ws.race) add(MARKS.forge.x + 60, MARKS.forge.y + 130, 90, () => { ws.race = { t: -150, u: 0, leg: 0 }; for (const q of crew(p, crewAll(p))) say(q, 'READY'); }, 90);
@@ -205,20 +206,23 @@ function acts(ws, p) {
   if (has(ws, 1)) for (const [k, x, y] of CEL.ladders) add(MARKS[k].x, MARKS[k].y + 8, 72, () => { put(p, CEL.x + x + (k === 'hatchD' ? -50 : 50), CEL.y + y - 20, 'right'); if (s === CELLAR) say(p, 'DARK, AND WET. FOLLOW THE THREAD ON THE FLOOR'); }, 60); else for (const k of ['hatchW', 'hatchD', 'hatchG']) add(MARKS[k].x, MARKS[k].y + 8, 66, () => say(p, 'TOO DARK DOWN THERE WITHOUT A LAMP'), 60);
   if (s === DYES || s > MASK) dyeing(ws, p, add);
   for (const r of ROOFS) if (s >= ROOFS_) add(r.ladder[0], r.ladder[1] + 8, 48, () => { ws.weave[r.k] ??= tangled(r); put(p, r.x - r.w / 2 + 40, r.y + r.h / 2 + 34, 'up'); say(p, ws.roofs[r.k] ? 'IT IS WHOLE. IT HUMS UNDER YOUR BOOTS' : 'CARRY THE BRIGHT PATTERN ON. E TURNS A CROSSING'); }, 110, 10);
-  const T = byId('tower'); if (s >= TOWER) add(T.x, T.y + 16, 62, () => { p.watch = { x: T.x, y: T.y - 300 }; say(p, s === TOWER ? 'LOOK AROUND. PRESS E ON THE ROOF THAT MOVES' : 'THE WHOLE TOWN. E ON THE TOWER TO CLIMB DOWN'); }, 120); else add(T.x, T.y + 16, 50, () => say(p, 'LOCKED. THE DOLL OF YOU HAS THE KEY'), 120);
+  const T = byId('tower'); if (s >= TOWER) add(T.x, T.y + 16, 62, () => { p.watch = { x: T.x, y: T.y - 300 }; say(p, s === TOWER ? 'LOOK AROUND. PRESS E ON THE HOUSE TIED TO THE SKY' : 'THE WHOLE TOWN. E ON THE TOWER TO CLIMB DOWN'); }, 120); else add(T.x, T.y + 16, 50, () => say(p, 'LOCKED. THE DOLL OF YOU HAS THE KEY'), 120);
   add(ROPE[0], ROPE[1], 50, () => ring(ws, p), 60, 12);
   if (has(ws, 3)) RINGS.forEach((r, i) => r.forEach(([x, y], k) => add(x, y, 72, () => { const [a, b] = r[1 - k], n = max(34, hypot(a - x, b - y) / 17); p.hop = { kind: 'swing', t: 0, n: round(n), x0: p.x, y0: p.y, x1: a, y1: b - 14 }; say(p, 'WHEEE'); }, 100)));
-  PATCHES.forEach((q, i) => { if (!ws.patch[i] && i > 1 && (i !== 4 || ws.porter)) add(q.at[0], q.at[1], 56, () => patch(ws, p, i), 40); });
+  PATCHES.forEach((q, i) => { if (!ws.patch[i] && i > 0 && inTown(q.at[0])) add(q.at[0], q.at[1], 56, () => patch(ws, p, i), 40); });
   REST.forEach(([x, y], i) => add(x, y, 76, () => { p.vhp = Foes.hearts(ws); tell(p, Say.REST, i); }, 80));
   for (const q of standing(p.x - 160, p.y - 160, p.x + 160, p.y + 200)) { const a = dollAt(ws, q); if (a.free) add(q.x, q.y, 70, () => tell(p, Say.FREE, q.i), 92); else if (a.lift >= 20) add(q.x, q.y, 60, () => tell(p, Say.HANGING, q.i), 60 + a.lift); }
-  for (const b of HOUSES) if (b.in && abs(b.dx - p.x) < 60 && abs(b.dy - p.y) < 90) add(b.dx, b.dy + 14, 46, () => { if (b.id === 'market' && s === DOORS) return put(p, RUN.x + 90, RUN.y + 90, 'right'); if (b.id === 'mover' && s <= UNPICKER) return say(p, 'THE DOOR IS WARM. IT BREATHES'); if (b.id === 'hall') return; const [H] = roomsOf(b); if (H) go(p, H, H.door[0], H.h - 30, 'up'); }, 100, 4);
+  for (const b of HOUSES) if (b.in && abs(b.dx - p.x) < 60 && abs(b.dy - p.y) < 90) add(b.dx, b.dy + 14, 46, () => { if (b.id === 'market' && s === DOORS) return put(p, RUN.x + 90, RUN.y + 90, 'right'); if (b.id === 'hall') return; const [H] = roomsOf(b); if (H) go(p, H, H.door[0], H.h - 30, 'up'); }, 100, 4);
   return list;
 }
 let folk = null; const crewAll = p => (folk?.includes(p) ? folk : [p]);
 
-function begin(ws, i, p) { const all = crew(p, crewAll(p)); Gate.begin(ws, i, all, ws.patch.filter(Boolean).length); }
-const AFTER = [HINGE, MASK, MARIONETTE]; // whose fight is whose step
-function over(ws, all) { return (i, here, won) => { const st = AFTER[i], q = LEADER.indexOf(st), at = STEPS[st][1]; here.forEach((p, k) => { delete p.vg; by(p, [at[0], at[1] + 40], k); p.vhp = Foes.hearts(ws); if (!won) say(p, `${Gate.NAMES[i]} THROWS YOU OUT. KNOCK AGAIN`); else say(p, `${Gate.NAMES[i]} FOLDS UP. YOU TAKE ${TOOL[q]}`); }); if (won) advance(ws, st + 1, all); }; }
+function begin(ws, i, p) { const all = crew(p, crewAll(p)); Gate.begin(ws, i, all); }
+const AFTER = [HINGE, MASK, MARIONETTE, STORE]; // whose room is whose step
+/** The gate's strings are down: out in front of it, to see it swing open. */
+export const OPENING = 120;
+export const opening = (ws, st) => (ws.step === landed(st + 1) && ws.t - (ws.since ?? 0) < OPENING ? ws.t - (ws.since ?? 0) : -1);
+function over(ws, all) { return (i, here) => { const st = AFTER[i], q = LEADER.indexOf(st), at = STEPS[st][1]; here.forEach((p, k) => { delete p.vg; by(p, [at[0], at[1] + 60], k); p.face = 'up'; p.frozen = 50; p.vhp = Foes.hearts(ws); say(p, `${Gate.OPENS[i]}. YOU TAKE ${TOOL[q]}`); }); if (q === 3) ws.fly = ws.t; advance(ws, st + 1, all); }; }
 
 function dyeing(ws, p, add) {
   const held = p.vcloth, on = ws.step === DYES, no = held === undefined || held === null;
@@ -278,9 +282,9 @@ function planks(ws, out) {
 
 /** On the great hall's steps: his strings take you, and the doll of you cuts you loose. The last thing it does is its own. */
 function seized(ws, out) {
-  const s = ws.show; if (!s) { if (ws.step !== HALL || ws.t - ws.since < 60) return; const p = out.find(q => inTown(q.x) && !q.hop && !q.vscene && far(q, hall.x, hall.y + 40) < 190); if (!p) return; const all = crew(p, out, 500); ws.show = { t: 0, who: all.map(q => q.id) }; ws.riv = { x: 10440, y: 5290, face: 'up', m: 1, o: p.outfit ?? 0 }; all.forEach((q, k) => { q.hop = { kind: 'caught', x: hall.x + (k - (all.length - 1) / 2) * 70, y: hall.y + 70 }; say(q, 'HIS STRINGS HAVE YOU'); }); return; }
-  s.t++; const r = ws.riv ??= { x: 10440, y: 5290, face: 'up', m: 1, o: 0 }, t = s.t; for (const p of out) if (p.hop?.kind === 'caught') { const h = p.hop; if (t < 190) { p.x += (h.x - p.x) * 0.08; p.y += (h.y - p.y) * 0.08; p.lift = min(58, t * 1.2) + sin(t / 9) * 4; p.face = 'down'; } else { p.lift = max(0, (p.lift ?? 0) - 6); if (!p.lift) { delete p.lift; delete p.hop; } } }
-  r.m = 0; if (t > 80 && t < 180) { const d = r.y - (hall.y + 150); if (d > 3) { r.y -= 2.8; r.m = 1; } } if (t === 186) for (const p of out) if (s.who.includes(p.id)) say(p, 'SNIP. THE DOLL OF YOU CUT YOU LOOSE'); if (t === 250) { r.cut = ws.t; r.face = 'down'; for (const p of out) if (s.who.includes(p.id)) say(p, 'IT CUTS ITS OWN STRING. IT WAVES, ALL BY ITSELF'); } if (t > 330) { ws.show = null; const keep = { ...r, x: 10560, y: 5080, sit: 1, face: 'down', m: 0 }; advance(ws, MASTER, out); ws.riv = keep; }
+  const s = ws.show; if (!s) { if (ws.step !== HALL || ws.t - ws.since < 60) return; const p = out.find(q => inTown(q.x) && !q.hop && !q.vscene && far(q, hall.x, hall.y + 40) < 190); if (!p) return; const all = crew(p, out, 500); ws.show = { t: 0, who: all.map(q => q.id) }; ws.riv = { x: hall.x, y: hall.y + 490, face: 'up', m: 1, o: p.outfit ?? 0 }; all.forEach((q, k) => { q.hop = { kind: 'caught', x: hall.x + (k - (all.length - 1) / 2) * 70, y: hall.y + 70 }; say(q, 'HIS STRINGS HAVE YOU'); }); return; }
+  s.t++; const r = ws.riv ??= { x: hall.x, y: hall.y + 490, face: 'up', m: 1, o: 0 }, t = s.t; for (const p of out) if (p.hop?.kind === 'caught') { const h = p.hop; if (t < 190) { p.x += (h.x - p.x) * 0.08; p.y += (h.y - p.y) * 0.08; p.lift = min(58, t * 1.2) + sin(t / 9) * 4; p.face = 'down'; } else { p.lift = max(0, (p.lift ?? 0) - 6); if (!p.lift) { delete p.lift; delete p.hop; } } }
+  r.m = 0; if (t > 80 && t < 180) { const d = r.y - (hall.y + 150); if (d > 3) { r.y -= 2.8; r.m = 1; } } if (t === 186) for (const p of out) if (s.who.includes(p.id)) say(p, 'SNIP. THE DOLL OF YOU CUT YOU LOOSE'); if (t === 250) { r.cut = ws.t; r.face = 'down'; for (const p of out) if (s.who.includes(p.id)) say(p, 'IT CUTS ITS OWN STRING. IT WAVES, ALL BY ITSELF'); } if (t > 330) { ws.show = null; const keep = { ...r, x: hall.x + 120, y: hall.y + 280, sit: 1, face: 'down', m: 0 }; advance(ws, MASTER, out); ws.riv = keep; }
 }
 
 function watching(ws, p) { const w = p.watch; if (!inTown(p.x)) { p.watch = null; return; } p.frozen = 3; const v = p.keys?.shift ? 17 : 11; w.x = max(3500, min(11900, w.x + (p.keys?.x ?? 0) * v)); w.y = max(1900, min(8100, w.y + (p.keys?.y ?? 0) * v)); }
@@ -288,14 +292,14 @@ export const spotted = (ws, p) => !!p.watch && ws.step === TOWER && hypot(p.watc
 
 // ---- the scenes, and the small doll that knows the way
 export const SCENE = 210;
-const scenic = p => inTown(p.x) && !p.hop && !p.watch && !p.vg && !p.vb && !p.puppet && !(p.vfade > 4) && !(p.vfoe && p.vinv > 0);
+const scenic = p => inTown(p.x) && !p.hop && !p.watch && !p.vg && !p.puppet && !(p.vfade > 4) && !(p.vfoe && p.vinv > 0);
 /** The guide: it walks ahead along the thread, waits, and waves. */
 function leading(ws, out) {
   const r = ws.step > HALL ? null : route(ws.step); if (!r) { ws.lead = null; return; } const p = out.find(q => inTown(q.x) && !q.hop); if (!p) return; const n = long(r), l = ws.lead?.s === ws.step ? ws.lead : (ws.lead = { s: ws.step, u: 0, m: 0 }), [u, off] = onWay(r, p.x, p.y + 24), want = min(n - 10, u + (off > 300 ? 60 : 210)), d = want - l.u; l.m = 0;
   if (abs(d) > 900) l.u = want; else if (abs(d) > 26) { l.u += max(-5.4, min(5.4, d * 0.08)); l.m = 1; } const [x, y, dx] = along(r, l.u); l.x = x; l.y = y; l.f = dx < 0; l.end = l.u > n - 60 ? 1 : 0;
 }
 
-export const active = ws => ({ q: ws.step >= BELL || ws.race ? null : QNAME[partOf(ws.step)], porter: ws.step > HINGE && !ws.won && !ws.porter });
+export const active = ws => ({ q: ws.step >= BELL || ws.race ? null : QNAME[partOf(ws.step)] });
 
 export const veldt = {
   name: 'Veldt', mapW: MW, mapH: MH, pad: PAD,
@@ -305,7 +309,7 @@ export const veldt = {
   settle(p) { for (const f of ['vb', 'vg', 'watch', 'hop', 'vcloth', 'vfire', 'vscene', 'vhold', 'lift', 'vgot', 'vinv', 'vfoe', 'vseen', 'gate']) delete p[f]; },
   solid(ws, x, y, p) {
     if (inTown(x)) return blocked(x, y + 24, 10, b => b.k && b.thing && b.q === 'gate' && ws.step <= HINGE && lift(ws, b.x, b.y, b.n) > 30) || barred(ws, x, y + 24); const R = roomAt(x, y); if (R) return roomSolid(R, x, y + 24);
-    if (Gate.inStage(x, y)) return Gate.walled(x, y, ws.gf?.i ?? 0); if (Boss.inArena(x, y)) return Boss.solid(ws, x, y); const S = roofAt(x, y); if (S) return abs(x - S.x) > S.w / 2 + 22 || abs(y + 24 - S.y) > S.h / 2 + 84;
+    if (Gate.inStage(x, y)) return Gate.walled(x, y, ws.gf?.i ?? 0); const S = roofAt(x, y); if (S) return abs(x - S.x) > S.w / 2 + 22 || abs(y + 24 - S.y) > S.h / 2 + 84;
     if (onPlank(x, y)) return x < PLANK.x - 556 || x > PLANK.x + 756 || abs(y + 24 - PLANK.y) > 240; if (inRun(x, y)) { const a = x - RUN.x, b = y + 24 - RUN.y; return a < 24 || a > RUN.w - 24 || b < 40 || b > RUN.h || RUN.doors.some(([d], i) => abs(a - d) < 17 && shutter(ws, i) === 2); } if (inCellar(x, y)) return cellSolid(x, y + 24); return true;
   },
   /** Round a corner instead of stopping on it. */
@@ -314,52 +318,52 @@ export const veldt = {
     for (const [ks, steps] of [[[1, 2, 3, 6, 9, 12, 15, 18, 21], [0, 7, 16, 26]], [[3, 6, 9, 12, 15, 18, 21], [0, 7]]]) for (const k of ks) for (const s of [-1, 1]) { const a = dx ? p.x : p.x + s * k, b = dx ? p.y + s * k : p.y; if (steps.every(n => ok(a, b, n))) return dx ? [p.x, p.y + s * min(3, k)] : [p.x + s * min(3, k), p.y]; }
     return [x, y];
   },
-  speed: (ws, p) => (p.vb ? 1.34 : inTown(p.x) ? 1.15 : 1),
+  speed: (ws, p) => (inTown(p.x) ? 1.15 : 1),
   free: () => true,
   walked(state, ws, p) {
     if (p.vfade > 0) p.vfade--; if (p.hop || p.watch) return; const k = place(p);
     if (k === 'room') { const R = roomAt(p.x, p.y); if (R.door && p.y + 24 > R.y + R.h + 12) outside(p, R.b); return; }
     if (k === 'plank') { const f = plankFloor(p.x, p.y); if (f >= 0) { if (f < 3) p.vroof = f; p.voff = 0; } else if ((p.voff = (p.voff ?? 0) + 1) > 5) { p.voff = 0; const [x0, x1, y0, y1] = PLANK.roofs[p.vroof ?? 0]; put(p, PLANK.x + (x0 + x1) / 2, PLANK.y + (y0 + y1) / 2, 'down'); buzz(p); say(p, 'YOU FELL IN THE HAY. SO DID IT, PROBABLY'); } return; }
-    if (k === 'stage' && (!p.vg || !ws.gf)) { delete p.vg; by(p, STEPS[AFTER[ws.gf?.i ?? 0]][1]); return; } if (k === 'loom' && (!p.vb || !ws.boss)) { delete p.vb; by(p, [mover.dx, mover.dy + 60]); return; }
+    if (k === 'stage' && (!p.vg || !ws.gf)) { delete p.vg; by(p, STEPS[ws.gf ? AFTER[ws.gf.i] : AFTER.includes(ws.step) ? ws.step : HINGE][1]); return; }
     if (k === 'run') { if (p.x < RUN.x + 30) outside(p, byId('market')); return; } if (k === 'cellar') return; if (p.x > MW && k === 'town') return put(p, PAD.x, PAD.y + 120);
-    if (k === 'town') { if (p.vb) delete p.vb; if (p.vg) delete p.vg; }
+    if (k === 'town' && p.vg) delete p.vg;
   },
   tick(state, ws, out) {
     fixed(ws); ws.t++; folk = out; const s = ws.step, town = out.filter(p => inTown(p.x));
-    if (s >= ROPES && s <= GOATS + 1) flow(); if (s === GOATS) for (const g of ws.goats) goat(ws, g, out); else if (s > GOATS && ws.goats.length) for (const g of ws.goats) { if (!g.in) { g.in = 1; [g.x, g.y] = [PEN.x + (g.c - 1) * 60, PEN.y + (g.c % 2) * 30]; } goat(ws, g, []); }
+    if (s >= ROPES && s <= GOATS + 1) flow(); if (s === GOATS) for (const g of ws.goats) goat(ws, g, out); else if ((s > GOATS || !on('wool')) && ws.goats?.length) for (const g of ws.goats) { if (!g.in) { g.in = 1; [g.x, g.y] = [PEN.x + (g.c - 1) * 60, PEN.y + (g.c % 2) * 30]; } goat(ws, g, []); }
     if (s < DONE) { rival(ws, out); seized(ws, out); if (ws.t % 2 === 0) leading(ws, town.length ? town : out); Foes.tick(ws, town.filter(p => !p.watch && !p.vg && !p.hop), active(ws), p => faint(ws, p)); }
     if (s === GUARDS && town.some(p => p.x > 8900)) advance(ws, ROOFS_, out);
     for (const p of out) {
+      if (p.vb || p.hop?.kind === 'pulled') { delete p.vb; delete p.hop; delete p.lift; by(p, [mover.dx, mover.dy + 60]); } // (out of an old save: to the store's door)
       p.vhp ??= Foes.hearts(ws); if (p.vhp > Foes.hearts(ws)) p.vhp = Foes.hearts(ws); if (p.vgot && --p.vgot.t <= 0) delete p.vgot;
       if (p.vfire > 0 && --p.vfire === 0) { delete p.vfire; say(p, 'THE FIRE WENT OUT. FETCH MORE'); }
       if (inTown(p.x) && !p.vfoe && p.vhp < Foes.hearts(ws) && ws.t % 45 === 0 && REST.some(([x, y]) => far(p, x, y) < 130)) p.vhp++;
-      if (p.vscene) { p.frozen = 3; if (++p.vscene.t > SCENE || !inTown(p.x)) delete p.vscene; } else if (s < MASTER && p.vseen !== s && scenic(p) && ws.t - (ws.since ?? 0) > 20 && !p.hover?.on) { p.vseen = s; p.vscene = { s, t: 0 }; p.vhold = null; }
+      if (p.vscene) { p.frozen = 3; if (++p.vscene.t > SCENE || !inTown(p.x)) delete p.vscene; } else if (s < MASTER && p.vseen !== s && scenic(p) && ws.t - (ws.since ?? 0) > (AFTER.some(a => landed(a + 1) === s) ? OPENING : 20) && !p.hover?.on) { p.vseen = s; p.vscene = { s, t: 0 }; p.vhold = null; }
       if (p.watch) watching(ws, p); holding(ws, p, out);
       if (inRun(p.x, p.y) && !p.hop) RUN.doors.forEach(([d], i) => { if (abs(p.x - RUN.x - d) < 20 && shutter(ws, i) === 2) { put(p, RUN.x + (i && d - RUN.doors[i - 1][0] < 130 ? RUN.doors[i - 1][0] : d) - 84, p.y, 'right'); p.vfade = 5; buzz(p); say(p, 'CLAP! BACK YOU GO'); } });
       const h = p.hop; if (h?.kind === 'swing') { h.t++; const k = min(1, h.t / h.n); p.x = h.x0 + (h.x1 - h.x0) * k; p.y = h.y0 + (h.y1 - h.y0) * k; p.lift = sin(k * PI) * min(200, h.n * 2.2); p.face = h.x1 > h.x0 ? 'right' : 'left'; if (k >= 1) { delete p.hop; delete p.lift; const [a, b] = clear(p.x, p.y + 24); p.x = a; p.y = b - 24; } }
-      if (h?.kind === 'pulled') { h.t++; const k = min(1, h.t / h.n), e = k * k; p.x = h.x0 + (h.x1 - h.x0) * e; p.y = h.y0 + (h.y1 - h.y0) * e; if (h.t >= h.n) { p.vfade = 20; Boss.enter(ws, p, out.filter(q => q.vb).length); } }
+
       if (h?.kind === 'caught' && !ws.show) { delete p.hop; delete p.lift; }
     }
     if (ws.gf) Gate.tick(ws, out, over(ws, out));
-    if (ws.boss) Boss.tick(ws, out, who => { who.forEach((p, k) => { delete p.vb; by(p, [mover.dx, mover.dy + 60], k); say(p, 'THE UNPICKER COMES APART. YOU TAKE THE NEEDLE AND THREAD'); }); ws.fly = ws.t; advance(ws, BELL, out); }, p => { delete p.vb; by(p, [mover.dx, mover.dy + 60]); p.frozen = 40; say(p, 'IT UNPICKED YOU. YOU ARE MOSTLY BACK TOGETHER. TRY AGAIN'); });
-    FLOCKS.forEach(([x, y], i) => { if (ws.t - ws.flocks[i] > 900 && town.some(p => far(p, x, y) < 150)) ws.flocks[i] = ws.t; });
+
   },
-  foes: (state, ws) => [...Foes.targets(ws, active(ws)), ...Gate.foe(ws), ...Boss.foe(ws)],
-  target(state, ws, p) { if (p.vscene || p.vg) return null; const t = Boss.inArena(p.x, p.y) ? Boss.target(ws, p) : null; if (t) return t; let best = null; for (const a of acts(ws, p)) if (!best || a.d < best.d) best = a; return best && { x: best.x, y: best.y }; },
+  foes: (state, ws) => Foes.targets(ws, active(ws)),
+  target(state, ws, p) { if (p.vscene || p.vg) return null; let best = null; for (const a of acts(ws, p)) if (!best || a.d < best.d) best = a; return best && { x: best.x, y: best.y }; },
   use(state, ws, p) {
-    if (p.vscene) { if (p.vscene.t > 12) delete p.vscene; return true; } if (p.vg || p.vb) return true;
-    if (p.watch) { if (spotted(ws, p)) { p.watch = null; say(p, 'THAT IS NOT A ROOF'); advance(ws, UNPICKER, crewAll(p)); return true; } const T = byId('tower'); if (hypot(p.watch.x - T.x, p.watch.y - T.y + 200) < 230 || ws.step !== TOWER) { p.watch = null; p.frozen = 0; say(p, 'DOWN THE LADDER'); return true; } say(p, 'JUST A ROOF. IT IS HOLDING STILL'); return true; }
+    if (p.vscene) { if (p.vscene.t > 12) delete p.vscene; return true; } if (p.vg) return true;
+    if (p.watch) { if (spotted(ws, p)) { p.watch = null; say(p, 'THERE. EVERY STRING OF THE QUARTER RUNS TO IT'); advance(ws, STORE, crewAll(p)); return true; } const T = byId('tower'); if (hypot(p.watch.x - T.x, p.watch.y - T.y + 200) < 230 || ws.step !== TOWER) { p.watch = null; p.frozen = 0; say(p, 'DOWN THE LADDER'); return true; } say(p, 'JUST A ROOF. NO STRINGS ON IT'); return true; }
     let best = null; for (const a of acts(ws, p)) if (!best || a.d < best.d) best = a; best?.f(); return !!best;
   },
   next: () => null, // the town itself shows the way
   objectives(ws) {
     const s = ws.step ?? 0, part = partOf(min(s, MASTER)), n = { [FIRE]: `  ${(ws.fire ?? []).filter(Boolean).length}/5`, [GOATS]: `  ${(ws.goats ?? []).filter(g => g.in).length}/3`, [MILL]: `  ${(ws.mill ?? []).filter(Boolean).length}/3`, [DYES]: `  ${(ws.hung ?? []).filter(Boolean).length}/3`, [FIVE]: `  ${ws.five?.n ?? 0}/2`, [ROOFS_]: `  ${(ws.roofs ?? []).filter(Boolean).length}/2`, [PLANKS]: `  ${ws.off ?? 0}/2`, [BELL]: `  ${ws.bell?.n ?? 0}/4` }, rows = [];
-    for (let q = 0; q < 4; q++) if (done(ws, q)) rows.push([`${Story.PART[q]}: FREE`, true]); if (ws.won || s >= DONE) return [...rows, ['THE SHOW IS OVER. THE TOWN IS FREE', true]]; rows.push([STEPS[s][0] + (n[s] ?? ''), false]);
-    if (part < 4 && s !== GATE) { const left = LEADER[part] - s; if (left > 0) rows.push([`THEN: ${['THE HINGE', 'THE OLD MARIONETTE', 'THE LONG MASK', 'THE UNPICKER'][part]}, WHO RUNS THE ${Story.PART[part]}`, false, true]); } if (ws.cuts) rows.push([`DOLLS CUT FREE BY HAND  ${ws.cuts}`, true, true]); const k = (ws.patch ?? []).filter(Boolean).length; if (s > HINGE) rows.push([`PATCHES FOUND (HEARTS)  ${k}/5`, k === 5, true]); return rows;
+    for (let q = 0; q < 4; q++) if (on(QNAME[q]) && done(ws, q)) rows.push([`${Story.PART[q]}: FREE`, true]); if (ws.won || s >= DONE) return [...rows, ['THE SHOW IS OVER. THE TOWN IS FREE', true]]; rows.push([STEPS[s][0] + (n[s] ?? ''), false]);
+    if (part < 4 && s !== GATE) { const left = LEADER[part] - s; if (left > 0) rows.push([`THEN: ${['THE BIG DOOR OPENS', 'THE FORGE OPENS', 'THE LONG WALL OPENS', 'THE COSTUME STORE OPENS'][part]}, AND THE ${Story.PART[part]} IS FREE`, false, true]); } if (ws.cuts) rows.push([`DOLLS CUT FREE BY HAND  ${ws.cuts}`, true, true]); const k = (ws.patch ?? []).filter(Boolean).length; if (s > HINGE) rows.push([`PATCHES FOUND (HEARTS)  ${k}/5`, k === 5, true]); return rows;
   },
   /** At the gate of the town, ready to start. */
-  toCity(state, ws, out) { ws.foes = null; ws.step = 0; ws.won = false; Object.assign(ws, { snip: {}, cuts: 0, patch: [0, 0, 0, 0, 0], tied: {}, porter: 0 }); fixed(ws); out.forEach((p, k) => { veldt.settle(p); by(p, [3560 + k * 60, 6080]); p.vhp = 4; }); },
-  /** Into the fight of leader i: 0 the Hinge, 1 the Old Marionette, 2 the Long Mask, 3 the Unpicker. */
-  toLeader(state, ws, out, i, end = false) { fixed(ws); jump(ws, LEADER[i]); folk = out; out.forEach(p => { veldt.settle(p); p.vseen = LEADER[i]; }); if (i < 3) { Gate.begin(ws, [0, 2, 1][i], out, ws.patch.filter(Boolean).length); if (end) Gate.toEnd(ws); } else { out.forEach((p, k) => { Boss.enter(ws, p, k); p.vfade = 16; }); if (end) Boss.toEnd(ws, out); } },
-  music: (ws, p) => (p?.vb ? 'veldt_boss' : p?.vg ? 'puppet' : night(ws) || (ws.step <= MARIONETTE && ws.step >= FIRE && p && quarterAt(p.x, p.y) === 'wool' && !thawed(ws, p.x, p.y)) ? 'veldt_night' : 'veldt'),
+  toCity(state, ws, out) { ws.foes = null; ws.step = 0; ws.won = false; Object.assign(ws, { snip: {}, cuts: 0, patch: [0, 0, 0, 0, 0], tied: {} }); fixed(ws); out.forEach((p, k) => { veldt.settle(p); by(p, [3560 + k * 60, 6080]); p.vhp = 4; }); },
+  /** To the end of quarter i: the room behind its gate. */
+  toLeader(state, ws, out, i, end = false) { fixed(ws); jump(ws, LEADER[i]); folk = out; out.forEach(p => { veldt.settle(p); p.vseen = LEADER[i]; }); Gate.begin(ws, [0, 2, 1, 3][i], out); if (end) ws.gf.cut = [true, false, true]; },
+  music: (ws, p) => (night(ws) || (ws.step <= MARIONETTE && ws.step >= FIRE && p && quarterAt(p.x, p.y) === 'wool' && !thawed(ws, p.x, p.y)) ? 'veldt_night' : 'veldt'),
 };

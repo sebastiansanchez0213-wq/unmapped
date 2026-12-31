@@ -44,9 +44,15 @@ function lies(g, s, p, camX, camY, clock) {
   }
 }
 
+/** While time stands still (the Pause, or the moment it catches in a jump) the clocks and the people of the city do too. */
+let held = 0;
+const still = (ws, clock) => (ws.freeze || ws.ys.halt > 0 ? held || clock : (held = clock));
+/** What stands in his ring is out of the way while you fight him: a box in px, by its nearest side. */
+const inRing = (ws, x0, y0, x1, y1) => { const b = ws.freeze?.boss; return !!b && Math.hypot(Math.max(x0 - b.cx, 0, b.cx - x1), Math.max(y0 - b.cy, 0, b.cy - y1)) < 500; };
+
 /** The ground of the city, before anything that stands up. */
 export function paintYsmere(g, ws, camX, camY, clock) {
-  const s = ws.ys, reach = Y.MOAT_IN + Y.MOAT_W + 300;
+  const s = ws.ys, reach = Y.MOAT_IN + Y.MOAT_W + 300; clock = still(ws, clock);
   g.ctx.imageSmoothingEnabled = false; // the game's pixels stay square
   if (!onView(Y.BOX.x - 900 - camX, Y.BOX.y - reach - camY, Y.BOX.w + 900 + reach, Y.BOX.h + 2 * reach)) return;
   prepare(s, { x: camX + W / 2, y: camY + H / 2 });
@@ -54,7 +60,7 @@ export function paintYsmere(g, ws, camX, camY, clock) {
   g.label('YSMERE', Y.CITY_X - 130 - camX, Y.GATE_Y - 150 - camY, 2, rgb(240, 226, 190));
   Y.pieces(s).forEach((p, i) => apart(`ys piece ${i}`, () => lies(g, s, p, camX, camY, clock)));
   for (const h of s.holes) hole(g, s, h, camX, camY, clock);
-  if (s.quake > 0) cracks(g, s, camX, camY);
+  if (s.quake > 0 && !ws.freeze) cracks(g, s, camX, camY);
 }
 
 const HOLE_TONE = [[108, 65, 41], [74, 50, 38], [40, 30, 28], [18, 14, 16], [8, 6, 10], [160, 130, 255]];
@@ -128,12 +134,12 @@ function townsfolk(s, clock) {
 
 /** Everything in the city that stands up, as { y, draw } to be sorted with the people. */
 export function standingYsmere(g, ws, camX, camY, clock, viewer) {
-  const s = ws.ys, out = [], ctx = g.ctx, X = Math.round(camX), Y0 = Math.round(camY), era = s.era;
+  const s = ws.ys, out = [], ctx = g.ctx, X = Math.round(camX), Y0 = Math.round(camY), era = s.era; clock = still(ws, clock);
   ctx.imageSmoothingEnabled = false;
   if (!onView(Y.BOX.x - 200 - camX, Y.BOX.y - 200 - camY, Y.BOX.w + 400, Y.BOX.h + 1000)) return out;
   /** A picture with its left side at `left` and its foot at `foot`, in dots of the city. You can see yourself through what you are behind. */
   const stand = (id, make, left, foot, w, h, deep, n = 0, see = true) => {
-    const x = U + left * D - X, top = V + (foot - h) * D - Y0; if (!onView(x, top - 60, w * D, h * D + 120)) return;
+    const x = U + left * D - X, top = V + (foot - h) * D - Y0; if (inRing(ws, x + X, top + Y0, x + X + w * D, V + foot * D) || !onView(x, top - 60, w * D, h * D + 120)) return;
     const c = make(), y = V + (foot - c.foot) * D - Y0;
     out.push({ id, y: V + foot * D - 40, draw() {
       const hides = see && viewer && viewer.x - X > x + 50 && viewer.x - X < x + c.width * D - 50 && viewer.y + 24 < V + (foot - deep) * D + 6 && viewer.y - Y0 > y + 20;
@@ -147,12 +153,12 @@ export function standingYsmere(g, ws, camX, camY, clock, viewer) {
   if (era !== Y.SILVER) {
     for (const q of wallIn(era, (camX - U) / D, (camY - V) / D, W / D, H / D)) out.push({ id: `ys wall ${q.id}`, y: V + q.foot * D - 40, draw: () => ctx.drawImage(q.c, U + q.x * D - X, V + q.y * D - Y0, q.c.width * D, q.c.height * D) });
     [...Y.GATE.map((t, k) => [t, 8 + k]), ...Y.TOWERS.map((t, k) => [t, k < 8 ? k : k + 2])].forEach(([t, k]) => stand(`ys tower ${era} ${k}`, () => towerArt(era, k, t), t[0] - (k === 9 ? 5 : 7), t[1], t[2] + 14, 74, t[3], k));
-  } else for (const [variant, list] of [[0, Y.PILLARS], [1, Y.BRAZIERS]]) list.forEach((p, i) => { if (onView(p.x - 90 - camX, p.y - 230 - camY, 180, 240)) out.push({ id: `ys silver ${variant} ${i}`, y: p.y - 40, draw: () => silver(g, variant, p.x, p.y, camX, camY) }); });
-  out.push(...standingFloor(g, s, camX, camY, clock, viewer));
+  } else for (const [variant, list] of [[0, Y.PILLARS], [1, Y.BRAZIERS]]) list.forEach((p, i) => { if (!inRing(ws, p.x - 30, p.y - 150, p.x + 30, p.y) && onView(p.x - 90 - camX, p.y - 230 - camY, 180, 240)) out.push({ id: `ys silver ${variant} ${i}`, y: p.y - 40, draw: () => silver(g, variant, p.x, p.y, camX, camY) }); });
+  if (!ws.freeze?.boss) out.push(...standingFloor(g, s, camX, camY, clock, viewer));
   const lusk = art('lusk');
   for (const [n, l] of townsfolk(s, clock).entries()) {
     const x = Math.round(l.x - camX), y = Math.round(l.y - camY);
-    if (!lusk || !onView(x - 64, y - 144, 128, 160)) continue;
+    if (!lusk || inRing(ws, l.x, l.y - 60, l.x, l.y) || !onView(x - 64, y - 144, 128, 160)) continue;
     out.push({
       id: `ys lusk ${n}`,
       y: l.y - 16,
@@ -171,7 +177,7 @@ export function standingYsmere(g, ws, camX, camY, clock, viewer) {
 /** The Archive's beam, the flames you have lit, the Heart, and the white flash of the ages turning. */
 export function skyYsmere(g, ws, camX, camY, clock) {
   const s = ws.ys;
-  if (s.era === Y.SILVER) {
+  if (s.era === Y.SILVER && !ws.freeze?.boss) {
     if (!s.gotCell) {
       const [, , foot, , door] = Y.ARCHIVE, mid = U + door * D + 3 - camX, tip = V + (foot - 144) * D - camY;
       if (mid > -60 && mid < W + 60 && tip > 0) for (const [wide, alpha] of [[30, 50], [18, 90], [6, 170]]) { g.color(255, 214, 110, alpha); g.fill(mid - wide / 2, 0, wide, tip); }
@@ -216,16 +222,7 @@ export function hudYsmere(g, ws, viewer, camX, camY) {
     g.color(255, 214, 110); g.fill(x - 30, y - 60, 60 * Math.min(1, s.hold / need), 5);
   }
   if (me?.fall > 0) { g.color(0, 0, 0, 255 - me.fall * 4); g.fill(0, 0, W, H); }
-  const goal = Y.goal(ws, viewer);
-  if (goal) {
-    const dx = goal[0] - viewer.x, dy = goal[1] - viewer.y, d = Math.hypot(dx, dy);
-    if (d > 260) {
-      const ux = dx / d, uy = dy / d, ax = x + ux * 190, ay = y + uy * 170;
-      g.color(255, 210, 70);
-      g.poly([ax + ux * 22, ax - uy * 12, ax + uy * 12], [ay + uy * 22, ay + ux * 12, ay - ux * 12]);
-      g.label('STORY', ax, ay + 16, 1, rgb(255, 226, 130));
-    }
-  }
+
 }
 
 // ---- on the planet's map

@@ -1,7 +1,7 @@
 // Flesheng is a planet of blood. Everything on it is dyed to blood reds here, bone and white tissue stay pale, and
 // blood lies on the ground in pools and streams, is flung about in splashes, runs down whatever stands, and spurts.
 
-import { mix, hash, noise, fbm, raw, dye, stamp, picture, rect, dot } from './dots.js';
+import { hash, noise, fbm, raw, dye, stamp, picture, rect, dot } from './dots.js';
 import * as L from '../sim/fleshland.js';
 
 const cl = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -44,36 +44,26 @@ function soak(G, key) {
 }
 dye('flesh', gore, soak);
 
-// ---- blood on the ground
-/** The colour of blood `a` deep (0 at its edge), where the light falls from the upper left. */
-function liquid(x, y, a, c, rise) {
-  if (a < 0) return a > -0.013 ? mix(c, '#3a0008', hash(x, y, 411) < 0.85 ? 0.5 : 0.2) : c;
-  if (a < 0.0065) return WET[0];
-  if (a < 0.017) return rise() ? WET[1] : WET[4]; // the bank's shadow on one side, light on the other
-  const g = noise(x * 0.42, y * 1.7, 7, 412); return g > 0.86 ? WET[5] : g > 0.76 ? WET[3] : a > 0.06 ? WET[1] : WET[2];
+// ---- blood on the ground (its dots are six pixels, like the ground's)
+/** Pools: how high the blood stands here, and from what height on it covers the ground of country `id`. */
+export const lake = (x, y) => fbm(x * 0.8 + y * 0.66, y * 0.88 - x * 0.56, 40, 413);
+const FULL = { [L.GROVE]: 0.8, [L.BONE]: 0.77, [L.FAT]: 0.79, [L.POOLS]: 0.64, [L.MARSH]: 0.66, [L.HOLLOW]: 0.75, [L.FIELD]: 0.77 };
+export const FROM = id => FULL[id] ?? 0.74;
+/** Standing blood, thick and dark: a is 0 at the bank that takes the light, 1 in the shadow of the other, 0.5 between. */
+export function liquid(x, y, a) {
+  if (a > 0.9) return '#2a070d'; if (a < 0.1) return '#6e151a'; const g = noise(x * 0.3, y * 1.3, 4, 412); return g > 0.8 ? '#8a1f20' : g > 0.66 ? '#5a0f16' : '#480b13';
 }
-const FROM = { [L.POOLS]: 0.545, [L.MARSH]: 0.585, [L.GROVE]: 0.66 };
-/** Pools and streams, over the colour c of the ground of country `id`. */
-export function blood(x, y, c, id) {
-  const from = FROM[id] ?? 0.622, f = fbm(x, y, 46, 413), a = f - from;
-  if (a > -0.013) return liquid(x, y, a, c, () => fbm(x - 2, y - 2, 46, 413) < f);
-  if (noise(x, y, 92, 414) < 0.36) return c;
-  const n = fbm(x, y, 130, 415) - 0.5, wide = 0.012 + noise(x, y, 40, 416) * 0.014, d = (wide - Math.abs(n)) * 1.1;
-  return d > -0.007 ? liquid(x, y, d < 0 ? d * 1.8 : d, c, () => Math.abs(fbm(x - 2, y - 2, 130, 415) - 0.5) > Math.abs(n)) : c;
-}
-/** Splashes: a ragged blot, and drops flung out from it to one side. Painted after a square of ground is. */
-const CELL = 38;
-export function splash(x0, y0, n) {
-  const put = (x, y, c) => { if (x >= x0 && y >= y0 && x < x0 + n && y < y0 + n) raw(x, y, c); };
-  for (let v = Math.floor((y0 - 34) / CELL); v * CELL < y0 + n + 34; v++) for (let u = Math.floor((x0 - 34) / CELL); u * CELL < x0 + n + 34; u++) {
-    const q = hash(u, v, 421); if (q > 0.16) continue; const X = Math.floor((u + hash(u, v, 422)) * CELL), Y = Math.floor((v + hash(u, v, 423)) * CELL);
-    if (X < x0 - 34 || Y < y0 - 34 || X > x0 + n + 34 || Y > y0 + n + 34 || L.seaness(X * 4, Y * 4) > 0.04) continue;
-    const R = 2 + hash(u, v, 424) * 5, way = hash(u, v, 425) * 6.283, drops = 5 + Math.floor(hash(u, v, 426) * 11), rx = Math.ceil(R * 1.5);
-    for (let b = -rx; b <= rx; b++) for (let a = -rx; a <= rx; a++) { const d = Math.hypot(a, b * 1.35) + (noise(X + a, Y + b, 3, 427) - 0.5) * R * 1.1; if (d < R) put(X + a, Y + b, d > R - 1.1 ? WET[1] : a + b < -R * 0.5 && hash(X + a, Y + b, 428) > 0.55 ? WET[4] : WET[2]); }
-    for (let k = 0; k < drops; k++) {
-      const far = R + 2 + hash(u * 40 + k, v, 429) ** 1.4 * 23, t = way + (hash(u * 40 + k, v, 430) - 0.5) * 1.5, a = Math.round(X + Math.cos(t) * far), b = Math.round(Y + Math.sin(t) * far * 0.75), big = far < R + 11 && hash(u * 40 + k, v, 431) > 0.45, c = hash(u * 40 + k, v, 432) > 0.5 ? WET[2] : WET[3];
-      put(a, b, c); if (big) { put(a + 1, b, c); put(a, b + 1, WET[1]); put(a + 1, b + 1, WET[1]); } else if (far < R + 17) put(a + Math.round(Math.cos(t)), b + Math.round(Math.sin(t)), WET[1]);
-    }
+/** Pools, over the colour c of the ground of country `id`. */
+export function blood(x, y, c, id) { return lake(x, y) > FROM(id) ? liquid(x, y, 0.5) : c; }
+/** Old splashes, dried in: a ragged stain and a few drops flung out to one side. put(x, y, colour) paints one dot. */
+const CELL = 64;
+export function splash(x0, y0, n, put = raw) {
+  const spot = (x, y, c) => { if (x >= x0 && y >= y0 && x < x0 + n && y < y0 + n) put(x, y, c); };
+  for (let v = Math.floor((y0 - 18) / CELL); v * CELL < y0 + n + 18; v++) for (let u = Math.floor((x0 - 18) / CELL); u * CELL < x0 + n + 18; u++) {
+    if (hash(u, v, 421) > 0.3) continue; const X = Math.floor((u + hash(u, v, 422)) * CELL), Y = Math.floor((v + hash(u, v, 423)) * CELL); if (X < x0 - 18 || Y < y0 - 18 || X > x0 + n + 18 || Y > y0 + n + 18) continue;
+    const R = 1.5 + hash(u, v, 424) * 2, way = hash(u, v, 425) * 6.283, drops = 3 + Math.floor(hash(u, v, 426) * 4), rx = Math.ceil(R * 1.6);
+    for (let b = -rx; b <= rx; b++) for (let a = -rx; a <= rx; a++) if (Math.hypot(a * 0.75, b * 1.4) + (hash(X + a, Y + b, 427) - 0.5) * 1.6 < R) spot(X + a, Y + b, '#54161a');
+    for (let k = 0; k < drops; k++) { const far = R + 2 + hash(u * 40 + k, v, 429) ** 1.4 * 11, t = way + (hash(u * 40 + k, v, 430) - 0.5) * 1.3; spot(Math.round(X + Math.cos(t) * far), Math.round(Y + Math.sin(t) * far * 0.75), '#54161a'); }
   }
 }
 

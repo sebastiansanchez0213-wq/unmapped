@@ -102,23 +102,41 @@ export const rod = f => kept(`rod ${f}`, 16, 28, (x, b) => { for (let y = b - 20
 export const shard = f => kept(`data ${f}`, 18, 24, (x, b) => { poly([[x, b - 20], [x + 5, b - 12], [x + 3, b - 3], [x - 3, b - 3], [x - 5, b - 11]], '#6cdcc4', null, { edge: '#1f5468' }); poly([[x, b - 19], [x + 1, b - 11], [x - 2, b - 4], [x - 4, b - 11]], '#c0fcec', null, { bare: true, light: 0, shade: 0 }); rect(x - 3, b - 3, 7, 3, GOLD); for (let i = 0; i < 3; i++) raw(x - 2 + i * 2, b - 2, '#8a6a34'); if (f) { raw(x + 4, b - 18, PALE); raw(x + 5, b - 19, PALE); raw(x + 6, b - 18, PALE); raw(x + 5, b - 17, PALE); } });
 
 // ---- what crawls: 3 px a dot
-/** A bug: it looks like one more chip, until it gets up on its legs. f: 0 or 1. */
-export const bug = f => kept(`bug ${f}`, 26, 20, (x, b) => {
-  for (const s of [-1, 1]) for (let i = 0; i < 3; i++) { const q = x + (i - 1) * 4 + s, k = (i + (s > 0 ? 1 : 0) + f) % 2, y = b - 6 + i; const out = s * (5 + (i === 1 ? 2 : 0)) + (i - 1) * 2; line(q, y, q + out, y - 3 + k, TIN); line(q + out, y - 3 + k, q + out + s, y + 4 - k, '#8a94ac'); }
-  quad(x - 6, b - 13, 13, 6, '#5a3c5c'); quad(x - 6, b - 7, 13, 4, '#3c2846'); rect(x - 4, b - 11, 6, 1, '#9a7a94'); rect(x - 4, b - 9, 3, 1, '#7a5a78'); rect(x + 4, b - 11, 2, 2, f ? '#ff6a6a' : '#c43c4c'); rect(x + 6, b - 11, 1, 2, INK); line(x + 5, b - 14, x + 8, b - 16 + f, '#c43c4c'); raw(x + 8, b - 17 + f, '#ff9a8a');
-}, 0);
+/** The bugs are strips of a torn picture, out of line with each other, with two curly brackets to bite with. */
+const BRACE = ['..##', '.##.', '.#..', '##..', '#...', '##..', '.#..', '.##.', '..##'];
+/** A bug: the little cousin of the one in the vault, on legs of broken trace. f: 0 or 1. */
+export const bug = f => picture(`bright bug ${f}`, 34, 25, () => {
+  const x = 17, b = 22, E = '#0c1f24', thin = (p, c) => { for (let i = 1; i < p.length; i++) line(p[i - 1][0] - 1, p[i - 1][1] - 1, p[i][0] - 1, p[i][1] - 1, E, 3); for (let i = 1; i < p.length; i++) line(...p[i - 1], ...p[i], c); };
+  for (const [a, k, t, h, o] of [[-5, -10, -14, 9, 0], [5, 10, 14, 7, 1], [-5, -9, -10, 3, 1], [5, 11, 12, 1, 0]]) { const u = (o + f) % 2, ky = b - 8 - h + u; thin([[x + a, b - 9], [x + k, ky], [x + t, b - u * 2]], '#86c4a8'); rect(x + k, ky, 2, 1, '#d69a58'); }
+  const strip = (l, r, y, h, c) => { rect(x + l - 1, y - 1, r - l + 2, h + 2, E); rect(x + l, y, r - l, h, c); rect(x + l, y, r - l, 1, tone(c, 0.4)); rect(x + r - 2, y + 1, 2, h - 1, tone(c, -0.3)); };
+  strip(-3, 4, b - 18, 2, '#5b8f84'); strip(-7 - f, 4 - f, b - 15, 3, '#437a70'); strip(-5 + f, 8 + f, b - 11, 3, '#80587e'); strip(-6, 5, b - 7, 3, '#437a70');
+  raw(x - 10 - f, b - 14, '#5b8f84'); raw(x + 10 + f, b - 10, '#a07a9c'); rect(x - 3, b - 9, 6, 7, E);
+  for (const [i, j] of [[0, -18], [0, -17], [1, -16], [1, -15], [0, -14], [-1, -13], [0, -12], [1, -11], [1, -10], [0, -9], [-1, -8], [-1, -7], [0, -6], [1, -5], [0, -4]]) raw(x + i, b + j, f && j % 2 ? '#b83c3c' : '#ff6a58');
+  for (const edge of [true, false]) BRACE.forEach((r, j) => [...r].forEach((c, i) => { if (c === '#') for (const [X, d] of [[x - 7 - f, 1], [x + 7 + f, -1]]) { const p = X + d * i, y = b - 9 + j; if (edge) rect(p - 1, y - 1, 3, 3, E); else raw(p, y, i > 1 || j < 3 ? '#f2efd4' : '#bcc4a4'); } }));
+});
 /** Static moths: wings of white noise. f: 0 to 3. */
 export const moth = f => kept(`moth ${f}`, 24, 18, (x, b) => { const up = f % 2; for (const s of [-1, 1]) for (let j = 0; j < 9; j++) { const w = Math.round((up ? 9 - Math.abs(j - 3) * 1.3 : 7 - Math.abs(j - 5) * 1.1)); for (let i = 1; i < w; i++) { const h = hash(i * s + 20, j + f * 13, 67); raw(x + s * i, b - 12 + j - (up ? 2 : 0) + (i >> 2) * (up ? -1 : 1), i === w - 1 ? INK : h < 0.3 ? '#4a4868' : h < 0.62 ? '#a4a8bc' : h < 0.92 ? '#e8ecf0' : MINT); } } rect(x - 1, b - 12, 2, 9, INK); raw(x - 1, b - 10, '#6a6a8c'); raw(x, b - 7, '#6a6a8c'); raw(x - 2, b - 14, INK); raw(x + 1, b - 14, INK); }, 0);
 
-const WIRES = [['#c4504c', '#e08070', '#7c2c40'], ['#4a78c4', '#86aae4', '#2a4480'], ['#d0a03c', '#f0cc74', '#80582c'], ['#8a56a0', '#b88acc', '#4c3064']];
-/** A wire snake: a length of live cable with a plug for a head, its three pins out in front. */
+const WIRES = [['#c4504c', '#ec9280', '#7c2c40'], ['#4a78c4', '#92b6ee', '#2a4480'], ['#d0a03c', '#f4d684', '#80582c'], ['#8a56a0', '#c89adc', '#4c3064'], ['#77869a', '#b4c2cc', '#46526c']];
+/** A wire snake: two live wires that go round each other, with nothing in between. Where they come apart in front, bare, is the bite. */
 export function snake(ctx, k, i, cx, cy, clock) {
-  const S = v => Math.round(v / 4) * 4, at = k.body.map(([x, y]) => [S(x) - cx, S(y) - cy]), n = at.length, [c, hi, lo] = WIRES[i % 4], box = (x, y, w, h, q) => { ctx.fillStyle = q; ctx.fillRect(x, y, w, h); };
-  const run = (grow, q, dy = 0) => { ctx.fillStyle = q; for (let j = n - 1; j > 0; j--) { const [a, b] = at[j], [d, e] = at[j - 1], r = (j > n - 4 ? 4 : 6) + grow; ctx.fillRect(Math.min(a, d) - r, Math.min(b, e) - r + dy, Math.abs(d - a) + r * 2, Math.abs(e - b) + r * 2); } };
-  ctx.globalAlpha = 0.34; run(2, '#191438', 8); ctx.globalAlpha = 1; run(2, INK); run(-2, c);
-  for (let j = n - 1; j > 0; j--) { const [a, b] = at[j]; box(a - 4, b - 4, 8, 4, hi); if ((j + (clock >> 3)) % 5 === 0) box(a - 4, b - 4, 8, 8, PALE); else if (j % 2) box(a - 4, b + 2, 8, 2, lo); }
-  const [tx, ty] = at[n - 1], [hx, hy] = at[0], [dx, dy] = [[1, 0], [0, 1], [-1, 0], [0, -1]][k.dir]; box(tx - 2, ty - 6, 4, 4, '#f0b880'); box(tx + 2, ty + 2, 4, 4, '#c07c44');
-  for (const s of [-8, 0, 8]) { const X = hx + dx * 14 + (dx ? 0 : s), Y = hy + dy * 14 + (dy ? 0 : s) - 4; box(X - (dx ? 6 : 3), Y - (dy ? 6 : 3), dx ? 12 : 6, dy ? 12 : 6, INK); box(X - (dx ? 6 : 2), Y - (dy ? 6 : 2), dx ? 10 : 4, dy ? 10 : 4, '#eef2ee'); }
-  box(hx - 14, hy - 16, 28, 26, INK); box(hx - 12, hy - 14, 24, 12, tone(c, 0.12)); box(hx - 12, hy - 2, 24, 10, lo); box(hx - 12, hy - 14, 24, 4, hi); box(hx - 6, hy - 9, 12, 4, clock % 24 < 12 ? AMBER : '#7a4a2c');
-  if (clock % 30 < 5) { box(hx + dx * 26 - 2, hy + dy * 26 - 6, 4, 4, PALE); box(hx + dx * 30 + dy * 6 - 2, hy + dy * 30 + dx * 6 - 6, 4, 4, MINT); }
+  const S = v => Math.round(v / 4) * 4, box = (x, y, w, h, q) => { ctx.fillStyle = q; ctx.fillRect(x, y, w, h); }, p = [], wire = [WIRES[i % 4], WIRES[4]];
+  let len = 0; for (let j = 1; j < k.body.length; j++) { const [a, b] = k.body[j - 1], [c, d] = k.body[j], l = Math.hypot(c - a, d - b); if (l) for (let q = (4 - len % 4) % 4; q < l; q += 4) p.push([a + (c - a) * q / l, b + (d - b) * q / l, len + q]); len += l; }
+  if (!p.length) p.push([...k.body[0], 0]);
+  const way = [[1, 0], [0, 1], [-1, 0], [0, -1]][k.dir], turn = p.map((_, j) => { const [a, b] = p[Math.max(0, j - 5)], [c, d] = p[Math.min(p.length - 1, j + 5)], l = Math.hypot(a - c, b - d); return l ? [(a - c) / l, (b - d) / l] : way; });
+  const dots = p.flatMap(([x, y, s], j) => [0, 1].map(w => { const a = s * 0.062 + clock * 0.06 + w * Math.PI, wide = 14 * Math.min(1, 0.45 + (len - s) / 60), v = Math.sin(a) * wide, [dx, dy] = turn[j]; return { w, s, up: Math.cos(a), x: S(x - dy * v - cx), y: S(y + dx * v - cy) }; }));
+  ctx.globalAlpha = 0.34; ctx.fillStyle = '#0a0a18'; const lay = new Set(); for (const [x, y] of p) { const X = S(x - cx), Y = S(y - cy) + 12, id = `${X} ${Y}`; if (!lay.has(id)) { lay.add(id); ctx.fillRect(X - 4, Y, 4, 4); } } ctx.globalAlpha = 1;
+  for (const over of [false, true]) {
+    const l = dots.filter(q => q.up >= 0 === over); for (const q of dots) if (over ? q.up > 0.35 : q.up <= 0.35) box(q.x - 6, q.y - 6, 12, 16, INK);
+    for (const q of l) box(q.x - 4, q.y - 4, 8, 8, wire[q.w][over ? 1 : 0]);
+    for (const q of l) box(q.x - 4, q.y, 8, 8, wire[q.w][over ? 0 : 2]); // (what is left of the first is its lit back)
+    if (over) for (const q of l) if (q.w === 0 && (q.s + clock * 2) % 72 < 8) box(q.x - 4, q.y - 4, 8, 8, PALE);
+  }
+  // in front: a collar on each, then bare copper, bent in like a pair of tongs
+  const [hx, hy] = [S(k.body[0][0] - cx), S(k.body[0][1] - cy)], [dx, dy] = way, open = clock % 40 < 20 ? 0 : 4, at = (f, o) => [S(hx + dx * f - dy * o), S(hy + dy * f + dx * o) - 4];
+  for (const pass of [0, 1]) for (const w of [0, 1]) {
+    const o = w ? -1 : 1, [c, hi] = wire[w];
+    [[0, 6], [4, 10], [8, 12 + open], [12, 14 + open], [16, 14 + open], [20, 14 + open], [24, 12 + open], [28, 8 + open], [32, 4 + open]].forEach(([f, q], j) => { const [x, y] = at(f, q * o), r = j < 4 ? 6 : 4; if (!pass) box(x - r - 4, y - r - 4, r * 2 + 8, r * 2 + 8, INK); else if (j < 4) { box(x - 6, y - 6, 12, 12, c); box(x - 6, y - 6, 12, 4, hi); } else { box(x - 4, y - 4, 8, 8, j === 4 ? '#8a5230' : '#d69058'); if (j > 4) box(x - 4, y - 4, 4, 4, '#ffd8a0'); } });
+  }
+  if (clock % 24 < 9) for (const [f, o] of [[26, -6], [30, -2], [26, 2], [30, 6], [34, 0]]) { const [x, y] = at(f, o); box(x - 2, y - 2, 4, 4, o === 2 ? '#ffffff' : (clock >> 2) % 2 ? MINT : PALE); }
 }

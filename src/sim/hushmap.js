@@ -91,14 +91,14 @@ export const BELLS = [[0, 7150], [1, 6700], [1, 7520], [2, 7060]].map(([k, y]) =
 // ---- the country in the east: glass, silence, and the violet wood
 export const TALLS = [[20060, 1960], [20720, 1640], [21360, 1980]]; // three great reeds, low, middle and high
 export const SLEEPER = { x: 20700, y: 3990, x0: 20380, x1: 21020, y0: 3790, y1: 4110 }; // what lies in the gap behind them
-export const MUFFLE = { x: 18700, y: 7600, x0: 18400, x1: 19000, y0: 7440, y1: 7740 }, SOFT = [18700, 6760]; // what sits in the next one, and its ground
+export const FELT = { x: 18700, y: 7600, x0: 18400, x1: 19000, y0: 7440, y1: 7740 }, SOFT = [18700, 6760]; // old felt stops up the next one; and the open ground before it
 export const TRUNKS = [[19560, 8540], [18380, 10080], [16640, 7600]], HERD = [20700, 9050]; // hollow logs, and who comes to a beat
 export const ROOT = { x0: 15990, x1: 16410, y0: 7510, y1: 7900 }; // the root that shuts the way down
 export const RASPS = [[18080, 9330], [19640, 10320], [17240, 8480], [3300, 10380], [1240, 7180], [6330, 7300]]; // so loud that nobody hears you beside one
 export const MIMICS = [[18860, 9060], [17760, 10480], [21400, 9700], [1420, 3900], [17550, 760]]; // they say again whatever they heard last
 export const RESTS = [[3010, 8130], [4180, 9080], [6260, 3380], [6210, 8300], [9200, 11130], [13460, 1780], [18060, 2360], [20420, 4860], [18990, 8300], [15560, 7330], [21900, 8700], [7820, 2180]]; // little springs that chatter: nothing hears you there
 export const PRICK = { x: 22700, y: 1290, x0: 22560, x1: 22860, y0: 980, y1: 1580 }; // prickles; they cannot stand a high note
-export const CLAPPER = [10700, 11280], STANDS = [[10260, 11130], [11160, 11090], [10360, 11500], [11080, 11470]]; // the bell on the strand, and its stones
+export const TUFT = [10700, 11280], STANDS = [[10260, 11130], [11160, 11090], [10360, 11500], [11080, 11470]]; // the standing stones on the strand, and the felt that lies among them
 export const SECRET = [[15820, 11480], [23150, 1180]]; // two spots kept free, for something to be found
 /** Bushes with loose pods: in the highland, in the hollow, and round the sleeper. */
 export const PODS = [[11180, 1330], [11380, 860], [14080, 5760], [14760, 6700], [14220, 7700], [14650, 8760], [13840, 9280], [9130, 7820], [9960, 7900], [10880, 7560], [10330, 6420], [9300, 6480], [8560, 8070], [4640, 8900], [7900, 3400], [19540, 1900], [21700, 2300], [19000, 8900], [17150, 9500], [21300, 11000], [9900, 11160], [15500, 7480]];
@@ -125,7 +125,7 @@ export function tile(x, y) {
 }
 
 // ---- the ledges wander: one slow bend for the whole land, held still near the ramps and the places the story uses
-const STILL = () => still ??= [...RAMPS.map(r => [r.x, r.y]), ...FIELDS, ...LAMPS, ...SPRINGS, ...STONES, ...FRUIT_TREES, ...CUB_SPOTS, ...WALLS.map(w => [(w.x0 + w.x1) / 2, (w.y0 + w.y1) / 2]), FAR_BELL, OVERLOOK, EGG, CHIMES, FACE_AT, [GATE.x0, 8680], [PAD.x, PAD.y], [SLEEPER.x, SLEEPER.y - 60], [MUFFLE.x, MUFFLE.y], SOFT, ...TALLS, ...TRUNKS, ...SECRET, [PRICK.x, PRICK.y], CLAPPER, ...STANDS, ...RESTS, ...BED.slice(3, 6)];
+const STILL = () => still ??= [...RAMPS.map(r => [r.x, r.y]), ...FIELDS, ...LAMPS, ...SPRINGS, ...STONES, ...FRUIT_TREES, ...CUB_SPOTS, ...WALLS.map(w => [(w.x0 + w.x1) / 2, (w.y0 + w.y1) / 2]), FAR_BELL, OVERLOOK, EGG, CHIMES, FACE_AT, [GATE.x0, 8680], [PAD.x, PAD.y], [SLEEPER.x, SLEEPER.y - 60], [FELT.x, FELT.y], SOFT, ...TALLS, ...TRUNKS, ...SECRET, [PRICK.x, PRICK.y], TUFT, ...STANDS, ...RESTS, ...BED.slice(3, 6)];
 let still = null; const bends = new Map(), BC = 160;
 function bendAt(i, j) { // on a coarse grid, blended between
   const key = i * 4096 + j, was = bends.get(key); if (was) return was;
@@ -206,8 +206,8 @@ const MIX = {
 export const VARIANTS = { fan: 5, stack: 5, hook: 3, coil: 4, cup: 4, veil: 5, knuckle: 4, comb: 5, rock: 7, thorn: 4, spade: 5, twig: 5, blade: 4, tongue: 4, fold: 3, cap: 4, reeds: 4, plum: 6, drape: 4, knot: 4, glass: 6, shard: 4, bole: 6, shelf: 4, fern: 4, glim: 4, puff: 4, thread: 3 };
 const THIN = [[580, 4020], [540, 10300], [500, 8060], [3860, 5760], [4180, 620]]; // a little more air here
 const CLEAR = [[PAD.x + 20, PAD.y + 30, 290], ...LAMPS.map(([x, y]) => [x, y, 150]), [...OVERLOOK, 150], [...EGG, 170], [...CHIMES, 270], ...SPRINGS.map(([x, y]) => [x, y, 130]), [...FACE_AT, 330], [9100, 2720, 460], [8300, 2740, 420], [10450, 2350, 420], [10450, 2950, 330], [11500, 1080, 470], [12350, 1080, 330],
-  [12740, 8680, 420], [5000, 2960, 330], [5950, 2960, 280], [MOM.x, 8420, 200], ...PODS.map(([x, y]) => [x, y, 90]), ...CUB_SPOTS.map(([x, y]) => [x, y, 110]), ...FRUIT_TREES.map(([x, y]) => [x, y, 120]), [2700, 3780, 330], [...FAR_BELL, 90], [6960, 3000, 200], [16160, 2560, 260], [16010, 7700, 260], [16560, 7700, 330], ...TALLS.map(([x, y]) => [x, y, 190]), [SLEEPER.x, SLEEPER.y, 400], [SLEEPER.x, 3500, 300], [SLEEPER.x, 4500, 260], [...SOFT, 470], [MUFFLE.x, MUFFLE.y, 420], [MUFFLE.x, 8060, 260],
-  ...TRUNKS.map(([x, y]) => [x + 50, y + 130, 290]), [...HERD, 260], ...RESTS.map(([x, y]) => [x, y, 130]), ...SECRET.map(([x, y]) => [x, y, 150]), [PRICK.x, PRICK.y, 330], [...CLAPPER, 430], ...RASPS.map(([x, y]) => [x, y, 90]), ...MIMICS.map(([x, y]) => [x, y, 80])];
+  [12740, 8680, 420], [5000, 2960, 330], [5950, 2960, 280], [MOM.x, 8420, 200], ...PODS.map(([x, y]) => [x, y, 90]), ...CUB_SPOTS.map(([x, y]) => [x, y, 110]), ...FRUIT_TREES.map(([x, y]) => [x, y, 120]), [2700, 3780, 330], [...FAR_BELL, 90], [6960, 3000, 200], [16160, 2560, 260], [16010, 7700, 260], [16560, 7700, 330], ...TALLS.map(([x, y]) => [x, y, 190]), [SLEEPER.x, SLEEPER.y, 400], [SLEEPER.x, 3500, 300], [SLEEPER.x, 4500, 260], [...SOFT, 470], [FELT.x, FELT.y, 420], [FELT.x, 8060, 260],
+  ...TRUNKS.map(([x, y]) => [x + 50, y + 130, 290]), [...HERD, 260], ...RESTS.map(([x, y]) => [x, y, 130]), ...SECRET.map(([x, y]) => [x, y, 150]), [PRICK.x, PRICK.y, 330], [...TUFT, 430], ...RASPS.map(([x, y]) => [x, y, 90]), ...MIMICS.map(([x, y]) => [x, y, 80])];
 const CELL = 480, cells = new Map();
 /** The plants and rocks of one 480 pixel square: { x, y, k, v, big, hw, dp, c }. */
 export function plantsOf(i, j) {

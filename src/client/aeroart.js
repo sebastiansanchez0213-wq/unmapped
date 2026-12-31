@@ -649,7 +649,7 @@ export function standingCity(g, ws, cx, cy, clock, viewer) {
   if (seen(dock.x, dock.y, 300, 320)) add('dock', dock.y - 20, () => {
     put(ctx, padArt(), dock.x - cx, dock.y - cy);
     put(ctx, postArt(), dock.x - cx, dock.y - cy - 30);
-    g.label('BUBBLE CAR TO THE SKY CITY', dock.x - cx, dock.y - cy - 240, 1, '#ffffff');
+    g.label(ws.car && !ws.city && ['lamp', 'glass', 'wheel'].some(k => ws.car[k] !== 2) ? 'BUBBLE CAR (OUT OF ORDER)' : 'BUBBLE CAR TO THE SKY CITY', dock.x - cx, dock.y - cy - 240, 1, '#ffffff');
   });
   const pearl = ([x, y], n) => { if (!ws.pearls?.includes(n) && seen(x, y, 60, 90)) add(`pearl${n}`, y, () => { const bob = Math.sin(clock * 0.07 + n) * 8; fill(ctx, x - cx - 16, y - cy - 4, 32, 8, 'rgba(10,60,120,0.25)'); put(ctx, pearlArt(), x - cx, y - cy - 40 + bob); if ((clock + n * 31) % 100 < 20) { fill(ctx, x - cx + 20, y - cy - 76 + bob, 8, 24, '#ffffff'); fill(ctx, x - cx + 12, y - cy - 68 + bob, 24, 8, '#ffffff'); } }); };
   const room = cy > A.CITY.y + 4000 && cy < A.SKYLINE ? A.roomAt(cx + W / 2, cy + H / 2) : null;

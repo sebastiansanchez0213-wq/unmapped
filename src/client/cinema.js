@@ -13,7 +13,8 @@ import { pixelled } from './pixelled.js';
 import { globe } from './planetart.js';
 import { drawCrewMember } from './outfitart.js';
 import { tube } from './arkart.js';
-import { paintMask, paintMaster, maskGrid, tentacle, NECK } from './puppetart.js';
+import { paintMask, maskGrid, tentacle, NECK } from './puppetart.js';
+import { ghost } from './puppetghost.js';
 import { sfx } from './audio.js';
 
 const CELL = 4, MX = W / 2;
@@ -205,7 +206,7 @@ const ART = {
   master(g, p, t) {
     stars(p, t, 0);
     strings(p, MX, 70, [[200, 460], [360, 470], [600, 470], [760, 460]], t);
-    paintMaster(g, MX, 220 + Math.sin(t * 0.025) * 8, 3.4);
+    ghost(g, MX, 220 + Math.round(Math.sin(t * 0.025)) * 7, 7, 'grab', { clock: t });
   },
   // ---- the long way home ----
   depart(g, p, t, scene) {
@@ -386,11 +387,11 @@ const ART = {
     stars(p, t, 0);
     const names = ['Corona', 'Circuitra', 'Flesheng', 'Tempus', 'Stormloom', 'Derma'];
     const spots = names.map((n, i) => [180 + i * 120, 400 + (i % 2) * 40]);
+    ghost(g, MX, 70 + Math.round(Math.max(0, 80 - t * 0.2) / 3) * 3, 3, 'pull', { clock: t }); // what is left of him, behind you
     strings(p, MX, 180, spots, t, [230, 40, 60, 210]);
     spots.forEach(([x, y], i) => planet(g, names[i], x, y, 58));
     you(g, scene, MX, 220, 130, 'down');
     bar(p, MX, 146, 70);
-    paintMaster(g, MX, 70 + Math.max(0, 80 - t * 0.2), 1.3);
   },
   // ---- one more friend ----
   sit(g, p, t, scene) {

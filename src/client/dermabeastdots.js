@@ -1,5 +1,5 @@
-// The bodies of the hunters and the brutes of Derma, painted once and kept: 4 pixels a dot. Their legs, tongues and
-// pincers move, so those are drawn live (dermabeastart.js, dermabruteart.js).
+// The bodies of the hunters of Derma, painted once and kept: 4 pixels a dot. Their legs, tongues and
+// pincers move, so those are drawn live (dermabeastart.js).
 
 import * as K from './dots.js';
 import { RAMP } from './dermaskin.js';
@@ -46,34 +46,3 @@ export const hole = k => kept(`hole ${k}`, 44, 28, (x, b, m) => { oval(x, m, 16,
 export const bud = (v, dx) => kept(`bud ${v} ${dx}`, 16, 16, (x, b, m) => { const r = 3 + v; lump(x, m, r, r, '#c8842a', (i, j) => (Math.abs(j - m) < 1 && Math.abs(i - x - dx) < r - 1 ? '#12060e' : j < m - 1 ? '#e6ae48' : j < m + 2 ? '#c8842a' : '#94561c'), { ...flat, edge: HIDE[0], n: 2.5, ph: v }); raw(x - 2, m - 2, '#fff2c8'); });
 /** What is left of any of them. */
 export const husk = v => kept(`husk ${v}`, 56, 32, (x, b) => { for (let k = 0; k < 10; k++) { const a = k / 9 * Math.PI, d = Math.cos(a), h = 6 + k % 3 * 3; shaft(path([[x + d * 11, b - 6, 1.6], [x + d * 19, b - 7 - h, 1.3], [x + d * 23, b - 2 + Math.sin(a) * 2, 0.8]]), '#7a4a54', { plain: 1 }); } const R = HIDE.map(c => K.mix(c, '#8a7a80', 0.45)); lump(x, b - 7, 15, 6.6, R[5], body(R, x, b - 7, 15, 6.6, (i, j) => (mod(i + Math.floor(j * 0.6) + 60, 5) < 1 ? -2 : 0)), { ...flat, edge: R[0], n: 2.4, k: 0.12, ph: v }); });
-
-// ---- the brutes
-const nailAt = (x, y, w, h) => { for (let j = 0; j < h; j++) for (let i = -w; i <= w; i++) raw(x + i, y + j, Math.abs(i) === w || j === h - 1 ? HORN[1] : i < 0 ? HORN[7] : HORN[5]); };
-/** A fist that walks on its knuckles; where the arm was it is tied off with thread. pose: 0-3 walking, 4 reared, 5 stuck. */
-export const knuckle = (pose, s, hot) => kept(`knuckle ${pose} ${s} ${hot}`, 78, 78, (x, b) => {
-  const R = hot ? HOT : HIDE, up = pose === 4 ? 13 : pose === 5 ? -6 : 0, cy = b - 26 - up, legs = [0, 1, 2, 3].map(i => { const st = pose < 4 ? [0, 3, 0, -3][(pose + i * 2) % 4] : 0, lift = pose < 4 && (pose + i * 2) % 4 === 0 ? 3 : 0; return [x - 18 + i * 12 + (pose === 5 ? (i - 1.5) * 3 : 0) + st, b - 2 - lift - (pose === 4 ? 7 : 0)]; });
-  const k = s * 9; lump(x - k, cy - 15, 9, 7, R[5], body(R, x - k, cy - 15, 9, 7, crease), { ...flat, edge: R[0], ph: 1 }); for (let i = -7; i <= 7; i++) for (let j = 0; j < 3; j++) raw(x - k + i, cy - 13 + j + Math.round(1.6 * (1 - (i / 7) ** 2)), j === 1 && mod(i, 3) ? '#7a6a90' : '#2c2230');
-  for (let i = -2; i <= 2; i++) shaft(path([[x - k + i * 2, cy - 20, 1.4], [x - k + i * 4, cy - 24 - (i % 2 ? 0 : 2), 0.7]]), R[4], { plain: 1 });
-  shaft(path([[x - s * 15, cy + 3, 5], [x - s * 26, cy + 8, 5], [x - s * 28, cy + 17, 4]]), R[5], { plain: 1 }); nailAt(Math.round(x - s * 28), Math.round(cy + 17), 2, 4);
-  legs.forEach(([fx, fy], i) => { shaft(path([[x - 13 + i * 9, cy + 6, 6], [fx, fy - 10, 5.4], [fx, fy - 2, 4.6]]), R[5], { plain: 1 }); for (const d of [-11, -9]) for (let q = -4; q < 4; q++) raw(fx + q, fy + d, R[2]); nailAt(Math.round(fx), Math.round(fy - 3), 3, 5); });
-  lump(x, cy, 23, 14, R[5], body(R, x, cy, 23, 14, crease), { ...flat, edge: R[0], n: 3, k: 0.05, ph: 2 });
-  for (let i = 0; i < 4; i++) { const X = x - 16 + i * 10.6; lump(X, cy + 5, 6, 5.4, R[6], body(R, X, cy + 5, 6, 5.4, (a, c) => (Math.abs(c - cy - 4) < 1 && Math.abs(a - X) < 4 ? -2 : 0)), { ...flat, edge: R[2], n: 2.5, ph: i }); }
-  for (const i of [-10, 0, 9]) line(x + i, cy - 9, x + i * 1.2 + 1, cy - 1, R[3]);
-});
-/** A mound that is all mouth. open 0-3. */
-export const gulper = (open, hot) => kept(`gulper ${open} ${hot}`, 76, 60, (x, b) => {
-  const R = hot ? HOT : HIDE, wart = (i, j) => { const u = mod(i + (Math.floor(j / 7) & 1) * 5, 10), v = mod(j, 7), h = hash(Math.floor((i + (Math.floor(j / 7) & 1) * 5) / 10), Math.floor(j / 7), 3); return h < 0.45 ? 0 : u > 2 && u < 7 && v > 1 && v < 5 ? (u < 4 || v < 3 ? 2 : -1) : 0; };
-  for (let k = 0; k < 7; k++) { const d = (k - 3) / 3; shaft(path([[x + d * 15, b - 36 + d * d * 7, 1.8], [x + d * 19, b - 45 + d * d * 8, 1.4], [x + d * 25, b - 49 + d * d * 13 + (k % 2) * 3, 0.7]]), '#4c3038'); }
-  lump(x, b - 9, 32, 9, R[4], body(R, x, b - 9, 32, 9, crease, 4), { ...flat, edge: R[0], n: 2.4, ph: 1 }); lump(x, b - 22, 24, 18, R[5], body(R, x, b - 22, 24, 18, wart), { ...flat, edge: R[0], n: 2.7, ph: 2, k: 0.06 });
-  const ry = 3 + open * 3.4, y = b - 21; oval(x, y, 18, ry + 3, (i, j) => (j < 0 ? R[7] : i < 0 ? R[8] : R[6])); oval(x, y, 16, ry + 1, R[0]); oval(x, y, 15, ry, (i, j) => (Math.hypot(i / 15, j / ry) < 0.55 ? '#16060e' : j < 0 ? '#3a0c1c' : '#5e1a2c'));
-  for (let k = 0; k < 16; k++) { const a = k / 16 * Math.PI * 2 + 0.2, c = Math.cos(a), q = Math.sin(a), l = 0.42 + 0.14 * (k % 3); for (let t = 1; t > 1 - l; t -= 0.08) { const X = x + c * 15 * t, Y = y + q * ry * t; raw(X, Y, HORN[7]); if (t > 1 - l * 0.6) raw(X + 1, Y, HORN[4]); } }
-});
-/** Bristles, a hump and a head that is one plate of callus. pose: 0-3 walking or running, 4 pawing, 5 dazed. */
-export const bull = (pose, s, hot, run) => kept(`bull ${pose} ${s} ${hot} ${run}`, 104, 66, (x, b) => {
-  const R = hot ? HOT : HIDE, low = pose === 4 ? 5 : pose === 5 ? 8 : run ? 4 : 0, cy = b - 21, back = run ? 1.8 : 1;
-  for (let i = 0; i < 4; i++) { const st = pose < 4 ? [0, run ? 6 : 3, 0, run ? -6 : -3][(pose + i * 2 + (i > 1 ? 1 : 0)) % 4] : pose === 5 ? (i - 1.5) * 4 : i === (s > 0 ? 3 : 0) ? s * 5 : 0, lift = pose < 4 && (pose + i * 2 + (i > 1 ? 1 : 0)) % 4 === 0 ? 3 : 0, X = x - 16 + i * 10; shaft(path([[X, cy + 4, 4.6], [X + st * 0.4, cy + 12, 3.6], [X + st, b - 3 - lift, 3]]), R[i % 2 ? 4 : 3], { plain: 1 }); nailAt(Math.round(X + st), b - 5 - lift, 3, 4); }
-  for (let i = 0; i < 15; i++) { const u = i / 14, X = x - s * (20 - u * 38), Y = cy - 3 - Math.sin(u * Math.PI) * 9, L = 9 + hash(i, 2, 7) * 6 + Math.sin(u * Math.PI) * 5; shaft(path([[X, Y, 1.9], [X - s * L * 0.25 * back, Y - L * 0.6 / back, 1.5], [X - s * L * 0.7 * back, Y - L / back, 0.7]]), i % 3 ? '#4c3038' : '#6a464a'); }
-  lump(x, cy, 23, 12.4, R[5], body(R, x, cy, 23, 12.4, crease), { ...flat, edge: R[0], n: 2.6, k: 0.05, ph: 2 }); lump(x + s * 8, cy - 5, 13, 10, R[5], body(R, x + s * 8, cy - 5, 13, 10, crease), { ...flat, edge: R[3], bare: true, n: 2.5, ph: 3 });
-  const hx = x + s * 24, hy = cy + 2 + low; for (const [dy, l] of [[-7, 0], [3, 1]]) { shaft(path([[hx + s * 3, hy + dy, 4], [hx + s * 13, hy + dy - 2, 3.4], [hx + s * 20, hy + dy - 8, 2.2], [hx + s * 22, hy + dy - 15, 0.8]]), l ? '#dcc498' : '#b89c78', { ring: 5 }); if (!l) lump(hx, hy, 10, 9.4, R[5], body(R, hx, hy, 10, 9.4), { ...flat, edge: R[0], n: 2.8, ph: 1 }); }
-  const Q = HORN.map(c => K.mix(c, '#7c4a48', 0.55)); lump(hx + s * 3, hy - 2, 8.6, 6.4, Q[4], body(Q, hx + s * 3, hy - 2, 8.6, 6.4, (i, j) => (mod(Math.hypot((i - hx - s * 9) * 0.8, j - hy + 5) + 60, 3.2) < 0.9 ? -2 : 0)), { ...flat, edge: R[0], n: 3.2, ph: 2 });
-});

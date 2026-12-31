@@ -1,6 +1,6 @@
-// TEMPUS (Tempus.java), the time world: gather three alien plants, recover three time fragments and walk its three
-// countries (the land itself is in timelands.js) to wind the Mainspring. Hold E at a great clock to wind it back; let go and you rewind, and a fragment of
-// time is left where you stood. The time tools, the ghosts and the frozen moments (with the Pause) are in
+// TEMPUS (Tempus.java), the time world: bring its sunken city, Ysmere, home through time (ysmere.js), and beat the Pause
+// half way. Its plants, fragments and countries (timelands.js) are there to be found, but nothing waits for them. Hold E at a great clock to wind it back; let go and you rewind, and a fragment of
+// time is left where you stood. The time tools and the frozen moments (with the Pause) are in
 // tempustime.js; Ysmere and its story are in ysmere.js. No drawing, no input.
 
 import { gain, itemName, spend } from './bag.js';
@@ -118,9 +118,9 @@ export const pickups = L.exactly(() => {
   return out;
 });
 
-export const SWITCHES = L.exactly(() => [[CX / 2 + 4, CY / 2 - 3], [CX / 2 - 90, CY / 2 + 60], [CX / 2 + 40, CY / 2 + 20], [CX / 2 + 150, CY / 2 + 100]].map(([x, y]) => ground(x, y)));
-let homes = null;
-export const ghostHomes = () => (homes ??= L.exactly(() => T.ghostHomes(ground, CX, CY)));
+export const SWITCHES = L.exactly(() => [[CX / 2 + 24, CY / 2 - 1], [CX / 2 - 90, CY / 2 + 60], [CX / 2 + 40, CY / 2 + 20], [CX / 2 + 150, CY / 2 + 100]].map(([x, y]) => ground(x, y)));
+/** Fifty small places that the big things keep clear of (so that the land stays as everyone knows it). */
+const clearings = () => L.exactly(() => { const r = new JavaRandom(90817); return Array.from({ length: 50 }, () => { const x = 10 + r.nextInt(CX - 20), y = 10 + r.nextInt(CY - 20); return [...ground(x, y), 40]; }); });
 
 // Shattered sundials remember being whole when time runs back beside them; dormant bloomclocks open when it is
 // rushed forward beside them. Each gives up one thing.
@@ -225,7 +225,7 @@ export const LANDMARK = [
   ['THE STILL LAKE', 'Too deep to wade. But it holds you while time is frozen.'],
   ['THE RUIN GATE', 'The gate was never finished. It only opens while you rewind past it.'],
   ['THE CLOCK ORCHARD', 'Every clock in this orchard ticks at its own speed.'],
-  ['THE HOLLOW CHOIR', 'Ghosts sing here the hours the planet has lost.'],
+  ['THE HOLLOW CHOIR', 'The stones sing here, one note for every hour the planet has lost.'],
   ['THE GLASS SPIRE', 'A spire of glass that catches the light of frozen hours.'],
   ['THE ROOT SPHERE', 'A round hollow where the planet keeps the roots of time.'],
   ['THE SPLIT MOON', 'A moon cut in two, one half still in the past.'],
@@ -238,7 +238,7 @@ let marks = null;
 export const giants = giantsOf((x, y, half, high) => {
   if (x < 160 + half || y < 200 || x > MW - 160 - half || y > MH - 120 || Math.hypot(x - PAD.x, y - PAD.y) < 640 + half) return false;
   if (Y.cityDist(x, y) < Y.MOAT_IN + Y.MOAT_W + 260 + half || Math.hypot(x - Y.GATE_X, y - Y.GATE_Y) < 560 + half) return false;
-  marks ??= [...pickups.map(p => [p.x, p.y, 20]), ...relics.dials.map(p => [...p, 60]), ...relics.blooms.map(p => [...p, 50]), ...landmarks.map(p => [...p, 220]), ...SWITCHES.map(p => [...p, 40]), ...RUINS.map(p => [...p, 160]), ...ghostHomes().map(h => [h.x, h.y, 40]), ...clocks.map(c => [c.x + 35, c.y + 66, 60])];
+  marks ??= [...pickups.map(p => [p.x, p.y, 20]), ...relics.dials.map(p => [...p, 60]), ...relics.blooms.map(p => [...p, 50]), ...landmarks.map(p => [...p, 220]), ...SWITCHES.map(p => [...p, 40]), ...RUINS.map(p => [...p, 160]), ...clearings(), ...clocks.map(c => [c.x + 35, c.y + 66, 60])];
   return !marks.some(([u, v, r]) => Math.abs(u - x) < half + r && v > y - high * 0.95 && v < y + 40 + r * 0.5);
 });
 
@@ -252,7 +252,7 @@ function solid(ws, x, y, player) {
   if (player?.warp) return false;
   if (B.blocks(ws.freeze?.boss, x, y)) return true;
   if (!ws.freeze?.boss && (L.cliffAt(x, y + 24) || (!ws.freeze && L.water(x, y + 24) > L.DEEP))) return true; // (frozen water holds you)
-  if (Y.solid(ws.ys, x, y) || (!ws.freeze?.boss && (giants.blocks(x, y) || landmarks.some(([u, v], k) => MARK_FEET[k].some(([at, half, deep]) => Math.abs(x - u - at) < half + 10 && y + 24 > v - deep && y + 24 < v + 6))))) return true;
+  if ((!ws.freeze?.boss && Y.solid(ws.ys, x, y)) || (!ws.freeze?.boss && (giants.blocks(x, y) || landmarks.some(([u, v], k) => MARK_FEET[k].some(([at, half, deep]) => Math.abs(x - u - at) < half + 10 && y + 24 > v - deep && y + 24 < v + 6))))) return true;
   return clocksIn(x - 90, y - 90, x + 20, y + 20).some(c => x > c.x - 4 && x < c.x + 74 && y > c.y - 20 && y < c.y + 62);
 }
 
@@ -269,19 +269,13 @@ function inReach(ws, player, state) {
   const add = (x, y, d, what) => { if (!best || d < best.d) best = { ...what, x, y, d }; };
   const near = (x, y) => Math.hypot(player.x - x, player.y - y);
   const f = ws.freeze;
-  if (f) { // frozen: the Fragsense, scraps of the Pause, and (once it is beaten) the switches
+  if (f) { // frozen: scraps of the Pause, and (once it is beaten) the switches
     if (f.down.includes(player.id)) return null;
-    f.frags.forEach((g, i) => { if (!g.tamed && near(g.x, g.y) < T.TAME_REACH) add(g.x, g.y - 20, near(g.x, g.y) - 100, { frag: i }); });
     f.scraps.forEach((s, i) => { if (near(s[0], s[1]) < 40) add(s[0], s[1], near(s[0], s[1]), { scrap: i }); });
-    if (!f.boss) SWITCHES.forEach(([x, y]) => { if (near(x, y) <= T.SWITCH_REACH) add(x, y - 20, near(x, y), { thaw: true }); });
+    if (!f.boss) [...SWITCHES, [Y.SWITCH.x, Y.SWITCH.y]].forEach(([x, y]) => { if (near(x, y) <= T.SWITCH_REACH) add(x, y - 20, near(x, y), { thaw: true }); });
     return best;
   }
   SWITCHES.forEach(([x, y]) => { if (near(x, y) <= T.SWITCH_REACH) add(x, y - 20, near(x, y), { freeze: true }); });
-  for (const h of ghostHomes()) {
-    if (Math.abs(h.x - player.x) > 700 && !ws.ghosts[h.k]) continue;
-    const g = T.ghostAt(ws, h);
-    if (g.mood === T.CALM && near(g.x, g.y) <= T.GHOST_REACH) add(g.x, g.y - 20, near(g.x, g.y), { ghost: h });
-  }
   for (const p of pickups) {
     const d = Math.hypot(player.x - p.x, player.y - p.y);
     if (d <= 40 && !ws.taken[p.i]) add(p.x, p.y, d, { pickup: p });
@@ -358,7 +352,7 @@ function rewind(state, ws, player) {
         ws.ruinOpen[k] = true;
         ws.fragments++;
         gain(state, player, 'time_fragment');
-        say(player, `THE RUIN GAVE UP A TIME FRAGMENT (${Math.min(3, ws.fragments)}/3)`);
+        say(player, `THE RUIN GAVE UP A TIME FRAGMENT`);
       });
       ws.ruinSeen = ws.ruinSeen.map(() => false);
     }
@@ -434,7 +428,7 @@ export const tempus = {
   },
 
   arrive(state, ws, player) {
-    tell(player, 'TEMPUS: the great clocks here have all run down.', 'Gather the three alien plants, recover three fragments of time, and walk its three countries: the old stone in the north, the slow river in the west, and the long dunes.',
+    tell(player, 'TEMPUS: the great clocks here have all run down.', 'Far in the east desert lies Ysmere, a city of a thousand clocks, sunk in the sand. Bring it back to your own day, and time will run again.',
       'Hold E at a clock to wind it back. Let go, and time takes you back with it. Hold T to wind it forward. Press M for a map.',
       'A freeze switch stands just beside the rocket: tap E on it to stop time.');
   },
@@ -450,9 +444,15 @@ export const tempus = {
     ws.clock++;
     const blocked = (x, y) => solid(ws, x, y);
     const nearClock = out.some(p => clocksIn(p.x - 120, p.y - 120, p.x + 50, p.y + 50).some(c => toClock(c, p.x, p.y) <= 40));
-    if (ws.freeze) T.freezeTick(state, ws, out, blocked);
-    else {
-      T.beltTick(state, ws, out, nearClock, ghostHomes(), blocked);
+    if (ws.freeze) {
+      T.freezeTick(state, ws, out, blocked);
+      if (!ws.freeze && ws.ys.last && !ws.pauseBeaten) Y.lostJump(ws);
+    } else if (Y.halfWay(ws)) {
+      const near = p => Math.hypot(p.x - Y.SWITCH.x, p.y - Y.SWITCH.y);
+      ws.ys.holes = [];
+      T.startFight(state, ws, out.slice().sort((a, b) => near(a) - near(b))[0], out, Y.RING, Y.SWITCH);
+    } else {
+      T.beltTick(state, ws, out, nearClock);
       if (ws.belt.fast) ws.clock++; // sped up, fruit comes back twice as fast
       growPlots(ws, ws.belt.fast ? 2 : 1); // a time seed grows by itself, very slowly
       relicTick(state, ws, out);
@@ -464,7 +464,6 @@ export const tempus = {
     }
     if (!ws.wound && done(ws).every(Boolean)) {
       ws.wound = true;
-      for (const p of out) tell(p, 'The Mainspring turns. Time on Tempus runs again.');
     }
   },
 
@@ -489,8 +488,6 @@ export const tempus = {
     }
     else if (t.freeze) T.startFreeze(state, ws, player, out);
     else if (t.thaw) T.thaw(ws, out);
-    else if (t.ghost) T.startle(state, ws, t.ghost);
-    else if (t.frag !== undefined) { ws.freeze.frags[t.frag].tamed = player.id; say(player, 'TAMED'); }
     else if (t.scrap !== undefined) {
       ws.freeze.scraps.splice(t.scrap, 1);
       gain(state, player, 'pause_flesh');
@@ -512,7 +509,7 @@ export const tempus = {
       else ws.dropped.splice(t.fragment, 1);
       gain(state, player, 'time_fragment');
       ws.fragments++;
-      say(player, `A TIME FRAGMENT (${Math.min(3, ws.fragments)}/3)`);
+      say(player, '+1 TIME FRAGMENT');
     } else if (t.pickup) {
       const k = PLANTS.findIndex(p => p[0] === t.pickup.what);
       ws.taken[t.pickup.i] = 1;
@@ -529,13 +526,7 @@ export const tempus = {
   },
 
   objectives(ws) {
-    const [plants, fragments, biomes] = done(ws);
-    return [
-      [plants ? 'ALIEN SEEDS: ALL 3 GATHERED' : `GATHER ALL 3 ALIEN PLANTS (${ws.plants.filter(Boolean).length}/3)`, plants],
-      [fragments ? 'TIME FRAGMENTS: ALL 3 RECOVERED' : `RECOVER 3 TIME FRAGMENTS (${ws.fragments}/3)`, fragments],
-      [biomes ? 'COUNTRIES: ALL 3 WALKED' : `WALK ALL 3 COUNTRIES (${ws.seen.filter(Boolean).length}/3)`, biomes],
-      ...Y.objectives(ws).map(([text, got]) => [text, got, true]), // the story is not needed to lift off
-    ];
+    return Y.objectives(ws); // the city's story in its order, and the Pause last
   },
 
   music(ws, player) {

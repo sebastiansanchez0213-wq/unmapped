@@ -11,8 +11,10 @@ export const BADGES = [
   beat('Osseon', 'SOUL FANG', 'THE SOULMAW', 'BEAT THE SOULMAW', s => !!world(s, 'Osseon')?.slain),
   { ...beat('Osseon', 'BLACK TIDE', 'CAPTAIN INKBEARD', 'SOUND THE CONCH IN THE SEA CAVE AND BEAT HIM', s => !!world(s, 'Osseon')?.seaBeaten),
     colours: [[16, 112, 128], [4, 30, 40], [214, 255, 246]] }, // its own colours: the sea's, not the sand's
-  beat('Tempus', 'STOPPED CLOCK', 'THE PAUSE', 'BEAT THE PAUSE WHEN TIME FREEZES', s => !!world(s, 'Tempus')?.pauseBeaten),
+  beat('Tempus', 'STOPPED CLOCK', 'THE PAUSE', 'BEAT THE PAUSE AND BRING YSMERE HOME', s => !!world(s, 'Tempus')?.pauseBeaten),
   beat('Empyrean', 'CUT STRINGS', 'THE PUPPET MASTER', 'BEAT THE PUPPET MASTER', s => !!s.progress.beaten),
+  { ...beat('Derma', 'THICK SKIN', 'THE PARASITE', 'SHUT ITS TUNNELS, POUR THE CURE AND BEAT IT', s => !!world(s, 'Derma')?.parasiteBeaten),
+    colours: [[214, 132, 116], [110, 50, 60], [246, 232, 210]] },
 ];
 
 export const earned = state => BADGES.filter(b => b.has(state));

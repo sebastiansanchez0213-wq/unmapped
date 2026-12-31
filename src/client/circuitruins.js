@@ -1,11 +1,11 @@
 // Circuitra's big things off the board: cogs, screws, torn cable and flaked mounds in the rust; burnt heatsinks, fallen
-// fans and coolers in the ash; display panes, splinters and a picture tube on the glass; magnets and coils in the black
+// fans and coolers in the ash; magnets and coils in the black
 // sand; and the pipes that fill the lakes. Sizes on the ground are in sim/circuitra.js `BIG`. 4 px a dot.
 
 import { picture, bar, lump } from './dots.js';
 import { BIG } from '../sim/circuitra.js';
 import { INK, TIN, COPPER, GOLD, MINT, PALE, AMBER, resin, sheet, flake, wound, soot, print, growth, led, drift, tone, mix, hash, raw, get, rect, poly, quad, part, line, rough } from './circuitkit.js';
-import { SAND, ASH, GLASS, RUST } from './circuitground.js';
+import { SAND, ASH, RUST } from './circuitground.js';
 
 const VOID = '#14122a', EMBER = ['#a85a38', '#cc7c48'];
 const kept = (n, w, h, f, rag = 0.2) => picture(`circuit ruin ${n}`, w, h, () => { rough(rag); f(h - 3); rough(0); });
@@ -101,46 +101,6 @@ function stack(v) {
   });
 }
 
-// ---- glass
-/** Display panes, still on their feet, the top broken away. */
-function pane(v) {
-  const [w] = BIG.pane[v], tall = [46, 36, 40, 54][v];
-  return kept(`pane ${v}`, w + 12, tall + 12, b => {
-    const x0 = 6, x1 = x0 + w, y0 = b - tall, top = []; for (let i = 0; i <= 7; i++) top.push([x0 + w * i / 7, y0 + (i === 0 ? [2, 9, 0, 14][v] : hash(i, v, 27) * tall * [0.3, 0.42, 0.5, 0.34][v])]);
-    const bars = ['#c8ccd4', '#c8b45c', '#58b4bc', '#58a870', '#a868a4', '#b8545c', '#4a5ab0'];
-    poly([...top, [x1, b - 5], [x0, b - 5]], '#2e5070', (x, y, c) => {
-      const u = (x - x0) / w, h = y - y0; let k = c;
-      if (v === 0) k = u < 0.86 ? tone(bars[Math.max(0, Math.floor(u / 0.86 * 7))], hash(x >> 3, y >> 2, 28) < 0.12 ? -0.3 : -0.12) : '#25405e'; // the test card, still up
-      else if (v === 1) k = h % 9 === 4 && hash(x >> 3, h, 29) > 0.25 ? '#8cf4cc' : u > 0.6 ? '#35607e' : c;
-      else if (v === 2) { const s = hash(x >> 1, y >> 1, 30); k = u > 0.1 && u < 0.72 && h > 17 && h < 33 ? '#1f3654' : s < 0.24 ? '#48708e' : s > 0.8 ? '#24425f' : c; } else k = (x + y) % 26 < 5 ? '#4a7c96' : (x + y) % 26 < 8 ? '#3d6884' : c;
-      return y % 3 === 0 ? tone(k, -0.1) : k;
-    }, { edge: '#173048', light: 0.5 });
-    if (v === 2) print('NO SIGNAL', x0 + 9, b - 20, '#8cf4cc'); if (v === 3) print('OFF', x0 + 11, b - 18, '#6a9cb4', 1);
-    const cx = x0 + w * [0.62, 0.3, 0.84, 0.5][v], cy = b - tall * 0.42; for (let i = 0; i < 6; i++) { const a = i * 1.05 + v, l = 7 + hash(i, v, 31) * 13; let x = cx, y = cy; for (let j = 0; j < l; j++) { const q = get(x, y); if (q && q !== '#173048') { raw(x, y, '#d4f4f0'); if (get(x + 1, y + 1)) raw(x + 1, y + 1, '#1c3a54'); } x += Math.cos(a + (j > l / 2 ? 0.5 : 0)); y += Math.sin(a + (j > l / 2 ? 0.5 : 0)); } }
-    quad(x0 - 2, b - 7, w + 4, 7, '#3c3c5c', resin); quad(x0 - 2, y0 + top[0][1] - y0 + 3, 4, b - 7 - top[0][1], '#3c3c5c'); led(x1 - 8, b - 4, v === 1 ? MINT : AMBER, 3, 1); drift(1, w + 10, b, tone(GLASS, -0.18), 2, v);
-  }, 0.1);
-}
-/** Splinters of thick glass, standing where they fell. */
-function shard(v) {
-  const [w] = BIG.shard[v];
-  return kept(`shard ${v}`, w + 14, 54, b => {
-    const cx = (w >> 1) + 7, set = [[[-9, 9, 30, -5], [7, 10, 42, 4], [-1, 9, 22, 1]], [[-14, 9, 24, -6], [12, 9, 32, 6], [-3, 11, 46, -2], [6, 8, 18, 3]], [[-6, 8, 36, -7], [5, 9, 26, 5]]][v];
-    for (const [x, k, h, l] of set) { const a = cx + x, t = [a + l, b - h]; poly([[a - k / 2, b], [a - k / 2 + l * 0.5, b - h * 0.6], t, [a + k / 2 + l * 0.5, b - h * 0.45], [a + k / 2, b]], '#58aeb4', null, { edge: '#1f5468' }); poly([[a - k / 2 + 1, b - 1], [a - k / 2 + l * 0.5 + 1, b - h * 0.6], t, [a + l * 0.5, b - h * 0.4], [a - 1, b - 1]], '#94dcd4', (p, q, c) => ((p + q) % 13 < 3 ? tone(c, 0.3) : c), { bare: true }); line(a + 1, b - 2, a + l * 0.6 + 1, b - h * 0.5, '#d8fcf4'); }
-    drift(2, w + 11, b, tone(GLASS, -0.14), 3, v);
-  }, 0.04);
-}
-/** A picture tube on its side, its gun still warm. */
-function tube(v) {
-  const [w] = BIG.tube[v], s = v ? 0.84 : 1;
-  return kept(`tube ${v}`, w + 14, 56, b => {
-    const x0 = 7, F = Math.round(40 * s), H = Math.round(37 * s), yt = b - H, X = x0 + F, c1 = '#5a5c78';
-    poly([[X + Math.round(22 * s), b - 21 * s], [x0 + w - 3, b - 20 * s], [x0 + w, b - 18 * s], [x0 + w, b - 11 * s], [x0 + w - 3, b - 9 * s], [X + Math.round(22 * s), b - 8 * s]], '#7ca8ac', (x, y, c) => (x % 7 === 0 ? tone(c, -0.24) : c)); quad(x0 + w - 11, b - Math.round(17 * s), 7, 4, '#ff9a4c', null, { edge: '#8a4a34' }); // the neck, and what glows in it
-    poly([[X - 5, yt + 2], [X + 8 * s, yt + 6 * s], [X + 24 * s, b - 23 * s], [X + 24 * s, b - 6 * s], [X + 8 * s, b - 1], [X - 5, b]], c1, (x, y, c) => ((x + ((y - yt) >> 3)) % 8 === 0 ? tone(c, -0.26) : y < yt + 14 ? tone(c, 0.16) : c)); quad(X + 3, yt + 12, 6, 5, '#b8545c');
-    poly([[x0 + 3, yt], [X - 4, yt], [X, yt + 4], [X, b - 4], [X - 4, b], [x0 + 3, b], [x0, b - 4], [x0, yt + 4]], '#a8a898'); poly([[x0 + 6, yt + 4], [X - 7, yt + 4], [X - 4, yt + 7], [X - 4, b - 8], [X - 7, b - 5], [x0 + 6, b - 5], [x0 + 3, b - 8], [x0 + 3, yt + 7]], '#3c6464', (x, y, c) => { const i = x - x0, j = y - yt; return i + j < 20 && i + j > 14 ? '#6ea09a' : y % 4 === 0 ? tone(c, -0.14) : j > 13 && j < 25 && i > 11 && i < 28 && hash(x >> 2, y, 32) < 0.5 && y % 2 ? '#8cf4cc' : c; }, { light: 0.1 });
-    growth(X - 2, X + 20, yt + 7, ['#3f9a7c', '#62c89e'], 0.5, 9, v); drift(1, w + 12, b, tone(GLASS, -0.16), 3, v);
-  }, 0.12);
-}
-
 // ---- black sand
 /** Iron filings that stand up along the pull of a pole. */
 const fur = (x, y, w, up, salt) => { for (let i = 0; i < w; i++) { const h = 2 + Math.floor(hash(i >> 1, salt, 33) * 5), s = (i - w / 2) / w * 1.4; for (let j = 0; j < h; j++) raw(x + i + s * j, y + (up ? -j : j), j === h - 1 ? '#8c88b8' : i % 2 ? '#2c2948' : '#444068'); } };
@@ -195,4 +155,4 @@ export const pipe = (v, f) => kept(`pipe ${v} ${f}`, 72, 66, b => { // its foot 
   growth(6, x + 6, e - 32, ['#3f9a7c', '#62c89e'], 0.4, 8, v); growth(x - 8, x + 8, e - 5, ['#dfe6d8', '#ffffff'], 0.6, 4, v + 2);
 });
 
-export const RUINS = { cog, screw, trunk, heap, fins, fan, stack, pane, shard, tube, shoe, rod, coil };
+export const RUINS = { cog, screw, trunk, heap, fins, fan, stack, shoe, rod, coil };

@@ -3,7 +3,7 @@
 // feet and be hired by mistake; carry the soup over the ice; ride a washtub through the frozen canals; get past portraits
 // that watch; be weighed up the bell stairs; find the King's own suit, with no king in it; light the stove that has gone
 // out, so that everybody comes to where it is warm and nobody works; and face the King, who comes to see why. He is as
-// small as the rest of them, in a suit that a gold string moves. Map: coldcourtmap.js. Crowds: coldcourtstaff.js. The
+// small as the rest of them, and sits on top of his crown, which has grown legs. Map: coldcourtmap.js. Crowds: coldcourtstaff.js. The
 // fight: coldcourtking.js. No drawing, no input.
 
 import * as M from './coldcourtmap.js';
@@ -14,6 +14,7 @@ import * as Foes from './coldcourtfoes.js';
 const { ROOMS, WAYS, FOLK, SPOTS, TOYS, LIFTS, FLOORS, SUITS, PIPES, FLAPS, RINGS, POOLS, SQ } = M;
 export const MAT = [7706, 6728, 7894, 6806];
 export const NUMBER = 4012;
+export const STONE_PARTS = 8;
 
 const say = (p, text) => { p.notice = text; p.noticeId = (p.noticeId ?? 0) + 1; };
 const tell = (p, ...lines) => { p.talk = { n: (p.talk?.n ?? 0) + 1, lines }; };
@@ -175,6 +176,7 @@ function inReach(ws, p) {
   if (ws.step >= 6) add([6770, 1512], 40, { back: true });
   if (ws.step === 6) { if (!ws.spark) add(SPOTS.boiler, 80, { boil: true }, 20); for (const f of FLAPS) add([PIPES.at[f][0], PIPES.at[f][1] + 20], 72, { flap: f }); }
   if (ws.step === 7 && ws.huddle > 1) { /* the door does the rest */ }
+  if (!ws.got?.stone) add([M.DENS[0][0], M.DENS[0][1] + 16], 96, { stone: true }, 40);
   for (const [toy, at] of Object.entries(TOYS)) add(at, toy === 'bed' ? 130 : toy === 'tusker' ? 130 : 84, { toy }, toy === 'tusker' ? 90 : 0);
   return list.sort((a, b) => a.d - b.d);
 }
@@ -236,8 +238,8 @@ export const coldcourt = {
   }),
   solid: (ws, x, y, p) => (p?.king ? King.walled(x, y) : M.solid(ws, x, y)),
   free: (ws, p) => !!p.king || !!p.cold?.soup || onIce(p.x, p.y),
-  heavy: (ws, p) => (p.king ? (ws.fight?.phase === 3 && ws.fight.st !== 'empty' ? 0.16 : 0) : p.cold?.go || p.cold?.tub ? 0 : p.cold?.soup ? (M.roomAt(p.x, p.y) === 'yard' ? 0.055 : 0.11) : onIce(p.x, p.y) && !ws.got?.nails ? 0.075 : 0),
-  speed: (ws, p) => (p.cold?.go || p.cold?.tub || p.cold?.show > 0 ? 0 : p.king ? (ws.fight?.phase === 3 ? 1.3 : 1.12) : p.cold?.soup ? 0.95 : (M.roomAt(p.x, p.y) === 'crawl' ? 1.6 : onIce(p.x, p.y) ? 1.25 : 1) * (p.cold?.slow > 0 ? (ws.warmhands ? 0.8 : 0.5) : 1)),
+  heavy: (ws, p) => (p.king ? 0 : p.cold?.go || p.cold?.tub ? 0 : p.cold?.soup ? (M.roomAt(p.x, p.y) === 'yard' ? 0.055 : 0.11) : onIce(p.x, p.y) ? 0.075 : 0),
+  speed: (ws, p) => (p.cold?.go || p.cold?.tub || p.cold?.show > 0 ? 0 : p.king ? 1.12 : p.cold?.soup ? 0.95 : (M.roomAt(p.x, p.y) === 'crawl' ? 1.6 : onIce(p.x, p.y) ? 1.25 : 1) * (p.cold?.slow > 0 ? (ws.warmhands ? 0.8 : 0.5) : 1)),
 
   arrive(state, ws, p) {
     delete p.king; delete p.cold; p.lift = 0; cold(p); if (!ws.step && !ws.part) ws.show = 0;
@@ -292,15 +294,15 @@ export const coldcourt = {
       for (const p of out) if (p.king) { delete p.king; delete p.drift; Object.assign(p, end === 'won' ? { x: 7800, y: 2440, frozen: 40 } : { x: 9140, y: 2380, frozen: 40, dazed: 200 }); const c = cold(p); c.x = p.x; c.y = p.y; c.trail = []; }
       if (end === 'won') {
         ws.won = true; go(ws, 8); ws.huddle = 0;
-        tellAll(out, 'The helmet rolls over to your feet. Something in it sneezes.', 'Out climbs the King. He is as small as the rest of them.', 'He lifts one hand, and then the other. Nothing pulls at them.', 'Somebody brings him soup. Most of it is still in the bowl.', 'He eats all of it.');
-      } else tellAll(out, 'They carry you out. They carry out a chair and a bucket, too.', 'He is still in there, WEST of here, stamping.');
+        tellAll(out, 'The crown lies on its side, and its legs have melted.', 'On the cushion sits the King. He is as small as the rest of them. He sneezes.', 'He lifts one hand, and then the other. Nothing pulls at them.', 'Somebody brings him soup. Most of it is still in the bowl.', 'He eats all of it.');
+      } else tellAll(out, 'They carry you out. They carry out a chair and a bucket, too.', 'The crown is still in there, WEST of here, walking up and down.');
     }
   },
 
   /** Straight to the King (the boss jump), from anywhere in the story: as if the stove had just been lit. end: one step from done. */
   toBoss(state, ws, out, me, end) {
     Object.assign(ws, { step: 7, won: false, party: 0, part: 4, wipe: 1, trip: 0, gate: 1, wash: 3, lift: [1, 1, 1], bell: LIFTS.map(l => l.groups.map(() => 0)), weighed: [true, true, true], oops: [0, 0, 0], spark: null, imp: null, lit: [true, true, true], huddle: 1, loud: null, fight: null });
-    ws.knock[M.KINGS] ||= ws.t || 1; if (ws.wild) { ws.wild.mini.heap = true; for (const k in ws.wild.on) delete ws.wild.on[k]; }
+    ws.knock[M.KINGS] ||= ws.t || 1; if (ws.wild) for (const k in ws.wild.on) delete ws.wild.on[k];
     for (const p of out) { delete p.king; delete p.cold; delete p.drift; Object.assign(p, { lift: 0, dazed: 0, talk: null }); }
     (end ? King.lastStep : King.begin)(ws, out);
     for (const p of out) cold(p);
@@ -308,7 +310,7 @@ export const coldcourt = {
 
   walked() {},
   /** What the players' moves can hit here (movehits.js). */
-  foes: (state, ws) => (ws.fight ? [King.foe(ws)] : Foes.list(state, ws)),
+  foes: (state, ws) => (ws.fight ? King.foes(ws) : Foes.list(state, ws)),
   /** Where the M map should put the pin: inside a house you are at its door (the rooms lie in the bottom strip of the map). */
   mapSpot: p => { const h = M.HOMES[M.homeAt(p.x, p.y)]; return h ? [h.x, h.y + 34] : [p.x, p.y]; },
   target: (state, ws, p) => inReach(ws, p)[0] ?? null,
@@ -322,19 +324,19 @@ export const coldcourt = {
     if (t.who) return TALKS[t.who](ws, p, out);
     if (t.ticket) { if (ws.part === 1) return say(p, 'THE BOX SAYS: WIPE YOUR FEET'); ws.part = 3; ws.trip = 1; return tell(p, `The box coughs up a ticket. It says ${NUMBER}. The box says: NOW 11.`, 'The first one in the queue turns round to look at you, and slips.', 'So the next one does, too.'); }
     if (t.bowl) { c.soup = { left: 1, heat: 1, x: 0, y: 0, bump: 0 }; return say(p, 'HEAVY, HOT AND FULL. GO GENTLY TO THE HATCH, NORTH-EAST'); }
-    if (t.tub === 2 && Foes.blocked(ws)) return say(p, 'SOMETHING MADE OF SOCKS SITS ON IT. FIGHT IT');
     if (t.tub !== undefined) { const [i, j] = M.find(t.tub, 'S'), [x, y] = M.cellMid(t.tub, i, j); c.tub = { k: t.tub, i, j, x, y, n: 0, bump: 0, back: -20 }; return say(p, 'ARROWS PUSH OFF. IT SLIDES UNTIL IT HITS SOMETHING'); }
     if (t.group !== undefined) { ws.bell[t.k][t.group] = p.id; const n = LIFTS[t.k].groups[t.group][2]; return say(p, `FWEEEE! ${n} OF THEM WALK AFTER YOU`); }
     if (t.pan !== undefined) return pan(ws, p, t.pan);
     if (t.suit !== undefined) {
       if (t.suit !== M.KINGS) { ws.knock[t.suit] = ws.t; return say(p, ws.step === 5 ? INSIDE[SUITS[t.suit][6]] : 'KNOCK KNOCK. NOTHING'); }
       ws.knock[t.suit] = ws.t; go(ws, 6);
-      return tell(p, 'Knock, knock. The chest swings open.', 'No king. Only ropes, and a few of them sitting in a row.', 'One pulls a rope. The left arm goes up. They all look very pleased.', 'A draught comes from a door in the HEEL. It is just your size.');
+      return tell(p, 'Knock, knock. The chest swings open.', 'No king. It is far too big for him. A few of them sit in it, in a row.', 'One points up, and makes himself as tall as he can. The crown got too big, too.', 'A draught comes from a door in the HEEL. It is just your size.');
     }
     if (t.heel) return ride(p, 'warp', [[p.x, p.y], [6830, 1514]], 1);
     if (t.back) return ride(p, 'warp', [[p.x, p.y], [SUITS[M.KINGS][0], SUITS[M.KINGS][1] + 40]], 1);
     if (t.boil) { ws.spark = { from: 'in', to: 'a', d: 0, age: 0 }; return say(p, 'A SPARK! RUN AHEAD OF IT AND TURN THE FLAPS (E)'); }
     if (t.flap) { ws.flap[t.flap] = (ws.flap[t.flap] + 1) % PIPES.go[t.flap].length; return; }
+    if (t.stone) { (ws.got ??= {}).stone = true; if (state.aboard) state.aboard.parts = Math.min(99, (state.aboard.parts ?? 0) + STONE_PARTS); return tell(p, 'A HOT STONE, in a nest of moss. The snow has kept away from it for years.', `You put it in your pocket. There is a heap of old iron under it. +${STONE_PARTS} PARTS.`, 'Now nothing cold can cling to you, and you mend faster.'); }
     if (t.toy) return toy[t.toy](ws, p);
   },
 
@@ -344,7 +346,7 @@ export const coldcourt = {
     const c = p.cold ?? {}; let room, at;
     if (c.tub) { const [i, j] = M.find(c.tub.k, 'E'), [x, y] = M.cellMid(c.tub.k, i, j); return { x, y }; }
     if (ws.step === 0) { room = 'out'; at = ws.part === 0 || ws.part > 2 ? FOLK.guard : ws.part === 1 ? [7800, 6766] : SPOTS.ticket; } else if (ws.step === 1) [room, at] = c.soup ? ['yard', SPOTS.hatch] : ['kitchen', SPOTS.bowl];
-    else if (Foes.blocked(ws)) [room, at] = ['wash2', [10700, 6130]]; else if (ws.step === 2) [room, at] = [POOLS[ws.wash]?.room ?? 'wash2', M.dock(Math.min(2, ws.wash), false)]; else if (ws.step === 3) [room, at] = ['gallery', [4600, 4340]];
+    else if (ws.step === 2) [room, at] = [POOLS[ws.wash]?.room ?? 'wash2', M.dock(Math.min(2, ws.wash), false)]; else if (ws.step === 3) [room, at] = ['gallery', [4600, 4340]];
     else if (ws.step === 4) { const k = Math.min(2, ws.weighed.indexOf(false) < 0 ? 2 : ws.weighed.indexOf(false)); [room, at] = ['bells', ws.weighed[k] ? [LIFTS[k].x, M.liftY(k, ws.lift[k])] : LIFTS[k].pan]; if (M.roomAt(p.x, p.y) === 'bells') { const f = FLOORS.findIndex(q => p.y >= q[0] - 40); if (f < k) at = [LIFTS[f].x, M.liftY(f, ws.lift[f])]; } }
     else if (ws.step === 5) [room, at] = ['arms', FOLK.painter]; else if (ws.step === 6) [room, at] = ['staff', ws.spark ? PIPES.at[ws.spark.to] : SPOTS.boiler]; else [room, at] = ['throne', [8640, 2380]]; // (he comes to you as soon as you are through the door)
     return route(ws, p, room, at);
@@ -354,7 +356,7 @@ export const coldcourt = {
     const s = ws.step, row = (text, done) => Object.assign([text, done], { text, done }), lit = ws.lit.filter(Boolean).length, up = ws.weighed.filter(Boolean).length;
     const gate = ['TALK TO THE GUARD', 'WIPE YOUR FEET', 'TAKE A TICKET', 'WAIT YOUR TURN', 'SHOW THE GUARD YOUR TICKET'][ws.part];
     // the one you are at says what to do; the others are only names, so that all eight fit on the page
-    const now = [`CASTLE GATE: ${gate}`, 'KITCHEN: CARRY SOUP TO THE HATCH IN THE YARD', Foes.blocked(ws) ? 'LAUNDRY: SOCKS SIT ON THE LAST TUB. FIGHT THEM' : `LAUNDRY: RIDE A TUB ALL THE WAY (${ws.wash}/3)`, 'PORTRAITS: STAND STILL WHILE THEY LOOK', `BELL STAIRS: SOMEBODY ON EVERY FOOTPRINT (${up}/3)`, 'ARMOURY: KNOCK ON THE KING\'S OWN SUIT', `STAFF ROOM: LEAD SPARKS TO THE STOVE (${lit}/3)`, 'THRONE: FACE THE KING'];
+    const now = [`CASTLE GATE: ${gate}`, 'KITCHEN: CARRY SOUP TO THE HATCH IN THE YARD', `LAUNDRY: RIDE A TUB ALL THE WAY (${ws.wash}/3)`, 'PORTRAITS: STAND STILL WHILE THEY LOOK', `BELL STAIRS: SOMEBODY ON EVERY FOOTPRINT (${up}/3)`, 'ARMOURY: KNOCK ON THE KING\'S OWN SUIT', `STAFF ROOM: LEAD SPARKS TO THE STOVE (${lit}/3)`, 'THRONE: FACE THE KING'];
     return ['CASTLE GATE', 'SOUP FOR THE KING', 'THE LAUNDRY TUB', 'THE PORTRAITS', 'THE BELL STAIRS', 'THE KING\'S OWN SUIT', 'THE COLD STOVE', 'FACE THE KING'].map((name, i) => row(s === i ? now[i] : name, s > i || !!ws.won));
   },
   music: (ws, p) => (ws.fight ? 'coldcourt_king' : p && (M.roomAt(p.x, p.y) || M.homeAt(p.x, p.y) >= 0) && !ws.won ? 'coldcourt_halls' : 'coldcourt'),

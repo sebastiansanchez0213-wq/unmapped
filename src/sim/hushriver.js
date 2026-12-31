@@ -16,6 +16,7 @@ export function pansTick(ws, players) {
   const riders = people(players).filter(p => p.hu?.pan != null);
   ws.pans.forEach((o, i) => {
     const on = riders.filter(p => p.hu.pan === i && !p.hop), [a, b] = DRIFT[o.l];
+    if (ws.step === S.RUN && ws.pans.findIndex(q => q.l === o.l) === i) { o.s = 'up'; o.t = 0; const to = Math.max(a, Math.min(b, 2976)); o.y += Math.max(-5, Math.min(5, to - o.y)); return; } // they hold still in a row for whoever is running
     if (o.s === 'down') { if (++o.t > GONE) { o.s = 'rise'; o.t = 0; } return; }
     if (o.s === 'rise') { if (++o.t > 16) { o.s = 'up'; o.t = 0; } return; }
     o.y += o.v * SPEED; if (o.y < a || o.y > b) { o.y = Math.max(a, Math.min(b, o.y)); o.v = -o.v; }
@@ -32,7 +33,7 @@ function washed(ws, p) {
 /** The back that can be reached from (x, y) going `way` (-1 west, 1 east, 0 along the lane, dy up or down). */
 export function reach(ws, x, y, lane, way, dy = 0) {
   let best = null, d = 1e9;
-  ws.pans.forEach((o, i) => { if (!up(o) || o.l !== lane + way) return; const [sx, sy] = seat(o), ey = sy - y; if (Math.abs(sx - x) > REACH_X || Math.abs(ey) > (way ? REACH_Y : 215) || (!way && ey * dy < 30)) return; const e = Math.hypot(sx - x, ey * 1.2); if (e < d) { best = i; d = e; } });
+  ws.pans.forEach((o, i) => { if (!up(o) || o.l !== lane + way) return; const [sx, sy] = seat(o), ey = sy - y; if (Math.abs(sx - x) > REACH_X + (lane < 0 || lane > 4 ? 60 : 0) || Math.abs(ey) > (way ? REACH_Y : 215) || (!way && ey * dy < 30)) return; const e = Math.hypot(sx - x, ey * 1.2); if (e < d) { best = i; d = e; } });
   return best;
 }
 const jump = (ws, p, i) => { const h = me(p), [x, y] = seat(ws.pans[i]); h.pan = i; h.cool = 9; leap(p, x, y, 15, 30, { pan: i }); };
@@ -40,7 +41,8 @@ const jump = (ws, p, i) => { const h = me(p), [x, y] = seat(ws.pans[i]); h.pan =
 export const hopTo = (ws, p, way) => { const o = ws.pans[me(p).pan]; if (!o) return null; const [x, y] = seat(o); return reach(ws, x, y, o.l, way); };
 /** From the bank: the back that E would hop onto. */
 export function fromShore(ws, p) {
-  if (ws.step < S.RIVER || p.hop || me(p).pan != null || p.y < 2300 || p.y > 3700 || p.x < 4650 || p.x > 6100) return null;
+  if (p.hop || me(p).pan != null || p.y < 2300 || p.y > 3700 || p.x < 4650 || p.x > 6100) return null;
+  if (ws.step < S.RIVER) { if (ws.beat % 400 === 0 || !ws.toldRiver) { ws.toldRiver = 1; say(p, 'THE RADIO GOES FAINT HERE. THE FIRST PART IS IN THE WOODS, WEST.'); } return null; }
   const west = p.x < 5350, i = reach(ws, p.x, p.y + FOOT, west ? -1 : 5, west ? 1 : -1);
   return i === null ? null : { x: panX(ws.pans[i]), y: ws.pans[i].y - 20, kind: 'back', i };
 }

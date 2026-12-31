@@ -6,6 +6,7 @@ import { VIEW_W, VIEW_H } from '../sim/space.js';
 import { textWidth } from './pixeltext.js';
 import { sfx } from './audio.js';
 import { rgb } from './g.js';
+import { picture, tone, rect, raw, line } from './dots.js';
 
 const W = 600, H = 400;
 const CODE_X = 24, CODE_Y = 40, CODE_W = 300, CODE_H = 196, BIN_X = 532, BIN_Y = 300;
@@ -392,23 +393,49 @@ export class BugDesktop {
   }
 
   drawBug(g, x, y, copy = false) {
-    const flipped = !copy && this.stunT > 0, t = this.t, u = 6, leg = Math.trunc(t / 5) % 2;
-    const art = flipped
-      ? ['..L.L.L.L.L.L..', '...LLLLLLLLL...', '..SSSSSSSSSSS..', '.SSHHHHHHHHHSS.', '.SHHHHHHHHHHHS.', '.SSHHHHHHHHHSS.', '..SSSSSSSSSSS..', '....SSSSSSS....']
-      : ['...A.......A...', '....A.....A....', '.....HHHHH.....', '....HEHHHEH....', '..SSSSSSSSSSS..', '.SSGSSSGSSSGSS.', 'LSSSGGGSGGGSSSL', '.SSGSSSGSSSGSS.', 'LSSSSSSSSSSSSSL', '.SSSGGSSSGGSSS.', 'LSSSSSSSSSSSSSL', '..SSSSSSSSSSS..', '....SSSSSSS....'];
-    const colours = copy // a copy is paler, with yellow eyes
-      ? { S: [70, 120, 110], G: [150, 210, 190], H: [50, 70, 70], E: [255, 230, 60], A: [150, 220, 190], L: [40, 60, 56] }
-      : { S: [30, 90, 50], G: [90, 230, 120], H: [20, 40, 30], E: [255, 50, 50], A: [120, 220, 140], L: [20, 30, 24] };
-    const glitch = !flipped && t % 60 < 6;
-    art.forEach((row, j) => [...row].forEach((ch, i) => {
-      if (ch === '.') return;
-      const jolt = glitch && j % 3 === t % 3 ? Math.floor(Math.random() * 9) - 4 : 0;
-      const kick = ch === 'L' ? (leg === 0 ? -1 : 1) * (j % 4 === 0 ? 1 : -1) : 0;
-      g.color(...colours[ch]);
-      g.fill(x - 45 + i * u + jolt * 2 + kick * u, y - 40 + j * u, u, u);
-    }));
-    if (copy) g.shadowed('COPY', x - 12, y - 54, 1, rgb(200, 230, 220));
+    const flipped = !copy && this.stunT > 0, t = this.t, u = 3, { ctx } = g;
+    const art = bugArt(copy ? 'copy' : flipped ? 'back' : 'bug', Math.trunc(t / 5) % 2), left = Math.round(x) - BUG_W * u / 2, top = Math.round(y) + 38 - BUG_H * u;
+    ctx.imageSmoothingEnabled = false;
+    if (!flipped && t % 60 < 8) { // the picture of it slips: every strip goes its own way
+      for (let j = 0, k = 0; j < BUG_H; k++) { const n = Math.min(2 + (k * 7 + 3) % 4, BUG_H - j), jolt = [0, 3, -4, 0, 6, -2, 0, -7][(k * 5 + Math.trunc(t / 2) * 3) % 8]; ctx.drawImage(art, 0, j, BUG_W, n, left + jolt * u, top + j * u, BUG_W * u, n * u); j += n; }
+    } else ctx.drawImage(art, left, top, BUG_W * u, BUG_H * u);
+    if (copy) g.shadowed('COPY', x - 12, y - 65, 1, rgb(200, 230, 220));
     else if (flipped) g.shadowed(`STUNNED ${Math.trunc(this.stunT / 60) + 1}`, x - 26, y - 54, 1, rgb(255, 230, 120));
-    else g.shadowed('THE BUG', x - 20, y - 54, 1, rgb(255, 120, 120));
+    else g.shadowed('THE BUG', x - 20, y - 65, 1, rgb(255, 120, 120));
   }
 }
+
+// ---- what the bug is: strips of a torn picture that no longer line up, a red fault down through them, legs of broken
+// trace, and a pair of curly brackets for jaws. 3 pixels a dot.
+const BUG_W = 50, BUG_H = 31, JAW = ['...##', '..##.', '.##..', '.##..', '.##..', '##...', '#....', '##...', '.##..', '.##..', '.##..', '..##.', '...##'];
+const LOOK = {
+  bug: { a: '#2f5c4e', b: '#4a8068', c: '#7a4c72', d: '#a4aeb0', leg: '#1b3a38', lit: '#6cc09a', joint: '#d08c4c', jaw: '#f2efd4', low: '#aab094', hot: '#ff5a48', void: '#0b0711', edge: '#06141a' },
+  copy: { a: '#7fb0a4', b: '#94c0b2', c: '#a8a8b8', d: '#8a9cb0', leg: '#5f9088', lit: '#b4dccc', joint: '#d8c890', jaw: '#e4ead8', low: '#a4b8a8', hot: '#ffd860', void: '#2c5654', edge: '#174240' },
+};
+const bugArt = (kind, f) => picture(`desktop ${kind} ${f}`, BUG_W, BUG_H, () => {
+  const X = 25, B = 30, C = LOOK[kind] ?? LOOK.bug, E = C.edge;
+  const leg = (pts, gap = 0) => { // gap: the piece of it that has come away from the last one
+    const q = pts.slice(1).map((p, i) => { const o = pts[i]; return i + 1 === gap ? [(o[0] + p[0]) / 2 + 2, (o[1] + p[1]) / 2 + 1, ...p] : [...o, ...p]; });
+    for (const [x0, y0, x1, y1] of q) line(x0 - 1, y0 - 1, x1 - 1, y1 - 1, E, y1 > y0 + 5 ? 3 : 4);
+    q.forEach(([x0, y0, x1, y1], i) => { line(x0, y0, x1, y1, C.leg, i === q.length - 1 ? 1 : 2); line(x0, y0, x1, y1, C.lit); }); rect(pts[1][0], pts[1][1], 2, 2, C.joint);
+  };
+  const strip = (y, h, l, r, c, look = 0, edge = true) => { // look: 1 chequered, a picture that was never found; 2 a line of somebody's text
+    if (edge) rect(X + l - 1, y - 1, r - l + 2, h + 2, E); for (let j = 0; j < h; j++) for (let i = l; i < r; i++) raw(X + i, y + j, look === 1 ? (((i + 40) >> 1) + (j >> 1)) % 2 ? c : tone(c, -0.45) : look === 2 && j > 0 && i % 5 && (i * 3 + 90) % 7 < 4 ? tone(c, -0.5) : j === 0 ? tone(c, 0.34) : i > r - 4 ? tone(c, -0.3) : c);
+  };
+  const jaw = (x, y, d, drop = 0) => { for (const edge of [true, false]) JAW.forEach((row, j) => [...row].forEach((ch, i) => { if (ch !== '#') return; const p = x + d * i, q = y + j + (drop ? i >> 1 : 0); if (edge) rect(p - 1, q - 1, 3, 3, E); else raw(p, q, i > 2 || j < 4 ? C.jaw : C.low); })); };
+  if (kind === 'back') { // on its back, with its legs drawn in: the board it was cut from shows
+    for (const [a, k, h, e, i] of [[-13, -20, 9, -14, 0], [-8, -13, 5, -7, 1], [-3, -5, 8, -1, 0], [5, 8, 4, 3, 1], [10, 15, 7, 9, 0], [14, 21, 11, 16, 1]]) leg([[X + a, B - 9], [X + k, h + (i === f ? 1 : 0)], [X + e, h + 5 + (i === f ? 2 : 0)]]);
+    strip(B - 3, 3, -9, 11, C.a); strip(B - 7, 4, -17, 13, C.c, 1); strip(B - 12, 5, -13, 17, C.b); strip(B - 15, 3, -9, 10, '#5f8a70');
+    for (const [a, b, w, h] of [[-7, -13, 8, 1], [1, -13, 1, 4], [1, -10, 9, 1], [-11, -9, 7, 1], [-5, -12, 1, 4]]) rect(X + a, B + b, w, h, C.joint); for (const [a, b] of [[-11, -9], [9, -10], [3, -9]]) rect(X + a, B + b, 2, 2, '#e8c888'); line(X - 1, B - 6, X + 2, B - 3, '#6a2430');
+    jaw(X - 22, B - 13, 1, 1); jaw(X + 23, B - 12, -1, 1); return;
+  }
+  const s = f ? 1 : 0; // the far legs, then the near ones, then the strips
+  leg([[X - 8, 12], [X - 14, 2 + s], [X - 18, 15 + s]]); leg([[X + 8, 12], [X + 15, 4 - s], [X + 18, 16 - s]], 2);
+  leg([[X - 9, 14], [X - 20, 6 - s], [X - 23, B - s * 2]]); leg([[X - 9, 17], [X - 17, 13 + s], [X - 18, B - 2 + s]], 2); leg([[X + 9, 15], [X + 20, 8 + s], [X + 23, B - 1 + s]]); leg([[X + 8, 19], [X + 15, 16 - s], [X + 17, B - s]]);
+  for (const edge of [true, false]) for (const [y, h, l, r, c, look] of [[2, 3, -6, 4, C.b], [5, 3, -11, 7, C.a], [8, 2, -7, 14, C.d, 2], [10, 4, -15, 9, C.b], [14, 4, -11, 15, C.c, 1], [18, 3, -14, 10, C.a], [21, 4, -9, 11, C.b]]) { if (edge) rect(X + l - 1, y - 1, r - l + 2, h + 2, E); else strip(y, h, l, r, c, look, false); }
+  for (const [i, j, c] of [[16, 9, C.d], [18, 10, C.d], [-18, 12, C.b], [17, 16, C.c], [-17, 19, C.a], [6, 3, C.b]]) rect(X + i, j + (i & 1 ? s : 0), 2, 1, c);
+  rect(X - 6, 14, 12, 11, E); rect(X - 5, 15, 10, 9, C.void); rect(X - 7, 17, 2, 5, C.void); rect(X + 5, 16, 2, 4, C.void); // nothing is in there
+  for (const [i, j, w] of [[-2, 2, 1], [-2, 3, 1], [-2, 4, 1], [-1, 5, 1], [0, 6, 1], [0, 7, 1], [-1, 8, 1], [-2, 9, 1], [-1, 10, 2], [1, 11, 1], [1, 12, 1], [0, 13, 1], [-1, 14, 2], [-3, 15, 2], [-3, 16, 1], [-2, 17, 4], [1, 18, 2], [2, 19, 1], [0, 20, 2], [-1, 21, 1], [-1, 22, 1]]) { rect(X + i, j, w + 1, 1, tone(C.hot, -0.45)); rect(X + i, j, w, 1, f && j % 4 === 0 ? tone(C.hot, 0.5) : C.hot); }
+  jaw(X - 12 - s, 17, 1); jaw(X + 12 + s, 17, -1);
+  if (kind === 'copy') for (const j of [6, 12, 13, 20, 26]) for (let i = 0; i < BUG_W; i++) raw(i, j, null); // a poor copy: whole lines of it are missing
+});

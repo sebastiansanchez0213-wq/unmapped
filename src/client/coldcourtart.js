@@ -14,7 +14,7 @@ import { lit as litHome, blaze, origin } from '../sim/coldcourthomes.js';
 import { drawMini, drawLoad, WORDS } from './coldcourtstaffart.js';
 import { makeWay } from './coldcourtway.js';
 import { leadFloor, leadThings, leadWords, eye, showing, showHud } from './coldcourtleadart.js';
-import { POSES, floor as foesFloor, foesThings, foesHud } from './coldcourtfoesart.js';
+import { POSES, SITTING, floor as foesFloor, foesThings, foesHud } from './coldcourtfoesart.js';
 import { HEARTS } from '../sim/coldcourtfoes.js';
 import { crewsIn, crewAt, load, JOBS, BELLS } from '../sim/coldcourtstaff.js';
 import * as M from '../sim/coldcourtmap.js';
@@ -24,7 +24,7 @@ import * as King from './coldcourtkingart.js';
 
 const F = 26, { ROOMS, WAYS, WF, CASTLE, FOLK, SPOTS, TOYS, LIFTS, FLOORS, SUITS, KINGS, PIPES, FLAPS, RINGS, POOLS, SQ } = M;
 const md = (a, n) => ((a % n) + n) % n;
-const THINGS = { ...NATURE, ...FURNITURE, ...COUNTRY, ...VILLAGE };
+const THINGS = { ...NATURE, ...FURNITURE, ...COUNTRY, ...VILLAGE, ...SITTING };
 /** A thing's picture, or null if there is no time for it this frame. */
 const get = (k, v = 0, all = THINGS) => { const d = all[k]; v = Math.min(d.n - 1, v); const [w, h] = d.size(v); return pic(`cc${all === THINGS ? '' : all === HANGING ? 'h' : 'm'}${k}${v}`, w, h, () => d.p(v, w >> 1, h - d.m)); };
 const put = (ctx, k, v, x, y, cx, cy, flip = false, all = THINGS) => { const c = get(k, v, all); if (c) stamp(ctx, c, x, y + all[k].m * D, cx, cy, D, flip); };
@@ -233,19 +233,18 @@ function bells(ctx, ws, cx, cy, t, add, mini, viewer) {
 }
 const seat = (l, i) => { const n = l.need, per = n > 7 ? 4 : n > 3 ? 4 : 3, r = Math.floor(i / per), m = Math.min(per, n - r * per); return [l.pan[0] + (i % per - (m - 1) / 2) * 26, l.pan[1] - (n > 7 ? 16 : n > 3 ? 8 : 0) + r * 16]; };
 
-const borne = (ws, p) => !!p.king && ws.fight?.phase === 3 && ws.fight.st !== 'empty'; // up on the staff's hands
 /** Under and over a player: the tub, the sled, the bowl, the line, the four who carry you. x, y: the middle of the player. */
 function under(g, p, x, y, ws) {
-  const c = p.cold, go = c?.go, ctx = g.ctx; if (!go && !borne(ws, p)) return; const t = ws.t ?? 0;
+  const c = p.cold, go = c?.go, ctx = g.ctx; if (!go) return; const t = ws.t ?? 0;
   if (go?.kind === 'sled') { const s = get('sledge', 3); if (s) stamp(ctx, s, x, y + F + 30, 0, 0); }
-  if (go?.kind === 'carry' || borne(ws, p)) for (const i of [0, 1, 2, 3]) drawMini(ctx, { x: x + (i - 1.5) * 18, y: y + F + (i % 2) * 6, job: JOBS[(i * 5) % 13], pose: 'carry', dir: p.face, t: t + i * 4, k: i, lift: 0 }, 0, 0);
+  if (go?.kind === 'carry') for (const i of [0, 1, 2, 3]) drawMini(ctx, { x: x + (i - 1.5) * 18, y: y + F + (i % 2) * 6, job: JOBS[(i * 5) % 13], pose: 'carry', dir: p.face, t: t + i * 4, k: i, lift: 0 }, 0, 0);
 }
 function over(g, p, x, y, ws) {
   const c = p.cold, ctx = g.ctx, t = ws.t ?? 0; if (!c) return; const lift = p.lift ?? 0;
   if (c.tub) { mach(ctx, 'tub', 0, x, y + F + 6, 0, 0); if (c.tub.bump > 6) { ctx.fillStyle = '#ffffff'; for (const [i, j] of [[-40, 0], [36, -4], [-28, 20], [28, 18]]) ctx.fillRect(F4(x + i), F4(y + F + j), 8, 4); } }
   if (c.soup) { const s = c.soup, X = x + Math.max(-10, Math.min(10, s.x * 3)); mach(ctx, 'bowl', 0, x, y - 14 - lift, 0, 0); ctx.fillStyle = 'rgba(255,255,255,0.75)'; if (s.heat > 0.3) for (let i = 0; i < 3; i++) { const k = (t * 0.6 + i * 14) % 42; ctx.fillRect(F4(X - 16 + i * 14), F4(y - 56 - k), 4, 8); } if (t - (s.drop ?? -99) < 14) { ctx.fillStyle = '#f08848'; for (let i = 0; i < 4; i++) ctx.fillRect(F4(x + s.x * 9 + (i - 1.5) * 14), F4(y - 40 + (t - s.drop) * 5), 8, 8); } }
   if (c.go?.kind === 'line') { ctx.fillStyle = '#f0e4c8'; for (let i = -900; i < 900; i += 8) ctx.fillRect(F4(x + i), F4(y - 74 - lift + Math.abs(i) * 0.03 * (i < 0 ? 1 : -1)), 8, 4); for (const s of [-14, 10]) { ctx.fillStyle = '#d8a868'; ctx.fillRect(F4(x + s), F4(y - 80 - lift), 4, 32); } }
-  if (c.go?.kind === 'string') stamp(ctx, King.pc('string'), x, y - 30 - lift, 0, 0);
+  if (c.go?.kind === 'string') stamp(ctx, King.string(), x, y - 30 - lift, 0, 0);
 }
 
 function shade(g, ws, x, y, clock, p) {
@@ -269,10 +268,10 @@ function hud(g, ws) {
   const n = following(ws, p); if (n) g.label(`${n} BEHIND YOU`, 480, 604, 1, '#ffe08a');
 }
 /** The view stands still in a canal and in the fight. */
-function camera(ws, p) { if (ws.fight && p.king) { const s = ws.fight.shake ?? 0; if (s !== shaken.n) { shaken.n = s; shaken.t = ws.t; } const k = Math.max(0, 14 - ((ws.t ?? 0) - shaken.t)); return { x: STAGE.x + (k ? ((k & 1) * 2 - 1) * 4 : 0), y: STAGE.y + 16 + F + (k ? ((k & 2) - 1) * 4 : 0) }; } const at = showing(p); if (at) return { x: at[0], y: at[1] }; const b = p.cold?.tub; if (b) { const [l, t, r, d] = M.poolRect(b.k); return { x: (l + r) / 2, y: (t + d) / 2 + F }; }
+function camera(ws, p) { if (ws.fight && p.king) { const s = ws.fight.shake ?? 0; if (s !== shaken.n) { shaken.n = s; shaken.t = ws.t; } const k = Math.max(0, 14 - ((ws.t ?? 0) - shaken.t)); return { x: STAGE.x + (k ? ((k & 1) * 2 - 1) * 4 : 0), y: STAGE.y - 2 + F + (k ? ((k & 2) - 1) * 4 : 0) }; } const at = showing(p); if (at) return { x: at[0], y: at[1] }; const b = p.cold?.tub; if (b) { const [l, t, r, d] = M.poolRect(b.k); return { x: (l + r) / 2, y: (t + d) / 2 + F }; }
   const hm = M.homeAt(p.x, p.y); if (hm >= 0) { const [a, b2] = origin(hm); return { x: a + 480, y: b2 + 320 + F }; }
   const [l, u, r, d] = ROOMS.gallery; if (p.x > l && p.x < r && p.y > u && p.y < d) return { x: p.x, y: p.y - Math.round(Math.min(1, (r - p.x) / 240, (p.y - u) / 130) * 30) * 4 }; // (the portraits hang high: look up a little)
   return null; }
 const shaken = { n: 0, t: -99 };
 
-export const artColdcourt = { paint, standing, under, over, shade, hud, camera, riding: (ws, p) => !!(p.cold?.tub || p.cold?.go || borne(ws, p)) };
+export const artColdcourt = { paint, standing, under, over, shade, hud, camera, riding: (ws, p) => !!(p.cold?.tub || p.cold?.go) };

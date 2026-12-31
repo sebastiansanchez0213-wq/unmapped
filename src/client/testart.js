@@ -14,7 +14,7 @@ import { onDeck } from '../sim/aero.js';
 import { bindKit, piecesOf, pictureOf, tidy, lie } from './gallery/kit.js';
 import { ground as circuit } from './circuitground.js';
 import { ground as flesh } from './fleshground.js';
-import { ground as heart } from './coronaground.js';
+import { ground as heart } from './coronaart.js';
 import { ground as skin } from './dermaskin.js';
 import { G } from './g.js';
 import { slidesUp, openSlides, slidesInput, drawSlides } from './slides.js';

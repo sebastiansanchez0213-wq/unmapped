@@ -5,7 +5,7 @@
 // and drop by drop throws you back to the world
 // where you met an old boss, to beat it again: the Pause, the Shokking, the Soulmaw, the Bug,
 // Captain Inkbeard, with a duel against him between each few. After the last the curtains
-// tear: cut his four strings, then strike him. No drawing, no input; the state is plain data.
+// tear: cut his four strings, then strike him. On the boards he is a ghost on a tail. No drawing, no input; the state is plain data.
 import * as King from './shokking.js';
 import { DOOR } from './puppetcity.js';
 import { nextRandom } from './rng.js';
@@ -70,7 +70,7 @@ export function startPhase(ws, phase) {
   const act = PHASES[phase].kind;
   const intro = act === 'duel' ? 120 : INTRO;
   const roped = act === 'troupe' || act === 'duel';
-  Object.assign(b, { bags: roped ? PEGS.map(() => ({ s: 'up', t: 0, y: 0 })) : null, me: act === 'duel' ? { x: 0, y: MASK.y, s: 'enter', t: 0, tx: 0, ty: 0 } : null, phase, hp: PHASES[phase].hp, t: -intro, haz: [], open: 0, spot: [0, -20], burst: null, cut: STRINGS.map(() => false), held: STRINGS.map(() => 0) });
+  Object.assign(b, { bags: roped ? PEGS.map(() => ({ s: 'up', t: 0, y: 0 })) : null, me: act === 'duel' ? { x: 0, y: MASK.y, s: 'enter', t: 0, tx: 0, ty: 0 } : null, phase, hp: PHASES[phase].hp, t: -intro, haz: [], open: 0, spot: [0, -20], burst: null, did: null, caught: null, cut: STRINGS.map(() => false), held: STRINGS.map(() => 0) });
   // the memories run the real fights: the Pause with a third of its clock already wound, the Soulmaw
   b.real = act === 'pause' ? Object.assign(Pause.spawn(ARENA.x, ARENA.y), { state: Pause.IDLE }) : null;
   b.wind = Pause.WIND_TOTAL / 3;
@@ -437,7 +437,7 @@ const tempo = b => {
 };
 // ---- his own tricks, one at a time. Each lays its hazards and says how long it lasts ----
 
-const from = b => (b.me ? [Math.round(b.me.x), Math.round(b.me.y)] : [0, -110]); // where he throws from
+const from = b => (b.me ? [Math.round(b.me.x), Math.round(b.me.y) - 32] : [0, -110]); // where he throws from: his hands
 
 const TRICKS = {
   /** Playing cards, thrown past you: they stop and come back. */
@@ -478,7 +478,58 @@ const TRICKS = {
     });
     return warn + 90;
   },
+  /** His own strings, thrown at where you stand: a gold line on the floor first. Who is still there is caught, but not hurt. */
+  strings(state, b, p) {
+    b.haz.push({ k: 'cord', x: p.x, y: p.y, r: 40, warn: CORD, warned: CORD, live: 14 });
+    return CORD + 60;
+  },
 };
+
+const CORD = 56, HELD = 100; // the warning, and how long his strings hold you if you do nothing
+/** His strings: who stands where they land is held and drawn towards him; E a few times gets you free. True while he is busy with them. */
+function cords(ws, cast) {
+  const b = ws.puppet;
+  let busy = b.haz.some(h => h.k === 'cord');
+  for (const c of cast) {
+    if (c.puppet.slip > 0) c.puppet.slip--;
+    const grip = c.puppet.grip;
+    if (!grip) {
+      const h = b.haz.find(q => q.k === 'cord' && q.warn <= 0);
+      if (!h || c.hover?.on || c.untouched || c.puppet.inv > 0 || c.puppet.slip > 0 || Math.hypot(c.x - ARENA.x - h.x, c.y - ARENA.y - h.y) >= h.r) continue;
+      c.puppet.grip = { cord: true, t: HELD, age: 0 };
+      c.frozen = 2;
+      say(c, 'HIS STRINGS HAVE YOU! MASH E');
+      continue;
+    }
+    const dx = ARENA.x + b.me.x - c.x, dy = ARENA.y + b.me.y + 40 - c.y, d = Math.hypot(dx, dy) || 1;
+    grip.t--;
+    c.frozen = 2;
+    c.puppet.inv = Math.max(c.puppet.inv, 2); // nothing else can get you meanwhile
+    if (d > 90) {
+      c.x = clamp(c.x + dx / d * 0.9, ARENA.x + FLOOR.x0, ARENA.x + FLOOR.x1);
+      c.y = clamp(c.y + dy / d * 0.9, ARENA.y + FLOOR.y0, ARENA.y + FLOOR.y1);
+    }
+    if (++grip.age === SQUEEZE) { // held too long: a heart
+      c.zapped = (c.zapped ?? 0) + 1;
+      say(c, 'HIS STRINGS BITE');
+      if (--c.puppet.hp <= 0) {
+        downed(ws, c, cast.length === 1);
+        if (cast.length === 1) return true;
+        continue;
+      }
+    }
+    if (grip.t <= 0 || b.me.s !== 'stalk') { // (a sandbag on his head lets everybody go)
+      delete c.puppet.grip;
+      Object.assign(c.puppet, { slip: 60, inv: 40 });
+      say(c, 'YOU TEAR FREE');
+    }
+  }
+  const held = cast.filter(c => c.puppet.grip);
+  b.caught = held.map(c => [Math.round(c.x - ARENA.x), Math.round(c.y - ARENA.y)]); // (for the drawing)
+  busy = (busy || held.length > 0) && b.me.s === 'stalk';
+  if (b.did) b.did.busy = busy;
+  return busy;
+}
 
 /** A beam through (x, y) at an angle, long enough to cross the stage. */
 const slash = (b, x, y, angle, warn) => {
@@ -517,9 +568,9 @@ Object.assign(TRICKS, {
 });
 
 const SETS = [
-  ['cards', 'pins', 'jack', 'cuts'],
-  ['sweep', 'cage', 'bells', 'cuts', 'pins'],
-  ['cards', 'cage', 'sweep', 'pins', 'bells', 'cuts', 'jack'],
+  ['cards', 'pins', 'strings', 'jack', 'cuts'],
+  ['sweep', 'cage', 'strings', 'bells', 'cuts', 'pins'],
+  ['cards', 'cage', 'sweep', 'strings', 'pins', 'bells', 'cuts', 'jack'],
 ];
 const ALL = ['cards', 'pins', 'sweep', 'cage', 'jack', 'cuts', 'bells'];
 
@@ -527,12 +578,13 @@ const ALL = ['cards', 'pins', 'sweep', 'cage', 'jack', 'cuts', 'bells'];
 function jest(state, b, p, list, rest = 0) {
   if (--b.next > 0) return;
   const k = tempo(b), trick = list[b.n++ % list.length];
+  b.did = { trick, t: b.t, x: p.x }; // (for the drawing: what his hands are doing)
   // one trick at a time, so there is always a way out; the harder he tries, the shorter the breath between
   b.next = Math.round(TRICKS[trick](state, b, p, k) * 0.9) + Math.max(4, Math.round(24 - k.h * 4)) + rest;
 }
 /** Is this spot (from the middle) struck by a hazard that is live now? */
 export function struck(h, x, y, pad = 10) {
-  if (h.k === 'flip' || h.k === 'pull') return false; // (they move you; they do not hurt)
+  if (h.k === 'flip' || h.k === 'pull' || h.k === 'cord') return false; // (they move you; they do not hurt)
   if (h.k === 'box') return Math.abs(x - h.x) < h.bw / 2 + pad && Math.abs(y - h.y) < h.bh / 2 + pad;
   if (h.k === 'ring') { const a = Math.atan2(y - h.y, x - h.x) - h.gap; return Math.abs(Math.hypot(x - h.x, y - h.y) - h.rad) < h.w / 2 + pad && Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) > h.arc / 2; }
   if (h.k === 'shard') return Math.hypot(x - h.x, y - h.y) < h.r + pad;
@@ -575,7 +627,9 @@ function prowl(state, b, p) {
     stride(me, 0, 10, 3.2);
     if (me.t >= 60) go('stalk');
   } else if (me.s === 'stalk') {
+    const was = me.x;
     stride(me, clamp(p.x + 170 * Math.sin(b.t * 0.028), -390, 390), clamp(p.y - 120, -60, 170), 2.4 + k.h * 0.3);
+    me.v = me.x - was; // (which way he drifts: his tail trails behind)
     if (me.t < Math.max(80, 170 - k.h * 14)) return;
     const d = Math.hypot(p.x - me.x, p.y - me.y) || 1;
     me.tx = clamp(p.x + (p.x - me.x) / d * 90, -410, 410);
@@ -745,8 +799,10 @@ export function puppetTick(state, ws, out) {
     if (b.t === 1) line(ws, PHASES[b.phase].hint, 240);
     if (act === 'troupe') jest(state, b, p, ['cards', 'jack', 'bells'], 90); // from behind the curtain, now and then
     else {
-      prowl(state, b, p);
-      if (b.me.s === 'stalk') jest(state, b, p, SETS[PHASES[b.phase].set], 10);
+      const busy = cords(ws, cast); // his strings take both his hands
+      if (b.t < 0) return; // (the act started over)
+      if (!busy) prowl(state, b, p);
+      if (!busy && b.me.s === 'stalk') jest(state, b, p, SETS[PHASES[b.phase].set], 10);
     }
     if (bags(state, ws, cast, out)) return;
   } else if (b.cut.includes(false)) {

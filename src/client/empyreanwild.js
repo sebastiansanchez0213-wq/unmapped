@@ -11,6 +11,7 @@ import { peeper } from './citizenart.js';
 import { scatter, holdBar } from './planetdraw.js';
 import { rgb } from './g.js';
 import { textWidth } from './pixeltext.js';
+import { standingSpools } from './spoolart.js';
 import { landOf, landHere, growth, shade, stand, thing, ventFire } from './empyreanlands.js';
 
 // the same growths small and in letters, for the gardens of other planets (floraart.js): a outline, b main, c light, d shade, e trunk, f trunk shade
@@ -136,7 +137,7 @@ export function standingEmpyrean(g, ws, cx, cy, clock, viewer) {
       ctx.drawImage(im, Math.round(px - cx - im.width / 2), Math.round(py - cy - im.height + 6));
     });
   });
-  return out;
+  return out.concat(standingSpools(ctx, ws, cx, cy, clock, viewer));
 }
 
 /** The name of the land you are in, at the top of the screen. */

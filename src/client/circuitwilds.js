@@ -1,20 +1,20 @@
 // Circuitra's small life, where sim/wilds.js says it lies: glass fibre that grows in tufts, coils of cable, dead screens,
-// scrap, and the five harmless animals. Things are 4 px a dot, animals 3. Drawing only.
+// scrap, and the four harmless animals. Things are 4 px a dot, animals 3. Drawing only.
 
 import { picture, stamp, bar, lump, dot } from './dots.js';
 import { WILDS, wildsOf, near, beastAt, FLY } from '../sim/wilds.js';
 import { WORLDS } from '../sim/worlds.js';
 import { INK, TIN, COPPER, GOLD, MINT, PALE, AMBER, resin, sheet, flake, wound, print, growth, led, drift, tone, mix, hash, raw, rect, poly, quad, line, rough } from './circuitkit.js';
-import { SAND, ASH, GLASS, RUST, BOARD, FLOOR } from './circuitground.js';
+import { SAND, ASH, RUST, BOARD, FLOOR } from './circuitground.js';
 
 const kept = (n, w, h, f, rag = 0.1) => picture(`circuit small ${n}`, w, h, () => { rough(rag); f(w >> 1, h - 3); rough(0); });
 const DARKEN = '#191438';
 
 // ---- things, by their number in sim/wilds.js; v: which of three, z: the country it lies in, f: a frame of two
 const THING = [
-  (v, z) => kept(`bits ${v} ${z}`, 22, 13, (x, b) => { // what has come off: ends of wire, clinker, splinters, bolts, grit
+  (v, z) => kept(`bits ${v} ${z}`, 22, 13, (x, b) => { // what has come off: ends of wire, clinker, bolts, grit
     for (let i = 0; i < 4 + v; i++) { const a = 3 + Math.floor(hash(i, v, 1) * 15), y = b - 1 - Math.floor(hash(i, v, 2) * 8), w = 2 + Math.floor(hash(i, v, 3) * 3);
-      if (z === 4) { rect(a, y, w + 1, 1, TIN); rect(a, y + 1, w + 1, 1, '#1f5540'); raw(a, y, '#f0f4f0'); } else if (z === 2) { poly([[a, y + 2], [a + w, y - 2], [a + w + 1, y + 2]], '#7cc4c0', null, { edge: '#2f6a78' }); } else { const c = z === 1 ? '#6e6a7a' : z === 3 ? '#c8854c' : '#6b68a4'; quad(a, y - 1, w, 2, c, null, { edge: tone(FLOOR[z], -0.42) }); } }
+      if (z === 4) { rect(a, y, w + 1, 1, TIN); rect(a, y + 1, w + 1, 1, '#1f5540'); raw(a, y, '#f0f4f0'); } else { const c = z === 1 ? '#6e6a7a' : z === 3 ? '#c8854c' : '#6b68a4'; quad(a, y - 1, w, 2, c, null, { edge: tone(FLOOR[z], -0.42) }); } }
   }),
   (v, z) => kept(`rock ${v} ${z === 3}`, 26, 21, (x, b) => { // a lump of raw silicon, in flat facets
     const c = z === 3 ? '#6a4a62' : '#5a5e90', p = [[[x - 9, b], [x - 11, b - 6], [x - 5, b - 14], [x + 2, b - 15], [x + 9, b - 8], [x + 10, b]], [[x - 10, b], [x - 8, b - 9], [x - 1, b - 12], [x + 6, b - 11], [x + 11, b - 4], [x + 8, b]], [[x - 8, b], [x - 7, b - 12], [x - 3, b - 17], [x + 3, b - 10], [x + 9, b - 9], [x + 10, b]]][v];
@@ -57,20 +57,22 @@ const BEAST = [
   f => kept(`cursor ${f}`, 20, 18, (x, b) => { // a pointer that got away: it runs on four pins and trails its cord
     for (const [k, s] of [[-3, 0], [0, 1], [3, 0], [5, 1]]) rect(x + k + (f === s ? 1 : 0), b - 3, 1, 4, INK); poly([[x - 5, b - 13], [x + 6, b - 7], [x + 1, b - 6], [x + 5, b - 2], [x + 2, b - 1], [x - 1, b - 5], [x - 5, b - 2]], '#e8ecf4', null, { edge: INK }); line(x + 5, b - 2, x + 8, b - 5 + f, '#4a78c4'); raw(x + 9, b - 6 + f * 2, '#4a78c4');
   }, 0),
-  f => kept(`crab ${f}`, 24, 17, (x, b) => { // nine squares of light that walk sideways
-    for (const s of [-1, 1]) for (let i = 0; i < 3; i++) { const q = x + s * (6 + i); rect(q, b - 5 + i + ((i + f) & 1), 1, 5 - i, INK); rect(q + s, b - 6 + i + ((i + f) & 1), 1, 2, '#6a5a8a'); } for (let j = 0; j < 3; j++) for (let i = 0; i < 4; i++) { const c = ['#d85a5a', '#58c878', '#4a78d8', '#48445e'][(i * 2 + j * 3 + f) % 4]; rect(x - 6 + i * 3, b - 12 + j * 3, 3, 3, INK); rect(x - 6 + i * 3, b - 12 + j * 3, 2, 2, c); } rect(x + 6, b - 12, 1, 9, INK); rect(x - 7, b - 13, 14, 1, INK);
-  }, 0),
   f => kept(`glowfly ${f}`, 17, 15, (x, b) => { const w = f ? -3 : 0; for (const s of [-1, 1]) { line(x, b - 7, x + s * 6, b - 9 + w, '#a8d8d0'); line(x, b - 7, x + s * 5, b - 5 + w, '#6aa8a8'); } rect(x - 1, b - 10, 2, 4, INK); quad(x - 1, b - 6, 2, 4, '#ffe08a', null, { edge: '#7a5a2c' }); raw(x, b - 5, '#fffbe0'); raw(x - 2, b - 12, INK); raw(x + 1, b - 12, INK); }, 0),
-  f => kept(`snail ${f}`, 26, 19, (x, b) => { // a drop of solder that never set, under a coil of copper
-    const s = f ? 1 : 0; poly([[x - 10 - s, b], [x - 9 - s, b - 3], [x - 3, b - 5], [x + 7, b - 4], [x + 10 + s, b - 1], [x + 10 + s, b]], '#c8d0d8', null, { edge: '#5a6480' }); for (let i = 0; i < 4; i++) { const w = 13 - i * 3; quad(x - 5 + i * 1.5, b - 6 - i * 3, w, 3, '#c07c44', wound); } line(x - 9 - s, b - 3, x - 11 - s, b - 7, '#8892a6'); raw(x - 11 - s, b - 8, MINT); line(x - 7 - s, b - 4, x - 8 - s, b - 8, '#8892a6'); raw(x - 8 - s, b - 9, MINT);
-  }, 0),
+  f => picture(`bright snail ${f}`, 34, 27, () => { // a reel of solder that walks off on its own drip; the end of the wire is its neck, and still melting
+    const x = 18, b = 24, E = '#16202e', card = '#3f7a74', a = f ? 1 : 0, disc = (X, Y, r, c) => lump(X, Y, r * 0.6, r, c, null, { edge: E, k: 0, n: 2.5 });
+    poly([[x - 11 - a, b + 1], [x - 10 - a, b - 2], [x - 4, b - 4], [x + 9, b - 4], [x + 13 + a, b - 1], [x + 13 + a, b + 1]], '#a8b8c0', null, { edge: E }); rect(x - 8 - a, b - 2, 6, 1, '#eef6f2');
+    disc(x + 9, b - 11, 9, '#2f5d5c'); quad(x - 1, b - 18, 11, 14, '#93a3ae', (i, j, c) => ((j + (i >> 2)) % 3 === 0 ? '#5a6a7c' : j < b - 14 ? '#dfeae6' : j < b - 8 ? c : '#74849a'), { edge: E, light: 0.1, shade: 0.1 }); disc(x - 1, b - 11, 9, card);
+    disc(x - 1, b - 11, 3.4, '#1a2c38'); for (const [i, j] of a ? [[-2, -7], [1, -3], [-2, 5], [-5, 1]] : [[0, -6], [0, 4], [-4, 3], [-4, -5]]) rect(x + i, b - 11 + j, 2, 2, '#1d4448');
+    bar([[x - 5, b - 2, 1.4], [x - 11 - a, b - 5, 1.4], [x - 13 - a, b - 11, 1.4], [x - 11 - a, b - 17 + a, 1.2]], '#c4d2d4', null, { edge: E });
+    lump(x - 11 - a, b - 19 + a, 3, 3, '#f0a048', null, { edge: '#6a3018', k: 0, n: 2.2 }); rect(x - 12 - a, b - 20 + a, 2, 2, '#fff0c0'); raw(x - 9 - a, b - 14 + a * 4, '#f0a048');
+  }),
   f => kept(`drone ${f}`, 28, 20, (x, b) => { // four fans about an empty frame, with one claw
     for (const [i, j] of [[-10, -13], [4, -14], [-8, -8], [6, -9]]) { rect(x + i, b + j, 7, 1, f ? '#c8d4e0' : '#8a98b0'); rect(x + i + (f ? 1 : 2), b + j - 1, 4 - f, 1, '#eef4f4'); rect(x + i + 3, b + j + 1, 1, 2, INK); } quad(x - 5, b - 11, 11, 4, '#4a5a7a', sheet); quad(x - 2, b - 8, 5, 3, '#2c3450'); raw(x, b - 7, AMBER); rect(x, b - 5, 1, 3, INK); rect(x - 1, b - 2, 1, 2, INK); rect(x + 1, b - 2, 1, 2, INK);
   }, 0),
 ];
 
 /** The pictures of all of it, one at a time, to have them ready. */
-export const smallOnes = () => [...THING.flatMap((make, k) => [0, 1, 2].flatMap(v => ([0, 1, 9, 11, 4].includes(k) ? [0, 1, 2, 3] : [4]).flatMap(z => (BLINK[k] ? [0, 1] : [0]).map(f => () => make(v, z, f))))), ...BEAST.flatMap(make => [() => make(0), () => make(1)])];
+export const smallOnes = () => [...THING.flatMap((make, k) => [0, 1, 2].flatMap(v => ([0, 1, 9, 11, 4].includes(k) ? [0, 1, 3] : [4]).flatMap(z => (BLINK[k] ? [0, 1] : [0]).map(f => () => make(v, z, f))))), ...BEAST.flatMap(make => [() => make(0), () => make(1)])];
 const HEART = [[1, 0], [3, 0], [0, 1], [1, 1], [2, 1], [3, 1], [4, 1], [1, 2], [2, 2], [3, 2], [2, 3]];
 /** All of it: { flat, up }, two lists of { id, y, draw }. */
 export function wildList(ctx, ws, cx, cy, tick, Y) {

@@ -9,10 +9,10 @@ import { NATURE, ROOFTOP } from '../coldcourtdots.js';
 import { COUNTRY } from '../coldcourtwilds.js';
 import { VILLAGE } from '../coldcourthomesart.js';
 import { FURNITURE, HANGING, MACHINES, arch } from '../coldcourtrooms.js';
-import { POSES, SHEET, floor as foeFloor, foesThings } from '../coldcourtfoesart.js';
+import { POSES, SHEET, floor as foeFloor } from '../coldcourtfoesart.js';
 import { mini, drawLoad } from '../coldcourtstaffart.js';
-import { pc, sm, fightThings } from '../coldcourtkingart.js';
-import { STAGE } from '../../sim/coldcourtking.js';
+import { sm, fightThings } from '../coldcourtkingart.js';
+import { STAGE, begin, tick } from '../../sim/coldcourtking.js';
 import { artColdcourt as ART } from '../coldcourtart.js';
 import { paint, inside, many } from './kit.js';
 
@@ -24,20 +24,22 @@ const own = (name, key, w, h, p, o = {}) => [name, () => picture('gal' + key, w,
 // ---- creatures
 const at = {}; { let i = 0; for (const [k, poses] of SHEET) for (const p of poses) (at[k] ??= {})[p] = POSES[i++]; }
 const foe = (name, k, poses, every = 8, o = {}) => [name, f => at[k][poses[f % poses.length]](), { d: D, low: 2, n: poses.length, every, ...o }];
-/** A foe that is put together on the screen, at (0, 0) of a made-up wild. */
-const built = (name, state, n = 8) => [name, paint((g, x, y, f) => { const ws = { t: 8 + f * 6, wild: { on: { a: { x: 0, y: 0, dx: 1, dy: 0, z: 0, hurt: 0, i: 0, ...state(f) } }, puffs: [], drops: [] } }, list = []; foesThings(g.ctx, ws, -x, -y, (v, draw) => list.push({ v, draw }), () => true); list.sort((a, b) => a.v - b.v).forEach(q => q.draw()); }), { n, every: 9 }];
 const drop = k => paint((g, x, y, f) => foeFloor(g.ctx, { t: 60 + f * 8, wild: { on: {}, puffs: [], drops: [{ x: 0, y: 0, k, t: 0 }] } }, -x, -y + 8));
 // ---- the little helpers
 const helper = (name, job, pose, fur = 0, every = 8, carry = '', dir = 'down') => [name, f => mini(job, pose, dir, f, fur, carry), { d: 1, low: 12, n: 4, every }];
 const load = (name, k) => [name, paint((g, x, y) => drawLoad(g.ctx, { thing: k, x, y, dir: 'right', fell: -1 }, 0, 0))];
-// ---- the King
-const fight = (o) => paint((g, x, y, f) => {
-  const s = { t: 40 + f * 6, x: 0, y: 0, st: 'stand', s: 0, n: 0, phase: 0, face: 1, dir: 1, cracks: [], waves: [], ice: [], lamp: [0, 0], lean: 0, dying: 0, soup: false, to: [120, 0], out: -999, gl: [[-260, 20, 0], [260, 20, 0]], ...o };
-  const list = fightThings(g.ctx, { t: s.t, fight: s }, STAGE.x - x, STAGE.y - y);
-  list.filter(q => q.y - STAGE.y <= 16).sort((a, b) => a.y - b.y).forEach(q => q.draw());
-});
-const king = (name, o, n = 6) => [name, fight(o), { n, every: 9 }];
-// ---- a part of the castle or its ground, drawn as the game draws it, screen by screen
+// ---- the Crown: a fight that is played until it stands as it should, and then every picture n ticks further. off: the legs that are gone
+const CUTS = [[], [2, 4], [2, 4, 0, 6]];
+const crown = (name, st, s, { phase = 0, at: [ax, ay] = [150, 190], n = 6, step = 4, every = 6, end = 0 } = {}) => {
+  const seen = [], frame = f => {
+    if (seen[f]) return seen[f];
+    const ws = {}, p = { id: 1, x: 0, y: 0, keys: {}, king: {} }, go = () => { Object.assign(p, { x: STAGE.x + ax, y: STAGE.y + ay, untouched: true }); p.king.hp = 5; tick(ws, [p]); }; begin(ws, [p]); const w = ws.fight; Object.assign(w, { t: 0, phase, round: end ? 1 : 0 }); for (const k of CUTS[phase]) Object.assign(w.legs[k], { gone: true, broke: -999 });
+    for (let i = 0; i < 3000 && !(w.st === st && w.s >= s); i++) go(); if (end) { w.dying = end; w.x = -60; }
+    for (let i = 0; i < f * step; i++) go(); return (seen[f] = JSON.parse(JSON.stringify(w)));
+  };
+  return [name, paint((g, x, y, f) => { const w = frame(f), h = frame(0); fightThings(g.ctx, { t: w.t, fight: w }, STAGE.x + h.x - x, STAGE.y + h.y + 70 - y, true).sort((a, b) => a.y - b.y).forEach(q => q.draw()); }), { n, every }];
+};
+const bit = (name, k) => [name, () => sm(k), { d: 6 }];// ---- a part of the castle or its ground, drawn as the game draws it, screen by screen
 const scene = ([l, top, r, b], stand = true) => () => {
   const w = r - l, h = b - top, c = Object.assign(document.createElement('canvas'), { width: w, height: h }), x = c.getContext('2d'), g = new G(x), ws = stateOf('Coldcourt'), list = [];
   const viewer = { id: 'nobody', x: (l + r) / 2, y: (top + b) / 2, area: 'planet', keys: {}, tools: [] };
@@ -60,24 +62,18 @@ const DOES = [['CARRYING', 'carry', 'bare'], ['SKATING', 'skate', 'kid'], ['FALL
 
 export default [
   ['CREATURES', SNOW, [
-    foe('SNOW DIGGER', 'burrow', ['flop', 'dig'], 12), foe('SNOW DIGGER, LEAPING', 'burrow', ['leap'], 8, { air: 24 }), foe('ICE HOUND', 'hound', ['run0', 'run1'], 7), foe('ICE HOUND, CROUCHED', 'hound', ['crouch', 'dash', 'skid'], 14),
+    foe('ICE HOUND', 'hound', ['run0', 'run1'], 7), foe('ICE HOUND, CROUCHED', 'hound', ['crouch', 'dash', 'skid'], 14),
     foe('FROST JELLY', 'jelly', ['bob0', 'bob1'], 16, { air: 44 }), foe('FROST JELLY, SWOLLEN', 'jelly', ['swell', 'drop', 'dizzy', 'cling'], 18, { air: 24 }), foe('TUSKER', 'tusker', ['walk0', 'walk1'], 12), foe('TUSKER, CHARGING', 'tusker', ['paw', 'charge', 'stuck'], 16),
-    foe('SNOW NEST', 'nest', ['sit', 'gape'], 30), foe('SCALDLING', 'scald', ['hop', 'puff', 'dart', 'pant'], 9), built('ICE EEL', f => ({ k: 'eel', st: 'idle', t: f * 4 })), foe('EEL HEAD, BITING', 'eelhead', ['shut', 'open'], 14),
-    foe('SITTING STONE', 'crab', ['stone']), foe('STONE CRAB', 'crab', ['side0', 'side1'], 10), foe('STONE CRAB, CLAWS UP', 'crab', ['raise', 'jam'], 24), foe('ICE BAT', 'bat', ['flap0', 'flap1'], 5, { air: 60 }), foe('ICE BAT, HANGING', 'bat', ['hang', 'fall', 'jam'], 22, { air: 40 }),
-    foe('WALKING ARMOUR', 'armour', ['walk0', 'walk1'], 12), foe('ARMOUR, CLUB UP', 'armour', ['stand', 'lift', 'jam'], 24), foe('BITING TRUNK', 'mimic', ['idle', 'creak'], 26), foe('BITING TRUNK, OPEN', 'mimic', ['bite', 'hop'], 12), foe('LINT', 'lint', ['hop', 'puff'], 12), foe('LINT, ROLLING', 'lint', ['roll0', 'roll1', 'fray'], 8),
+    foe('SITTING STONE', 'crab', ['stone']), foe('ICE BAT', 'bat', ['flap0', 'flap1'], 5, { air: 60 }), foe('ICE BAT, HANGING', 'bat', ['hang', 'fall', 'jam'], 22, { air: 40 }),
   ]],
-  ['THE THREE BIG ONES', SNOW, [
-    foe('THE LOST WASH', 'heap', ['sit', 'squat', 'jump'], 18), built('LOST WASH, SOCK ARM', f => ({ k: 'heap', st: 'lean', side: 1, t: 20 + f * 3 })), foe('LOST WASH, OPEN', 'heap', ['open']),
-    foe('THE OLD KETTLE', 'kettle', ['shut', 'boil0', 'boil1'], 14), foe('OLD KETTLE, RUNNING', 'kettle', ['run0', 'run1'], 7), foe('OLD KETTLE, DRY', 'kettle', ['dry']), built('KETTLE STEAM SPOUT', f => ({ k: 'kettle', st: 'spout', t: 4 + f * 4, jets: [[90, 20], [170, -10]] }), 6),
-    foe('THE PALE PIKE', 'pike', ['leap']), foe('PALE PIKE, STUCK', 'pike', ['stuck0', 'stuck1'], 16),
-    ...['RED', 'BLUE', 'GOLD', 'GREEN'].map((c, i) => foe(`${c} SOCK`, 'sock', [String(i)])),
+  ['LOST THINGS', SNOW, [
+    foe('HOT STONE', 'hotstone', ['full']), foe('NEST WITHOUT ITS STONE', 'hotstone', ['empty']),
   ]],
-  ['THE ICE KING', SNOW, [
-    king('THE KING', {}), king('KING, WALKING', { st: 'walk' }), king('KING, SCEPTRE SWEEP', { st: 'sweep', s: 50 }), king('KING, STAMPING', { st: 'lift', s: 30 }), king('KING, CHEST OPEN', { st: 'reel', s: 40 }),
-    king('KING, COAT FLUNG', { phase: 1, st: 'swept', s: 30 }), king('KING, UNDER THE LAMP', { phase: 2, st: 'reel', s: 60 }),
-    king('HELMET AND GLOVES', { phase: 3, st: 'float' }), king('HELMET, STUCK', { phase: 3, st: 'stuck', s: 140, soup: true }), king('THE EMPTY CLOTHES', { phase: 3, st: 'empty', s: 200, fallAt: [0, 0] }),
-    ['KING ICE SPIKES', () => sm('spike'), { d: D }], ['KING ICICLE', () => sm('icicle'), { d: D }], ['SMASHED ICICLE', () => sm('smash'), { d: D }], ['FLOOR CRACK', () => sm('crack'), { d: D }], ['HOLE IN THE FLOOR', () => sm('hole'), { d: D }],
-    ['KING GLOVE', () => pc('glove'), { d: D }], ['KING HEAD', () => pc('head'), { d: D }], ['KING SCEPTRE', () => pc('sceptre'), { d: D }],
+  ['THE CROWN', SNOW, [
+    crown('THE CROWN', 'raise', 1, { n: 1 }), crown('THE CROWN, WALKING', 'walk', 30, { at: [430, 160], n: 12, step: 4, every: 4 }), crown('LEG RAISED', 'raise', 20, { n: 4 }), crown('LEG STABBING', 'stab', 1, { n: 6, step: 1, every: 5 }), crown('LEG STUCK IN THE FLOOR', 'stuck', 40, { n: 8 }),
+    crown('CROUCHING TO JUMP', 'crouch', 4, { phase: 1, n: 5 }), crown('DOWN AS A CAGE', 'cage', 8, { phase: 1, at: [0, 180], n: 6 }), crown('WINDING UP', 'wind', 20, { phase: 2, n: 8 }), crown('SPINNING', 'spin', 12, { phase: 2, n: 12, step: 2, every: 3 }), crown('DIZZY', 'slow', 40, { phase: 2, n: 9, every: 6 }),
+    crown('TIPPED OVER', 'down', 60, { phase: 2, n: 6 }), crown('THE KING FALLS OFF', 'down', 60, { phase: 2, n: 6, step: 14, end: 30 }),
+    bit('BROKEN ICE', 'bits'), bit('ICE ROUND A LEG', 'collar'), bit('FLOOR CRACK', 'crack'), bit('SNOWBALL', 'clump'), bit('SNOW PILE', 'pile'), bit('CROWN CUSHION', 'cushion'), bit('MELTED ICE', 'puddle'),
   ]],
   ['THE LITTLE HELPERS', SNOW, [...JOBS.map(([n, j], i) => helper(n, j, 'walk', i % 4, 7)), ...[0, 1, 2, 3].map(c => helper(`STANDING ${['BLUE', 'DEEP BLUE', 'PALE BLUE', 'VIOLET'][c]}`, 'bare', 'idle', c, 14))]],
   ['HELPERS AT WORK', SNOW, DOES.map(([n, p, j], i) => helper(n, j, p, i % 4, p === 'sleep' || p === 'sit' ? 30 : 9, p === 'idle' ? 'lantern' : ''))],
@@ -119,6 +115,6 @@ export default [
   ['ROOM FURNITURE', null, [...some(FURNITURE, 'WASH TUBS', 'tubs', [0, 1]), ...some(FURNITURE, 'SOAP', 'soap', [0, 1, 2]), t(FURNITURE, 'LINE POLE', 'mast'), ...some(FURNITURE, 'CURTAIN', 'curtain', [0, 1]), t(FURNITURE, 'PAINTERS EASEL', 'easel'), ...some(FURNITURE, 'SHIELD RACK', 'shieldrack', [0, 1]), ...[0, 1, 2, 4].map((v, i) => t(FURNITURE, `ICE SUIT ${i + 1}`, 'suit', v)), t(FURNITURE, 'ROYAL BED', 'bed'), ...some(FURNITURE, 'CUSHION', 'cushion', [0, 1]),
     ...some(FURNITURE, 'STAFF BUNK', 'bunk', [0, 2, 4]), t(FURNITURE, 'SMALL STOVE', 'ministove'), t(FURNITURE, 'BOILER', 'boiler'), ...some(FURNITURE, 'SMALL TABLE', 'minitable', [0, 1, 2])]],
   ['PUZZLE MACHINES', null, [t(MACHINES, 'BELL LIFT', 'lift'), t(MACHINES, 'WEIGHING PAN', 'pan', 0), t(MACHINES, 'PAN, FULL', 'pan', 1), t(MACHINES, 'BRASS BELL', 'bell', 0), t(MACHINES, 'SILVER BELL', 'bell', 1), t(MACHINES, 'GREAT BELL', 'bell', 2), ...some(MACHINES, 'PIPE FLAP', 'flap', [0, 1, 2]), t(MACHINES, 'STOVE RING', 'ring', 0), t(MACHINES, 'STOVE RING, LIT', 'ring', 1),
-    ...some(MACHINES, 'THING IN THE WASH', 'washing', [0, 1, 2, 3]), t(MACHINES, 'RIDING TUB', 'tub'), t(MACHINES, 'PLANK BRIDGE', 'plank'), t(MACHINES, 'SOUP BOWL', 'bowl'), t(MACHINES, 'WINCH', 'winch', 0), t(MACHINES, 'CHANDELIER', 'chandelier', 0), t(MACHINES, 'CHANDELIER, BROKEN', 'chandelier', 1)]],
-  ['THINGS TO PICK UP', null, [['HEART', drop('heart'), { n: 4, every: 9 }], ['KETTLE PIECE', drop('part'), { n: 4, every: 9 }], t(MACHINES, 'BOWL OF SOUP', 'bowl')]],
+    ...some(MACHINES, 'THING IN THE WASH', 'washing', [0, 1, 2, 3]), t(MACHINES, 'RIDING TUB', 'tub'), t(MACHINES, 'PLANK BRIDGE', 'plank'), t(MACHINES, 'SOUP BOWL', 'bowl')]],
+  ['THINGS TO PICK UP', null, [['HEART', drop('heart'), { n: 4, every: 9 }], ['FROZEN SHIP PART', drop('part'), { n: 4, every: 9 }], t(MACHINES, 'BOWL OF SOUP', 'bowl')]],
 ];

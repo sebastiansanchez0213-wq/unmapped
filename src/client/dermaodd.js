@@ -44,8 +44,9 @@ const button = kept('button', 104, 88, (x, y) => {
 });
 
 /** A scar with teeth, half undone, and dark warm depth in the gap. */
-const zip = kept('zip', 176, 72, (x, y) => {
-  const gap = i => (i < 8 ? 0 : i > 66 ? Math.max(0, 15 - (i - 66) * 1.4) : Math.min(15, (i - 8) * 0.36)), mid = i => Math.sin(i * 0.045) * 3;
+const zipAt = s => kept(`zip ${s}`, 176, 72, (x, y) => { // s of 8: how far it has been pulled shut
+  const go = Math.round(s * 69 / 8);
+  const gap = i => (i < 8 + go ? 0 : i > 66 ? Math.max(0, 15 - (i - 66) * 1.4) : Math.min(15, (i - 8 - go) * 0.36)), mid = i => Math.sin(i * 0.045) * 3;
   each(x, y, (i, j) => {
     const g = gap(i), v = j - mid(i), a = Math.abs(v), end = Math.abs(i) > 74 ? (Math.abs(i) - 74) * 1.5 : 0, w = g + 13 - end + (noise(i + 99, j + 99, 7, 6) - 0.5) * 3; if (w < 0 || a > w + 4) return null;
     if (a < g - 1) return a < g * 0.45 ? '#2a0c18' : v < 0 ? '#3e1220' : '#6a2432';
@@ -56,7 +57,7 @@ const zip = kept('zip', 176, 72, (x, y) => {
     const i = k * 7 + (s > 0 ? 3 : 0), g = gap(i), c = Math.round(mid(i)), top = g < 1.5 ? (s < 0 ? -5 : -2) : s < 0 ? -Math.round(g) - 4 : Math.round(g) - 3; if (Math.abs(i) > 74) continue;
     for (let b = 0; b < 8; b++) for (let a = 0; a < 5; a++) raw(x + i + a, y + c + top + b, a === 0 && b < 7 ? BRASS[5] : a === 4 || b === 7 ? BRASS[0] : b < 2 ? BRASS[6] : b < 5 ? BRASS[4] : BRASS[3]);
   }
-  const X = x + 3, Y = y + Math.round(mid(5)); // the slider and its tab
+  const X = x + 3 + go, Y = y + Math.round(mid(5 + go)); // the slider and its tab
   for (let b = -10; b <= 10; b++) for (let a = -8; a <= 9; a++) { const w = 9 - (a < 0 ? 0 : a * 0.2); if (Math.abs(b) > w) continue; raw(X + a, Y + b, Math.abs(b) > w - 1 || a === -8 || a === 9 ? BRASS[0] : b < -6 ? BRASS[7] : a < -4 ? BRASS[6] : b > 5 ? BRASS[2] : Math.abs(b) < 3 ? BRASS[2] : BRASS[4]); }
   for (let b = -5; b <= 5; b++) for (let a = -30; a <= -4; a++) { const X2 = X + a, Y2 = Y + b + Math.round((-4 - a) * 0.34); if (a > -26 && a < -19 && Math.abs(b) < 2) { raw(X2, Y2, RED[4]); continue; } raw(X2, Y2, Math.abs(b) === 5 || a === -30 ? BRASS[0] : b < -2 ? BRASS[7] : b < 2 ? BRASS[5] : BRASS[3]); }
 });
@@ -148,15 +149,15 @@ const valve = on => kept(`valve ${on}`, 72, 76, (x, y, h) => {
 });
 const SHUT = valve(false), OPEN = valve(true);
 
-const FLAT = [dimple, anchor, button, zip, cut, ladle, dent, plaster, null];
+const FLAT = [dimple, anchor, button, () => zipAt(0), cut, ladle, dent, plaster, null];
 const near = (o, cx, cy, m = 420) => o.x > cx - m && o.x < cx + 960 + m && o.y > cy - m && o.y < cy + 640 + m;
 const mid = (ctx, c, x, y, cx, cy) => stamp(ctx, c, x, y + c.height * 2, cx, cy);
 /** What lies flat in the skin. */
 export function paintOdd(ctx, ws, cx, cy, clock) {
-  S.ODD.forEach((o, i) => { if (near(o, cx, cy) && FLAT[i]) mid(ctx, FLAT[i](), o.x, o.y + (i === 6 ? -8 : 0), cx, cy); });
-  if (near(N, cx, cy)) { mid(ctx, navel(), N.x, N.y, cx, cy); if (ws.listened) { const k = Math.round((Math.sin(clock * 0.045) * 0.5 + 0.5) * 4) / 4; ctx.globalAlpha = 0.25 + k * 0.45; mid(ctx, breath(), N.x, N.y, cx, cy); ctx.globalAlpha = 1; } }
+  S.ODD.forEach((o, i) => { if (near(o, cx, cy) && FLAT[i]) mid(ctx, (i === 3 ? zipAt(ws.tale?.shut[3] ? 8 : Math.floor((ws.tale?.zip ?? 0) * 8)) : FLAT[i])(), o.x, o.y + (i === 6 ? -8 : 0), cx, cy); });
+  if (near(N, cx, cy) && !ws.worm) { mid(ctx, navel(), N.x, N.y, cx, cy); if (ws.listened) { const k = Math.round((Math.sin(clock * 0.045) * 0.5 + 0.5) * 4) / 4; ctx.globalAlpha = 0.25 + k * 0.45; mid(ctx, breath(), N.x, N.y, cx, cy); ctx.globalAlpha = 1; } }
   // the zipper leaks warm air
-  const Z = S.ODD[3]; if (near(Z, cx, cy)) puffs(ctx, Z.x + 200 - cx, Z.y - 20 - cy, clock, 3, 110, 60);
+  const Z = S.ODD[3]; if (near(Z, cx, cy) && !ws.tale?.shut[3]) puffs(ctx, Z.x + 200 - cx, Z.y - 20 - cy, clock, 3, 110, 60);
 }
 function puffs(ctx, x, y, clock, n, wide, rise) { ctx.fillStyle = '#fbe6da'; for (let k = 0; k < n; k++) { const u = mod(clock * 0.7 + k * 97, 90) / 90, s = 8 + Math.floor(u * 4) * 4; ctx.globalAlpha = u < 0.6 ? 0.42 : 0.2; ctx.fillRect(Math.round((x + (hash(k, Math.floor((clock * 0.7 + k * 97) / 90), 5) - 0.5) * wide + Math.sin(u * 5 + k) * 8) / 4) * 4, Math.round((y - u * rise) / 4) * 4, s, s - 4); } ctx.globalAlpha = 1; }
 /** Glints round an oddity nobody has looked at yet. */

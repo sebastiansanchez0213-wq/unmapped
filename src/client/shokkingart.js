@@ -125,57 +125,46 @@ const burst = () => picture('shokking burst', 46, 36, () => {
 });
 
 /** The bait stake: a leaning fork of bone lashed with sinew, a lump of meat swinging from a hook. */
-const bait = f => picture(`shokking stake ${f}`, 18, 23, () => {
+const bait = (f, bare = false) => picture(`shokking stake ${bare ? 'bare' : f}`, 18, 23, () => {
   const E = { rag: 0, edge: '#3c2014' };
   for (const [x, y] of [[3, 21], [12, 21]]) lump(x + 1, y, 2.6, 1.6, '#6c2028', null, { rag: 0, n: 2, k: 0.2, edge: '#2c040c' });
   bar([[8, 21, 2], [7, 13, 1.5], [6, 8, 1.4]], '#d8c498', (x, y, c) => (y % 5 === 0 ? tone(c, -0.24) : c), E);
   bar([[6, 9, 1.3], [3, 5, 1], [3, 1, 0.5]], '#e4d4ac', null, E); bar([[6, 9, 1.3], [10, 6, 1.1], [13, 6, 0.8], [14, 3, 0.4]], '#e4d4ac', null, E);
   for (const y of [11, 13]) line(5, y, 9, y - 1, '#8c2c30');
+  if (bare) return; // (nothing on the hook yet)
   const s = f ? 1 : -1; line(12, 7, 12 + s, 11, '#b87878'); lump(12 + s, 14, 3, 3.4, '#c0283c', (x, y, c) => ((x + y * 2) % 6 === 0 ? '#f0b0a0' : c), { rag: 0, n: 2.2, k: 0.16, ph: 2 + f, edge: '#3c040c' });
   rect(12 + s, 17, 1, 2, '#d01c2c'); dot(12 + s, 20, '#d01c2c');
 });
 
-/** The shok curled up nose to tail: a rolled body, plate behind plate, spines out all round, turned to step `q` of 24. */
-const rolled = q => picture(`shokking wheel ${q}`, 64, 64, () => {
-  const c = 32, R = K.WHEEL_R / 4, spin = q / 24 * TAU, frac = v => v - Math.floor(v), N = 11;
-  // the plates are not all one length: where each begins, round from the head
-  const cuts = [0, 0.11, 0.21, 0.3, 0.38, 0.47, 0.55, 0.64, 0.72, 0.8, 0.9, 1];
-  const local = (x, y) => frac((Math.atan2(y - c, x - c) - spin) / TAU), plate = a => { let i = 0; while (i < N - 1 && a >= cuts[i + 1]) i++; return [i, (a - cuts[i]) / (cuts[i + 1] - cuts[i])]; };
-  const edge = a => { const [i, t] = plate(a); return R * (0.89 + 0.15 * t ** 0.7 * (i % 3 === 1 ? 0.75 : 1) - (t > 0.9 ? 0.04 : 0)); };
-  for (let i = 0; i < N; i++) { // a spine at the high end of each plate
-    const t = cuts[i] * TAU + spin + (cuts[i + 1] - cuts[i]) * TAU * 0.6, len = [8, 5, 9, 4, 7, 6, 9, 5, 8, 4, 6][i], at = (r, o) => [c + Math.cos(t + o) * r, c + Math.sin(t + o) * r];
-    poly([at(R - 3, -0.11), at(R + len * 0.62, 0), at(R + len, 0.17), at(R - 2, 0.09)], '#ecdcc0', null, { rag: 0, edge: '#3c0810' });
-  }
-  part((x, y) => Math.hypot(x - c, y - c) <= edge(local(x, y)), [c - R - 4, c - R - 4, c + R + 4, c + R + 4], '#c41e34', (x, y, col) => {
-    const px = x + 0.5, py = y + 0.5, a = local(px, py), d = Math.hypot(px - c, py - c) / R, lit = (c - px) + (c - py) > R * 0.6 ? 0.14 : (px - c) + (py - c) > R * 0.6 ? -0.24 : 0;
-    const inner = 0.64 - a * 0.26; // the outer coil narrows from the head round to the tail, which lies inside
-    if (d > inner) {
-      const [, t] = plate(a), deep = (d - inner) / (1.02 - inner);
-      if (d - inner < 0.07) return '#3c020c';
-      if (deep < 0.3) return tone(Math.floor(a * 30) % 2 ? '#d88478' : '#b86064', lit);
-      const u = t - (deep - 0.6) * (deep - 0.6) * 0.9; // the seams bow, as round a fat body
-      return tone(u < 0.1 ? '#4a0410' : u < 0.24 ? '#ec5460' : u > 0.8 ? '#8c0e26' : col, lit);
-    }
-    if (d > inner - 0.07) return '#3c020c';
-    const u = frac(a * 7 + d * 1.9); // the tail, coiling in to a point
-    if (d < inner * 0.55 && d > inner * 0.55 - 0.08) return '#3c020c';
-    return tone(u < 0.12 ? '#4a0410' : u < 0.3 ? '#c83848' : d < inner * 0.55 ? '#7c0e22' : '#a81a32', lit - (inner - d) * 0.25);
-  }, { rag: 0 });
-  const t = spin + 0.2, mx = c + Math.cos(t) * R * 0.6, my = c + Math.sin(t) * R * 0.6; // its head, going round, jaws shut on its tail
-  lump(mx, my, 6.6, 6.6, '#d02c3c', null, { rag: 0, n: 2.1, k: 0.1, ph: spin, edge: '#2c0008' });
-  for (const s of [-1, 1]) { const at = (r, o) => [mx + Math.cos(spin + o) * r, my + Math.sin(spin + o) * r]; bar([[...at(4, s * 0.9 - 1.2), 2], [...at(8, s * 0.45 - 1.2), 1.3], [...at(9, -1.2 + s * 0.05), 0.4]], '#f4e8d0', null, { rag: 0, edge: '#3c0810' }); }
+/** The Shokking bent into a hoop with its own tail clamped in its jaws: you can see through the middle. 6 px a dot. Turned to step `q` of 12; m -1 rolls it the other way. */
+const rolled = (q, m = 1) => picture(`shokking wheel ${q} ${m}`, 48, 48, () => {
+  const c = 24, R = K.WHEEL_R / 6 + 1, spin = q / 12 * TAU, HIDE = ['#f0444a', '#b3132f', '#70081f'], BELLY = '#cc7c74', INK = '#1c040c', BONE = '#fbe9cf', E = { rag: 0, light: 0, shade: 0, edge: INK };
+  const LONG = 5.6, thick = t => (t < 0.1 ? 6.2 : 6.2 - 3.8 * (t - 0.1) / 0.9), place = (t, o = 0) => { const a = spin + t * LONG, r = R - thick(t) + o; return [c + m * Math.cos(a) * r, c + Math.sin(a) * r, a]; };
+  for (const t of [0.17, 0.3, 0.42, 0.54, 0.66, 0.78, 0.9]) { const r = thick(t), w = 1.9 / R / LONG * 1.5; poly([place(t - w, r - 2), place(t + w, r + 2.4 + r * 0.42), place(t + w * 1.1, r - 2)].map(p => p.slice(0, 2)), BONE, null, E); } // the hooks along its back
+  const SP = []; for (let i = 0; i <= 200; i++) { const t = i / 200, [x, y, a] = place(t); SP.push([x, y, thick(t), a, t]); }
+  const near = (x, y) => { let best = null, d0 = 1; for (const s of SP) { const d = Math.hypot(x - s[0], y - s[1]) / s[2]; if (d < d0) { d0 = d; best = s; } } return best; };
+  part((x, y) => !!near(x, y), [c - R - 2, c - R - 2, c + R + 2, c + R + 2], HIDE[1], (x, y) => { // its back in broad bands, and the pale belly inside
+    const s = near(x + 0.5, y + 0.5) ?? SP[0], side = ((x + 0.5 - s[0]) * m * Math.cos(s[3]) + (y + 0.5 - s[1]) * Math.sin(s[3])) / s[2], band = (s[4] * 9 + side * 0.25 + 1) % 1;
+    return side < -0.4 ? BELLY : band < 0.2 ? HIDE[2] : side > 0.25 ? HIDE[0] : HIDE[1];
+  }, E);
+  // its head, bowed after its own tail: h(forward, outward) from the middle of the throat
+  const [hx, hy, a] = place(0), h = (d, o) => [hx + m * (Math.sin(a) * d + Math.cos(a) * o), hy - Math.cos(a) * d + Math.sin(a) * o], shape = (pts, col, tex) => poly(pts.map(([d, o]) => h(d, o)), col, tex, E);
+  shape([[2, 4], [2.5, 9.5], [-1.5, 12], [-1, 8.5], [-5, 11], [-4, 8], [-8, 8.5], [-5, 4]], '#d8a438'); // its crown of old gold
+  shape([[-3, 6], [2, 6.4], [5, 4], [5, -4], [2, -6], [-3, -5.6]], INK);
+  shape([[-3, 6.4], [3, 7.4], [8, 6.8], [9, 3.4], [4, 2.6], [1, 1.6], [-3, 2]], HIDE[0]); shape([[-3, -6], [3, -6.6], [7.6, -5.6], [8, -2.6], [4, -2], [1, -1.4], [-3, -1.6]], HIDE[1]); // the two jaws
+  shape([[7, 7.8], [12, 6.6], [8.6, 2.4], [6.6, 2.6]], BONE); shape([[6, -6.4], [11, -5], [7.6, -1.4], [5.8, -2]], BONE); // each with a spearhead of bone
 });
 
 /** The curled shok at (x, y), turning as fast as it goes. */
 function wheel(g, k, x, y, clock) {
-  const R = K.WHEEL_R, q = ((Math.floor(clock * 0.34 / TAU * 24) % 24) + 24) % 24;
+  const R = K.WHEEL_R, q = ((Math.floor(clock * 0.34 / TAU * 12) % 12) + 12) % 12;
   shadow(g, x, y + 36, R * 0.9, 9, 90);
   for (let t = 1; t <= 4; t++) for (let i = -2; i <= 2; i++) { // what it flings out behind
     const bx = x - k.vx * (t * 4 + 7 + (i & 1) * 2), by = y - 30 - k.vy * (t * 4 + 7) + i * 24 + ((t * 7 + i * 5) % 9);
     g.color(206, 22, 32, 230 - t * 40); block(g, bx, by, 16 - t * 2, 8); block(g, bx + 4, by - 4, 8 - t, 4);
   }
-  const c = rolled(k.vx < 0 ? 23 - q : q);
-  g.ctx.imageSmoothingEnabled = false; g.ctx.drawImage(c, snap(x - 128), snap(y - 30 - 128), 256, 256);
+  const c = rolled((12 - q) % 12, k.vx > 0 ? -1 : 1);
+  g.ctx.imageSmoothingEnabled = false; g.ctx.drawImage(c, Math.round((x - 144) / 6) * 6, Math.round((y - 174) / 6) * 6, 288, 288);
 }
 
 /** Its tongue, wet: thick at the root, tapering, a groove down it, and the tip curled. */
@@ -201,8 +190,8 @@ export function paintKingGround(g, ws, camX, camY, clock, players = []) {
     const x = ws.stake[0] - camX, y = ws.stake[1] - camY;
     if (x > -80 && x < VIEW_W + 80 && y > -80 && y < VIEW_H + 120) {
       shadow(g, x, y + 4, 26, 3, 120);
-      lay(g, bait(Math.floor(clock / 20) % 2), x, y - 34);
-      if (!ws.king) g.label(ws.meat >= 1 ? 'BAIT STAKE  (E)' : 'BAIT STAKE', x, y - 96, 1, rgb(255, 200, 190));
+      lay(g, bait(Math.floor(clock / 20) % 2, !ws.hung), x, y - 34);
+      if (!ws.king) g.label(ws.hung ? 'BAIT STAKE  (E)' : ws.made ? 'BARE STAKE  (E: HANG THE BAIT)' : 'BARE STAKE', x, y - 96, 1, rgb(255, 200, 190));
     }
   }
   const k = ws.king;

@@ -37,7 +37,7 @@ const SIGNS = [
     "> LAST MESSAGE: 'ROOT IS RUNNING HOT. ROOT IS RUNNING HOTTER. ROOT IS-'",
     '> WEATHER: ELECTRIC SEA AT 400 KILOVOLTS. SWIMMING NOT ADVISED.',
     '> SCREENSAVER: a little pixel fish swims back and forth across the dark glass, forever.',
-    '> LOG: PIXEL CRAB POPULATION: 9,001. PIXEL CRAB POPULATION: OVER 9,000.',
+    '> LOG: SOLDER SNAIL POPULATION: 9,001. SOLDER SNAIL POPULATION: OVER 9,000.',
     '> INSTALLING UPDATE 1 OF 4,096...  > 0% COMPLETE.  > ESTIMATED TIME: HEAT DEATH OF THE UNIVERSE.',
     '> NOTE TO SELF: THE GLOWFLIES ARE NOT BUGS. THEY ARE FEATURES.',
     "> PASSWORD HINT: IT IS 'PASSWORD'.",
@@ -96,16 +96,16 @@ export const WILDS = {
     },
   },
   Circuitra: {
-    n: 1, w: C.MW, h: C.MH, seed: 5150, flips: C.Y,
+    n: 1, w: C.MW, h: C.MH, seed: 5150, flips: C.Y, first: 20000, // (first: the things' and animals' numbers start here, so that an older save's marks, for a longer list, fall on none of them)
     kinds: [
       kind('GLASS PEBBLES', 0, NONE, null, 50, null, true), kind('BLACK GLASS ROCK', 20, BREAK, [SCRAP, SHARD, SCRAP], 10),
       kind('CABLE COIL', 0, NONE, null, 18, null, true), kind('OLD MONITOR', 12, READ, null, 4),
       kind('SCRAP HEAP', 18, BREAK, [SCRAP, SCRAP, BATTERY], 8, [3, 1, 0]), kind('SUPPLY CRATE', 14, OPEN, [BATTERY, SCRAP, SHARD, SCRAP], 3),
-      kind('CAPACITOR', 14, NONE, null, 8, [4, 2, 0]), kind('CABLE POLE', 8, NONE, null, 6), kind('FIBRE FERN', 0, NONE, null, 30, [4, 2, 0], true),
+      kind('CAPACITOR', 14, NONE, null, 8, [4, 0]), kind('CABLE POLE', 8, NONE, null, 6), kind('FIBRE FERN', 0, NONE, null, 30, [4, 0], true),
       kind('BATTERY CELL', 0, PICK, [BATTERY], 3), kind('COOLANT PUDDLE', 0, NONE, null, 12, null, true), kind('ROBOT HEAD', 16, BREAK, [SCRAP, BATTERY, SHARD], 3, [3, 1]),
     ],
-    beasts: [beast('CURSOR MOUSE', FLEE, false, null, 40, 1.2), beast('PIXEL CRAB', SCUTTLE, true, SCRAP, 30, 0.8), beast('GLOWFLY', FLY, false, null, 40, 1.0),
-      beast('SOLDER SNAIL', WANDER, true, BATTERY, 18, 0.25), beast('HOVER DRONE', FLY, false, null, 12, 1.4)],
+    beasts: [beast('CURSOR MOUSE', FLEE, false, null, 46, 1.2), beast('GLOWFLY', FLY, false, null, 44, 1.0),
+      beast('SOLDER SNAIL', WANDER, true, [BATTERY, SCRAP], 26, 0.25), beast('HOVER DRONE', FLY, false, null, 12, 1.4)],
     host: spec => {
       const cell = v => Math.floor(v / C.CELL), sea = (x, y) => C.seaCell(cell(x), cell(y));
       const marks = ['term', 'core', 'mem', 'ant', 'cpu'].map(k => C.PLACE[k]);
@@ -185,7 +185,7 @@ export function wildsOf(name, spec) {
       const zone = host.zone(x, y);
       if (kd.zones && !kd.zones.includes(zone)) continue;
       if (kd.solid > 0 && (solidThing(x, y, kd.solid + 30) || !host.ground(x, y - 20) || !host.ground(x + 20, y) || !host.ground(x - 20, y))) continue;
-      const t = { i: things.length, k, x, y, seed: r.nextInt(1 << 20), zone };
+      const t = { i: (cfg.first ?? 0) + things.length, k, x, y, seed: r.nextInt(1 << 20), zone };
       things.push(t);
       bucket(x, y).push(t);
       last[k] = t;
@@ -203,7 +203,7 @@ export function wildsOf(name, spec) {
         let cx = x + r.nextInt(80) - 40, cy = y + r.nextInt(60) - 30;
         const t = r.nextInt(500);
         if (!host.ground(cx, cy)) { cx = x; cy = y; }
-        beasts.push({ i: beasts.length, k, x: cx, y: cy, t });
+        beasts.push({ i: (cfg.first ?? 0) + beasts.length, k, x: cx, y: cy, t });
       }
     }
   });
@@ -272,9 +272,9 @@ export function withWilds(name, spec) {
       const c = hit.beast, b = cfg.beasts[c.k], was = wild.pets[c.i];
       if (was && was.until > state.tick && state.tick - was.petted < 60) return;
       const gift = b.gift && !wild.gifted[c.i];
-      if (gift) { wild.gifted[c.i] = 1; give(b.gift); }
+      const gifts = [b.gift].flat(); if (gift) { wild.gifted[c.i] = 1; gifts.forEach(give); }
       wild.pets[c.i] = { x: hit.at.x, y: hit.at.y, vx: 0, who: player.id, petted: state.tick, until: state.tick + 900 };
-      say(player, gift ? `THE ${b.name} LEAVES YOU A GIFT: ${b.gift}` : `THE ${b.name} LIKES YOU`);
+      say(player, gift ? `THE ${b.name} LEAVES YOU A GIFT: ${gifts.join(' AND ')}` : `THE ${b.name} LIKES YOU`);
       return;
     }
     const t = hit.thing, kd = cfg.kinds[t.k];

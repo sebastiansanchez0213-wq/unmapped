@@ -6,11 +6,14 @@ import * as T from '../sim/tempus.js';
 import { water, DEEP } from '../sim/timelands.js';
 import { rgb } from './g.js';
 import { frame, centred } from './gameart.js';
-import { paintTime, skyTime, hudTime, inputTime, itemPicture } from './pauseart.js';
+import { memoryPause, paintTime, skyTime, hudTime, inputTime, itemPicture } from './pauseart.js';
 import { paintYsmere, standingYsmere, skyYsmere, hudYsmere, cityChart } from './ysmereart.js';
+import { HALT, found as cityFound } from '../sim/ysmere.js';
 import { apart } from './apart.js';
 import { timeGround, flatTimeland, standingTimeland, airTimeland } from './timeland.js';
 import { RAMP } from './timeground.js';
+import { timeSwitch } from './timeswitch.js';
+import { stamp } from './dots.js';
 
 // ---- the world ----
 
@@ -33,7 +36,6 @@ export function paintTempus(g, ws, camX, camY, clock, viewer) {
   flatTimeland(g, ws, camX, camY, clock);
   paintYsmere(g, ws, camX, camY, clock);
   const time = paintTime(g, ws, camX, camY, clock), boss = ws.freeze?.boss;
-  time.switches(T.SWITCHES);
   const lies = (what, x, y) => {
     if (!on(x, y, 40)) return;
     g.color(0, 0, 0, 50);
@@ -47,8 +49,6 @@ export function paintTempus(g, ws, camX, camY, clock, viewer) {
   for (const p of T.pickups) if (!ws.taken[p.i]) apart(`pickup ${p.i}`, () => lies(p.what, p.x, p.y));
   ws.dropped.forEach(([x, y], i) => apart(`dropped ${i}`, () => lies('time_fragment', x, y)));
   time.arena();
-  time.ghosts(T.ghostHomes());
-  time.fragsense();
   ctx.imageSmoothingEnabled = smooth;
 }
 
@@ -56,6 +56,11 @@ export function paintTempus(g, ws, camX, camY, clock, viewer) {
 export function shadeTempus(g, ws, x, y, clock, player) {
   airTimeland(g, ws, last.camX, last.camY, player);
   skyYsmere(g, ws, last.camX, last.camY, clock);
+  if (ws.ys.halt > 0) { // time catches on the way to an older age: something big looks at you through it
+    const k = Math.sin(ws.ys.halt / HALT * Math.PI), was = g.ctx.globalAlpha;
+    g.color(112, 108, 128, 110 * k); g.fill(0, 0, W, H);
+    g.ctx.globalAlpha = was * 0.45 * k; memoryPause(g, 0, 0, W / 2, 190, false, clock); g.ctx.globalAlpha = was;
+  }
   skyTime(g, ws, last.camX, last.camY, player);
   const t = ws.time[player.id];
   if (player.windingFwd) { // winding forward: old gold film
@@ -110,7 +115,12 @@ export function hudTempus(g, ws) {
   g.color(12, 10, 24, 225);
   g.fill(MX - 8, MY - 26, MW + 16, MH + 34);
   g.ctx.imageSmoothingEnabled = false; if (chart.complete && chart.naturalWidth) g.ctx.drawImage(chart, MX, MY, MW, MH);
-  if (ws.ys.stage >= 2) { // the city, in the age it is in
+  if (!cityFound(ws) && chart.complete && chart.naturalWidth) { // the green place where it lies is on the baked map: dunes from farther south go over it until you have been there
+    const k = chart.naturalWidth / MW, c = g.ctx, x = MX + 624, y = MY + 224; c.save(); c.beginPath();
+    for (let v = 0; v < 192; v += 6) { const half = Math.round(Math.sqrt(1 - ((v - 93) / 104) ** 2) * 100 / 3) * 3 || 0; c.rect(x - half, y + v, half * 2, 6); }
+    c.clip(); c.drawImage(chart, 331 * k, 229 * k, 202 * k, 194 * k, x - 101, y, 202, 194); c.restore();
+  }
+  if (cityFound(ws)) { // the city, in the age it is in
     const [c, x, y] = cityChart(ws.ys.era, 3 * T.MW / MW);
     g.ctx.imageSmoothingEnabled = false; g.ctx.drawImage(c, Math.round(MX + x * MW / T.MW), Math.round(MY + y * MH / T.MH), c.width * 3, c.height * 3);
     g.label('YSMERE', MX + 15750 * MW / T.MW, MY + 10830 * MH / T.MH, 1, '#fff');
@@ -122,14 +132,16 @@ export function hudTempus(g, ws) {
     g.fill(px - 3, py - 3, 7, 7);
     if (name) g.label(name, px, py - 14, 1, '#fff');
   };
-  T.landmarks.forEach(([x, y], k) => dot(x, y, ws.found[k] ? [120, 220, 255] : [60, 60, 90], ws.found[k] ? T.LANDMARK[k][0] : null));
-  for (const [b, x, y] of [[T.STONE, 8600, 2700], [T.RIVER, 2500, 7700], [T.DUNES, 12200, 11600]]) g.label(T.BIOME_NAME[b], MX + x * MW / T.MW, MY + y * MH / T.MH, 1, '#ffe08a');
+  T.landmarks.forEach(([x, y], k) => { if (ws.found[k]) dot(x, y, [120, 220, 255], T.LANDMARK[k][0]); }); // (only what you have found)
+  for (const [b, x, y] of [[T.STONE, 8600, 2700], [T.RIVER, 2500, 7700], [T.DUNES, 12200, 11600]]) if (ws.seen[T.VISITABLE.indexOf(b)]) g.label(T.BIOME_NAME[b], MX + x * MW / T.MW, MY + y * MH / T.MH, 1, '#ffe08a');
   dot(T.PAD.x, T.PAD.y, [255, 214, 90], 'ROCKET');
   dot(v.x, v.y, [255, 80, 80]);
   g.label('YOU', MX + v.x * MW / T.MW, MY + v.y * MH / T.MH + 8, 1, '#ff9a8a');
 }
 
-export const standingTempus = (g, ws, camX, camY, clock, viewer, ...rest) => [...standingYsmere(g, ws, camX, camY, clock, viewer, ...rest), ...standingTimeland(g, ws, camX, camY, clock, viewer)];
+/** The freeze switches: the hand is up while time runs, and down while it stands still. */
+const standingSwitches = (g, ws, camX, camY, clock) => T.SWITCHES.filter(([x, y]) => x > camX - 100 && x < camX + W + 100 && y > camY - 40 && y < camY + H + 160).map(([x, y]) => ({ id: `time switch ${x},${y}`, y: y - 24, draw: () => apart(`time switch ${x},${y}`, () => stamp(g.ctx, timeSwitch(ws.freeze ? 1 : 0, ws.freeze ? 0 : Math.floor(clock / 40) % 2), x + 12, y + 4, Math.round(camX), Math.round(camY), 4)) }));
+export const standingTempus = (g, ws, camX, camY, clock, viewer, ...rest) => [...standingSwitches(g, ws, camX, camY, clock), ...standingYsmere(g, ws, camX, camY, clock, viewer, ...rest), ...standingTimeland(g, ws, camX, camY, clock, viewer)];
 
 /** Wading: the water comes up over your feet, and over your knees where it is deeper. */
 export function overTempus(g, o, x, y, ws) {

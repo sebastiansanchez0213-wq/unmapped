@@ -1,7 +1,9 @@
 // Auto play on Flesheng: blood from the shore, a shok's meat (let it leap ashore, get out from under it, cut it
-// between lashes), then three white trees in the grove, dodging the Wrangler and cutting it when it sprawls.
+// between lashes), a white tree in the grove, a harp, a forest tree and a clot; then the bait, and the Shokking.
 
 import * as L from '../fleshland.js';
+import { SCORCH, consoleAt } from '../flesheng.js';
+import { shokking } from './extras.js';
 
 const FEET = 14;
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -9,6 +11,7 @@ const around = (c, r, n = 32) => Array.from({ length: n }, (_, k) => ({ x: c.x +
 
 export function* flesheng(h) {
   const ws = h.ws;
+  if (ws.made || ws.hung) return yield* finish(h);
   h.never = (x, y) => L.isSea(x, y);
   h.avoid = (x, y) => L.patchAt(ws.up, x, y + FEET) !== null;
   const good = p => !h.blocked()(p.x, p.y) && !h.avoid(p.x, p.y);
@@ -32,7 +35,7 @@ export function* flesheng(h) {
     if (pest && ++swung % 8 === 0) h.send({ type: 'swat', n: pest.n });
   }
 
-  while (ws.blood < 5) {
+  while (ws.blood < 1 && ws.tissue < 1 && !ws.fed) {
     yield* h.walk(shore.edge, 12);
     const had = ws.blood;
     yield* h.hold(() => ws.blood > had, 220);
@@ -84,39 +87,89 @@ export function* flesheng(h) {
     } else h.keys();
     yield;
   }
-  // the white grove
+  // the white grove: give a white tree the blood, then cut it
+  const missed = new Set();
   const trees = () => L.treesIn(ws.up, L.grove.x - 300, L.grove.y - 300, L.grove.x + 300, L.grove.y + 300).filter(t => t.kind === 'white' && !ws.cut[t.id]);
-  const angry = () => {
-    const w = ws.wr;
-    return w.angry && !['hidden', 'sinking'].includes(w.state) && dist(h.me, w) < 600;
-  };
-  /** One tick of the fight. */
-  function fight() {
-    const w = ws.wr, me = h.me;
-    const aside = (dx, dy) => { // across its line, to whichever side is firmer
-      const d = Math.hypot(dx, dy) || 1, off = (me.x - w.x) * -dy + (me.y - w.y) * dx;
-      let side = off >= 0 ? 1 : -1;
-      if (!good({ x: me.x - dy / d * 60 * side, y: me.y + dx / d * 60 * side })) side = -side;
-      h.step({ x: me.x - dy / d * 80 * side, y: me.y + dx / d * 80 * side });
-    };
-    if (ws.blob) aside(ws.blob[2], ws.blob[3]);
-    else if (w.state === 'windup' || w.state === 'lunging') aside(w.dx, w.dy);
-    else if (w.state === 'shooting') aside(me.x - w.x, me.y - w.y);
-    else if (w.state === 'sprawled') {
-      if (dist(me, w) < 72) h.keys(0, 0, true);
-      else h.step(w);
-    } else h.keys();
-  }
-  for (let t = 0; ws.tissue < 3 && t < 60000; t++) {
+  if (ws.tissue < 1) yield* h.far(L.grove, 500);
+  for (let t = 0; ws.tissue < 1 && t < 60000; t++) {
     swat();
-    if (angry()) { fight(); yield; continue; }
-    const left = trees();
-    if (!left.length) break;
+    const left = ws.fed ? trees().filter(q => q.id === ws.fed.id) : trees().filter(q => !missed.has(q.id));
+    if (!left.length) { ws.fed = null; missed.clear(); yield; continue; }
     const tree = h.closest(left);
     if (dist(h.me, tree) > 84) {
-      const there = yield* h.walk(tree, 80, angry);
-      if (!there && !angry()) yield* h.wait(30);
+      if (!(yield* h.walk(tree, 80))) { missed.add(tree.id); yield* h.wait(30); }
+    } else if (ws.fed?.id !== tree.id) {
+      if (ws.blood < 1) return; // (what it had was lost: again from the start)
+      yield* h.use();
     } else { h.keys(0, 0, true); yield; }
   }
+
+  const dry = p => !L.isSea(p.x, p.y) && good(p);
+  /** The giants of one sort that the landing did not cook, nearest first from here. */
+  const giants = type => L.giantsNear(h.me.x, h.me.y, 26000, type).filter(s => Math.hypot(s.x - L.PAD.x, s.y - L.PAD.y) > SCORCH + 60);
+  // the sinew thread: both ends of a harp
+  for (const s of ws.sinew < 1 ? giants('harps').slice(0, 8) : []) {
+    yield* h.far(s, 260);
+    if (dist(h.me, s) > 700) continue;
+    for (const harp of L.thingsIn(s.x - 400, s.y - 300, s.x + 400, s.y + 300).filter(t => t.k === 'harp')) {
+      for (const side of [-1, 1]) {
+        const stands = [[24, 6], [34, -20], [30, 30], [0, 40]].map(([i, j]) => ({ x: harp.x + side * (harp.hw + i), y: harp.y + j - L.FOOT })).filter(dry);
+        for (const p of stands) {
+          if (ws.sinew >= 1 || (ws.loose?.id === harp.id && ws.loose.side === side)) break;
+          if (yield* h.walk(p, 12)) yield* h.use();
+        }
+      }
+      if (ws.sinew >= 1) break;
+    }
+    if (ws.sinew >= 1) break;
+  }
+
+  // thick blood from a red tree of the forest, for the clot
+  for (let tries = 0; ws.clot < 1 && !ws.soft && ws.thick < 1 && tries < 30; tries++) {
+    let best = null;
+    for (let r = 0; r < 24000 && !best; r += 400) {
+      const spots = (r ? around(h.me, r, Math.ceil(r / 120)) : [h.me]).filter(p => p.x > 300 && p.y > 300 && p.x < L.MW - 300 && p.y < L.MH - 300 && !L.isSea(p.x, p.y) && L.landAt(p.x, p.y) === L.FOREST);
+      for (const p of spots) {
+        best = L.treesIn(ws.up, p.x - 200, p.y - 200, p.x + 200, p.y + 200).find(t => t.kind === 'red' && !ws.cut[t.id] && !missed.has(t.id) && L.landAt(t.x, t.y) === L.FOREST);
+        if (best) break;
+      }
+    }
+    if (!best) return;
+    yield* h.far(best, 80);
+    const had = ws.thick;
+    if (dist(h.me, best) <= 90) yield* h.hold(() => ws.thick > had, 400);
+    if (ws.thick === had) missed.add(best.id);
+  }
+  // a great clot: the blood on it, then its heart out
+  for (const s of ws.clot < 1 ? giants('clots').slice(0, 10) : []) {
+    yield* h.far(s, 330);
+    if (dist(h.me, s) > 800) continue;
+    for (const clot of L.thingsIn(s.x - 420, s.y - 300, s.x + 420, s.y + 300).filter(t => t.k === 'clot')) {
+      if (ws.soft && ws.soft.id !== clot.id) continue;
+      for (const [i, j] of [[0, 40], [clot.hw + 34, -20], [-clot.hw - 34, -20], [0, -clot.d - 30]]) {
+        const p = { x: clot.x + i, y: clot.y + j - L.FOOT };
+        if (ws.clot >= 1 || !dry(p) || !(yield* h.walk(p, 14))) continue;
+        if (ws.soft?.id !== clot.id) yield* h.use();
+        if (ws.soft?.id === clot.id) yield* h.hold(() => ws.clot >= 1, 400);
+      }
+      if (ws.clot >= 1) break;
+    }
+    if (ws.clot >= 1) break;
+  }
+  yield* finish(h);
+}
+
+/** The bait, at the rocket; then the stake, and what comes for it (nothing hurts the bot while it does). */
+function* finish(h) {
+  const ws = h.ws;
+  if (!ws.made && !ws.hung) {
+    const c = consoleAt(ws);
+    yield* h.far({ x: c.x, y: c.y + (ws.up ? 50 : -50) }, 30);
+    yield* h.use();
+  }
+  const auto = h.state.auto, was = auto?.extras;
+  if (auto) auto.extras = true;
+  yield* shokking(h);
+  if (auto) auto.extras = was;
   h.keys();
 }

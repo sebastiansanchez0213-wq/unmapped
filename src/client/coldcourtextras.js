@@ -1,6 +1,6 @@
 // What the rest of the client needs to know about Coldcourt: its map colours, names on the map, hints, planet picture,
 // card and songs. One small tune runs through all three pieces, the march the staff all walk to because the front one
-// does: whole and proud of itself outside, on tiptoe in the halls, and in the fight it is what comes tumbling out of the King.
+// does: whole and proud of itself outside, on tiptoe in the halls, and in the fight it is what the Crown stamps to.
 
 const bars = (...b) => b.join(' | ');
 const sec = (name, prog, lead, more = {}) => ({ name, prog, lead, ...more });
@@ -21,13 +21,12 @@ export const COLDCOURT = {
   hints: [
     [['CASTLE GATE'], 'WALK TO AND FRO ON THE MAT. THEN PRESS E AT THE RED TICKET BOX, AND WAIT.'],
     [['SOUP'], 'TURN AND STOP GENTLY, OR IT SLOPS OUT. THEY WILL NOT LOOK WHERE THEY GO: YOU MUST.'],
-    [['SOCKS'], 'STAY OFF THE SIDE IT LEANS TO. CUT IT WHEN IT HAS BURST OPEN.'],
     [['TUB'], 'THE TUB STOPS ONLY AGAINST SOMETHING. PLAN BACKWARDS FROM THE GOLD CORNERS.'],
     [['PORTRAITS'], 'MOVE WHILE THEIR EYES ARE SHUT. THE LAST ONES NEVER BLINK: USE THE MIRROR.'],
     [['BELL STAIRS'], 'COUNT THE FOOTPRINTS ON THE PAN. WHISTLE UP ONLY AS MANY AS THAT.'],
     [['OWN SUIT'], 'IT IS THE ONE IN THE PAINTING: RED PLUME, FIVE POINTS, A MOON.'],
     [['STOVE'], 'SET THE FLAPS BEFORE YOU LET THE SPARK OUT. SHOO THE SMALLEST ONE OFF THEM.'],
-    [['FACE THE KING'], 'YOU CANNOT HIT HIM. MAKE HIM FALL OVER, THEN PRESS E AT THE OPEN PLATE.'],
+    [['FACE THE KING'], 'WHEN A LEG OF THE CROWN SITS FAST IN THE FLOOR, HIT IT (E). WHEN IT TIPS OVER, HIT THE GOLD BAND.'],
   ],
   ball: {
     style: [[150, 178, 226, 255], [96, 78, 168, 255], 'WIPE YOUR FEET'],

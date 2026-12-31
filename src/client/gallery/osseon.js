@@ -11,6 +11,7 @@ import { house } from '../towns/townart.js';
 import { lacunari } from '../towns/os3sprites.js';
 import { rayfolk } from '../towns/os3rayfolk.js';
 import { liveRay } from '../towns/os3liveray.js';
+import { osseonPerson } from '../osseonpeople.js';
 import { paintDocks } from '../dockart.js';
 import { soulHouse, rayPicture } from '../soulreachhomes.js';
 import { paintCave } from '../seacaveart.js';
@@ -40,7 +41,7 @@ const pair = (name, k, o) => [0, 1].map(v => [`${name} ${v + 1}`, bone(k, v), o]
 // ---- people
 const lac = (name, tone, robe) => [name, f => paint((g, x, y) => lacunari(g.ctx, x, y, { tone, robe, way: 0, step: f % 2 }))(), { n: 2, every: 12 }];
 const lacSide = (name, tone, way) => [name, f => paint((g, x, y) => lacunari(g.ctx, x, y, { tone, way, step: f % 2 }))(), { n: 2, every: 12 }];
-const walker = (name, kind) => [name, paint((g, x, y) => { const i = frame(`osseon/${kind}`, 1); if (i) g.ctx.drawImage(i, x - 15, y - 30, 30, 30); })];
+const post = (name, who) => [name, paint((g, x, y, f) => osseonPerson(g.ctx, who, x, y, f * 26)), { n: 5, every: 12 }];
 const rider = (name, i, way = 0) => [name, paint((g, x, y, f) => rayfolk(g.ctx, x, y - 30, { i, way, clock: f * 6 })), { n: 8, every: 6 }];
 // ---- the houses of the two old towns
 const [GLOAM, TEAL] = Town.TOWNS, all = t => Town.housesIn(t, t.x - 9000, t.y - 9000, t.x + 9000, t.y + 9000);
@@ -71,7 +72,7 @@ const room = (name, kind, floor = 0, ray = false) => [name, inside('Osseon', { x
 
 const SAND = [48200, 38132], SHORE = [69868, 22724], SEA = [59200, 35600], GH = [25988, 24840], TM = [72768, 28056];
 export default [
-  ['ANIMALS', SAND, [animal('STRIDER', 'strider'), animal('STRIDER, LICKING SAND', 'strider', 0, true), animal('BEETLE', 'beetle'), animal('SHORE CRAB', 'crab'), animal('WADER', 'wader'), animal('WADER, FEEDING', 'wader', 0, true), animal('SKIMMER', 'skimmer', 74)]],
+  ['ANIMALS', SAND, [animal('WADER', 'wader'), animal('WADER, FEEDING', 'wader', 0, true)]],
   ['RAYS', SEA, [['ACID RAY, TOWARDS', ray(Math.PI / 2), { n: 8, every: 6 }], ['ACID RAY, SIDEWAYS', ray(0), { n: 8, every: 6 }], ['ACID RAY, AWAY', ray(-Math.PI / 2), { n: 8, every: 6 }]]],
   ['THE SOULMAW', SAND, [
     ['SOULMAW SWARM', loose((g, x, y, c) => drawCloud(g, x, y, false, c)), { n: 6, every: 6 }], ['SOULMAW GATHERED', loose((g, x, y, c) => drawCloud(g, x, y, true, c)), { n: 6, every: 6 }],
@@ -87,16 +88,16 @@ export default [
     ['ARM RAISED', tide([-150, -330, 300, 370], { arms: [[X, Y, 0, 40]] }), { n: 4, every: 8 }], ['ARM SLAMMED', tide([-60, -90, 450, 140], { arms: [[X, Y, 0, 70]] })],
     ['GREAT CLAW', tide([-190, -200, 380, 250], { state: 'whirl', t: 100, cx: X, cy: Y - 80 }), { n: 6, every: 8 }], ['CANNON SHOT', tide([-90, -310, 180, 380], { balls: [[X, Y, 36, 72]], gun: [X, Y + 30] })],
     ['INK POOL', tide([-110, -110, 220, 220], { pools: [[X, Y, 200]] }, X, Y + 80)], ['CHAIN AND ANCHORS', tide([-270, -160, 540, 210], { chains: [[X, Y, Math.PI / 2, 60]] }, X, Y + 40)],
-    ['POWDER KEG, LIT', tide([-40, -60, 80, 100], { kegs: [[X, Y, 20]] }, X, Y + 24)], ['KEG BLAST', tide([-250, -500, 500, 510], { kegs: [[X, Y, 70]] }, X, Y + 240)],
+    ['POWDER KEG, LIT', tide([-40, -60, 80, 100], { kegs: [[X, Y, 20]] }, X, Y + 24)], ['KEG BLAST', tide([-250, -500, 500, 510], { kegs: [[X, Y, 71]] }, X, Y + 240)],
     ['FLOATING BARREL', tide([-40, -40, 80, 80], { state: 'whirl', t: 100, cx: X, cy: Y, junk: [[300, 0, 0, 0]] }, X + 300, Y + 30)], ['SNAPPED SPAR', tide([-55, -55, 110, 100], { state: 'whirl', t: 100, cx: X, cy: Y, junk: [[300, 0, 0, 1]] }, X + 300, Y + 40)], ['BROKEN CRATE', tide([-40, -40, 80, 80], { state: 'whirl', t: 100, cx: X, cy: Y, junk: [[300, 0, 0, 2]] }, X + 300, Y + 30)],
-    ['HIS PARROT', tide([-80, -130, 160, 150], { state: 'parrot', bird: { x: X, y: Y } }, X, Y + 5), { n: 2, every: 6 }], ['THE CANNON', tide([-70, -70, 140, 150], { state: 'surface', t: 1, task: 'gun', gun: [X, Y], x: X, y: Y - 2000, fuse: 0 }, X, Y + 40)],
+    ['THE CANNON', tide([-70, -70, 140, 150], { state: 'surface', t: 1, task: 'gun', gun: [X, Y], x: X, y: Y - 2000, fuse: 0 }, X, Y + 40)],
     ['THE TIDE ORB', paint((g, x, y) => drawDrop(g, [X, Y], X - x, Y - y + 40, 0))],
   ]],
   ['BONES AND ROCKS', SAND, [...pair('GIANT RIBS', 'ribs'), ...pair('GIANT SKULL', 'skull'), ...pair('GIANT SPINE', 'spine'), ...pair('THIGH BONE', 'femur'), ...pair('SEA SHELL', 'conch'), ...pair('TEAL STONES', 'stones')]],
   ['TREES AND PLANTS', SHORE, [...pair('BONE TREE', 'tree'), ...pair('BONE PALM', 'palm'), ...pair('CORAL', 'coral'), ...pair('REEDS', 'reeds'), ...pair('DRY TUFT', 'tuft'), ...[0, 1].map(v => [`SOUL WISP ${v + 1}`, bone('wisp', v), { n: 4, every: 12 }])]],
   ['LACUNARI', SAND, [
     ...[0, 1, 2, 4, 6].map((t, i) => lac(`LACUNARI ${i + 1}`, t)), lacSide('LACUNARI, FROM SIDE', 0, 2), lacSide('LACUNARI, FROM BEHIND', 0, 1), lac('WARDEN YSOL', 0, [200, 144, 48]),
-    walker('PIER KEEPER', 'lacuraniwalkdown'), walker('RAY CENTER CLERK', 'lacuranicarverwalkdown'),
+    post('PIER KEEPER', 'keeper'), post('RAY CENTER CLERK', 'clerk'),
   ]],
   ['RAYFOLK', SEA, [...Array.from({ length: 6 }, (_, i) => rider(`RAYFOLK ${i + 1}`, i)), rider('RAYFOLK, FROM SIDE', 0, 3), rider('RAYFOLK, FROM BEHIND', 0, 1)]],
   ['GLOAMHOLD HOUSES', GH, [hood('PEAKED HOUSE', 0), hood('ROUND HUT', 1), hood('TOOTHED TOWER', 2), hood('LONG HOUSE', 3), hood('AWNING HOUSE', 4), hood('TWO ROOF HOUSE', 5), hood('CAP HOUSE', 6), hood('STACKED HOUSE 1', 7), hood('STACKED HOUSE 2', 8), hood('PEAKED HOUSE, BACK', 0, 1), hood('LONG HOUSE, SIDE DOOR', 3, 2)]],

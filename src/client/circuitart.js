@@ -113,7 +113,7 @@ function upright(g, ws, cx, cy, clock, viewer) {
   if (near(P.mem)) machine('memory', M.memory(ws.memOn, Math.min(3, ws.shards), t % 6), P.mem, 128, 50);
   if (near(P.ant)) machine('antenna', M.antenna(ws.antOn, t % 8), P.ant, 64, 46);
   if (near(P.cpu)) machine('root', M.root(ws.rebooted, t % 8), P.cpu, 210, 110);
-  if (near(P.vault)) machine('vault', M.vault(ws.bugBeaten ? 2 : ws.rebooted ? 1 : 0, (t >> 1) % 2), P.vault, 70, 60);
+  if (near(P.vault)) machine('vault', M.vault(ws.bugBeaten ? 2 : C.vaultOpen(ws) ? 1 : 0, (t >> 1) % 2), P.vault, 70, 60);
   C.SERVERS.forEach(([x, y], i) => { if (x > cx - 60 && x < cx + W + 60) add(`circuit ${x},${C.Y(ws, y)}`, M.server((i * 7 + (i >> 2)) % 4, ws.rebooted, t % 4), x, C.Y(ws, y) + FEET + 2, 34, 34); });
   ws.pickups.forEach((p, i) => {
     if (p.taken || p.x < cx - 60 || p.x > cx + W + 60 || p.y < cy - 60 || p.y > cy + H + 80) return;

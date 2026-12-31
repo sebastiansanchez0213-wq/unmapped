@@ -12,6 +12,7 @@ const BEASTS = {
   soulmaw: { low: 260, saw: 0.25, rough: 13, noise: 0.2, click: 55, clickAt: 1300, hiss: 0.35, throat: 1100, waver: 0.12 }, // rattling skulls that wail
   inkbeard: { low: 82, saw: 1, rough: 24, noise: 0.25, bubble: 1, throat: 430, waver: 0.07 }, // a bellow from under water
   pause: { low: 130, saw: 0.5, rough: 59, noise: 0.3, click: 12, clickAt: 1800, hiss: 0.8, throat: 1400 }, // a giant spider, and its clock
+  parasite: { low: 116, saw: 0.35, rough: 21, noise: 0.35, hiss: 0.7, bubble: 0.35, throat: 640, waver: 0.09 }, // a wet hiss with no throat to speak of
   puppet: { low: 98, saw: 0.9, rough: 9, noise: 0.2, click: 9, clickAt: 700, throat: 760, waver: 0.2 }, // creaking wood and a bad laugh
 };
 
@@ -80,6 +81,7 @@ function look(state, me) {
   }
   if (at === 'Osseon' && ws.fight) seen.soulmaw = { act: `${ws.fight.state} ${ws.fight.attack ?? ''}`, hits: ws.fight.hits, dying: ws.fight.state === 'death', quiet: ws.fight.state === 'chase' };
   if (at === 'Osseon' && ws.tide) seen.inkbeard = { act: ws.tide.state, hits: ws.tide.hits, dying: ws.tide.state === 'death', quiet: ws.tide.state === 'rise' };
+  if (at === 'Derma' && ws.worm) seen.parasite = { act: ({ up: 'lash', spit: 'lash', hold: 'thud' })[ws.worm.st] ?? 'chase', hits: ws.worm.hits, dying: ws.worm.dying > 0 };
   if (at === 'Tempus' && ws.freeze?.boss) seen.pause = { act: String(ws.freeze.boss.state), hits: Math.floor((ws.clockBack ?? 0) / 200), dying: ws.freeze.boss.state === 6, quiet: ws.freeze.boss.state === 1 };
   if (at === 'Empyrean' && ws.puppet?.state === 'fight') seen.puppet = { act: String(ws.puppet.phase), hits: -(ws.puppet.hp ?? 0) + (ws.puppet.phase ?? 0) * 100, phase: ws.puppet.phase };
   return seen;

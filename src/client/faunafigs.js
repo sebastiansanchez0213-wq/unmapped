@@ -6,26 +6,7 @@ import { fig } from './dots.js';
 const legsOf = (body, a, b) => [[...body, ...a], [...body, ...b]];
 const BEASTS = {
   // ---- Osseon
-  strider: () => { // four bone vanes with skin between them, on five pins; standing, it lets its mop of tongues down and licks the sand
-    const sail = ['........b...........', '.......bb...b.......', '.......bm..bb.......', '..b....bm..bm..b....', '..bb...bmm.bm.bb....', '...bm..bmmbbmbbm....', '...bmm.bmmbmmbm.....', '....bmmbmmbmmbb.....', '....shhhhhhhhhhs....', '...hhhhddhhhhhhhh...', '...hhddhhhhddhhhhtt.', '....hhhhhhhhhhhh.tt.'];
-    const walk = ['...l..dddddddd..t.t.', '..l...l..l...l..t.t.', '..l...l..l...l....t.', '.l....l..l....l.....', '.l....l...l...l.....', '.l....l...l....l....', 'll...ll..ll....ll...'];
-    const step = ['...l..dddddddd.t.t..', '...l..l..l..l..t.t..', '....l.l..l..l..t....', '....l.l..l..l.......', '...l..l...l..l......', '...l..l...l..l......', '..ll.ll..ll.ll......'];
-    const lick = ['...l..dddddddd.ttt..', '..l...l..l...l.ttt..', '..l...l..l...l..tt..', '.l....l..l....l.tt..', '.l....l...l...l.tt..', '.l....l...l....ltt..', 'll...ll..ll...tllttt'];
-    return { pal: { h: '#a8957a', b: '#e4d8bc', m: '#4e7470', s: '#cdbd9b', d: '#7a6650', l: '#8d7a62', t: '#b0746c' }, edge: '#2a1c1c', art: [...legsOf(sail, walk, step), [...sail, ...lick]] };
-  },
-  beetle: () => { // three knobs grown together, rowing on a row of bristles, one crooked stalk
-    const knobs = ['.........a...', '..hh.....a...', '.hhhh...a....', '.hddhhhaa....', 'hhdhhhdhhh...', 'hhhhhhddhhhh.', 'hpphhhhhhdhh.', 'hhhhpphhhpphh', '.nnnnnnnnnnn.'];
-    return { pal: { h: '#bca98a', d: '#7e6c56', p: '#4e7470', a: '#c67e68', n: '#5f4c44', l: '#8d7c60' }, edge: '#241818', art: [[...knobs, '.l.l..l.l..l.'], [...knobs, 'l..l.l..l.l..'], [...knobs, '..l.l..l..l..']] };
-  },
-  crab: () => { // a huddle of crooked chimneys on a frilled skirt
-    const stacks = ['.....rrr......', '.....ror......', '.....qpp.rrr..', '.rrr.ppp.ror..', '.ror.ppq.qpp..', '.qpppppppppp..', '.ppppqpppqppp.', 'cccppcccppccc.', 'ccccccccccccc.'];
-    return { pal: { p: '#b4705e', q: '#8a4a44', o: '#2a1418', r: '#d89a86', c: '#3f8a80', f: '#6ab0a0', glow: 'o' }, edge: '#241820', art: [[...stacks, 'f.f.ff.f.ff.f.'], [...stacks, '.f.ff.f.ff.f.f'], [...stacks, 'ff.f.ff.f.f.ff']] };
-  },
   wader: c => waderOf(c),
-  skimmer: () => ({ pal: { w: '#74bccf', d: '#4c93ac', t: '#3f7f98' }, edge: '#1c3a46', art: [
-    ['........w.......', '.......www......', '......wwwww.....', '.....wwdwwwww...', 'ttttwwwddwwwwww.', '.....wwdwwwww...', '......wwwww.....', '.......www......', '........w.......'],
-    ['................', '........w.......', '.......wwww.....', '.....wwdwwwww...', 'ttttwwwddwwwwww.', '.....wwdwwwww...', '.......wwww.....', '........w.......', '................'],
-    ['................', '.......www......', '......wwwww.....', '.....wwdwwwww...', 'ttttwwwddwwwwww.', '.....wwdwwwww...', '......wwwww.....', '.......www......', '................']] }),
   // ---- Tempus
   tortoise: () => { // a sundial on its back: the shadow of the fin goes round with the hours
     const body = ['........gg.........', '........ggg........', '.....sssgggs.......', '...ssssqgggsss.....', '..sssqsssssqssss...', '..ssssssqsssssss.hh', '.sssqsssssssqssshhk', '.bbbbbbbbbbbbbbbhhh']; return { pal: { g: '#b08c50', s: '#8c7f58', q: '#685d42', b: '#c2a880', h: '#b89a6a', k: '#1c1414', l: '#9a7c52', glow: 'k' }, edge: '#2c2018', art: [...legsOf(body, ['..ll....ll..hh.....', '.ll....ll...l......'], ['...ll....ll.hh.....', '...ll...ll..l......']), [...body, '..ll.....ll..h.....']] }; },

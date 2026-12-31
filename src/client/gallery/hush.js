@@ -8,8 +8,9 @@ import * as B from '../hushbeasts.js';
 import * as A from '../hushfoes.js';
 import * as P from '../hushplants.js';
 import * as Mo from '../hushmother.js';
-import { quiet } from '../hushquiet.js';
 import { artHush } from '../hushart.js';
+import { radio, partPic } from '../hushtaleart.js';
+import { gap } from '../gapart.js';
 import { thread, stakesIn } from '../hushshow.js';
 import { stamp } from '../dots.js';
 import { record } from '../apart.js';
@@ -18,7 +19,7 @@ import { paint, many } from './kit.js';
 // ---- animals: [name, pictures by number, options]
 const step = (f, ...l) => l[f % l.length];
 const beast = (name, how, o = {}) => [name, how, { d: 3, low: 2, ...o }], big = (name, how, o = {}) => beast(name, how, { d: 4, ...o });
-const foe = beast, boss = big;
+const foe = beast;
 
 // ---- pictures the art file keeps to itself: draw the planet with a made-up state and pick them out by their size
 const nobody = { id: 'nobody', x: -1e6, y: -1e6, area: 'planet', keys: {}, tools: [] }, quietShip = { touches: () => false, out: (x, y) => ({ x, y }) };
@@ -103,20 +104,12 @@ export default [
     foe('MOCK, AS A STUMP', () => A.mock('idle')), foe('MOCK', f => A.mock(step(f, 'a', 'b')), { n: 2, every: 10 }), foe('MOCK, CLAWING', f => A.mock(step(f, 'raise', 'claw')), { n: 2, every: 20 }),
     foe('TICK', f => A.tick(step(f, 'a', 'b')), { n: 2, every: 10 }), foe('TICK, LEAPING', f => A.tick(step(f, 'crouch', 'leap', 'pant')), { n: 3, every: 16 }),
   ]],
-  ['THE TWO BIG ONES', VALLEY, [
-    boss('MUFFLE', f => A.muffle(step(f, 'a', 'b')), { n: 2, every: 16 }), boss('MUFFLE, SITTING', () => A.muffle('sit')), boss('MUFFLE, SWELLING', () => A.muffle('swell')), boss('MUFFLE, DRAWING IN', () => A.muffle('draw')), boss('MUFFLE, FLAT', () => A.muffle('flat')),
-    boss('CLAPPER', f => A.clapper(step(f, 'a', 'b')), { n: 2, every: 14 }), boss('CLAPPER, TOLLING', () => A.clapper('toll')), boss('CLAPPER, SWINGING', f => A.clapper(step(f, 'sway0', 'sway1')), { n: 2, every: 8 }), boss('CLAPPER, RUSHING', f => A.clapper(step(f, 'run0', 'run1')), { n: 2, every: 6 }), boss('CLAPPER, RUNG', () => A.clapper('rung', 1)),
-  ]],
-  ['THE QUIET ONE', VALLEY, [
-    boss('THE QUIET ONE', f => quiet(step(f, 'stand', 'step')), { low: 3, n: 2, every: 14 }),
-    ...[['CROUCHING', 'crouch'], ['FLYING', 'fly'], ['STUCK', 'stuck'], ['RAISING', 'raise'], ['SWEEPING', 'sweep'], ['REARING', 'rear'], ['NODDING', 'nod']].map(([n, p]) => boss(`QUIET ONE, ${n}`, () => quiet(p), { low: 3, air: p === 'fly' ? 60 : 0 })),
-  ]],
   ['THE MOTHER', VALLEY, [
     ['THE MOTHER, ASLEEP', lies], ['THE MOTHER, STANDING', stands], head('HER HEAD, ASLEEP', 'sleep'), head('HER HEAD, LISTENING', 'open'), head('HER HEAD, ROARING', 'roar'),
     ['HER ANTLER', () => Mo.sheet()[3][1], { d: 4 }], ['GOLDEN CORD', () => Mo.cord(1, 2).c, { d: 4 }], ['CUT CORD', () => Mo.cord(1, 0).c, { d: 4 }],
   ]],
   ['THE EAST: ANIMALS', VIOLET, [
-    big('REED SLEEPER', f => A.sleeper(0, step(f, 'a', 'b'), 7), { n: 2, every: 20 }), big('REED SLEEPER, ASLEEP', () => A.sleeper(0, 'sleep', 0)), big('GREAT SLEEPER', () => A.sleeper(1, 'sleep', 2)),
+    big('REED SLEEPER', f => A.sleeper(0, step(f, 'a', 'b'), 7), { n: 2, every: 20 }), big('REED SLEEPER, ASLEEP', () => A.sleeper(0, 'sleep', 0)),
     ...[0, 1, 2, 3].map(k => big(`SHAGGY ${k + 1}`, f => A.thud(k, step(f, 'a', 'b')), { n: 2, every: 12 })), big('SHAGGY, HOPPING', () => A.thud(0, 'hop'), { air: 12 }),
     beast('RASP', f => A.rasp(f & 1), { n: 2, every: 5 }), beast('MIMIC', f => A.mimic(f % 3), { n: 3, every: 24 }),
     beast('MOTE BIRD', () => A.mote(0)), beast('MOTE BIRD, FLYING', f => A.mote(1 + (f & 1)), { n: 2, every: 5, air: 60 }),
@@ -125,13 +118,13 @@ export default [
   ['THE EAST: THINGS', VIOLET, [
     ...[0, 1, 2].map(i => big(`SINGING REED ${i + 1}`, f => A.tall(i, i === 1 ? 1 : 0, i === 1 ? (f % 3) - 1 : 0), i === 1 ? { n: 3, every: 4 } : {})),
     big('HOLLOW LOG', () => A.log(0, 0)), ...[0, 1, 2].map(k => big(`FELT WAD ${k + 1}`, () => A.wad(k))),
-    big('BELL STONE 1', () => A.stand(0, 0)), big('BELL STONE 2', () => A.stand(1, 0)), big('BELL STONE, RINGING', () => A.stand(2, 1)),
+    big('BELL STONE 1', () => A.stand(0, 0)), big('BELL STONE 2', () => A.stand(1, 0)),
     big('CHATTER SPRING', f => A.spout(f % 3), { n: 3, every: 8 }),
   ]],
   ['THINGS OF THE STORY', MEADOW, [
     ...[0, 1, 2].map(i => big(`FRUIT TREE ${i + 1}`, () => P.fruitTree(i, 4), { low: 3 })), big('FRUIT TREE, PICKED', () => P.fruitTree(0, 0), { low: 3 }),
     big('POD BUSH', () => P.podBush(3), { low: 3 }), big('POD BUSH, PICKED', () => P.podBush(0), { low: 3 }),
-    big('SEED BELLS', f => P.bells(step(f, 0, 1, 0, -1), false), { low: 3, n: 4, every: 10 }), big('SEED BELLS, KNOWN', () => P.bells(0, true), { low: 3 }),
+    big('SEED BELLS', f => P.bells(step(f, 0, 1, 0, -1), false), { low: 3, n: 4, every: 10 }),
     big('THE GREAT EGG', () => P.nest(false), { low: 3 }), big('THE EGG, HATCHED', () => P.nest(true), { low: 3 }), big('OLD STRING', () => P.peg(), { low: 3 }),
     ['GOLD STRING', string], big('STRING STAKE', () => A.stake(0)), ...[0, 1, 2, 3].map(chime),
     big('BOUNCE CAP', f => P.spring(step(f, 0, 0, 0, 1)), { low: 3, n: 4, every: 14 }),
@@ -155,5 +148,7 @@ export default [
   ['THE QUIET FLAT', FLAT, grow('mute', ['bole', 0, 1, 2, 4], ['shelf', 0, 2], ['puff', 0, 1], ['thread', 0, 1])],
   ['THINGS TO FIND', null, [
     ['FRUIT', () => P.fruit(), { d: 4, low: 3 }], ['AIR POD', () => P.pod(), { d: 4, low: 3 }], ['HEART BERRY', () => A.berry(), { d: 3, low: 2 }], ['FLUFF', () => A.fluff(0), { d: 3, low: 2 }],
+    ['OLD RADIO', f => radio(f & 1), { d: 4, low: 3, n: 2, every: 14 }], ...['TAIL FIN', 'FUEL PUMP', 'ENGINE COIL', 'SHIP HORN'].map((n, k) => [n, () => partPic(k), { d: 4, low: 3 }]),
+    ['THE GAP, WALKING', f => gap('calm', f, f), { d: 6, n: 2, every: 12 }], ['THE GAP, LISTENING', f => gap('listen', 0, f), { d: 6, n: 2, every: 8 }], ['THE GAP, CHASING', f => gap('chase', f, f), { d: 6, n: 2, every: 8 }], ['THE GAP, FOLDED', () => gap('fold'), { d: 6 }],
   ]],
 ];

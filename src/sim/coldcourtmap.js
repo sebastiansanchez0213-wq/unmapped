@@ -157,7 +157,7 @@ export const SLED_RUN = [[12900, 2960], [12600, 3600], [12500, 4200], [12960, 50
 
 /** How much of each thing you cannot walk through: [half its width, depth]. 0: you walk over it. */
 export const BODY = {
-  gloom: [14, 14], dead: [10, 10], stump: [26, 18], cap: [0, 0], serac: [56, 34], blade: [20, 14], basalt: [44, 26], geyser: [28, 20], moss: [0, 0], reed: [0, 0], block: [36, 24], boulder: [34, 22], driftwood: [50, 12], rib: [14, 12], kelp: [0, 0], nameplate: [0, 0],
+  gloom: [14, 14], dead: [10, 10], stump: [26, 18], cap: [0, 0], serac: [56, 34], blade: [20, 14], basalt: [44, 26], geyser: [28, 20], moss: [0, 0], reed: [0, 0], block: [36, 24], boulder: [34, 22], sitstone: [54, 26], driftwood: [50, 12], rib: [14, 12], kelp: [0, 0], nameplate: [0, 0],
   pine: [15, 16], rock: [38, 26], shard: [26, 20], berry: [0, 0], house: [44, 40], big: [76, 54], tower: [150, 96], lampost: [6, 6], barrel: [14, 12], sledge: [24, 12], home: [150, 90], board: [8, 8], firepit: [58, 30], woodpile: [84, 34], trestle: [34, 18], log: [30, 16], cart: [30, 20], well: [34, 26], stove: [46, 34], snowman: [20, 14], statue: [120, 70], pillar: [34, 28],
   cauldron: [104, 60], hearth: [300, 50], table: [0, 0], plates: [56, 36], sack: [48, 34], carrot: [150, 34], tubs: [70, 44], basket: [52, 34], bench: [170, 34], rack: [30, 24], machine: [36, 26], stand: [30, 22], suit: [74, 44], easel: [90, 24], shieldrack: [90, 28], bunk: [92, 36], ministove: [90, 50], boiler: [66, 40], crate: [26, 22], cask: [40, 30], minitable: [44, 24], throne: [170, 90], chair: [70, 50], candle: [22, 18], bed: [380, 210], mast: [16, 14], soap: [40, 28], sign: [60, 10], tusker: [96, 40], curtain: [30, 14], umbrella: [44, 30], cushion: [0, 0], snowbank: [0, 0], fence: [0, 0], fern: [0, 0],
 };
@@ -194,6 +194,8 @@ const SET = [ // placed by hand
   T('plates', 7000, 3330, 0), T('plates', 8600, 3350, 1), T('cask', 6930, 2380, 0), T('cask', 8670, 2560, 1), T('crate', 7010, 2430, 0), T('snowbank', 6960, 3000, 1), T('snowbank', 8650, 2880, 2), T('candle', 7440, 3500), T('candle', 8160, 3500), T('sack', 7240, 3560, 2), T('sack', 8380, 3570, 0),
   T('chair', 7300, 2780, 0), T('chair', 7560, 2770, 1), T('chair', 8040, 2770, 0), T('chair', 8300, 2780, 1), T('candle', 6930, 3560), T('candle', 8670, 3560),
   T('tusker', 2240, 2300),
+  // round the hot stone, at the end of the springs: a broken ring of basalt that keeps the wind off it, open to the west and the south
+  T('basalt', 16590, 6690, 1), T('basalt', 16760, 6650, 2), T('basalt', 16930, 6720, 0), T('basalt', 17010, 6860, 3), T('geyser', 16420, 6780, 0), T('geyser', 17020, 7030, 1), T('geyser', 16560, 7130, 1, true), T('moss', 16530, 6860, 0), T('moss', 16610, 6980, 2), T('moss', 16840, 6990, 1), T('moss', 16880, 6830, 3), T('moss', 16480, 6990, 3), T('cap', 16690, 6740, 2), T('cap', 16940, 6930, 0),
   // towers
   T('tower', 4300, 1560, 0), T('tower', 11160, 1560, 1), T('tower', 4300, 6690, 2), T('tower', 11160, 6690, 3), T('tower', 7470, 6700, 4), T('tower', 8130, 6700, 4, true),
 ];
@@ -238,7 +240,7 @@ export function things() {
     else if (kind === 'wood') { if (r < (wood - 0.24) * 1.35) put('gloom', 4); else if (r > 0.955) put('dead', 3); else if (r > 0.925) put('stump', 2); else if (r > 0.86) put('cap', 3); }
     else if (kind === 'glacier') { if (crevasse(x, y) || crevasse(x + 60, y) || crevasse(x - 60, y) || crevasse(x, y - 50)) continue; if (r < (wood - 0.42) * 0.9) put('serac', 4); else if (r > 0.95) put('blade', 3); else if (r > 0.92) put('snowbank', 3); }
     else if (kind === 'springs') { const p = pool(x, y) || pool(x + 60, y) || pool(x - 60, y); if (p) { if (r > 0.93) put('geyser', 2); } else if (r < (wood - 0.42) * 0.8) put('basalt', 4); else if (r > 0.955) put('geyser', 2); else if (r > 0.80) put('moss', 4); }
-    else if (kind === 'shore') { if (r < 0.05) put('boulder', 3); else if (r < 0.085) put('driftwood', 3); else if (r < 0.10) put('rib', 2); else if (r > 0.88) put('kelp', 3); }
+    else if (kind === 'shore') { if (r < 0.05) put('boulder', 3); else if (r < 0.085) put('driftwood', 3); else if (r < 0.10) put('rib', 2); else if (r < 0.108) put('sitstone', 1); else if (r > 0.88) put('kelp', 3); }
     else if (r < (wood - 0.56) * 1.3) list.push(T('pine', x, y, [0, 1, 2, 0, 3, 5][Math.floor(v * 6)], flip)); else if (r > 0.972) put('rock', 5); else if (r > 0.95) put('berry', 3); else if (r > 0.90) put('fern', 4); else if (r > 0.87) put('snowbank', 3);
   }  made = new Map();
   const cell = (x, y) => { const k = Math.floor(y / 512) * 100 + Math.floor(x / 512); if (!made.has(k)) made.set(k, { all: [], solid: [] }); return made.get(k); };

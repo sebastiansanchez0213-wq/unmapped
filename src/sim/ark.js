@@ -10,7 +10,7 @@ import { shipPlace } from './primer.js';
 
 // every species: [name, how it is built, its colour]
 const LIVES = {
-  Coldcourt: [['FROST TUSKER', 'beast', [128, 92, 140]], ['ICE HOUND', 'beast', [160, 196, 236]], ['SNOW JELLY', 'ghost', [190, 220, 250]], ['BURROWER', 'worm', [214, 224, 246]], ['LAKE EEL', 'worm', [80, 120, 190]], ['SHORE CRAB', 'scuttle', [92, 176, 180]], ['FROST MOTH', 'fly', [150, 200, 240]]],
+  Coldcourt: [['FROST TUSKER', 'beast', [128, 92, 140]], ['ICE HOUND', 'beast', [160, 196, 236]], ['SNOW JELLY', 'ghost', [190, 220, 250]], ['FROST MOTH', 'fly', [150, 200, 240]]],
   Fathom: [['MURRIN', 'ghost', [138, 150, 226]], ['BONE EEL', 'worm', [150, 96, 200]], ['SAND MOUTH', 'snail', [70, 84, 190]], ['BLIND CRUSHER', 'beast', [92, 130, 214]], ['GLASS NEEDLE', 'star', [190, 226, 255]], ['SILVER FISH', 'fish', [184, 204, 236]]],
   Hush: [['CUB', 'beast', [232, 120, 160]], ['LONGNECK', 'beast', [224, 150, 72]], ['BURL', 'beast', [84, 100, 176]], ['LANTERN MOTH', 'fly', [255, 216, 130]], ['YOWL', 'beast', [120, 124, 190]], ['SHRILL', 'fly', [236, 120, 130]], ['NOISE TICK', 'scuttle', [90, 220, 190]]],
   Corona: [['RIBROLLER', 'wheel', [236, 120, 110]], ['CRESTWHEEL', 'wheel', [240, 170, 90]], ['NEEDLEFIN', 'fish', [150, 220, 255]], ['TWIN ORRERY', 'fly', [180, 160, 255]],
@@ -19,28 +19,28 @@ const LIVES = {
     ['DEEP STAR', 'star', [255, 150, 120]], ['SIPHON', 'plant', [150, 120, 210]], ['LEVIATHAN', 'worm', [90, 130, 170]]],
   Stormloom: [['PUFFMOTH', 'fly', [240, 216, 236]], ['NEEDLEBILL', 'fly', [92, 224, 208]], ['SKYRAY', 'fish', [120, 136, 216]], ['LANTERN JELLY', 'ghost', [255, 160, 180]], ['SAIL SERPENT', 'worm', [88, 200, 128]], ['CLOUDWING', 'fly', [108, 176, 236]],
     ['SEEDWHALE', 'fish', [92, 136, 176]], ['THUNDERBEAK', 'fly', [92, 72, 152]], ['PINWHEEL', 'wheel', [240, 124, 76]], ['DUSTWINGS', 'fly', [255, 240, 176]], ['SNAILOON', 'snail', [232, 120, 140]], ['GLASSFLY', 'fly', [180, 240, 255]], ['TWIN KITE', 'fly', [240, 120, 200]]],
-  Flesheng: [['MEATMITE', 'scuttle', [200, 110, 110]], ['SHOK', 'fish', [220, 90, 80]], ['WRANGLER', 'beast', [150, 60, 70]], ['PEST', 'scuttle', [190, 80, 100]]],
+  Flesheng: [['SHOK', 'fish', [220, 90, 80]], ['PEST', 'scuttle', [190, 80, 100]]],
   Osseon: [['STILTON', 'spider', [220, 210, 190]], ['ACID RAY', 'fish', [120, 230, 190]], ['SOULMAW', 'beast', [226, 216, 190]]],
-  Tempus: [['LUSK', 'star', [190, 170, 240]], ['FRAGSENSE', 'fly', [196, 150, 255]], ['ALLAY GHOST', 'ghost', [190, 220, 255]], ['THE PAUSE', 'spider', [92, 70, 124]], ['IVORY WORM', 'worm', [236, 228, 200]]],
+  Tempus: [['LUSK', 'star', [190, 170, 240]], ['THE PAUSE', 'spider', [92, 70, 124]], ['IVORY WORM', 'worm', [236, 228, 200]]],
   Vigil: [['VEYL', 'ghost', [230, 220, 240]], ['VIGIL GRAZER', 'beast', [180, 200, 220]], ['VESPER', 'fly', [240, 150, 210]]],
   Gambit: [['PAWNLING', 'hop', [236, 228, 208]], ['CHECKER BEETLE', 'scuttle', [60, 56, 66]], ['KNIGHT MOTH', 'fly', [230, 222, 200]], ['ROOK CRAB', 'scuttle', [200, 190, 170]], ['BOARD PIGEON', 'fly', [150, 146, 160]]],
-  Circuitra: [['CURSOR MOUSE', 'hop', [200, 240, 255]], ['PIXEL CRAB', 'scuttle', [90, 220, 140]], ['GLOWFLY', 'fly', [255, 240, 120]], ['SOLDER SNAIL', 'snail', [180, 190, 200]],
+  Circuitra: [['CURSOR MOUSE', 'hop', [200, 240, 255]], ['GLOWFLY', 'fly', [255, 240, 120]], ['SOLDER SNAIL', 'snail', [180, 190, 200]],
     ['HOVER DRONE', 'fly', [120, 160, 200]], ['BUG', 'scuttle', [230, 80, 60]], ['WIRE SNAKE', 'worm', [240, 180, 60]], ['STATIC MOTH', 'fly', [170, 170, 220]]],
   Doodlum: [['PAPER CRANE', 'fly', [250, 250, 244]], ['SKETCH RABBIT', 'hop', [220, 216, 206]], ['DOODLE SNAIL', 'snail', [140, 200, 240]], ['SCRIBBLE BIRD', 'fly', [240, 120, 140]],
     ['PAINT BUG', 'scuttle', [140, 220, 90]], ['DOODLE HOUND', 'beast', [80, 76, 90]], ['INK BAT', 'fly', [50, 44, 80]]],
   Hollowhall: [['CANDLE SOUL', 'ghost', [255, 220, 150]], ['GHOST STAG', 'beast', [225, 216, 214]], ['SPIRIT MOUSE', 'hop', [200, 196, 230]], ['GRAVE CROW', 'fly', [96, 90, 130]], ['GHOST MOLE', 'hop', [170, 160, 170]]],
-  Derma: [['KNUCKLE HULK', 'beast', [200, 112, 108]], ['GAPING MOUND', 'snail', [170, 84, 92]], ['BRISTLE BULL', 'beast', [150, 90, 80]], ['DERMA TICK', 'scuttle', [190, 130, 100]], ['CRAWLING SPINE', 'worm', [214, 120, 112]], ['STARER', 'spider', [200, 112, 108]], ['LISTENER', 'ghost', [220, 148, 134]], ['LEAPER', 'scuttle', [200, 96, 100]],
+  Derma: [['DERMA TICK', 'scuttle', [190, 130, 100]], ['CRAWLING SPINE', 'worm', [214, 120, 112]], ['STARER', 'spider', [200, 112, 108]], ['LISTENER', 'ghost', [220, 148, 134]], ['LEAPER', 'scuttle', [200, 96, 100]],
     ['PORELING', 'ghost', [232, 168, 150]], ['SKIN MOTH', 'fly', [236, 190, 170]], ['PORE WORM', 'worm', [210, 120, 130]], ['DUST MITE', 'scuttle', [216, 190, 150]], ['FUZZ HOPPER', 'hop', [200, 150, 120]],
     ['HAND SPIDER', 'spider', [204, 114, 108]], ['EAR CRAWLER', 'scuttle', [224, 140, 128]], ['FINGERLING', 'worm', [240, 172, 158]], ['BLINKER', 'ghost', [204, 114, 108]], ['MOUTHLET', 'hop', [190, 70, 80]], ['TONGUE SLUG', 'snail', [236, 150, 150]],
     ['NAIL BEETLE', 'scuttle', [250, 212, 208]], ['NOSE SNUFFLER', 'beast', [220, 140, 124]], ['TOOTH TICK', 'scuttle', [244, 236, 216]], ['EYELID MOTH', 'fly', [216, 128, 118]], ['SKIN MITE', 'scuttle', [190, 100, 96]]],
   Lethe: [['BONE BIRD', 'fly', [236, 230, 214]], ['KEEPER', 'ghost', [232, 224, 216]], ['PALE MOTH', 'fly', [240, 232, 226]], ['VELVET HARE', 'hop', [170, 50, 66]], ['WICK SNAIL', 'snail', [244, 214, 150]], ['QUIET DEER', 'beast', [214, 196, 190]], ['KEYHOLE BEETLE', 'scuttle', [212, 168, 72]], ['RIBBON ADDER', 'worm', [224, 72, 112]], ['CANDLE WALKER', 'ghost', [236, 224, 204]], ['CLOCK MOUSE', 'hop', [168, 160, 180]], ['AIR KOI', 'fly', [240, 144, 76]], ['PARASOL CRANE', 'beast', [140, 44, 72]], ['BUTTON MITE', 'scuttle', [92, 124, 204]], ['PORCH CAT', 'beast', [90, 70, 110]], ['VELVET STAG', 'beast', [156, 36, 56]], ['LAMPLOOKER', 'scuttle', [190, 60, 80]],
     ['GRINNER', 'beast', [214, 200, 196]], ['FIVE LEGS', 'spider', [200, 180, 186]], ['LONG NECK', 'beast', [190, 150, 150]], ['EAR MOTH', 'fly', [224, 170, 170]], ['THE LOOKERS', 'ghost', [232, 224, 216]], ['BACKWARDS ONE', 'beast', [150, 110, 130]], ['PALE FEEDERS', 'worm', [236, 228, 220]], ['WRONG STAG', 'beast', [120, 50, 66]]],
-  Empyrean: [['HALO STRIDER', 'spider', [255, 232, 170]], ['SERAPH JELLY', 'ghost', [230, 220, 255]], ['EYE WHEEL', 'wheel', [255, 210, 90]], ['CHOIR WORM', 'worm', [250, 236, 214]], ['TOWER SNAIL', 'snail', [214, 190, 240]], ['WINGED KNOT', 'fly', [255, 250, 236]], ['WOOL GOAT', 'beast', [228, 214, 184]], ['YARN SNAIL', 'snail', [200, 80, 90]], ['LANE BIRD', 'fly', [74, 138, 154]], ['POTCRAB', 'scuttle', [224, 122, 74]]],
+  Empyrean: [['HALO STRIDER', 'spider', [255, 232, 170]], ['SERAPH JELLY', 'ghost', [230, 220, 255]], ['EYE WHEEL', 'wheel', [255, 210, 90]], ['CHOIR WORM', 'worm', [250, 236, 214]], ['TOWER SNAIL', 'snail', [214, 190, 240]], ['WINGED KNOT', 'fly', [255, 250, 236]], ['WOOL GOAT', 'beast', [228, 214, 184]], ['YARN SNAIL', 'snail', [200, 80, 90]], ['LANE BIRD', 'fly', [74, 138, 154]], ['POTCRAB', 'scuttle', [224, 122, 74]], ['STITCHER', 'spider', [122, 84, 128]]],
 };
 
 // where each item comes from; anything not named here waits in Empyrean
 const FROM = {
-  Flesheng: 'white_tissue tree_blood ocean_blood meatmite_treat mite_meat shok_meat',
+  Flesheng: 'white_tissue tree_blood ocean_blood shok_meat',
   Corona: 'sample_pulse_bulb sample_orrery_bulb sample_fan_pearl sample_gristle_pearl sample_skitterleg sample_stalkcoil sample_tumor_lump sample_sac_fluid sample_suture_thread sample_bruise_jelly sample_fat_cell sample_nodule sample_clot_chunk sample_scab sample_blister_fluid sample_cyst_pearl sample_cilia_strand sample_pacemaker plateletswarm snail_meat',
   Osseon: 'sample_soul_glass sample_soul_ember sample_acid_pearl sample_fen_coral sample_lure_bulb sample_soul_cap sample_tide_orb sample_tide_pass sample_soul_crescent sample_eclipse_stone',
   Stormloom: 'sample_cloud_bloom sample_orchard_amber sample_storm_glass sample_gas_pearl',
@@ -77,13 +77,17 @@ function fill(state, key) {
   state.ark ??= { got: {}, done: false };
   if (state.ark.got[key]) return false;
   state.ark.got[key] = true;
-  if (!state.ark.done && count(state) === tubes().length) {
+  finish(state);
+  return true;
+}
+/** Every tube full? (Asked now and then as well: a kind may have left the game since it was saved.) */
+function finish(state) {
+  if (state.ark && !state.ark.done && count(state) === tubes().length) {
     state.ark.done = true;
     for (const p of Object.values(state.players)) {
       p.talk = { n: (p.talk?.n ?? 0) + 1, lines: ['UNMAPPED+ COMPLETE.', 'Every item, and one of every living thing, safe in its tube.', 'You have finished literally everything there is.'] };
     }
   }
-  return true;
 }
 
 /** Where the unfilled places of this world are, near the ship: [{ ...tube, x, y }]. */
@@ -135,6 +139,7 @@ export function arkCommand(state, player, c) {
 /** Anything the crew carry goes into its tube by itself. */
 export function arkTick(state) {
   if (!open(state) || state.tick % 25 || !state.primer) return;
+  finish(state);
   const p = state.primer;
   for (const id of [...p.bag, ...p.cargo ?? [], ...p.tools]) {
     if (ITEMS[id] && fill(state, `item:${id}`)) {

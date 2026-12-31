@@ -4,7 +4,7 @@
 import { picture, stamp, tone, mix, hash, rect, dot, get, quad, poly } from './dots.js';
 import { band, planks, boards, plaster, brick, stone, tile, slate } from './veldthouses.js';
 import { prop, goatArt, FOOTP } from './veldtprops.js';
-import { doll, strings } from './veldtdolls.js'; import { KINDS } from '../sim/veldttown.js';
+import { doll, strings, TIED } from './veldtdolls.js'; import { KINDS } from '../sim/veldttown.js';
 import { roomAt } from '../sim/veldtrooms.js';
 import { night, bareNow, done } from '../sim/veldt.js';
 
@@ -85,7 +85,7 @@ export function paint(ctx, ws, cx, cy, clock, p) {
 export function standing(ctx, ws, cx, cy, clock, p) {
   const R = roomAt(p.x, p.y), list = []; if (!R) return list;
   for (const i of R.items) { const c = i.w ? piece(i.k, i.v) : null; if (c) list.push({ y: R.y + i.y - 26, draw: () => stamp(ctx, c, R.x + i.x, R.y + i.y + FOOTP * 4 - (ART[i.k] ? 4 : 0), cx, cy) }); }
-  for (const q of R.folk) { const qi = ['gate', 'wool', 'dye', 'loom'].indexOf(q.q), cut = ws.snip?.[q.i], free = !!cut || done(ws, qi), late = cut ? ws.t - cut : 999, ks = KINDS[q.q] ?? KINDS.gate, c = doll(ks[q.i % ks.length], q.q ?? 'gate', q.i % 6, free ? (late < 130 ? 'sit' : 'look') : 'work', Math.floor((clock + q.i * 13) / (free ? 22 : 11)) % 4); list.push({ y: q.y - 26, draw: () => { stamp(ctx, c, q.x, q.y + 8, cx, cy, 2, q.flip); if (!free) strings(ctx, q.x, q.y - 72, cx, cy, clock + q.i * 17, 0); } }); }
+  for (const q of R.folk) { const qi = ['gate', 'wool', 'dye', 'loom'].indexOf(q.q), cut = ws.snip?.[q.i], free = !!cut || done(ws, qi), late = cut ? ws.t - cut : 999, ks = KINDS[q.q] ?? KINDS.gate, c = doll(ks[q.i % ks.length], q.q ?? 'gate', q.i % 6, free ? (late < 130 ? 'sit' : 'look') : 'work', Math.floor((clock + q.i * 13) / (free ? 22 : 11)) % 4); list.push({ y: q.y - 26, draw: () => { stamp(ctx, c, q.x, q.y + 8, cx, cy, 2, q.flip); if (!free) strings(ctx, q.x, q.y - TIED, cx, cy, clock + q.i * 17, 0); } }); }
   return list;
 }
 /** At night the corners are dark; the lamp and the stove keep their light. */

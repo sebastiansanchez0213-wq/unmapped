@@ -9,6 +9,7 @@ const FIGHTS = [
   { planet: 'Flesheng', flag: 'shokkingBeaten', at: ws => ws.king && [ws.king.x, ws.king.y - 40] },
   { planet: 'Osseon', flag: 'slain', at: ws => ws.fight && [ws.fight.mx, ws.fight.my - 50] },
   { planet: 'Osseon', flag: 'seaBeaten', at: ws => ws.tide && [ws.tide.x, ws.tide.y - 60] },
+  { planet: 'Derma', flag: 'parasiteBeaten', at: ws => ws.worm && ws.worm.t > 0 && [ws.worm.x + 12000, ws.worm.y + 15660] },
   { planet: 'Tempus', flag: 'pauseBeaten', at: ws => ws.freeze?.boss && [ws.freeze.boss.coreX, ws.freeze.boss.coreY - 40] },
 ];
 const GLINT = 360, GLINT_FOR = 70, DIP = 950, DIP_FOR = 60;

@@ -1,11 +1,10 @@
 // How Flesheng looks: the ground (Flesheng.java's own painter), the living ground and trees (the game's pictures),
-// the shok, the Wrangler and the map.
+// the shok and the map.
 
 import { spurts } from './fleshgore.js';
 import { VIEW_W, VIEW_H } from '../sim/space.js';
 import * as L from '../sim/fleshland.js';
 import * as F from '../sim/flesheng.js';
-import * as M from '../sim/mites.js';
 import { paintKingGround, paintKing, hudKing } from './shokkingart.js';
 import { shokFrame, swing, slither } from './shokart.js';
 import { rgb } from './g.js';
@@ -22,8 +21,8 @@ import * as Be from './fleshbeasts.js';
 
 const FLAT = { vert: 1, socket: 1, pit: 1, basin: 1 };
 /** How far to either side of its foot a thing hides you, and how wide its shadow is. */
-const HIDES = { red: 112, grove: 64, rib: 72, vessel: 76, white: 70, elder: 270, log: 210, post: 50, curtain: 134, papilla: 84, leaf: 190, mound: 170, tallow: 90, tooth: 56, femur: 60, clot: 130, harp: 170, knot: 116, sponge: 72, fan: 110, comb: 150, shell: 114 };
-const SHADOW = { red: 150, grove: 88, white: 130, rib: 70, stub: 64, vessel: 170, tuft: 48, bit: 60, elder: 420, log: 400, post: 140, papilla: 150, leaf: 390, mound: 350, tallow: 220, tooth: 140, femur: 110, clot: 260, harp: 370, knot: 280, sponge: 170, fan: 70, comb: 310, shell: 240 };function pictureOf(t, ws) {
+const HIDES = { red: 112, grove: 64, rib: 72, vessel: 76, white: 70, elder: 270, log: 210, post: 50, curtain: 134, papilla: 84, leaf: 190, clot: 130, harp: 170, knot: 116, fan: 110, comb: 150, shell: 114 };
+const SHADOW = { red: 150, grove: 88, white: 130, rib: 70, stub: 64, vessel: 170, tuft: 48, bit: 60, elder: 420, log: 400, post: 140, papilla: 150, leaf: 390, clot: 260, harp: 370, knot: 280, fan: 70, comb: 310, shell: 240 };function pictureOf(t, ws) {
   if (t.k === 'red') return Fl.tree(t.v, t.c, ws.cut[t.id]);
   if (t.k === 'grove') return Fl.ringTree(t.v, ws.cut[t.id]);
   if (t.k === 'white') return Fl.coral(t.v, ws.cut[t.id]);
@@ -38,7 +37,7 @@ function stands(g, ws, camX, camY, viewer, beasts) {
   const ctx = g.ctx, aboard = viewer && viewer.area !== 'planet', vx = viewer?.x ?? -1e6, vf = (viewer?.y ?? 0) + L.FOOT, next = new Map();
   let list = L.thingsIn(camX - 360, camY - 40, camX + VIEW_W + 360, camY + VIEW_H + 700); if (aboard) list = list.filter(t => !L.underShip(ws.up, t.x, t.y));
   list.sort((a, b) => a.y - b.y); for (const t of list) if (FLAT[t.k]) put(ctx, t, ws, camX, camY); else if (SHADOW[t.k]) shade(ctx, t.x, t.y, SHADOW[t.k], camX, camY);
-  front = list.filter(t => !FLAT[t.k]); const hurry = performance.now() + 26, seen = aboard ? [] : [[vx, vf]]; if (!['hidden', 'opening'].includes(ws.wr.state)) seen.push([ws.wr.x, ws.wr.y + 34]); // (you, and what hunts you, show through)
+  front = list.filter(t => !FLAT[t.k]); const hurry = performance.now() + 26, seen = aboard ? [] : [[vx, vf]]; // (you show through)
   let n = 0; beasts.sort((a, b) => a.y - b.y); const until = y => { while (n < beasts.length && beasts[n].y <= y) beasts[n++].draw(); };
   for (const t of front) {
     until(t.y); const key = `${t.k}${t.v}${t.c}`; if (!warm.has(key)) { if (performance.now() > hurry) continue; warm.add(key); }
@@ -133,56 +132,18 @@ function bar(g, x, y, part) {
   g.fill(x - 25, y + 1, 50 * Math.max(0, Math.min(1, part)), 5);
 }
 
-// ---- the Wrangler ----
-
-/** One of its pictures with its foot at (x, y) on the screen, snapped to the world's dots; `part` of it shows. */
+/** A picture with its foot at (x, y) on the screen, snapped to the world's dots; `part` of it shows. */
 function show(ctx, c, x, y, camX, camY, d, { flip = false, part = 1, flat = 1 } = {}) {
   const w = c.width * d, rows = Math.max(1, Math.round(c.height * part)), h = Math.round(c.height * flat) * d * part, X = Math.round((x - w / 2) / d) * d - camX, Y = Math.round((y - h) / d) * d - camY;
   ctx.imageSmoothingEnabled = false; ctx.save(); ctx.translate(flip ? X + w : X, Y); if (flip) ctx.scale(-1, 1); ctx.drawImage(c, 0, 0, c.width, rows, 0, 0, w, h); ctx.restore();
-}
-function holeOf(ctx, ws, camX, camY) {
-  const w = ws.wr;
-  if (w.state !== 'hidden') {
-    const wide = w.state === 'opening' ? w.t / 25 : w.state === 'sinking' ? 1 - w.t / 42 : 1;
-    stamp(ctx, Be.hole(Math.max(0, Math.min(5, Math.round(wide * 5)))), w.mx, w.my + 52, camX, camY);
-  }
-}
-function drawWrangler(g, ws, camX, camY, clock) {
-  const w = ws.wr, ctx = g.ctx;
-  if (w.state !== 'hidden' && w.state !== 'opening') {
-    const x = w.x - camX, y = w.y - camY;
-    apart('wrangler', () => {
-      const pose = w.state === 'windup' || w.state === 'shooting' ? 'rear' : w.state === 'lunging' || w.state === 'sprawled' ? 'lunge' : w.state === 'hunting' || w.state === 'returning' ? `walk${Math.floor(clock / 9) % 2}` : 'walk0';
-      const up = w.state === 'emerging' ? Math.min(1, w.t / 52) : w.state === 'sinking' ? Math.max(0, 1 - w.t / 42) : 1;
-      if (up === 1) shade(ctx, w.x, w.y + 20, 170, camX, camY);
-      if (up > 0.04) show(ctx, Be.wrangler(pose), w.x, w.y + 36 - (up < 1 ? 18 : 0), camX, camY, 3, { flip: (w.dx ?? -1) > 0, part: up, flat: w.state === 'sprawled' ? 0.72 : 1 });
-      if (w.state === 'windup') g.label('!', x, y - 200, 3, rgb(255, 90, 80));
-      if (w.state === 'sprawled') {
-        g.label(`HOLD E  ${w.wounds}/3`, x, y - 130, 1, '#fff');
-        if (w.hold > 0) bar(g, x, y - 118, w.hold / 35);
-      }
-    });
-  }
-  if (ws.blob) show(ctx, Be.gob(), ws.blob[0], ws.blob[1] + 20, camX, camY, 4);
 }
 // ---- the world ----
 
 let last = { clock: 0, viewer: null, ws: null };
 
-const kindOf = m => (m.trust >= M.FRIEND ? 'friend' : m.trust >= M.TAME ? 'tame' : 'wild');
 function smallLife(g, ws, camX, camY, clock) {
   const ctx = g.ctx, out = [];
-  for (const t of M.treatsNear(ws, camX + VIEW_W / 2, camY + VIEW_H / 2, 700)) out.push({ y: t.y + 6, draw: () => apart(`treat ${t.x},${t.y}`, () => show(ctx, Be.treat(), t.x, t.y + 12, camX, camY, 3)) });
-  for (const m of Object.values(ws.mites ?? {})) {
-    if (m.x < camX - 40 || m.y < camY - 40 || m.x > camX + VIEW_W + 40 || m.y > camY + VIEW_H + 40) continue;
-    out.push({ y: m.y + 12, draw: () => apart(`mite ${Object.values(ws.mites).indexOf(m)}`, () => {
-      ctx.fillStyle = 'rgba(34,10,34,0.32)'; ctx.fillRect(Math.round(m.x / 3) * 3 - 12 - camX, Math.round(m.y / 3) * 3 + 9 - camY, 27, 6);
-      if (m.mode === 'curled') return show(ctx, Be.curled(kindOf(m)), m.x, m.y + 21, camX, camY, 3);
-      const step = m.mode === 'graze' ? Math.floor(clock / 24) % 2 : Math.floor(m.step / 3) % 2; // (they face up when heading is -90)
-      show(ctx, Be.mite(step, ((Math.round((m.h + 90) / 45) % 8) + 8) % 8, kindOf(m)), m.x, m.y + 32, camX, camY, 3);
-    }) });
-  }
-  for (const q of ws.pests ?? []) out.push({ y: q.y + 8, draw: () => apart(`pest ${ws.pests.indexOf(q)}`, () => show(ctx, Be.pest(Math.floor(clock / 6) % 2, q.pale ? 1 : 0, q.flash > 0 ? 1 : 0), q.x, q.y + 9, camX, camY, 3, { part: Math.max(0.1, Math.min(1, q.age / 22)) })) });
+  for (const q of ws.pests ?? []) out.push({ y: q.y + 8, draw: () => apart(`pest ${ws.pests.indexOf(q)}`, () => show(ctx, Be.pest(q.den && !q.up ? (q.still ? 0 : Math.floor(clock / 12) % 2) : Math.floor(clock / 6) % 2, q.pale ? 1 : 0, q.flash > 0 ? 1 : 0), q.x, q.y + 9, camX, camY, 3, { part: Math.max(0.1, Math.min(1, q.age / 22)) })) });
   return out;
 }
 export function paintFlesheng(g, ws, camX, camY, clock, viewer) {
@@ -196,11 +157,9 @@ export function paintFlesheng(g, ws, camX, camY, clock, viewer) {
   for (const p of L.patchesIn(ws.up, camX - 300, camY - 300, camX + VIEW_W + 300, camY + VIEW_H + 300)) {
     drawRaw(ctx, p, camX, camY, clock);
   }
-  holeOf(ctx, ws, camX, camY); const beasts = smallLife(g, ws, camX, camY, clock);
-  if (!['hidden', 'opening'].includes(ws.wr.state)) beasts.push({ y: ws.wr.y + 34, draw: () => drawWrangler(g, ws, camX, camY, clock) });
-  stands(g, ws, camX, camY, viewer, beasts);
-  if (ws.blob) show(ctx, Be.gob(), ws.blob[0], ws.blob[1] + 20, camX, camY, 4);
+  stands(g, ws, camX, camY, viewer, smallLife(g, ws, camX, camY, clock));
   paintKingGround(g, ws, camX, camY, clock, viewer ? [viewer] : []);
+  for (const [at, words, up] of [[ws.fed, 'OPEN: HOLD E', 170], [ws.soft, 'SOFT: HOLD E', 245], [ws.loose, 'THIS END IS STILL TIED', 60]]) if (at) g.label(words, at.x - camX, at.y - camY - up, 1, rgb(255, 214, 190));
   if (ws.shok) apart('shok', () => drawShok(g, ws.shok, camX, camY, clock));
   paintKing(g, ws, camX, camY, clock, viewer);
   ctx.imageSmoothingEnabled = smooth;
@@ -274,9 +233,14 @@ export function hudFlesheng(g) {
   }
   if (!open) return;
   g.color(20, 0, 6, 220);
-  g.fill(MAP_X - 8, MAP_Y - 28, MAP_W + 16, MAP_H + 36);
+  g.fill(MAP_X - 8, MAP_Y - 28, MAP_W + 16, MAP_H + 58);
   g.image(chart(), MAP_X, MAP_Y);
   g.label('FLESHENG   (M CLOSES)', VIEW_W / 2, MAP_Y - 20, 2, '#fff');
+  [L.FOREST, L.FIELD, L.GROVE, L.MARSH, L.POOLS, L.THICKET].forEach((land, i) => { // which colour is which country
+    const x = MAP_X + 2 + i * 108, y = MAP_Y + MAP_H + 12;
+    g.ctx.fillStyle = '#fff'; g.ctx.fillRect(x - 2, y - 2, 14, 14); g.ctx.fillStyle = MAPPED[land]; g.ctx.fillRect(x, y, 10, 10);
+    g.text(L.BIOME_NAME[land].toUpperCase(), x + 18, y + 1, 1, '#fff');
+  });
   const dot = (x, y, c, name) => {
     const px = MAP_X + x * MAP_W / L.MW, py = MAP_Y + y * MAP_H / L.MH;
     g.color(...c);

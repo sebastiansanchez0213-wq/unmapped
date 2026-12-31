@@ -20,6 +20,7 @@ const SPRITES = {
   soulmaw: ['...kkkkkkkkkk...', '..kwwwwwwwwwwk..', '.kwwkkwwwwkkwwk.', '.kwwktwwwwktwwk.', '.kwwwwwkkwwwwwk.', '.kkwwwwwwwwwwkk.', '.kwkwkwkwkwkwkk.', '..kkkkkkkkkkkk..', '..kkkkttttkkkk..', '..kwkwkwkwkwkk..', '...kwwwwwwwwk...', '....kkkkkkkk....'],
   inkbeard: ['....kkkkkkkk....', '...kkkkwwkkkk...', '.kkkkkkkkkkkkkk.', '....kttttttk....', '...ktwkttkkkk...', '...kttttttttk...', '...kkkkkkkkkk...', '..kkkkkkkkkkkk..', '.ktk.ktktk.ktk..', '.ktk.ktktk.ktkk.', 'ktk.ktk.ktk..ktk', 'kk..kk...kk...kk'],
   pause: ['k..k........k..k', '.k..k.kkkk.k..k.', '..k.kkvvvvkk.k..', '...kkvwwwwvkk...', 'kkkkvwwkwwwvkkkk', '...kvwwkwwwvk...', 'kkkkvwwkkkwvkkkk', '...kkvwwwwvkk...', '..k.kkvvvvkk.k..', '.k..k.kkkk.k..k.', 'k..k........k..k', '................'],
+  parasite: ['.kk..........kk.', 'kwwk..kkkk..kwwk', 'kwwkkkwkkwkkkwwk', '.kwwkkwkkwkkwwk.', '.kwwwkkwwkkwwwk.', '..kkwwwddwwwkk..', '....kkwddwkk....', '.....kwddwk.....', '.....kwwwwk.....', '.....ksssskk....', '...kkkwwwwkkk...', '...kkkkkkkkkk...'],
   chair: ['...g..g..g..g...', '...kkkkkkkkkk...', '...kpppppppk....', '...kpwwppwwpk...', '...kpkwppkwpk...', '...kppppppppk...', '....kpkkkkpk....', '..kkkkkkkkkkkk..', '..kppppppppppk..', '..kkkkkkkkkkkk..', '...kk......kk...', '...kk......kk...'],
 };
 const BOSSES = {
@@ -28,6 +29,7 @@ const BOSSES = {
   Circuitra: [['bug', 'THE BUG', 'bugBeaten']],
   Osseon: [['soulmaw', 'THE SOULMAW', 'slain'], ['inkbeard', 'CAPTAIN INKBEARD', 'seaBeaten']],
   Tempus: [['pause', 'THE PAUSE', 'pauseBeaten']],
+  Derma: [['parasite', 'THE PARASITE', 'parasiteBeaten']],
   Empyrean: [['chair', 'YOUR CHAIR', null]],
 };
 const GOLD = [240, 200, 90], DARK = [34, 10, 50], GLOVE = [232, 224, 236], CUFF = [118, 44, 150];

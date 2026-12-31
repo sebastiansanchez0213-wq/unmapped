@@ -1,5 +1,5 @@
 // What the rest of the client needs to know about Hush: its map colours, hints, planet picture, card and songs.
-// One lullaby runs through all of it: whole in the meadow, upside down in the glass, slowed down in the dark, and cut short in the fight.
+// One lullaby runs through all of it: whole in the meadow, upside down in the glass, and slowed down in the dark.
 
 const bars = (...b) => b.join(' | ');
 const sec = (name, prog, lead, more = {}) => ({ name, prog, lead, ...more });
@@ -9,9 +9,6 @@ const LULL_B = bars('D6:6 A5:2 F5:4', 'E5:4 C6:8', 'Bb5:6 A5:2 F5:4', 'A5:8 C5:4
 const LULL_C = bars('C5:6 F5:2 A5:4', 'G5:8 E5:4', 'F5:6 D5:2 A4:4', 'Bb4:4 D5:4 F5:4', 'A5:6 C6:2 D6:4', 'C6:4 A5:8', 'G5:6 E5:2 C5:4', 'F5:10 r:2');
 const DARK_A = bars('A4:8 D5:4 F5:4', 'E5:4 D5:4 r:8', 'Bb4:6 D5:2 G5:8', 'F5:4 E5:4 C#5:4 r:4', 'A5:8 F5:4 D5:4', 'D5:6 r:10', 'G5:4 F5:4 E5:4 D5:4', 'C#5:8 r:8');
 const DARK_B = bars('D5:12 r:4', 'A4:4 r:4 F5:8', 'G5:6 Eb5:2 Bb4:8', 'A4:12 r:4');
-const HUNT_A = bars('A4:2 C5:2 E5:2 r:2 D#5:2 E5:4', 'A4:2 C5:2 F5:2 r:2 E5:2 C5:4', 'D5:2 F5:2 A5:2 r:2 G#5:2 A5:4', 'B4:4 G#4:4 r:6', 'E5:2 A5:2 C6:2 r:2 B5:2 A5:4', 'C6:4 A5:2 F5:4 r:4', 'F5:4 D5:2 B4:4 G#4:4', 'E5:8 r:6');
-const HUNT_B = bars('r:6 E5:2 r:6', 'r:4 F5:2 r:8', 'r:6 E5:2 D#5:2 r:4', 'E5:2 r:12');
-const HUNT_C = bars('C5:8 F5:2 A5:4', 'G5:10 E5:4', 'F5:8 D5:2 A4:4', 'C5:10 E5:4', 'A5:8 C6:2 A5:4', 'B5:8 D6:6', 'C6:6 B5:4 A5:4', 'G#5:10 r:4');
 const GLASS_A = bars('E5:2 G5:2 B5:4 G5:4', 'F#5:2 A5:2 D6:6 r:2', 'B5:4 G5:2 E5:6', 'D5:4 G5:4 B5:4', 'E5:2 G5:2 C6:4 B5:4', 'A5:6 F#5:2 D5:4', 'F#5:4 D5:2 B4:6', 'E5:10 r:2');
 const GLASS_B = bars('C6:6 B5:2 A5:4', 'F#5:4 B5:8', 'G5:2 E5:2 G5:2 C6:6', 'D6:4 A5:4 F#5:4', 'E5:4 A5:4 C6:4', 'B5:6 A5:2 F#5:4', 'G5:4 E5:8', 'F#5:8 r:4');
 const WOOD_A = bars('D5:6 G5:2 Bb5:8', 'G5:6 F5:2 D5:8', 'F5:4 D5:4 Bb4:8', 'C5:6 F5:2 A5:8', 'Bb5:6 A5:2 G5:4 D5:4', 'Eb5:4 G5:4 C6:8', 'Bb5:4 G5:4 Eb5:8', 'F#5:10 r:6');
@@ -22,17 +19,16 @@ const WILD_B = bars('F5:6 Bb5:6', 'G5:6 E5:6', 'A5:4 F5:4 D5:4', 'r:12', 'D6:6 B
 export const HUSH = {
   tone: [[106, 76, 152], [40, 170, 164]],
   hints: [
-    [['LEAVES WITH EARS'], 'STOP NEAR THEM, TOUCH NOTHING, AND WAIT. EVERY STEP MAKES A RING. A RED RING WAS HEARD.'],
-    [['LONGNECK'], 'WALK, DO NOT RUN. STAY BY ITS FRONT LEGS UNTIL IT REACHES FOR A TREE.'],
-    [['SWIMMERS'], 'E STEPS ON. ARROW KEYS HOP TO THE BACK THAT LIGHTS UP. A FED ONE DOES NOT DIVE.'],
-    [['BURL'], 'STAND BETWEEN IT AND THE THORNS. MAKE NOISE, THEN STEP ASIDE WHEN IT PAWS.'],
-    [['GREAT REEDS'], 'E STRIKES A REED. IT SINGS FOR TWELVE SECONDS, SO RUN TO THE NEXT.'],
-    [['SMALL SLEEPER'], 'IT WAKES THE GREAT ONE THAT LIES IN THE GAP.'],
-    [['MUFFLE'], 'IT JUMPS WHERE THE DARK SPOT IS. STEP OFF IT, THEN HIT THE SOFT SIDE.'],
-    [['HOLLOW LOGS'], 'E KNOCKS. COUNT IT OUT: ONE, TWO, THREE, FOUR. THE HERD COMES TO A BEAT.'],
-    [['LAMP FLOWER'], 'THEY OPEN IF YOU STAND STILL. THROW A POD TO SEND THE DARK THING AWAY.'],
-    [['HILL BREATHES'], 'WALK ONLY WHILE THE HILL GOES UP AND DOWN. STOP WHEN IT STOPS.'],
-    [['GOLD CORD'], 'RING A BELL BESIDE A CORD, THEN WALK OFF. IT LEAPS AT THE BELL.'],
+    [['OLD RADIO'], 'IT LIES ON THE GROUND, WEST OF THE SHIP. E PICKS IT UP. MORE AND BRIGHTER RINGS: YOU FACE THE RIGHT WAY.'],
+    [['IT IS LOOSE'], 'IT LIES RIGHT WHERE THE ANIMALS SANG. E TAKES IT. IT WILL BE LOUD, SO GET AWAY FROM THERE AFTERWARDS.'],
+    [['LONGNECK'], 'WALK, DO NOT RUN. STAY BY ITS FRONT LEGS UNTIL IT REACHES FOR THE TREE WHERE THE PART HANGS.'],
+    [['SWIMMERS'], 'E STEPS ON. ARROW KEYS HOP TO THE BACK THAT LIGHTS UP. ONE THAT IS EATING FRUIT DOES NOT DIVE.'],
+    [['BURL'], 'STAND BETWEEN IT AND THE THORNS. MAKE NOISE, THEN STEP ASIDE WHEN IT PAWS. BUSHES HAVE PODS THAT GO BANG.'],
+    [['OLD FELT'], 'PAST THE GLASS FIELD, WHERE SOMETHING HUGE USED TO LIE. IF IT COMES BY, STAND STILL.'],
+    [['HOLLOW LOGS'], 'E KNOCKS. COUNT IT OUT: ONE, TWO, THREE, FOUR. THE HERD COMES TO A BEAT. THE PART IS IN THE SECOND LOG.'],
+    [['GREAT REEDS'], 'IT WAITS AT THE GAP: WALK PAST BEHIND IT, OR THROW A POD. THEN STRIKE ALL THREE REEDS WITHIN FIFTEEN SECONDS.'],
+    [['HOLD E TO PLAY'], 'THE GOLD STRING RUNS HOME. PODS LEAD IT AWAY, NARROW PLACES HOLD IT. HOLD E WHERE THE RADIO LAY, WEST OF THE SHIP.'],
+    [['WHOLE SONG'], 'EVERY PART HANGS BESIDE AN ANIMAL THAT KNOWS A NOTE. FOLLOW THE RADIO FROM ONE TO THE NEXT.'],
   ],
   ball: {
     style: [[106, 76, 152, 255], [40, 170, 164, 255], 'NOTHING HERE TALKS'],
@@ -54,7 +50,7 @@ export const HUSH = {
     },
   },
   menu: [[106, 76, 152], [40, 170, 164], [255, 176, 208]],
-  songs: { hush: 'The Hill Is Breathing', hush_dark: 'Stand Still, Little Lamp', hush_quiet: 'The Quiet One', hush_glass: 'Everything Rings', hush_violet: 'Four Even Knocks', hush_wild: 'Something Heard You' },
+  songs: { hush: 'The Hill Is Breathing', hush_dark: 'Stand Still, Little Lamp', hush_glass: 'Everything Rings', hush_violet: 'Four Even Knocks', hush_wild: 'Something Heard You' },
   pieces: {
     hush: {
       title: 'The Hill Is Breathing', bpm: 68, steps: 12, hall: 0.55, loud: 0.12, feel: 1.3, voices: { lead: 'ocarina', pad: 'strings', bass: 'contra', arp: 'harp', counter: 'cello' },
@@ -72,16 +68,6 @@ export const HUSH = {
         sec('a', 'Dm Bbmaj7 Gm A Dm Bbmaj7 Em7b5 A', DARK_A, { bass: 'long', arp: 'broken:4:0', drums: 'heart' }),
         sec('b', 'Gm Dm Eb A', DARK_B, { v: { lead: 'cello' }, bass: 'root', arp: 'roll:4:12', drums: 'drip' }),
         sec('a2', 'Dm Bbmaj7 Gm A Dm Bbmaj7 Em7b5 A', DARK_A, { v: { lead: 'ocarina' }, bass: 'long', arp: 'broken:4:12', drums: 'drip' }),
-      ],
-    },
-    hush_quiet: {
-      title: 'The Quiet One', bpm: 126, steps: 14, hall: 0.35, loud: 0.14, voices: { lead: 'violin', pad: 'strings', bass: 'contra', arp: 'pizz', counter: 'horn' },
-      drums: { hunt: { taiko: 'x.....x...o...', wood: '..o.o...o.o.o.' }, still: { tick: 'x.......o.....' }, run: { taiko: 'x...o.x...x.o.', shaker: 'o.o.o.o.o.o.o.', wood: '..x...x.....x.' } }, mix: { pad: 0.5 },
-      sections: [
-        sec('a', 'Am F Dm E Am F Dm E', HUNT_A, { pad: 'stab', stab: [0, 6], bass: 'pulse', arp: 'broken:2:0', drums: 'hunt' }),
-        sec('b', 'Am Bb Am E', HUNT_B, { v: { lead: 'pizz' }, bass: 'root', drums: 'still' }), // it listens
-        sec('c', 'F C Dm Am F G Am E', HUNT_C, { v: { lead: 'horn' }, double: { voice: 'violin', shift: 12, gain: 0.5 }, bass: 'gallop', arp: 'broken:2:0', drums: 'run', vol: 1.08, hit: 'gong' }), // her lullaby, louder
-        sec('b2', 'Am Bb Am E', HUNT_B, { v: { lead: 'pizz' }, bass: 'root', drums: 'still' }),
       ],
     },
     hush_glass: {

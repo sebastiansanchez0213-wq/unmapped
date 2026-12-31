@@ -23,7 +23,7 @@ export function race(x, y) { const u = (x - 7305) / 1065, v = (y - 3625) / 462 +
 export const runs = (ws, i) => L.FLOWS[i].on(ws.gates) && !(i === 4 && ws.step < 2);
 /** What the water does where you are: { k kind, vx, vy the push, own: how much of your own way is left to you, grip }. */
 export function water(ws, p) {
-  const x = p.x, y = p.y + FEET, f = p.fa ?? {}; if (f.mouth || x > 16000) return null;
+  const x = p.x, y = p.y + FEET, f = p.fa ?? {}; if (x > 16000) return null;
   if (x > L.GULLY[0] - 60 && x < L.GULLY[2] + 60 && y > L.GULLY[1] - 160 && y < L.GULLY[3] + 260) {
     for (let i = 0; i < L.FLOWS.length; i++) { if (!runs(ws, i) || !inBox(FLOWB[i], x, y)) continue; const q = onLine(L.FLOWS[i].p, x, y); if (q.d > TUBE || q.left < 6) continue; const v = Math.min(7.5, 2.4 + q.s * 0.05), c = 0.09; return { k: 'flow', i, vx: q.dx * v + q.ox * c, vy: q.dy * v + q.oy * c, own: 0.35, grip: 0.12, s: q.s }; }
     if (L.inGully(x, y)) { const [a, b] = race(x, y); return { k: 'race', vx: a, vy: b, own: 0.4, grip: 0.25 }; }

@@ -87,7 +87,7 @@ function whereIs(i, j, clock) {
 
 let chirped = 0;
 /** Everyone in sight, each as a thing standing on the ground (y-sorted with the rest). */
-export function mytochorpsis(g, cx, cy, W, H, clock, viewer) {
+export function mytochorpsis(g, cx, cy, W, H, clock, viewer, more = []) { // more: things they have to say just now
   const ctx = g.ctx, out = [];
   for (let j = Math.floor((cy - 200) / CELL); j <= (cy + H + 260) / CELL; j++) for (let i = Math.floor((cx - 200) / CELL); i <= (cx + W + 200) / CELL; i++) {
     const p = whereIs(i, j, clock);
@@ -109,7 +109,7 @@ export function mytochorpsis(g, cx, cy, W, H, clock, viewer) {
       ctx.drawImage(img, x - MID * S - 1, y - GH * S + 3 - hop);
       if (near && Math.hypot(viewer.x - p.x, viewer.y - p.y) < 80) {
         if (performance.now() - chirped > 9000) { chirped = performance.now(); sfx('glint', 45); }
-        g.label(['OH! HELLO, SMALL ONE.', 'YOU HAVE NO WINGS AT ALL?', 'THE WIND IS KIND TODAY.', 'MIND THE VENTS.', 'WE ARE THE MYTOCHORPSIS.'][seed % 5], x, y - GH * S - 14, 1, DYES[seed % DYES.length][1]);
+        const words = [...more, 'OH! HELLO, SMALL ONE.', 'YOU HAVE NO WINGS AT ALL?', 'THE WIND IS KIND TODAY.', 'MIND THE VENTS.', 'WE ARE THE MYTOCHORPSIS.']; g.label(words[seed % words.length], x, y - GH * S - 14, 1, DYES[seed % DYES.length][1]);
       }
     } });
   }

@@ -6,9 +6,9 @@ import * as City from './puppetcity.js';
 
 export const DOWN_TICKS = 55;
 export const DISTRICTS = [
-  { npc: 'WICKA THE LAMPLIGHTER', item: 'LAMP WICKS', ask: ['They strung my neighbours up over the street, and the lamps have gone dark.', 'Cut the hung ones down (hold E) and bring me five LAMP WICKS.'], thanks: ['Light again! The Hinge guards the gate. It will look at you now.'] },
-  { npc: 'OLD PLANE THE CARPENTER', item: 'WOODEN HANDS', ask: ['The Long Mask takes hands. My whole street is out of them.', 'Cut my neighbours down and bring back five WOODEN HANDS.'], thanks: ['Good work, clever hands. Go and see the Long Mask at the gate.'] },
-  { npc: 'CINDERWIFE BRANN', item: 'LIVE EMBERS', ask: ['My forges are cold and half the market is dangling.', 'Get them down, and carry five LIVE EMBERS back to me.'], thanks: ['That is a fire fit for scissors. The Old Marionette waits by the last gate.'] },
+  { npc: 'WICKA THE LAMPLIGHTER', item: 'LAMP WICKS', ask: ['They strung my neighbours up over the street, and the lamps have gone dark.', 'Cut the hung ones down (hold E) and bring me five LAMP WICKS.'], thanks: ['Light again! And look, the gate is open.'] },
+  { npc: 'OLD PLANE THE CARPENTER', item: 'WOODEN HANDS', ask: ['He takes hands. My whole street is out of them.', 'Cut my neighbours down and bring back five WOODEN HANDS.'], thanks: ['Good work, clever hands. The gate stands open.'] },
+  { npc: 'CINDERWIFE BRANN', item: 'LIVE EMBERS', ask: ['My forges are cold and half the market is dangling.', 'Get them down, and carry five LIVE EMBERS back to me.'], thanks: ['That is a fire fit for scissors. The last gate is open.'] },
   { npc: 'THE USHER', item: 'TORN TICKETS', ask: ['No one walks into the Grand Theatre without a ticket.', 'Cut down my stagehands and find five TORN TICKETS.'], thanks: ['Your seat is ready. The doors of the Grand Theatre are open to you.'] },
 ];
 
@@ -159,6 +159,5 @@ export function objectives(ws) {
     rows.push([t.met ? `${City.NAMES[i]}: CUT THE HUNG DOWN ${count(t.free)}/4` : `${City.NAMES[i]}: FIND ${d.npc}`, t.free.every(Boolean)]);
     if (t.met) rows.push([`${d.item} ${count(t.got)}/5`, t.got.every(Boolean)], [GAMES[i].title, solved(ws, i)], [`THEN GO BACK TO ${d.npc}`, false]);
   }
-  rows.push([`GATE PUPPETS BEATEN: ${[0, 1, 2].filter(n => ws.gates?.[n]).length}/3`, !City.gatesShut(ws)]);
   return rows;
 }

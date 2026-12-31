@@ -3,7 +3,6 @@
 
 import { VIEW_W as W, VIEW_H as H } from '../sim/space.js';
 import * as B from '../sim/dermabeasts.js';
-import * as R from '../sim/dermabrutes.js';
 import { region } from '../sim/derma.js';
 import { rgb } from './g.js';
 import { textWidth } from './pixeltext.js';
@@ -214,15 +213,9 @@ export function hudBeasts(g, ws, player, clock) {
     if (d < best) { hunter = b; best = d; }
   }
   const me = player.skin;
-  let big = null;
-  if (!hunter) for (const b of ws.brutes ?? []) {
-    const d = Math.hypot(b.x - player.x, b.y - player.y);
-    if (R.hunting(b) && d < Math.min(best, 600)) { big = b; best = d; }
-  }
-  if (big) hunter = big;
   if (hunter) {
-    g.label((big ? R.NAME : B.NAME)[hunter.kind], W / 2, 28, 2, rgb(150, 8, 30));
-    const hint = (big ? R.HINT : B.HINT)[hunter.kind];
+    g.label(B.NAME[hunter.kind], W / 2, 28, 2, rgb(150, 8, 30));
+    const hint = B.HINT[hunter.kind];
     g.color(30, 6, 12, 200); g.fill(W / 2 - textWidth(hint) / 2 - 6, 47, textWidth(hint) + 12, 14);
     g.text(hint, W / 2 - textWidth(hint) / 2, 50, 1, rgb(255, 205, 195));
   }

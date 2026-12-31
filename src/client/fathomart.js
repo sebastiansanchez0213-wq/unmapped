@@ -4,11 +4,10 @@
 import { stamp, picture, poly, rect, dot, tone, rough } from './dots.js';
 import * as F from '../sim/fathom.js';
 import { house, KINDS as HOUSE_KINDS } from './fathomhouse.js';
-import { wild, FRAMES, lure, beacon, fallen, bridge } from './fathomwild.js';
+import { wild, FRAMES, beacon, fallen, bridge } from './fathomwild.js';
 import * as P from './fathomfolk.js';
 import * as S from './fathomsea.js';
 import * as Rm from './fathomroomart.js';
-import * as Bs from './fathombossart.js';
 import * as Sw from './fathomswim.js';
 import * as Fl from './fathomflow.js';
 import * as Tn from './fathomtown.js';
@@ -28,9 +27,9 @@ const home = (h, on) => S.back(house(h.k, h.d, h.v), on ? 0.08 : 0.5), grown = (
 
 // ---- people
 // Everybody hovers and sways, and talks with light that runs over the skin: whoever a player speaks to, one after another in
-// a group, and, as long as the false light is on, all of them now and then, when its one word goes through the town.
+// a group, and, as long as the great lamp is dim, all of them now and then, when the old beacon's one word goes through the town.
 let eyes = null; const fright = new Map();
-const saying = (q, x, t, ws) => { const f = eyes?.fa; if (q.talk || f?.with === q.n && q.say != null && t - f.withT < 170) return [flo(t / 5) % 6, null]; if (!ws?.won && x < 9400) { const u = (t * 6 + x) % 7200; if (u < 420) return [flo(u / 70), 'home']; } const r = flo(t / 130 + (q.n ?? 0) * 0.37); return q.say != null && (r * 7 + q.n * 3) % 5 === 0 && t % 130 < 100 ? [flo(t / 7) % 6, null] : [null, null]; };
+const saying = (q, x, t, ws) => { const f = eyes?.fa; if (q.talk || f?.with === q.n && q.say != null && t - f.withT < 170) return [flo(t / 5) % 6, null]; if (!ws?.won && !(ws?.step > 6) && x < 9400) { const u = (t * 6 + x) % 7200; if (u < 420) return [flo(u / 70), 'home']; } const r = flo(t / 130 + (q.n ?? 0) * 0.37); return q.say != null && (r * 7 + q.n * 3) % 5 === 0 && t % 130 < 100 ? [flo(t / 7) % 6, null] : [null, null]; };
 function folk(ctx, q, x, y, cx, cy, t, o = {}) { // feet at (x, y)
   let dx = 0; if (eyes && q.say != null && !o.lift) { const a = x - eyes.x, d = Math.hypot(a, y - 60 - eyes.y); if (d < 120 && (eyes.hop?.kind === 'dash' || eyes.keys?.shift && eyes.moving) && !(t - (fright.get(q.n)?.t ?? -999) < 90)) fright.set(q.n, { t, s: Math.sign(a) || 1 }); const s = fright.get(q.n), u = s ? (t - s.t) / 70 : 2; if (u < 1) dx = s.s * snap(Math.sin(u ** 0.6 * Math.PI) * 44); } // (they jet away from a kick, and come back)
   const [n, word] = saying(q, x, t, folk.ws), h = Fl.hang(q, t, !!o.walk || !!dx, n, word), up = o.lift ?? 0; if (!o.bare) { ctx.globalAlpha = up ? 0.5 : 0.75; under(ctx, x + dx, y + 6, 46, cx, cy); ctx.globalAlpha = 1; } const Y = y + 3 - up - h.up; stamp(ctx, h.pic, x + dx, Y, cx, cy, 3, o.flip); if (h.lit) stamp(ctx, h.lit, x + dx, Y, cx, cy, 3, o.flip);
@@ -44,7 +43,7 @@ const GLOWS = P.VOICES.map(c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 1
 const note = (ctx, x, y, t, col) => { const Y = snap(y - (t % 40) * 0.5); ctx.fillStyle = '#101428'; ctx.fillRect(snap(x) - 4, Y - 4, 24, 28); ctx.fillStyle = col; ctx.fillRect(snap(x) + 8, Y, 4, 20); ctx.fillRect(snap(x), Y + 12, 12, 8); ctx.fillRect(snap(x) + 8, Y, 8, 4); };
 
 
-/** The gold string, from the lamp house to the light, on little bone pegs. */
+/** The gold string, from the lamp house to the old beacon, on little bone pegs. */
 function string(ctx, cx, cy, t) { const y = 5486 - cy; if (y < -80 || y > 700) return; const a = Math.max(cx - 8, 8010), b = Math.min(cx + 968, L.LIGHT.x - 90); if (b < a) return; for (let x = snap(a); x < b; x += 4) { const u = ((x - 8010) % 480) / 480, s = snap(Math.sin(u * Math.PI) * 18), g = (x + t * 5) % 900 < 24; ctx.fillStyle = g ? '#fff8d0' : '#f0b840'; ctx.fillRect(x - cx, snap(y - 46 + s), 4, 4); ctx.fillStyle = '#8a5418'; ctx.fillRect(x - cx, snap(y - 46 + s) + 4, 4, 4); } for (let x = 8010 + Math.max(0, flo((a - 8010) / 480)) * 480; x < b; x += 480) { ctx.fillStyle = '#1a2d47'; ctx.fillRect(snap(x) - 8 - cx, snap(y - 56), 20, 60); ctx.fillStyle = '#4471c9'; ctx.fillRect(snap(x) - 4 - cx, snap(y - 52), 8, 52); ctx.fillStyle = '#365591'; ctx.fillRect(snap(x) + 4 - cx, snap(y - 52), 4, 52); } }
 /** Water going somewhere in a hurry. */
 function current(ctx, f, on, t, cx, cy) { const n = L.lengths(f.p).at(-1); for (let d = 0; d < n; d += 8) { const [x, y] = L.along(f.p, d); if (!inView(x, y, cx, cy, 60)) continue; if (on) { const h = flo((d - t * 5) / 24), k = ((h % 4) + 4) % 4; ctx.fillStyle = k === 0 ? '#d0eaff' : k === 1 ? '#3f9cf0' : 'rgba(58,120,214,0.45)'; for (const o of [-28, -14, 0, 14, 28]) { const w = k === 0 && (o / 14 + h) % 2 === 0 ? 0 : 4; if (w || k > 1) ctx.fillRect(snap(x + Math.sin(d / 40) * 5) - cx, snap(y + o + Math.cos(d / 30) * 4) - cy, 8, k > 1 ? 12 : 4); } } else if ((d + flo(t / 3)) % 96 < 8) { ctx.fillStyle = '#3f9cf0'; ctx.fillRect(snap(x) - cx, snap(y) - cy, 4, 4); } } }
@@ -53,37 +52,35 @@ function current(ctx, f, on, t, cx, cy) { const n = L.lengths(f.p).at(-1); for (
 let last = { x: 0, y: 0 }, soon = [];
 function paint(g, ws, cx, cy, clock, viewer) {
   const ctx = g.ctx, t = ws.t ?? clock, vx = cx - last.x, vy = cy - last.y; last = { x: cx, y: cy };
-  if (viewer?.fa?.mouth || cx > 18000 && cy > 6800) return Bs.paint(ctx, ws, cx, cy, t); if (cx > 15600) return Rm.paint(ctx, ws, cx, cy, t);
+  if (cx > 15600) return Rm.paint(ctx, ws, cx, cy, t);
   S.floor(ctx, cx, cy); if ((turn ^= 1)) warmUp(cx, cy, vx, vy); S.patches(ctx, cx, cy, t, 0.09); if (viewer && viewer.x < 16000) S.glow(ctx, viewer.x - cx, viewer.y + 20 - cy, 26, [110, 180, 255], 0.13);
   if (inView(L.BRIDGE[0], 5600, cx, cy, 540)) { ctx.fillStyle = 'rgba(6,10,28,0.5)'; ctx.fillRect(snap(9330) - cx, snap(5680) - cy, 950, 40); stamp(ctx, bridge(), L.BRIDGE[0], 5724, cx, cy); }
   Tn.lights(ctx, ws, cx, cy, t, viewer, S.glow); Fl.walls(ctx, ws, cx, cy, t); L.FLOWS.forEach((f, i) => { if (inView(f.p[0][0], f.p[0][1], cx, cy, 500) && !(i === 4 && ws.step < 2)) current(ctx, f, f.on(ws.gates), t, cx, cy); });
   for (const v of L.VENTS) if (inView(v.x, v.y, cx, cy, 100)) { const ph = (t + v.ph) % L.BEAT, s = ph >= L.BLOW && ph < L.BLOW + 16 ? 2 : ph > L.BLOW - 50 && ph < L.BLOW ? 1 : 0; stamp(ctx, S.mouth(s && (s === 2 || ph % 12 < 8) ? s : 0), v.x, v.y + 42, cx, cy); }
   if (F.lightOn(ws) || ws.show?.k === 'light') S.shades(ctx, cx, cy, 0.34);
-  if (ws.heave) { const u = ws.t - ws.heave[0]; if (u < 240) for (let i = 0; i < 9; i++) { const x = ws.heave[1] + 180 + i * 70 - u * 0.4, y = ws.heave[2] + 150 + Math.sin(i * 0.5) * 60, h = Math.max(0, Math.min(1, (u - i * 9) / 30, (240 - u) / 60)); mound(ctx, x - cx, y - cy, h); } }
-  if (F.lightOn(ws) && viewer) for (let i = 0; i < 3; i++) { const x = viewer.x + 130 + Math.sin(t / 60 + i * 2) * 90 + i * 60, y = viewer.y + 90 + i * 50; if (L.inPlain(x - 200, y) && L.rim(x + 60, y) > 40 && !L.stands(x, y)) mound(ctx, x - cx, y - cy, 0.45 + Math.sin(t / 24 + i * 1.7) * 0.3); }
 }
-/** The sand going up over something long. */
-function mound(ctx, x, y, h) { if (h <= 0.1) return; const w = snap(34 * h + 14), X = snap(x), Y = snap(y); ctx.fillStyle = '#8cb0ec'; ctx.fillRect(X - w, Y - snap(12 * h) - 4, w * 2 - 8, 4); ctx.fillStyle = '#5a86d0'; ctx.fillRect(X - w - 4, Y - snap(12 * h), w * 2, snap(12 * h) + 4); ctx.fillStyle = '#2c4c90'; ctx.fillRect(X - w, Y + 4, w * 2, 4); }
 function warmUp(cx, cy, vx, vy) { // pictures that will be needed soon, made one at a time
   soon.length = 0; if (first < FIRST.length) soon.push(FIRST[first++]); for (const d of R.DOORS) if (Math.abs(d.x - cx - 480) < 420 && Math.abs(d.y - cy - 320) < 360) for (const k of [d.id, d.id + '2']) if (R.ROOMS[k]) soon.push(() => Rm.ready(k)); const n = L.near(cx + Math.sign(vx) * 420, cy + Math.sign(vy) * 380, 960, 640, 260); for (const h of n.houses) if (!seen.has(h)) soon.push(() => { seen.add(h); home(h, true); home(h, false); }); for (const t of n.things) { const k = t.k + t.v; if (!seen.has(k)) soon.push(() => { seen.add(k); for (let f = 0; f < FRAMES(t.k); f++) grown(t.k, t.v, f); }); } for (const q of n.folk) if (!seen.has(q.k)) soon.push(() => { seen.add(q.k); Fl.ready(q.k); }); S.ahead(cx, cy, vx, vy, soon);
 }
 const seen = new Set(); let first = 0, turn = 0; // (only every other frame paints ahead)
-const FIRST = [0, 1, 2, 3].flatMap(i => [() => P.fish(i, 0), () => P.fish(i, 1), () => wild('gate', 0, i % 3), () => S.mouth(i % 3)]).concat(Tn.FIRST, Fo.FIRST, Fo.LATER, [bridge, () => lure(0), () => lure(1), fallen, () => beacon(0), () => beacon(1)], [0, 1, 2, 3, 4].flatMap(i => [() => wild(`bell${i}`), () => wild(`bell${i}`, 0, 1)]), P.PEOPLE_KINDS.flatMap(k => [() => Fl.ready(k), () => Fl.ready(k, 1)]));
+const FIRST = [0, 1, 2, 3].flatMap(i => [() => P.fish(i, 0), () => P.fish(i, 1), () => wild('gate', 0, i % 3), () => S.mouth(i % 3)]).concat(Tn.FIRST, Fo.FIRST, Fo.LATER, [bridge, fallen, () => beacon(0), () => beacon(1)], [0, 1, 2, 3, 4].flatMap(i => [() => wild(`bell${i}`), () => wild(`bell${i}`, 0, 1)]), P.PEOPLE_KINDS.flatMap(k => [() => Fl.ready(k), () => Fl.ready(k, 1)]));
 
 /** Everything that stands, with where its feet are, so that it can be sorted with the players. */
 function standing(g, ws, cx, cy, clock, viewer, keep, state) {
   const ctx = g.ctx, t = ws.t ?? clock, out = [], add = (y, draw) => out.push({ y: y - FEET, draw });
-  if (viewer?.fa?.mouth || cx > 18000 && cy > 6800) return Bs.standing(ctx, ws, cx, cy, t, viewer); if (cx > 15600) return Rm.standing(ctx, ws, cx, cy, t, folk);
-  const n = L.near(cx, cy); eyes = viewer; folk.ws = ws;
-  for (const h of n.houses) if (h.x + h.hw + 90 > cx && h.x - h.hw - 90 < cx + 960 && h.y > cy && h.y - h.h - 40 < cy + 640) add(h.y, () => { const on = F.glows(ws, h.d) || h.id === 'empty' && ws.window; if (on) S.glow(ctx, h.x - cx, h.y - h.h * 0.36 - cy, 58, [120, 190, 255], 0.16); stamp(ctx, home(h, on), h.x, h.y + 32, cx, cy); if (on && !STILL.has(h.id)) S.bubbles(ctx, h.x + 30 - cx, h.y - h.h + 20 - cy, t, h.x, 3, 110); });
+  if (cx > 15600) return Rm.standing(ctx, ws, cx, cy, t, folk);
+  const n = L.near(cx, cy), feast = ws.show?.k === 'home', far = F.shine(ws), pass = (x, y) => far < 1e6 && Math.abs(far - 90 - Math.hypot(x - L.TOWER.x, y - L.TOWER.y)) < 170; eyes = viewer; folk.ws = ws; // (pass: the light of the great lamp goes by just now)
+  for (const h of n.houses) if (h.x + h.hw + 90 > cx && h.x - h.hw - 90 < cx + 960 && h.y > cy && h.y - h.h - 40 < cy + 640) add(h.y, () => { const on = F.glows(ws, h.d) || h.id === 'empty' && ws.window; if (on) S.glow(ctx, h.x - cx, h.y - h.h * 0.36 - cy, 58, [120, 190, 255], 0.16); if (pass(h.x, h.y)) S.glow(ctx, h.x - cx, h.y - h.h * 0.4 - cy, 84, [255, 226, 160], 0.34); stamp(ctx, home(h, on), h.x, h.y + 32, cx, cy); if (on && !STILL.has(h.id)) S.bubbles(ctx, h.x + 30 - cx, h.y - h.h + 20 - cy, t, h.x, 3, 110); });
   for (const o of n.things) { if (o.y < cy - 10 || o.x < cx - 330 || o.x > cx + 1290) continue; const fr = FRAMES(o.k), f = fr > 1 ? (o.id === 'clam' ? (ws.spat && t - ws.spat[0] < 40 ? 1 : 0) : flo((t + o.x) / (o.k === 'vent' ? 12 : 26)) % fr) : 0; add(o.y, () => { let ox = o.x; if (o.k === 'lamp') { const on = F.glows(ws, o.q), p = wild('lamp', 0, 0); if (on) S.glow(ctx, o.x - cx, o.y - 150 - cy, 34, [130, 200, 255], 0.34); under(ctx, o.x, o.y, 36, cx, cy); return stamp(ctx, on ? p : S.back(p, 0.62), o.x, o.y + 4, cx, cy); } if ((o.k === 'kelp' || o.k === 'tall') && viewer) { const far = o.k === 'tall' ? 640 : 190, dx = o.x - viewer.x, dy = o.y - viewer.y - FEET, W = o.k === 'tall' ? 104 : 84; if (Math.abs(dx) < W && dy > -30 && dy < far) ox += (dx < 0 ? -1 : 1) * snap((W - Math.abs(dx)) * (dy < far - 50 ? 1 : (far - dy) / 50)); } if (SHADOW[o.k]) under(ctx, ox, o.y, SHADOW[o.k], cx, cy); stamp(ctx, grown(o.k, o.v, f), ox, o.y + 4, cx, cy); if (o.k === 'vent' && o.x % 2) S.bubbles(ctx, o.x - 10 - cx, o.y - 220 - cy, t, o.x, 4, 130, '#ffd8a8'); if (o.id === 'clam' && ws.spat && t - ws.spat[0] < 60) { const u = (t - ws.spat[0]) / 60; ctx.fillStyle = ['#3659ae', '#4471c9', '#ffffff', '#58c0ff'][ws.spat[1]]; ctx.fillRect(snap(o.x + u * 90) - cx, snap(o.y - 40 - Math.sin(u * Math.PI) * 60) - cy, 12, 12); } }); }
 
-  for (const q of n.folk) { if (!inView(q.x, q.y, cx, cy, 60) || !F.about(ws, q)) continue; if (ws.won && F.swims(q) && q.say != null) { const a = t / 150 + q.n * 1.9, x = q.x + Math.sin(a) * 260, y = q.y + Math.cos(a * 0.7) * 60; add(y + 260, () => folk(ctx, q, x, y, cx, cy, t, { walk: true, lift: 150 + (q.n % 5) * 26 + Math.sin(t / 30 + q.n) * 8, flip: Math.cos(a) < 0 })); } else add(q.y, () => { const flip = F.glows(ws, q.q) && q.say != null && q.n % 2 === 1; folk(ctx, q, q.x, q.y, cx, cy, t, { flip }); }); }
+  for (const q of n.folk) { if (!inView(q.x, q.y, cx, cy, 60) || !F.about(ws, q) || feast && Math.hypot(q.x - L.TOWER.x, (q.y - 5600) * 2) < 760) continue; if (ws.won && F.swims(q) && q.say != null) { const a = t / 150 + q.n * 1.9, x = q.x + Math.sin(a) * 260, y = q.y + Math.cos(a * 0.7) * 60; add(y + 260, () => folk(ctx, q, x, y, cx, cy, t, { walk: true, lift: 150 + (q.n % 5) * 26 + Math.sin(t / 30 + q.n) * 8, flip: Math.cos(a) < 0 })); } else add(q.y, () => { const flip = F.glows(ws, q.q) && q.say != null && q.n % 2 === 1; folk(ctx, q, q.x, q.y, cx, cy, t, { flip }); }); }
   Tn.works(ctx, ws, cx, cy, t, add, folk, S.glow, S.bubbles); if (cy < 3200) Tn.buds(ctx, cx, cy, t, add);
   const gl = Tn.guide(ws, viewer, t); if (gl) add(gl.y, () => { S.glow(ctx, gl.x - cx, gl.y - 70 - cy, 20, [150, 220, 255], 0.26); folk(ctx, { k: 'glim', n: 2, talk: gl.talk }, gl.x, gl.y, cx, cy, t, { walk: gl.walk, flip: gl.flip, bare: true }); });
   // the line that never stops
-  if (!ws.won) for (const w of F.walkers(ws)) if (inView(w.x, w.y, cx, cy, 60)) add(w.y, () => folk(ctx, { k: `m${w.i * 5 % P.MANY}`, n: w.i }, w.x, w.y, cx, cy, t, { walk: true }));
-  if (ws.won) for (let i = 0; i < 40; i++) { const d = 40 + ws.after * 2.2 - i * 34 + (i % 5) * 9, x = L.LIGHT.x - d, y = 5600 + Math.sin(i * 2.7) * 90 + Math.sin(d / 190 + i) * 26; if (x > 7600 && d > 90 && inView(x, y, cx, cy, 60)) add(y, () => folk(ctx, { k: `m${i * 9 % P.MANY}`, n: i }, x, y, cx, cy, t, { walk: true, flip: true })); }
+  for (const w of F.walkers(ws)) if (inView(w.x, w.y, cx, cy, 60)) add(w.y, () => folk(ctx, { k: `m${w.i * 5 % P.MANY}`, n: w.i }, w.x, w.y, cx, cy, t, { walk: true }));
+  for (const w of F.homeward(ws)) if (inView(w.x, w.y, cx, cy, 60)) add(w.y, () => folk(ctx, { k: `m${w.i * 9 % P.MANY}`, n: w.i }, w.x, w.y, cx, cy, t, { walk: true, flip: true }));
+  if ((ws.step < 7 || ws.led < 170) && !ws.won) for (const [i, x, y] of RING) if (inView(x, y, cx, cy, 60)) add(y, () => folk(ctx, { k: `m${(i * 9 + 3) % P.MANY}`, n: i * 5 + 1 }, x, y, cx, cy, t, { flip: x > L.LIGHT.x }));
+  if (feast) for (const [i, x, y, k] of SQUARE) if (inView(x, y, cx, cy, 60)) add(y, () => { const on = ws.show.t > 34 + i * 3.4; if (on) S.glow(ctx, x - cx, y - 80 - cy, 20, [190, 226, 255], 0.22); folk(ctx, { k, n: i, talk: on }, x, y, cx, cy, t, { flip: x > L.TOWER.x }); });
   const o = ws.ollo; if (o && inView(o.x, 5712, cx, cy, 80)) add(5712, () => folk(ctx, { k: 'ollo', n: 3 }, o.x, 5712, cx, cy, t, { walk: ws.step === 0 && !o.sh && o.x < 2030, flip: ws.step > 0 }));
   // the three big shells
   L.SHELLS.forEach((s, i) => { if (inView(s.x, s.y, cx, cy, 160)) add(s.y, () => { const u = ws.turned?.[0] === i ? t - ws.turned[1] : 99, f = u < 10 ? 1 : ws.gates[i] ? 2 : 0; under(ctx, s.x, s.y, 210, cx, cy); stamp(ctx, wild('gate', 0, f), s.x, s.y + 4, cx, cy); if (ws.gates[i]) S.bubbles(ctx, s.x - cx, s.y - 60 - cy, t, i, 5, 120); }); });
@@ -96,9 +93,8 @@ function standing(g, ws, cx, cy, clock, viewer, keep, state) {
   if (inView(L.HOLE.x, L.HOLE.y, cx, cy, 100)) add(L.HOLE.y - 30, () => { const u = ws.knock ? 1 : 0; stamp(ctx, HOLE_ART(u), L.HOLE.x + 4, L.HOLE.y + 24, cx, cy); if (u) stamp(ctx, P.person('hatch', flo(t / 9) % 4), L.HOLE.x + 4, L.HOLE.y + 12, cx, cy, 3); });
   if (ws.step < 6 && inView(9290, 5600, cx, cy, 100)) add(5640, () => stamp(ctx, BAR(), 9290, 5664, cx, cy));
 
-  if (inView(L.LIGHT.x, 5600, cx, cy, 460)) lighthouse(ctx, ws, cx, cy, t, add);
-  if (!ws.won) add(5490, () => string(ctx, cx, cy, t)); S.shoals(ctx, cx, cy, t, viewer, add); Fo.draw(ctx, ws, cx, cy, t, add);
-  if (ws.won && inView(L.LIGHT.x - 200, 5700, cx, cy, 700)) add(5560, () => Bs.chin(ctx, cx, cy, t, ws));
+  if (inView(L.LIGHT.x, 5600, cx, cy, 460)) farLight(ctx, cx, cy, t, add);
+  add(5490, () => string(ctx, cx, cy, t)); S.shoals(ctx, cx, cy, t, viewer, add); Fo.draw(ctx, ws, cx, cy, t, add);
   return out;
 }
 
@@ -107,21 +103,17 @@ const BAR = () => picture('fathom:bar', 26, 34, () => { rect(2, 4, 4, 30, '#1a2d
 /** The puff of a chimney: first a few bubbles, then a leaning column. */
 function burst(ctx, x, y, u) { const n = u < 0 ? 6 : 46; for (let i = 0; i < n; i++) { const h = ((i * 61) % 100) / 100, k = u < 0 ? ((i * 17 + u + 60) % 30) / 30 * 44 : h * 250 * Math.min(1, (u + 4) / 12), w = u < 0 ? 8 : (i % 3 + 1) * 4, X = snap(x + ((i * 37) % 9 - 4) * (3 + k * 0.045) + Math.sin(k / 26 + u / 5) * 6), Y = snap(y - k - 6); if (u > 14 && h < (u - 14) / 12) continue; ctx.fillStyle = ['#ffe8b0', '#dff4ff', '#a8dcff', '#ff9a4a'][i % 4]; ctx.fillRect(X, Y, w, w); if (w > 8) { ctx.fillStyle = i % 4 === 3 ? '#ffe8b0' : '#6cb0ec'; ctx.fillRect(X + 4, Y + 4, 4, 4); } } }
 
-/** The light at the end: a tower, as far as anybody knows. */
-export const ghost = { x: 0 };
-function lighthouse(ctx, ws, cx, cy, t, add) {
-  const { x, y } = L.LIGHT, sh = ws.show; if (ws.won) { add(y + 4, () => { under(ctx, x, y, 230, cx, cy); S.glow(ctx, x - cx, y - 330 - cy, 74, [255, 190, 90], 0.22); stamp(ctx, beacon(flo(t / 20) % 2), x, y + 8, cx, cy); }); return; }
-  const u = sh?.k === 'open' ? Math.min(1, sh.t / (sh.quick ? 60 : 170)) : 0, lean = u > 0.55 ? snap((u - 0.55) * -190) : snap(Math.sin(t / 130) * 5), shake = u ? (flo(t / 3) % 2) * 4 : 0; if (u) Bs.jaws(ctx, cx, cy, u, t, add);
-  add(y, () => { under(ctx, x, y, 230, cx, cy); S.glow(ctx, x + lean - cx, y - 470 - cy, 90, [255, 170, 80], 0.2); const p = lure(flo(t / 16) % 2), h = p.height, X = snap(x - p.width * 2) - cx + shake, Y = snap(y - h * 4 + 8) - cy; ctx.imageSmoothingEnabled = false; for (let k = 0; k < h; k += 7) { const off = snap(lean * ((h - k) / h) ** 2), dip = u > 0.55 ? snap((u - 0.55) * 150 * ((h - k) / h) ** 2) : 0; ctx.drawImage(p, 0, k, p.width, 7, X + off, Y + k * 4 + dip, p.width * 4, 28); } });
-}
-
+/** Everybody who hangs round the old beacon, and everybody who stands round the great lamp when it is lit: [which, x, y]. */
+const RING = Array.from({ length: 18 }, (_, i) => { const a = (i + 0.5) / 18 * Math.PI * 2 + Math.sin(i * 5.1) * 0.12, r = 1 + Math.sin(i * 3.7) * 0.2; return [i, Math.round(L.LIGHT.x + Math.cos(a) * 330 * r), Math.round(L.LIGHT.y + 40 + Math.sin(a) * 150 * r)]; });
+const SQUARE = Array.from({ length: 34 }, (_, i) => { const row = i < 14 ? 0 : 1, j = row ? i - 14 : i, n = row ? 20 : 14, a = Math.PI * (0.02 + 0.96 * (j + 0.5) / n), r = 1 + Math.sin(i * 4.3) * 0.07, x = Math.cos(a) * (row ? 590 : 400) * r; return [i, Math.round(L.TOWER.x + x), Math.round(L.TOWER.y - 4 + Math.sin(a) * (row ? 170 : 76) * r), { 6: 'glim', 7: 'moss', 23: 'ollo', 25: 'weft' }[i] ?? `m${i * 5 % P.MANY}`]; });
+/** The old beacon at the far side of the plain. */
+function farLight(ctx, cx, cy, t, add) { const { x, y } = L.LIGHT; add(y + 4, () => { under(ctx, x, y, 230, cx, cy); S.glow(ctx, x - cx, y - 330 - cy, 74, [255, 190, 90], 0.22); stamp(ctx, beacon(flo(t / 20) % 2), x, y + 8, cx, cy); }); }
 // ---- over the top: dark, beam, words
 const lampR = ws => (ws.fire ? 28 : 20);
 function shade(g, ws, px, py, clock, p, state) {
-  const ctx = g.ctx, c = art.camera(ws, p), cx = Math.round((c?.x ?? p.x) - 480), cy = Math.round((c?.y ?? p.y) - 320), t = ws.t ?? clock, X = p.x - cx, Y = p.y - cy; sound(ws, p); if (p.fa?.mouth || cx > 18000 && cy > 6800) { Sw.rising(ctx, ws, cx, cy); Bs.over(g, ws, p, cx, cy, t); for (const o of Object.values(state?.players ?? {})) if (o.fa?.mouth && self(o) && !o.deep) Sw.again(ctx, ws, o, Math.round(o.x - cx), Math.round(o.y - cy)); return; } overhead(ctx, ws, state, cx, cy); if (cx > 15600) return Rm.over(g, ws, p, cx, cy, t);
+  const ctx = g.ctx, c = art.camera(ws, p), cx = Math.round((c?.x ?? p.x) - 480), cy = Math.round((c?.y ?? p.y) - 320), t = ws.t ?? clock, X = p.x - cx, Y = p.y - cy; sound(ws, p); overhead(ctx, ws, state, cx, cy); if (cx > 15600) return Rm.over(g, ws, p, cx, cy, t);
   const plain = cx + 480 > 9700 ? Math.min(1, (cx + 480 - 9700) / 900) : 0, wood = F.dimAt(ws, p) ? 1 : 0, f = p.fa ?? {}; shade.wood = (shade.wood ?? 0) + Math.sign(wood - (shade.wood ?? 0)) * Math.min(0.04, Math.abs(wood - (shade.wood ?? 0)));
-  const dawn = ws.show?.k === 'home' ? 1 - flo(Math.max(0, Math.min(1, (ws.show.t - 170) / 190)) * 8) / 8 : 0;
-  if (plain && (!ws.won || dawn > 0) || ws.show?.k === 'light') { const lights = [[X, Y + 6, lampR(ws)]]; if (!ws.won) for (const w of F.walkers(ws)) if (inView(w.x, w.y, cx, cy, 60)) lights.push([w.x - cx, w.y - 40 - cy, 13, 0.6, [214, 226, 236]]); if (inView(L.LIGHT.x, 5130, cx, cy, 460)) lights.push([L.LIGHT.x - cx, 5140 - cy, 118, 0.5, [255, 190, 110]], [L.LIGHT.x - cx, 5130 - cy, 62, 1, [255, 232, 180]], [L.LIGHT.x - cx, 5560 - cy, 46, 0.7, [255, 214, 150]]); const on = F.lightOn(ws) || ws.show?.k === 'light', w = on ? S.wedge(ws, cx, cy) : null; S.dark(ctx, ws.show?.k === 'light' ? 1 : dawn || plain, lights, cx, cy, w); if (w) S.showWedge(ctx, w, cx, cy, 0.12); }
+  if (plain && !ws.won || ws.show?.k === 'light') { const lights = [[X, Y + 6, lampR(ws)]]; for (const w of [...F.walkers(ws), ...F.homeward(ws)]) if (inView(w.x, w.y, cx, cy, 60)) lights.push([w.x - cx, w.y - 40 - cy, 13, 0.6, [214, 226, 236]]); if (inView(L.LIGHT.x, 5260, cx, cy, 460)) lights.push([L.LIGHT.x - cx, 5300 - cy, 124, 0.5, [255, 190, 110]], [L.LIGHT.x - cx, 5250 - cy, 62, 1, [255, 232, 180]], [L.LIGHT.x - cx, 5610 - cy, 84, 0.7, [255, 214, 150]]); const on = F.lightOn(ws) || ws.show?.k === 'light', w = on ? S.wedge(ws, cx, cy) : null; S.dark(ctx, ws.show?.k === 'light' ? 1 : plain, lights, cx, cy, w); if (w) S.showWedge(ctx, w, cx, cy, 0.12); }
   else if (shade.wood > 0.02) { const lights = [[X, Y - 6, 17, 1, [206, 226, 255]]], s = ws.glim; if (ws.step === 3 && s?.x) { const r = Math.round((14 + 34 * s.glow) / 2) * 2; lights.push([s.x - cx, s.y - 24 - cy, r, 1, [214, 255, 240]]); } lights.push(...Tn.budLights(cx, cy, t)); if (inView(L.GLADE[0], L.GLADE[1], cx, cy, 400)) lights.push([8010 - cx, 1300 - cy, 56]); S.dark(ctx, shade.wood, lights, cx, cy, null, [84, 112, 188]); if (ws.step === 3 && s?.x) S.glow(ctx, s.x - cx, s.y - 24 - cy, Math.round((14 + 34 * s.glow) / 2) * 2, [150, 255, 230], 0.12 * s.glow); }
   if (!plain && !wood) Tn.beam(ctx, ws, cx, cy, t); S.depth(ctx, 1); S.specks(ctx, cx, cy, t); if (!ws.show) Fo.over(g, ws, p, cx, cy, t); Tn.words(g, ws, p, cx, cy, t);
   if (ws.show) return shows(g, ws, cx, cy, t);
@@ -137,42 +129,43 @@ function pulled(ctx, g, ws, p, x, y, t) { const k = Math.min(1, p.fa.lure / 200)
 function shows(g, ws, cx, cy, t) { const s = ws.show, ctx = g.ctx, bars = n => { ctx.fillStyle = '#080c18'; ctx.fillRect(0, 0, 960, n); ctx.fillRect(0, 640 - n, 960, n); }, words = (x, a, b, y = 580) => { if (s.t > a && s.t < b) g.shadowed(x, 480 - x.length * 6, y - 4, 2, '#ffe9b8'); };
   if (s.k === 'look') { bars(56); if (s.t < 16) curtain(ctx, 1 - s.t / 16); if (s.t > 154) curtain(ctx, (s.t - 154) / 16); words(s.words[0], 18, s.words[1] ? 84 : 150, 600); if (s.words[1]) words(s.words[1], 88, 150, 600); }
   else if (s.k === 'light') { bars(56); if (s.t < 20) curtain(ctx, 1 - s.t / 20); if (s.t > 310) curtain(ctx, (s.t - 310) / 20); words('THE LIGHT.', 50, 140, 600); words('EVERYBODY WHO SEES IT THINKS OF HOME.', 160, 300, 600); }
-  else if (s.k === 'open') { bars(s.quick ? 28 : 56); Bs.swallow(ctx, s, cx, cy); if (!s.quick) { words('IT STOPS TURNING.', 14, 70, 600); words('IT BENDS DOWN TO LOOK AT YOU.', 90, 190, 600); } }
-  else if (s.k === 'home') { bars(56); if (s.t < 24) curtain(ctx, 1 - s.t / 24); if (s.t > 396) curtain(ctx, (s.t - 396) / 24); words('THE MOUTH SHUTS, VERY GENTLY.', 40, 150, 600); words('EVERYBODY COMES OUT.', 190, 380, 600); } }
-
+  else if (s.k === 'home') {
+    const u = s.t - F.CATCH; if (u > 0 && u < 30) { ctx.fillStyle = `rgba(255,240,206,${(6 - flo(u / 5)) / 10})`; ctx.fillRect(0, 0, 960, 640); } bars(56); if (s.t < 24) curtain(ctx, 1 - s.t / 24); if (s.t > 616) curtain(ctx, (s.t - 616) / 24);
+    words('ALL OF LULL HOLDS UP ITS LIGHT.', 34, 176, 600); words('AND THE GREAT LAMP CATCHES.', 200, 316, 600); words('IT RUNS DOWN EVERY CURRENT, TO EVERY DOOR.', 334, 486, 600); words('NOW IT BURNS BY ITSELF.', 506, 626, 600); } }
 // ---- a few sounds of its own
-const heard = { rung: 0, ch: '', gate: 0, spat: 0, vent: -1, show: '', cut: 0, st: '' };
+const heard = { rung: 0, ch: '', gate: 0, spat: 0, vent: -1, show: '', caught: false };
 const tone5 = [196, 246.9, 293.7, 392, 493.9], ring = i => voiced(`fathom bell ${i}`, rate => { const n = Math.floor(rate * 1.1), a = new Float32Array(n), f = tone5[i]; for (let k = 0; k < n; k++) { const s = k / rate, e = Math.exp(-s * 3.4); a[k] = (Math.sin(6.283 * f * s) + 0.45 * Math.sin(6.283 * f * 2.76 * s) * Math.exp(-s * 5) + 0.2 * Math.sin(6.283 * f * 5.4 * s) * Math.exp(-s * 9)) * e * 0.4; } return a; }, 0.5);
 function sound(ws, p) {
   try { if (ws.rung && ws.rung[2] !== heard.rung) { heard.rung = ws.rung[2]; ring(ws.rung[0]); } const c = ws.choir, k = c?.st === 'show' && c.t >= 0 ? `${c.round}${c.i}${c.wrong}` : ''; if (k && k !== heard.ch) ring(F.TUNES[c.round][c.i]); heard.ch = k;
-    if (ws.turned && ws.turned[1] !== heard.gate) { heard.gate = ws.turned[1]; sfx('swing'); } if (ws.spat && ws.spat[0] !== heard.spat) { heard.spat = ws.spat[0]; sfx('eat'); } if (ws.show?.k !== heard.show) { heard.show = ws.show?.k; if (heard.show === 'light') sfx('glint'); if (heard.show === 'open') sfx('horn'); if (heard.show === 'home') sfx('victory'); }
-    const f = ws.fight, st = f && p.fa?.mouth ? f.st : ''; if (st !== heard.st) { heard.st = st; if (st === 'aim') sfx('warn'); if (st === 'snap') sfx('slam'); if (st === 'breath') sfx('reel'); if (st === 'sweep') sfx('glint'); if (st === 'close') sfx('close'); } const n = f ? f.cuts.filter(Boolean).length : 0; if (n > heard.cut) sfx('bosshit'); heard.cut = n;
+    if (ws.turned && ws.turned[1] !== heard.gate) { heard.gate = ws.turned[1]; sfx('swing'); } if (ws.spat && ws.spat[0] !== heard.spat) { heard.spat = ws.spat[0]; sfx('eat'); } if (ws.show?.k !== heard.show) { heard.show = ws.show?.k; if (heard.show === 'light') sfx('glint'); }
+    const now = ws.show?.k === 'home' && ws.show.t >= F.CATCH; if (now && !heard.caught) { sfx('glint'); sfx('victory'); } heard.caught = now; if (ws.show?.k === 'home' && ws.show.t < F.CATCH - 12 && ws.show.t > 29 && ws.show.t % 30 === 0) ring(flo(ws.show.t / 30) - 1); // (the singers' five notes, one after another)
     for (const v of L.VENTS) if ((ws.t + v.ph) % L.BEAT === L.BLOW && heard.vent !== ws.t && Math.hypot(p.x - v.x, p.y - v.y) < 500) { heard.vent = ws.t; sfx('launch'); } } catch { /* no sound here */ }
 }
 
 // ---- you: the astronaut that walks is not shown here (it is drawn into nothing); a swimmer is, over nearly everything
 let hid = null;
-const self = o => !o.bot && !o.fly && !o.worn && !o.floatY && !o.hold_ && !(o.hover?.on && o.hover.size !== 3), above = o => !o.fa?.mouth && !L.inForest(o.x, o.y);
+const self = o => !o.bot && !o.fly && !o.worn && !o.floatY && !o.hold_ && !(o.hover?.on && o.hover.size !== 3), above = o => !L.inForest(o.x, o.y);
 /** At the start your shadow reaches back over Ollo. */
 function olloShade(g, o, x, y, ws) { if (ws.step !== 0 || !ws.ollo || o.x < ws.ollo.x + 8 || o.x > ws.ollo.x + 240) return; g.ctx.fillStyle = SH; const X = snap(x), Y = snap(y + 30), n = Math.min(150, o.x - ws.ollo.x + 34); g.ctx.fillRect(X - n, Y - 8, n, 4); g.ctx.fillRect(X - n - 8, Y - 4, n + 12, 8); g.ctx.fillRect(X - n, Y + 4, n, 4); }
 const hide = (g, o) => { if (!self(o)) return; const c = g.ctx; c.save(); c.beginPath(); c.rect(-9999, -9999, 1, 1); c.clip(); hid = c; };
 function swims(ctx, ws, o, x, y) {
-  const [X, Y] = Sw.swimmer(ctx, ws, o, x, y); if (o.fa?.mouth) return Bs.carry(ctx, ws, o, X, Y);
+  const [X, Y] = Sw.swimmer(ctx, ws, o, x, y);
   if (o.fa?.shell != null) Rm.held(ctx, o.fa.shell, X, Y); else if (ws.fire && !ws.won) { const c = P.lampling(flo(ws.t / 9) % 2), s = o.face === 'left' ? -1 : 1; ctx.imageSmoothingEnabled = false; ctx.drawImage(c, Math.round(X + s * 18) - 10, Math.round(Y + 2), c.width * 3, c.height * 3); }
 }
 /** Everybody who swims above the roofs, on top of what stands, and all the bubbles. */
-function overhead(ctx, ws, state, cx, cy) { if (cx < 15600) { Fl.streams(ctx, ws, cx, cy, ws.t ?? 0); Tn.cargo(ctx, ws, cx, cy, ws.t ?? 0, S.glow); } for (const o of Object.values(state?.players ?? {})) if (o.area === 'planet' && !o.deep && self(o) && above(o) && o.x > cx - 200 && o.x < cx + 1160 && o.y > cy - 200 && o.y < cy + 900) S.glow(ctx, o.x - cx, o.y - (o.lift ?? 0) - cy, 22, [190, 224, 255], 0.2), (o.jar && (ctx.globalAlpha = o.jar.late && (ws.t ?? 0) % 10 < 5 ? 0.7 : 0.3), swims(ctx, ws, o, Math.round(o.x - cx), Math.round(o.y - cy)), ctx.globalAlpha = 1); Sw.rising(ctx, ws, cx, cy); }
+function overhead(ctx, ws, state, cx, cy) { if (cx < 15600) { Fl.streams(ctx, ws, cx, cy, ws.t ?? 0); Fl.lightway(ctx, ws, cx, cy, ws.t ?? 0, S.glow); Tn.cargo(ctx, ws, cx, cy, ws.t ?? 0, S.glow); } for (const o of Object.values(state?.players ?? {})) if (o.area === 'planet' && !o.deep && self(o) && above(o) && o.x > cx - 200 && o.x < cx + 1160 && o.y > cy - 200 && o.y < cy + 900) S.glow(ctx, o.x - cx, o.y - (o.lift ?? 0) - cy, 22, [190, 224, 255], 0.2), (o.jar && (ctx.globalAlpha = o.jar.late && (ws.t ?? 0) % 10 < 5 ? 0.7 : 0.3), swims(ctx, ws, o, Math.round(o.x - cx), Math.round(o.y - cy)), ctx.globalAlpha = 1); Sw.rising(ctx, ws, cx, cy); }
 
+const PAN = [[L.TOWER.x, 5236], [5480, 4860], [6080, 4640], [6420, 4800], [6330, 5300], [L.TOWER.x, 5236]], PAN_L = L.lengths(PAN).at(-1);
 export const artFathom = {
   paint, standing, shade,
-  under(g, o, x, y, ws) { if (!(o.fa?.mouth || o.x > 16000)) olloShade(g, o, x, y, ws); hide(g, o); },
+  under(g, o, x, y, ws) { if (o.x <= 16000) olloShade(g, o, x, y, ws); hide(g, o); },
 
-  over(g, o, x, y, ws) { if (hid) { hid.restore(); hid = null; if (!above(o)) swims(g.ctx, ws, o, x, y); } else if (o.fa?.mouth) Bs.carry(g.ctx, ws, o, x, y); },
+  over(g, o, x, y, ws) { if (hid) { hid.restore(); hid = null; if (!above(o)) swims(g.ctx, ws, o, x, y); } },
   riding: (ws, o) => !!o.hop,
   camera(ws, p) {
-    if (p.fa?.mouth) return Bs.view(ws); const s = ws.show, room = p.x > 16000 && p.y < 6000 && (!s || s.k === 'open') ? R.roomAt(p.x, p.y) : null; if (room) return Rm.middle(room); if (!s) return null; if (s.k === 'look') return { x: Math.max(480, s.at[0]), y: Math.max(320, s.at[1]) }; if (s.k === 'light') return { x: 13900 + (1 - (1 - Math.min(1, s.t / 260)) ** 2) * 860, y: 5344 }; if (s.k === 'open') { const c = v => Math.max(0, Math.min(1, v)), up = s.quick ? 0 : c((s.t - 85) / 50) - c((s.t - 225) / 45); return p.fa?.pulled ? { x: L.LIGHT.x - 60 - up * 40, y: Math.round(5470 - up * 135) } : null; } const u = Math.max(0, Math.min(1, (s.t - 150) / 70)); return { x: L.LIGHT.x - 340 + u * 90, y: 5740 - u * 250 };
+    const s = ws.show, room = p.x > 16000 && p.y < 6000 && !s ? R.roomAt(p.x, p.y) : null; if (room) return Rm.middle(room); if (!s) return null; if (s.k === 'look') return { x: Math.max(480, s.at[0]), y: Math.max(320, s.at[1]) }; if (s.k === 'light') return { x: 13900 + (1 - (1 - Math.min(1, s.t / 260)) ** 2) * 860, y: 5344 }; const u = Math.max(0, Math.min(1, (s.t - 250) / 330)), v = u * u * (3 - 2 * u), [x, y] = L.along(PAN, v * PAN_L); return { x: Math.round(x), y: Math.round(y) }; // over the roofs with the light, and back to the square
   },
-  hud(g, ws) { return Bs.hud?.(g, ws); },
+  hud() {},
 };
 const art = artFathom;
 void HOUSE_KINDS; void dot;

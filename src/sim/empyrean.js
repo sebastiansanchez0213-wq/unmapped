@@ -157,7 +157,7 @@ export const empyrean = {
   free: (ws, p) => Town.here(p),
   slide: (ws, p, x, y) => (Town.here(p) ? Town.slide(ws, p, x, y) : [x, y]),
   foes: (state, ws) => (ws.won ? [] : Town.foes(state, ws)),
-  /** For the test menu: at the town's gate, ready to start; and into the fight of leader i (0 to 3). */
+  /** For the test menu: at the town's gate, ready to start; and to the end of quarter i (0 to 3). */
   /** In the town, M shows the town alone. */
   zone: (ws, p) => (Town.here(p) ? Town.zone(ws, p) : null), marks: Town.MARKS,
   toCity: Town.toCity,

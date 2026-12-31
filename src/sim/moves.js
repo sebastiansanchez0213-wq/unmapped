@@ -95,7 +95,7 @@ function slide(state, p, dx, dy, far) {
 }
 
 /** The things that walk about, or are picked up: nothing is hidden behind these. */
-const MOVES_ABOUT = /snake|moth|herd|bat|snail|mite|pest|beast|drifting|strider|treat|pickup|cell|blood|tool|wrangler|shok|listener|remains|jump|memory|rocket|pip|^~/;
+const MOVES_ABOUT = /snake|moth|herd|bat|snail|mite|pest|beast|drifting|strider|treat|pickup|cell|blood|tool|shok|listener|remains|jump|memory|rocket|pip|^~/;
 /** A hidden item goes behind a real thing of the planet, the nearest to its place, once someone is near enough to see one. */
 function tuck(state, p) {
   const list = spots(state), reg = state.things?.[state.landed];

@@ -2,7 +2,7 @@
 
 import { land, tone, mix, hash, fbm, rect, dot, get, picture, quad, line, rnd } from './dots.js';
 import { stone, brick, planks } from './veldthouses.js';
-import { LANES, SQUARES, BRIDGES, DYE, SITE, PEN, bank, quarterAt } from '../sim/veldtmap.js';
+import { LANES, SQUARES, BRIDGES, DYE, SITE, PEN, bank, quarterAt, on } from '../sim/veldtmap.js';
 import { wetNear } from '../sim/veldttown.js';
 import { PATTERNS } from '../sim/veldtplan.js';
 
@@ -93,13 +93,13 @@ function redone(i, j, how) {
 }
 /** Lay it wherever still(x, y): whole tiles, and at the edge of a thaw smaller pieces. */
 export function laid(ctx, cx, cy, how, still) {
-  const A = AREA[how]; if (cx > A[2] || cx + 960 < A[0] || cy > A[3] || cy + 640 < A[1]) return; for (let j = floor(cy / SIDE); j * SIDE < cy + 640; j++) for (let i = floor(cx / SIDE); i * SIDE < cx + 960; i++) {
+  const A = AREA[how]; if (!on(OF[how]) || cx > A[2] || cx + 960 < A[0] || cy > A[3] || cy + 640 < A[1]) return; for (let j = floor(cy / SIDE); j * SIDE < cy + 640; j++) for (let i = floor(cx / SIDE); i * SIDE < cx + 960; i++) {
     const X = i * SIDE, Y = j * SIDE, on = [still(X, Y), still(X + SIDE, Y), still(X, Y + SIDE), still(X + SIDE, Y + SIDE), still(X + 64, Y + 64)], n = on.filter(Boolean).length; if (!n) continue; const c = redone(i, j, how); if (!c) continue; if (n === 5) { ctx.drawImage(c, X - cx, Y - cy, SIDE, SIDE); continue; }
     for (let b = 0; b < 8; b++) for (let a = 0; a < 8; a++) { const x = X + a * 16, y = Y + b * 16; if (still(x + (hash(x, y, 1) - 0.5) * 70, y + (hash(x, y, 2) - 0.5) * 70)) ctx.drawImage(c, a * 4, b * 4, 4, 4, x - cx, y - cy, 16, 16); }
   }
 }
 /** One tile a frame, just outside the window. */
-export function laidAhead(cx, cy, snow, grey) { for (const how of ['snow', 'grey']) { if (how === 'snow' ? !snow : !grey) continue; const A = AREA[how]; if (cx > A[2] + 300 || cx + 1260 < A[0] || cy > A[3] + 300 || cy + 940 < A[1]) continue; for (let j = floor(cy / SIDE) - 2; j * SIDE < cy + 860; j++) for (let i = floor(cx / SIDE) - 2; i * SIDE < cx + 1180; i++) if (!other[how].has(i * 1000 + j)) { redone(i, j, how); return; } } }
+export function laidAhead(cx, cy, snow, grey) { for (const how of ['snow', 'grey']) { if (!on(OF[how]) || (how === 'snow' ? !snow : !grey)) continue; const A = AREA[how]; if (cx > A[2] + 300 || cx + 1260 < A[0] || cy > A[3] + 300 || cy + 940 < A[1]) continue; for (let j = floor(cy / SIDE) - 2; j * SIDE < cy + 860; j++) for (let i = floor(cx / SIDE) - 2; i * SIDE < cx + 1180; i++) if (!other[how].has(i * 1000 + j)) { redone(i, j, how); return; } } }
 
 // ---- bridges: planks over the water, rope rails on both sides
 const ROPE = '#d8bc88', WOOD = '#8a5a38';

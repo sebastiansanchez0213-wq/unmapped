@@ -1,5 +1,5 @@
 // THE SHOKKING (web only): a shok over twice the size (so that the whole of it fits on the screen), Flesheng's captain. Drive your hand down on the bait stake on
-// the shore (E, once you have tasted shok meat) and it comes up. It fights like nothing else does:
+// the shore (E, once the bait you made hangs on it) and it comes up. It fights like nothing else does:
 //   THE WHEEL   it curls up, takes aim, and barrels across the shore, bouncing off the edges. Get out of its path.
 //   THE BROOD   it coughs up young shoks that chase you and then burst.
 //   TONGUE      it lashes its tongue down a line and reels you in. Run straight away until it snaps.
@@ -49,12 +49,12 @@ export function stakeOf(ws) {
 }
 export const atStake = (ws, player) => !ws.king && ws.stake && Math.hypot(player.x - ws.stake[0], player.y - ws.stake[1]) <= 80;
 
-export function summon(ws, player, out) {
-  if (!(ws.meat >= 1) && !player.hover?.on) return say(player, 'THE STAKE WANTS A TASTE OF SHOK ON IT. HARVEST SHOK MEAT FIRST');
+/** Up it comes: hung when the bait has only just been put there. */
+export function summon(ws, player, out, hung = false) {
   const [x, y] = ws.stake;
   ws.king = { state: 'rise', t: 0, x, y: y - 120, tx: x, ty: y, hits: 0, leaps: 0, todo: 0, turn: 0, cut: 0, mood: 0, young: [] };
   ws.shok = null;
-  for (const p of out) say(p, 'YOU RAP THE BAIT STAKE. THE WHOLE SEA HEAVES...');
+  for (const p of out) say(p, hung ? 'YOU HANG THE BAIT ON THE STAKE. THE WHOLE SEA HEAVES...' : 'YOU RAP THE BAIT STAKE. THE WHOLE SEA HEAVES...');
 }
 
 const go = (k, state) => { k.state = state; k.t = 0; k.from = 0; delete k.field; };

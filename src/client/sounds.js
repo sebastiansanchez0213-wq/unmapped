@@ -1,14 +1,13 @@
-// The noises the ship, the Pause and Tempus's time make (ShipInterior, ShipHazards, PauseBoss, TimeTools, Allay),
+// The noises the ship, the Pause and Tempus's time make (ShipInterior, ShipHazards, PauseBoss, TimeTools),
 // heard by watching what changes from one tick to the next.
 
 import * as S from '../sim/shipsim.js';
 import { H_GEAR, H_GAZE, H_PEND, DYING, EXPOSED } from '../sim/pause.js';
-import { HAPPY, SCARED, ANGRY } from '../sim/tempustime.js';
 import { sfx } from './audio.js';
 
 const SAID = [
   [/ARRIVED/, 'glint', 80], [/ALARM/, 'horn', 70], [/HARVESTED|SALVAGED/, 'pickup', 80],
-  [/FIRE OUT|DEALT WITH|REPAIRED|PATCHED|HOT MEAL|BUILT A CRATE|FABRICATED|SLEPT/, 'craft', 80],
+  [/FIRE OUT|DEALT WITH|REPAIRED|PATCHED|HOT MEAL|BUILT A CRATE|FABRICATED|SLEPT|BAIT IS MADE/, 'craft', 80],
 ];
 
 export class Soundscape {
@@ -22,7 +21,6 @@ export class Soundscape {
     const now = {
       time: belt ? {
         stop: belt.stop, slow: belt.slow, back: belt.back, dials: Object.keys(ws.dial ?? {}).length, blooms: Object.keys(ws.bloom ?? {}).length,
-        moods: Object.fromEntries(Object.entries(ws.ghosts).map(([k, g]) => [k, g.mood])),
       } : null,
       notice: player.noticeId, sitting: player.sitting > 0, faults: S.faults(a), doors: a.doorOpen.filter(Boolean).length,
       spraying: !!player.spraying, fixT: player.fixing >= 0 ? player.fixT : 0, opening: player.opening ?? -1,
@@ -76,11 +74,5 @@ export class Soundscape {
     if (t.back && state.tick % 24 === 0) sfx('tip', 30);
     if (t.dials > p.dials) { sfx('glint', 90); sfx('victory', 60); }
     if (t.blooms > p.blooms) sfx('glint', 90);
-    for (const [k, mood] of Object.entries(t.moods)) {
-      if (p.moods[k] !== undefined) continue; // only a ghost just woken
-      if (mood === HAPPY) sfx('eat', 60);
-      else if (mood === SCARED) sfx('close', 60);
-      else if (mood === ANGRY) sfx('hit', 60);
-    }
   }
 }

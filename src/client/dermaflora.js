@@ -15,6 +15,8 @@ export const body = (R, cx, cy, rx, ry, pat, base = 5) => (x, y) => {
 };
 /** Creases of the skin, in diamonds, some of them missing. */
 export const crease = (x, y) => { const X = x + (noise(x, y, 20, 1) - 0.5) * 9, Y = y + (noise(x, y, 20, 2) - 0.5) * 7, u = X / 12 + Y / 8, v = X / 12 - Y / 8, i = Math.floor(u), j = Math.floor(v); return (u - i < 0.15 && hash(i, j, 7) > 0.4) || (v - j < 0.15 && hash(i, j, 8) > 0.4) ? -1 : 0; };
+/** No creases: the giants are plain skin. */
+export const smooth = () => 0;
 export const flat = { light: 0.1, shade: 0.12 };
 
 let floor = null; // (inside a collar nothing shows below its near lip)
@@ -51,7 +53,7 @@ export function collar(R, x, b, w, plant) {
   floor = i => b - 6 + 3.6 * Math.sqrt(Math.max(0, 1 - ((i - x) / (w + 4.5)) ** 2)); plant(x, b - 6); floor = null;
   for (let i = -Math.ceil(w + 4); i <= w + 4; i++) { const y = b - 7 + Math.round(3.6 * Math.sqrt(Math.max(0, 1 - (i / (w + 4.5)) ** 2))); raw(x + i, y, i < w * 0.4 ? R[8] : R[7]); raw(x + i, y + 1, i < w ? R[7] : R[5]); raw(x + i, y + 2, i < 0 ? R[6] : R[4]); }
 }
-export const HAIR = [['#7a4a36', '#8f5a34', '#6a4038'], ['#4c343a', '#3f2c36', '#5e3e3c'], ['#7a4a36'], ['#96562c', '#7c4426', '#a8662e'], ['#5c4654', '#6e5460', '#4e3c4c'], ['#8a6866', '#725458'], ['#a89e96', '#8e8684', '#b8aea2'], ['#38355a', '#484478', '#2e2c4c'], ['#7a6a60']];
+export const HAIR = [['#7a4a36', '#85523a', '#6a4038'], ['#5e3e34', '#523630', '#6a463a'], ['#7a4a36'], ['#85523a', '#754632', '#8e5a3e'], ['#6a4038', '#7a4a3c', '#5e3a34'], ['#7a4e42', '#6a4038'], ['#8a6048', '#7a5442', '#946a50'], ['#6a4038', '#754838', '#5e3a34'], ['#7a5242']];
 /** Six ways to grow: [length, half width at the root, droop, hairs in the clump, split]. */
 const SPOTS = [[], [[0, 0]], [[-11, -4], [8, 0]], [[2, -7], [-15, -2], [13, 0]]]; // where the stems of a clump stand
 const WAYS = [[74, 4.4, 0.16, 1, 0], [98, 5.6, 0.12, 1, 0], [84, 4.8, 0.3, 2, 0], [102, 6, 0.1, 1, 1], [62, 3.6, 0.36, 3, 0], [90, 5, 0.42, 1, 0]];

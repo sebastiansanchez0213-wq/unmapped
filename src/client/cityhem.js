@@ -1,13 +1,13 @@
 // The edge of the great cloth the town lies on: it has frayed, so it wanders in and out, with gold along it and tassels.
 // Where the river comes to it, the water comes apart into blue threads. Drawing only: where one can walk is not changed.
 
-import { CLOTH } from '../sim/veldtplace.js';
-import { hash, fbm, bank, laneDist } from '../sim/veldtmap.js';
+import { CLOTH, worn } from '../sim/veldtplace.js';
+import { hash, fbm, bank, laneDist, WOOD_ONLY } from '../sim/veldtmap.js';
 import { HOUSES } from '../sim/veldttown.js';
 
 const { floor, max, min, sin, abs, hypot } = Math;
 /** How far in from its rectangle the edge may lie. */
-export const DEEP = 264;
+export const DEEP = WOOD_ONLY ? 1340 : 264;
 const SIDE = { 1: d => at => [CLOTH.x0 + d, at], 2: d => at => [CLOTH.x1 - d, at], 3: d => at => [at, CLOTH.y0 + d], 4: d => at => [at, CLOTH.y1 - d] };
 const known = new Map();
 
@@ -16,6 +16,7 @@ function look(s, w) {
   const step = floor(w / 8), key = step * 8 + s, had = known.get(key);
   if (had) return had;
   const at = step * 8 + 4;
+  if (WOOD_ONLY) { const v = { d: floor((worn(s, at) + hash(floor(at / 24), s, 6) * 26) / 8) * 8, water: false }; known.set(key, v); return v; }
   let room = 1, water = false;
   for (const d of [20, 120, 220]) {
     const [x, y] = SIDE[s](d)(at), b = bank(x, y);
@@ -31,6 +32,7 @@ function look(s, w) {
 }
 /** Does this spot of a side still belong to the cloth, or has the side round the corner eaten it? */
 function on(s, w) {
+  if (WOOD_ONLY) { const [x, y] = SIDE[s](look(s, w).d)(w); return s < 3 ? y >= CLOTH.y0 + look(3, x).d && y < CLOTH.y1 - look(4, x).d : x >= CLOTH.x0 + look(1, y).d && x < CLOTH.x1 - look(2, y).d; }
   const [a, b, lo, hi] = s < 3 ? [3, 4, CLOTH.y0, CLOTH.y1] : [1, 2, CLOTH.x0, CLOTH.x1], end = s % 2 ? (s < 3 ? CLOTH.x0 : CLOTH.y0) + 40 : (s < 3 ? CLOTH.x1 : CLOTH.y1) - 40;
   return w >= lo + look(a, end).d && w < hi - look(b, end).d;
 }

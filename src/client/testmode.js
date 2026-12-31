@@ -18,8 +18,8 @@ const VISIT = i => { const [x, y, , h] = card(i); return [x + 204, y + h - 106, 
 const BOSS = i => { const [x, y, , h] = card(i); return [x + 204, y + h - 56, 176, 40]; };
 const CLOSE = [BOX[0] + BOX[2] - 124, BOX[1] + 16, 104, 30];
 const inside = (x, y, [bx, by, bw, bh]) => x >= bx && x < bx + bw && y >= by && y < by + bh;
-const fightOf = planet => FIGHTS.find(f => (planet === 'Empyrean' ? f.id === 'leader0' : f.planet === planet));
-const NAME = { Empyrean: 'THE CITY' }, SAY = { Empyrean: 'THE PUPPET MASTER\'S CITY IN EMPYREAN. FOUR QUARTERS, FOUR LEADERS, THEN HIM.' };
+const fightOf = planet => FIGHTS.find(f => f.planet === planet);
+const NAME = { Empyrean: 'THE CITY' }, SAY = { Empyrean: 'THE PUPPET MASTER\'S CITY IN EMPYREAN. THE WOOD QUARTER TO SET FREE, THEN HIM.' };
 
 /** The planet from far above: the same small map that M opens there. */
 const maps = {};
@@ -77,7 +77,7 @@ export class TestMenu {
       drawText(ctx, NAME[planet] ?? planet.toUpperCase(), x + 204, y + 16, 3, '#fff');
       lines(SAY[planet] ?? blurb(planet).toUpperCase(), 176).slice(0, 4).forEach((line, k) => drawText(ctx, line, x + 204, y + 50 + k * 12, 1, 'rgb(200,210,240)'));
       pixelButton(ctx, VISIT(i), 'GO THERE', { tone: 'gold', over: over && !onBoss });
-      if (f) pixelButton(ctx, BOSS(i), planet === 'Empyrean' ? 'FIRST LEADER' : 'BOSS', { tone: 'teal', over: onBoss });
+      if (f) pixelButton(ctx, BOSS(i), 'BOSS', { tone: 'teal', over: onBoss });
     });
   }
 }

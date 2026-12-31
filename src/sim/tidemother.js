@@ -5,7 +5,7 @@
 //   CHAIN     he flings a chain strung between two anchors: it drags across the water. Get round one of its ends.
 //   INK       he spits pools of ink that stay. In one you are slowed and cannot see.
 //   WHIRLPOOL the water drags you in toward his claw, past turning wreckage. Row out and thread it.
-//   PARROT    his parrot flies ahead of you dropping powder kegs that go off in a cross. Stand off the arms.
+//   KEGS      he heaves powder kegs to where you are heading, and they go off in a cross. Stand off the arms.
 // After each round he floats, spent, and can be struck (E). Four strikes end it and the Tide Orb he swallowed bobs up.
 // Plain JSON in ws.tide and ws.drop. No drawing, no input.
 
@@ -41,7 +41,7 @@ export function summon(ws, player, out, cave) {
   const { x: cx, y: cy } = cave;
   ws.tide = {
     state: 'rise', t: 0, cx, cy, x: cx, y: cy - 260, out: washed(cave), gun: mouthward(cave, -(INNER - 70)),
-    hits: 0, queue: [], arms: [], balls: [], pools: [], junk: [], chains: [], kegs: [], bird: null,
+    hits: 0, queue: [], arms: [], balls: [], pools: [], junk: [], chains: [], kegs: [], aim: null,
   };
   for (const p of out) say(p, 'YOU SOUND THE TIDE CONCH. SOMETHING YELLS "AHOY" FROM VERY DEEP DOWN...');
 }
@@ -64,18 +64,18 @@ export function strike(ws, player) {
   f.hits++;
   player.zapped = (player.zapped ?? 0) + 1;
   const done = TASKS[f.hits - 1];
-  Object.assign(f, { t: 0, state: f.hits >= HITS ? 'death' : 'dive', arms: [], balls: [], pools: [], junk: [], chains: [], kegs: [], bird: null, task: null, keg: null, wound: null, fuse: 0, fired: done === 'gun' });
+  Object.assign(f, { t: 0, state: f.hits >= HITS ? 'death' : 'dive', arms: [], balls: [], pools: [], junk: [], chains: [], kegs: [], aim: null, task: null, keg: null, wound: null, fuse: 0, fired: done === 'gun' });
   const how = done === 'rope' ? 'THE ROPE BITES TIGHT' : done === 'keg' ? 'THE KEG GOES UP' : 'HIS OWN SHOT TAKES HIM';
   say(player, f.hits >= HITS ? `${how}. THAT WAS HIS LAST!` : `${how} (${f.hits}/${HITS}). HE DIVES`);
 }
 
-const go = (f, state) => Object.assign(f, { state, t: 0, arms: [], junk: [], chains: [], kegs: [], bird: null });
+const go = (f, state) => Object.assign(f, { state, t: 0, arms: [], junk: [], chains: [], kegs: [], aim: null });
 
 /** The attacks of one round, in order. Shot already in the air and ink on the water carry on into the next. */
 const ROUNDS = [
   ['slam', 'cannon', 'chain', 'ink'],
-  ['parrot', 'ink', 'whirl', 'slam', 'cannon'],
-  ['whirl', 'chain', 'parrot', 'slam', 'cannon'],
+  ['kegs', 'ink', 'whirl', 'slam', 'cannon'],
+  ['whirl', 'chain', 'kegs', 'slam', 'cannon'],
 ];
 const next = f => go(f, f.queue.shift() ?? 'surface');
 /** Swim toward (x, y), easing off as he arrives. He never jumps from one spot to another. */
@@ -96,6 +96,11 @@ const begin = f => { f.queue = [...ROUNDS[Math.min(f.hits, ROUNDS.length - 1)]];
 export function tickTide(state, ws, out) {
   const f = ws.tide;
   if (!f) return;
+  if (f.state === 'parrot' || f.queue?.includes('parrot')) { // (a fight saved when something else dropped them for him)
+    if (f.state === 'parrot') { f.state = 'kegs'; f.aim = f.bird; }
+    f.queue = f.queue.map(a => (a === 'parrot' ? 'kegs' : a));
+  }
+  delete f.bird;
   const inside = out.filter(p => Math.hypot(p.x - f.cx, p.y - f.cy) <= ARENA + 60);
   if (!inside.length && f.state !== 'death') { ws.tide = null; return; }
   const random = () => nextRandom(state);
@@ -180,12 +185,12 @@ export function tickTide(state, ws, out) {
     }
     f.chains = f.chains.filter(c => c[3] < CHAIN_WARN + 190);
     if (f.t > 20 + every * count && !f.chains.length) next(f);
-  } else if (f.state === 'parrot') { // THE PARROT: kegs are [x, y, age]; it flies to where you are heading
+  } else if (f.state === 'kegs') { // THE KEGS: [x, y, age]. His aim swings to where you are heading, no faster than it can
     stalk(f, target);
     const count = 6 + hits * 2;
     f.kegs ??= [];
-    f.bird ??= { x: f.x, y: f.y - 120, tx: f.x, ty: f.y, n: 0 };
-    const b = f.bird;
+    f.aim ??= { x: f.x, y: f.y - 120, tx: f.x, ty: f.y, n: 0 };
+    const b = f.aim;
     if (target && b.n < count) {
       const lead = 26, vx = (target.keys?.x ?? 0) * 3.4, vy = (target.keys?.y ?? 0) * 3.4;
       [b.tx, b.ty] = within(target.x + vx * lead, target.y + vy * lead);
@@ -197,7 +202,7 @@ export function tickTide(state, ws, out) {
     for (const k of f.kegs) k[2]++;
     for (const [x, y, age] of f.kegs) {
       if (age < KEG_FUSE || age >= KEG_FUSE + 8) continue;
-      kill(p => (Math.abs(p.x - x) < KEG_W && Math.abs(p.y - y) < KEG_ARM) || (Math.abs(p.y - y) < KEG_W && Math.abs(p.x - x) < KEG_ARM), "HIS PARROT'S KEG BLEW YOU UP");
+      kill(p => (Math.abs(p.x - x) < KEG_W && Math.abs(p.y - y) < KEG_ARM) || (Math.abs(p.y - y) < KEG_W && Math.abs(p.x - x) < KEG_ARM), 'HIS POWDER KEG BLEW YOU UP');
     }
     f.kegs = f.kegs.filter(k => k[2] < KEG_FUSE + 22);
     if (b.n >= count && !f.kegs.length) next(f);

@@ -17,13 +17,23 @@ const boglet = (puff, air) => picture(`sb-bog-${puff}-${air}`, 40, 34, () => {
   for (let i = 0; i < 3; i++) line(15 + i * 4, y - 9 + i, 14 + i * 4, y - 5 + i, '#1f4a42'); // the slits it breathes through
   for (const [dx, h2] of [[14, 9], [19, 12], [23, 8]]) { for (let j = 0; j < h2; j++) dot(dx - (j >> 2), y - 15 - j + (dx === 19 ? 0 : 1), j > h2 - 4 ? '#8a5a4c' : '#6a9a6c'); } rough(r);
 });
-/** A pale shell in courses, high up on six jointed legs, a blue lamp hung under its rim. */
-const strider = f => picture(`sb-strider-${f}`, 64, 58, () => {
-  const b = 55, r = rough(0.2), at = [[-25, 0], [-15, 2], [-5, 1], [7, 3], [17, 0], [27, 2]];
-  at.forEach(([dx, p], i) => { const up = (f + p) % 4 === 0 ? 5 : 0, s = ((f + p) % 4 - 1.5) * 2; bar([[32 + dx * 0.55, 24, 1.5], [32 + dx * 0.98 + s * 0.4, 17 + (i % 2) * 3, 1.3], [32 + dx * 1.05 + s, b - 14 - up, 1], [32 + dx + s, b - up, 0.8]], i % 2 ? '#3c6a78' : '#4c808a', (X, Y, k) => (Y % 9 < 2 ? tone(k, 0.4) : k), { rag: 0 }); });
-  for (let i = 0; i < 17; i++) { const L = 3 + hash(i, 1, 21) * 7; for (let j = 0; j < L; j++) dot(17 + i * 2 + (j >> 2), 24 + j, j > L - 2 ? '#d8f0ec' : i % 2 ? '#6f9aa0' : '#4c7a84'); }
-  poly([[12, 24], [11, 18], [16, 10], [25, 5], [37, 4], [47, 8], [53, 16], [54, 23], [46, 26], [20, 26]], '#b9ccd0', (X, Y, k) => { const v = Y + ((X - 33) / 9) ** 2 * 0.8, row = Math.floor(v / 6), m = v - row * 6, q = (X + (row & 1) * 4 + 40) % 8, cut = m > 4 + (q === 0 || q === 7 ? -2 : q === 1 || q === 6 ? -1 : 0); return cut ? tone(k, q === 0 || q === 7 || m > 5 ? -0.36 : -0.18) : m < 1.2 ? tone(k, 0.3) : hash(Math.floor((X + (row & 1) * 4) / 8), row, 22) < 0.3 ? tone(k, -0.1) : k; });
-  rect(41, 20, 9, 9, '#1c3450'); rect(42, 21, 7, 7, '#3c86c8'); rect(43, 22, 5, 5, '#7cc4f0'); rect(44, 23, 2, 2, '#e4f8ff'); rough(r);
+/** A hammock that wades: a long bag of skin slung between two pairs of stilts whose tops stand over it, glowing where the lamplight it has strained out of the marsh lies in it. */
+const strider = f => picture(`sb-strider-${f}`, 72, 62, () => {
+  const b = 59, r = rough(0.12), sag = [0, 1.4, 0, -1.4][f], sw = [1, 0, -1, 0][f], SKIN = '#b8805c', STILT = '#cfc2a4', INK = '#2c1a30';
+  const foot = i => { const p = (f + [0, 2, 1, 3][i]) % 4; return [[0, -3, 0, 3][p], p === 1 ? 5 : 0]; }; // [along, lifted]
+  const stilt = (i, tx, ty, kx, fx, far) => { const [s, up] = foot(i), c = far ? tone(STILT, -0.42) : STILT; bar([[tx + sw, ty, 2.2], [kx + sw + s * 0.4, 30 - up, 1.4], [fx + s, b - 5 - up, 1.2], [fx + s, b - up, 1.2]], c, (X, Y, k) => (Y > b - 13 - up ? tone(k, -0.4) : Y % 9 === 0 ? tone(k, -0.34) : k), { rag: 0, edge: INK }); };
+  const post = (x, y, h, lean) => { bar([[x + sw, y, 2.6], [x + sw + lean, y - h, 1.6]], STILT, null, { rag: 0, edge: INK }); poly([[x + sw + lean - 3, y - h + 1], [x + sw + lean - 2, y - h - 3], [x + sw + lean + 2, y - h - 3], [x + sw + lean + 3, y - h + 1]], '#8c5a50', null, { rag: 0, edge: INK }); };
+  stilt(1, 20, 12, 21, 23, 1); stilt(3, 55, 9, 54, 50, 1);
+  // the bag: its far lip, the dark inside, what it breathes through, then its near side hanging low
+  const X0 = 13 + sw, X1 = 61 + sw, arc = x => Math.sin(Math.PI * Math.max(0, Math.min(1, (x - X0) / (X1 - X0)))), low = x => { const t = (x - X0) / (X1 - X0); return 15 - t * 3 + arc(x) ** 0.8 * (26 + sag) + Math.sin(t * 9) * 1.2; }, lip = x => 13 - (x - X0) / (X1 - X0) * 3 + arc(x) * (9 + sag * 0.5);
+  part((x, y) => x > X0 && x < X1 && y > lip(x) - 4 * arc(x) && y < lip(x) + 4, [X0, 4, X1, 30], '#5c3040', null, { rag: 0, edge: INK, light: 0.3, shade: 0 });
+  for (const [x, h, l] of [[29, 11, -2], [35, 15, 1], [42, 9, 3]]) { const y = lip(x) + 3; bar([[x + sw, y, 2], [x + sw + l * 0.6, y - h * 0.6, 1.7], [x + sw + l, y - h, 2.2]], '#8c6a6c', (X, Y, k) => (Y % 4 === 0 ? tone(k, -0.3) : k), { rag: 0, edge: INK }); rect(x + sw + l - 1, y - h - 1, 3, 1, INK); }
+  part((x, y) => x > X0 && x < X1 && y > lip(x) && y < low(x), [X0, 8, X1, 48], SKIN, (x, y, k) => { // drawn into folds that all run to the two ends it hangs by
+    const t = (x + 0.5 - X0) / (X1 - X0), u = (y + 0.5 - lip(x)) / Math.max(1, low(x) - lip(x)), g = u * 5.2 + Math.sin(t * 7) * 0.25, m = g - Math.floor(g); if (u < 0.11) return '#e8c49a';
+    const glow = u > 0.5 && Math.abs(t - 0.5) < 0.3; return m < 0.2 ? tone(k, -0.34) : m < 0.4 && !glow ? tone(k, 0.14) : k; }, { rag: 0.1, edge: INK, light: 0.16, shade: 0.34 });
+  for (const [x, y, w] of [[26, 28, 3], [34, 32, 4], [43, 28, 3], [31, 24, 2], [40, 35, 2]]) { const Y = y + sag; rect(x + sw - 1, Y, w + 2, w, '#d89448'); rect(x + sw, Y - 1, w, w + 2, '#d89448'); rect(x + sw, Y, w, w - 1, '#ffd88c'); dot(x + sw, Y, '#fff6d0'); }
+  for (const [x, l] of [[24, 4], [30, 7], [37, 5], [45, 8], [50, 3]]) { const y = Math.round(low(x + sw)); for (let j = 1; j < l; j++) dot(x + sw - (f === 1 && j > 3 ? 1 : 0), y + j, j === l - 1 ? '#a8dccc' : '#6c4450'); }
+  stilt(0, 13, 15, 9, 8, 0); stilt(2, 61, 12, 65, 64, 0); post(13, 16, 7, -2); post(61, 13, 6, 2); rough(r);
 });
 /** Six panes round a hexagon, a warm light inside, six short feet. */
 const crawler = (f, lit) => picture(`sb-crawl-${f}-${lit}`, 46, 30, () => {
@@ -47,7 +57,7 @@ const prism = air => picture(`sb-prism-${air}`, 34, 40, () => {
 export function stormBeast(ctx, x, y, k, t, flip, mood = 0) {
   const put = (img, dy = 0) => stamp(ctx, img, x, y + 6 + dy, 0, 0, P, flip);
   if (k === 20) { const j = Math.sin(t * 0.09 + x * 0.01), hop = Math.max(0, j) * (mood > 0.4 ? 6 : 24); shade(ctx, x, y, 72); put(boglet(mood > 0.55 ? 2 : mood > 0.2 ? 1 : 0, hop > 6 ? 1 : 0), -sway(hop)); }
-  else if (k === 22) { const f = Math.floor(t / 12) % 4; ctx.fillStyle = 'rgba(200,240,232,0.5)'; [-25, -15, -5, 7, 17, 27].forEach((dx, i) => { if ((f + i) % 3) ctx.fillRect(sway(x + (flip ? -dx : dx) * 3 - 9), sway(y + 3), 18, 3); }); put(strider(f)); }
+  else if (k === 22) { const f = Math.floor(t / 12) % 4; ctx.fillStyle = 'rgba(200,240,232,0.5)'; [-28, -13, 14, 28].forEach((dx, i) => { if ((f + i) % 3) ctx.fillRect(sway(x + (flip ? -dx : dx) * 3 - 9), sway(y + 3), 18, 3); }); put(strider(f)); }
   else if (k === 23) { shade(ctx, x, y, 96); put(crawler(Math.floor(t / 10) % 2, mood > 0.35 || t % 90 < 24 ? 1 : 0)); }
   else if (k === 24) { shade(ctx, x, y + 3, 60); put(chime(mood > 0.3 || t % 260 < 60 ? Math.floor(t / 7) % 4 : 1), -18 + sway(Math.sin(t * 0.05) * 9)); }
   else if (k === 25) { const hop = Math.max(0, Math.sin(t * 0.08 + x * 0.01)) * (mood > 0.4 ? 0 : 21); shade(ctx, x, y, 54); put(prism(hop > 6 ? 1 : 0), -sway(hop)); }

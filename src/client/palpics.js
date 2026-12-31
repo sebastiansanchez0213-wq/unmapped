@@ -5,15 +5,6 @@ import { frame } from './gameart.js';
 import { sprite } from './planetdraw.js';
 import { KINDS as SKIN, PAL as SKIN_PAL } from './dermaswarm.js';
 
-const mite = new Map();
-/** One of the meat mite's four steps (assets/flesh), once it has loaded. */
-function miteStep(clock) {
-  const n = 1 + Math.floor(clock / 6) % 4;
-  if (!mite.has(n)) { const image = new Image(); image.src = `assets/flesh/mite${n}.png`; mite.set(n, image); }
-  const image = mite.get(n);
-  return image.complete && image.naturalWidth ? image : null;
-}
-
 // `most`: [wild, trailing] biggest size across, instead of a scale; `own`: draws itself.
 // `near`: how big when wild; `tail`: how big trailing you; `left`: the picture looks left; `up`: how far off the ground
 const PIC = {
@@ -25,7 +16,6 @@ const PIC = {
   smash: { letters: 'TONGUE SLUG', near: 7, tail: 3 },
   pull: { letters: 'HAND SPIDER', near: 7, tail: 3 },
   climb: { get: (clock, left) => frame('corona/species8', 10, Math.floor(clock / 8) % 2, { flip: left }), most: [96, 54], turned: true },
-  gnaw: { get: miteStep, most: [80, 54] },
   unlock: { get: (clock, left) => frame(`wilds1/b0_${Math.floor(clock / 6) % 2}_${left ? 1 : 0}`, 1), most: [96, 44], turned: true },
 };
 

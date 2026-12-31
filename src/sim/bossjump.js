@@ -10,13 +10,15 @@ import * as Tide from './tidemother.js';
 import * as Cave from './seacave.js';
 import * as Pause from './pause.js';
 import * as Time from './tempustime.js';
+import * as Ysmere from './ysmere.js';
 import { kingJump } from './gambit.js';
 import { circuitra, PLACE, at as circuitAt } from './circuitra.js';
 import { mawBegin, RING, SHARDS, seaCave } from './osseon.js';
 import { gain } from './bag.js';
 import * as Works from './works.js';
+import { derma } from './derma.js';
 import { NEW_SIMS } from './newsims.js';
-import { toCity, toLeader } from './veldtlink.js';
+import { toCity } from './veldtlink.js';
 
 export const FIGHTS = [
   { id: 'shokking', name: 'THE SHOKKING', planet: 'Flesheng' },
@@ -25,14 +27,10 @@ export const FIGHTS = [
   { id: 'inkbeard', name: 'CAPTAIN INKBEARD', planet: 'Osseon' },
   { id: 'pause', name: 'THE PAUSE', planet: 'Tempus' },
   { id: 'puppet', name: 'THE PUPPET MASTER', planet: 'Empyrean' },
-  { id: 'leader0', name: 'THE HINGE', planet: 'Empyrean' },
-  { id: 'leader1', name: 'OLD MARIONETTE', planet: 'Empyrean' },
-  { id: 'leader2', name: 'THE LONG MASK', planet: 'Empyrean' },
-  { id: 'leader3', name: 'THE UNPICKER', planet: 'Empyrean' },
+
   { id: 'vesper', name: 'VESPER', planet: 'Stormloom' },
-  { id: 'quiet', name: 'THE QUIET ONE', planet: 'Hush' },
-  { id: 'lure', name: 'THE LIGHTHOUSE', planet: 'Fathom' },
-  { id: 'cold', name: 'THE KING', planet: 'Coldcourt' },
+  { id: 'cold', name: 'THE CROWN', planet: 'Coldcourt' },
+  { id: 'parasite', name: 'THE PARASITE', planet: 'Derma' },
 ];
 
 const put = (out, x, y) => out.forEach((p, k) => Object.assign(p, { x: Math.round(x + k * 36), y: Math.round(y), frozen: 0 }));
@@ -49,6 +47,7 @@ function worksJump(ws, out, id, end) {
 }
 
 const JUMPS = {
+  parasite(state, ws, out, me, end) { derma.toBoss(state, ws, out, me, end); },
   vesper(state, ws, out, me, end) {
     ws.city = true;
     for (const p of out) { delete p.ride; delete p.works; }
@@ -59,7 +58,7 @@ const JUMPS = {
   squall(state, ws, out, me, end) { worksJump(ws, out, 'squall', end); },
   shokking(state, ws, out, me, end) {
     const [x, y] = King.stakeOf(ws);
-    ws.meat = Math.max(ws.meat ?? 0, 1);
+    ws.hung = true; // the bait hangs already
     ws.shokkingBeaten = false;
     put(out, x, y + 40);
     King.summon(ws, me, out);
@@ -74,7 +73,7 @@ const JUMPS = {
 
   bug(state, ws, out, me, end) {
     const [x, y] = circuitAt(ws, PLACE.vault);
-    Object.assign(ws, { rebooted: true, bugBeaten: false });
+    Object.assign(ws, { talked: true, rod: true, coreOn: true, memOn: true, antOn: true, simon: null, boot: 0, seen: ws.seen.map(() => true), areas: [2, 2, 2], debugged: 6, opened: true, rebooted: true, bugBeaten: false });
     put(out, x, y + 60);
     if (!state.primer.bag.includes('root_key')) gain(state, me, 'root_key');
     me.mini = { n: state.tick + 1, id: 'bug' };
@@ -105,9 +104,12 @@ const JUMPS = {
   },
 
   pause(state, ws, out, me, end) {
-    ws.freeze = null;
-    ws.clockBack = 0;
-    Time.startFreeze(state, ws, me, out);
+    const s = ws.ys;
+    ws.freeze = null; // half way through the last jump, in Ysmere's square
+    Object.assign(s, { era: Ysmere.isBack(ws) ? s.era : Ysmere.SILVER, gotKey: true, keyParts: 7, gotShard: true, shardParts: 7, switchUsed: true, deepSeen: true, caught: 3, halt: 0,
+      gotCell: true, rites: 15, gotHeart: true, stage: Math.max(s.stage, 11), last: true, quake: 150, quakeLen: 300, quakeTo: Ysmere.LUSK, holes: [], hold: 0 });
+    put(out, Ysmere.SWITCH.x, Ysmere.SWITCH.y + 40);
+    Time.startFight(state, ws, me, out, Ysmere.RING, Ysmere.SWITCH);
     if (!end) return;
     // down over its heart beside you, nearly wound back to midnight
     ws.clockBack = Pause.WIND_TOTAL - 100;
@@ -127,7 +129,7 @@ const JUMPS = {
   /** The gate of the city in Empyrean, everything still to do. */
   city(state, ws, out) { toCity(state, ws, out); },
 };
-for (const i of [0, 1, 2, 3]) JUMPS['leader' + i] = (state, ws, out, me, end) => toLeader(state, ws, out, i, end); // the city's four leaders
+
 
 /** The newer worlds set up their own fight: toBoss() in their sim. */
 export function jump(state, ws, out, me, id, end) {

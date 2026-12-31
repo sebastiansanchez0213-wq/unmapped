@@ -17,7 +17,7 @@ import { tubes } from './ark.js';
 import { HELPERS, tamedBy, whatItDoes } from './helpers.js';
 import { everythingNow } from './story.js';
 import { HEAVEN } from './empyrean.js';
-import { DOOR, districtStart } from './puppetcity.js';
+import { DOOR, DISTRICTS, districtStart } from './puppetcity.js';
 import { TOWNS } from './towns.js';
 import { GATE_X, GATE_Y } from './ysmere.js';
 
@@ -151,7 +151,7 @@ export const CITY_LIST = [
   { id: 'village', name: 'THE VILLAGE', planet: 'Coldcourt', at: () => [7150, 8130] },
   { id: 'castle', name: 'THE CASTLE', planet: 'Coldcourt', at: () => [7800, 6700] },
   { id: 'ysmere', name: 'YSMERE', planet: 'Tempus', at: () => [GATE_X - 40, GATE_Y] },
-  ...['THE WOOD', 'THE BAND', 'THE PAINT', 'THE HALL'].map((name, i) => ({ id: `puppet${i}`, name, planet: 'Empyrean', at: () => (i === 3 ? [DOOR[0], DOOR[1] + 120] : districtStart(i)) })),
+  ...DISTRICTS.map(([name, i]) => ({ id: `puppet${i}`, name, planet: 'Empyrean', at: () => (i === 3 ? [DOOR[0], DOOR[1] + 120] : districtStart(i)) })),
 ];
 function toCity(state, player, id) {
   const c = CITY_LIST.find(q => q.id === id);

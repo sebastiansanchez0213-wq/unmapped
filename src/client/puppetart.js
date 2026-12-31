@@ -20,6 +20,8 @@ import { BugDesktop } from './bugdesktop.js';
 import { captain } from './tidemotherart.js';
 import { icon } from './moveart.js';
 import { drawCrewMember } from './outfitart.js';
+import { stakes, saw, timber } from './puppetlord.js';
+import { ghost, thread } from './puppetghost.js';
 
 const MX = W / 2, MY = H / 2; // the camera holds still on the stage: places are measured from its middle
 
@@ -108,18 +110,10 @@ function flying(g, h, x, y, tint) {
   }
 }
 
-/** The sweeping blade: saw teeth down its leading edge, a bright groove, studs along it. */
-function blade(g, h) {
-  const way = h.vx > 0 ? 1 : -1, x = MX + h.x1, y1 = MY + h.y1, y2 = MY + h.y2, w = h.w / 2;
-  lance(g, x, y1 - 6, x, y2 + 6, h.w + 10, INK);
-  for (let y = y1 + 18; y < y2 - 18; y += 22) {
-    g.color(...INK); g.poly([x + way * w, x + way * (w + 22), x + way * w], [y - 12, y + 6, y + 12]);
-    g.color(...STEEL); g.poly([x + way * w, x + way * (w + 15), x + way * w], [y - 6, y + 5, y + 8]);
-  }
-  lance(g, x, y1, x, y2, h.w, [120, 112, 150]);
-  lance(g, x + way * 4, y1 + 6, x + way * 4, y2 - 6, h.w * 0.4, STEEL);
-  lance(g, x - way * 5, y1 + 14, x - way * 5, y2 - 14, 4, INK);
-  for (let y = y1 + 26; y < y2 - 20; y += 40) { diamond(g, x, y, 7, 9, INK); diamond(g, x, y, 4, 6, GOLD_M); }
+/** The sweeping blade: the scene-builders' big saw, teeth first, jumping a little as it cuts. */
+function blade(g, h, clock) {
+  const c = saw(h.w, h.y2 - h.y1), x = Math.round((MX + h.x1) / 3) * 3, y = Math.round((MY + h.y1 - 18) / 3) * 3 + (Math.floor(clock / 3) % 2) * 6 - 3, half = Math.round((7 + h.w / 6)) * 3;
+  g.ctx.save(); g.ctx.imageSmoothingEnabled = false; g.ctx.translate(x, y); if (h.vx < 0) g.ctx.scale(-1, 1); g.ctx.drawImage(c, -half, 0, c.width * 3, c.height * 3); g.ctx.restore();
 }
 
 /** The jack-in-the-box: shut and shaking while it winds, then sprung, a little face on a coil. */
@@ -172,7 +166,7 @@ const TRAGIC = {
   pupil: [11, 27],
 };
 const BEIGE = { line: [112, 86, 60], left: [222, 204, 170], right: [222, 204, 170], hole: [10, 6, 6], crack: [112, 86, 60] };
-const PURPLE = { line: [22, 4, 34], left: [100, 36, 136], right: [100, 36, 136], hole: [6, 0, 10], crack: [214, 170, 240] };
+export const PURPLE = { line: [22, 4, 34], left: [100, 36, 136], right: [100, 36, 136], hole: [6, 0, 10], crack: [214, 170, 240] };
 const CRACKS = [[[12, 5], [13, 7], [11, 9], [14, 11], [13, 13]], [[4, 15], [6, 17], [5, 20], [8, 22], [7, 25]], [[21, 16], [19, 18], [20, 21], [17, 22]]];
 
 const inside = (poly, x, y) => {
@@ -192,7 +186,7 @@ const picture = (w, h, paint) => {
 const edge = (solid, x, y) => !solid(x - 1, y) || !solid(x + 1, y) || !solid(x, y - 1) || !solid(x, y + 1);
 
 const faces = new Map();
-function facePicture(sad, skin, cracks, flash) { // sad: true, false, or 'split' for half of each
+export function facePicture(sad, skin, cracks, flash) { // sad: true, false, or 'split' for half of each
   const key = `${sad} ${skin === PURPLE} ${cracks} ${flash}`;
   if (faces.has(key)) return faces.get(key);
   const split = sad === 'split';
@@ -209,6 +203,10 @@ function facePicture(sad, skin, cracks, flash) { // sad: true, false, or 'split'
         if (edge(solid, x, y) || (skin === PURPLE && (edge(solid, x - 1, y) || edge(solid, x + 1, y) || edge(solid, x, y - 1) || edge(solid, x, y + 1)))) c = skin.line;
         put(x, y, c);
       }
+    }
+    if (skin === PURPLE && !flash) for (let y = 4; y < 26; y++) for (let x = 0; x < 12; x++) if (solid(x - 2, y) && !solid(x - 3, y)) { // a faint light down its left side
+      if (!mirrored(COMIC.eye, x * 2 + 1, y * 2 + 1)) put(x, y, [142, 82, 190]);
+      break;
     }
     for (const line of CRACKS.slice(0, cracks)) {
       for (let i = 1; i < line.length; i++) {
@@ -244,12 +242,12 @@ const mask = (g, x, y, px, { sad = false } = {}) => drawFace(g, x, y, px, sad, B
 // his top hat, as big as his head: one colour, flaring at the crown, its brim turned up to two points
 const HW = 29, HH = 25, HAT = [[0, 0], [11.5, 0], [9.5, 18], [13.6, 16], [12, 23], [0, 25]];
 let hatCanvas = null;
-function hatPicture() {
+export function hatPicture() {
   if (hatCanvas) return hatCanvas;
   const solid = (x, y) => inside(HAT.map(([o, v]) => [-o, v]), -Math.max(0.01, Math.abs(x + 0.5 - HW / 2)), y + 0.5);
   hatCanvas = picture(HW, HH, put => {
     for (let y = 0; y < HH; y++) {
-      for (let x = 0; x < HW; x++) if (solid(x, y)) put(x, y, edge(solid, x, y) || edge(solid, x - 1, y) || edge(solid, x + 1, y) || edge(solid, x, y - 1) || edge(solid, x, y + 1) ? [0, 0, 0] : [30, 8, 46]);
+      for (let x = 0; x < HW; x++) if (solid(x, y) && !(y > 21 && !solid(x, y + 1) && [3, 4, 10, 18, 24, 25].includes(x))) put(x, y, edge(solid, x, y) || edge(solid, x - 1, y) || edge(solid, x + 1, y) || edge(solid, x, y - 1) || edge(solid, x, y + 1) ? [10, 0, 18] : solid(x - 2, y) && !solid(x - 3, y) ? [84, 44, 126] : [36, 12, 56]);
     }
   });
   return hatCanvas;
@@ -258,39 +256,6 @@ function hatPicture() {
 /** His hat for someone else's head, its brim resting at `y`. */
 export const paintHat = (g, x, y, scale = 1) => g.ctx.drawImage(hatPicture(), Math.round(x - HW * scale / 2), Math.round(y - (HH - 3) * scale), HW * scale, HH * scale);
 
-/** The hat, its brim resting at `y`. */
-const hat = (g, x, y) => g.ctx.drawImage(hatPicture(), Math.round(x - HW * CELL / 2), Math.round(y - (HH - 3) * CELL), HW * CELL, HH * CELL);
-
-/** His face under his hat, a spot of hot pink in each eye. `px` is screen pixels to a unit of the face's shape. */
-function master(g, x, y, px, { cracks = 0, hurt = 0, clock = 0, bare = false } = {}) {
-  drawFace(g, x, y, px, 'split', PURPLE, cracks, hurt % 6 > 2);
-  g.color(34, 8, 50); g.fill(Math.round(x) - 1, Math.round(y - (MH / 2 - 11) * px), Math.max(1, Math.round(px * 0.8)), Math.round((MH - 14) * px)); // the line
-  const look = Math.round(Math.sin(clock * 0.03)) * px;
-  for (const [side, [ex, ey]] of [[-1, COMIC.pupil], [1, TRAGIC.pupil]]) {
-    g.color(255, 60, 150); g.fill(Math.round(x + side * ex * px - px + look), Math.round(y + (ey - MH / 2) * px - px), px * 2, px * 2);
-  }
-  if (!bare) {
-    const brim = y - MH / 2 * px + 11 * px;
-    if (px === CELL / 2) hat(g, x, brim);
-    else g.ctx.drawImage(hatPicture(), Math.round(x - HW * px), Math.round(brim - (HH - 3) * px * 2), HW * px * 2, HH * px * 2);
-  }
-}
-/** The top of him, hung under the face at (x, y): pointed shoulders and the start of a coat, ragged. No hands. */
-function body(g, x, y, clock) {
-  const sway = Math.sin(clock * 0.035) * 5, top = y + 42;
-  const points = [[10, -6], [40, -14], [86, 2], [56, 16], [48, 28], [56, 40], [28, 30], [0, 40]];
-  const whole = [...points, ...points.slice(0, -1).reverse().map(([a, b]) => [-a, b])];
-  const shape = (dx, dy, colour) => {
-    g.color(...colour);
-    g.poly(whole.map(([a, b]) => x + a + dx + sway * Math.max(0, b) / 40), whole.map(([, b]) => top + b + dy));
-  };
-  for (const [dx, dy] of [[-7, 0], [7, 0], [0, -6], [0, 6]]) shape(dx, dy, [16, 2, 26]); // the outline
-  shape(0, 0, [70, 24, 102]);
-  g.color(104, 40, 142); // a collar in points
-  g.poly([x - 50, x - 30, x - 16, x, x + 16, x + 30, x + 50], [top - 10, top + 16, top + 4, top + 28, top + 4, top + 16, top - 10]);
-  diamond(g, x, top + 6, 9, 13, [16, 2, 26]);
-  diamond(g, x, top + 6, 5, 8, [220, 50, 140]);
-}
 const FOLD = [[34, 2, 16], [54, 5, 24], [70, 9, 32], [44, 3, 20]];
 
 /** A hanging stretch of velvet in 8-pixel blocks, with a ragged hem. */
@@ -319,8 +284,7 @@ export function paintGreatStage(screen, x, y, clock, { locked, beaten }) {
   box(-580, -650, 1160, 570, [10, 4, 14]); // the back wall
   const from = locked ? 0 : beaten ? -330 : -SLIT, to = locked ? 0 : beaten ? 330 : SLIT;
   if (!locked && !beaten) {
-    body(g, x, y - 300, clock);
-    master(g, x, y - 300, CELL / 2, { clock });
+    ghost(g, x, y - 300, CELL, 'stand', { clock });
   }
   if (beaten) {
     g.color(255, 236, 180, 70); g.poly([x - 80, x + 80, x + 320, x - 320], [y - 620, y - 620, y - 90, y - 90]);
@@ -333,7 +297,7 @@ export function paintGreatStage(screen, x, y, clock, { locked, beaten }) {
   g.color(...STONE); g.poly([x - 420, x, x + 420], [y - 668, y - 850, y - 668]); // the pointed gable
   g.color(...GILT_D); g.poly([x - 390, x, x + 390], [y - 672, y - 836, y - 672]);
   g.color(...STONE); g.poly([x - 360, x, x + 360], [y - 674, y - 820, y - 674]);
-  master(g, x, y - 720, 1, { clock });
+  ghost(g, x, y - 720, 2, 'peek', { clock, body: false });
   for (let i = -3; i <= 3; i++) spike(g, x + i * 120, y - 668 - 182 * (1 - Math.abs(i) * 120 / 420), 26, 54, GILT);
   for (const side of [-1, 1]) { // the two towers
     const cx = side * 600;
@@ -357,7 +321,7 @@ export function paintGreatStage(screen, x, y, clock, { locked, beaten }) {
     spike(g, x + i * 62, y + 300, 6, 12 + flick, [255, 244, 200]);
   }
   for (let k = 0; k < 3; k++) { box(-180 - k * 24, 334 + k * 18, 360 + k * 48, 18, [92, 56, 38]); box(-180 - k * 24, 334 + k * 18, 360 + k * 48, 3, GILT_D); }
-  if (beaten) hat(g, x + 90, y + 90);
+  if (beaten) paintHat(g, x + 90, y + 90, CELL);
   g.label(locked ? 'THE GREAT STAGE: SHUT' : 'THE PUPPET MASTER', x, y + 312, 2, rgb(255, 214, 130));
 }
 
@@ -561,13 +525,6 @@ const snap = v => Math.round(v / CELL) * CELL;
 
 const SLIT = 58; // how far from the middle the curtains stand apart: his shoulders are tucked in behind them
 
-/** A long thin neck from inside the curtains out to his head (as he lies fallen). */
-function neck(g, x, y) {
-  const from = MY + P.MASK.y + RISE + 44; // out of his collar
-  bar(g, MX, from, x, y, 34, [8, 0, 12]);
-  bar(g, MX, from, x, y, 22, [58, 18, 86]);
-}
-
 // ---- the death of the Puppet Master ----
 
 const ease = (n, from, to) => Math.max(0, Math.min(1, (n - from) / (to - from)));
@@ -644,8 +601,7 @@ function death(g, b, clock) {
   g.color(0, 0, 0, 170 * ease(n, 20, 160)); g.fill(0, 0, W, H); // the house lights die
   sprayed(g, s => { crashes(s, n); rays(s, x, y, n); });
   if (n < P.SHATTER) {
-    body(g, snap(x), snap(y), clock);
-    master(g, snap(x), snap(y), BIG, { clock, cracks: 3, hurt: n % (n > 220 ? 6 : 14) < 3 ? 4 : 0, bare: n > 250 });
+    ghost(g, snap(x), snap(y), BIG * 2, 'hurt', { clock, cracks: 3, hurt: n % (n > 220 ? 6 : 14) < 3 ? 4 : 0, bare: n > 250, gone: ease(n, 40, 270) }); // he comes apart into wisps, from the tail up
     if (n > 250) { // his hat is flung off
       const f = ease(n, 250, P.SHATTER + 20);
       spun(g, hatPicture(), x + 190 * f, y - 90 - 220 * f, HW * 4, HH * 4, f * 7);
@@ -661,7 +617,7 @@ function death(g, b, clock) {
       if (py > H + 40) continue;
       g.ctx.save();
       g.ctx.translate(Math.round(px), Math.round(py));
-      g.ctx.rotate((noise(k + 4) - 0.5) * t * 0.14);
+      g.ctx.rotate(Math.round((noise(k + 4) - 0.5) * t * 0.09) * Math.PI / 2); // (in quarter turns: his dots stay square)
       g.ctx.drawImage(face, i, j, cw, ch, -cw * s / 2, -ch * s / 2, cw * s, ch * s);
       g.ctx.restore();
     }
@@ -675,14 +631,22 @@ function death(g, b, clock) {
   }
 }
 
+/** A picture turned in the air, in sixteenths of a turn, every dot still square and on one grid. */
+const turns = new Map();
 function spun(g, image, x, y, w, h, turn) {
-  g.ctx.save();
-  g.ctx.translate(Math.round(x), Math.round(y));
-  g.ctx.rotate(turn);
-  g.ctx.drawImage(image, -w / 2, -h / 2, w, h);
-  g.ctx.restore();
+  const step = ((Math.round(turn / (Math.PI / 8)) % 16) + 16) % 16, s = w / image.width;
+  if (!turns.has(step)) {
+    const size = Math.ceil(Math.hypot(image.width, image.height)) + 1, a = step * Math.PI / 8, cos = Math.cos(a), sin = Math.sin(a), from = image.getContext('2d').getImageData(0, 0, image.width, image.height).data;
+    turns.set(step, picture(size, size, put => {
+      for (let j = 0; j < size; j++) for (let i = 0; i < size; i++) {
+        const u = i + 0.5 - size / 2, v = j + 0.5 - size / 2, p = Math.floor(u * cos + v * sin + image.width / 2), q = Math.floor(v * cos - u * sin + image.height / 2), k = (q * image.width + p) * 4;
+        if (p >= 0 && q >= 0 && p < image.width && q < image.height && from[k + 3]) put(i, j, [from[k], from[k + 1], from[k + 2]]);
+      }
+    }));
+  }
+  const c = turns.get(step);
+  g.ctx.drawImage(c, Math.round(x - c.width * s / 2), Math.round(y - c.height * s / 2), c.width * s, c.height * s);
 }
-
 /** Over everything while he dies: the flashes, his last words, and the white that takes it all. */
 function lastWords(g, b) {
   const n = b.dying;
@@ -693,43 +657,67 @@ function lastWords(g, b) {
   if (b.lineT > 0) { g.color(0, 0, 0, 150); g.fill(0, H - 92, W, 40); mid(g, b.line, H - 80, 2, rgb(255, 236, 170)); }
 }
 
+// What he was doing a moment ago, for each fight that is being drawn, so that his hands go from one pose to the next.
+const was = new WeakMap();
+function doing(b, pose, turn, clock, high = 0) {
+  let m = was.get(b);
+  if (!m || clock < m.clock || clock - m.clock > 60) was.set(b, m = { pose, turn, since: clock - 99, from: null, high, clock });
+  if (m.pose !== pose || m.turn !== turn) Object.assign(m, { from: m.turn === turn ? m.pose : null, pose, turn, since: clock });
+  m.high += (high - m.high) * Math.min(1, (clock - m.clock) * 0.2); m.clock = clock;
+  return m;
+}
+const HIGH = -152, CHEST = 3; // how far his face floats over the spot he haunts, and the size of his dots out on the boards
+const NOW = { cards: 'cards', bells: 'cards' };
+
+/** What he does in a duel: [pose, which way, how high, how much of his tail is out]. */
+function duelling(b) {
+  const me = b.me, a = b.did ? b.t - b.did.t : 99, to = me.tx < me.x ? -1 : 1;
+  if (me.s === 'enter') { const out = Math.max(0, Math.min(1, (me.y + 150) / 160)); return ['loose', 1, -24 + (HIGH + 24) * out, Math.round(out * 6)]; }
+  if (me.s === 'wind') return ['wind', to, HIGH - 16, 6];
+  if (me.s === 'lunge') return ['lunge', to, HIGH + 92, 6];
+  if (me.s === 'rest') return [b.hurt > 14 ? 'hurt' : 'dazed', 1, Math.min(HIGH + 26, 24 - me.y), 6]; // (never below the edge of the picture)
+  if (b.did?.trick === 'strings' && b.did.busy) return ['throw', b.did.x < me.x ? -1 : 1, HIGH, 6];
+  if (a >= 0 && a < 34) return [NOW[b.did.trick] ?? 'pull', 1, HIGH, 6];
+  return Math.abs(me.v ?? 0) > 1 ? ['drift', Math.sign(me.v), HIGH, 6] : ['stand', 1, HIGH, 6];
+}
+
 function boss(g, b, clock) {
   if (b.dying !== undefined) return death(g, b, clock);
-  const open = b.open > 0, [sx, sy] = b.spot, shake = b.hurt ? Math.round(Math.sin(clock * 2)) * 6 : 0;
-  const head = (x, y, opts) => master(g, x, y, BIG, { hurt: b.hurt, clock, ...opts });
-  const inside_ = x => body(g, snap(x), snap(MY + P.MASK.y + RISE), clock); // in behind the velvet
-  if (P.kind(b) === 'troupe') { // he only peeks, and lets his helpers work
-    const [x, y] = stands(b, clock);
+  const open = b.open > 0, [sx, sy] = b.spot, shake = b.hurt ? Math.round(Math.sin(clock * 2)) * 6 : 0, S = BIG * 2;
+  if (P.kind(b) === 'troupe') { // he only peeks, his hands holding the velvet apart, and lets his helpers work
+    const [x, y] = stands(b, clock), hx = snap(x), hy = snap(y);
     backstage(g, SLIT);
-    inside_(MX);
+    g.ctx.save(); g.ctx.beginPath(); g.ctx.rect(0, 0, W, HEM - 6); g.ctx.clip();
+    ghost(g, MX, hy, S, 'peek', { clock, head: false });
+    g.ctx.restore();
     curtains(g, b, clock, SLIT);
-    head(snap(x), snap(y), {}); // in front of the velvet, so that nothing cuts into him or his hat
+    ghost(g, hx, hy, S, 'peek', { clock, body: false }); // in front of the velvet, so that nothing cuts into him or his hat
+    ghost(g, MX, snap(MY + P.MASK.y + RISE), S, 'grip', { clock, head: false });
     return;
   }
   if (P.kind(b) === 'duel') { // out of the curtains: all of him, on the boards with you
-    const me = b.me, x = snap(MX + me.x + shake), y = snap(MY + me.y - 20 + (me.s === 'rest' ? 14 : Math.sin(clock * 0.09) * 5));
+    const me = b.me, [pose, turn, high, tail] = duelling(b), m = doing(b, pose, turn, clock, high), x = snap(MX + me.x + shake), y = snap(MY + me.y + m.high + Math.sin(clock * 0.06) * 4);
     backstage(g, SLIT);
     curtains(g, b, clock, SLIT);
-    diamond(g, x, snap(MY + me.y + 70), 80, 16, [0, 0, 0, 120]);
-    body(g, x, y, clock);
-    master(g, x, y, 1.5, { hurt: b.hurt, clock, cracks: P.PHASES[b.phase].set });
-    if (me.s === 'rest') g.label('DAZED', x, y + 92, 2, rgb(255, 236, 170));
-    return;
-  }  const down = !b.cut.includes(false), bob = Math.round(Math.sin(clock * 0.05) * 8);
-  backstage(g, SLIT);
-  if (down && open) { // out of the curtains altogether: fallen on the boards, the hat knocked off
-    curtains(g, b, clock, SLIT);
-    body(g, snap(MX + sx + shake), snap(MY + sy), clock);
-    head(snap(MX + sx + shake), snap(MY + sy), { cracks: 3, bare: true });
-    hat(g, snap(MX + sx - 190), snap(MY + sy + 100));
+    if (tail > 4) diamond(g, x, snap(MY + me.y + 74), 56, 11, [0, 0, 0, 120]);
+    const at = ghost(g, x, y, CHEST, pose, { clock, turn, from: m.from, age: clock - m.since, tail, hurt: b.hurt, cracks: P.PHASES[b.phase].set, dim: pose === 'dazed', quick: pose === 'lunge' ? 2 : 4 });
+    m.reach = at.tips[turn < 0 ? 0 : 1];
+    if (me.s === 'rest') g.label('DAZED', x, MY + me.y + 84, 2, rgb(255, 236, 170));
     return;
   }
-  const hx = MX, hy = MY + P.MASK.y + RISE + bob;
-  inside_(MX);
+  const down = !b.cut.includes(false), bob = Math.round(Math.sin(clock * 0.05) * 8);
+  backstage(g, SLIT);
   curtains(g, b, clock, SLIT);
-  head(snap(hx + shake), snap(hy), { cracks: 3 });
+  if (down && open) { // out of the curtains altogether: fallen, his tail spilled over the boards, the hat knocked off
+    ghost(g, snap(MX + sx + shake), snap(MY + sy), S, 'fallen', { clock, cracks: 3, bare: true, hurt: b.hurt, dim: true });
+    paintHat(g, snap(MX + sx - 190), snap(MY + sy + 100), S);
+    return;
+  }
+  const hx = snap(MX + shake), hy = snap(MY + P.MASK.y + RISE + bob);
+  const { hands } = ghost(g, hx, hy, S, down ? 'pull' : 'hung', { clock, cracks: 3, hurt: b.hurt, slack: down ? null : [b.cut[0], b.cut[1]] });
   P.STRINGS.forEach(([x, y], i) => { // the strings that hold him up
-    const ax = MX + x, ay = MY + y, way = x < 0 ? -1 : 1, fx = hx + way * (i < 2 ? 48 : 70), fy = hy + (i < 2 ? -96 : 44);
+    const ax = MX + x, ay = MY + y, way = x < 0 ? -1 : 1, fx = i < 2 ? hands[i][0] : hx + way * 40, fy = i < 2 ? hands[i][1] - 16 : hy + 96; // two by his hands, two by his tail
+    if (down) return;
     if (b.cut[i]) {
       const sway = Math.sin(clock * 0.07 + i) * 14;
       bar(g, fx, fy, fx + sway, fy + 70, 5, [255, 230, 150, 130]);
@@ -832,6 +820,7 @@ export function paintStage(g, ws, clock, viewer) {
   const fine = pixelled(g, 0, 0, 3);
   for (const h of b.haz) { // warnings fill up until they strike
     if (h.warn <= 0) continue;
+    if (h.k === 'cord') { cordWarning(fine, b, h, clock); continue; }
     const done = 1 - h.warn / h.warned, flash = h.warn < 10 && h.warn % 4 < 2 ? 90 : 0;
     if (h.k === 'spike') { // a diamond on the floor, filling
       const x = MX + h.x, y = MY + h.y, r = h.r * 1.2;
@@ -861,11 +850,38 @@ export function paintStage(g, ws, clock, viewer) {
     }
   }
 }
+/** His strings are coming: a line of gold over the floor to where you stood, and the noose that closes there. */
+function cordWarning(g, b, h, clock) {
+  if (!b.me) return;
+  const x = MX + h.x, y = MY + h.y, done = 1 - h.warn / h.warned, fx = MX + b.me.x, fy = MY + b.me.y + 60, d = Math.hypot(x - fx, y - fy) || 1, r = h.r + 26 * (1 - done), late = h.warn < 14 && h.warn % 6 < 3;
+  g.color(255, 214, 110, 210);
+  for (let a = 0; a < d * Math.min(1, done * 2.5); a += 18) g.fill(fx + (x - fx) * a / d - 5, fy + (y - fy) * a / d - 3, 10, 6);
+  const p = [[-1, 0], [-0.6, -0.6], [0.6, -0.6], [1, 0], [0.6, 0.6], [-0.6, 0.6]].map(([a, c]) => [x + a * r, y + c * r]);
+  g.color(255, 214, 110, late ? 110 : 40); g.poly(p.map(q => q[0]), p.map(q => q[1]));
+  p.forEach(([a, c], i) => { const [e, f] = p[(i + 1) % 6]; bar(g, a, c, e, f, 5, [255, 230, 150]); });
+}
+/** His strings, thrown, and round whoever they caught. (Over the players.) */
+function drawCords(g, ws, clock) {
+  const b = ws.puppet, from = was.get(b)?.reach;
+  if (!b.me || !from?.length) return;
+  for (const h of b.haz) if (h.k === 'cord' && h.warn <= 0) {
+    const x = MX + h.x, y = MY + h.y, r = h.r;
+    from.forEach((p, i) => thread(g, p, [x + (i - 1) * r * 0.6, y], 3, -12));
+    for (const [a, c, e, f] of [[-r, 0, -r * 0.6, 9], [-r * 0.6, 9, r * 0.6, 9], [r * 0.6, 9, r, 0]]) thread(g, [x + a, y + c], [x + e, y + f], 3);
+  }
+  for (const [hx, hy] of b.caught ?? []) {
+    const x = MX + hx, y = MY + hy;
+    from.forEach((p, i) => thread(g, p, [x + (i - 1) * 10, y - 6 + Math.round(Math.sin(clock * 0.8 + i)) * 3], 3, 4));
+    for (const dy of [-12, 2, 16]) thread(g, [x - 15, y + dy], [x + 15, y + dy], 3, 5);
+    g.label('MASH E', x, y + 40, 2, rgb(255, 236, 170));
+  }
+}
 /** Three sandbags over the stage, each held by a rope tied off at a peg on the boards. */
 function drawBags(g, b, clock) {
   if (!b.bags) return;  b.bags.forEach((bag, i) => {
     const x = MX + P.PEGS[i], peg = MY + P.PEG_Y, up = bag.s === 'up';
-    const drop = bag.s === 'fall' ? (bag.t / P.FALL) ** 2 : 0, y = MY + P.HANG_Y + (bag.y - 40 - P.HANG_Y) * drop;
+    const drop = bag.s === 'fall' ? (bag.t / P.FALL) ** 2 : 0, on = b.me && Math.abs(b.me.x - P.PEGS[i]) <= P.BAG_HIT; // (on him: it stops at his hat)
+    const y = MY + P.HANG_Y + ((on ? Math.max(P.HANG_Y + 30, b.me.y - 230) : bag.y - 40) - P.HANG_Y) * drop;
     // the peg, and its rope
     bar(g, x - 16, peg + 20, x + 16, peg + 20, 10, [10, 4, 12]);
     bar(g, x, peg - 6, x, peg + 20, 12, [10, 4, 12]);
@@ -947,9 +963,10 @@ function cutscene(g, b, player, clock) {
   // him
   const loom = ez((t - 560) / 220); // at the end he leans right down to you
   const down = ez((t - 60) / 110), mx = MX + shake, my = sq(-240 + down * 450 - loom * 40 + Math.sin(t * 0.04) * 6);
+  let hands = [[mx - 250, my + 40], [mx + 250, my + 40]];
   if (t > 60) {
     for (let i = 5; i > 0; i--) { g.color(120, 40, 170, Math.round(16 * down)); g.fill(sq(mx - 60 - i * 44), sq(my - 50 - i * 26), 120 + i * 88, 100 + i * 52); }
-    paintMaster(g, mx, my, 2.6 + loom * 2.4);
+    hands = ghost(g, mx, my, Math.round(5.2 + loom * 4.8), 'grab', { clock }).hands;
   }
   // you, lifted a little while the strings pull
   const pull = t > 230 && t < 430 ? Math.sin(t * 0.21) * 4 + 10 : 0, px0 = MX - 40, py0 = sq(440 - pull);
@@ -973,7 +990,7 @@ function cutscene(g, b, player, clock) {
       for (let k = 0; k < 26; k++) { const a = k * 2.399 + i, v = 2 + ((k * 37 + i * 11) % 29) / 5; g.color(k % 2 ? 255 : 232, k % 2 ? 255 : 196, k % 2 ? 255 : 90, Math.max(0, 255 - u * 3)); g.fill(sq(hx + Math.cos(a) * v * u), sq(hy + Math.sin(a) * v * u + 0.12 * u * u), 8, 8); }
     }
   });
-  if (t > 440) for (let i = 0; i < 6; i++) cord(g, mx - 150 + i * 60, my + 110, MX - 34 + i * 14, py0 + 24 + (i % 3) * 30, (i - 2.5) * 14, [232, 196, 90, Math.round(190 * ez((t - 440) / 50))]); // and now you hang from him
+  if (t > 440) for (let i = 0; i < 6; i++) cord(g, hands[i < 3 ? 0 : 1][0] + (i % 3 - 1) * 12, hands[i < 3 ? 0 : 1][1] + 30, MX - 34 + i * 14, py0 + 24 + (i % 3) * 30, (i - 2.5) * 14, [232, 196, 90, Math.round(190 * ez((t - 440) / 50))]); // and now you hang from him
   if (t >= 440 && t < 452) { g.color(255, 255, 255, 255 - (t - 440) * 20); g.fill(0, 0, W, H); }
   // the bars and the words
   const bar = sq(ez(t / 30) * 64);
@@ -998,7 +1015,7 @@ export function overStage(g, ws, player, clock) {
   if (b.dying !== undefined) return lastWords(g, b); // no bars, no hearts: only the end of him
   const memory = info.kind !== 'troupe' && info.kind !== 'duel' && info.kind !== 'finale', q = pixelled(g, 0, 0, 3);
   for (const h of b.haz) {
-    if (h.warn > 0) continue;
+    if (h.warn > 0 || h.k === 'cord') continue;
     const x = MX + h.x, y = MY + h.y;
     if (h.k === 'ring') { // jagged current, broken at the way through
       const n = Math.max(24, Math.round(h.rad / 6));
@@ -1027,16 +1044,12 @@ export function overStage(g, ws, player, clock) {
     } else if (h.k === 'spike' && h.pop) { // the box springs
       diamond(q, x, y, h.r * 1.2, h.r * 1.2, [...tint, 90]);
       jackBox(q, x, y, 1, true);
-    } else if (h.k === 'spike') { // it erupts: points up out of the floor
-      diamond(q, x, y, h.r * 1.2 + 4, h.r * 1.2 + 4, INK);
-      diamond(q, x, y, h.r * 1.2, h.r * 1.2, [...tint, 110]);
-      for (const [dx, tall, wide] of [[-h.r * 0.6, h.r * 0.9, h.r * 0.5], [h.r * 0.6, h.r * 0.9, h.r * 0.5], [0, h.r * 1.7, h.r * 0.7]]) {
-        q.color(...INK); q.poly([x + dx - wide / 2 - 5, x + dx, x + dx + wide / 2 + 5], [y + h.r * 0.4 + 3, y + h.r * 0.4 - tall - 7, y + h.r * 0.4 + 3]);
-        q.color(...tint, 235); q.poly([x + dx - wide / 2, x + dx, x + dx + wide / 2], [y + h.r * 0.4, y + h.r * 0.4 - tall, y + h.r * 0.4]);
-        q.color(255, 255, 255, 220); q.poly([x + dx - wide / 6, x + dx, x + dx + wide / 6], [y + h.r * 0.4, y + h.r * 0.4 - tall * 0.8, y + h.r * 0.4]);
-      }
+    } else if (h.k === 'spike') { // stakes up through the boards
+      const c = stakes(h.r); diamond(q, x, y, h.r * 1.2, h.r * 1.2, [...tint, 110]);
+      g.ctx.imageSmoothingEnabled = false; g.ctx.drawImage(c, Math.round((x - c.width * 3) / 6) * 6, Math.round((y - c.foot * 6) / 6) * 6, c.width * 6, c.height * 6);
     } else if (h.k === 'beam') {
-      if (h.vx) { blade(q, h); continue; }
+      if (h.vx) { blade(g, h, clock); continue; }
+      if (!memory) { timber(q, MX + h.x1, MY + h.y1, MX + h.x2, MY + h.y2, h.w, clock); continue; }
       lance(q, MX + h.x1, MY + h.y1, MX + h.x2, MY + h.y2, h.w + 8, INK);
       lance(q, MX + h.x1, MY + h.y1, MX + h.x2, MY + h.y2, h.w, [...tint, 200]);
       lance(q, MX + h.x1, MY + h.y1, MX + h.x2, MY + h.y2, h.w * 0.4, [255, 255, 255, 235]);
@@ -1044,6 +1057,7 @@ export function overStage(g, ws, player, clock) {
     } else flying(q, h, x, y, tint);
   }
   drawHelpers(g, b, clock);
+  drawCords(g, ws, clock);
   drawBags(pixelled(g), b, clock);
   if (info.kind === 'pause' && b.real) skyTime(g, frozen(b), ...arenaView(), player); // the spider itself, over you
   if (memory && b.t >= 0) { g.color(150, 120, 90, 16); g.fill(0, 0, W, H); } // a touch of old picture

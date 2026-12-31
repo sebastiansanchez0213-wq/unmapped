@@ -15,14 +15,14 @@ const WISP = [
   ['......ppp.....', '....ppppppq...', '...ppqqq.pqq..', '..ppq.....qr..', '..pqq....r....', '..pqqr........', '...pqqr.......', '...pqqqrr.....', '..ppq.qqqr....', '..pq...qqrr...', '.ppqq.qqqr....', '.pq.qqqqr.....', '....pqqqr.....', '...pq.qr.r....', '...q..qr..s...', '..r...r.......', '..s....s......', '.......s......'],
   ['.......ppp....', '.....ppppppq..', '....ppqqq.pq..', '...ppq....qr..', '...pqq....r...', '...pqqr.......', '...pqqr.......', '..pqqqrr......', '..pq.qqqr.....', '.ppq...qrr....', '.pqqq.qqr.....', '..pqqqqqr.....', '..pq.pqqr.....', '..q...qr.r....', '...q..r...s...', '...r.r........', '...s..s.......', '......s.......'],
 ];
-// Ember (the Clotling): a rough clot of dried blood on three uneven stumps of vein, a dull coal showing through a crack in it.
-const CLOT_PAL = { l: '#94404a', c: '#6e2432', d: '#4a1426', v: '#7c3e62', w: '#52284c', e: '#d8702c', h: '#ffc860', k: '#220612', glow: 'eh' };
-const CLOT = [
-  ['.......dd.......', '....lccddd......', '...lllccddd.ld..', '..llcccdkedclcd.', '..lccdccekccccdd', '.llcccckhecdccdd', '.lcccdkehkccccdd', 'lccccckeccccdcd.', 'lcdcccckecccccdd', '.cccccccekcdddd.', '..ddcccckcddddd.', '...dddddddddd...', '....vv..ww.vv...', '...vv...ww..vv..', '...vw...w...vww.', '..vww...........'],
-  ['.......dd.......', '....lccddd......', '...lllccddd.ld..', '..llcccdkhdclcd.', '..lccdccehccccdd', '.llcccckheedccdd', '.lcccdkhhkccccdd', 'lccccckeccccdcd.', 'lcdcccckhecccccd', '.cccccccehcdddd.', '..ddcccckcddddd.', '...dddddddddd...', '...vv...ww..vv..', '...vw...ww..vv..', '..vww...w....vw.', '.vww............'],
+// Ember (the Clotling): a outline, b body, c light, d shade, e white, f eye, g glow, h hot
+const EMBER_PAL = ['#3a0c14', '#d8465a', '#ff8c7c', '#8c1c30', '#fff4e8', '#1a0408', '#ffb45c', '#ffe08c'];
+const EMBER = [
+  ['.g....g.....g.', '..g..g.....g..', '...aaaaaaaa...', '..abccccbbba..', '.abccbbbbbbba.', 'gabeebbbbeebag', '.abefbbbbfeba.', '.abbbbhhbbbba.', 'gabbbhhhhbbbag', '.abbbbhhbbbda.', '..addbbbbdda..', '...aaaaaaaa...', '..g..g..g..g..', '.g...g...g..g.'],
+  ['g....g.....g..', '.g..g.....g...', '...aaaaaaaa...', '..abccccbbba..', '.abccbbbbbbba.', '.abeebbbbeeba.', 'gabfebbbbefbag', '.abbbbhhbbbba.', '.abbbhhhhbbba.', 'gabbbbhhbbbdag', '..addbbbbdda..', '...aaaaaaaa...', '...g.g...g.g..', '..g..g....g.g.'],
 ];
 const made = {};
-const written = (kind, k) => made[kind + k] ??= kind === 'hushed' ? fig(WISP[k], WISP_PAL, true, '#1c2438') : fig(CLOT[k], CLOT_PAL, true, '#20040c');
+const written = (kind, k) => made[kind + k] ??= fig(WISP[k], WISP_PAL, true, '#1c2438');
 // a outline, b body, c light, d shade, e screen, f eye, g lamp
 const BOLT_PAL = ['#14121c', '#8a96ac', '#cdd8ea', '#525c74', '#101a28', '#6ef0ff', '#ffcf4a'];
 const BOLT = [
@@ -40,9 +40,14 @@ export function drawHelper(ctx, kind, cx, cy, face = 'down', moving = false, clo
     if (image) ctx.drawImage(image, x - 33, foot - 62 - bob, 66, 66);
   } else if (kind === 'bolt') {
     sprite({ ctx }, BOLT[moving ? Math.trunc(clock / 7) % 2 : 0], BOLT_PAL, x, foot, 3, face === 'left');
-  } else if (kind === 'hushed' || kind === 'corona') {
+  } else if (kind === 'corona') {
+    const up = moving ? Math.trunc(clock / 7) % 2 * 6 : 0;
+    ctx.fillStyle = 'rgba(255,150,90,0.16)';
+    ctx.fillRect(x - 27, foot - 57 - up, 54, 54);
+    sprite({ ctx }, EMBER[Math.trunc(clock / (moving ? 9 : 24)) % 2], EMBER_PAL, x, foot - up, 3, face === 'left');
+  } else if (kind === 'hushed') {
     const k = Math.trunc(clock / (moving ? 9 : 24)) % 2;
-    const up = kind === 'hushed' ? 6 + Math.round(Math.sin(clock * 0.07) * 2) * 3 : moving ? Math.trunc(clock / 7) % 2 * 6 : 0;
+    const up = 6 + Math.round(Math.sin(clock * 0.07) * 2) * 3;
     const c = written(kind, k), w = c.width * 3, h = c.height * 3, left = x - Math.trunc(w / 2), top = foot - up - h;
     if (face === 'left') { ctx.save(); ctx.translate(left + w, top); ctx.scale(-1, 1); ctx.drawImage(c, 0, 0, w, h); ctx.restore(); } else ctx.drawImage(c, left, top, w, h);
   } else {

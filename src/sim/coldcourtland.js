@@ -44,8 +44,8 @@ export function crack(x, y, road) {
 export const heat = (x, y, road) => (road < 40 ? -1 : (fbm(x, y * 1.35, 520, 75) - 0.62) * 9 - Math.max(0, 430 - quiet(x, y)) / 90);
 export const hot = (x, y, road) => Math.max(0, heat(x, y, road));
 
-/** Where the big wild ones live out here, each with open ground round it. */
-export const DENS = [[16700, 6900], [13300, 10350]];
+/** Where the hot stone lies, with open ground round it. */
+export const DENS = [[16700, 6900]];
 /** Warm spots: a little stove and somewhere to sit. Nothing wild comes near, and here is where they carry you if you fall. */
 export const WARM = [[2560, 5560], [2700, 3340], [13240, 3420], [16260, 2860], [14460, 6180], [16900, 7600], [8420, 10700], [15300, 11240], [10250, 8960]];
 /** Two quiet corners, kept clear, a little out of the way: one outside, one in the castle. */

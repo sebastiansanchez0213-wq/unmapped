@@ -1,32 +1,31 @@
-// Hush: the country in the east. Three great reeds of glass that wake a sleeper, the gap the Muffle has stuffed with felt,
+// Hush: the country in the east. Three great reeds of glass that wake a sleeper, the gap stopped up with old felt,
 // the herd that comes to a beat, and the animals that are of some use. No drawing, no input.
 
-import { TALLS, SLEEPER, MUFFLE, TRUNKS, HERD, ROOT, MIMICS, PRICK, country, plantsIn } from './hushmap.js';
+import { TALLS, SLEEPER, FELT, TRUNKS, HERD, ROOT, MIMICS, PRICK, country, plantsIn } from './hushmap.js';
 import { FOOT, S, WILD_HP, say, tell, me, people, nearest, sound, heard, stroll, dist, freeNear } from './hushcore.js';
+import { giveNote } from './hushtale.js';
 
 // ---- the glass: three great reeds, and two who sleep to them
-export const SING_T = 640, NAP = [20700, 1930], CALL = [20700, 3560], BED2 = [21880, 4760];
+export const SING_T = 900, NAP = [20700, 1930], CALL = [20700, 3560], BED2 = [21880, 4760];
 export const newGlass = () => ({ sing: [-9999, -9999, -9999], s: 'sleep', t: 0, x: NAP[0], y: NAP[1], face: -1, i: 0 });
 export const newGreat = () => ({ s: 'sleep', t: 0, x: SLEEPER.x, y: SLEEPER.y, face: -1, i: 0 });
 export const singing = ws => ws.glass.sing.filter(b => ws.beat - b < SING_T).length;
 export function strikeTall(ws, p, i) {
   const n = singing(ws), was = ws.beat - ws.glass.sing[i] < SING_T; ws.glass.sing[i] = ws.beat; sound(ws, TALLS[i][0], TALLS[i][1], 1600, 'sing', { i });
-  if (ws.step === S.GLASS && ws.glass.s === 'sleep') say(p, singing(ws) === 3 ? 'ALL THREE AT ONCE. SOMETHING IS WAKING UP.' : was || n === 0 ? 'IT SINGS FOR A WHILE. NOW ANOTHER ONE, BEFORE IT STOPS.' : 'TWO SING TOGETHER. ONE MORE, QUICKLY.');
+  if (ws.glass.s === 'sleep' && ws.step < S.GLASS) say(p, 'IT SINGS, AND STOPS. THE RADIO STILL PULLS SOUTH.'); else if (ws.step === S.GLASS && ws.glass.s === 'sleep') say(p, singing(ws) === 3 ? 'ALL THREE AT ONCE. SOMETHING IS WAKING UP.' : was || n === 0 ? 'IT SINGS, AND COVERS YOUR STEPS. RUN TO ANOTHER BEFORE IT STOPS.' : 'TWO SING TOGETHER. ONE MORE, QUICKLY.');
 }
-const line = (o, path, sp) => { const [x, y] = path[o.i]; if (stroll(o, x, y, sp, () => false)) { o.i++; if (o.i >= path.length) { o.i = 0; return true; } } o.go = 1; return false; };
 export function glassTick(ws, players) {
-  const g = ws.glass, G = ws.great, [p, d] = nearest(players, g.x, g.y); g.t++; G.t++; g.go = 0; G.go = 0;
-  if (ws.step < S.GLASS || (g.s === 'home' && G.s === 'rest')) return;
+  const g = ws.glass, [p, d] = nearest(players, g.x, g.y); g.t++; g.go = 0;
+  if (ws.step !== S.GLASS || g.s === 'home') return;
   // a bird shows how it goes: it sits down on the first reed, the reed sings, and one quill of the small one lights up
   if (g.s === 'sleep' && p && d < 1500 && ws.beat % 420 === 60 && singing(ws) === 0) { ws.glass.sing[0] = ws.beat - SING_T + 170; ws.perch = ws.beat; sound(ws, TALLS[0][0], TALLS[0][1], 700, 'sing', { i: 0 }); }
   if (g.s === 'sleep') { if (singing(ws) === 3) { g.s = 'up'; g.t = 0; } }
-  else if (g.s === 'up') { if (g.t === 60) tell(players, g.x, g.y, 1200, 'IT IS AWAKE. FOLLOW THE SMALL ONE.'); if (g.t > 80) { g.s = 'go'; g.t = 0; g.i = 0; } }
-  else if (g.s === 'go') { if (d < 520 || g.y < 2100) { if (line(g, [[20560, 2300], [20700, 2720], CALL], 2.5)) { g.s = 'call'; g.t = 0; } } else g.face = p && p.x < g.x ? -1 : 1; }
-  else if (g.s === 'call') { if (g.t % 60 === 20) sound(ws, g.x, g.y, 420, 'call'); if (g.t > 90) { g.s = 'after'; g.t = 0; G.s = 'up'; G.t = 0; tell(players, g.x, g.y, 1200, 'THE GREAT ONE HEARS IT. THE GROUND SHAKES.'); } }
-  else if (g.s === 'after') { if (G.s === 'walk' && G.i > 0) { stroll(g, G.x - 210, G.y + 40, 2.3, () => false); g.go = 1; } if (G.s === 'rest') { if (stroll(g, BED2[0] - 230, BED2[1] + 60, 2, () => false)) g.s = 'home'; g.go = 1; } }
-  if (G.s === 'up') { if (G.t % 30 === 10) sound(ws, G.x, G.y, 500, 'burl'); if (G.t > 110) { G.s = 'walk'; G.t = 0; G.i = 0; G.face = 1; } }
-  else if (G.s === 'walk') { if (G.t % 34 === 0) sound(ws, G.x, G.y, 240, 'burl'); if (line(G, [[20780, 4480], BED2], 2.1)) { G.s = 'rest'; G.t = 0; } if (ws.step === S.GLASS && G.y > 4330) { ws.step = ws.minis?.muffle.done ? S.VIOLET : S.MUTE; // (somebody may have been there first)
-      tell(players, SLEEPER.x, SLEEPER.y, 2600, 'THE WAY SOUTH IS OPEN.'); } }
+  else if (g.s === 'up') { if (g.t === 60) giveNote(ws, 3, players); if (g.t > 80) { g.s = 'home'; g.t = 0; } }
+}
+/** The felt in the gap is old: it falls in at a touch. */
+export function feltTick(ws, players) {
+  if (ws.step !== S.MUTE) return; const p = people(players).find(o => !o.hover?.on && o.x > FELT.x0 - 40 && o.x < FELT.x1 + 40 && o.y + FOOT > FELT.y0 - 34 && o.y + FOOT < FELT.y1 + 34); if (!p) return;
+  ws.step = S.VIOLET; ws.feltAt = ws.beat; sound(ws, FELT.x, FELT.y, 700, 'breath'); tell(players, FELT.x, FELT.y, 1600, 'ONLY OLD FELT. IT FALLS IN AT A TOUCH.');
 }
 /** Walking against the glass makes it ring. */
 export function brush(ws, p) {
@@ -50,16 +49,16 @@ export function knock(ws, p, i) {
   else if (h.to === AT[i] || h.at === i) say(p, 'THEY ARE ALREADY DANCING TO THIS ONE.');
   else { h.to = AT[i]; h.s = 'come'; h.t = 0; say(p, 'A BEAT. THE SHAGGY ONES ARE COMING.'); }
 }
-export const beats = ws => (ws.step > S.VIOLET ? 3 : Math.max(0, ws.thuds.at + 1));
+export const beats = ws => (ws.step > S.VIOLET ? 2 : Math.max(0, ws.thuds.at + 1));
 export function thudsTick(ws, players) {
   const h = ws.thuds; h.t++; h.go = 0; const [p, d] = nearest(players, TRUNKS[0][0], TRUNKS[0][1]);
   if (ws.step === S.VIOLET && h.at < 0 && h.s === 'graze' && p && d < 1100) { const k = ws.beat % 230; if (k < 80 && k % 20 === 0) { ws.tap = ws.beat; sound(ws, TRUNKS[0][0], TRUNKS[0][1] - 20, 180, 'tap'); } } // the knocker shows the beat, and a young one dances
   if (h.s === 'come') {
-    const way = Math.sign(h.to - h.i); if (!way) { h.s = 'dance'; h.t = 0; h.at = AT.indexOf(h.i); if (h.at === 2 && !ws.root) { h.s = 'charge'; h.t = 0; } else tell(players, h.x, h.y, 1500, h.at === 0 ? 'THEY LOVE A BEAT. THE NEXT LOG IS SOUTH-WEST.' : 'ONE LOG MORE, WEST, WHERE A ROOT SHUTS THE WAY.'); return; }
+    const way = Math.sign(h.to - h.i); if (!way) { h.s = 'dance'; h.t = 0; h.at = AT.indexOf(h.i); if (h.at === 2 && !ws.root) { h.s = 'charge'; h.t = 0; } else tell(players, h.x, h.y, 1500, h.at === 0 ? 'THEY LOVE A BEAT. THE NEXT LOG IS SOUTH-WEST.' : 'THEY SHAKE THE LOG, AND IT RATTLES.'); return; }
     h.go = 1; const [x, y] = WAY[h.i + way]; if (stroll(h, x, y, 3.1, () => false)) h.i += way; if (h.t % 26 === 0) sound(ws, h.x, h.y, 200, 'thud');
   } else if (h.s === 'charge') { // carried away by it, they do not stop
     h.go = 2; const [x, y] = h.t < 40 ? WAY[9] : WAY[10]; if (h.t > 40) stroll(h, x, y, 5.4, () => false); if (h.t % 12 === 0) sound(ws, h.x, h.y, 260, 'thud');
-    if (!ws.root && h.x < ROOT.x1 + 60) { ws.root = 1; ws.rootAt = ws.beat; sound(ws, ROOT.x1, h.y, 900, 'burl'); if (ws.step === S.VIOLET) ws.step = S.HOLLOW; tell(players, h.x, h.y, 2200, 'STRAIGHT THROUGH THE ROOT. DOWN THERE IT IS DARK.'); }
+    if (!ws.root && h.x < ROOT.x1 + 60) { ws.root = 1; ws.rootAt = ws.beat; sound(ws, ROOT.x1, h.y, 900, 'burl'); ws.deep ||= S.HOLLOW; tell(players, h.x, h.y, 2200, 'STRAIGHT THROUGH THE ROOT. DOWN THERE IT IS DARK.'); }
     if (h.x < WAY[10][0] + 6) { h.s = 'back'; h.t = 0; }
   } else if (h.s === 'back') { h.go = 1; if (stroll(h, 16960, 8480, 1.8, () => false)) { h.s = 'graze'; h.i = 7; h.to = 7; h.at = 2; } }
   else h.face = h.t % 300 > 150 ? 1 : -1;
@@ -91,7 +90,7 @@ export function eastShut(ws, x, y) {
   if (x < 15000 || x > 24000) return false;
   if (['sleep', 'up'].includes(ws.great.s) && box(SLEEPER)) return true;
   if (ws.great.s === 'rest' && Math.abs(x - ws.great.x) < 190 && y > ws.great.y - 60 && y < ws.great.y + 10) return true;
-  if (ws.step <= S.MUTE && box(MUFFLE)) return true;
+  if (ws.step <= S.MUTE && box(FELT)) return true;
   if (!ws.root && box(ROOT)) return true;
   if (ws.prick.s === 'in' && box(PRICK, 0)) return true;
   if (ws.glass.s === 'sleep' && Math.abs(x - ws.glass.x) < 58 && y > ws.glass.y - 28 && y < ws.glass.y + 8) return true;

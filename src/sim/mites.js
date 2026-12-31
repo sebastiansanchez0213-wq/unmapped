@@ -1,51 +1,32 @@
-// Flesheng's small life (Flesheng.MeatMite and Flesheng.Pest): shy meat mites that graze round their nests and can
-// be won over with treats, and pests that burst from cut trees and shove you towards the living ground. Plain data.
+// Flesheng's small life (Flesheng.Pest): pests that potter about their holes here and there, or burst from cut trees,
+// and shove you towards the living ground. (The meat mites that gave this file its name were taken out.) Plain data.
 
 import * as L from './fleshland.js';
 import { JavaRandom, nextRandom } from './rng.js';
 
 const REGION_W = 2400, REGION_H = 1600, TICK = 50;
-const ACTIVE = 700, HOME = 110, PLAYER_SCARE = 170, SHOK_SCARE = 260, CALM = 1.35, SNIFF = 220;
-export const TAME = 40, FRIEND = 80;
-
+const ACTIVE = 700, ROUSED = 230, LOST = 480;
 const tenth = v => Math.round(v * 10) / 10;
 const roll = (state, n) => Math.floor(nextRandom(state) * n);
 const spotOk = (x, y) => x > 20 && y > 20 && x < L.MW - 20 && y < L.MH - 20
   && !L.isSea(x, y) && !L.isSea(x + 9, y) && !L.isSea(x - 9, y) && !L.isSea(x, y + 9) && !L.isSea(x, y - 9);
 
 const regions = new Map();
-/** What lives in one region: five nests of three to six mites, and the treats lying about. The same every visit. */
+/** The holes in one region, four of them, with a pest or two in each: { id, x, y }. The same every visit. */
 function region(rx, ry) {
   const key = rx * 1000 + ry;
   let r = regions.get(key);
   if (r) return r;
   const g = new JavaRandom(0x7e57 + key * 7919);
-  r = { mites: [], treats: [] };
-  const free = (x, y) => spotOk(x, y) && Math.hypot(x - L.PAD.x, y - L.PAD.y) >= 250;
-  const somewhere = () => [(rx + g.nextDouble()) * REGION_W, (ry + g.nextDouble()) * REGION_H];
-  for (let nest = 0; nest < 5; nest++) {
+  r = [];
+  for (let hole = 0; hole < 4; hole++) {
     for (let a = 0; a < 40; a++) {
-      const [fx, fy] = somewhere();
-      if (!free(fx, fy)) continue;
-      const wanted = 3 + g.nextInt(4);
-      let placed = 0;
-      for (let i = 0; i < wanted * 4 && placed < wanted; i++) {
-        const angle = g.nextDouble() * Math.PI * 2, far = 10 + g.nextInt(60);
-        const x = Math.round(fx + Math.cos(angle) * far), y = Math.round(fy + Math.sin(angle) * far);
-        if (!spotOk(x, y)) continue;
-        r.mites.push({ id: `${rx},${ry},${r.mites.length}`, x, y, hx: Math.round(fx), hy: Math.round(fy) });
-        placed++;
-      }
-      if (placed > 0) break;
+      const x = Math.round((rx + g.nextDouble()) * REGION_W), y = Math.round((ry + g.nextDouble()) * REGION_H), two = g.nextInt(2);
+      if (!spotOk(x, y) || Math.hypot(x - L.PAD.x, y - L.PAD.y) < 600) continue;
+      for (let i = 0; i <= two; i++) r.push({ id: `${rx},${ry},${hole}${i}`, x, y });
+      break;
     }
   }
-  for (let i = 0; i < 8; i++) {
-    const [x, y] = somewhere();
-    if (free(x, y)) r.treats.push({ id: `${rx},${ry},t${i}`, x: Math.round(x), y: Math.round(y) });
-  }
-  // the guide mite at the white grove's edge: it already follows you
-  const gx = Math.round(L.grove.x + L.WHITE_R + 120), gy = Math.round(L.grove.y);
-  if (Math.floor(gx / REGION_W) === rx && Math.floor(gy / REGION_H) === ry) r.mites.push({ id: 'guide', x: gx, y: gy, hx: gx, hy: gy, trust: FRIEND });
   regions.set(key, r);
   return r;
 }
@@ -57,148 +38,6 @@ function* regionsNear(x, y, reach) {
     }
   }
 }
-
-/** The treats still lying near a point. */
-export function treatsNear(ws, x, y, reach) {
-  const out = [];
-  for (const r of regionsNear(x, y, reach)) {
-    for (const t of r.treats) if (!ws.taken?.[t.id] && Math.hypot(t.x - x, t.y - y) <= reach) out.push(t);
-  }
-  return out;
-}
-
-export const takeTreat = (ws, id) => { (ws.taken ??= {})[id] = 1; };
-
-// ---- mites ----
-
-function wake(state, ws, out) {
-  const mites = (ws.mites ??= {});
-  for (const p of out) {
-    for (const r of regionsNear(p.x, p.y, ACTIVE)) {
-      for (const m of r.mites) {
-        if (mites[m.id] || ws.gone?.[m.id] || Math.hypot(m.x - p.x, m.y - p.y) > ACTIVE) continue;
-        mites[m.id] = { x: m.x, y: m.y, hx: m.hx, hy: m.hy, h: roll(state, 360), to: 0, mode: 'graze', t: 20 + roll(state, 120), trust: ws.trust?.[m.id] ?? m.trust ?? 0, step: 0 };
-        mites[m.id].to = mites[m.id].h;
-      }
-    }
-  }
-  for (const [id, m] of Object.entries(mites)) {
-    if (m.trust < FRIEND && !out.some(p => Math.hypot(m.x - p.x, m.y - p.y) < ACTIVE + 200)) delete mites[id];
-  }
-  return mites;
-}
-
-function turnTo(m, most) {
-  const diff = ((m.to - m.h + 540) % 360 + 360) % 360 - 180;
-  m.h = tenth(((m.h + Math.max(-most, Math.min(most, diff))) % 360 + 360) % 360);
-}
-
-function walk(m, speed, solid) {
-  const a = m.h * Math.PI / 180, dx = Math.cos(a) * speed, dy = Math.sin(a) * speed;
-  const ok = (x, y) => spotOk(x, y) && !solid(x, y);
-  m.step = (m.step + speed) % 1000;
-  if (ok(m.x + dx, m.y + dy)) { m.x = tenth(m.x + dx); m.y = tenth(m.y + dy); return true; }
-  if (ok(m.x + dx, m.y)) { m.x = tenth(m.x + dx); return true; }
-  if (ok(m.x, m.y + dy)) { m.y = tenth(m.y + dy); return true; }
-  return false;
-}
-
-const bearing = (ax, ay, bx, by) => Math.round(Math.atan2(by - ay, bx - ax) * 180 / Math.PI);
-
-function mite(state, ws, id, m, out, drops, solid) {
-  const friend = m.trust >= FRIEND, shy = friend ? 0 : m.trust >= TAME ? PLAYER_SCARE * 0.5 : PLAYER_SCARE;
-  let scare = Infinity, threat = null, near = null, nearD = Infinity;
-  for (const p of out) {
-    const d = Math.hypot(p.x - m.x, p.y - m.y);
-    if (d < nearD) { nearD = d; near = p; }
-    if (shy > 0 && d / shy < scare) { scare = d / shy; threat = p; }
-  }
-  const s = ws.shok;
-  if (s && s.state !== 'diving') {
-    const d = Math.hypot(s.x - m.x, s.y - m.y);
-    if (d / SHOK_SCARE < scare) { scare = d / SHOK_SCARE; threat = s; }
-  }
-  const go = (mode, t) => { m.mode = mode; m.t = t; };
-  const flee = () => { m.to = bearing(threat.x, threat.y, m.x, m.y) + roll(state, 141) - 70; m.steer = 12 + roll(state, 14); };
-  if (m.mode === 'curled') {
-    if (++m.t >= 120 && scare > CALM) go('graze', 40 + roll(state, 60));
-    return;
-  }
-  if (scare < 1 && m.mode !== 'flee') { go('flee', 40); m.blocked = 0; flee(); }
-  if (m.mode === 'flee') {
-    m.t--;
-    if (scare > CALM && m.t <= 0) return go('graze', 30 + roll(state, 60));
-    if (--m.steer <= 0 && threat) flee();
-    turnTo(m, 28);
-    if (walk(m, 2.4, solid)) { m.blocked = 0; return; }
-    m.to = m.h + 90 + roll(state, 180);
-    if (++m.blocked >= 10 && threat && Math.hypot(threat.x - m.x, threat.y - m.y) < 140) go('curled', 0);
-    return;
-  }
-  // a treat dropped nearby
-  const at = drops.findIndex(d => d.type === 'meatmite_treat' && d.on === 'Flesheng' && Math.hypot(d.x - m.x, d.y - m.y) < SNIFF);
-  if (at >= 0) {
-    const t = drops[at];
-    if (Math.hypot(t.x - m.x, t.y - m.y) <= 22) {
-      drops.splice(at, 1);
-      m.trust = Math.min(100, m.trust + 25);
-      (ws.trust ??= {})[id] = m.trust;
-      for (const p of out) {
-        if (Math.hypot(p.x - m.x, p.y - m.y) < 400) {
-          p.notice = m.trust >= FRIEND ? 'THE MITE IS YOUR COMPANION' : m.trust >= TAME ? 'THE MITE TRUSTS YOU MORE' : 'THE MITE ATE THE TREAT';
-          p.noticeId++;
-        }
-      }
-      return go('graze', 90);
-    }
-    m.to = bearing(m.x, m.y, t.x, t.y);
-    turnTo(m, 10);
-    if (!walk(m, 0.72, solid)) m.to = m.h + 90;
-    return;
-  }
-  if (friend && near && nearD > 90 && nearD < 900) {
-    m.to = bearing(m.x, m.y, near.x, near.y);
-    turnTo(m, 10);
-    if (!walk(m, 1.8, solid)) m.to = m.h + 45 + roll(state, 90);
-    m.mode = 'wander';
-    return;
-  }
-  if (m.mode === 'graze') {
-    if (--m.t <= 0) { go('wander', 60 + roll(state, 100)); m.to = m.h + roll(state, 181) - 90; }
-    return;
-  }
-  const ax = friend && near ? near.x : m.hx, ay = friend && near ? near.y : m.hy;
-  if (Math.hypot(ax - m.x, ay - m.y) > HOME) m.to = bearing(m.x, m.y, ax, ay);
-  else if (roll(state, 60) === 0) m.to = m.h + roll(state, 61) - 30;
-  turnTo(m, 4);
-  if (!walk(m, 0.45, solid)) m.to = m.h + 120 + roll(state, 120);
-  if (--m.t <= 0) go('graze', 90 + roll(state, 150));
-}
-
-/** The mite within reach of a hold of E, nearest first. */
-export function miteInReach(ws, x, y, reach) {
-  let best = null, bd = reach;
-  for (const [id, m] of Object.entries(ws.mites ?? {})) {
-    const d = Math.hypot(m.x - x, m.y - y);
-    if (d <= bd) { bd = d; best = { id, m }; }
-  }
-  return best;
-}
-
-/** Takes a mite for its meat. Mites that saw it are startled, and tame ones trust you less. */
-export function harvestMite(ws, id) {
-  const m = ws.mites?.[id];
-  if (!m) return;
-  for (const [oid, o] of Object.entries(ws.mites)) {
-    if (oid === id) continue;
-    const d = Math.hypot(o.x - m.x, o.y - m.y);
-    if (m.trust >= TAME && o.trust >= TAME && d < 300) (ws.trust ??= {})[oid] = o.trust = Math.max(0, o.trust - 30);
-    if (d < 200) Object.assign(o, { mode: 'flee', t: 40, blocked: 0, steer: 20, to: bearing(m.x, m.y, o.x, o.y) });
-  }
-  delete ws.mites[id];
-  (ws.gone ??= {})[id] = 1;
-}
-
 // ---- pests ----
 
 /** Now and then a cut tree lets pests out: one time in ten (one in a hundred for the rare white trees). */
@@ -214,10 +53,38 @@ function addPest(ws, x, y, pale) {
       const a = n * Math.PI / 12, px = x + Math.cos(a) * r, py = y + Math.sin(a) * r;
       if (!spotOk(px, py)) continue;
       pests.push({ n: (ws.pestN = (ws.pestN ?? 0) + 1), x: Math.round(px), y: Math.round(py), hp: 3, age: 0, bite: 0, flash: 0, side: n % 2 ? -1 : 1, pale: pale ? 1 : 0 });
-      if (pests.length > 12) pests.shift();
-      return;
+      if (pests.length > 12) home(ws, pests.shift());
+      return pests[pests.length - 1];
     }
   }
+}
+
+/** One that was lost sight of is back in its hole; one that was killed is not. */
+const home = (ws, q) => { if (q.den) delete ws.dens?.[q.den]; };
+
+/** Those whose hole somebody comes near are out and about. */
+function wake(ws, out) {
+  const up = (ws.dens ??= {});
+  for (const p of out) {
+    for (const r of regionsNear(p.x, p.y, ACTIVE)) {
+      for (const d of r) {
+        if (up[d.id] || Math.hypot(d.x - p.x, d.y - p.y) > ACTIVE) continue;
+        const q = addPest(ws, d.x, d.y, L.biomeAt(d.x, d.y) === L.GROVE);
+        if (!q) continue;
+        up[d.id] = 1;
+        Object.assign(q, { den: d.id, hx: d.x, hy: d.y });
+      }
+    }
+  }
+}
+
+/** Nobody near: it goes from one spot by its hole to the next, and waits at each. */
+function potter(q, solid) {
+  const a = q.n * 2.4 + Math.floor(q.age / 170) * 2.1, dx = q.hx + Math.cos(a) * 60 - q.x, dy = q.hy + Math.sin(a) * 40 - q.y, d = Math.hypot(dx, dy);
+  q.still = d < 2 ? 1 : 0;
+  if (q.still) return;
+  const x = q.x + dx / d * 0.7, y = q.y + dy / d * 0.7;
+  if (spotOk(x, y) && !solid(x, y)) { q.x = tenth(x); q.y = tenth(y); } else q.still = 1;
 }
 
 /** The pale pests of the white ring wake the first time someone comes to the grove. */
@@ -239,8 +106,13 @@ function pests(ws, out, solid) {
     if (!out.length) return true;
     const p = out.reduce((a, b) => (Math.hypot(a.x - q.x, a.y - q.y) <= Math.hypot(b.x - q.x, b.y - q.y) ? a : b));
     const dist = Math.hypot(p.x - q.x, p.y - q.y);
-    if (q.age > 10 * TICK && dist > 1000) return false;
-    if (q.age < 22 || dist >= 480) return true;
+    if (q.age > 10 * TICK && dist > 1000) { home(ws, q); return false; }
+    if (q.age < 22) return true;
+    if (q.den) {
+      if (dist < ROUSED) q.up = 1; else if (dist >= LOST) q.up = 0;
+      if (!q.up) { potter(q, solid); return true; }
+    }
+    if (dist >= LOST) return true;
     // the nearest living ground: it tries to shove you onto it
     if (q.age % TICK === 22 || q.pit === undefined) {
       const near = L.patchesIn(ws.up, p.x - 330, p.y - 330, p.x + 330, p.y + 330)
@@ -289,10 +161,8 @@ export function swat(ws, n, player) {
 }
 
 export function smallLife(state, ws, out, solid) {
-  if (out.length) {
-    const mites = wake(state, ws, out), drops = state.primer.drops;
-    for (const [id, m] of Object.entries(mites)) mite(state, ws, id, m, out, drops, solid);
-  }
+  for (const k of ['mites', 'trust', 'gone', 'taken', 'wr', 'blob', 'wranglerBeaten']) delete ws[k]; // (out of an older save: the meat mites and the Wrangler have left the game)
+  wake(ws, out);
   groveNests(ws, out);
   pests(ws, out, solid);
 }

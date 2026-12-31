@@ -1,5 +1,5 @@
 // Circuitra's big things, one drawing for each design in sim/circuitra.js `BIG` (which also says how much ground each
-// covers): chips the size of houses, cans, resistors, cogs, screws, burnt heatsinks, broken panes, magnets. 4 px a dot.
+// covers): chips the size of houses, cans, resistors, cogs, screws, burnt heatsinks, magnets. 4 px a dot.
 
 import { picture, bar, lump } from './dots.js';
 import { BIG } from '../sim/circuitra.js';

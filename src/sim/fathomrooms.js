@@ -1,6 +1,6 @@
 // The insides of Lull's houses. They lie off the east edge of the map, one after another. No drawing, no input.
 // A room is a floor from (x, y), w by h; its back wall stands above y. Things: [kind, x, ground line, half width, depth,
-// what E does there (fathom.js)] from the room's middle. Who: [look, x, y, who, when ('won', or 'before' it)].
+// what E does there (fathom.js)] from the room's middle. Who: [look, x, y, who, when ('won', 'before' it, or 'lamp': while the great lamp waits to be lit)].
 
 import { door } from './fathomlay.js';
 
@@ -26,13 +26,13 @@ export const ROOMS = {
   works: { ...more(7, 640, 360), out: 'works', title: 'THE LAMP WORKS', things: [['lampbench', -90, 220, 100, 40, 'make'], ['bottles', 180, 110, 90, 20, 'tap']], who: [['m24', -10, 260, 'wick'], ['m27', 210, 250, 'wick2']] },
   last: { ...more(8, 440, 300), out: 'last', title: 'THE LAST HOUSE', things: [['window', -60, 6, 60, 6, 'dark'], ['chair', 90, 190, 44, 30, 'chair']], who: [['m12', -10, 210, 'last']] },
   fire: { ...more(9, 440, 300), out: 'fire', title: 'THE FIRE HUT', things: [['stove', -110, 140, 44, 40, 'kettle'], ['chair', 110, 200, 44, 30, 'chair']], who: [['m4', 20, 210, 'ember']] },
-  tower: { ...more(10, 560, 380), out: 'tower', title: 'THE GREAT LIGHTHOUSE', things: [['greatlamp', 0, 210, 90, 60, 'great'], ['desk', -200, 290, 58, 40, 'keeper']], who: [['m9', 150, 280, 'spill']] },
+  tower: { ...more(10, 560, 380), out: 'tower', title: 'THE GREAT LIGHTHOUSE', things: [['greatlamp', 0, 210, 90, 60, 'great'], ['desk', -200, 290, 58, 40, 'keeper']], who: [['m9', 150, 280, 'spill'], ['moss', -80, 330, 'moss', 'lamp'], ['glim', 70, 340, 'glim', 'lamp']] },
 };
 export const IDS = Object.keys(ROOMS), DOOR = 44;
 for (const k of IDS) { const r = ROOMS[k]; r.id = k; r.cx = r.x + r.w / 2; }
 export const roomAt = (x, y) => (x < 16100 ? null : IDS.find(k => { const r = ROOMS[k]; return x > r.x - 60 && x < r.x + r.w + 60 && y > r.y - 200 && y < r.y + r.h + 140; }) ?? null);
 /** Who is at home. */
-export const people = (r, ws) => r.who.filter(q => !q[4] || (q[4] === 'won') === !!ws.won);
+export const people = (r, ws) => r.who.filter(q => !q[4] || (q[4] === 'lamp' ? ws.step === 7 && !ws.won : (q[4] === 'won') === !!ws.won));
 /** The Hall: three families along the back wall (mother, a dark niche, father), and six shells upstairs. */
 export const SHAPES = ['TALL', 'FAN', 'COIL'], MARKS = ['STRIPES', 'SPOTS', 'ZIGZAGS'];
 export const FAMILY = [{ x: -240, shape: 0, mark: 1 }, { x: 0, shape: 1, mark: 2 }, { x: 240, shape: 2, mark: 0 }]; // the child has the mother's shape and the father's marks

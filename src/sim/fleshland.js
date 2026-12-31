@@ -53,8 +53,8 @@ export const underShip = (up, x, y) => x > PAD.x - 4900 && x < PAD.x + 3700 && y
 
 // ---- the biomes ----
 
-export const FOREST = 0, FIELD = 1, GROVE = 2, MARSH = 3, POOLS = 4, THICKET = 5, HOLLOW = 6;
-export const BIOME_NAME = ['Flesh Forest', 'Flesh Fields', 'White Grove', 'Clot Marsh', 'Blood Pools', 'Sinew Thicket', 'Gall Hollow', null, 'Fat Country', 'Bone Country'];
+export const FOREST = 0, FIELD = 1, GROVE = 2, MARSH = 3, POOLS = 4, THICKET = 5;
+export const BIOME_NAME = ['Flesh Forest', 'Flesh Fields', 'White Grove', 'Clot Marsh', 'Blood Pools', 'Sinew Thicket'];
 export const GROVE_R = 3000, SAFE_R = 300, WHITE_R = 1000;
 
 const mostlyLand = (x, y, r) => {
@@ -102,7 +102,6 @@ export const biomes = (() => {
   scatter(FIELD, 40, 5400);
   scatter(POOLS, 6, 1100);
   scatter(THICKET, 5, 1300);
-  scatter(HOLLOW, 5, 1000);
   return out;
 })();
 export const grove = biomes[0];
@@ -140,7 +139,7 @@ const groveTrees = (() => {
   return out;
 })();
 
-// ---- the open land: muscle, with fat country and bone country in it ----
+// ---- the open land: muscle, with fields, forest, thicket, pools and marsh in it ----
 
 const soft = t => t * t * (3 - 2 * t);
 /** Smooth noise, 0 to 1, over cells `c` px wide. */
@@ -149,17 +148,19 @@ export function drift(x, y, c, s) {
   const i = Math.floor(x), j = Math.floor(y), u = soft(x - i), v = soft(y - j);
   return (hash01(i, j, s) * (1 - u) + hash01(i + 1, j, s) * u) * (1 - v) + (hash01(i, j + 1, s) * (1 - u) + hash01(i + 1, j + 1, s) * u) * v;
 }
-export const MUSCLE = 7, FAT = 8, BONE = 9;
+export const MUSCLE = 7;
 // a few that are always there, a walk from the rocket: [x and y from the pad, how far they reach, which]
-const SURE = [[-300, 3700, 1500, FAT], [2300, -3000, 1500, BONE]];
+const SURE = [[-300, 3700, 1500, FIELD], [2300, -3000, 1500, THICKET]];
 export function openLand(x, y) {
   const w = (drift(x, y, 700, 45) - 0.5) * 700;
   for (const [i, j, r, land] of SURE) if (Math.hypot(x - PAD.x - i, y - PAD.y - j) + w < r) return land;
   if (Math.hypot(x - PAD.x, y - PAD.y) < 2600) return MUSCLE;
   const n = drift(x, y, 5200, 41) * 0.72 + drift(x, y, 1900, 42) * 0.28;
-  return n > 0.6 ? FAT : n < 0.4 ? BONE : MUSCLE;
+  if (n >= 0.4 && n <= 0.6) return MUSCLE;
+  const m = drift(x, y, 6100, 43) * 0.74 + drift(x, y, 1700, 44) * 0.26;
+  return n > 0.6 ? (m > 0.5 ? FIELD : THICKET) : m > 0.52 ? FOREST : m > 0.42 ? POOLS : MARSH;
 }
-/** Which of the ten countries this is (the sea aside). `among` is the biomes near by, if you have them. */
+/** Which of the seven countries this is (the sea aside). `among` is the biomes near by, if you have them. */
 export const landAt = (x, y, among = biomes) => among.find(b => wobbly(b, x, y))?.type ?? openLand(x, y);
 export const biomesNear = (x, y, r) => biomes.filter(b => Math.hypot(b.x - x, b.y - y) < b.r * 1.3 + r);
 
@@ -173,11 +174,11 @@ const offLimits = (x, y, r = 0) => Math.hypot(x - PAD.x, y - PAD.y + 60) < 430 +
 export const SIZE = {
   red: [26, 22, 400, 170], grove: [10, 14, 240, 90], white: [30, 22, 200, 80], tuft: [0, 0, 60, 40], bit: [0, 0, 60, 40], rib: [17, 18, 330, 130], stub: [15, 16, 110, 50], vert: [0, 0, 60, 90], vessel: [58, 44, 210, 80],
   elder: [92, 46, 690, 340], log: [196, 54, 140, 220], post: [30, 22, 350, 90], curtain: [0, 0, 330, 140], papilla: [54, 38, 150, 90], papilla1: [54, 24, 240, 90], papilla2: [76, 24, 210, 90], papilla3: [38, 28, 100, 60], leaf: [186, 22, 190, 200],
-  mound: [176, 70, 240, 200], tallow: [100, 40, 300, 120], tooth: [50, 28, 220, 80], socket: [0, 0, 60, 70], femur: [44, 28, 440, 90], clot: [130, 70, 180, 150], basin: [170, 200, 200, 190], harp: [176, 14, 330, 200], knot: [120, 60, 170, 170],
-  pit: [132, 160, 170, 150], sponge: [70, 38, 330, 90], fan: [18, 14, 250, 130], comb: [148, 24, 190, 160], shell: [112, 40, 130, 140], pile: [56, 16, 180, 80],
+  clot: [130, 70, 180, 150], basin: [170, 200, 200, 190], harp: [176, 14, 330, 200], knot: [120, 60, 170, 170],
+  fan: [18, 14, 250, 130], comb: [148, 24, 190, 160], shell: [112, 40, 130, 140], pile: [56, 16, 180, 80],
 };
 /** Things with a round foot: [x and y of its middle from the foot, half its width and height], all of them. */
-const ROUND = { mound: [[0, -36, 176, 42]], clot: [[0, -34, 130, 42]], knot: [[0, -30, 120, 40]], pit: [[0, -80, 128, 72]], basin0: [[56, -134, 92, 52], [-40, -64, 124, 62]], basin1: [[-64, -130, 84, 48], [48, -68, 116, 62]], basin2: [[0, -82, 156, 74]] };
+const ROUND = { clot: [[0, -34, 130, 42]], knot: [[0, -30, 120, 40]], basin0: [[56, -134, 92, 52], [-40, -64, 124, 62]], basin1: [[-64, -130, 84, 48], [48, -68, 116, 62]], basin2: [[0, -82, 156, 74]] };
 const CHUNK = 512, SITE = 1100, TREE = 168;
 const put = (out, id, k, x, y, o = {}) => { const [hw, d, h, w] = SIZE[k + (o.v ?? 0)] ?? SIZE[k]; out.push({ id, k, v: 0, c: 0, flip: false, x: Math.round(x), y: Math.round(y), hw, d, h, w, ...o }); };
 
@@ -200,24 +201,19 @@ const GIANT = {
   buttons: [260, 170, few('papilla', [[-190, -70], [-40, -110], [120, -50], [-110, 60], [60, 90], [210, 60]], [0, 3, 0])],
   hooks: [260, 170, few('papilla', [[-190, -40], [-10, -110], [170, -60], [-90, 90], [110, 100]], [1, 2])],
   leaf: [270, 150, few('leaf', [[-60, -70], [70, 100]], [0, 1])],
-  mounds: [420, 180, few('mound', [[-190, -60], [200, 60]], [0, 1, 2])],
-  tallows: [280, 160, few('tallow', [[-170, 20], [40, -90], [190, 90]], [0, 1])],
-  jaw: [500, 130, (add, h) => { const gap = h % 3 + 1; for (let i = 0; i < 8; i++) { const u = (i - 3.5) / 3.5, q = hash(i, 5, h & 1023), hole = i === gap || i === gap + 4; add(hole ? 'socket' : 'tooth', u * 448, 70 - u * u * 120, { v: hole ? 0 : [2, 0, 1, 1, 3, 1, 0, 2][i], flip: q % 2 === 1 }); } }],
-  femurs: [220, 130, (add, h) => { add('femur', -100, 0, { v: h & 1 }); add('femur', 100, 70, { v: 1 - (h & 1), flip: true }); add('stub', 10, -90, { v: 1 }); }],
   clots: [330, 180, few('clot', [[-210, -50], [40, -120], [220, 10], [-40, 110]], [0, 1, 2])],
   basins: [380, 240, few('basin', [[-200, -30], [190, -60], [10, 190]], [0, 1, 2])],
   harps: [330, 170, few('harp', [[-120, -90], [130, 90]], [0])],
-  pits: [330, 220, (add, h) => { few('pit', [[-170, 80], [160, -10]], [0, 1, 2])(add, h); few('sponge', [[0, -120], [-10, 170], [300, 120]], [0, 1, 2])(add, h); }],
   fans: [300, 180, few('fan', [[-200, -40], [-60, -120], [90, -60], [210, 60], [-30, 90]], [0, 1, 2])],
 };
 /** [how many squares in a hundred have a giant, which] */
 const FOR = {
-  [MUSCLE]: [58, 'ribs', 'vessel', 'knot'], [BONE]: [84, 'jaw', 'ribs', 'femurs'], [FOREST]: [78, 'elder', 'log', 'elder', 'veil', 'elder'], [FIELD]: [90, 'buttons', 'hooks', 'leaf'], [FAT]: [84, 'mounds', 'tallows', 'mounds'],
-  [GROVE]: [90, 'fans'], [MARSH]: [100, 'clots'], [POOLS]: [100, 'basins'], [THICKET]: [100, 'harps', 'harps', 'knot'], [HOLLOW]: [100, 'pits'],
+  [MUSCLE]: [58, 'ribs', 'vessel', 'knot'], [FOREST]: [78, 'elder', 'log', 'elder', 'veil', 'elder'], [FIELD]: [90, 'buttons', 'hooks', 'leaf'],
+  [GROVE]: [90, 'fans'], [MARSH]: [100, 'clots'], [POOLS]: [100, 'basins'], [THICKET]: [100, 'harps', 'harps', 'knot'],
 };
 const dryAll = (x, y, rx, ry) => { for (let j = -1; j <= 1; j += 0.5) for (let i = -1; i <= 1; i += 0.5) if (isSea(x + i * rx, y + j * ry)) return false; return !isSea(x, y); };
 // set out by hand: round the rocket, and on the ways to the shore and to the white grove
-const HAND = [['ribs', 424, -40, 6], ['vessel', -690, -330, 2], ['elder', -760, 520, 0], ['knot', 1240, 330, 4], ['ribs', 3350, 420, 9], ['jaw', 1900, -2500, 4], ['mounds', -260, 3300, 3], ['tallows', 480, 4050, 2]].map(([type, x, y, h], i) => ({ id: `s${i}`, type, x: PAD.x + x, y: PAD.y + y, h }));
+const HAND = [['ribs', 424, -40, 6], ['vessel', -690, -330, 2], ['elder', -760, 520, 0], ['knot', 1240, 330, 4], ['ribs', 3350, 420, 9], ['harps', 1900, -2500, 4], ['buttons', -260, 3300, 3], ['leaf', 480, 4050, 2]].map(([type, x, y, h], i) => ({ id: `s${i}`, type, x: PAD.x + x, y: PAD.y + y, h }));
 const HAND_THINGS = [['red', -372, -30, 0, 0], ['red', -478, 96, 2, 1], ['red', -300, -236, 1, 1], ['red', -452, -196, 4, 0], ['red', -388, 330, 3, 0], ['tuft', -318, 6, 0], ['tuft', -404, 128, 1], ['tuft', -236, -214, 2], ['tuft', -430, 6, 1]];
 const sites = new Map();
 function siteIn(gx, gy) {
@@ -241,6 +237,8 @@ const sitesNear = (x, y, r) => {
   for (let j = Math.floor((y - r - 560) / SITE); j <= Math.floor((y + r + 560) / SITE); j++) for (let i = Math.floor((x - r - 560) / SITE); i <= Math.floor((x + r + 560) / SITE); i++) { const s = siteIn(i, j); if (s) out.push(s); }
   return out;
 };
+/** The giants of one sort near (x, y), nearest first: [{type, x, y}] (auto play looks for them with this). */
+export const giantsNear = (x, y, r, type) => sitesNear(x, y, r).filter(s => s.type === type).sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y));
 const inSite = (list, x, y, m) => list.some(s => Math.abs(x - s.x) < GIANT[s.type][0] + m && Math.abs(y - s.y) < GIANT[s.type][1] + m);
 /** Would something here lie over ground that breathes? */
 const onRaw = (x, y, r) => patchesIn(true, x - 200, y - 200, x + 200, y + 200).some(p => Math.hypot(p.x - x, p.y - y) < SHAPES[p.shape][1] * 0.92 + r);
@@ -252,7 +250,7 @@ const thick = (land, x, y) => {
   if (land === MUSCLE) return g > 0.66 ? 0.4 : 0.015;
   return land === GROVE ? (g > 0.5 ? 0.3 : 0.05) : land === THICKET ? 0.13 : land === MARSH || land === POOLS ? 0.04 : 0;
 };
-const LONE = { [FAT]: ['tallow', 2, 0.03], [BONE]: ['stub', 2, 0.04], [FIELD]: ['papilla', 4, 0.06], [MARSH]: ['clot', 3, 0.06], [HOLLOW]: ['sponge', 3, 0.05], [THICKET]: ['knot', 3, 0.03] }, BIT = { [BONE]: 0, [FAT]: 2, [FIELD]: 4, [MARSH]: 6 };
+const LONE = { [FIELD]: ['papilla', 4, 0.06], [MARSH]: ['clot', 3, 0.06], [THICKET]: ['knot', 3, 0.03] }, BIT = { [FIELD]: 4, [MARSH]: 6 };
 function growIn(out, gx, gy, near) {
   const h = hash(gx, gy, 71), x = gx * TREE + 24 + h % 120, y = gy * TREE + 24 + (h >>> 8) % 120, roll = ((h >>> 16) % 1000) / 1000, id = `${gx}.${gy}`, flip = (h >>> 13) % 2 === 0, s = seaness(x, y);
   if (x < 160 || y < 160 || x > MW - 160 || y > MH - 160 || offLimits(x, y)) return;

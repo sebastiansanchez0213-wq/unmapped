@@ -3,7 +3,7 @@
 // lighthouse, whose beam goes over every roof. Here are the tower and its beam, the current's freight, the big signs, the
 // people at work, the stones that light up ahead of you, and Glim, who swims in front, waits, and looks back. Drawing only.
 
-import { stamp, picture, poly, quad, rect, dot, line, bar, tone, hash, rough, get } from './dots.js';
+import { stamp, picture, poly, quad, rect, dot, line, bar, tone, hash, rough, get, at } from './dots.js';
 import * as F from '../sim/fathom.js';
 
 const L = F.Lay, FEET = L.FEET, flo = Math.floor, snap = v => Math.round(v / 4) * 4, SH = 'rgba(14,14,40,0.36)';
@@ -42,7 +42,7 @@ const tower = on => pic(`tower${on}`, 80, 122, () => {
   poly([[x - 19, b - 111], [x - 8, b - 119], [x + 8, b - 119], [x + 19, b - 111]], '#7a62dc', (i, j, c) => (i % 5 === 0 ? tone(c, -0.26) : c)); quad(x - 2, b - 121, 4, 4, GOLD);
 });
 /** How strong its light is now: a tired flicker, then whole. */
-export const power = (ws, t) => (ws.won || ws.step >= 6 ? 1 : 0.2 + 0.05 * ws.step + (hash(flo(t / 7), 3, 5) < 0.18 ? -0.14 : 0));
+export const power = (ws, t) => (ws.show?.k === 'home' && ws.show.t < F.CATCH ? 0.3 + 0.5 * ws.show.t / F.CATCH + (flo(t / 5) % 7 === 0 ? -0.1 : 0) : ws.won ? 1 : 0.2 + 0.05 * ws.step + (hash(flo(t / 7), 3, 5) < 0.18 ? -0.14 : 0));
 /** The beam goes round over the roofs, so that from anywhere in town you can see where the lighthouse stands. */
 export function beam(ctx, ws, cx, cy, t) {
   const X = L.TOWER.x, Y = L.TOWER.y - 400, d = Math.hypot(cx + 480 - X, cy + 320 - Y), k = power(ws, t); if (d > 3600 || k < 0.1) return; const a0 = t / 190, W = 0.075;
@@ -69,8 +69,15 @@ export function works(ctx, ws, cx, cy, t, add, folk, glow, bubbles) {
   for (const [q, x, y, f] of AT) if (seen(x, y, 80)) add(y, () => { folk(ctx, { k: q, n: f + 7 }, x, y - Math.abs(Math.sin(t / 60 + f)) * 26, cx, cy, t, { flip: !!f }); stamp(ctx, bud(f, flo(t / 46) % 2), x + (f ? -64 : 64), y + 10, cx, cy); });
 }
 
-// ---- the freight of the light current: a bud, then a bottle, then a lamp
-const freight = (k, on) => pic(`freight${k}${on}`, 11, 15, () => { const c = on ? GLOW : '#2c55a4', w = on ? '#ffffff' : '#5a86cc'; if (k === 0) { poly([[1, 8], [5, 1], [10, 8], [5, 13]], on ? '#7cc8ff' : '#3664b4'); rect(4, 5, 3, 5, w); } else if (k === 1) { quad(4, 0, 4, 4, PALE); poly([[1, 6], [4, 3], [8, 3], [10, 6], [10, 14], [1, 14]], '#3f70c8'); rect(3, 8, 6, 5, c); rect(4, 9, 2, 3, w); } else { rect(2, 0, 8, 1, PALE); quad(1, 1, 10, 13, '#22428c'); rect(3, 4, 6, 8, c); rect(4, 5, 4, 6, w); rect(1, 13, 10, 1, PALE); } });
+// ---- the freight of the light current: a bud, then a bottle, then a lamp, each in the arms of a carrier: a handle that swims, with a row of paddles on its back
+const freight = (k, on) => pic(`freight${k}${on}`, 23, 32, () => at(0, 5, () => {
+  const c = on ? GLOW : '#7f98bc', w = on ? '#ffffff' : '#c4cede', HAULER = '#bc8068', CUFF = '#dcc49c', band = (x, y, t) => ((x + y * 2 + 60) % 6 === 0 ? tone(t, -0.22) : t);
+  if (k === 0) { poly([[6, 17], [8, 12], [11, 9], [15, 13], [17, 18], [14, 23], [11, 25], [8, 23]], on ? '#7cc8ff' : '#8a9c98'); poly([[9, 18], [11, 12], [14, 18], [11, 23]], w, null, { rag: 0 }); }
+  else if (k === 1) { quad(10, 9, 4, 5, '#a8886c'); poly([[6, 17], [9, 13], [15, 13], [17, 17], [17, 24], [15, 26], [8, 26], [6, 24]], on ? '#4a8ce0' : '#647ca8'); rect(8, 18, 8, 6, c); rect(9, 19, 3, 4, w); }
+  else { rect(9, 9, 6, 2, '#a8886c'); quad(6, 12, 12, 14, '#7a6058'); rect(8, 14, 8, 10, c); rect(9, 16, 5, 6, w); rect(12, 14, 1, 10, '#7a6058'); }
+  bar([[5, 17, 1.7], [3.5, 12, 2], [6, 7, 2.5], [11, 5, 2.8], [16, 6.6, 2.5], [19, 12, 2], [18, 17, 1.7]], HAULER, band);
+  for (const [x, y] of [[3, 16], [16, 16]]) quad(x, y, 4, 3, CUFF);
+  for (const [x, y, l] of [[4, 4, -2], [9, 2, -1], [14, 2, 1], [18, 5, 2]]) poly([[x - 1, y + 1], [x - 1 + l, y - 4], [x + 2 + l, y - 4], [x + 2, y + 1]], CUFF, null, { rag: 0 }); }));
 export function cargo(ctx, ws, cx, cy, t, glow) { const p = L.STREAMS[6].p, n = L.lengths(p).at(-1), on = F.glows(ws, 1); for (let i = 0; i * 330 < n; i++) { const d = (i * 330 + t * 2.4) % n, [x, y] = L.along(p, d); if (x < cx - 40 || x > cx + 1000 || y < cy - 40 || y > cy + 720) continue; const Y = y - FEET + Math.sin(t / 20 + i * 2) * 8, l = on || i % 4 === 1 && hash(flo(t / 9), i, 3) > 0.2; if (l) glow(ctx, x - cx, Y - 24 - cy, 18, [150, 214, 255], on ? 0.34 : 0.16); stamp(ctx, freight(d < n * 0.42 ? 0 : d < n * 0.72 ? 1 : 2, l ? 1 : 0), x, Y, cx, cy); } }
 
 // ---- glow buds along the trail in the kelp: they are all the light there is in there
@@ -86,11 +93,11 @@ const GAP = 110, ways = new Map();
 const stones = p => { let s = ways.get(p); if (s) return s; const n = L.lengths(p).at(-1); s = []; for (let d = 0; d <= n; d += GAP) s.push(L.along(p, d)); ways.set(p, s); return s; };
 const nearest = (s, x, y) => { let b = 0, d = 1e9; s.forEach(([a, c], i) => { const e = Math.hypot(a - x, c - y); if (e < d) { d = e; b = i; } }); return [b, d]; };
 const stone = f => pic(`stone${f}`, 9, 7, () => { poly([[0, 3], [4, 0], [8, 3], [4, 6]], ['#1c3f8c', '#3f86dc', '#8cd0ff', '#eaf8ff'][f]); if (f) rect(3, 2, 3, 3, ['', '#8cd0ff', '#dff4ff', '#ffffff'][f]); });
-export function lights(ctx, ws, cx, cy, t, p, glow) { const way = p && !p.fa?.mouth && F.leads(ws, p); if (!way) return; const s = stones(way), [i0, d] = nearest(s, p.x, p.y + FEET); for (let i = Math.max(0, i0 - 3); i < s.length && i < i0 + 10; i++) { const [x, y] = s[i]; if (x < cx - 30 || x > cx + 990 || y < cy - 20 || y > cy + 680) continue; const k = i - i0, u = ((t / 7 - k) % 12 + 12) % 12, f = k < 0 || d > 900 ? 0 : u < 1 ? 3 : u < 3 ? 2 : 1; if (f > 1) glow(ctx, x - cx, y - 10 - cy, 9, [120, 200, 255], 0.3); stamp(ctx, stone(f), x, y, cx, cy); } }
+export function lights(ctx, ws, cx, cy, t, p, glow) { const way = p && F.leads(ws, p); if (!way) return; const s = stones(way), [i0, d] = nearest(s, p.x, p.y + FEET); for (let i = Math.max(0, i0 - 3); i < s.length && i < i0 + 10; i++) { const [x, y] = s[i]; if (x < cx - 30 || x > cx + 990 || y < cy - 20 || y > cy + 680) continue; const k = i - i0, u = ((t / 7 - k) % 12 + 12) % 12, f = k < 0 || d > 900 ? 0 : u < 1 ? 3 : u < 3 ? 2 : 1; if (f > 1) glow(ctx, x - cx, y - 10 - cy, 9, [120, 200, 255], 0.3); stamp(ctx, stone(f), x, y, cx, cy); } }
 const glim = { x: 0, y: 0, face: 1, still: 0 };
 /** Where Glim is for this viewer, or null: ahead of you on the way, never quite out of sight, looking back while you dawdle. */
 export function guide(ws, p, t) {
-  if (!p || p.x > 16000 || p.fa?.mouth || ws.won || ws.show) return null; const way = F.leads(ws, p), s = ws.glim; if (!way || ws.step === 3 && s?.x && Math.hypot(s.x - p.x, s.y - p.y) < 900) return null; const q = stones(way), [i, d] = nearest(q, p.x, p.y + FEET), end = q.at(-1); if (p.moving) glim.last = t; if (F.Foes.danger(ws, p) || d > 700 && t - (glim.last ?? 0) < 90) return null; // (she keeps out of a fight, and lets you wander)
+  if (!p || p.x > 16000 || ws.won || ws.show) return null; const way = F.leads(ws, p), s = ws.glim; if (!way || ws.step === 3 && s?.x && Math.hypot(s.x - p.x, s.y - p.y) < 900) return null; const q = stones(way), [i, d] = nearest(q, p.x, p.y + FEET), end = q.at(-1); if (p.moving) glim.last = t; if (F.Foes.danger(ws, p) || d > 700 && t - (glim.last ?? 0) < 90) return null; // (she keeps out of a fight, and lets you wander)
   let [x, y] = d > 260 ? q[i] : q[Math.min(q.length - 1, i + 2)]; const a = Math.hypot(x - p.x, y - p.y - FEET) || 1; if (a > 230) { x = p.x + (x - p.x) / a * 230; y = p.y + FEET + (y - p.y - FEET) / a * 230; } if (Math.hypot(end[0] - p.x, end[1] - p.y) > 2 * GAP && a < 130) { x += (x - p.x) / a * 60; y += (y - p.y - FEET) / a * 60; }
   if (Math.hypot(glim.x - p.x, glim.y - p.y) > 1100) { glim.x = x; glim.y = y; } const dx = x - glim.x, dy = y - glim.y, n = Math.hypot(dx, dy), v = Math.min(n, Math.min(13, n * 0.07)); if (n > 8) { glim.x += dx / n * v; glim.y += dy / n * v; } glim.still = v > 1.4 ? 0 : glim.still + 1; if (v > 1.4) glim.face = Math.sign(dx) || glim.face; else if (glim.still > 20) glim.face = Math.sign(p.x - glim.x) || 1;
   return { x: glim.x, y: glim.y, flip: glim.face < 0, walk: v > 1.4, talk: glim.still > 60 && t % 160 < 80 };

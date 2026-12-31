@@ -1,20 +1,20 @@
 // Stormloom's three islands: the ground you walk on and the torn rock under it. Grass laid flat by the wind in long
 // swathes that overlap like combed hair, bare rock in low shelves, the edge of the island crumbling away in ledges;
-// the marsh with its teal pools and boardwalks; the glass isle's dusk sand with sheets of lightning glass in it.
+// the marsh with its teal pools and boardwalks; the glass isle's pale glass sand round great clear sheets.
 // 4 pixels a dot, painted in squares as you come to them (dots.js).
 
 import { land, tone, mix, hash, fbm, noise, raw, get, rect, strip, pool } from './dots.js';
 import * as S from '../sim/stormloom.js';
 
-const N = 32; // dots in a square
+const N = 32, mod = (v, n) => ((v % n) + n) % n; // dots in a square
 const which = px => (px < 17400 ? S.MARSH : px < 22830 ? 0 : S.GLASS);
 export const LAND = {
   grass: ['#547f50', '#64945a', '#7ba566'], rock: '#a49490', earth: '#a08a66',
   moss: ['#2f5a5a', '#3a6a62', '#517f68'], peat: '#4c4854', board: '#93806c',
-  sand: ['#957c9c', '#a98ba0', '#bd9ca2'], pane: ['#7f9fc8', '#8a86c4', '#c08cb4', '#6fb4c0', '#d8a49c'],
+  sand: ['#8db4d0', '#a2c6dc', '#b8d6e4'], pane: ['#5f9cc4', '#76b2d4', '#93c8e0'],
 };
 const DARK = '#251a38', POND = ['#256f86', '#33899a', '#8fd4c8'], POOL = ['#17505f', '#22707a', '#74c4ac'];
-const STRATA = [['#8c7684', '#76627c', '#a08078', '#6a5672', '#80687c', '#5c4a68'], ['#5c6a68', '#4c5864', '#6e6c5c', '#465062'], ['#a888a8', '#8a78a8', '#c49c9c', '#7a6c9c', '#94809c']]; // home, marsh, glass
+const STRATA = [['#8c7684', '#76627c', '#a08078', '#6a5672', '#80687c', '#5c4a68'], ['#5c6a68', '#4c5864', '#6e6c5c', '#465062'], ['#86aecc', '#6c94ba', '#a0c4d8', '#587ea8', '#7aa2c2']]; // home, marsh, glass
 
 // ---- the outline of the islands, in cells of two dots, a square of 16 by 16 at a time ----
 const blocks = new Map(), A = N / 2, DEEP = 92;
@@ -140,23 +140,19 @@ function marsh(x, y, px, py) {
   if (g > 0.52 && g < 0.7 && h > 0.25) return m >= 5 || (m >= 4 && (e < 1.5 || e > 8)) ? tone(c, -0.26) : m < 1 && e > 2 && e < 7 ? tone(c, 0.22) : h > 0.75 ? tone(c, 0.08) : c;
   const l = Math.floor((x + r * 17) / 21), q = (x + r * 17) - l * 21; return hash(l, r, 114) < 0.3 && m === 3 && q < 12 ? tone(c, -0.16) : hash(l, r, 114) > 0.84 && m === 1 && q < 8 ? tone(c, 0.18) : c;
 }
-/** Sheets of glass that lightning melted into the sand: [how far inside a pane (dots), which pane], or null on open sand. */
-function pane(x, y) {
-  const g = fbm(x, y * 1.35, 66, 121); if (g < 0.565) return null;
-  const C = 25, i = Math.floor(x / C), j = Math.floor(y / 19); let a = 1e9, b = 1e9, id = 0;
-  for (let v = j - 1; v <= j + 1; v++) for (let u = i - 1; u <= i + 1; u++) { const d = Math.abs(x - (u + 0.15 + hash(u, v, 122) * 0.7) * C) + Math.abs(y - (v + 0.15 + hash(u, v, 123) * 0.7) * 19) * 1.3; if (d < a) { b = a; a = d; id = u * 71 + v * 13; } else if (d < b) b = d; }
-  return [Math.min((b - a) / 1.7, (g - 0.565) * 260), id, g];
-}
+/** The great sheets of clear glass: [how far inside one (dots)], or null on the sand between them. */
+function pane(x, y) { const g = fbm(x, y * 1.35, 74, 121) + (noise(x, y * 1.4, 11, 122) - 0.5) * 0.03; return g < 0.5 ? null : [(g - 0.5) * 260]; }
 export const onPane = (px, py) => { const p = pane(Math.floor(px / 4), Math.floor(py / 4)); return !!p && p[0] > 1; };
 function glass(x, y) {
   const p = pane(x, y), s = across(x, y), a = along(x, y);
   if (p) {
-    const [d, id, g] = p; if (d < 1) return '#54466e'; const h = hash(id, 5, 124), n = noise(x + id, y, 30, 125), c = mix(LAND.pane[Math.floor(h * 5)], LAND.pane[Math.floor(n * 4.99)], 0.4); // each a little different, the colours of the evening
-    const q = (x + y * 2 + id * 7) % 47, up = pane(x - 1, y - 1); if (d < 2) return !up || up[0] < 1 ? tone(c, 0.5) : tone(c, -0.26);
-    return q < 3 && h > 0.4 ? tone(c, 0.3) : q > 5 && q < 7 && h > 0.4 ? tone(c, 0.18) : g < 0.585 ? tone(c, -0.12) : c;
+    const d = p[0]; if (d < 1.4) return '#e6f6fa'; if (d < 3.2) return '#3f78a6'; // a bright broken lip, and the thickness of the sheet under it
+    const n = fbm(x, y * 1.6, 60, 125), deep = Math.min(1, d / 26), c = LAND.pane[n < 0.44 ? (deep > 0.5 ? 0 : 1) : n > 0.6 ? 2 : 1], crack = fbm(x + 300, y, 46, 126) - 0.5, twig = fbm(x, y + 700, 23, 127) - 0.5;
+    if (Math.abs(crack) < 0.0045 || (Math.abs(twig) < 0.005 && Math.abs(crack) < 0.035)) return '#dff3f8'; if (crack > 0.0045 && crack < 0.012) return tone(c, -0.2); // long white cracks with the dark of the depth beside them
+    const q = mod(x + y * 2, 131), w = noise(Math.floor((x + y * 2) / 131) * 40, y, 34, 128); return w > 0.42 && q < 9 ? tone(c, 0.42) : w > 0.42 && q > 13 && q < 17 ? tone(c, 0.26) : w > 0.6 && q > 60 && q < 64 ? tone(c, 0.2) : c; // light lying across it
   }
-  const near = fbm(x, y * 1.35, 66, 121) > 0.545, k = Math.floor(s / 13), u = s - k * 13, n = noise(a + hash(Math.floor(s / 3), 9, 128) * 30, k * 23, 80, 126), c = LAND.sand[n < 0.36 ? 0 : n > 0.62 ? 2 : 1], w = noise(a, k * 11, 34, 127);
-  if (near) return tone(LAND.sand[0], -0.2); if (w > 0.42) { if (u < 1) return tone(c, 0.24); if (u < 3 && w > 0.5) return tone(c, 0.1); if (u > 11) return tone(c, -0.16); } // ripples, long and low
+  const near = !!pane(x, y - 3), k = Math.floor(s / 13), u = s - k * 13, n = noise(a + hash(Math.floor(s / 3), 9, 128) * 30, k * 23, 80, 126), c = LAND.sand[n < 0.36 ? 0 : n > 0.62 ? 2 : 1], w = noise(a, k * 11, 34, 127);
+  if (near) return tone(LAND.sand[0], -0.16); if (w > 0.5) { if (u < 1) return tone(c, 0.24); if (u < 3 && w > 0.5) return tone(c, 0.1); if (u > 11) return tone(c, -0.16); } // ripples, long and low
   return c;
 }
 function colour(x, y) {
@@ -191,7 +187,7 @@ function after(x0, y0, n) {
       if (S.offBoards(px + 16, py) < 60) continue; const wet = S.marshWet(px + 16, py); if (S.marshWet(px + 40, py) !== wet || S.marshWet(px, py) !== wet) continue;
       if (wet) { if (k < 0.4) for (const [a, b, w] of [[0, 0, 9], [11, 3, 6], [5, 6, 5]]) { rect(x + a, y + b, w, 3, '#3a7a5c'); rect(x + a + 1, y + b - 1, w - 2, 1, '#5fa070'); rect(x + a + 1, y + b + 3, w - 1, 1, '#123c4a'); raw(x + a + (w >> 1), y + b + 2, '#123c4a'); raw(x + a + (w >> 1), y + b + 1, '#2a6450'); } else tuft(x, y, 9, 15, '#5d8a68', i, '#7a4e48'); }
       else tuft(x, y, 6 + Math.floor(k * 12), 5 + Math.floor(hash(i, j, 148) * 6), LAND.moss[1], i, k > 0.5 ? '#d8c890' : null);
-    } else if (k < 0.34 && !pane(x, y) && !pane(x + 10, y)) { for (const [a, h] of [[0, 4], [3, 8], [6, 5], [9, 3]]) { for (let b = 0; b < h; b++) { raw(x + a + (b >> 2), y - b, b === h - 1 ? '#f4dce4' : '#8f86c0'); raw(x + a + 1 + (b >> 2), y - b, '#5e5290'); } rect(x + a, y + 1, 4, 1, '#6c587c'); } } // splinters of glass
+    } else if (k < 0.34 && !pane(x, y) && !pane(x + 10, y)) { for (const [a, h] of [[0, 4], [3, 8], [6, 5], [9, 3]]) { for (let b = 0; b < h; b++) { raw(x + a + (b >> 2), y - b, b === h - 1 ? '#f2fcff' : '#8cc6e0'); raw(x + a + 1 + (b >> 2), y - b, '#4c86b0'); } rect(x + a, y + 1, 4, 1, '#6a94b4'); } } // splinters of glass
   }
   for (const s of S.standsOf()) {
     const x = Math.round(s.x / 4), y = Math.round(s.y / 4), w = WIDE[s.k] ?? 10; if (x + w + 40 < x0 || x - w - 40 > x0 + n || y + 30 < y0 || y - 30 > y0 + n) continue;

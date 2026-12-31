@@ -12,6 +12,7 @@ import { inVillage, PLACES } from './villages.js';
 import { shipKeep } from './shipzone.js';
 import { bearing } from './folk.js';
 import { ODD } from './derma.js';
+import { TUNNELS } from './dermastory.js';
 
 export const SORTS = ['launch', 'door', 'gift', 'guide', 'show'];
 export const CURIOS = {
@@ -78,6 +79,7 @@ function reach(name, spec, state, ws, player) {
 
 /** The unfinished things of this planet, for the guides. */
 function wanted(name, ws) {
+  if (name === 'Derma' && ws.tale?.stage && !ws.parasiteBeaten && ws.tale.shut.includes(false)) return TUNNELS.filter((o, i) => !ws.tale.shut[i]).map(o => [o, 'A TUNNEL']);
   if (name === 'Derma' && ws.odd.some(o => !o)) return ODD.filter((o, i) => !ws.odd[i]).map(o => [o, 'AN ODDITY']);
   const sights = PLACES[name].sights.filter((s, i) => !ws.folk?.seen[i]).map(s => [s, 'A WONDER YOU HAVE NOT SEEN']);
   return sights.length ? sights : PLACES[name].villages.map(v => [v, 'A VILLAGE']);

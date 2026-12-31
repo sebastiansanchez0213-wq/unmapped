@@ -1,37 +1,19 @@
-// CAPTAIN INKBEARD, the pirate squid of Osseon's acid sea (sim/tidemother.js): a drowned captain with glowing eyes, a
-// beard of tentacles, a long coat and a red claw for a hand. Also its attacks (arms, cannon shot, the sweep, ink, the
+// CAPTAIN INKBEARD, the pirate squid of Osseon's acid sea (sim/tidemother.js): how he
+// moves (inkcaptain.js draws the captain himself, and the blast of a keg). Also his attacks (arms, cannon shot, the sweep, ink, the
 // whirlpool and the ram) and the orb it leaves.
 // Square pixels: 3 to a block on the captain and its arms, 5 on the water, over the game's own acid-sea ground.
 
 import { VIEW_W, VIEW_H } from '../sim/space.js';
 import * as T from '../sim/tidemother.js';
 import { rgb } from './g.js';
-import * as Dots from './dots.js';
+import { captain, kegBlast, EYES, BLAST } from './inkcaptain.js';
+export { captain };
 
-const S = 5, F = 4, K = 0.75, W = 160, H = 176; // drawn on a W x H plan, kept at K of that in F px blocks
+const S = 5, F = 4, K = 0.75; // an arm is drawn on a plan, kept at K of that in F px blocks
 const INK = '#02050c';
 const SKIN = ['#05202c', '#0a3644', '#10525e', '#1a7478', '#3aa8a0'];
-const COAT = ['#060a1a', '#0c142e', '#142146', '#223864', '#3a5a8c'];
-const CLAW = ['#2c0814', '#551222', '#842230', '#b23a38', '#de6a52'];
-const HAT = ['#05081a', '#0c1230', '#18224a', '#2a3a6c'];
-const GOLD = '#b88c38', GOLD_L = '#e8c466', GOLD_D = '#6e4e20', BONE = '#c8c8b4', BONE_D = '#7c8078';
 const SUCK = '#7cc8bc';
 const made = new Map();
-/** What he calls his parrot: a knot of red flesh under a thorned ridge of gristle, two torn skins that do not match, and trailing feelers. */
-const parrotArt = up => Dots.picture(`tidemother parrot ${up}`, 33, 23, () => {
-  const { poly, bar, line, rect, dot, tone } = Dots, skin = (x, y, c) => ((x * 2 + y * 3) % 11 === 0 ? tone(c, -0.34) : Dots.hash(x >> 1, y >> 1, 31) > 0.82 ? tone(c, 0.18) : c), S = { rag: 0.3 };
-  const wet = '#356e62';
-  poly(up ? [[14, 9], [11, 4], [1, 1], [5, 4], [1, 7], [7, 7], [4, 11], [10, 9], [13, 12]] : [[14, 9], [8, 8], [1, 13], [5, 12], [2, 18], [8, 14], [9, 18], [11, 13], [14, 12]], wet, skin, S);
-  poly(up ? [[18, 8], [23, 2], [32, 3], [27, 5], [30, 9], [24, 8], [20, 11]] : [[18, 9], [25, 9], [31, 16], [27, 14], [25, 18], [22, 13], [18, 12]], tone(wet, -0.16), skin, S);
-  for (const [x, y] of up ? [[2, 2], [2, 7], [5, 10], [30, 3], [29, 8]] : [[2, 12], [3, 17], [9, 17], [30, 15], [25, 17]]) line(14 + (x > 16 ? 4 : 0), 9, x, y, '#74a08c');
-  for (const p of [[[13, 14, 1.3], [11, 18, 0.9], [13, 21, 0.6]], [[16, 15, 1.2], [17, 19, 0.6]], [[19, 13, 1.1], [22, 16, 0.8], [21, 20, 0.6]]]) { bar(p, '#6a62a8', null, { rag: 0 }); const [x, y] = p[p.length - 1]; rect(x - 1, y, 2, 2, '#b8d8c8'); }
-  poly([[12, 6], [15, 3], [18, 5], [21, 8], [20, 13], [16, 16], [12, 14], [11, 10]], '#b0404c', (x, y, c) => ((x + y * 2) % 7 === 0 ? tone(c, -0.3) : Dots.hash(x >> 1, y >> 1, 32) > 0.78 ? tone(c, 0.2) : c), S);
-  bar([[14, 5, 1.4], [11, 2, 0.8], [8, 3, 0.5]], '#b0404c', null, { rag: 0 }); // one horn of gristle, to one side
-  line(20, 7, 16, 10, '#d8706a'); line(16, 10, 15, 13, '#d8706a'); line(15, 13, 12, 13, '#d8706a'); // a raised ridge of gristle winding over it
-  for (const [x, y, u, v] of [[21, 6, 1, -1], [17, 8, -1, -1], [17, 12, 1, 1], [12, 14, -1, 1]]) { dot(x, y, '#e0cca8'); dot(x + u, y + v, '#e0cca8'); }
-  for (const [x, y] of up ? [[6, 6], [7, 6], [26, 5], [9, 9]] : [[6, 13], [5, 14], [26, 13], [10, 13]]) { dot(x, y, null); dot(x + 1, y, null); } // holes worn in the skins
-});
-
 /** Paint a picture on a grid of cells, give it a dark edge, and keep it. The shapes are given in plan units. */
 function sheet(key, planW, planH, paint) {
   let c = made.get(key);
@@ -92,125 +74,6 @@ function sheet(key, planW, planH, paint) {
   }
   made.set(key, c);
   return c;
-}
-
-/** The captain. `frame` waves the arms; `glare` 0 the eyes nearly shut, 1 lit, 2 blazing with the beard flaring. */
-export function captain(frame, glare) {
-  return sheet(`captain${frame}_${glare}`, W, H, ({ box, oval, poly, line, tube }) => {
-    const phase = frame * Math.PI / 2;
-    const wave = k => Math.sin(k * 6 + phase) * 4 * k;
-    const both = points => points.map(([x, y]) => [W - x, y]).reverse();
-
-    // arms of the squid, curling up out of the water behind the coat
-    tube(k => [34 - k * 28 + Math.sin(k * 5) * 5 + wave(k), 170 - k * 74], 8, 1.5, SKIN, 1);
-    tube(k => [126 + k * 26 - Math.sin(k * 5) * 4 - wave(k), 172 - k * 34 - Math.sin(k * 3) * 10], 8, 1.5, SKIN, -1);
-
-    // the high collar behind the head
-    poly([[34, 48], [60, 74], [56, 90], [36, 80]], COAT[2]); line(34, 48, 60, 74, COAT[4], 2); line(34, 48, 36, 80, GOLD_D);
-    poly(both([[34, 48], [60, 74], [56, 90], [36, 80]]), COAT[1]); line(126, 48, 100, 74, COAT[3], 2); line(126, 48, 124, 80, GOLD_D);
-
-    // the long coat
-    poly([[50, 80], [110, 80], [140, 94], [132, 124], [118, 136], [132, 176], [28, 176], [42, 136], [28, 124], [20, 94]], COAT[1]);
-    poly([[50, 80], [20, 94], [28, 124], [42, 136], [28, 176], [44, 176], [54, 134], [44, 104]], COAT[2]);
-    poly(both([[50, 80], [20, 94], [28, 124], [42, 136], [28, 176], [44, 176], [54, 134], [44, 104]]), COAT[0]);
-    line(50, 80, 20, 94, COAT[4], 2); line(20, 94, 28, 124, COAT[3], 2);
-    line(110, 80, 140, 94, COAT[3], 1);
-    // the folds, the dark inside, the lapels
-    poly([[64, 84], [96, 84], [88, 140], [72, 140]], COAT[0]);
-    poly([[56, 82], [68, 84], [74, 134], [62, 128], [52, 100]], COAT[2]); line(56, 82, 52, 100, COAT[4]); line(52, 100, 62, 128, COAT[3]);
-    poly(both([[56, 82], [68, 84], [74, 134], [62, 128], [52, 100]]), COAT[1]); line(104, 82, 108, 100, COAT[3]);
-    for (const [x0, y0, x1, y1] of [[48, 148, 40, 175], [62, 150, 58, 175], [100, 150, 106, 175], [114, 148, 124, 175]]) {
-      line(x0, y0, x1, y1, COAT[0], 2);
-    }
-    poly([[76, 148], [84, 148], [94, 176], [66, 176]], INK);
-    // two rows of brass buttons
-    for (let y = 100; y <= 164; y += 12) {
-      if (y > 130 && y < 148) continue;
-      for (const x of [56 - (y > 140 ? 3 : 0), 101 + (y > 140 ? 3 : 0)]) { oval(x + 1, y + 1, 3, 3, GOLD_D); box(x, y, 2.7, 2.7, GOLD); }
-    }
-    // fringed shoulder boards
-    for (const side of [0, 1]) {
-      const m = x => (side ? W - 1 - x : x);
-      poly([[m(24), 91], [m(48), 80], [m(52), 86], [m(28), 97]], side ? GOLD_D : GOLD);
-      line(m(24), 91, m(48), 80, side ? GOLD : GOLD_L);
-      for (let k = 0; k < 4; k++) line(m(26 + k * 6), 96 - k * 3, m(25 + k * 6), 104 - k * 3, GOLD, 2);
-    }
-    // belt and buckle
-    poly([[42, 134], [118, 134], [119, 145], [41, 145]], '#080a14'); line(42, 134, 117, 134, HAT[3]);
-    box(69, 130, 22, 19, GOLD_D); box(70, 131, 20, 17, GOLD); box(74, 135, 12, 9, '#080a14'); box(79, 135, 3, 9, GOLD); line(70, 131, 89, 131, GOLD_L);
-
-    // sleeves with deep cuffs
-    tube(k => [34 - k * 14, 100 + k * 32], 11, 10, COAT);
-    tube(k => [126 + k * 10, 100 + k * 18], 11, 10, COAT);
-    poly([[8, 126], [32, 132], [30, 142], [6, 136]], COAT[3]); line(8, 126, 32, 132, GOLD); line(6, 136, 30, 142, GOLD_D);
-    poly([[126, 120], [147, 108], [153, 117], [132, 129]], COAT[2]); line(126, 120, 147, 108, GOLD); line(132, 129, 153, 117, GOLD_D);
-    // one hand is a bunch of feelers
-    for (let k = 0; k < 4; k++) {
-      tube(t => [11 + k * 5 + (k - 1.7) * 7 * t + Math.sin(t * 4 + k + phase) * 4 * t, 139 + t * (20 + (k % 2) * 9) - Math.max(0, t - 0.75) * 26], 3.5, 1, SKIN, k < 2 ? 1 : -1);
-    }
-    // the other a great claw
-    tube(k => [141 + k * 6 - Math.max(0, k - 0.55) * 20, 104 - k * 40], 11, 1, CLAW);
-    tube(k => [133 - Math.sin(k * 2.7) * 9 + k * 4, 101 - k * 27], 7, 1, CLAW);
-    oval(139, 105, 14, 12, CLAW[1]); oval(137, 103, 11, 9, CLAW[2]); oval(134, 100, 6, 5, CLAW[3]); box(131, 97, 3, 2, CLAW[4]);
-    line(128, 110, 148, 112, CLAW[0], 2);
-    // the head: swollen, wet and wrinkled
-    oval(80, 58, 31, 28, INK);
-    oval(80, 58, 30, 27, SKIN[1]);
-    oval(75, 55, 22, 22, SKIN[2]);
-    oval(66, 60, 8, 14, SKIN[3]);
-    poly([[52, 66], [108, 66], [98, 88], [62, 88]], SKIN[1]);
-    poly([[96, 40], [110, 56], [106, 74], [96, 82], [100, 60]], SKIN[0]);
-    line(53, 54, 55, 72, SKIN[3], 2);
-    // the hat's shadow over the brow
-    oval(80, 48, 30, 12, SKIN[0]);
-    // the eyes: two slits glowing out of the dark, slanted down to the middle
-    const eye = (m) => {
-      const at = points => points.map(([x, y]) => [m < 0 ? x : W - x, y]);
-      const mid = m < 0 ? 67 : 93;
-      poly(at([[53, 52], [78, 62], [77, 73], [62, 73], [55, 66]]), INK);
-      if (glare) {
-        poly(at([[56, 56], [76, 64], [74, 70], [64, 69], [58, 63]]), '#d87a08');
-        poly(at([[58, 58], [75, 65], [72, 68], [65, 68], [60, 62]]), '#ffd21e');
-        poly(at([[63, 61], [73, 65], [71, 67], [66, 66]]), glare > 1 ? '#ffffff' : '#fff7b0');
-      } else { // spent: only a dull line each
-        poly(at([[58, 62], [76, 66], [75, 68], [60, 65]]), '#7a4a0c');
-        line(m < 0 ? 64 : 88, 64, m < 0 ? 72 : 96, m < 0 ? 66 : 64, '#c88818');
-      }
-      // the heavy lid cutting across the top
-      poly(at([[50, 48], [78, 59], [78, 64], [52, 55]]), SKIN[1]);
-      poly(at([[50, 48], [78, 59], [78, 60], [50, 50]]), SKIN[m < 0 ? 3 : 2]);
-      poly(at([[52, 55], [78, 64], [78, 65], [52, 57]]), INK);
-    };
-    eye(-1); eye(1);
-    poly([[77, 54], [83, 54], [84, 76], [76, 76]], SKIN[1]); line(78, 56, 78, 74, SKIN[3]); line(82, 58, 82, 74, SKIN[0]);
-
-    // the beard: thick tentacles down over the chest, the outer ones curling up
-    const flare = glare > 1 ? 1.6 : 1;
-    const beard = [[58, -34, 40, 6.5], [102, 34, 40, 6.5], [64, -24, 62, 7], [96, 25, 58, 7], [70, -13, 70, 7], [90, 12, 76, 7], [75, -3, 54, 6], [85, 4, 46, 6]];
-    beard.forEach(([x, lean, long, r], n) => {
-      const turn = lean < 0 ? -1 : 1;
-      tube(t => [x + lean * flare * t * t + Math.sin(t * 5 + phase + n * 1.7) * 4 * t + turn * Math.max(0, t - 0.72) * 38,
-        72 + Math.sin(Math.min(1, t * 1.1) * Math.PI / 2) * long - Math.max(0, t - 0.76) * 66], r, 1, SKIN, n < 6 && n % 3 !== 1 ? -turn : 0);
-    });
-    oval(80, 75, 9, 6, SKIN[1]); oval(78, 73, 6, 3, SKIN[2]); line(74, 79, 86, 79, SKIN[0]);
-
-    // the hat: a wide tricorn, battered, turned up at both sides
-    poly([[50, 36], [54, 14], [64, 6], [80, 3], [96, 6], [106, 14], [110, 36]], HAT[1]);
-    poly([[54, 14], [64, 6], [80, 3], [80, 10], [66, 14], [58, 28], [52, 34]], HAT[2]);
-    line(54, 14, 64, 6, HAT[3]); line(64, 6, 80, 3, HAT[3]);
-    const brim = [[8, 16], [28, 30], [52, 34], [80, 28], [108, 34], [132, 30], [152, 16], [146, 36], [128, 48], [108, 52], [80, 45], [52, 52], [32, 48], [14, 36]];
-    poly(brim.map(([x, y]) => [x, y + 2]), INK);
-    poly(brim, HAT[0]);
-    poly([[8, 16], [28, 30], [52, 34], [80, 28], [108, 34], [132, 30], [152, 16], [147, 28], [130, 39], [108, 42], [80, 36], [52, 42], [30, 39], [13, 28]], HAT[1]);
-    for (let k = 0; k < 6; k++) {
-      const [x0, y0] = brim[k], [x1, y1] = brim[k + 1];
-      line(x0, y0, x1, y1, GOLD, 2); line(x0, y0, x1, y1, k < 3 ? GOLD_L : GOLD);
-    }
-    line(52, 51, 80, 44, GOLD_D); line(80, 44, 108, 51, GOLD_D);
-        // skull and bones
-    for (let k = 0; k < 2; k++) line(66, 16 + k * 13, 92, 29 - k * 13, BONE_D, 2);
-    oval(80, 19, 8, 7, BONE); box(76, 24, 9, 5, BONE); box(75, 18, 4, 4, INK); box(82, 18, 4, 4, INK); box(80, 23, 2, 2, INK);
-  });
 }
 
 /** An arm come up out of the sea. */
@@ -511,12 +374,14 @@ function wake(g, x, y, vx, clock) {
   }
 }
 
+/** What mood he is in: 0 spent, 1 as he is, 2 in a rage. */
+const moodOf = f => (f.state === 'surface' ? 0 : ['kegs', 'death', 'ink'].includes(f.state) ? 2 : 1);
 /** How much of the captain stands out of the water. */
 const risen = f => {
   if (f.state === 'rise') return Math.min(1, f.t / T.RISE);
   if (f.state === 'dive') return Math.max(0, 1 - f.t / 40);
   if (f.state === 'death') return Math.max(0, 1 - f.t / T.DEATH);
-  const full = { slam: 0.7, cannon: 0.7, chain: 0.6, parrot: 0.8, ink: 1, whirl: 0, surface: 1 }[f.state] ?? 1;
+  const full = { slam: 0.7, cannon: 0.7, chain: 0.6, kegs: 0.8, ink: 1, whirl: 0, surface: 1 }[f.state] ?? 1;
   return f.state === 'surface' ? 1 : full * Math.min(1, f.t / 20);
 };
 
@@ -547,13 +412,12 @@ export function drawTide(g, f, ox, oy, clock) {
   // the captain
   const up = risen(f);
   if (up > 0.02) {
-    const glare = f.state === 'surface' ? 0 : f.state === 'parrot' || f.state === 'death' || f.state === 'ink' ? 2 : 1;
     const shake = f.state === 'death' ? (clock % 4 < 2 ? 10 : -10) : 0;
     // a darkness pooled under it
     g.color(1, 3, 14, 90);
     for (const [rx, ry] of [[270, 80], [220, 60], [170, 40]]) block(g, x - rx, y + 80 - ry / 2, rx * 2, ry);
     wake(g, x, y + 80, f.vx ?? 0, clock);
-    swaying(g, captain(Math.floor(clock / 7) % 4, glare), x + shake, y + 90, up, motion(f, clock), clock);
+    swaying(g, captain(Math.floor(clock / 7) % 4, moodOf(f)), x + shake, y + 90, up, motion(f, clock), clock);
   }
   foam(g, x, y + 80, 200, clock);
   if (f.state === 'whirl' && f.t > 20) snapper(g, mx, my + 80, clock);
@@ -577,21 +441,18 @@ export function drawTide(g, f, ox, oy, clock) {
     foam(g, x0, y0 + 24, 90, clock);
   }
   for (const [kx, ky, age] of f.kegs ?? []) {
-    const x0 = kx - ox, y0 = ky - oy;
+    const to = Math.min(1, age / 14), x0 = x + (kx - ox - x) * to, y0 = y - 130 + (ky - oy - y + 130) * to - Math.sin(to * Math.PI) * 110; // he heaves it over
+    if (age >= 14 && age < 24) splash(g, x0, y0 + 14, age - 14, 40);
     if (age < T.KEG_FUSE) {
       g.color(10, 6, 8); block(g, x0 - 22, y0 - 26, 44, 48); g.color(130, 82, 40); block(g, x0 - 18, y0 - 22, 36, 40); g.color(70, 42, 24); block(g, x0 - 18, y0 - 12, 36, 6); block(g, x0 - 18, y0 + 4, 36, 6);
       g.color(...(Math.floor(age / Math.max(2, 10 - age / 8)) % 2 ? [255, 240, 120] : [255, 90, 40])); block(g, x0 - 6, y0 - 40, 12, 14);
     } else {
-      const fade = 1 - (age - T.KEG_FUSE) / 22;
-      for (const [col, w] of [[[255, 110, 30], T.KEG_W], [[255, 210, 80], T.KEG_W * 0.62], [[255, 255, 220], T.KEG_W * 0.28]]) {
-        g.color(...col, Math.round(240 * fade)); block(g, x0 - w, y0 - T.KEG_ARM, w * 2, T.KEG_ARM * 2); block(g, x0 - T.KEG_ARM, y0 - w, T.KEG_ARM * 2, w * 2);
-      }
+      const n = Math.min(BLAST - 1, Math.floor((age - T.KEG_FUSE) / 22 * BLAST));
+      if (n < 3) splash(g, x0, y0 + 20, age - T.KEG_FUSE, 120);
+      g.ctx.globalAlpha = n === BLAST - 1 ? 0.75 : 1;
+      g.ctx.drawImage(kegBlast(n), Math.round(x0) - 256, Math.round(y0) - 256, 512, 512);
+      g.ctx.globalAlpha = 1;
     }
-  }
-  if (f.state === 'parrot' && f.bird) { // his "parrot": a torn thing from the deep that beats beside him
-    const x0 = f.bird.x - ox, y0 = f.bird.y - oy - 90 + Math.sin(clock * 0.2) * 6, up = Math.floor(clock / 6) % 2;
-    g.color(0, 0, 0, 90); block(g, x0 - 16, y0 + 84, 28, 4); block(g, x0 - 24, y0 + 88, 44, 4); block(g, x0 - 12, y0 + 92, 28, 4);
-    Dots.stamp(g.ctx, parrotArt(up), x0, y0 + 48, 0, 0, 4);
   }
   if (f.state === 'surface') {
     g.color(255, 255, 255, 210); block(g, x - 100, y + 100, 200 * (1 - f.t / T.SURFACE), 5);
@@ -647,12 +508,11 @@ function taskArt(g, f, x, y, ox, oy, clock) {
 export function glowTide(g, f, ox, oy, clock) {
   warnings(g, f, ox, oy, clock);
   const up = risen(f);
-  if (up < 0.4 || f.state === 'surface') return;
+  if (up < 0.56 || f.state === 'surface') return;
   const shake = f.state === 'death' ? (clock % 4 < 2 ? 10 : -10) : 0;
-  const { lean, bob } = motion(f, clock), k = 1 - 65 / H; // the eyes sway with the rest of him
-  const left = f.x - ox + shake - W * K * F / 2 + lean * k * k, top = f.y - oy + 90 + bob - Math.round(H * K * F * up), plan = K * F;
-  for (const ex of [67, 93]) {
-    const x = Math.round(left + ex * plan), y = Math.round(top + 65 * plan);
+  const { lean, bob } = motion(f, clock), mood = moodOf(f), image = captain(0, mood);
+  for (const [ex, ey] of EYES[mood]) { // (the eyes sway with the rest of him)
+    const k = 1 - ey * 4 / image.height, x = Math.round(f.x - ox + shake - image.width / 2 + lean * k * k + ex * 4), y = Math.round(f.y - oy + 90 + bob - image.height * up + ey * 4);
     g.color(255, 170, 20, 45); g.fill(x - 28, y - 12, 56, 24);
     g.color(255, 190, 30, 90); g.fill(x - 20, y - 8, 40, 16);
     g.color(255, 226, 90); g.fill(x - 12, y - 4, 24, 8);

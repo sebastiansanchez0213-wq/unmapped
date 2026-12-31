@@ -14,6 +14,7 @@ import { paintWorks, paintHatches, paintMarks, standingWorks, standingFight, sha
 import { ground, groundIn, onPane } from './stormground.js';
 import { stormBeast } from './stormbeasts.js';
 import { standsAround, putBerry, putVent, paintBridges, paintWind, waterOver } from './stormscene.js';
+import { carThings, mothOn, carBanner, swapStand, haloOn, gossip } from './carart.js';
 import { heaven, paintCity, cable, standingCity, capsule, cityHud, cityChart } from './aeroart.js';
 
 const D = 6;        // one pixel of this world, the same chunk as the rest of the game's ground
@@ -240,6 +241,7 @@ function groundLife(ctx, x, y, k, t, flip, mood = 0) {
     R(-2, up - 8, 1, 4, '#4a3a2a'); R(2, up - 8, 1, 4, '#4a3a2a'); R(-3, up - 9, 2, 1, '#ffe27a'); R(2, up - 9, 2, 1, '#ffe27a');
   }
 }
+let halo = true; // (it is the car's wheel, and goes with whoever sings for it)
 function cloudLife(ctx, x, y, k, t, flip, mood = 0) {
   const s = pen(ctx, x, y), f = flip ? -1 : 1;
   s.oval(0, 8, 10, 3, 'rgba(60,40,90,0.22)');
@@ -283,7 +285,7 @@ function cloudLife(ctx, x, y, k, t, flip, mood = 0) {
     s.oval(hx + f * 4, hy + 2, 6 * S * 0.62 + 1, 3 * S * 0.62 + 1, '#4a5a9c'); s.oval(hx + f * 4, hy + 2, 6 * S * 0.62, 3 * S * 0.62, '#a8d0f0'); // the snout
     s.oval(hx + f * 2, hy - 2, 3.6, 3.6, '#4a5a9c'); s.oval(hx + f * 2, hy - 2, 2.8, 2.8, '#ffffff'); s.R(hx + f * 2 - 0.5, hy - 2.2, 1.8, 1.8, '#18284c'); // one big eye
     for (const [dx, tilt] of [[-2, -1], [3, 1]]) for (let n = 0; n < 6; n++) { s.R(hx + f * (dx + tilt * n * 1.1) - 1, hy - 8 - n * 3, 3, 3.4, '#4a5a9c'); s.R(hx + f * (dx + tilt * n * 1.1), hy - 8 - n * 3, 1.5, 3, n > 3 ? '#fff2c8' : '#d4c8f4'); } // two long antlers, gold at the tips
-    s.oval(hx, hy - 30 + Math.sin(t * 0.07) * 1.5, 13, 3.2, '#a88a30'); s.oval(hx, hy - 30 + Math.sin(t * 0.07) * 1.5, 11.6, 2.4, '#fff2c8'); // the halo, with a dark rim
+    if (halo) s.oval(hx, hy - 30 + Math.sin(t * 0.07) * 1.5, 13, 3.2, '#a88a30'); if (halo) s.oval(hx, hy - 30 + Math.sin(t * 0.07) * 1.5, 11.6, 2.4, '#fff2c8'); // the halo, with a dark rim
     for (let j = 0; j < 5; j++) s.R(seg(0).x - f * (4 + j * 3), seg(0).y + Math.sin(wig + j) * 3 - j, 2.4, 2, `rgba(255,248,214,${0.85 - j * 0.16})`); // sparkle trail
   } else if (k === 17) { // HYMNSTACK: seven glowing discs stacked in falling sizes, each with a rune; the top disc is a face with one upright eye
     const cols = ['#c8e0fa', '#dcd0f6', '#fcdce8', '#fff4cc', '#d0ecdc', '#c8e0fa', '#dcd0f6'], hum = Math.sin(t * 0.05);
@@ -452,7 +454,7 @@ export function standingStorm(g, ws, cx, cy, clock, viewer) {
   watcher = viewer;
   const ctx = g.ctx, out = [], seen = (x, y) => x > cx - 200 && x < cx + W + 200 && y > cy - 100 && y < cy + H + 260;
   if (cy < Aero.SKYLINE) out.push(...standingFight(g, ws, cx, cy, clock)); // the story's people, up in the city
-  if (groundIn(cx, cy)) out.push(...standsAround(ctx, cx, cy, clock));
+  if (groundIn(cx, cy)) out.push(...standsAround(ctx, cx, cy, clock, swapStand(ws)), ...carThings(g, ws, cx, cy, clock, W, H, flier));
   for (const i of CLOUD) {
     const [x, y, rx, ry] = ISLES[i];
     if (x + rx < cx - 200 || x - rx > cx + W + 200 || y + ry < cy - 100 || y - ry > cy + H + 260) continue;
@@ -489,7 +491,7 @@ export function standingStorm(g, ws, cx, cy, clock, viewer) {
   FLIERS.forEach(([kind], k) => {
     const f = flierAt(k, clock, ws), mood = ws.cl?.[k]?.mood ?? 0;
     const hi = kind >= 12 && kind < 20 ? CLOUD_H : 0;
-    if (seen(f.x, f.y)) out.push({ id: `flier${k}`, y: f.y + 60, draw: () => { flier(ctx, f.x - cx, f.y - cy - hi, kind, clock, !f.flip, mood); if (!ws.seen[kind]) g.label(SPECIES[kind][0], f.x - cx, f.y - cy - hi + 14, 1, '#fff0b0'); } });
+    if (seen(f.x, f.y)) out.push({ id: `flier${k}`, y: f.y + 60, draw: () => { halo = haloOn(ws); flier(ctx, f.x - cx, f.y - cy - hi, kind, clock, !f.flip, mood); halo = true; if (!ws.seen[kind]) g.label(SPECIES[kind][0], f.x - cx, f.y - cy - hi + 14, 1, '#fff0b0'); } });
   });
   if (!MOUNTS_ON) { /* riding is switched off */ } else if (!ws.tamed) {
     if (seen(ROOST.x, ROOST.y)) out.push({ id: 'roost', y: ROOST.y, draw: () => {
@@ -511,7 +513,7 @@ export function standingStorm(g, ws, cx, cy, clock, viewer) {
       if (seen(at.x, at.y)) out.push({ id: 'lostmount', y: at.y, draw: () => { if (ws.lost === 'bird') cloudwing(ctx, at.x - cx, at.y - cy - 4, clock, true, false); else paradeDragon(ctx, at.x - cx - 40, at.y - cy - 36, clock, false, false); g.label(ws.lost === 'bird' ? 'CLOUDWING' : 'PARADE DRAGON', at.x - cx, at.y - cy + 40, 1, '#ffe8b0'); } });
     }
   }
-  out.push(...mytochorpsis(g, cx, cy, W, H, clock, viewer));
+  out.push(...mytochorpsis(g, cx, cy, W, H, clock, viewer, gossip(ws)));
   out.push(...standingCity(g, ws, cx, cy, clock, viewer));
   return out;
 }
@@ -703,12 +705,13 @@ export function overStorm(g, o, x, y) {
     s.oval(sway, 0, 22, 11, 'rgba(180,200,240,0.55)'); s.oval(sway - 1, -2, 18, 8, 'rgba(236,244,255,0.75)'); s.oval(sway - 3, -4, 8, 3, 'rgba(255,255,255,0.9)');
   }
   if (o.sky && o.mnt !== 'dragon') cloudwingTurned(g.ctx, x, y + 22 - (o.lift ?? 0), clockNow(), rides.get(o.id ?? 'me')?.ang ?? (o.face === 'left' ? Math.PI : 0), true, 'front', rides.get(o.id ?? 'me')?.roll);
+  mothOn(g.ctx, o, x, y, clockNow(), flier);
   capsule(g.ctx, o, x, y);
 }
 
 export function bannerStorm(ws) {
   if (watcher && watcher.y < Aero.SKYLINE) return `SKY STARS ${ws.stars ?? 0}`;
-  return `CREATURES ${KINDS.filter(k => ws.seen[k]).length} / ${KINDS.length}`;
+  return carBanner(ws) ?? `CREATURES ${KINDS.filter(k => ws.seen[k]).length} / ${KINDS.length}`;
 }
 
 /** Darkness and light over everything, for the failing power and the cutscenes. */

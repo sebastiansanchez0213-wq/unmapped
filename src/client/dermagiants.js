@@ -4,7 +4,7 @@
 import * as K from './dots.js';
 import * as S from '../sim/derma.js';
 import { RAMP } from './dermaskin.js';
-import { body, crease, flat, shaft, strand, collar, sunk, HAIR } from './dermaflora.js';
+import { body, smooth as crease, flat, shaft, strand, collar, sunk, HAIR } from './dermaflora.js';
 
 const { tone, hash, noise, raw, rect, lump, poly, inPoly, part } = K;
 const mk = (name, w, h, f) => t => [`derma ${name} ${t.v} ${t.r} ${Math.sign(t.lean)}`, w, h, () => f(w >> 1, h - 4, t, RAMP[t.r], Math.sign(t.lean) || 1)];

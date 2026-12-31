@@ -105,21 +105,30 @@ export function pieces(s) {
 export const create = () => ({
   stage: 0, era: RUIN, keyParts: 0, shardParts: 0, rites: 0, gotKey: false, gotShard: false, gotCell: false, gotHeart: false,
   heartSet: false, switchUsed: false, deepSeen: false, bridgeGone: false, everRewound: false,
+  last: false, back: false, caught: 0, halt: 0, // the jump home, whether it went through, and how often time has caught on the way
   hold: 0, holdOn: null, quake: 0, quakeLen: 0, quakeTo: 0, flash: 0, closing: 0, holes: [], people: {},
 });
 
+/** The city is back in your own day. (In a game saved before the last jump: the heart is out, and the Pause beaten.) */
+export const isBack = ws => !!(ws.ys.back || (ws.ys.heartSet && ws.pauseBeaten));
+/** The ring in the square where the Pause is fought. */
+export const RING = { x: FX, y: FY + 20 };
+/** The last jump has come half way and he still stands in it: it is time for the fight. */
+export const halfWay = ws => ws.ys.last && !ws.pauseBeaten && ws.ys.quake <= ws.ys.quakeLen / 2;
+/** Struck down in the fight: the jump is off, and the age is still the old one. */
+export function lostJump(ws) { Object.assign(ws.ys, { last: false, quake: 0, hold: 0, holes: [], closing: 0 }); }
+
 const STORY = {
-  0: ["The world shivers back a few seconds.", "A ghost drifts near: 'You can turn the hours. Good. The broken ruins remember more than we do. Rewind beside one.'"],
-  1: ["'Ysmere was a city of a thousand clocks, far in the east desert.'", "'When its heart was stolen, the sand swallowed its roads. Follow the arrow and see what is left.'"],
+  0: ["The world shivers back a few seconds.", "A voice says, from nowhere: 'You can turn the hours. Good. The broken ruins remember more than we do. Rewind beside one.'"],
+  1: ["'Ysmere was a city of a thousand clocks, far in the east desert.'", "'When its heart was stolen, the sand swallowed its roads. Go east from your rocket, into the long dunes, and see what is left.'"],
   2: ["'There: Ysmere, ringed in sinking sand. Do not step in it.'", "'Nothing but ruins, and a switch in the square that only a key will turn.'"],
   5: ['Ysmere, overgrown and empty. A switch stands in the square, but it needs a key, hidden in the ruins.'],
   6: ['The Epoch Key. Hold E at the switch, south of the fountain.'],
-  7: ['Two thousand years ago. Somewhere in this age lies a shard that opens a deeper past.'],
+  7: ['Two thousand years ago. On the way something held the clocks still for a moment. Somewhere in this age lies a shard that opens a deeper past.'],
   8: ['The Deep Shard. Hold E at the switch once more.'],
   9: ['Four thousand years ago: a silver city, and a shrine round the Hollow Heart.'],
-  10: ['The Hollow Heart is yours. Carry it out of Ysmere.'],
-  11: ['The Hollow Heart is yours. Carry it out of Ysmere.'],
-  12: ['You carry the Hollow Heart out of Ysmere.'],
+  10: ['The Hollow Heart beats again. It is strong enough to carry a whole city.', 'Hold E at the switch in the square once more: bring Ysmere home, to your own day.'],
+  12: ['Time runs on. Ysmere stands in your own day, its lamps lit and its people in the streets.', 'They were gone for thousands of years. To them it was one long breath.'],
 };
 
 function stageDone(ws, k, out) {
@@ -134,7 +143,7 @@ function stageDone(ws, k, out) {
     case 8: return s.gotShard;
     case 9: return s.deepSeen;
     case 10: return s.gotHeart;
-    default: return s.heartSet;
+    default: return isBack(ws);
   }
 }
 
@@ -142,7 +151,9 @@ const say = (player, text) => { player.notice = text; player.noticeId++; };
 const tell = (player, ...lines) => { player.talk = { n: (player.talk?.n ?? 0) + 1, lines }; };
 
 function advance(ws, out) {
-  const s = ws.ys, before = s.stage;
+  const s = ws.ys;
+  if (s.stage > 11 && !isBack(ws)) s.stage = 11; // (a game saved when the story ended by carrying the heart out)
+  const before = s.stage;
   while (s.stage < DONE && stageDone(ws, s.stage, out)) s.stage++;
   for (let k = 12; k > s.stage && k >= 6; k--) {
     if (stageDone(ws, k, out)) {
@@ -157,35 +168,50 @@ function advance(ws, out) {
 /** The step of the story, as the notepad words it. */
 export function objectives(ws) {
   const s = ws.ys;
-  if (s.stage >= DONE) return [['STORY: DONE', true]];
+  if (isBack(ws)) return [['YSMERE STANDS IN YOUR OWN DAY', true], ['THE PAUSE IS BEATEN: TIME GOES ON', true]];
+  const boss = text => (ws.pauseBeaten ? ['THE PAUSE IS BEATEN', true] : [`BEAT THE PAUSE${text}`, false]);
+  if (s.last || ws.freeze?.boss) return [['HOLD E AT THE SWITCH: BRING YSMERE HOME', !ws.pauseBeaten], boss(' SO THAT TIME CAN GO ON')];
+  if (s.stage >= 11) return [['HOLD E AT THE SWITCH: BRING YSMERE HOME TO YOUR OWN DAY', false], boss(' SO THAT TIME CAN GO ON')];
   const order = [0, 1, 2, 6, 7, 8, 9, 10, 11];
   let cur = 0;
   while (cur < order.length - 1 && order[cur] < s.stage) cur++;
   const n = `STORY ${cur + 1}/${order.length}: `, count = v => [0, 1, 2, 3].filter(i => v & 1 << i).length;
   if (order[cur] === 10) {
-    return [[`${n}WAKE THE HOLLOW HEART`, false], ['THE ARCHIVE CELL (THE TOWER WITH THE GOLD BEAM)', s.gotCell],
-      ['THE STILLHEART (BEAT THE PAUSE)', !!ws.gotCore], [`LIGHT THE 4 BRAZIERS (${count(s.rites)}/4)`, s.rites === 15]];
+    return [['FIND THE ARCHIVE CELL (THE TOWER WITH THE GOLD BEAM)', s.gotCell], [`LIGHT THE 4 BRAZIERS (${count(s.rites)}/4)`, s.rites === 15],
+      [`${n}WAKE THE HOLLOW HEART`, false], boss(' ON YOUR WAY HOME (AFTER THE HEART)')];
   }
   const text = {
-    0: 'HOLD E AT A CLOCK, LET GO: TIME RUNS BACK', 1: 'REWIND BESIDE A BROKEN RUIN TO OPEN IT', 2: 'FIND YSMERE, THE SUNKEN CITY (EAST DESERT)',
-    6: `FIND THE 3 PARTS OF THE EPOCH KEY (${count(s.keyParts)}/3)`, 7: 'HOLD E AT THE SWITCH: GO BACK 2000 YEARS',
-    8: `FIND THE 3 PARTS OF THE DEEP SHARD (${count(s.shardParts)}/3)`, 9: 'HOLD E AT THE SWITCH: GO BACK 4000 YEARS', 11: 'CARRY THE HEART OUT ACROSS THE MOAT',
+    0: 'HOLD E AT A CLOCK, LET GO: TIME RUNS BACK', 1: 'REWIND BESIDE A BROKEN RUIN TO OPEN IT (ONE STANDS JUST SOUTH-EAST OF THE ROCKET)', 2: 'FIND YSMERE, THE SUNKEN CITY: FAR EAST OF THE ROCKET, A LITTLE SOUTH, IN THE LONG DUNES',
+    6: `FIND THE 3 PARTS OF THE EPOCH KEY (${count(s.keyParts)}/3): ${s.era === RUIN ? quarters(s) : 'IN THE OVERGROWN CITY'}`, 7: 'HOLD E AT THE SWITCH: GO BACK 2000 YEARS',
+    8: `FIND THE 3 PARTS OF THE DEEP SHARD (${count(s.shardParts)}/3): ${s.era === LUSK ? quarters(s) : '2000 YEARS BACK'}`, 9: 'HOLD E AT THE SWITCH: GO BACK 4000 YEARS',
   }[order[cur]];
-  return [[n + text, false]];
+  return [[n + text, false], boss(' (HE STANDS IN THE WAY HOME: FIRST WAKE THE HEART OF YSMERE)')];
 }
 
-/** Where the story says to go next, for the arrow, or null. */
+/** Which way a place lies, for the notepad (there is no arrow): NORTH-EAST and so on. */
+function toward(from, x, y) {
+  const dx = x - from.x, dy = y - from.y, ns = Math.abs(dy) > Math.abs(dx) * 0.41 ? (dy < 0 ? 'NORTH' : 'SOUTH') : '', ew = Math.abs(dx) > Math.abs(dy) * 0.41 ? (dx < 0 ? 'WEST' : 'EAST') : '';
+  return ns && ew ? `${ns}-${ew}` : ns || ew;
+}
+const LIES = ['IN AN ALLEY', 'BURIED', 'IN A HOME'];
+/** The parts still to be found, by the quarter of the city, seen from its square. */
+const quarters = s => pieces(s).map(p => `${LIES[p.kind]} IN THE ${toward({ x: FX, y: FY }, p.x, p.y)}`).join(', ');
+
+/** The city has been found, and may stand on the map. */
+export const found = ws => !!(ws.ys.found || ws.ys.stage >= 3);
+
+/** Where the story goes on, or null. */
 export function goal(ws, player) {
   const s = ws.ys;
-  if (s.stage < 2 || s.stage >= DONE) return null;
-  if (cityDist(player.x, player.y) > MOAT_IN + MOAT_W + 200) return s.heartSet ? null : [GATE_X, GATE_Y];
+  if (s.stage < 2 || isBack(ws)) return null;
+  if (cityDist(player.x, player.y) > MOAT_IN + MOAT_W + 200) return [GATE_X, GATE_Y];
   const near = list => list.sort((a, b) => Math.hypot(player.x - a[0], player.y - a[1]) - Math.hypot(player.x - b[0], player.y - b[1]))[0] ?? null;
+  if (s.gotHeart) return s.quake > 0 || ws.freeze ? null : [SWITCH.x, SWITCH.y];
   if (s.era !== SILVER && !(s.era === RUIN ? s.gotKey : s.gotShard)) return near(pieces(s).map(p => [p.x, p.y]));
   if (s.era !== SILVER) return [SWITCH.x, SWITCH.y];
-  if (s.gotHeart) return null;
   if (!s.gotCell) return ARCHIVE_AT;
   if (s.rites !== 15) return near(BRAZIERS.filter((_, k) => !(s.rites & 1 << k)).map(b => [b.x, b.y + 30]));
-  return ws.gotCore ? [FX, FY] : null;
+  return [FX, FY];
 }
 
 // ---- what E does ----
@@ -232,11 +258,11 @@ export function use(state, ws, player, t) {
     s.gotCell = true;
     say(player, 'THE ARCHIVE CELL');
   } else if (t.ys === 'heart') {
-    if (!(ws.gotCore && s.rites === 15 && s.gotCell)) say(player, 'THE HEART SLEEPS: FIND THE ARCHIVE CELL, KILL THE PAUSE, LIGHT THE 4 BRAZIERS');
+    if (!(s.rites === 15 && s.gotCell)) say(player, `THE HEART SLEEPS: ${[!s.gotCell && 'FIND THE ARCHIVE CELL', s.rites !== 15 && 'LIGHT THE 4 BRAZIERS'].filter(Boolean).join(', ')}`);
     else {
       s.gotHeart = true;
       gain(state, player, 'hollow_heart');
-      say(player, 'THE HOLLOW HEART');
+      say(player, 'THE HOLLOW HEART WAKES');
     }
   }
 }
@@ -261,9 +287,12 @@ function holds(state, ws, out, find) {
       s.rites |= 1 << t.i;
       say(player, `BRAZIER LIT  ${[0, 1, 2, 3].filter(k => s.rites & 1 << k).length} / 4`);
     } else {
-      s.quakeTo = s.era === RUIN ? LUSK : s.era === LUSK && s.gotShard ? SILVER : RUIN; // back through the ages, and around again
-      if (s.era === LUSK && !s.gotShard) say(player, 'NO DEEP SHARD: BACK TO THE PRESENT');
-      s.quakeLen = s.quake = 500 + Math.floor(nextRandom(state) * 501); // the ground shakes before the ages turn
+      const home = isBack(ws);
+      s.last = s.gotHeart && !home; // with the heart awake it goes the other way: home, and the whole city with you
+      s.quakeTo = home ? (s.era === LUSK ? SILVER : LUSK) : s.last ? LUSK : s.era === RUIN ? LUSK : s.era === LUSK && s.gotShard ? SILVER : RUIN; // back through the ages, and around again
+      if (s.last) for (const p of out) say(p, 'THE HEART BEATS. THE WHOLE CITY BEGINS TO MOVE.');
+      else if (s.era === LUSK && !s.gotShard && !home) say(player, 'NO DEEP SHARD: BACK TO THE PRESENT');
+      s.quakeLen = s.quake = s.last ? 300 : 500 + Math.floor(nextRandom(state) * 501); // the ground shakes before the ages turn
       s.holes = [];
       s.closing = 0;
     }
@@ -287,6 +316,7 @@ export function holeIn(type, u, v) {
     }
   }
 }
+export const HALT = 110;
 export const holeOpen = (s, h, clock) => Math.min(1, (clock - h[3]) / 90) * (s.closing > 0 ? s.closing / 90 : 1);
 
 function quake(state, ws, out) {
@@ -317,8 +347,20 @@ function quake(state, ws, out) {
     }
   }
   if (s.quake <= 0) return;
+  if (s.halt > 0) { // time has caught: nobody moves, and something looks at you
+    if (--s.halt === 0) for (const player of out) say(player, 'TIME RUNS ON.');
+    for (const player of out) player.frozen = 2;
+    return;
+  }
+  const sign = s.last || isBack(ws) ? 0 : s.quakeTo; // on the way to each older age it catches once
+  if (sign && !(s.caught & sign) && s.quake <= s.quakeLen / 2) {
+    s.caught |= sign;
+    s.halt = HALT;
+    for (const player of out) say(player, sign === LUSK ? 'THE CLOCKS STAND STILL. SOMETHING BIG STOPS TO LOOK AT YOU.' : 'THE CLOCKS STAND STILL. "GO ON, THEN. BUT YOU WILL WANT TO COME HOME."');
+    return;
+  }
   s.quake--;
-  if (s.quake > 45 && s.quake % 40 === 0 && s.holes.length < 10) { // holes open round the switch, each a little further out
+  if (!s.last && s.quake > 45 && s.quake % 40 === 0 && s.holes.length < 10) { // holes open round the switch, each a little further out
     for (let tries = 0; tries < 10; tries++) {
       const a = nextRandom(state) * Math.PI * 2, d = 90 + Math.floor(nextRandom(state) * 280);
       const x = FX + Math.cos(a) * d, y = FY + 150 + Math.sin(a) * d * 0.65, r = 46 + Math.floor(nextRandom(state) * 50);
@@ -330,10 +372,12 @@ function quake(state, ws, out) {
   if (s.quake <= 0) {
     s.era = s.quakeTo;
     s.switchUsed = true;
+    if (s.last) { s.back = true; s.last = false; }
+    if (isBack(ws) && s.era === LUSK) s.bridgeGone = false; // (in your own day its bridge stands again, and lasts)
     if (s.era === SILVER) s.deepSeen = true;
     s.flash = s.closing = 90;
     for (const player of out) {
-      say(player, ERA_NAMES[s.era]);
+      say(player, isBack(ws) && s.era === LUSK ? 'YOUR OWN DAY: YSMERE IS BACK' : ERA_NAMES[s.era]);
       if (solid(s, player.x, player.y)) { player.x = FX; player.y = FY + 215; } // the new age stands where you were
     }
   }
@@ -350,15 +394,15 @@ export function tick(state, ws, out, find, sinkRate, back) {
     const me = s.people[player.id];
     if (ws.clock % 25 === 0 && !player.hover?.on && !player.fly && solid(s, player.x, player.y)) letOut(s, player);
     const { x, y } = player;
+    if (!s.found && cityDist(x, y) < MOAT_IN + MOAT_W + 200) s.found = true;
     // the old bridge holds for one crossing only
     if (s.era >= 1 && !s.bridgeGone) {
       if (onBridge(s, x, y) && Math.abs(y - GATE_Y) < BRIDGE_HALF && x < CITY_X + 30) me.onSpan = true;
       else if (me.onSpan && !inMoat(x, y)) {
         me.onSpan = false;
-        if (x > CITY_X) { s.bridgeGone = true; say(player, 'THE BRIDGE CRUMBLES'); }
+        if (x > CITY_X && !isBack(ws)) { s.bridgeGone = true; say(player, 'THE BRIDGE CRUMBLES'); }
       }
     }
-    if (s.gotHeart && !s.heartSet && cityDist(x, y) > MOAT_IN + MOAT_W + 30) s.heartSet = true;
     if (sinking(s, x, y) && !(player.rewinding) && !(player.hover?.on || player.untouched)) {
       me.sink += sinkRate(player);
       if (me.sink >= SINK_MAX) {

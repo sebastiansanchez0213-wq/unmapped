@@ -403,7 +403,7 @@ export function withFolk(name, spec) {
       return [
         ...spec.objectives(ws, viewer, clock),
         ...(settled(name) ? [[`${F.people}S HELPED (${done}/4)`, done === 4, true]] : []),
-        [`SIGHTS SEEN (${seen}/${F.sights.length})  ${f.coins} ${F.coin}`, seen === F.sights.length, true],
+        ...(name === 'Derma' ? [] : [[`SIGHTS SEEN (${seen}/${F.sights.length})  ${f.coins} ${F.coin}`, seen === F.sights.length, true]]),
       ];
     },
   };

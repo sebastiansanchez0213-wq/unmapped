@@ -13,7 +13,9 @@ import { ALIENS, HEAVENLY } from './alienart.js';
 import { speciesOf } from '../sim/good.js';
 import { tubes } from '../sim/ark.js';
 import { rgb } from './g.js';
+import { drawSpool } from './spoolart.js';
 import { drawCreature } from './palpics.js';
+import { pest } from './fleshbeasts.js';
 
 const two = (clock, pace) => Math.floor(clock / pace) % 2;
 
@@ -32,6 +34,12 @@ function put(g, image, x, y, flip, most) {
   c.restore();
 }
 const picture = (name, fly, pick, most = 76) => ({ name, fly, draw: (g, x, y, clock, flip) => put(g, pick(clock), x, y, flip, most) });
+/** One of the dot pictures (dots.js), d pixels a dot; they look to the left. */
+const dotted = (name, pick, d) => ({ name, fly: false, draw: (g, x, y, clock, flip) => {
+  const image = pick(clock), c = g.ctx;
+  c.save(); c.imageSmoothingEnabled = false; c.translate(Math.round(x), Math.round(y)); if (!flip) c.scale(-1, 1);
+  c.drawImage(image, -Math.round(image.width * d / 2), -image.height * d, image.width * d, image.height * d); c.restore();
+} });
 const loose = new Map();
 const file = path => {
   if (!loose.has(path)) {
@@ -52,10 +60,10 @@ const MOUSE = [['....e..', '....f..', '.bbbb..', 'dbbbbbb', '.d..d..'], ['...e..
 const MOTH = [[0, 0, 0], [255, 140, 240], [255, 220, 255], [150, 60, 180], [120, 240, 255]].map(c => rgb(...c));
 const HYPER = [['bb.....bb', 'bcb.e.bcb', 'bccbebccb', '.bbbebbb.', '..dded d.', '...beb...', '....a....'], ['.........', '..b.e.b..', '.bcbebcb.', 'bccbebccb', 'bbddeddbb', '...beb...', '....a....']];
 
-const wilds = (n, names, fly) => names.map((name, k) => ({
+const wilds = (n, names, fly) => names.map((name, k) => name && ({ // (null: a picture that is no longer used)
   name, fly: fly.includes(k),
   draw: (g, x, y, clock, flip) => put(g, frame(`wilds${n}/b${k}_${two(clock, 6)}_${flip ? 1 : 0}`, 1), x, y, false, 90),
-}));
+})).filter(Boolean);
 
 /** An animal drawn from the big creature pictures (palpics.js). */
 const mine = (name, kind, fly = false) => ({ name, fly, draw: (g, x, y, clock, flip) => drawCreature(g, kind, x, y, clock, { goingLeft: flip, trailing: kind !== 'stride' }) });
@@ -67,7 +75,7 @@ const BUILD = {
   Lethe: () => [...WILD.Lethe.map(k => letters(k.name, k.art, k.pal, k.px, k.move === 'fly'))],
   Derma: () => [...SKIN.map(k => letters(k.name, k.art, SKIN_PAL, 3, k.move === 'fly'))],
   Gambit: () => wilds(0, ['PAWNLING', 'CHECKER BEETLE', 'KNIGHT MOTH', 'ROOK CRAB', 'BOARD PIGEON'], [2]),
-  Circuitra: () => wilds(1, ['CURSOR MOUSE', 'PIXEL CRAB', 'GLOWFLY', 'SOLDER SNAIL', 'HOVER DRONE'], [2, 4]),
+  Circuitra: () => wilds(1, ['CURSOR MOUSE', null, 'GLOWFLY', 'SOLDER SNAIL', 'HOVER DRONE'], [2, 4]),
   Doodlum: () => wilds(2, ['PAPER CRANE', 'SKETCH RABBIT', 'DOODLE SNAIL', 'SCRIBBLE BIRD', 'PAINT BUG'], [0, 3]),
   Corona: () => [
     ...[0, 3, 4, 6, 7, 8, 9, 10, 11].map((sp, n) => ({
@@ -78,9 +86,8 @@ const BUILD = {
     helper('CLOTLING', 'corona'),
   ],
   Flesheng: () => [
-    picture('MEATMITE', false, clock => file(`flesh/mite${1 + Math.floor(clock / 6) % 4}`), 56),
-    picture('MEATMITE', false, clock => file(`flesh/mite${1 + Math.floor(clock / 9 + 2) % 4}`), 44),
-    picture('WRANGLER', false, clock => frame('flesh/wrangler', 4, two(clock, 10)), 90),
+    dotted('PEST', clock => pest(two(clock, 12), 0, 0), 3),
+    dotted('PALE PEST', clock => pest(two(clock, 12), 1, 0), 3),
   ],
   Vigil: () => [0, 1, 2, 3].flatMap(b => [
     picture('VEYL', true, clock => frame(`vigil/floater_${b}`, 6, 4 + two(clock, 14))),
@@ -106,6 +113,7 @@ export function alien(name) {
 
 /** For a living thing with no picture of its own: the Ark's shape of it. */
 function shaped([name, shape, colour]) {
+  if (name === 'STITCHER') return { name, fly: false, draw: (g, x, y, clock, flip) => drawSpool(g, x, y, clock, flip) }; // (Empyrean's: spoolart.js)
   const fly = ['fly', 'ghost', 'fish', 'star'].includes(shape);
   return { name, fly, draw: (g, x, y) => creature(pixelled(g, Math.round(x), Math.round(y), 2), x, y - 20, 1.8, shape, colour) };
 }

@@ -1,31 +1,43 @@
-// Flesheng: the raw ground that breathes and swallows. Wet and bright, with a lip round it and a mouth in the middle,
-// in four stages of one breath. The same outline as the rules use (fleshland.js, outward). 4 pixels a dot.
+// Flesheng: the raw ground that breathes and swallows. Here the scab has not held: a ring of lifted crust round a raw red
+// sink that steps down, broken and uneven, to a hole full of dark blood, in four stages of one breath. The same outline as
+// the rules use (fleshland.js, outward). 6 pixels a dot, like the ground.
 
-import { picture, stamp, tone, hash, noise, dot, get } from './dots.js';
+import { picture, stamp, mix, hash, noise, dot } from './dots.js';
 import { SHAPES, outward } from '../sim/fleshland.js';
 
-const RED = ['#b83a66', '#d5527c', '#ea6c90', '#fb8ca6', '#ffb4c2'], PALE = ['#c8708e', '#dd8aa4', '#eea4b8', '#fabfcb', '#ffdce0'], BEAT = [0, 1, 2, 3, 3, 2, 1, 0];
+// from the hole up: the blood, two steps of raw meat, the lifted crust
+const RED = ['#4c0b14', '#8e2823', '#bf4632', '#a8463a'], PALE = ['#4c0b14', '#9c4c40', '#c07a64', '#d3a592'], BEAT = [0, 1, 2, 3, 3, 2, 1, 0], DOT = 6;
+const tone = (c, k) => (k < 0 ? mix(c, '#22070a', -k) : mix(c, '#ffc796', k));
 
 export const raw = (shape, up) => {
-  const [, radius, pale] = SHAPES[shape], R = Math.ceil(radius / 4) + 6, S = pale ? PALE : RED;
-  return picture(`flesh raw ${shape} ${up}`, R * 2, R * 2, () => {
-    const lift = up / 3, lip = 4 / R * (1 + lift * 0.5), wide = 0.13 + lift * 0.06;
-    for (let y = 0; y < R * 2; y++) for (let x = 0; x < R * 2; x++) {
-      const i = x - R, j = y - R, q0 = outward(shape, i * 4 + 2, j * 4 + 2); if (q0 > 1.14) continue;
-      const a = Math.atan2(j, i), lit = -(i + j) / (Math.hypot(i, j) * 1.414 || 1), n = noise(x, y, 11, 61 + shape), q = q0 + (n - 0.5) * 0.05; let c;
-      if (q0 >= 1) { const o = (q0 - 1) / lip; if (o > 1.35) continue; c = o > 1 ? '#4a1632' : lit > 0.2 ? (o > 0.5 ? S[4] : S[3]) : lit > -0.4 ? S[2] : S[1]; if (o <= 1 && Math.floor(a * R / 5) % 4 === 0) c = tone(c, -0.18); } // the lip, outside: you see it before you stand on it
-      else if (q0 > 1 - 2.4 / R) c = '#7c1c46';
-      else if (q < wide) c = q < wide * 0.7 ? '#2a0820' : '#5a1034';
-      else if (q < wide + 0.035) c = S[4];
-      else if (q < wide + 0.1 && Math.floor((a + 3.2) * 2.6) % 2 && hash(Math.floor((a + 3.2) * 2.6), shape, 62) > 0.2) c = q < wide + 0.08 ? '#f8eadc' : '#caa49c'; // teeth, lying in the folds
-      else {
-        const t = q * R / 9 + (n - 0.5) * 1.2 - lift * 1.4, f = t - Math.floor(t), k = Math.floor(t); // folds that travel outward as it swells
-        c = S[f < 0.16 ? 0 : f < 0.44 ? 1 : f < 0.8 ? 2 : 3]; if (lift > 0.5 && f > 0.62) c = S[3]; if (f > 0.84 && lit > 0.1) c = S[4];
-        if (q > 0.8 && Math.floor(a * R / 4 + n * 3) % 5 === 0) c = tone(c, -0.16); const g = hash(Math.floor((x + k * 5) / 5), y, 63 + shape); if (g > 0.975 && f > 0.45) c = '#fff0f0';
-      }
-      dot(x, y, c);
+  const [, radius, pale] = SHAPES[shape], R = Math.ceil(radius / DOT) + 5, S = pale ? PALE : RED, w = R * 2;
+  return picture(`swallow ${shape} ${up}`, w, w, () => {
+    const lift = up / 3, at = [0.3 + lift * 0.11, 0.53 + lift * 0.08, 0.78 + lift * 0.02], lie = new Int8Array(w * w).fill(-1), seam = new Uint8Array(w * w), C = 6;
+    const lies = (x, y) => (x < 0 || y < 0 || x >= w || y >= w ? -1 : lie[y * w + x]);
+    /** Which step a whole chip belongs to: every edge breaks along the chips. */
+    const known = new Map(), chip = (i, j) => {
+      const key = i * 1000 + j; let v = known.get(key); if (v) return v; const x = (i + 0.08 + hash(i, j, 70 + shape) * 0.84) * C, y = (j + 0.08 + hash(i, j, 90 + shape) * 0.84) * C * 0.8, a = x - R, b = y - R;
+      const q = outward(shape, a * DOT + 3, b * DOT + 3) * 0.55 + Math.hypot(a, b * 1.12) / R * 0.62 + (hash(i, j, 110 + shape) - 0.5) * 0.12; let l = 3; for (let n = 2; n >= 0; n--) if (q < at[n]) l = n; known.set(key, v = [x, y, l]); return v;
+    };
+    for (let y = 0; y < w; y++) for (let x = 0; x < w; x++) {
+      if (outward(shape, (x - R) * DOT + 3, (y - R) * DOT + 3) >= 1) continue; const fx = x + (noise(x, y, 4, 61 + shape) - 0.5) * 2.4, fy = y + (noise(x, y, 4, 62 + shape) - 0.5) * 2.4, i = Math.floor(fx / C), j = Math.floor(fy / C / 0.8); let a = 1e9, b = 1e9, l = 3, m = 3;
+      for (let v = j - 1; v <= j + 1; v++) for (let u = i - 1; u <= i + 1; u++) { const p = chip(u, v), e = Math.hypot(p[0] - fx, (p[1] - fy) * 1.25); if (e < a) { b = a; m = l; a = e; l = p[2]; } else if (e < b) { b = e; m = p[2]; } }
+      lie[y * w + x] = l; if (l === 3 && m === 3 && b - a < 0.95 && noise(x, y, 14, 63 + shape) > 0.42) seam[y * w + x] = 1;
     }
-    for (let y = 1; y < R * 2 - 1; y++) for (let x = 1; x < R * 2 - 1; x++) if (get(x, y) === '#4a1632' && hash(x, y, 64) > 0.8) dot(x, y, '#6a2648');
+    for (let y = 0; y < w; y++) for (let x = 0; x < w; x++) {
+      const l = lies(x, y), h = hash(x * 3 + 1, y * 5 + 2, 64 + shape);
+      if (l < 0) { // the crust stands up from the ground: its broken front, and a shadow
+        const n = lies(x, y - 1) >= 0 ? 1 : lies(x, y - 2) >= 0 ? 2 : lies(x, y - 3) >= 0 ? 3 : 0; if (n) dot(x, y, n === 1 ? tone(S[3], h > 0.2 ? -0.42 : -0.25) : n === 2 ? tone(S[3], -0.62) : '#2a0a0c'); else if (lies(x - 1, y) >= 0) dot(x, y, '#2a0a0c'); continue;
+      }
+      let n = 0; while (n < 4 && lies(x, y - n) <= l) n++; const c = S[l], over = S[Math.min(3, l + 1)]; let t;
+      if (n && n < 3 && lies(x, y - n) > l) dot(x, y, tone(over, n === 1 ? (h < 0.2 ? -0.28 : -0.42) : -0.6)); // the wall under the step above
+      else {
+        if ((n === 3 && lies(x, y - 3) > l) || lies(x - 1, y) > l) t = -0.34; else if (l === 0) { const g = noise(x * 0.3, y * 1.3, 4, 65 + shape); dot(x, y, g > 0.78 ? '#c2483a' : g > 0.62 ? '#7a1a1e' : c); continue; }
+        else if (lies(x, y + 1) < l) t = 0.3; else if (seam[y * w + x]) t = -0.44; else if (lies(x - 1, y) < l) t = 0.14; else if (lies(x + 1, y) < l) t = -0.17;
+        else t = (noise(x, y, 11, 66 + shape) + (h - 0.5) * 0.12 > 0.56 ? -0.14 : 0) + (h < 0.05 ? -0.12 : h > 0.955 ? 0.12 : 0);
+        dot(x, y, t ? tone(c, Math.round(t * 100) / 100) : c);
+      }
+    }
   });
 };
 const ready = new Set();
@@ -33,5 +45,5 @@ const ready = new Set();
 export function warmRaw(patches) { for (const p of patches) for (let up = 0; up < 4; up++) { const k = p.shape * 4 + up; if (!ready.has(k)) { ready.add(k); raw(p.shape, up); return true; } } return false; }
 export function drawRaw(ctx, p, camX, camY, clock) {
   const t = Math.floor(clock / 11 + (p.x + p.y) * 0.013) % 8; let up = BEAT[(t + 8) % 8]; while (up && !ready.has(p.shape * 4 + up)) up--; ready.add(p.shape * 4);
-  const c = raw(p.shape, up); stamp(ctx, c, p.x, p.y + c.height * 2, camX, camY);
+  const c = raw(p.shape, up); stamp(ctx, c, p.x, p.y + c.height * DOT / 2, camX, camY, DOT);
 }

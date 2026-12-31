@@ -2,6 +2,7 @@
 
 import { CUB_SPOTS, GROVE, FRUIT_TREES, WALLS, FIELDS, FAR_BELL, MW, MH } from './hushmap.js';
 import { FOOT, S, gust, say, tell, me, people, nearest, sound, heard, leap, stroll, rocky, dist } from './hushcore.js';
+import { giveNote, PART_TREE } from './hushtale.js';
 
 // ---- the cub
 export const NEAR_BY = [190, 105, 42]; // how close it dares to come, the first, second and third time
@@ -10,7 +11,7 @@ export const newCub = () => ({ x: CUB_SPOTS[0][0], y: CUB_SPOTS[0][1], n: 0, s: 
 export function cubTick(ws, players, fresh) {
   const c = ws.cub; c.t++;
   const s = heard(fresh, c.x, c.y, 160, c.s === 'follow' ? 0 : 1); if (s) c.ear = [s.x, s.y, ws.beat]; else if (c.ear && ws.beat - c.ear[2] > 150) c.ear = null;
-  if (c.s === 'follow') { if (s && s.r >= 380 && !['sing', 'copy', 'bell', 'knock'].includes(s.k) && ws.step < S.VALLEY && dist(c, s.x, s.y) < 420) c.fright = 30; if (ws.step < S.VALLEY) c.flat = c.fright > 0 ? 1 : 0; if (c.fright > 0) { c.fright--; c.go = 0; return; } return follow(ws, players); }
+  if (c.s === 'follow') { if (s && s.r >= 380 && !['sing', 'copy', 'bell', 'knock'].includes(s.k) && ws.deep < S.VALLEY && dist(c, s.x, s.y) < 420) c.fright = 30; if (ws.deep < S.VALLEY) c.flat = c.fright > 0 ? 1 : 0; if (c.fright > 0) { c.fright--; c.go = 0; return; } return follow(ws, players); }
   if (c.s === 'scene') return;
   const [hx, hy] = CUB_SPOTS[c.n], [p, d] = nearest(players, c.s === 'creep' ? c.x : hx, c.s === 'creep' ? c.y : hy), still = p ? me(p).still : 0;
   c.go = 0;
@@ -29,7 +30,7 @@ export function cubTick(ws, players, fresh) {
   c.face = p.x < c.x ? -1 : 1;
   if (++c.near < 54) return;
   if (c.n < 2) { c.n++; c.s = 'skip'; c.t = 0; say(p, c.n === 1 ? 'IT SMELLED YOU, THEN FORGOT YOU. IT IS FURTHER ON.' : 'CLOSER. IT SNIFFED YOUR BOOTS.'); return; }
-  c.s = 'follow'; c.who = p.id; c.path = []; ws.step = S.FRUIT; c.hug = ws.beat;
+  c.s = 'follow'; c.who = p.id; c.path = []; ws.step = Math.max(ws.step, S.FRUIT); c.hug = ws.beat;
   say(p, 'IT COMES ALONG. IF YOU ARE LOST, STAND STILL AND WATCH ITS EARS.');
 }
 function follow(ws, players) {
@@ -39,7 +40,7 @@ function follow(ws, players) {
   if (!last || Math.hypot(last[0] - fx, last[1] - fy) > 28) { c.path.push([Math.round(fx), Math.round(fy)]); if (c.path.length > 30) c.path.shift(); }
   // you do not know where to go: it does. It walks a little way ahead, sits down, and points its ears
   const h = up || !p ? null : me(p), g = ws.goal; c.lead = 0;
-  if (h && g && h.still > 110 && d < 420 && !ws.fight && !ws.meet && !p.hop && h.pan == null) { const e = Math.hypot(g[0] - fx, g[1] - fy) || 1, k = Math.min(140, e * 0.6); c.lead = 1; c.ear = [g[0], g[1], ws.beat]; c.path = c.path.slice(-1); if (h.still < 420 && !(c.x === c.lx && c.y === c.ly)) { c.go = 1; c.idle = 0; const ox = c.x, oy = c.y; if (stroll(c, fx + (g[0] - fx) / e * k, fy + (g[1] - fy) / e * k, 2.2) || Math.hypot(c.x - ox, c.y - oy) < 0.3) { c.lx = c.x; c.ly = c.y; } } else { c.idle = (c.idle ?? 0) + 1; c.face = g[0] < c.x ? -1 : 1; } return; }
+  if (h && g && h.still > 110 && d < 420 && !ws.meet && !p.hop && h.pan == null) { const e = Math.hypot(g[0] - fx, g[1] - fy) || 1, k = Math.min(140, e * 0.6); c.lead = 1; c.ear = [g[0], g[1], ws.beat]; c.path = c.path.slice(-1); if (h.still < 420 && !(c.x === c.lx && c.y === c.ly)) { c.go = 1; c.idle = 0; const ox = c.x, oy = c.y; if (stroll(c, fx + (g[0] - fx) / e * k, fy + (g[1] - fy) / e * k, 2.2) || Math.hypot(c.x - ox, c.y - oy) < 0.3) { c.lx = c.x; c.ly = c.y; } } else { c.idle = (c.idle ?? 0) + 1; c.face = g[0] < c.x ? -1 : 1; } return; }
   c.lx = c.ly = null;
   if (d > 820) { const q = c.path[Math.max(0, c.path.length - 14)]; c.x = q[0]; c.y = q[1]; c.path = c.path.slice(-13); return; } // left behind, it finds you by smell
   if (d < 76) { c.path = c.path.slice(-1); c.idle = (c.idle ?? 0) + 1; if (c.idle % 170 === 169) c.face = -c.face; return; } // it turns to smell something, and forgets what
@@ -64,6 +65,7 @@ export function necksTick(ws, players, fresh) {
       const [x, y] = FRUIT_TREES[n.tree], side = n.side2 ?? 1; if (calm || ws.won) { n.wait = 0; n.go = 1; if (stroll(n, x - side * 116, y + 22, 1.75)) { n.s = 'pull'; n.t = 0; n.face = side; } } else if (++n.wait > 260) { n.s = 'graze'; n.t = 0; n.trust = 0; }
       if (p && !calm) n.face = p.x < n.x ? -1 : 1;
     } else if (n.s === 'pull') {
+      if (n.t === 54 && n.tree === PART_TREE) giveNote(ws, 0, players);
       if (n.t === 54 && ws.trees[n.tree] > 0) { ws.trees[n.tree]--; const [x, y] = FRUIT_TREES[n.tree]; ws.drops.push({ x: Math.round(x - (n.side2 ?? 1) * 34 + (n.k - 1.5) * 12), y: y + 30, b: ws.beat }); if (!(ws.taught & 4)) { ws.taught |= 4; tell(players, n.x, n.y, 500, 'IT EATS ONE AND DROPS ONE. PICK IT UP.'); } }
       if (n.t > 100) { n.s = 'graze'; n.t = 0; n.trust = 10; }
     } else { // grazing, a few steps now and then
@@ -71,6 +73,7 @@ export function necksTick(ws, players, fresh) {
       if (n.trust > 64 && !(ws.bird && ws.bird.s === 'dive')) {
         const taken = ws.necks.filter(q => q !== n && (q.s === 'lead' || q.s === 'pull')).map(q => q.tree); let best = -1, e = 1e9;
         FRUIT_TREES.forEach(([x, y], i) => { const r = dist(n, x, y); if (ws.trees[i] > 0 && !taken.includes(i) && r < e) { best = i; e = r; } });
+        if (!ws.notes[0]) best = taken.includes(PART_TREE) ? -1 : PART_TREE; // (the part hangs in that one)
         if (best >= 0) { n.s = 'lead'; n.t = 0; n.tree = best; n.wait = 0; n.side2 = n.x > FRUIT_TREES[best][0] ? -1 : 1; if (!(ws.taught & 8)) { ws.taught |= 8; tell(players, n.x, n.y, 400, 'IT HAS FORGOTTEN YOU. WALK BESIDE IT.'); } continue; }
       }
       if (n.t % 260 === 200) [n.tx, n.ty] = inGrove(GROVE.x + Math.sin(ws.beat * 0.7 + n.k * 9) * 520, GROVE.y + Math.cos(ws.beat * 0.9 + n.k * 5) * 380);
@@ -83,7 +86,7 @@ export function necksTick(ws, players, fresh) {
     const [p, d] = nearest(players, f.x, f.y), old = ws.beat - f.b;
     if (p && d < 40 && old > 14 && !p.hop) {
       ws.drops.splice(ws.drops.indexOf(f), 1); ws.fruit = Math.min(6, ws.fruit + 1); ws.had++;
-      if (ws.step === S.FRUIT && ws.fruit >= NEED) { ws.step = S.RIVER; say(p, 'ENOUGH FRUIT. NOW EAST, TO THE BIG RIVER.'); } else say(p, ws.step === S.FRUIT ? `FRUIT: ${ws.fruit} OF ${NEED}.` : `FRUIT: ${ws.fruit}.`);
+      say(p, ws.had === 1 ? 'A FRUIT. THE RIVER SWIMMERS EAT THESE.' : `FRUIT: ${ws.fruit}.`);
     } else if (!ws.bird && old > 230 && d > 130) ws.bird = { x: f.x + 560, y: f.y - 20, z: 380, s: 'dive', t: 0, fx: f.x, fy: f.y, face: -1, has: false };
   }
   const b = ws.bird; if (!b) return; b.t++;
@@ -131,7 +134,6 @@ function crash(ws, players, i) {
   const b = ws.burl; ws.walls[i] = 1; ws.broke = { i, b: ws.beat }; b.s = 'through'; b.t = 0; sound(ws, b.x, b.y, 700, 'burl');
   const n = ws.walls.filter(Boolean).length;
   tell(players, b.x, b.y, 1900, n === 1 ? 'STRAIGHT THROUGH. TWO MORE THORN WALLS.' : n === 2 ? 'AND AGAIN. ONE MORE, TO THE EAST.' : 'THE WAY IS OPEN. IT HAS FORGOTTEN WHY IT RAN.');
-  if (n === 3 && ws.step === S.BURL) ws.step = S.GLASS;
 }
 /** Knock somebody aside, onto free ground. */
 export function shove(p, nx, ny, from, far = 110) {

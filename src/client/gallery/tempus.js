@@ -5,17 +5,15 @@ import * as Y from '../../sim/ysmere.js';
 import { timeBeast, TIME_KINDS, LOW } from '../timebeasts.js';
 import { BIG, SMALL, bush, FOOT } from '../timethings.js';
 import { thingArt } from '../ysmerethings.js';
-import { memoryPause, paintTime, toolIcon } from '../pauseart.js';
+import { memoryPause, toolIcon } from '../pauseart.js';
+import { timeSwitch } from '../timeswitch.js';
 import { frame } from '../gameart.js';
 import { paint, from, inside, item, tile, many } from './kit.js';
 
 const at = (x, y, id, set) => from('Tempus', x, y, id, set);
 // ---- the animals
-const NAME = { purse: 'PURSE', tall: 'TALL DRIFT' }, SLOW = { slab: 14, bell: 14, drift: 18, tall: 18, train: 18, chimney: 22, yoke: 13, knot: 10, wheel: 6, triple: 9 }, AIR = { drift: 84, tall: 90, train: 104 };
-const beast = (kind, young) => [`${young ? 'YOUNG ' : ''}${NAME[kind] ?? kind.toUpperCase()}`, f => timeBeast(kind, kind === 'wheel' || kind === 'triple' ? 10 + f : f, young), { low: LOW, n: kind === 'wheel' || kind === 'triple' ? 12 : 4, every: SLOW[kind] ?? 9, air: AIR[kind] ?? 0 }];
-// ---- the Pause and the ghosts
-const homes = T.ghostHomes(), ghost = k => (g, x, y, f) => { const h = homes[k]; paintTime(g, { ghosts: {}, ghostClock: f * 6 }, h.x - x, h.y - y + 24, 0).ghosts([h]); };
-const [SX, SY] = T.SWITCHES[0], sense = tamed => (g, x, y) => paintTime(g, { freeze: { frags: [{ x: 0, y: 0, tamed }], boss: tamed ? { eyeX: 40, eyeY: 40 } : null } }, -x, -y + 18, 0).fragsense();
+const NAME = { purse: 'PURSE', tall: 'TALL DRIFT' }, SLOW = { slab: 14, bell: 14, drift: 18, tall: 18, train: 18, chimney: 22, yoke: 13, knot: 10, triple: 9 }, AIR = { drift: 84, tall: 90, train: 104 };
+const beast = (kind, young) => [`${young ? 'YOUNG ' : ''}${NAME[kind] ?? kind.toUpperCase()}`, f => timeBeast(kind, kind === 'triple' ? 10 + f : f, young), { low: LOW, n: kind === 'triple' ? 12 : 4, every: SLOW[kind] ?? 9, air: AIR[kind] ?? 0 }];
 // ---- the old clocks
 const CLOCK = ['POCKET WATCH', 'GRANDFATHER CLOCK', 'STATION CLOCK', 'CUCKOO CLOCK', 'ALARM CLOCK', 'STONE TURRET', 'SUNKEN CLOCK FACE'];
 const clocks = CLOCK.flatMap((name, kind) => (kind === 6 ? [1] : [0, 1, 2]).flatMap(high => { const c = T.clocks.find(q => q.kind === kind && (kind === 6 || q.height === high)); return c ? [[kind === 6 ? name : `${name} ${high + 1}`, at(c.x + 35, c.y + 66, `clock ${c.i}`)]] : []; }));
@@ -35,10 +33,9 @@ const O = { x: 200000, y: 200000 }, room = (name, kind, floor = 0) => [name, ins
 const SAND = [11460, 6140], GRASS = [4740, 6300]; // calm pieces of the land
 export default [
   ['ANIMALS', SAND, [...TIME_KINDS.map(k => beast(k)), ...TIME_KINDS.map(k => beast(k, true))]],
-  ['THE PAUSE, GHOSTS', SAND, [
+  ['THE PAUSE', SAND, [
     ['THE PAUSE', paint((g, x, y, f) => memoryPause(g, 0, 0, x, y - 60, false, f * 8)), { n: 6, every: 8 }], ['THE PAUSE, OPEN', paint((g, x, y, f) => memoryPause(g, 0, 0, x, y - 60, true, f * 8)), { n: 6, every: 8 }],
-    ...many('GHOST', 4, (v, f) => paint(ghost(v * 3))(f), { n: 5, every: 8 }), ['FRAGSENSE', paint(sense(false))], ['FRAGSENSE, WARNING', paint(sense(true))],
-    ['FREEZE SWITCH', paint((g, x, y) => paintTime(g, {}, SX - x, SY - y, 0).switches([[SX, SY]]))],
+    ['FREEZE SWITCH', f => timeSwitch(0, f), { n: 2, every: 40 }], ['FREEZE SWITCH, PULLED', () => timeSwitch(1)],
   ]],
   ['TREES AND PLANTS', GRASS, [
     ...many('GREAT TREE', 4, v => BIG.tree(v, v), { low: FOOT }), ...many('DEAD TREE', 4, v => BIG.snag(v, v), { low: FOOT }), ...many('STONE LOG', 2, v => BIG.log(v), { low: FOOT }), ...many('YOUNG TREE', 3, v => SMALL[0](v), { low: FOOT }),

@@ -199,9 +199,9 @@ const KIND = {
 const FRAMES = { mast: 4 };
 /** The picture of a thing, and where its foot is in it. */
 export function standPicture(k, v = 0, f = 0) { const [w, h, foot, fn] = KIND[k]; return picture(`storm-${k}-${v}-${f}`, w, h, () => fn(foot, h - 4, v, f)); }
-export function putStand(ctx, s, cx, cy, clock) {
+export function putStand(ctx, s, cx, cy, clock, other = null) {
   const [w, , foot] = KIND[s.k], f = FRAMES[s.k] ? Math.floor(clock / 9 + s.x) % FRAMES[s.k] : 0;
-  stamp(ctx, standPicture(s.k, s.v % 5, f), s.x + (w / 2 - foot) * 4, s.y + 12, cx, cy);
+  stamp(ctx, other ?? standPicture(s.k, s.v % 5, f), s.x + (w / 2 - foot) * 4, s.y + 12, cx, cy);
 }
 /** How far a thing reaches: [left, right, up] in pixels from its foot. */
 export const reach = k => { const [w, h, foot] = KIND[k]; return [foot * 4, (w - foot) * 4, h * 4]; };

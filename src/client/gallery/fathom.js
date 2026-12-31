@@ -2,11 +2,10 @@
 
 import * as F from '../../sim/fathom.js';
 import { house } from '../fathomhouse.js';
-import { wild, lure, beacon, fallen, bridge } from '../fathomwild.js';
+import { wild, beacon, fallen, bridge } from '../fathomwild.js';
 import * as P from '../fathomfolk.js';
 import * as S from '../fathomsea.js';
 import * as Fl from '../fathomflow.js';
-import * as Bs from '../fathombossart.js';
 import * as Rm from '../fathomroomart.js';
 import * as Fo from '../fathomfoeart.js';
 import * as Tn from '../fathomtown.js';
@@ -15,7 +14,7 @@ import { stateOf } from '../../sim/testworld.js';
 import { paint, inside, item, many } from './kit.js';
 
 const L = F.Lay, R = F.Rooms, FEET = L.FEET, flo = Math.floor;
-const SAND = [2120, 7340], ROAD = [3896, 4276], KELP = [4900, 1700], DARK = [12500, 5600]; // calm pieces of the ground
+const SAND = [2120, 7340], ROAD = [3896, 4276], KELP = [4900, 1700]; // calm pieces of the ground
 const ws = () => stateOf('Fathom');
 // the game draws what only stands about a shade darker than what matters (fathomart.js)
 const NEAR = { lamp: 0, clam: 0, shrine: 0.35, netstair: 0.3, stall: 0.3, rocketshell: 0.1, tooth: 0.2, skull: 0.2, boulder: 0.35, ribcage: 0.3, arch: 0.24, tall: 0.42 };
@@ -37,15 +36,7 @@ const foe = (name, k, s, o = {}, n = 2, every = 14, more = {}) => [name, paint((
   Fo.draw(g.ctx, state, 0, 0, 900 + f * every, (d, draw) => list.push({ d, draw })); list.forEach(q => q.draw());
 }), { n, every, ...more }];
 const lying = (name, list, o) => [name, paint((g, x, y, f) => { const q = []; Fo.draw(g.ctx, { foes: {}, step: 0, t: 40 + f * 8, ...list(x, y) }, 0, 0, 40 + f * 8, (d, draw) => q.push(draw)); q.forEach(d => d()); }), o];
-const beam = ['KEEPER, ITS BEAM', paint((g, x, y, f) => { const k = { k: 'keeper', key: 'g', x: x - 240, y: y - 60, s: 'beam', t: 60, a: 0, face: 1, hp: 84 }; Fo.over(g, { minis: { keeper: { ...k, done: false }, eater: { k: 'eater', done: true } }, foes: {}, step: 0, t: 900 + f * 6 }, { x: -1e6, y: -1e6, fa: {}, hover: { on: true } }, 0, 0, 900 + f * 6); }), { n: 4, every: 6, air: 30 }];
-
-// ---- the false light
-const RING = () => wild('tooth', 0);
-const own = k => () => Bs.sheet()[k]();
-const stalk = f => { const p = lure(f), c = document.createElement('canvas'); c.width = 52; c.height = 62; c.getContext('2d').drawImage(p, 20, 8, 52, 62, 0, 0, 52, 62); return c; };
-const strand = ['A GOLD STRING', paint((g, x, y, f) => { for (let i = 0; i < 260; i += 4) { const X = Math.round((x + Math.sin(i / 26 + f) * 3) / 4) * 4; g.ctx.fillStyle = (i + f * 12) % 120 < 16 ? '#fff8d0' : '#f0b840'; g.ctx.fillRect(X, y - i - 4, 4, 4); } }), { n: 6, every: 8 }];
-
-const freight = k => paint((g, x, y) => { const p = L.STREAMS[6].p, [a, b] = L.along(p, k * 330), c = g.ctx; c.save(); c.beginPath(); c.rect(x - 40, y - 130, 80, 130); c.clip(); Tn.cargo(c, ws(), Math.round(a - x), Math.round(b - y + 60), 0, () => {}); c.restore(); });
+const freight = k => paint((g, x, y) => { const p = L.STREAMS[6].p, u = L.lengths(p).at(-1) * [0.2, 0.55, 0.85][k], [a, b] = L.along(p, u), c = g.ctx; c.save(); c.beginPath(); c.rect(x - 60, y - 170, 120, 170); c.clip(); Tn.cargo(c, ws(), Math.round(a - x), Math.round(b - y - 16), u / 2.4, () => {}); c.restore(); });
 
 // ---- what stands on the planet itself, picked out by the line it stands on
 const stands = (wy, camx, camy, set = null, wx = null, half = 200) => paint((g, x, y, f) => {
@@ -82,7 +73,6 @@ const school = (name, k) => [name, paint((g, x, y, f) => { for (let i = 0; i < 1
 const room = (name, k) => { const r = R.ROOMS[k], m = Rm.middle(k), cx = Math.round(m.x - 480), cy = Math.round(m.y - 320), top = r.y - 190 - cy;
   const how = inside('Fathom', { x: r.cx, y: r.y + r.h - 60 }, cx, cy, [r.x - 24 - cx, top, r.w + 48, r.h + 214]);
   return [name, f => { for (let i = 0; i < 40; i++) Rm.ready(k, 20); const c = how(f); if (c) { c.fx = c.width >> 1; c.fy = c.height; } return c; }, { k: 0.4 }]; };
-const mouth = ['THE MOUTH, INSIDE', f => { const A = F.Boss?.ARENA ?? { x: 19000, y: 7600 }; for (let i = 0; i < 20; i++) Bs.ready(30); const state = { ...ws(), t: 900 + f * 10, fight: null }, c = Object.assign(document.createElement('canvas'), { width: 960, height: 640 }), x = c.getContext('2d'), cx = A.x - 480, cy = A.y - 328; Bs.paint(x, state, cx, cy, state.t); Bs.standing(x, state, cx, cy, state.t).sort((a, b) => a.y - b.y).forEach(o => o.draw()); c.fx = 480; c.fy = 640; return c; }, { k: 0.4 }];
 
 // ---- what can be picked up
 const shells = R.SHELF.map((_, i) => [`NAME SHELL ${i + 1}`, () => Rm.shellPic(i), { d: 3 }]);
@@ -109,19 +99,6 @@ export default [
     foe('THE DEAF ONE', 'deaf', 'idle', { ear: 1 }, 2, 9), foe('DEAF ONE, ARM UP', 'deaf', 'raise', { t: 30 }), foe('DEAF ONE, SLAMMING', 'deaf', 'slam', { t: 4 }),
     foe('THE GLASS', 'glass', 'idle', {}, 6, 6, { air: 20 }), foe('GLASS, POINTING', 'glass', 'point', { a: 0, t: 30 }, 4, 6, { air: 20 }), foe('GLASS, SPREAD OPEN', 'glass', 'loose', { wide: 96 }, 6, 6, { air: 20 }),
     lying('PEARL IT LEAVES', (x, y) => ({ pearls: [{ x, y: y - FEET - 20 }] }), { n: 4, every: 8 }), lying('BURST, WHEN IT DIES', (x, y) => ({ t: 58, gone: [{ x, y: y - 60, t: 40 }] }), {}),
-  ]],
-  ['THE LAMP-EATER', SAND, [
-    foe('LAMP-EATER', 'eater', 'idle', {}, 2, 14), foe('LAMP-EATER, SUCKING', 'eater', 'suck', {}, 4, 6), foe('LAMP-EATER, SOFT', 'eater', 'dizzy', {}, 4, 7), foe('LAMP-EATER, BURSTING', 'eater', 'burst', { t: 40 }, 1, 14),
-    lying('ITS INK', (x, y) => ({ ink: [{ x, y: y - 34 }] }), {}),
-  ]],
-  ['THE OLD KEEPER', KELP, [
-    foe('KEEPER, ITS TOWER', 'keeper', 'idle'), foe('KEEPER, COME OUT', 'keeper', 'wake', { t: 10 }, 4, 6), foe('KEEPER, LAMP LIT', 'keeper', 'beam', {}, 2, 20), foe('KEEPER, LAMP OUT', 'keeper', 'dark', {}, 2, 20), beam,
-  ]],
-  ['THE FALSE LIGHT', DARK, [
-    ['THE FALSE LIGHT', paint((g, x, y, f) => { const q = [], c = g.ctx; artFathom.standing(g, { ...ws(), won: false, show: null, t: 900 + f * 16 }, Math.round(L.LIGHT.x - x), Math.round(L.LIGHT.y - y), 900 + f * 16, { x: -1e6, y: -1e6, keys: {} }, null, { players: {} }).filter(o => o.y === L.LIGHT.y - FEET).forEach(o => o.draw()); }), { n: 2, every: 16 }],
-    ['FALSE LIGHT, OPENING', paint((g, x, y, f) => { const t = 900 + f * 8; artFathom.standing(g, { ...ws(), won: false, show: { k: 'open', t: 110 + f * 12 }, t }, Math.round(L.LIGHT.x - x), Math.round(L.LIGHT.y - y), t, { x: -1e6, y: -1e6, keys: {} }, null, { players: {} }).filter(o => Math.abs(o.y - L.LIGHT.y) < 420 && !F.walkers(ws()).some(q => Math.abs(q.y - FEET - o.y) < 0.5)).sort((a, b) => a.y - b.y).forEach(o => o.draw()); }), { n: 4, every: 14 }],
-    ['ITS LAMP ROOM', stalk, { d: 4, n: 2, every: 10, air: 40 }], still('ITS UPPER JAW', own('jaw')), still('ITS TOOTH', () => w('tooth', 0)), still('BROKEN TOOTH 1', own('stump0')), still('BROKEN TOOTH 2', own('stump1')), still('BROKEN TOOTH 3', own('stump2')),
-    still('FALSE LAMP, LIT', own('lamp1')), still('FALSE LAMP, OUT', own('lamp0')), strand, still('THE FALSE LIGHT, CALM', own('face')),
   ]],
   ['KELP AND SEA GRASS', KELP, [...Ws('KELP', 'kelp', 4, 4), ...Ws('TALL KELP', 'tall', 4, 2), ...Ws('SEA GRASS', 'grass', 3, 4), ...Ws('WEED TUFT', 'weed', 3), ...Ws('SEA PEN', 'pen', 4, 2)]],
   ['CORALS', SAND, [...Ws('STAG CORAL', 'staghorn', 4), ...Ws('FAN WEED', 'fanweed', 4), ...Ws('TUBE CORAL', 'tubes', 4), ...Ws('BRAIN CORAL', 'brain', 4), ...Ws('ANEMONE', 'anemone', 4, 2), ...Ws('SHELF CORAL', 'shelf', 4), ...Ws('BARREL SPONGE', 'barrel', 4)]],
@@ -162,6 +139,6 @@ export default [
   ]],
   ['WATER ON THE MOVE', SAND, [current, ground, race, cold]],
   ['ROOMS OF LULL 1', null, [room('HALL OF NAMES, IN', 'hall'), room('SHELF OF SHELLS', 'hall2'), room('STRING HOUSE, IN', 'lamp'), room('THE LOOKOUT', 'lamp2'), room('TIDE SCHOOL, IN', 'school'), room("HEALER'S ROOM", 'healer'), room('NUMBER NINE, IN', 'whelk'), room('NUMBER NINE, UPSTAIRS', 'whelk2'), room("GRANNY PLEAT'S, IN", 'rib'), room("OLLO'S, IN", 'ollo')]],
-  ['ROOMS OF LULL 2', null, [room("CRUMB'S, IN", 'baker'), room('THE LEFT HOUSE, IN', 'empty'), room('BUD HOUSE, IN', 'buds'), room("GLIM'S, IN", 'glim'), room('GLASS HOUSE, IN', 'glass'), room('BOTTLE STORE, IN', 'store'), room('LAMP WORKS, IN', 'works'), room('LAST HOUSE, IN', 'last'), room('FIRE HUT, IN', 'fire'), room('GREAT LIGHTHOUSE, IN', 'tower'), mouth]],
-  ['THINGS TO FIND', null, shells],
+  ['ROOMS OF LULL 2', null, [room("CRUMB'S, IN", 'baker'), room('THE LEFT HOUSE, IN', 'empty'), room('BUD HOUSE, IN', 'buds'), room("GLIM'S, IN", 'glim'), room('GLASS HOUSE, IN', 'glass'), room('BOTTLE STORE, IN', 'store'), room('LAMP WORKS, IN', 'works'), room('LAST HOUSE, IN', 'last'), room('FIRE HUT, IN', 'fire'), room('GREAT LIGHTHOUSE, IN', 'tower')]],
+  ['THINGS TO FIND', null, [...shells, ['THE GREAT PEARL', () => Fo.greatPearl(), { d: 4 }]]],
 ];

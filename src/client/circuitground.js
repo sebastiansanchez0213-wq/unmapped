@@ -1,4 +1,4 @@
-// Circuitra's ground, 4 px a dot: lacquered board in panels, dunes of rust, drifts of ash, broken display glass, black
+// Circuitra's ground, 4 px a dot: lacquered board in panels, dunes of rust, drifts of ash, black
 // sand combed round the magnets; the coolant lakes in their crust of salt, and the electric sea. Painted in squares as
 // you come to them (dots.js `land`); what moves on it (light in the copper, sparks on the water, the haze) is drawn on top.
 
@@ -7,9 +7,9 @@ import * as C from '../sim/circuitra.js';
 import { MINT, PALE, night } from './circuitkit.js';
 
 const N = 32, HD = C.MH / 4, WD = C.MW / 4;
-export const SAND = '#504e82', ASH = '#8e8b98', GLASS = '#4f9a9e', RUST = '#b26c42', BOARD = '#2f7658';
+export const SAND = '#504e82', ASH = '#8e8b98', RUST = '#b26c42', BOARD = '#2f7658';
 /** The plain colour of each country's ground, by its number. */
-export const FLOOR = [SAND, ASH, GLASS, RUST, BOARD];
+export const FLOOR = [SAND, ASH, null, RUST, BOARD];
 const SALT = '#dfe6d8', WATER = '#35b2ca', WEAVE = ['#8a8f5c', '#7f8654'];
 
 let F = false, X0 = 0, Y0 = 0, stale = true; // is this planet mirrored; the square being painted
@@ -62,17 +62,6 @@ function ash(x, y) {
   if (f < 0.2 && (x + y) % 2 === 0) return '#7f7c8a';
   return hash(x >> 2, y >> 1, 51) < 0.01 ? '#66626f' : l & 1 ? '#8a8794' : ASH;
 }
-function glass(x, y) {
-  const S = 27, gx = Math.floor(x / S), gy = Math.floor(y / S); let d1 = 1e9, d2 = 1e9, id = 0, bx = 0, by = 0;
-  for (let j = -1; j < 2; j++) for (let i = -1; i < 2; i++) { const a = gx + i, b = gy + j, px = (a + 0.1 + hash(a, b, 52) * 0.8) * S, py = (b + 0.1 + hash(a, b, 53) * 0.8) * S, d = Math.abs(x - px) * 0.9 + Math.abs(y - py) * 1.1 + Math.max(Math.abs(x - px), Math.abs(y - py)) * 0.5; if (d < d1) { d2 = d1; d1 = d; id = hash(a, b, 54); bx = px; by = py; } else if (d < d2) d2 = d; }
-  const e = d2 - d1, up = (y - by) + (x - bx) < 0;
-  if (e < 1.7) return '#2f6a78';
-  if (id < 0.1) { const m = ((x % 6) + 6) % 6; return e < 4 ? '#3a5a70' : y % 5 === 0 ? '#33506a' : m < 2 ? '#5a5676' : m < 4 ? '#3f7478' : '#3d5f8c'; } // the pane is gone: rows of dead dots
-  if (e < 4 && up) return '#8ed0c8';
-  const c = id < 0.34 ? '#48908f' : id < 0.6 ? GLASS : id < 0.84 ? '#57a5a4' : '#4a92a4';
-  if (id > 0.93 && Math.abs(y - Math.round(by)) < 1 && hash(x >> 2, y, 55) > 0.2) return '#a4f8d4'; // a line that is still lit
-  return id > 0.4 && ((x + y) % 40 + 40) % 40 < 5 ? tone(c, 0.08) : c;
-}
 function sand(x, y) {
   const n = fbm(x * 0.5, y * 1.3, 30, 56); let c = n > 0.6 ? '#585690' : n < 0.4 ? '#494778' : SAND, best = null, rr = 1e9;
   for (const m of near) { const dx = x - m.x, dy = (y - m.y) * 1.35, r1 = m.up ? Math.hypot(dx, dy - m.a) : Math.hypot(dx - m.a, dy), r2 = m.up ? Math.hypot(dx, dy + m.a) : Math.hypot(dx + m.a, dy); if (r1 * r2 < rr) { rr = r1 * r2; best = [dx, dy, m]; } }
@@ -84,10 +73,9 @@ function sand(x, y) {
   } else if (n > 0.52 && n < 0.535) c = '#6663a0'; // long low dunes elsewhere
   return c;
 }
-const COUNTRY = [sand, ash, glass, rust, board];
-/** As seen in the dark, where `night` would light it by mistake or lose it: the panes of the glass country are deep teal, the black sand has its dunes. */
+const COUNTRY = [sand, ash, null, rust, board];
+/** As seen in the dark, where `night` would light it by mistake or lose it: the black sand has its dunes. */
 const SEEN = {
-  '#48908f': '#122e2e', [GLASS]: '#173939', '#57a5a4': '#1c4443', '#4a92a4': '#1a414d', [tone(GLASS, 0.08)]: '#234b49', [tone('#57a5a4', 0.08)]: '#285755', [tone('#4a92a4', 0.08)]: '#265462', [tone('#48908f', 0.08)]: '#1b3f3e', '#8ed0c8': '#3f8478', '#2f6a78': '#071012',
   [SAND]: '#1d2133', '#585690': '#23283d', '#494778': '#181b2a', '#3f3d6a': '#10121d', '#7471b0': '#3a4260', '#6663a0': '#2e344c',
 }, dim = (c, key) => SEEN[c] ?? warm(c, night(c, key));
 /** Rust and copper keep their warmth in the dark: c as it is, n as the night leaves it. */

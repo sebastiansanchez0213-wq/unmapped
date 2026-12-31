@@ -6,6 +6,7 @@ import { ITEMS } from './items.js';
 import { fbm, noise } from './smallplanet.js';
 import * as Aero from './aero.js';
 import * as Works from './works.js';
+import * as Car from './skycar.js';
 import { ask } from './choice.js';
 
 export const MW = 32000, MH = 26500; // the first four chains and their outlying isles; the far sky can be added back later (FAR_CHAINS)
@@ -369,8 +370,10 @@ function inReach(state, ws, player) {
   const deep = Works.reach(state, ws, player); // the story, the hatches and the Works under the city
   if (deep || Works.below(player.y)) return deep;
   const up0 = Aero.reach(state, player); // the sky city, and the cable up to it
+  if (up0?.kind === 'ride' && !up0.down && !Car.runs(ws)) return { ...up0, kind: 'car' }; // it does not run yet
   if (up0 || player.ride || player.hop || player.y < Aero.SKYLINE) return up0;
   if (player.launch || player.layer === 'float') return null; // you are in the air
+  const part = Car.reach(state, ws, player); if (part) return part; // something that has to do with the car's lost parts
   const up = player.layer === 'cloud', lift = up ? CLOUD_H : 0;
   for (let k = 0; k < FLIERS.length; k++) {
     const kind = FLIERS[k][0];
@@ -442,6 +445,7 @@ export function stormAuto(ws) {
   ws.kinds = [true, true, true, true];
   ws.rode = ws.floated = ws.city = true;
   Aero.grow(ws);
+  Car.grow(ws);
   Works.finish(ws);
   ws.reached = ws.reached.map(() => true);
   ws.seen = ws.seen.map(() => true);
@@ -502,12 +506,13 @@ export const stormloom = {
     delete player.peek;
     delete player.post;
     delete player.hop;
+    delete player.moth;
     tell(player, 'STORMLOOM: there is no ground here. Islands hang in the clouds, and everything that lives on them learned to fly.',
       'Bridges join the islands of a chain. Some chains lie out in the open sky, past the last bridge.',
       
       'One island to start with: berries, a pond, and the gas vents. Rope bridges lead west to a lantern marsh and east to a big island of glass.',
       'Gas vents breathe out round the rim. Stand on one when it erupts and it will throw you up to the clouds. At the edge of a cloud, press E to jump off and float softly back down.',
-      'North-east of your rocket a bubble car hangs on a cable. It goes up to a city that someone built in the sky.');
+      'North-east of your rocket a cable runs up to a city that someone built in the sky. The bubble car stands at the foot of it. It has not moved for a long time.');
   },
   walked() {},
   /** The choice after a boss: take its power into Cloud Shot, or not. */
@@ -530,6 +535,7 @@ export const stormloom = {
 
   tick(state, ws, out) {
     grown(ws);
+    Car.tick(state, ws, out);
     for (const p of Object.values(state.players)) if ((p.sky || p.layer || p.launch) && p.area !== 'planet') { delete p.sky; delete p.lift; delete p.wing; delete p.layer; delete p.launch; delete p.fall; }
     for (const p of out) {
       if (Aero.riding(ws, p)) continue; // on the cable, in a tube, mid-bounce or on the wheel
@@ -603,6 +609,7 @@ export const stormloom = {
     const t = inReach(state, ws, player);
     if (!t) return;
     if (t.kind.startsWith('w_')) return Works.act(state, ws, player, t, tell);
+    if (t.kind === 'car' || t.kind.startsWith('car_')) return Car.act(state, ws, player, t, tell);
     if (['ride', 'bubble', 'chat', 'keeper', 'enter', 'leave', 'sight', 'water', 'reel', 'do'].includes(t.kind)) return Aero.act(state, ws, player, t, tell);
     if (t.kind === 'watch') {
       const kind = FLIERS[t.k][0];
@@ -658,23 +665,18 @@ export const stormloom = {
     }
   },
 
+  /** Only what the planet needs: the car, the ride, the city's story, and Vesper last. */
   objectives: ws => {
     Aero.grow(ws);
-    const round = [0, 1, 2, 3, 4].filter(k => ws.seen[k]).length;
+    const w = Works.grow(ws), at = w.step, vesper = Works.stepOf('vesper'), beaten = at > vesper, now = Works.goal(ws)?.[0];
+    if (!ws.city && !beaten) return [...Car.rows(ws), ['RIDE UP TO THE SKY CITY', false], [Car.runs(ws) ? 'BEAT VESPER' : 'BEAT VESPER (SHUT: THE CAR MUST RUN)', false]];
+    const first = at > Works.STEPS.findIndex(s => s.mob), second = at > Works.STEPS.findLastIndex(s => s.mob), down = !!w.found || at > 0;
     return [
-      ...(ws.city && Works.goal(ws) ? [Works.goal(ws)] : []),
-      [ws.city ? 'RIDE THE BUBBLE CAR TO THE SKY CITY: DONE' : 'RIDE THE BUBBLE CAR UP TO THE SKY CITY', !!ws.city],
-      ...(ws.city ? [[`EXTRA: SKY PEARLS ${ws.pearls.length}/${Aero.PEARLS.length}`, ws.pearls.length >= Aero.PEARLS.length, true], [`EXTRA: THE FIVE GREAT SIGHTS (${ws.sights.length}/${Aero.MARKS.length})`, ws.sights.length >= Aero.MARKS.length, true],
-        [`EXTRA: TUBE STOPS VISITED (${ws.stops.length}/${Aero.STOPS.length})`, ws.stops.length >= Aero.STOPS.length, true], [`EXTRA: SKY FISH CAUGHT (${ws.fish.length}/${Aero.FISH.length})`, ws.fish.length >= Aero.FISH.length, true]] : []),
-      ...(MOUNTS_ON ? [[ws.tamed ? 'PICK SKYBERRIES: DONE' : `PICK SKYBERRIES (${Math.min(3, picked(ws))}/3)`, ws.tamed || picked(ws) >= 3],
-      [ws.tamed ? 'BEFRIEND THE CLOUDWING: DONE' : 'TAKE THEM TO THE CLOUDWING ON THE EAST SIDE', ws.tamed]] : []),
-      ...[1, 2].filter(c => c < CHAINS.length).map(c => ['CROSS THE ROPE BRIDGE TO ' + CHAINS[c] + ' (' + ['X', 'WEST', 'EAST'][c] + ')', !!ws.reached[c]]),
-      [ws.floated ? 'RIDE A GAS VENT UP AND FLOAT BACK DOWN: DONE' : ws.rode ? 'JUMP OFF THE CLOUD AND FLOAT DOWN' : 'RIDE A GAS VENT UP TO THE CLOUDS', !!ws.floated],
-      [`FIND THE LIFE OF THE CLOUDS (${CLOUD_KINDS.filter(k => ws.seen[k]).length}/${CLOUD_KINDS.length})`, CLOUD_KINDS.every(k => ws.seen[k])],
-      [`FIND THE LIFE OF THE MARSH AND THE GLASS (${GROUND_KINDS.filter(k => ws.seen[k]).length}/${GROUND_KINDS.length})`, GROUND_KINDS.every(k => ws.seen[k])],
-      [`WATCH THE FLYING LIFE NEARBY (${round}/5)`, round === 5],
-      ...(CHAINS.length > 1 ? [[`EXTRA: VISIT EVERY ISLE CHAIN (${count(ws.reached)}/${CHAINS.length})`, count(ws.reached) === CHAINS.length, true]] : []),
-      [`EXTRA: WATCH EVERY KIND OF FLIER (${KINDS.filter(k => ws.seen[k]).length}/${KINDS.length})`, KINDS.every(k => ws.seen[k]), true],
+      ['MEND THE BUBBLE CAR: DONE', true],
+      ['RIDE UP TO THE SKY CITY: DONE', true],
+      [down ? 'THE HATCH TO THE SEWERS: DONE' : 'FIND A HATCH IN THE STREET, DOWN TO THE SEWERS', down],
+      [first && second ? 'BEAT THE STILLERS: DONE' : down && now ? now : 'BEAT THE STILLERS', second],
+      [beaten ? 'BEAT VESPER: DONE' : second ? 'BEAT VESPER' : 'BEAT VESPER (SHUT: THE STILLERS FIRST)', beaten],
     ];
   },
   music: ws => {

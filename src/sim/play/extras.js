@@ -20,7 +20,7 @@ import { PLACE, at as circuitAt } from '../circuitra.js';
 import { geo as nullGeo, ROOM_X, ROOM_Y, ROOM_W, ROOM_H } from '../null.js';
 import * as City from '../nullcity.js';
 import * as G from '../gambit.js';
-import { SWITCHES, RUINS, clocks } from '../tempus.js';
+import { RUINS, clocks } from '../tempus.js';
 import * as Y from '../ysmere.js';
 import * as Pause from '../pause.js';
 import { trees, onRoute, BULBS_TO_TAME } from '../corona.js';
@@ -208,11 +208,10 @@ function* memories(h) {
 
 // ---- Flesheng: the Shokking ----
 
-function* shokking(h) {
+export function* shokking(h) {
   const ws = h.ws;
-  if (ws.shokkingBeaten) return;
+  if (ws.shokkingBeaten || !(ws.made || ws.hung)) return; // (no bait yet: play/flesheng.js makes it)
   h.never = (x, y) => Flesh.isSea(x, y);
-  ws.meat = Math.max(ws.meat ?? 0, 1);
   const [x, y] = King.stakeOf(ws);
   for (let go = 0; go < 6 && !ws.shokkingBeaten; go++) {
     yield* h.far({ x, y: y + 20 }, 36);
@@ -235,7 +234,7 @@ function* shokking(h) {
 
 // ---- Circuitra: the bug in the vault, played on the screen ----
 
-function* vault(h) {
+export function* vault(h) {
   const ws = h.ws, p = h.state.primer;
   // the lock wants ROOT's key in the bag: fetch it back down if it went up into cargo
   if (!ws.bugBeaten && !p.bag.includes('root_key') && p.cargo.includes('root_key')) {
@@ -374,12 +373,11 @@ function* strider(h) {
 
 function* pauseFight(h) {
   const ws = h.ws;
-  for (let go = 0; go < 6 && !ws.gotCore; go++) {
-    if (!ws.freeze) {
-      const s = h.closest(SWITCHES.map(p => xy(p, 20)));
-      yield* h.far(s, 14); // (a switch answers within 40)
-      yield* h.use();
-    }
+  const auto = h.state.auto, was = auto?.extras;
+  if (auto) auto.extras = true; // (nothing hurts the self-player in this fight, as in the second round)
+  for (let go = 0; go < 6 && !Y.isBack(ws); go++) { // the last jump: he comes half way
+    if (!ws.freeze && !(ws.ys.quake > 0)) yield* holdAt(h, Y.SWITCH, () => ws.ys.quake > 0, 40, 200);
+    for (let t = 0; t < 800 && ws.ys.quake > 0 && !ws.freeze; t++) { h.keys(); yield; }
     for (let t = 0; t < 40000 && ws.freeze?.boss; t++) {
       const b = ws.freeze.boss, me = h.me;
       if (b.state === Pause.EXPOSED) {
@@ -390,20 +388,19 @@ function* pauseFight(h) {
       yield;
     }
     yield* h.wait(60);
-    for (let i = 0; i < 3 && ws.freeze; i++) {
-      yield* h.far(h.closest(SWITCHES.map(p => xy(p, 20))), 14);
-      yield* h.use();
-      yield* h.wait(30);
-    }
+    if (h.me.choice) yield* h.answer(0);
+    for (let t = 0; t < 700 && ws.freeze && !ws.freeze.boss; t++) { h.keys(); yield; }
+    for (let t = 0; t < 400 && ws.pauseBeaten && ws.ys.quake > 0; t++) { h.keys(); yield; }
   }
+  if (auto) auto.extras = was;
 }
 
-function* ysmere(h) {
+export function* ysmere(h) {
   const ws = h.ws, s = ws.ys;
-  h.never = null;
+  h.never = (x, y) => Y.sinking(s, x, y);
+  if (Y.isBack(ws)) return;
   const fountain = { x: Y.FX, y: Y.CITY_Y + Y.CITY_H / 2 };
 
-  yield* pauseFight(h);
   /** Hold E at a clock until `most` is wound, let go, and wait out the rewind. */
   function* rewind(clock) {
     const t0 = () => ws.time[h.me.id];
@@ -424,7 +421,7 @@ function* ysmere(h) {
       return;
     }
   }
-  for (let i = 0; i < RUINS.length && !ws.ruinOpen.some(Boolean); i++) {
+  for (let i = 0; i < RUINS.length && s.stage < 2 && !ws.ruinOpen.some(Boolean); i++) {
     const [x, y] = RUINS[i], near = clocks.slice().sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0];
     yield* h.far(near, 100);
     yield* h.far({ x, y: y + 150 }, 60);
@@ -446,7 +443,7 @@ function* ysmere(h) {
   function* turn(era) {
     for (let i = 0; i < 4 && s.era !== era; i++) {
       yield* holdAt(h, Y.SWITCH, () => s.quake > 0, 40, 200);
-      for (let t = 0; t < 1400 && s.quake > 0; t++) { h.keys(); yield; }
+      for (let t = 0; t < 1600 && s.quake > 0; t++) { h.keys(); yield; }
       yield* h.wait(40);
     }
   }
@@ -464,7 +461,7 @@ function* ysmere(h) {
     }
     yield* tap(h, fountain, () => s.gotHeart, 120);
   }
-  if (!s.heartSet) yield* h.far({ x: Y.GATE_X, y: fountain.y }, 60, () => s.heartSet);
+  yield* pauseFight(h);
 }
 
 // ---- heaven ----
@@ -512,7 +509,7 @@ export function* spark(h) {
 // ---- each planet ----
 
 const OWN = {
-  Derma: [oddities, skin, h => folk(h, 'Derma')],
+  Derma: [oddities, skin],
   Lethe: [memories, h => folk(h, 'Lethe')],
   Circuitra: [vault],
   Flesheng: [shokking],

@@ -69,14 +69,13 @@ export const FLOWS = [
   { p: [[8130, 3540], [8270, 3760], [8210, 4030], [8080, 4200]], on: () => true },
 ];
 /** Streams over the roofs: swim in anywhere and they take you along, swim out sideways anywhere. Each has a name, on a post at its start. */
-const lying = ws => ws.step === 5 && !ws.won && !ws.minis?.eater?.done; // (the lamp-eater lies in the warm water, and stops it)
 export const STREAMS = [
   { n: 'HOME CURRENT', to: 'TO THE BIG SHELLS', p: [[1770, 5450], [2350, 5240], [3000, 5330], [3700, 5120], [4400, 5200], [4900, 4940], [5400, 4800], [5850, 4700], [6150, 4560], [6370, 4400]] },
   { n: 'SONG CURRENT', to: 'TO THE KELP FOREST', p: [[6690, 6160], [6260, 5900], [5980, 5330], [5700, 4760], [5760, 4180], [5610, 3620], [5560, 3230]] },
-  { n: 'OLD CURRENT', to: 'TO THE CHIMNEYS', p: [[8470, 1880], [8700, 2600], [8740, 3500], [8640, 4500], [8520, 5250], [8560, 6150], [8250, 7000], [7560, 7560], [6700, 7950], [5900, 8120], [5420, 8420]], on: ws => ws.step >= 4 && !lying(ws) },
-  { n: 'WARM CURRENT', to: 'TO THE HALL OF NAMES', p: [[7640, 8340], [7680, 7600], [7330, 6900], [7130, 6120], [6640, 5480]], on: ws => ws.step >= 4 && !lying(ws) },
+  { n: 'OLD CURRENT', to: 'TO THE CHIMNEYS', p: [[8470, 1880], [8700, 2600], [8740, 3500], [8640, 4500], [8520, 5250], [8560, 6150], [8250, 7000], [7560, 7560], [6700, 7950], [5900, 8120], [5420, 8420]], on: ws => ws.step >= 4 },
+  { n: 'WARM CURRENT', to: 'TO THE HALL OF NAMES', p: [[7640, 8340], [7680, 7600], [7330, 6900], [7130, 6120], [6640, 5480]], on: ws => ws.step >= 4 },
   { n: 'EAST CURRENT', to: 'TO THE TRENCH', p: [[6830, 5650], [7350, 5690], [8060, 5690], [8700, 5680], [9180, 5590]] }, // the way everybody goes
-  { n: 'WAY BACK', to: 'TO THE TOWN', p: [[14480, 5480], [13500, 5330], [12300, 5520], [11200, 5380], [10200, 5540], [9000, 5400], [8060, 5640]], on: ws => !!ws.won },
+  { n: 'WAY BACK', to: 'TO THE TOWN', p: [[14480, 5480], [13500, 5330], [12300, 5520], [11200, 5380], [10200, 5540], [9000, 5400], [8060, 5640]], on: ws => !!ws.won || ws.step >= 7 },
   { n: 'LIGHT CURRENT', to: 'TO THE LAMP WORKS', p: [[5360, 3330], [5060, 3700], [4880, 4180], [5020, 4600], [5560, 4570], [6250, 4620], [6900, 4570], [7230, 4740], [7270, 4960]] }, // the buds go down it to be bottled, and the bottles to be made into lamps
   { n: 'BONE CURRENT', to: 'TO THE LONG BONES', p: [[2650, 5900], [2380, 6450], [2260, 7050], [2380, 7650], [2640, 8200], [2760, 8600]] },
   { n: 'LOW CURRENT', to: 'TO THE CHIMNEYS', p: [[2980, 8740], [3500, 8500], [4250, 8360], [5020, 8400]] },
@@ -101,7 +100,7 @@ export const SHELTERS = [ // [kind, x, ground line, how far its shade reaches, v
   ['skull', 10960, 5560, 300, 0], ['tooth', 11000, 6350, 210, 1], ['tooth', 11050, 4760, 210, 3], ['boulder', 11500, 5240, 240, 1], ['boulder', 11530, 6080, 240, 2], ['tooth', 12010, 5700, 220, 0], ['tooth', 12060, 4900, 210, 2], ['skull', 12090, 6620, 280, 0],
   ['tooth', 12560, 5290, 220, 1], ['tooth', 12600, 6180, 220, 3], ['boulder', 13040, 5770, 230, 3], ['tooth', 13080, 4980, 210, 0], ['tooth', 13120, 6560, 210, 2], ['tooth', 13560, 5370, 210, 2], ['tooth', 13590, 6090, 210, 1], ['tooth', 14060, 5690, 210, 0], ['tooth', 14090, 5080, 200, 3], ['tooth', 14100, 6350, 200, 2],
 ];
-export const MOUTHS = 400; // how near the light the sand opens
+export const UNDER = 420; // how near the old beacon its beam goes over your head
 
 // ---- what stands where: { k kind, v which, x, y ground line, hw half width and up depth of the solid part }
 export const HOUSES = [], THINGS = [], FOLK = [];

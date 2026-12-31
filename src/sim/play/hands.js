@@ -47,7 +47,7 @@ export function makeHands(state, send, id = 1) { // id: whose walking it is (1 y
       }
       const way = me().drift, lead = 16; // riding with way on you: steer for where it is already carrying you
       const dx = p.x - me().x - (way ? way.x * lead : 0), dy = p.y - me().y - (way ? way.y * lead : 0), s = h.slack();
-      const run = !me().winded && Math.hypot(dx, dy) > h.pace() * 6;
+      const run = !h.soft && !me().winded && Math.hypot(dx, dy) > h.pace() * 6; // (soft: on Hush, where running is heard)
       if (Math.abs(dx) > s && (Math.abs(dx) >= Math.abs(dy) || Math.abs(dy) <= s)) h.keys(Math.sign(dx), 0, false, run);
       else if (Math.abs(dy) > s) h.keys(0, Math.sign(dy), false, run);
       else h.keys();

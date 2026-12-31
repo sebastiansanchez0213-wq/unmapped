@@ -1,6 +1,6 @@
 // What the rest of the client needs to know about Fathom: its map colours, hints, planet picture, card and songs.
-// One tune runs through all three pieces: the way home. The town hums it, the light sings it back a little wrong,
-// and in the fight it is taken back.
+// One tune runs through both pieces: the way home. The town hums it, the light sings it back a little wrong,
+// and when the great lamp is lit it is only the town's again.
 
 const bars = (...b) => b.join(' | ');
 const sec = (name, prog, lead, more = {}) => ({ name, prog, lead, ...more });
@@ -10,9 +10,6 @@ const HOME_B = bars('B5:4 A5:2 G5:4 E5:2', 'F#5:6 D5:6', 'E5:4 F#5:2 G5:4 E5:2',
 const HOME_C = bars('D5:4 B4:2 G4:4 A4:2', 'A4:6 F#4:2 D4:4', 'G4:4 B4:2 E5:4 D5:2', 'E5:6 G5:6', 'D5:4 B4:2 G4:6', 'C5:4 B4:2 A4:6', 'F#4:4 A4:2 D5:6', 'G4:10 r:2');
 const FAR_A = bars('D5:6 B4:2 G4:8', 'A4:4 G4:4 E4:8', 'C5:6 E5:2 A4:8', 'B4:8 D#5:4 r:4', 'D5:6 B4:2 G5:8', 'G5:4 Eb5:4 C5:8', 'D5:6 B4:2 G4:8', 'F#4:8 r:8');
 const FAR_B = bars('E5:12 C5:4', 'B4:12 r:4', 'A4:6 C5:2 F5:8', 'D#5:10 r:6');
-const BITE_A = bars('E4:2 G4:2 B4:2 E5:4 D5:2 B4:4', 'G5:4 F#5:2 E5:4 B4:2 r:4', 'C5:2 E5:2 G5:2 C6:4 B5:2 G5:4', 'F#5:4 D#5:4 B4:6 r:2', 'E5:2 G5:2 B5:2 E6:4 D6:2 B5:4', 'D6:4 B5:2 G5:4 D5:4 r:2', 'C6:3 A5:3 F#5:2 C5:3 A4:3 r:2', 'B4:4 D#5:4 F#5:4 A5:4');
-const BITE_B = bars('B4:12 r:4', 'C5:12 r:4', 'B4:4 E5:12', 'F5:12 r:4');
-const BITE_C = bars('D5:6 B4:2 G4:4 A4:4', 'A4:8 F#4:4 D4:4', 'G4:6 B4:2 E5:4 D5:4', 'C5:8 E5:8', 'D5:6 B4:2 G5:4 F#5:4', 'D5:8 F#5:8', 'E5:6 G5:2 E5:4 C5:4', 'D#5:8 F#5:4 r:4');
 
 export const FATHOM = {
   tone: [[18, 58, 134], [52, 60, 172]],
@@ -23,9 +20,9 @@ export const FATHOM = {
     [['PICKING SONG'], 'E AT THE CHOIR HEARS IT AGAIN. WATCH WHO RISES. EACH BELL HAS ITS SINGER\'S COLOUR.'],
     [['GLIM'], 'NO KICKING. STAY NEAR HER. IF THE BUDS SHUT, WAIT A MOMENT.'],
     [['CHIMNEYS'], 'HANG OVER A CHIMNEY TILL IT BLOWS, THEN SWIM TO THE NEXT LEDGE WHILE YOU ARE UP.'],
-    [['LAMP-EATER'], 'WHEN IT BREATHES IN, SWIM AWAY. CUT IT WHILE ITS BELLY SHINES.'], [['DARK LAMPS', 'HALL OF NAMES'], 'A CHILD HAS THE MOTHER\'S SHAPE AND THE FATHER\'S PATTERN. THE SHELLS ARE UPSTAIRS.'],
-    [['PALE PLAIN', 'SHADE'], 'WAIT BEHIND THE BIG BONES. SWIM ON WHEN THE LIGHT HAS JUST GONE BY.'],
-    [['BITE', 'STRING', 'LIGHTHOUSE'], 'IT BITES THE BRIGHTEST LIGHT. PUT A LAMP BY A GOLD STRING AND GET AWAY.'],
+    [['DARK LAMPS', 'HALL OF NAMES'], 'A CHILD HAS THE MOTHER\'S SHAPE AND THE FATHER\'S PATTERN. THE SHELLS ARE UPSTAIRS.'],
+    [['PALE PLAIN', 'SHADE'], 'WAIT BEHIND THE BIG BONES. SWIM ON WHEN THE LIGHT HAS JUST GONE BY. PRESS E AT THE FAR LAMP.'],
+    [['GREAT LAMP', 'LIGHTHOUSE SQUARE'], 'RIDE THE WAY BACK INTO TOWN. GO INTO THE GREAT LIGHTHOUSE AND PRESS E AT THE LAMP.'],
   ],
   ball: {
     style: [[18, 58, 134, 255], [108, 190, 255, 255], 'THE TOWN THAT MAKES LIGHT'],
@@ -44,11 +41,10 @@ export const FATHOM = {
       box(10, 5, 4, 8, [52, 68, 150]); box(9, 11, 6, 2, [36, 46, 112]); box(10, 7, 4, 1, [104, 134, 208]); box(11, 9, 1, 2, [32, 18, 36]); // the tower
       box(9, 1, 6, 4, [255, 168, 70]); box(10, 1, 4, 3, [255, 224, 140]); box(11, 2, 2, 1, [255, 250, 220]); box(9, 0, 6, 1, [92, 46, 66]); box(0, 5, 9, 1, [240, 184, 64]);
       for (const [x, c] of [[1, [70, 110, 214]], [4, [112, 90, 210]], [7, [96, 190, 255]]]) { box(x, 9, 2, 3, c); box(x, 9, 2, 1, [206, 228, 255]); box(x + 1, 9, 1, 1, [16, 26, 42]); }
-      box(8, 13, 1, 2, [120, 116, 120]); box(15, 12, 1, 3, [120, 116, 120]); box(12, 14, 2, 2, [120, 116, 120]); // teeth, just showing
     },
   },
   menu: [[38, 108, 116], [224, 104, 72], [255, 214, 130]],
-  songs: { fathom: 'Everybody Is Swimming Home', fathom_plain: 'The Light Knows Your Name', fathom_boss: 'The Lighthouse Is Hungry' },
+  songs: { fathom: 'Everybody Is Swimming Home', fathom_plain: 'The Light Knows Your Name' },
   pieces: {
     fathom: {
       title: 'Everybody Is Swimming Home', bpm: 78, steps: 12, hall: 0.5, loud: 0.12, feel: 1.3, voices: { lead: 'accordion', pad: 'choir', bass: 'upright', arp: 'marimba', counter: 'glass' },
@@ -66,16 +62,6 @@ export const FATHOM = {
         sec('a', 'Em C Am B Em Cm G B', FAR_A, { bass: 'long', arp: 'broken:4:12', drums: 'deep' }),
         sec('b', 'Am Em F B', FAR_B, { v: { lead: 'choir' }, bass: 'root', arp: 'roll:4:12', drums: 'far' }),
         sec('a2', 'Em C Am B Em Cm G B', FAR_A, { v: { lead: 'accordion' }, bass: 'long', arp: 'broken:4:0', drums: 'far' }),
-      ],
-    },
-    fathom_boss: {
-      title: 'The Lighthouse Is Hungry', bpm: 138, hall: 0.4, loud: 0.14, voices: { lead: 'brass', pad: 'organ', bass: 'contra', arp: 'pluck', counter: 'choir' },
-      drums: { chase: { taiko: 'x..x..x.x..x..o.', shaker: 'o.o.o.o.o.o.o.o.' }, breath: { heart: 'x.......x.......', tick: '....o.......o...' }, home: { kick: 'x.....x.x.....x.', snare: '....x.......x...', taiko: 'x..x..x.x..x..x.', shaker: 'oooooooooooooooo' } }, mix: { pad: 0.4 },
-      sections: [
-        sec('a', 'Em Em C B Em G F#dim B', BITE_A, { pad: 'stab', bass: 'gallop', arp: 'up:2:0', drums: 'chase', hit: 'boom' }),
-        sec('b', 'Em F Em F', BITE_B, { v: { lead: 'choir' }, bass: 'pulse', drums: 'breath', riser: true }), // it breathes in
-        sec('c', 'G D Em C G Bm C B', BITE_C, { v: { lead: 'horn' }, double: { voice: 'brass', shift: 12, gain: 0.4 }, bass: 'gallop', arp: 'broken:2:0', drums: 'home', vol: 1.08, hit: 'crash' }), // the tune, taken back
-        sec('a2', 'Em Em C B Em G F#dim B', BITE_A, { v: { lead: 'violin' }, pad: 'stab', bass: 'pulse', arp: 'up:2:0', drums: 'chase' }),
       ],
     },
   },

@@ -1,5 +1,5 @@
-// The Pause (PauseBoss.drawGround, drawFx, drawSpider, drawHud), the ghosts (Allay.sprite), the freeze switches, the
-// Fragsense and the time belt, drawn as the game draws them. The spider's walking legs are worked out here: they are
+// The Pause (PauseBoss.drawGround, drawFx, drawSpider, drawHud) and
+// the time belt, drawn as the game draws them. The spider's walking legs are worked out here: they are
 // only looks.
 
 import { VIEW_W as W, VIEW_H as H } from '../sim/space.js';
@@ -120,24 +120,10 @@ function walkLegs(b, ws) {
 
 // ---- under the players ----
 
-const SWITCH_ART = ['..##..', '.#==#.', '.#~~#.', '#=~~=#', '##==##', '######'];
-
 export function paintTime(g, ws, camX, camY, clock) {
   const sx = x => Math.round(x - camX), sy = y => Math.round(y - camY);
   const on = (x, y, pad) => x > camX - pad && x < camX + W + pad && y > camY - pad && y < camY + H + pad;
   return {
-    switches(spots) {
-      for (const [x, y] of spots) {
-        if (!on(x, y, 60)) continue;
-        apart(`time switch ${x},${y}`, () => {
-        SWITCH_ART.forEach((row, j) => [...row].forEach((c, i) => {
-          if (c === '.') return;
-          g.color(c === '#' ? rgb(34, 30, 42) : c === '=' ? rgb(206, 198, 186) : ws.freeze ? rgb(90, 110, 140) : rgb(150, 210, 255));
-          g.fill(sx(x - 18) + i * 6, sy(y - 36) + j * 6, 6, 6);
-        }));
-        });
-      }
-    },
     arena() {
       const f = ws.freeze, b = f?.boss;
       for (const s of f?.scraps ?? []) {
@@ -208,100 +194,14 @@ export function paintTime(g, ws, camX, camY, clock) {
         g.color(200, 190, 240); g.fill(x - 8, y - h - 8, 16, 8);
       }
     },
-    ghosts(homes) {
-      if (ws.freeze) return; // off the ground while time holds still
-      for (const h of homes) {
-        if (!ws.ghosts[h.k] && !on(h.x, h.y, 60)) continue;
-        const at = T.ghostAt(ws, h);
-        if (at.mood === T.HIDDEN || !on(at.x, at.y, 40)) continue;
-        apart(`time ghost ${h.k}`, () => {
-        const bob = Math.sin((ws.ghostClock + h.k * 17) * 0.08) * 3;
-        const image = ghostSprite(h, at.mood, Math.floor(ws.ghostClock / 6) % 5);
-        g.ctx.globalAlpha = at.mood === T.FADING ? Math.max(0, Math.min(1, at.left / 100)) : 1;
-        g.ctx.drawImage(image, sx(at.x) - 21, sy(at.y - bob) - 21, 42, 42);
-        g.ctx.globalAlpha = 1;
-        });
-      }
-    },
-    fragsense() {
-      const f = ws.freeze;
-      for (const q of f?.frags ?? []) {
-        const warn = !!q.tamed && !!f.boss && Math.hypot(f.boss.eyeX - q.x, f.boss.eyeY - q.y) < T.PAUSE_WARN;
-        apart(`fragsense ${(f.frags).indexOf(q)}`, () => g.ctx.drawImage(fragsense(warn), sx(q.x) - 16, sy(q.y) - 18));
-      }
-    },
   };
 }
 
-// ---- the ghosts and the Fragsense: little pictures, made once ----
-
+/** A little picture painted with put(x, y, colour, wide, high). */
 function canvas(w, h, paint) {
-  const c = document.createElement('canvas');
-  c.width = w;
-  c.height = h;
-  const ctx = c.getContext('2d');
-  paint((x, y, colour, bw = 1, bh = 1) => { ctx.fillStyle = colour; ctx.fillRect(x, y, bw, bh); });
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const ctx = c.getContext('2d'); paint((x, y, colour, bw = 1, bh = 1) => { ctx.fillStyle = colour; ctx.fillRect(x, y, bw, bh); });
   return c;
-}
-
-const ghosts = new Map();
-function ghostSprite(h, mood, shift) {
-  const key = `${h.k},${mood},${shift}`;
-  let image = ghosts.get(key);
-  if (image) return image;
-  const inside = (x, y) => {
-    const cx = 13.5, cy = 1 + h.half;
-    if (y <= cy) return y >= 1 && (x - cx) ** 2 + (cy - y) ** 2 <= h.half * h.half;
-    if (Math.abs(x - cx) > h.half) return false;
-    const bottom = cy + h.body;
-    if (y <= bottom) return true;
-    const left = Math.round(cx - h.half);
-    return y <= (mod(x - left + shift, 5) < 2 ? bottom + 4 : bottom + 1);
-  };
-  const solid = (x, y) => x >= 0 && y >= 0 && x < 28 && y < 28 && inside(x, y);
-  image = canvas(28, 28, put => {
-    const body = rgb(Math.round(222 - 72 * h.shade), Math.round(242 - 37 * h.shade), Math.round(255 - 10 * h.shade), 140);
-    for (let y = 0; y < 28; y++) {
-      for (let x = 0; x < 28; x++) {
-        if (!solid(x, y)) continue;
-        const rim = !solid(x - 1, y) || !solid(x + 1, y) || !solid(x, y - 1) || !solid(x, y + 1);
-        put(x, y, rim ? rgb(60, 110, 200, 240) : body);
-      }
-    }
-    const eye = rgb(250, 252, 255);
-    if (mood === T.HAPPY) for (const [x, y] of [[10, 14], [11, 13], [12, 14], [16, 14], [17, 13], [18, 14]]) put(x, y, eye);
-    else if (mood === T.SCARED) { put(9, 11, eye, 3, 3); put(17, 11, eye, 3, 3); put(8, 10, rgb(200, 240, 255, 110), 1, 5); put(20, 10, rgb(200, 240, 255, 110), 1, 5); }
-    else if (mood === T.ANGRY) for (const [x, y] of [[10, 12], [11, 13], [12, 14], [16, 14], [17, 13], [18, 12]]) put(x, y, rgb(255, 215, 200));
-    else {
-      const top = 1 + h.half + 1;
-      const [dy, w, tall] = [[0, 2, 2], [0, 2, 3], [-1, 1, 4], [1, 1, 1], [1, 3, 1]][h.eyes];
-      put(9, top + dy, eye, w, tall);
-      put(17, top + dy, eye, w, tall);
-    }
-  });
-  ghosts.set(key, image);
-  return image;
-}
-
-const frags = {};
-function fragsense(warn) {
-  return (frags[warn] ??= canvas(32, 36, put => {
-    const wing = warn ? rgb(230, 70, 70) : rgb(196, 150, 255), vein = warn ? rgb(150, 30, 40) : rgb(120, 80, 200), rim = rgb(40, 20, 60), skin = rgb(236, 200, 170);
-    const sq = v => v * v;
-    for (let y = 0; y < 18; y++) {
-      for (let x = 0; x < 16; x++) {
-        let c = null;
-        const u = Math.min(sq((x - 4) / 4.2) + sq((y - 6) / 4.6), sq((x - 11) / 4.2) + sq((y - 6) / 4.6));
-        const l = Math.min(sq((x - 4) / 3.4) + sq((y - 11) / 2.6), sq((x - 11) / 3.4) + sq((y - 11) / 2.6));
-        if (u <= 1 || l <= 1) { const best = Math.min(u, l); c = best < 0.5 ? vein : best > 0.85 ? rim : wing; }
-        if (sq((x - 7.5) / 2) + sq((y - 3) / 2) <= 1) c = (x === 6 || x === 9) && y === 3 ? rim : skin;
-        if ((x === 7 || x === 8) && y >= 5 && y <= 12) c = skin;
-        if ((x === 6 || x === 9) && y >= 5 && y <= 12) c = rim;
-        if ((x === 7 || x === 8) && y >= 13 && y <= 16) c = rim;
-        if (c) put(x * 2, y * 2, c, 2, 2);
-      }
-    }
-  }));
 }
 
 // ---- over everything: the spider ----
@@ -421,7 +321,7 @@ function gear(g, cx, cy, r, ang, alpha) {
 export function skyTime(g, ws, camX, camY, player) {
   const f = ws.freeze;
   if (!f) return timeFilm(g, ws);
-  g.color(150, 140, 200, 40);
+  g.color(...(f.city ? [112, 108, 128, 96] : [150, 140, 200, 40])); // (in Ysmere the colours go dull)
   g.fill(0, 0, W, H);
   const b = f.boss;
   if (b && legs?.feet) {

@@ -12,25 +12,25 @@ import { shade } from './bonelandart.js';
 import { apart } from './apart.js';
 
 /** How many go together, how far they roam (px), and how wide a shadow. */
-const HERD = { strider: [2, 4, 300, 76], beetle: [3, 6, 170, 48], crab: [2, 4, 150, 54], wader: [2, 5, 220, 44], skimmer: [1, 3, 620, 60], spring: [2, 4, 330, 48], slab: [1, 2, 170, 180], bell: [2, 3, 240, 90], purse: [2, 3, 150, 78], drift: [1, 2, 520, 90],
-  tall: [1, 2, 460, 84], train: [1, 2, 560, 150], wheel: [1, 3, 640, 108], chimney: [1, 3, 200, 108], triple: [1, 3, 640, 96], yoke: [1, 2, 340, 264], knot: [1, 2, 200, 300] };
+const HERD = { wader: [2, 5, 220, 44], spring: [2, 4, 330, 48], slab: [1, 2, 170, 180], bell: [2, 3, 240, 90], purse: [2, 3, 150, 78], drift: [1, 2, 520, 90],
+  tall: [1, 2, 460, 84], train: [1, 2, 560, 150], chimney: [1, 3, 200, 108], triple: [1, 3, 640, 96], yoke: [1, 2, 340, 264], knot: [1, 2, 200, 300] };
 const LIVES = {
-  Osseon: (x, y) => (O.water(x, y) || O.cityAt(x, y) ? null : O.amount(O.BLUE, x, y) > 0.5 ? ['crab', 'wader', 'wader', 'skimmer'] : ['strider', 'beetle', 'strider', 'skimmer', 'beetle']),
-  Tempus: (x, y) => { if (cityDist(x, y) < 460) return null; const w = Land.water(x, y); if (w > -160) return w < 60 && ['bell', 'purse', 'knot', 'bell']; const b = T.biomeAt(x, y); return b === T.STONE ? ['spring', 'chimney', 'tall', 'spring', 'slab', 'chimney'] : b === T.RIVER ? ['yoke', 'triple', 'drift', 'yoke', 'triple', 'train'] : ['wheel', 'slab', 'drift', 'wheel', 'train', 'spring', 'tall']; },
+  Osseon: (x, y) => (O.water(x, y) || O.cityAt(x, y) ? null : ['wader']),
+  Tempus: (x, y) => { if (cityDist(x, y) < 460) return null; const w = Land.water(x, y); if (w > -160) return w < 60 && ['bell', 'purse', 'knot', 'bell']; const b = T.biomeAt(x, y); return b === T.STONE ? ['spring', 'chimney', 'tall', 'spring', 'slab', 'chimney'] : b === T.RIVER ? ['yoke', 'triple', 'drift', 'yoke', 'triple', 'train'] : ['slab', 'drift', 'train', 'spring', 'tall']; },
 };
 const WORLD = { Osseon: O.osseon, Tempus: T.tempus }, CELL = 680, PACE = 420, herds = new Map();
 function herdIn(name, ws, i, j) {
   const key = `${name} ${i},${j}`; let h = herds.get(key); if (h !== undefined) return h; h = null;
-  if (hash(i, j, 801) < (name === 'Tempus' ? 0.6 : 0.72)) {
+  if (hash(i, j, 801) < (name === 'Tempus' ? 0.6 : O.amount(O.BLUE, (i + 0.5) * CELL, (j + 0.5) * CELL) > 0.5 ? 0.42 : 0.18)) {
     const x = (i + 0.2 + hash(i, j, 802) * 0.6) * CELL, y = (j + 0.2 + hash(i, j, 803) * 0.6) * CELL, open = (u, v) => !WORLD[name].solid(ws, u, v, null) && !!LIVES[name](u, v), kinds = open(x, y) && LIVES[name](x, y);
     if (kinds) { const k = kinds[Math.floor(hash(i, j, 804) * kinds.length)], [a, b] = HERD[k]; h = { k, x, y, open, n: a + Math.floor(hash(i, j, 805) * (b - a + 1)), s: i * 131 + j * 17 }; }
   }
   if (herds.size > 1500) herds.clear(); herds.set(key, h); return h;
 }
 /** How high the flying ones are, in px. */
-const AIR = { skimmer: 74, drift: 84, tall: 90, train: 104 }, SLOW = { slab: 14, bell: 14, drift: 18, tall: 18, train: 18, chimney: 22, yoke: 13, knot: 10 }, OURS = new Set(TIME_KINDS);
-/** The two that roll: how many px it is from one foot to the next. */
-const ROLL = { wheel: 66, triple: 218 };
+const AIR = { drift: 84, tall: 90, train: 104 }, SLOW = { slab: 14, bell: 14, drift: 18, tall: 18, train: 18, chimney: 22, yoke: 13, knot: 10 }, OURS = new Set(TIME_KINDS);
+/** The one that rolls: how many px it is from one foot to the next. */
+const ROLL = { triple: 218 };
 /** Where the n-th of a herd is at `clock`: it goes to a new place, then stays there a while. */
 function where(h, n, clock) {
   const at = clock + hash(h.s, n, 806) * PACE * 9, seg = Math.floor(at / PACE), t = Math.min(1, (at / PACE - seg) / 0.55), fly = AIR[h.k] !== undefined, far = HERD[h.k][2];

@@ -3,7 +3,8 @@
 import { FOOT, blocked, rocky, level, TRAILS, RESTS, RASPS, country, wet, tile } from './hushmap.js';
 
 /** ws.step: which part of the story comes next. */
-export const S = { CUB: 0, FRUIT: 1, RIVER: 2, BURL: 3, GLASS: 4, MUTE: 5, VIOLET: 6, HOLLOW: 7, VALLEY: 8, QUIET: 9, AWAKE: 10 };
+/** (ws.deep goes from HOLLOW to AWAKE by itself: what lies west of the violet wood is there for whoever wants it.) */
+export const S = { CUB: 0, FRUIT: 1, RIVER: 2, BURL: 3, MUTE: 4, VIOLET: 5, GLASS: 6, HOLLOW: 7, VALLEY: 8, CORDS: 9, AWAKE: 10, RUN: 20, END: 21 };
 export const WILD_HP = 5; // hearts, out in the wild
 
 export const RUN_R = 420, WALK_R = 90, DARK_WALK_R = 170, POD_R = 620, BELL_R = 900;
@@ -29,7 +30,7 @@ export function carry(ws, x, y) {
   const c = country(x, y); if (c === 'mute') return 0; if (c === 'violet') return 1.7; if (c === 'high') return gust(ws).on ? 0.3 : 1.2;
   const t = tile(x, y); return (t.river || t.edge || t.pools.length) && wet(x, y, t) < 90 ? 0.45 : 1;
 }
-/** A sound goes out from (x, y) and is heard as far as r. Kinds: step, run, pod, bell, burl, blade, ping, breath, cord. */
+/** A sound goes out from (x, y) and is heard as far as r. Kinds: step, run, pod, bell, burl, breath, cord. */
 export function sound(ws, x, y, r, k, more) {
   const q = CARRIED.has(k) ? Math.round(r * carry(ws, x, y)) : r; ws.sounds.push({ x: Math.round(x), y: Math.round(y), r: q || 20, k, b: ws.beat, ...(q < 24 && r > 60 ? { lost: 1, r: 20 } : {}), ...more });
   if (ws.sounds.length > 22) ws.sounds.shift();

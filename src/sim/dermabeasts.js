@@ -26,6 +26,9 @@ export const HINT = {
 const LAIR = { spine: [13700, 7300], starer: [9100, 8200], listener: [10400, 12600], leaper: [16300, 11600] };
 export const FULL = { spine: 9, starer: 3, listener: 3, leaper: 3 };
 const WAKE = 800, LOSE = 2200;
+/** What each of the four is worth, in salt, and the words for it. */
+const PAY = 15;
+export const pay = ws => { if (!ws.folk) return ''; ws.folk.coins += PAY; return `: +${PAY} SALT`; };
 const FACING = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
 
 const say = (player, text) => { player.notice = text; player.noticeId++; };
@@ -116,7 +119,7 @@ export function strike(state, ws, player) {
   if (b.kind === 'spine') b.body.pop();
   if (b.hp <= 0) {
     Object.assign(b, { dead: true, awake: false, mode: 'dead' });
-    say(player, `${NAME[b.kind]} IS DEAD (${dead(ws)}/4)`);
+    say(player, `${NAME[b.kind]} IS DEAD (${dead(ws)}/4)${pay(ws)}`);
     return true;
   }
   say(player, b.kind === 'spine' ? `A PIECE COMES OFF (${b.hp} LEFT)` : `IT SHRIEKS (${b.hp} MORE)`);
@@ -259,7 +262,7 @@ export function tick(state, ws, out) {
     }
     if (b.awake && (!prey || d > LOSE)) Object.assign(b, { awake: false, mode: 'rest', stare: 0 });
     if (!b.awake) {
-      if (prey && d < WAKE) {
+      if (prey && d < WAKE * (ws.tale?.stage >= 3 && !ws.parasiteBeaten ? 1.5 : 1)) { // (the skin on you smells)
         Object.assign(b, { awake: true, mode: b.kind === 'listener' ? 'prowl' : 'hunt', prey: prey.id, cool: 60, heard: [prey.x, prey.y], still: 0, seen: null });
         if (b.trail) b.trail = [];
         say(prey, `${NAME[b.kind]} HAS FOUND YOU`);

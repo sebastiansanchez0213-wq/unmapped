@@ -7,8 +7,9 @@ import { standingHaul } from './haulart.js';
 import { paintProving, standingProving, shadeProving } from './provingart.js';
 import { indoorsOf } from './indoorsart.js';
 import { standingCurios } from './curioart.js';
-import { standingBrutes } from './dermabruteart.js';
 import { paintDerma, shadeDerma } from './dermaart.js';
+import { storyThings, patches } from './parasiteart.js';
+import { ARENA as WORMS } from '../sim/parasite.js';
 import { standingBeasts } from './dermabeastart.js';
 import { standingFolk } from './folkart.js';
 import { standingSwarm } from './dermaswarm.js';
@@ -25,7 +26,7 @@ import { paintEmpyrean, shadeEmpyrean, bannerEmpyrean, hudEmpyrean, cameraEmpyre
 import { standingBones } from './bonelandart.js';
 import { standingFauna } from './fauna.js';
 import { paintTempus, shadeTempus, inputTempus, hudTempus, tempusMapUp, standingTempus, overTempus } from './tempusart.js';
-import { paintOsseon, underOsseon, ridingOsseon, overOsseon, shadeOsseon, bannerOsseon, inputOsseon, hudOsseon, osseonMapUp } from './osseonart.js';
+import { paintOsseon, standingPosts, underOsseon, ridingOsseon, overOsseon, shadeOsseon, bannerOsseon, inputOsseon, hudOsseon, osseonMapUp } from './osseonart.js';
 import { paintWilds } from './wildsart.js';
 import { paintSwarm, standingBots, shadeSwarm, bannerSwarm } from './swarmart.js';
 import { standingEmpyrean, hudBiome } from './empyreanwild.js';
@@ -56,17 +57,9 @@ export const ART = {
   Proving: { paint: paintProving, standing: standingProving, shade: shadeProving },
   Stormloom: { paint: paintStorm, standing: standingStorm, riding: ridingStorm, under: underStorm, over: overStorm, banner: bannerStorm, input: inputStorm, hud: hudStorm, captures: stormMapUp, camera: cameraStorm, shade: shadeStorm },
   Derma: {
-    paint: paintDerma, shade: shadeDerma, banner: ws => {
-      const p = ws.parasite;
-      if (p?.infected) {
-        const closed = p.tunnels.filter(t => t.closed).length;
-        if (p.boss) return `PARASITE BOSS: ${p.boss.hp} CHUNKS`;
-        if (p.cure >= 4) return 'PARASITE: CURE INTO THE NAVEL';
-        return `PARASITE: TUNNELS ${closed}/4  CURE ${p.cure}/4`;
-      }
-      return `ODDITIES ${ws.odd.filter(Boolean).length} / 9`;
-    },
-    standing: (g, ws, cx, cy, clock, viewer, keep) => [...standingBeasts(g, ws, cx, cy, clock, viewer), ...standingBrutes(g, ws, cx, cy, clock, viewer),
+    paint: paintDerma, shade: shadeDerma, banner: ws => (ws.parasiteBeaten || ws.tale?.old ? `ODDITIES ${ws.odd.filter(Boolean).length} / 9` : `TUNNELS SHUT ${ws.tale?.shut.filter(Boolean).length ?? 0} / 4`),
+    camera: (ws, p) => (ws.worm && p.worm ? { x: WORMS.x, y: WORMS.y + 28 } : null), over: (g, o, x, y, ws) => patches(g.ctx, ws, o, x, y),
+    standing: (g, ws, cx, cy, clock, viewer, keep) => ws.worm ? storyThings(g.ctx, ws, cx, cy, clock, viewer) : [...standingBeasts(g, ws, cx, cy, clock, viewer), ...storyThings(g.ctx, ws, cx, cy, clock, viewer),
       ...standingFolk('Derma', g, ws, cx, cy, clock, viewer, keep), ...standingSwarm(g, cx, cy, clock, viewer, keep), ...standingCurios('Derma', g, ws, cx, cy, clock, viewer, keep)],
   },
   Lethe: {
@@ -88,7 +81,7 @@ export const ART = {
   },
   Tempus: { paint: paintTempus, standing: (g, ws, cx, cy, clock, viewer, ...rest) => [...standingTempus(g, ws, cx, cy, clock, viewer, ...rest), ...standingFauna('Tempus', g, ws, cx, cy, clock, viewer)], over: overTempus, shade: shadeTempus, input: inputTempus, hud: hudTempus, captures: tempusMapUp },
   Swarm: { paint: paintSwarm, standing: standingBots, shade: shadeSwarm, banner: bannerSwarm },
-  Osseon: { standing: (g, ws, cx, cy, clock, viewer) => [...standingTowns(g, ws, cx, cy, clock, viewer), ...standingSoul(g, ws, cx, cy, clock), ...standingBones(g, ws, cx, cy, clock, viewer), ...standingFauna('Osseon', g, ws, cx, cy, clock, viewer)], paint: paintOsseon, under: underOsseon, riding: ridingOsseon, over: overOsseon, shade: shadeOsseon, banner: bannerOsseon, input: inputOsseon, hud: hudOsseon, captures: osseonMapUp },
+  Osseon: { standing: (g, ws, cx, cy, clock, viewer) => [...standingTowns(g, ws, cx, cy, clock, viewer), ...standingSoul(g, ws, cx, cy, clock), ...standingBones(g, ws, cx, cy, clock, viewer), ...standingPosts(g, cx, cy, clock), ...standingFauna('Osseon', g, ws, cx, cy, clock, viewer)], paint: paintOsseon, under: underOsseon, riding: ridingOsseon, over: overOsseon, shade: shadeOsseon, banner: bannerOsseon, input: inputOsseon, hud: hudOsseon, captures: osseonMapUp },
 };
 
 // every planet gets the M map: its own if it has one, otherwise one sampled from where the ground is solid

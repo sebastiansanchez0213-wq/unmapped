@@ -23,7 +23,7 @@ const near = (a, b, d) => Math.hypot(a.x - b.x, a.y - b.y) <= d;
 const placed = o => !!o && typeof o === 'object' && !Array.isArray(o) && Number.isFinite(o.x) && Number.isFinite(o.y);
 
 // where the worlds keep their animals, creatures and loose bits (everything else in a world's state is a place or a record)
-const LIVING = ['herd', 'beasts', 'brutes', 'bugs', 'snakes', 'moths', 'ghosts', 'mites', 'pests', 'hounds', 'bats', 'shards', 'nulls',
+const LIVING = ['herd', 'beasts', 'bugs', 'snakes', 'moths', 'ghosts', 'pests', 'hounds', 'bats', 'shards', 'nulls',
   'wild', 'queen', 'fauna', 'critters', 'worms', 'souls', 'people', 'kids'];
 
 /** Every one of those that has a place: [{ k, o }]. */

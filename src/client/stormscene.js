@@ -10,15 +10,15 @@ const W = 960, H = 640;
 const snap = v => Math.round(v / D) * D;
 const made = new Set(); let turn = false;
 /** Everything standing in sight, as things sorted by where their feet are. A few pictures are painted a frame, those on the screen first. */
-export function standsAround(ctx, cx, cy, clock) {
+export function standsAround(ctx, cx, cy, clock, swap = () => null) { // swap: another picture for a thing, now and then
   const out = [], t0 = performance.now(), soon = []; let far = null;
   const paint = s => { made.add(s.k + s.v % 5); standPicture(s.k, s.v % 5); };
   for (const s of S.standsOf()) {
     const [l, r, up] = reach(s.k), seen = s.x + r > cx && s.x - l < cx + W && s.y + 20 > cy && s.y - up < cy + H, done = made.has(s.k + s.v % 5);
     if (!seen) { if (!done && !far && Math.abs(s.x - cx - W / 2) < 1200 && Math.abs(s.y - cy - H / 2) < 1000) far = s; continue; }
-    if (!done) { soon.push(s); continue; } out.push({ id: `stand${s.x},${s.y}`, y: s.y - S.FEET, draw: () => putStand(ctx, s, cx, cy, clock) });
+    if (!done) { soon.push(s); continue; } out.push({ id: `stand${s.x},${s.y}`, y: s.y - S.FEET, draw: () => putStand(ctx, s, cx, cy, clock, swap(s)) });
   }
-  for (const s of soon) { if (!made.has(s.k + s.v % 5)) { if (performance.now() - t0 > 24) continue; paint(s); } out.push({ id: `stand${s.x},${s.y}`, y: s.y - S.FEET, draw: () => putStand(ctx, s, cx, cy, clock) }); }
+  for (const s of soon) { if (!made.has(s.k + s.v % 5)) { if (performance.now() - t0 > 24) continue; paint(s); } out.push({ id: `stand${s.x},${s.y}`, y: s.y - S.FEET, draw: () => putStand(ctx, s, cx, cy, clock, swap(s)) }); }
   if (far && !soon.length && (turn = !turn)) paint(far);
   return out;
 }export const putBerry = (ctx, x, y, cx, cy, full) => stamp(ctx, berryBush(full), x + 8, y + 12, cx, cy);
