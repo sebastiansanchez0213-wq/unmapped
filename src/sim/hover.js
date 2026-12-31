@@ -7,7 +7,7 @@
 import { WORLDS } from './worlds.js';
 import { PORT } from './aero.js';
 import { MAP_W, MAP_H, solid as primerSolid, shipPlace, land, putOutside, isTool, TOOL_LIMIT } from './primer.js';
-import { gain, itemName, bagLimit } from './bag.js';
+import { gain, itemName, bagLimit, kinds } from './bag.js';
 import { TOOL_NAME as TIME_TOOL } from './tempustime.js';
 import { ITEMS } from './items.js';
 import { PLANETS, planetPos } from './starchart.js';
@@ -52,7 +52,7 @@ function give(state, player, id) {
   }
   if (!p.tools.includes('bag')) p.tools.push('bag');
   gain(state, player, id); // into the bag, or at your feet when it is full
-  say(player, `${giveName(id)} (BAG ${p.bag.length}/${bagLimit(p)})`);
+  say(player, `${giveName(id)} (BAG ${kinds(p).length}/${bagLimit(p)})`);
 }
 
 /** Straight there: the ship is set down on the planet and the crew stand outside its open hatch. */

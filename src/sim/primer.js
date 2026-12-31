@@ -15,7 +15,7 @@ import { goodTick } from './good.js';
 import { useSwarm, tickSwarm, swift } from './swarmtool.js';
 import { cut, ARENA } from './sparkking.js';
 import { WORLDS, BUILT } from './worlds.js';
-import { BAG_LIMIT, TOOL_LIMIT, CARGO_LIMIT, LAB, addToBag, bagLimit, earned, itemName } from './bag.js';
+import { BAG_LIMIT, TOOL_LIMIT, CARGO_LIMIT, LAB, addToBag, earned, hasRoom, itemName } from './bag.js';
 import { TOOL_ITEMS, TOOL_NAME as TIME_TOOL_NAME, TOOL_HOW as TIME_TOOL_HOW } from './tempustime.js';
 
 export { BUILT };
@@ -565,8 +565,16 @@ export function tickLanded(state) {
     const won = LAB.find(([at]) => at === p.known.length);
     if (stopped || p.known.includes(item)) for (const player of Object.values(state.players)) say(player, stopped ?? (won ? `${name.toUpperCase()} ANALYSED. FIND ${won[0]}: ${won[2]}!` : `Analysis done: ${name}. +1 ship part.`));
   }
-  goodTick(state, out);
-  const world = WORLDS[state.landed];
+  // what did not fit lies at your feet, and goes in by itself when you stand there with room for it
+  for (const player of out) {
+    if (player.spilt > 0 && --player.spilt === 0) {
+      delete player.spilt;
+      if (p.drops.some(d => d.spilt && d.on === state.landed)) say(player, p.tools.includes('bag') ? 'YOUR BAG IS FULL: IT LIES ON THE GROUND. MAKE ROOM (F) AND IT GOES IN' : 'YOU HAVE NO BAG WITH YOU: IT LIES ON THE GROUND');
+    }
+    const i = p.drops.findIndex(d => d.spilt && d.on === state.landed && near(player, d, 55) && hasRoom(p, d.type));
+    if (i >= 0) addToBag(p, p.drops.splice(i, 1)[0].type);
+  }
+  goodTick(state, out);  const world = WORLDS[state.landed];
   if (world) {
     for (const player of out) {
       tickSwarm(state, player);

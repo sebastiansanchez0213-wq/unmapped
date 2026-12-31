@@ -1,3 +1,4 @@
+import { hasRoom } from '../bag.js';
 // Auto play, the second round: everything the notepads leave optional. Every alien, every side job and
 // boss, and (once the game is beaten) a place in the Ark for everything. While it does these, hazards
 // do not hurt the bot (player.untouched). All of it goes through the same commands your own keys send.
@@ -239,7 +240,7 @@ export function* vault(h) {
   // the lock wants ROOT's key in the bag: fetch it back down if it went up into cargo
   if (!ws.bugBeaten && !p.bag.includes('root_key') && p.cargo.includes('root_key')) {
     p.cargo.splice(p.cargo.indexOf('root_key'), 1);
-    if (p.bag.length >= 5) emptyBag(h);
+    if (!hasRoom(p, 'root_key')) emptyBag(h);
     p.bag.push('root_key');
   }
   // or it may still lie where it fell, if the bag was full when ROOT gave it
