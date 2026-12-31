@@ -15,7 +15,7 @@ import { goodTick } from './good.js';
 import { useSwarm, tickSwarm, swift } from './swarmtool.js';
 import { cut, ARENA } from './sparkking.js';
 import { WORLDS, BUILT } from './worlds.js';
-import { BAG_LIMIT, TOOL_LIMIT, CARGO_LIMIT, addToBag, itemName } from './bag.js';
+import { BAG_LIMIT, TOOL_LIMIT, CARGO_LIMIT, LAB, addToBag, bagLimit, earned, itemName } from './bag.js';
 import { TOOL_ITEMS, TOOL_NAME as TIME_TOOL_NAME, TOOL_HOW as TIME_TOOL_HOW } from './tempustime.js';
 
 export { BUILT };
@@ -46,6 +46,12 @@ const say = (player, text) => { player.notice = text; player.noticeId++; };
 const { airlockRoom, farSideUp } = D;
 
 /** The decontamination chamber, in front of the outer hatch. */
+/** The analysis tool sets to work on one thing: some seconds, while you play. */
+function startAnalysis(state, p, t) {
+  p.analysingItem = t;
+  p.analyseOf = p.analysing = Math.round(50 * (6 + state.tick % 12) / (earned(p, 'quick') ? 2 : 1));
+}
+
 export function deconSpot(layout) {
   const room = airlockRoom(layout);
   return { x: room.x + 330, y: farSideUp(room) ? room.y + 155 : room.y + room.h - 155, r: 100 };
@@ -352,10 +358,11 @@ export function primerCommand(state, player, c) {
       else if (player.bagSeen) finish(state, BAG);
       break;
     case 'analyze': {
+      if (!p.tools.includes('liquiddetector')) break;
+      if (c.all) { p.analyseAll = true; break; } // one after another, while you play
       const t = p.bag[c.i];
-      if (!p.tools.includes('liquiddetector') || t === undefined || isTool(t) || p.known.includes(t) || p.analysing > 0) break;
-      p.analysingItem = t;
-      p.analyseOf = p.analysing = 50 * (1 + state.tick % 60); // up to a minute, while you play
+      if (t === undefined || isTool(t) || p.known.includes(t) || p.analysing > 0) break;
+      startAnalysis(state, p, t);
       finish(state, ANALYSE);
       break;
     }
@@ -408,7 +415,7 @@ function walk(state, player) {
   let speed = SPEED;
   if (player.moving && shift && !player.winded && player.stamina > 0) {
     speed *= SPRINT_SPEED * (player.puppet ? (player.puppet.slip > 0 ? 1.6 : 1.25) : 1); // faster against the last boss, and fastest just after tearing free
-    player.stamina -= 1 / 360;
+    player.stamina -= earned(state.primer, 'breath') ? 1 / 720 : 1 / 360; // (what analysing earned)
     if (player.stamina <= 0) { player.stamina = 0; player.winded = true; }
   } else {
     player.stamina = Math.min(1, player.stamina + 1 / 180);
@@ -425,6 +432,7 @@ function walk(state, player) {
   if (worn) speed *= worn === 'float' ? 1.2 : 1;
   if (state.primer.bag.includes('null_heart')) speed *= 1.3; // the Heart of Null
   speed *= swift(player); // the Planet Clump, spread
+  if (!state.auto && !hover && !player.puppet) speed *= 1 + 0.08 * earned(state.primer, 'legs'); // what analysing earned
   if (!player.bot && helperIs(state, 'lusk')) speed *= 1.15; // a Lusk sets the pace
   if (!hover && worn !== 'float' && (winging(state, player) || world?.wings?.(state.worlds[state.landed]))) return fly(state, player, dx, dy);
   delete player.fly;
@@ -540,13 +548,22 @@ export function tickLanded(state) {
 
   const p = state.primer;
   const out = Object.values(state.players).filter(pl => pl.area === 'planet');
+  if (p.analyseAll && !(p.analysing > 0)) {
+    const t = p.tools.includes('liquiddetector') && p.bag.find(q => !isTool(q) && !p.known.includes(q));
+    if (t) startAnalysis(state, p, t);
+    else delete p.analyseAll;
+  }
   if (p.analysing > 0) {
     const item = p.analysingItem, name = itemName(item);
     const stopped = !p.tools.includes('liquiddetector') ? 'Analysis stopped: the analysis tool is gone.'
       : !p.bag.includes(item) ? `Analysis stopped: the ${name.toLowerCase()} left your bag.` : null;
     if (stopped) p.analysing = 0;
-    else if (--p.analysing === 0) p.known.push(item);
-    if (stopped || p.known.includes(item)) for (const player of Object.values(state.players)) say(player, stopped ?? `Analysis done: ${name}.`);
+    else if (--p.analysing === 0) {
+      p.known.push(item);
+      if (state.aboard) state.aboard.parts = (state.aboard.parts ?? 0) + 1;
+    }
+    const won = LAB.find(([at]) => at === p.known.length);
+    if (stopped || p.known.includes(item)) for (const player of Object.values(state.players)) say(player, stopped ?? (won ? `${name.toUpperCase()} ANALYSED. FIND ${won[0]}: ${won[2]}!` : `Analysis done: ${name}. +1 ship part.`));
   }
   goodTick(state, out);
   const world = WORLDS[state.landed];

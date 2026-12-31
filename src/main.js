@@ -200,9 +200,10 @@ function tabsFor(state) {
       showing = '';
       crab = !!turbo;
       playSince = Date.now();
-      if (turbo) { // typing CRAB on the title screen: the bot plays the whole game, at TURBO
+      if (turbo) { // typing CRAB on the title screen: the bot plays the whole game, as a crab, at STEADY
         skipTutorial(solo.state);
-        setMode(solo.state, SPECTATOR, 4);
+        solo.state.players[solo.me].outfit = 'crab';
+        setMode(solo.state, SPECTATOR, 2);
       }
       if (go) { // the secret admin menu on the title screen (F)
         if (go.planet !== 'Primer') skipTutorial(solo.state);

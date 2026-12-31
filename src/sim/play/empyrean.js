@@ -7,6 +7,7 @@ import * as Boss from '../puppet.js';
 import * as Pause from '../pause.js';
 import { RING } from '../osseonmap.js';
 import { dodgeMaw } from './osseon.js';
+import { town } from './veldt.js';
 
 const at = (ws, i) => { const [x, y] = spot(ws, i); return { x, y }; };
 
@@ -24,6 +25,7 @@ export function* empyrean(h) {
     for (let tries = 0; tries < 4 && ws.deed[i] === HURT && !ws.faced[i]; tries++) yield* h.go(at(ws, i), 90);
     if (ws.deed[i] === HURT && !ws.atoned[i]) yield* h.work(at(ws, i), 90, () => ws.atoned[i], 400);
   }
+  yield* town(h);
   h.avoid = null;
   yield* puppet(h);
 }
@@ -49,6 +51,37 @@ function danger(hazards, from, to) {
   return bad;
 }
 
+const FOUR = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]], LOOK = 84;
+let held = null, since = 0; // the way it means to go: one way for so many ticks, then another
+/** The Pause: every way of walking is played a second and a half ahead with the fight's own rules, and the safest is taken. */
+function foresee(b, me, wind, rng) {
+  const now = () => { const d = FOUR[held[1] > 0 ? held[0] : held[2]]; held[1]--; since++; return d; };
+  if (held && since % 3) return now();
+  const core = b.state === Pause.DESCEND || b.state === Pause.EXPOSED, floor = { x0: Boss.ARENA.x - 440, x1: Boss.ARENA.x + 440, y0: Boss.ARENA.y - 240, y1: Boss.ARENA.y + 250 };
+  const ways = [[0, 0, 0]];
+  for (let a = 1; a < 5; a++) for (const n of [12, 28, 56]) { ways.push([a, n, 0]); if (n < 50) for (let c = 1; c < 5; c++) if (c !== a) ways.push([a, n, c]); }
+  let best = null, least = Infinity;
+  for (const [a, n, c] of held ? [held, ...ways] : ways) {
+    const f = { ...b, hz: b.hz.map(q => [...q]), trail: b.trail.slice() }, p = { id: me.id, x: me.x, y: me.y, keys: {}, roll: { t: 0, cool: 9, inv: 0 } }, w = { v: wind }, fake = structuredClone(rng), down = new Set();
+    const late = { id: 'late', x: me.x, y: me.y, keys: {}, roll: { t: 0, cool: 9, inv: 0 } }, trod = []; // the same walk, five steps behind: a way that is safe for both is safe with room to spare
+    let cost = 0, slow = false;
+    for (let t = 0; t < LOOK && !down.has(p.id); t++) {
+      const [dx, dy] = FOUR[t < n ? a : c];
+      p.x = Math.max(floor.x0, Math.min(floor.x1, p.x + dx * 3));
+      p.y = Math.max(floor.y0, Math.min(floor.y1, p.y + dy * 3));
+      trod.push([p.x, p.y]);
+      [late.x, late.y] = trod[Math.max(0, t - 5)];
+      Pause.update(fake, f, w, slow ? [p] : [p, late], down);
+      if (down.has(late.id) && !slow) { slow = true; cost += 1500 - t * 10; }
+      if (down.has(p.id)) cost += 5000 - t * 40;
+    }
+    cost += core ? Math.max(0, Math.hypot(p.x - b.coreX, p.y - b.coreY) - 80) : Math.hypot(p.x - Boss.ARENA.x, p.y - Boss.ARENA.y) * 0.15;
+    if (cost < least) { least = cost; best = [a, n, c]; }
+  }
+  held = [...best];
+  return now();
+}
+
 /** Will a bag pulled now, at this x, come down on a mask or on him? */
 function willMeet(b, x) {
   if (b.me) return Math.abs(b.me.x - x) < Boss.BAG_HIT - 20 && b.me.s !== 'lunge' && b.me.s !== 'enter';
@@ -67,9 +100,13 @@ export function* puppet(h, again = false) {
       yield* h.use();
     }
     let heading = null; // where it is dodging to: kept while it stays as good, so that it does not dither
+    let act = -1, lost = 0, hp = 0; // knock-outs in this act: after two it is let through, so that nobody watches it stuck for ever
     let asked = null; // the chess game it has already spoken of
     for (let t = 0; t < 60000 && Boss.fighting(ws) && h.me.puppet; t++) {
       const b = ws.puppet, me = h.me, from = { x: me.x - Boss.ARENA.x, y: me.y - Boss.ARENA.y };
+      if (act !== b.phase) { act = b.phase; lost = 0; } else if (me.puppet.hp > hp) lost++;
+      hp = me.puppet.hp;
+      if (lost > 1) { me.puppet.inv = Math.max(me.puppet.inv ?? 0, 20); me.untouched = true; } else if (!h.state.auto?.extras) delete me.untouched;
       if (me.puppet.grip) { // held by a tentacle: struggle
         h.keys();
         if (t % 6 === 0) h.send({ type: 'use', past: true });
@@ -99,11 +136,21 @@ export function* puppet(h, again = false) {
         const k = b.shok.king, lying = k.state === 'stranded', far = Math.hypot(k.x - me.x, k.y - me.y);
         if (lying && k.t % 170 < 140 && far <= 210) h.keys(0, 0, true);
         else if (lying && far > 210) h.keys(Math.sign(Math.round((k.x - me.x) / 20)), Math.abs(k.x - me.x) < 20 ? Math.sign(k.y - me.y) : 0);
-        else h.keys();
+        else { // keep on the move, on the far side of the stage from it
+          const a = Math.atan2(me.y - k.y, me.x - k.x) + 0.7, x = Boss.ARENA.x + Math.cos(a) * 330 - me.x, y = Boss.ARENA.y + 80 + Math.sin(a) * 130 - me.y;
+          if (Math.hypot(x, y) < 24) h.keys(); else if (Math.abs(x) > Math.abs(y)) h.keys(Math.sign(x), 0, false, !me.winded); else h.keys(0, Math.sign(y), false, !me.winded);
+        }
         yield;
         continue;
       }
-      if (b.real || b.maw) { // a memory: keep on the move, and go for the heart when it is down
+      if (b.real) { // the Pause: wind its clock back while it lies open, and otherwise be where nothing lands
+        const f = b.real;
+        if (f.state === Pause.EXPOSED && Math.hypot(f.coreX - me.x, f.coreY - me.y) < 100) h.keys(0, 0, true);
+        else h.keys(...foresee(f, me, b.wind, { rngSeed: h.state.rngSeed }));
+        yield;
+        continue;
+      }
+      if (b.maw) { // a memory: keep on the move, and go for the heart when it is down
         const core = b.real?.state === Pause.EXPOSED ? { x: b.real.coreX, y: b.real.coreY }
           : b.maw?.state === 'stuck' ? { x: b.maw.sx - RING[0] + Boss.ARENA.x, y: b.maw.sy - RING[1] + Boss.ARENA.y } : null;
         const to = core ?? { x: Boss.ARENA.x + Math.cos(t * 0.016) * 300, y: Boss.ARENA.y + Math.sin(t * 0.016) * 170 };
@@ -156,6 +203,7 @@ export function* puppet(h, again = false) {
       }
       yield;
     }
+    if (!h.state.auto?.extras) delete h.me.untouched;
     yield* h.wait(20);
   }
 }

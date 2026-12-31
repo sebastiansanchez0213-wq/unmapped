@@ -5,7 +5,14 @@ import { ITEMS } from './items.js';
 
 export const BAG_LIMIT = 5, TOOL_LIMIT = 3, CARGO_LIMIT = 8;
 
-export const addToBag = (p, id) => p.tools.includes('bag') && p.bag.length < BAG_LIMIT && !!p.bag.push(id);
+/** What analysing earns: at so many different finds, this. */
+export const LAB = [[2, 'bag', 'BAG HOLDS 7'], [4, 'legs', 'WALK FASTER'], [7, 'quick', 'ANALYSE TWICE AS FAST'],
+  [10, 'bag', 'BAG HOLDS 10'], [14, 'breath', 'SPRINT TWICE AS LONG'], [20, 'legs', 'WALK FASTER STILL']];
+/** How many of one kind of reward the crew have earned. */
+export const earned = (p, kind) => LAB.filter(([at, k]) => k === kind && p.known.length >= at).length;
+export const bagLimit = p => BAG_LIMIT + [0, 2, 5][earned(p, 'bag')];
+
+export const addToBag = (p, id) => p.tools.includes('bag') && p.bag.length < bagLimit(p) && !!p.bag.push(id);
 
 export const itemName = id => ITEMS[id]?.[0] ?? id.replace(/^sample_/, '').replaceAll('_', ' ');
 export const itemText = id => ITEMS[id]?.[1] ?? 'An unfamiliar sample. Its chemical signature has been recorded.';

@@ -2,6 +2,7 @@
 // something added per outfit. Every astronaut anywhere is this picture: walking, sitting or weightless.
 
 import { OUTFITS } from '../sim/crew.js';
+import { drawCrab } from './crabart.js';
 
 const KEEP = 240; // the size each picture is kept at: four times the 60 px you are drawn at
 const GRID = 40; // accessories are placed on the 40 px grid Player.java drew these on
@@ -52,6 +53,7 @@ export const headTop = (outfit, face) => Math.round(sprite(OUTFITS[outfit] ? out
 /** An outfit centred on (x, y), `size` pixels square, facing 'down' (toward you), 'up', 'left' or 'right'. */
 /** `float`, when you are weightless: { mode: 'drift', 'glide' or 'hold', t: a clock in ticks }. */
 export function drawCrewMember(ctx, outfit, x, y, size, face = 'down', seated = false, frame = 0, float = null) {
+  if (outfit === 'crab') return drawCrab(ctx, x, y, size, face, frame, float && !seated ? float : null);
   const index = OUTFITS[outfit] ? outfit : 0, o = OUTFITS[index];
   const weightless = float && !seated;
   // adrift or gliding, your legs paddle slowly; holding on, they are still

@@ -16,12 +16,11 @@ import { tempus } from './tempus.js';
 import { osseon } from './osseon.js';
 import { swarm } from './swarm.js';
 import { hush } from './hush.js';
-import { stormAuto } from '../stormloom.js';
-
-// Stormloom's flying is not taught: the notepad is simply filled in
-function* stormPlay(h) { stormAuto(h.state.worlds.Stormloom); yield* h.wait(60); }
+import { stormPlay } from './stormloom.js';
+import { fathomPlay } from './fathom.js';
+import { coldcourtPlay } from './coldcourt.js';
 
 export const PLAYS = { Stormloom: stormPlay, Primer: primer, Derma: derma, Lethe: lethe, Hollowhall: hollowhall, Empyrean: empyrean,
   Circuitra: circuitra, Doodlum: doodlum, Vigil: vigil, Flesheng: flesheng, Null: nullPlanet,
   Gambit: gambit,
-  Corona: corona, Tempus: tempus, Osseon: osseon, Swarm: swarm, Hush: hush };
+  Corona: corona, Tempus: tempus, Osseon: osseon, Swarm: swarm, Hush: hush, Fathom: fathomPlay, Coldcourt: coldcourtPlay };

@@ -3,6 +3,7 @@
 // `big` ones are what "BIG UPDATES ONLY" keeps. Keep it to releases worth reading.
 
 export const UPDATES = [
+  { title: 'VERSION 6.14.1', text: 'F now opens one big pack: your tools, your bag, and a close look at whatever you pick. Analysing pays off. Every new find earns a ship part, and enough of them give you a bag that holds 10, faster legs, longer sprints and quicker analysis. ANALYZE ALL does the whole bag. Type CRAB on the title screen and the bot really plays every planet to the end, as an actual crab. Only real enemies show health bars now, and nothing grows inside your ship.' },
   { big: true, title: 'VERSION 6.14', text: 'Bosses now come last, and take some finding. Hush has a new story: your ship is in pieces, and the Gap hunts by ear. Derma has a new boss, the Parasite, and it is already under your skin. On Stormloom the bubble car must be mended before the sky city. The Shokking must be baited, the Bug is behind six bugs and five nodes, and the Pause stops your last jump home in Ysmere. The Puppet Master is a ghost now. The old Corona is back.' },
   { title: 'VERSION 6.13.1', text: 'A slideshow of every biome, animal and picture: press F on the title screen, click SLIDESHOW, and use the arrows. Every city now has a teleport, in the F menu and in hover mode.' },
   { big: true, title: 'VERSION 6.13', text: 'Every planet is redrawn in finer pixels, with calmer ground and much stranger animals. Tempus is a new, natural place with a rebuilt Ysmere, Soulreach has real houses and old streets, and the wild lands of Empyrean are new. Bell Drop replaces the Tuning Fork, Bottled Quiet only wears off, and Puppet Strings make you faster. Press F on the title screen and pick TEST: EVERY BIOME for the Test world: every piece and biome of all twelve planets, with names and a map.' },
@@ -118,4 +119,4 @@ export const UPDATES = [
   { big: true, title: 'VERSION 1.1: THE PUPPET MASTER', text: 'A FINAL BOSS, THE BIG BOSS REWORK, THE GODS, HOVER MODE, HEAVEN AND THE ARK.' },
   { big: true, title: 'VERSION 1.0: FIRST FLIGHT', text: 'THE SHIP, THE FIRST PLANETS AND PIP, IN YOUR BROWSER.' },
 ];
-export const VERSION = '6.14';
+export const VERSION = '6.14.1';

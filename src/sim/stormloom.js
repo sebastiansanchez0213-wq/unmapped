@@ -569,7 +569,7 @@ export const stormloom = {
       } else {
         if (!p.hover?.on && !winged && !groundAt(p.x, p.y, 0)) { p.x = PAD.x; p.y = PAD.down + 60; } // (a save from the smaller sky)
         else if (!p.hover?.on && !winged && !walkable(p.x, p.y, undefined)) { const [ix, iy] = ISLES[0], d = Math.hypot(ix - p.x, iy - p.y) || 1; p.x += (ix - p.x) / d * 6; p.y += (iy - p.y) / d * 6; } // never stuck: if you are somehow inside the edge, you are eased back onto the island
-        else if (!p.hover?.on && !winged && !state.auto) {
+        else if (!p.hover?.on && !winged && (!state.auto || p.goUp)) { // (auto play passes over them, unless it means to go up)
           for (let g = 0; g < GEYSERS.length; g++) { // standing on a vent when it erupts
             if (geyser(g, state.tick).erupting && Math.hypot(p.x - GEYSERS[g].x, p.y - GEYSERS[g].y) < 110) {
               p.launch = { t: 0, x0: p.x, y0: p.y, x1: GEYSERS[g].to[0], y1: GEYSERS[g].to[1] };

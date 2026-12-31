@@ -39,7 +39,7 @@ import { SIZES, ZOOMS } from '../sim/hover.js';
 
 const LESSON = ['WALK OVER TO PIP (WASD OR ARROWS)', 'CLICK YOUR ROCKET TO OPEN ITS CONSOLE', 'TAKE OUT THE ROCKET DETECTOR AND THE ANALYSIS TOOL',
   'HIDE AND SHOW YOUR NOTEPAD (J, THEN J)', 'SPRINT TO THE FLAG (HOLD SHIFT OR SPACE)', 'USE THE ROCKET DETECTOR (F, THEN CLICK IT)', 'PICK UP THE CUBE (E)',
-  'OPEN YOUR BAG (F, THEN THE BAG)', 'ANALYSE THE CUBE (IN THE BAG: SELECT IT, ANALYZE)', 'HOLD E AT THE CRATE', 'GET PAST THE SPARKBOT TO THE GATE', 'TELEPORT BACK TO YOUR ROCKET (E ON THE RING)'];
+  'OPEN YOUR PACK (F)', 'ANALYSE THE CUBE (F: CLICK IT, THEN ANALYZE)', 'HOLD E AT THE CRATE', 'GET PAST THE SPARKBOT TO THE GATE', 'TELEPORT BACK TO YOUR ROCKET (E ON THE RING)'];
 
 const SAY = [
   ["PIP: Oh! A pilot! Hello hello! I'm Pip, a Lusk, from the city of Ysmere, very far away.", 'This is PRIMER, where new pilots learn. Walk with WASD or the arrow keys, and come say hi!'],
@@ -49,8 +49,8 @@ const SAY = [
   ['PIP: Now hold SHIFT to SPRINT. Race me to the flag!', 'Sprinting tires you out, but your breath comes back when you stop.'],
   ["PIP: Whoosh! We're far from the rocket now. Planets are BIG: it's easy to get lost.", 'Press F to see your tools, and click the ROCKET DETECTOR. It points the way home and says how far.'],
   ['PIP: Never lost again! Planets are full of things to collect. See that glowing cube? I polished it myself.', 'Walk up to it, and when the little arrow points at it, press E to pick it up.'],
-  ["PIP: Got it! It's in your BAG now. Press F, then click the BAG to look inside.", 'Everything you pick up goes in there.'],
-  ['PIP: Now the clever bit: your ANALYSIS TOOL. In the bag, select the cube and press ANALYZE.', "It works on in the background while you play, and tells you when it's done. Analysed things go in your DISCOVERIES (NOTES)."],
+  ["PIP: Got it! It's in your BAG now. Press F to look inside your pack, and F again to close it.", 'Everything you pick up goes in there.'],
+  ['PIP: Now the clever bit: your ANALYSIS TOOL. Press F, click the cube and press ANALYZE. Every new find earns you something!', "It works on in the background while you play, and tells you when it's done. Analysed things go in your DISCOVERIES (NOTES)."],
   ["PIP: Science! Some things don't open right away. That crate is stuck shut.", 'Stand next to it and HOLD E until the bar fills up. Patience, pilot!'],
   ['PIP: Eek, careful! Not everything out there is friendly. A sparkbot guards the yard ahead.', "Watch where it goes and slip past it to the gate. If it zaps you, you're sent back to the start of the yard."],
   ['PIP: You did it! I was hiding behind the fence the whole time. Past the gate is a teleport ring.', 'Stand on it and press E: it zips you straight back to your rocket. Many planets have shortcuts like this!'],
@@ -185,7 +185,8 @@ export class PrimerScreen {
       const c = { x: (click.x - W / 2) / zm + W / 2 + this.camera.x, y: (click.y - H / 2) / zm + H / 2 + this.camera.y }, at = P.shipPlace(state).console;
       return ART[state.landed]?.takes?.(click) || inRect(c, { x: player.x - 30, y: player.y - 30, w: 60, h: 60 }) || inRect(c, { x: at.x - 32, y: at.y - 92, w: 64, h: 98 });
     });
-    const moved = moveInput(input, state, player, m => ({ x: (m.x - W / 2) / zm + W / 2 + this.camera.x, y: (m.y - H / 2) / zm + H / 2 + this.camera.y + (player.lift ?? 0) }), this.strings.seen,
+    const panelUp = (!!this.inventory.panel || !!player.choice) && !moveMenuUp(); // the mouse and the number keys belong to the panel, not to what lies behind it
+    const moved = moveInput(panelUp ? { ...input, clicks: [], pressed: new Set() } : input, state, player, m => ({ x: (m.x - W / 2) / zm + W / 2 + this.camera.x, y: (m.y - H / 2) / zm + H / 2 + this.camera.y + (player.lift ?? 0) }), this.strings.seen,
       player.area === 'planet' && !ART[state.landed]?.busy?.() && !screenUp && !onMine && state.landed !== 'Doodlum');
     commands.push(...moved);
     for (let i = clicks.length - 1; i >= 0; i--) if (moved.used.has(clicks[i])) clicks.splice(i, 1); // (that click was the lock's)
@@ -347,9 +348,7 @@ export class PrimerScreen {
     // outside, only the compact hull shows; the whole deck is drawn once you are aboard
     const outsideView = mine.area === 'planet' || mine.area === 'ashore';
     if (outsideView) this.deck.drawPad(g, state, cx, cy);
-    else this.deck.drawHull(g, state, sx, sy);
     ctx.restore();
-    if (!outsideView) this.deck.drawShip(g, state, sx, sy, clock);
 
     // everyone and everything that stands up, back to front
     const crew = Object.values(state.players);
@@ -392,7 +391,15 @@ export class PrimerScreen {
     things.push({ id: 'rocket', y: place.console.y, draw: () => this.drawRocket(g, place.console.x - cx, place.console.y - cy) });
     if (primer && p.king) things.push(kingStanding(g, p.king, cx, cy, clock));
     if (primer && !p.pipGone && !p.king) things.push({ id: 'pip', y: p.tutor.y - 6, draw: () => this.drawPip(g, p, cx, cy, clock) });
-    standing = standing.concat(this.strings.arrange(ctx, state, things, cx, cy), lifeStanding(g, state, cx, cy)); // moved ones where they were put
+    const grown = [...this.strings.arrange(ctx, state, things, cx, cy), ...lifeStanding(g, state, cx, cy)]; // moved ones where they were put
+    if (outsideView) standing = standing.concat(grown, { y: P.hullRect(place).y1 - 1, draw: () => this.deck.drawPad(g, state, cx, cy) }); // what grows behind the ship is behind it
+    else { // aboard: the ship lies on top of everything that grows there
+      ctx.save(); ctx.globalAlpha = fade;
+      grown.sort((a, b) => a.y - b.y).forEach(s => s.draw());
+      this.deck.drawHull(g, state, sx, sy);
+      ctx.restore();
+      this.deck.drawShip(g, state, sx, sy, clock);
+    }
     drawMoves(ctx, state, cx, cy, clock, state.landed, 'ground');
     standing.sort((a, b) => a.y - b.y).forEach(s => s.draw());
     drawMoves(ctx, state, cx, cy, clock, state.landed, 'air', mine);

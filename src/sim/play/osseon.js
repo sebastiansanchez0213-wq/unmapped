@@ -96,31 +96,66 @@ export function seizeTide(f, me) {
   return { to: null };
 }
 
-export function dodgeTide(f, me) {
-  const from = (x, y) => Math.hypot(me.x - x, me.y - y);
-  const inArena = p => Math.hypot(p.x - f.cx, p.y - f.cy) < Tide.ARENA - 30;
-  const warn = Tide.armWarn(f.hits);
-  const clearOfArms = p => f.arms.every(([x, y, a, age]) => {
-    if (age >= warn + 8) return true;
-    const ux = Math.cos(a), uy = Math.sin(a), along = (p.x - x) * ux + (p.y - y) * uy;
-    return along < -50 || along > Tide.ARM_LEN + 30 || Math.abs((p.x - x) * -uy + (p.y - y) * ux) > Tide.ARM_HALF + 16;
-  });
-  const clearOfShot = p => f.balls.every(([x, y, age, flight]) => age >= flight + 6 || Math.hypot(p.x - x, p.y - y) > Tide.BALL_R + 10);
-  const safe = p => inArena(p) && clearOfArms(p) && clearOfShot(p);
-  const nearest = (ok, list) => list.find(ok) ?? null;
-  const around = () => [40, 70, 110, 160, 230, 320].flatMap(r => round(me, r, 24));
-  const polar = (r, a) => ({ x: f.cx + Math.cos(a) * r, y: f.cy + Math.sin(a) * r });
-  const mine = Math.atan2(me.y - f.cy, me.x - f.cx);
-  if (f.state === 'whirl') { // hold a ring against the drag, between the pieces of wreckage
-    const junk = f.junk.map(([r, a, w]) => [0, 12].map(n => polar(r, a + w * n))).flat();
-    const clear = p => safe(p) && junk.every(j => Math.hypot(p.x - j.x, p.y - j.y) > Tide.JUNK_R + 24);
-    return nearest(clear, [430, 460, 395, 350, 300].flatMap(r => [0, 0.12, -0.12, 0.3, -0.3, 0.6, -0.6].map(k => polar(r, mine + k)))) ?? polar(440, mine);
-  }
-  if (!safe(me)) return nearest(p => safe(p) && !Tide.inked(f, p), around()) ?? nearest(safe, around());
-  if (Tide.inked(f, me)) return nearest(p => safe(p) && !Tide.inked(f, p), around());
-  return null;
+const EIGHT = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]];
+/** Ways to row from here: one way for a while and let it glide, or one way and then another. */
+const ROWS = [[0, 0, 0]];
+for (let a = 1; a < 9; a++) {
+  for (const n of [8, 20, 40, 75, 120]) ROWS.push([a, n, 0]);
+  for (const n of [12, 30]) for (let b = 1; b < 9; b++) if (b !== a) ROWS.push([a, n, b]);
 }
-function* home(h) {
+const EVERY = 4, PACE = 1.5; // (his fight runs half as fast again as your boat)
+let plan = null; // the way being rowed now, with what is left of its first part
+
+/** Every way of rowing is tried a couple of seconds into the future, and the one that is hit last (or never) is taken. */
+export function dodgeTide(f, me) {
+  const warn = Tide.armWarn(f.hits), pull = 1.7 + Tide.anger(f.hits) * 0.3;
+  const drags = 4 + Tide.anger(f.hits) * 0.5;
+  /** Would you be struck at (x, y), t ticks from now? */
+  const struck = (x, y, t, pad) => f.arms.some(([ax, ay, a, age]) => {
+    if (age + t < warn - EVERY || age + t >= warn + 8 + EVERY) return false;
+    const ux = Math.cos(a), uy = Math.sin(a), along = (x - ax) * ux + (y - ay) * uy;
+    return along > -20 - pad && along < Tide.ARM_LEN + pad && Math.abs((x - ax) * -uy + (y - ay) * ux) < Tide.ARM_HALF + pad;
+  }) || f.balls.some(([bx, by, age, flight]) => age + t >= flight - EVERY && age + t < flight + 6 + EVERY && Math.hypot(x - bx, y - by) < Tide.BALL_R + pad)
+    || (f.chains ?? []).some(([cx, cy, a, age]) => {
+      if (age + t <= Tide.CHAIN_WARN - EVERY || age + t > Tide.CHAIN_WARN + 190) return false;
+      const ux = Math.cos(a), uy = Math.sin(a), gone = Math.max(0, age + t - Math.max(age, Tide.CHAIN_WARN)) * drags;
+      const px = x - cx - ux * gone, py = y - cy - uy * gone;
+      return Math.abs(px * ux + py * uy) < Tide.CHAIN_W + pad + 6 && Math.abs(px * -uy + py * ux) < Tide.CHAIN_HALF + pad;
+    }) || (f.kegs ?? []).some(([kx, ky, age]) => age + t >= Tide.KEG_FUSE - EVERY && age + t < Tide.KEG_FUSE + 8 + EVERY
+      && ((Math.abs(x - kx) < Tide.KEG_W + pad && Math.abs(y - ky) < Tide.KEG_ARM + pad) || (Math.abs(y - ky) < Tide.KEG_W + pad && Math.abs(x - kx) < Tide.KEG_ARM + pad)))
+    || (f.state === 'whirl' && f.t + t > 44 && f.t + t < 384 && (Math.hypot(x - f.cx, y - f.cy) < Tide.JAWS + 30
+      || f.junk.some(([r, a, w]) => Math.hypot(x - f.cx - Math.cos(a + w * t) * r, y - f.cy - Math.sin(a + w * t) * r) < Tide.JUNK_R + pad)));
+  let best = null, least = Infinity;
+  const ahead = f.chains?.length || f.state === 'chain' ? 164 : 92, whirl = f.state === 'whirl' || f.queue[0] === 'whirl';
+  for (const row of plan ? [plan, ...ROWS] : ROWS) {
+    const [a, n, b] = row;
+    let x = me.x, y = me.y, vx = me.drift?.x ?? 0, vy = me.drift?.y ?? 0, cost = 0;
+    for (let t = EVERY; t <= ahead; t += EVERY) {
+      const [dx, dy] = EIGHT[t <= n ? a : b], speed = (Tide.inked(f, { x, y }) ? 0.7 : 1) * 3.75 * (dx && dy ? Math.SQRT1_2 : 1), grip = 0.045;
+      for (let k = 0; k < EVERY; k++) {
+        vx += (dx * speed - vx) * grip;
+        vy += (dy * speed - vy) * grip;
+        x += vx;
+        y += vy;
+      }
+      const ox = x - f.cx, oy = y - f.cy, d = Math.hypot(ox, oy) || 1;
+      if (f.state === 'whirl' && f.t + t * PACE > 50 && f.t + t * PACE < 380) { x += (-ox / d + oy / d * 0.5) * pull * EVERY * PACE; y += (-oy / d - ox / d * 0.5) * pull * EVERY * PACE; }
+      if (d > Tide.ARENA - 20) { x = f.cx + ox / d * (Tide.ARENA - 20); y = f.cy + oy / d * (Tide.ARENA - 20); }
+      const then = t * PACE;
+      if (struck(x, y, then, 12)) { // a near thing, or a hit
+        cost += 60;
+        if (struck(x, y, then, 2)) { cost += 9000 - t * 60; break; }
+      }
+      if (Tide.inked(f, { x, y })) cost += 3;
+    }
+    const d = Math.hypot(x - f.cx, y - f.cy), like = whirl ? 484 : 230; // room to turn in, on every side
+    cost += Math.abs(d - like) * (whirl ? 1 : 0.25) + n * 0.1;
+    if (cost < least) { least = cost; best = row; }
+  }
+  const [dx, dy] = EIGHT[best[1] > 0 ? best[0] : best[2]];
+  plan = [best[0], Math.max(0, best[1] - 1), best[2]];
+  return dx || dy ? { x: me.x + dx * 100, y: me.y + dy * 100 } : null;
+}function* home(h) {
   const place = shipPlace(h.state);
   yield* h.far({ x: place.doorX, y: place.ground + (place.up ? -60 : 60) }, 200);
 }

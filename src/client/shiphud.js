@@ -153,7 +153,7 @@ export function plan(g, state, me, x, y, scale, clock) {
     if (p.area !== 'deck') continue;
     const px = x + at(p.x), py = y + at(p.y);
     g.color('#000'); g.fill(px - 3, py - 3, 7, 7);
-    g.color(p.id === me ? rgb(90, 220, 255) : OUTFITS[p.outfit].suit || '#fff'); g.fill(px - 2, py - 2, 5, 5);
+    g.color(p.id === me ? rgb(90, 220, 255) : OUTFITS[p.outfit]?.suit || '#fff'); g.fill(px - 2, py - 2, 5, 5);
   }
 }
 

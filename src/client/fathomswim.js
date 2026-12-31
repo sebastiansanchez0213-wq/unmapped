@@ -5,6 +5,7 @@
 
 import { drawCrewMember } from './outfitart.js';
 import { OUTFITS } from '../sim/crew.js';
+import { drawCrab } from './crabart.js';
 import { hash } from './dots.js';
 import * as L from '../sim/fathomlay.js';
 
@@ -122,7 +123,7 @@ export function pose(outfit, way, mode, f, face = null) {
   jobs.sort((m, n) => m[0] - n[0]).forEach(j => j[1]()); flush(); return c;
 }
 /** A pose, its middle at (x, y) on the screen, kept as sharp as the astronaut always is. */
-export function draw(ctx, outfit, way, mode, f, x, y, face = null, k = 1) { const was = ctx.imageSmoothingEnabled, q = ctx.imageSmoothingQuality; ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; const w = WIDE * k; ctx.drawImage(pose(outfit, way, mode, f, face), Math.round(x - w / 2), Math.round(y - w / 2), w, w); ctx.imageSmoothingEnabled = was; ctx.imageSmoothingQuality = q; }
+export function draw(ctx, outfit, way, mode, f, x, y, face = null, k = 1) { if (outfit === 'crab') return drawCrab(ctx, x, y, 60 * k, face ?? FACES[way], Math.floor(f / 3), { mode: 'glide', t: f * 9 }); const was = ctx.imageSmoothingEnabled, q = ctx.imageSmoothingQuality; ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; const w = WIDE * k; ctx.drawImage(pose(outfit, way, mode, f, face), Math.round(x - w / 2), Math.round(y - w / 2), w, w); ctx.imageSmoothingEnabled = was; ctx.imageSmoothingQuality = q; }
 
 // ---- where everybody is going, worked out from where they were (so it holds for everyone, near or far, carried or not)
 const kept = new Map(), air = []; let lastT = 0;

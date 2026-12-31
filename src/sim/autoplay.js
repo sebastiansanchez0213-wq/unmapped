@@ -334,6 +334,8 @@ export function tickAutoplay(state, send, helm) {
   }
   // a game on the screen (chess, the vault's bug) that nobody finished in time: the bot wins it, so that a run
   // with no screen to play it on (headless, or too fast to watch) never stalls
+  const pack = state.primer; // what it picks up it analyses, as anybody would
+  if (pack && state.tick % 500 === 0 && pack.step >= 12 && me.area === 'planet' && !pack.analyseAll && pack.tools.includes('liquiddetector') && pack.bag.some(q => !pack.known.includes(q))) send({ type: 'analyze', all: true });
   if (me.mini?.id && state.tick - me.mini.n > 30000) send({ type: 'miniDone', won: me.mini.id === 'chess' ? 1 : true, auto: true });
   if (script.next().done) {
     say(state, !left(state).length && !more(state) ? 'EVERYTHING THERE IS HAS BEEN DONE.' : 'I HAVE STOPPED.');

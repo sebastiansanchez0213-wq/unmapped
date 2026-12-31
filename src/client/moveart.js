@@ -398,12 +398,12 @@ export function drawMoves(ctx, state, cx, cy, clock, where = state.landed, layer
     if (hurtOn !== where) { hurtOn = where; hurtAt.clear(); }
     const sewer = inSewer(state, me);
     for (const t of all) { // health (in the sewer only for a few seconds after a blow, so none is left lying about)
-      if (!t.max || t.own) continue; // (own: it is given its bar where it is drawn)
+      if (!t.max || t.own || t.tame) continue; // (own: it is given its bar where it is drawn; tame: harmless, so none at all)
       let was = hurtAt.get(t.key);
       if (!was) hurtAt.set(t.key, was = { hp: t.max, t: -1e9 });
       if (t.hp < was.hp) was.t = state.tick;
       was.hp = t.hp;
-      if (sewer ? !(t.boss && !t.tame) && (t.hp >= t.max || state.tick - was.t > 150) : t.tame && t.hp >= t.max) continue;
+      if (sewer ? !(t.boss && !t.tame) && (t.hp >= t.max || state.tick - was.t > 150) : t.fight === false && t.hp >= t.max) continue; // (one that has not noticed you has none yet)
       const x = t.x - cx, y = t.y - cy - 16 - (t.boss ? Math.min(170, t.r + 20) : t.r >= 40 ? 126 : t.r + 22); // (above the big ones' backs)
       if (x < -80 || x > W + 80 || y < -40 || y > H + 40) continue;
       const w = t.boss ? 120 : 36, h = t.boss ? 9 : 6, left = Math.max(0, Math.min(1, t.hp / t.max));
