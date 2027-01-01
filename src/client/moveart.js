@@ -13,6 +13,7 @@ import { sfx } from './audio.js';
 import { G } from './g.js';
 import { drawPowerDemo, hasDemo } from './powerdemo.js';
 import { drawNew } from './movesnewart.js';
+import './movesworldart.js';
 import './movesnewart2.js'; // (the other seven add themselves to it)
 import { FOLLOWS } from '../sim/movesnew.js';
 
@@ -155,6 +156,9 @@ const ICONS = {
   rod: '..###../.#####./#######/#######/.#####./.......' + '/.......',
   riptide: '.....##/...###./.###..#/##..##./..##..#/###..##/.....#.', geyser: '.#.#.#./#..#..#/...#.../..###../..###../.#####./#.###.#',
   snowball: '..###../.#..##./#....##/#..####/######./.####.#/......#', iceslide: '.##..../.##..../.####../.#####./......./#######/.....#.',
+  magnet: '##...##/##...##/##...##/##...##/###.###/.#####./..###..', shards: '...#.../.#...#./..###../#.###.#/..###../.#...#./...#...',
+  spores: '..##.../.####.#/.##..../...###./#.#####/...###./.#.....', roots: '#..#..#/#..#..#/.#.#.#./.#.#.#./..###../..###../#######',
+  burrow: '..###../..###../...#.../.#.#.#./..###../#######/##.#.##',
   quiet: '..###../..###../.#...#./#..#..#/#.#.#.#/#.....#/.#####.', bell: '...#.../..###../.#####./.#####./.#####./#######/...#...',
   strings: '......#/.....#./#...#../.#.#.../..#.#../.#...#./#......', doll: '..###../..#.#../..###../#######/..###../..#.#../.##.##.',
 };
@@ -710,6 +714,11 @@ function bumpAt(ctx, f, x, y, p, cx, cy) {
 // ---- the hidden items: each is a real thing, lying under something ----
 // O outline, A its colour, B light, C dark, W white, . nothing
 const ITEM_ART = {
+  magnet: ['..OOOOOO..', '.OBAAAAAO.', 'OBAOOOOAAO', 'OAO....OAO', 'OAO....OAO', 'OAO....OCO', 'OOO....OOO', 'OWO....OWO', 'OWO....OWO', 'OOO....OOO'],
+  shards: ['....OO....', '...OWBO...', '..OWBAO...', '..OBAAO.O.', '.OBAACOOWO', '.OAACOOBAO', 'OBACO.OAO.', 'OACO..OCO.', 'OCO....O..', '.O........'],
+  spores: ['...OOOO...', '..OCCCCO..', '...OOOO...', '..OBAAAO..', '.OBWAAAAO.', '.OBAAWAAO.', 'OBAAAAAACO', 'OAAWAAAACO', '.OCAAAACO.', '..OOOOOO..'],
+  roots: ['....OO....', '...OAAO...', '...OBAO...', '..OOBAOO..', '.OAOBAOAO.', '.OAOBAOAO.', 'OAO.OAAOAO', 'OCO.OAO.OO', 'OO..OCO...', '.....O....'],
+  burrow: ['....OO....', '..OOAAOO..', '.OBBAAAAO.', 'OBWOBOAOAO', 'OBAOBOAOAO', 'OAAOAOAOCO', 'OAAOAOAOCO', '.OCCCCCCO.', '..OOOOOO..', '..........'],
   riptide: ['...OOOO...', '..OBBAAO..', '.OBWBAAAO.', '.OBAOOACO.', 'OBAOBAOACO', 'OBAOAOOACO', 'OAAAOOACCO', '.OCAAACCO.', '..OOCCOO..', '....OO....'],
   geyser: ['....WW....', '..W.WW.W..', 'OO......OO', 'OBOO..OOAO', 'OBAAOOAACO', '.OBAAAACO.', '..OOAAOO..', '...OAAO...', '..OBAACO..', '.OOOOOOOO.'],
   snowball: ['...OOOO...', '.OOBWBAOO.', '.OBWWBAAO.', 'OBWWBAAACO', 'OBBCCBAACO', 'OAACBCAACO', 'OAAACCAACO', '.OAAAACCO.', '.OOACCCOO.', '...OOOO...'],

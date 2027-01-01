@@ -42,6 +42,11 @@ export const MOVES = {
   quiet: ['BOTTLED QUIET', 'Nobody can see you. On Hush, nobody can hear you. Hit something and it wears off.', 170, [205, 184, 232], 'THE STOPPERED JAR'],
   bell: ['BELL DROP', 'A huge bell falls on them and shuts them in. Hit it: every ring hurts all around. The fourth cracks it.', 170, [236, 178, 84], 'THE BELL ROPE'], // (this was the Tuning Fork once)
   strings: ['PUPPET STRINGS', 'Gold strings hold you up, and you go nearly twice as fast.', 110, [255, 200, 60], 'THE GOLD NEEDLE'],
+  magnet: ['MAGNET BURST', 'Drags everything near a spot into one knot, then slams it.', 110, [190, 204, 224], 'THE IRON HEART'],
+  shards: ['SHARD STORM', 'Sharp metal circles you and cuts what comes close.', 150, [226, 236, 250], 'THE BROKEN DISH'],
+  spores: ['SPORE BLOOM', 'A glowing cloud that slows them and eats at them.', 110, [182, 232, 112], 'THE CURING POUCH'],
+  roots: ['ROOT SNARE', 'Roots burst up and hold them where they stand.', 120, [150, 178, 84], 'THE ELDER ROOT'],
+  burrow: ['BURROW', 'Dive under the ground, where nothing can touch you, and burst up.', 150, [232, 160, 160], 'THE SOFT SHELL'],
   doll: ['DOLL DOUBLE', 'A rag doll of you takes the blows. Press again to change places with it.', 60, [226, 152, 128], 'THE BUTTON DOLL'],
 };
 /** Still being worked on: kept out of the game (and its hidden spots) until the pictures are right. */
@@ -65,7 +70,7 @@ export const PASSIVE = new Set();
 /** Where the hidden ones lie: two to a planet. */
 export const HIDDEN = {
   Primer: ['blink'], Stormloom: ['float', 'thunder', 'gustdash'], Corona: ['pulse', 'springdash'], Flesheng: ['grapple', 'slashdash'], Osseon: ['spikes', 'wisps'],
-  Tempus: ['pendulum', 'cog', 'echodash'], Circuitra: ['homing', 'beam'], Derma: ['echo'], Empyrean: ['fire', 'halo', 'strings', 'doll'],
+  Tempus: ['pendulum', 'cog', 'echodash'], Circuitra: ['homing', 'beam'], Derma: ['echo', 'burrow'], Lodestone: ['magnet', 'shards'], Mossvale: ['spores', 'roots'], Empyrean: ['fire', 'halo', 'strings', 'doll'],
   Fathom: ['riptide', 'geyser'], Coldcourt: ['snowball', 'iceslide'], Hush: ['quiet', 'bell'],
 };
 /** Places kept free for some of them by the planets themselves: { planet: { id: [x, y] } }. The rest are found by spots(). */

@@ -75,7 +75,7 @@ function rows(game) {
     set('HELPER', () => helperOf(state).name, d => {
       const ids = [...tamedBy(state), 'none'], at = Math.max(0, ids.indexOf(state.companion ?? 'none'));
       state.companion = ids[turn(at, ids.length, d)];
-      if (state.companion !== 'none' && !prefs.botMode) prefs.botMode = 2;
+
     });
   }
   set('HELPER MODE', () => MODE_SHORT[prefs.botMode], d => { prefs.botMode = turn(prefs.botMode, MODE_SHORT.length, d); });

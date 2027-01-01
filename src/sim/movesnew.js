@@ -11,7 +11,7 @@ import { WORLDS } from './worlds.js';
 import { shipPlace, inHull, solid as primerSolid } from './primer.js';
 import { MOVES, kit, add, strike, bump, crew } from './moves.js';
 
-export const NEW_MOVES = new Set(['riptide', 'geyser', 'snowball', 'iceslide', 'quiet', 'bell', 'strings', 'doll']);
+export const NEW_MOVES = new Set(['riptide', 'geyser', 'snowball', 'iceslide', 'quiet', 'bell', 'strings', 'doll', 'magnet', 'shards', 'spores', 'roots', 'burrow']);
 /** While one of these is out, it wants to know where the mouse is. */
 export const FOLLOWS = new Set(['snowball']);
 /** Where snow does not last. */
@@ -67,6 +67,7 @@ export function tidy(state) {
   for (const p of Object.values(state.players)) {
     if (p.jar && !mine(state, p, 'quiet')) unjar(p);
     if (p.strung && !mine(state, p, 'strings')) unstring(p);
+    if (p.dug && !mine(state, p, 'burrow')) { delete p.dug; delete p.untouched; } // (dug in when the ground changed under you)
     if (p.coast) {
       const c = p.coast;
       if (!here(state, p) || p.hurl || p.power?.tide) delete p.coast;
@@ -530,7 +531,64 @@ function stuffing(state, f, p) {
   if (s >= 0) p.kit.cool[s] = max(p.kit.cool[s], 130);
 }
 
-export const STEPS = { riptide, geyser, snowball, iceroad, quiet, bell, ring, strings, stun, doll };
+// ---- LODESTONE: MAGNET BURST drags them into a knot and slams it; SHARD STORM rings you with flying metal ----
+export const MAGNET_MOVE = { reach: 280, pull: 45 }, STORM = { out: 92, lasts: 300 };
+function magnet(state, f, p) {
+  if (!here(state, p) || f.t > MAGNET_MOVE.pull) return;
+  if (f.t < MAGNET_MOVE.pull) {
+    for (const t of all(state)) {
+      if (!foe(t)) continue;
+      const d = hypot(t.x - f.x, t.y - f.y);
+      if (d < MAGNET_MOVE.reach && d > 24) move(state, t, t.x + (f.x - t.x) / d * min(7, d - 24), t.y + (f.y - t.y) / d * min(7, d - 24), p);
+    }
+    return;
+  }
+  bump(state, f, f.x, f.y);
+  for (const t of [...all(state)]) if (!t.secret && hypot(t.x - f.x, t.y - f.y) < 110 + t.r) hurt(state, p, t, f.x, f.y, 70, 'bone', 7);
+}
+function ironstorm(state, f, p) {
+  if (!here(state, p)) return;
+  f.x = round(p.x); f.y = round(p.y); f.lift = p.lift ?? 0;
+  for (const t of [...all(state)]) {
+    if (t.secret || hypot(t.x - f.x, t.y - f.y) > STORM.out + t.r || f.t < (f.hit[t.key] ?? 0)) continue;
+    f.hit[t.key] = f.t + 24;
+    hurt(state, p, t, f.x, f.y, 26, 'bone', 3);
+  }
+}
+// ---- MOSSVALE: SPORE BLOOM is a cloud that gnaws and slows; ROOT SNARE holds them where they stand ----
+export const BLOOM = { r: 130, lasts: 260 }, SNARE = { r: 160, at: 12, lasts: 200 };
+function spores(state, f, p) {
+  if (!here(state, p) || f.t % 30 !== 0) return;
+  const r = min(BLOOM.r, 40 + f.t * 2);
+  for (const t of [...all(state)]) if (!t.secret && hypot(t.x - f.x, t.y - f.y) < r + t.r) { t.hold?.(10); hurt(state, p, t, f.x, f.y, 0, 'soul', 2); }
+}
+function roots(state, f, p) {
+  if (!here(state, p) || f.t < SNARE.at) return;
+  if (f.t === SNARE.at) {
+    f.caught = [];
+    for (const t of [...all(state)]) if (!t.secret && hypot(t.x - f.x, t.y - f.y) < SNARE.r + t.r) { f.caught.push([t.key, round(t.x), round(t.y), round(t.r)]); hurt(state, p, t, f.x, f.y, 0, 'bone', 4); }
+    bump(state, f, f.x, f.y);
+    return;
+  }
+  for (const [key, x, y] of f.caught ?? []) { const t = find(state, key); if (t && !t.boss) { t.hold?.(2); move(state, t, x, y, p); } }
+}
+// ---- DERMA: BURROW takes you under the ground, quick and out of reach, and you burst up where you like ----
+export const DIG = { lasts: 96, speed: 4 };
+function burrow(state, f, p) {
+  if (!here(state, p)) return void (f.life = f.t);
+  const kx = p.keys?.x ?? 0, ky = p.keys?.y ?? 0, d = hypot(kx, ky);
+  if (d) { if (ground(state, p.x + kx / d * DIG.speed, p.y, p)) p.x += kx / d * DIG.speed; if (ground(state, p.x, p.y + ky / d * DIG.speed, p)) p.y += ky / d * DIG.speed; }
+  f.x = round(p.x); f.y = round(p.y);
+  if (f.t < f.life - 2) return;
+  f.life = f.t;
+  if (f.hid) delete p.untouched;
+  delete p.dug;
+  bump(state, f, f.x, f.y);
+  fx(state, f, 'dust', f.x, f.y + 22, 24);
+  for (const t of [...all(state)]) if (!t.secret && hypot(t.x - f.x, t.y - f.y) < 120 + t.r) hurt(state, p, t, f.x, f.y, 110, 'bone', 8);
+}
+
+export const STEPS = { riptide, geyser, snowball, iceroad, quiet, bell, ring, strings, stun, doll, magnet, ironstorm, spores, roots, burrow };
 
 /** A press while the power is already at work. True if that was all it meant. */
 export function pressAgain(state, p, id, a, c, slot) {
@@ -561,6 +619,11 @@ function well(state, p, a) {
 export function castNew(state, p, id, a, base, k, slot) {
   const kx = p.keys?.x ?? 0, ky = p.keys?.y ?? 0, d = hypot(kx, ky), put = (kind, more) => add(state, { ...base, kind, ...more });
   if (id === 'riptide') { const dx = d ? kx / d : a.dx, dy = d ? ky / d : a.dy; delete p.coast; turnTo(p, dx, dy); put('riptide', { s: 'tear', a: atan2(dy, dx), v: 4, len: 0, life: 420, pts: [], riders: {}, left: {}, hit: {} }); }
+  else if (id === 'magnet') put('magnet', { x: round(a.x), y: round(a.y), life: 70 });
+  else if (id === 'shards') put('ironstorm', { x: round(p.x), y: round(p.y), life: STORM.lasts, hit: {} });
+  else if (id === 'spores') put('spores', { x: round(a.x), y: round(a.y), life: BLOOM.lasts });
+  else if (id === 'roots') put('roots', { x: round(a.x), y: round(a.y), life: SNARE.lasts });
+  else if (id === 'burrow') { const hid = !p.untouched; p.untouched = true; p.dug = 1; put('burrow', { x: round(p.x), y: round(p.y), life: DIG.lasts, hid }); }
   else if (id === 'geyser') { k.wells = { n: 2, at: state.tick, until: state.tick + 90 }; well(state, p, a); }
   else if (id === 'snowball') {
     const track = add(state, { ...base, kind: 'snowtrack', life: 120, pts: [], warm: WARM.has(state.landed) }).n;

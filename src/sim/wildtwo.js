@@ -3,7 +3,7 @@
 
 import { hash, noise } from './smallplanet.js';
 
-export const W = 9600, H = 7200, PAD = { x: 4800, y: 6300 };
+export const W = 16000, H = 12000, PAD = { x: 8000, y: 10500 };
 
 const say = (p, text) => { p.notice = text; p.noticeId = (p.noticeId ?? 0) + 1; };
 const tell = (p, ...lines) => { p.talk = { n: (p.talk?.n ?? 0) + 1, lines }; };
@@ -18,20 +18,20 @@ export const CW = 108, CH = 72;
 // at: where its patches are; fill: how much of the ground is grown; wood: how many trees; small/tall: what grows
 export const AREAS = {
   411: [
-    { name: 'THE METAL WOODS', at: [[2900, 2700], [6700, 5800], [4800, 5200]], fill: 0.9, wood: 0.9, tall: [0, 1, 2, 3, 14, 15], small: [4, 5, 10, 4] },
-    { name: 'THE REED FLATS', at: [[1700, 5200], [7600, 2000]], fill: 0.88, wood: 0.22, tall: [1, 14, 16], small: [6, 6, 7, 6, 11] },
-    { name: 'THE FLOWER BEDS', at: [[7800, 5500], [1800, 1500], [4800, 6500]], fill: 0.8, wood: 0.3, tall: [0, 15, 16], small: [9, 9, 8, 11, 5] },
-    { name: 'THE SHARD BARRENS', at: [[4800, 1900], [6800, 3600], [900, 3300]], fill: 0.3, wood: 0.75, tall: [0, 3, 14, 16, 17], small: [12, 12, 13, 13, 11] },
+    { name: 'THE METAL WOODS', at: [[4830, 4500], [11170, 9670], [8000, 8670]], fill: 0.9, wood: 0.9, tall: [0, 1, 2, 3, 14, 15], small: [4, 5, 10, 4] },
+    { name: 'THE REED FLATS', at: [[2830, 8670], [12670, 3330]], fill: 0.88, wood: 0.22, tall: [1, 14, 16], small: [6, 6, 7, 6, 11] },
+    { name: 'THE FLOWER BEDS', at: [[13000, 9170], [3000, 2500], [8000, 10830]], fill: 0.8, wood: 0.3, tall: [0, 15, 16], small: [9, 9, 8, 11, 5] },
+    { name: 'THE SHARD BARRENS', at: [[8000, 3170], [11330, 6000], [1500, 5500]], fill: 0.3, wood: 0.75, tall: [0, 3, 14, 16, 17], small: [12, 12, 13, 13, 11] },
   ],
   733: [
-    { name: 'THE MOSSWOOD', at: [[4800, 4700], [2500, 1800], [7200, 1500]], fill: 0.9, wood: 0.92, tall: [0, 1, 2, 3, 16, 17], small: [4, 5, 6, 11] },
-    { name: 'THE SOAK', at: [[2000, 4600], [8200, 5600]], fill: 0.72, wood: 0.6, tall: [-1, -1, -2, 2], small: [-3, -3, 13, 15, 5] },
-    { name: 'THE GLOWCAP HOLLOWS', at: [[7600, 3400], [1500, 2600], [4800, 1700]], fill: 0.72, wood: 0.5, tall: [12, 18, 16], small: [9, 9, 10, 12, 4] },
-    { name: 'THE SUN MEADOW', at: [[6300, 5000], [4800, 6500], [3000, 3200]], fill: 0.75, wood: 0.22, tall: [3, 17, 1], small: [14, 14, 6, 7, 8] },
+    { name: 'THE MOSSWOOD', at: [[8000, 7830], [4170, 3000], [12000, 2500]], fill: 0.9, wood: 0.92, tall: [0, 1, 2, 3, 16, 17], small: [4, 5, 6, 11] },
+    { name: 'THE SOAK', at: [[3330, 7670], [13670, 9330]], fill: 0.72, wood: 0.6, tall: [-1, -1, -2, 2], small: [-3, -3, 13, 15, 5] },
+    { name: 'THE GLOWCAP HOLLOWS', at: [[12670, 5670], [2500, 4330], [8000, 2830]], fill: 0.72, wood: 0.5, tall: [12, 18, 16], small: [9, 9, 10, 12, 4] },
+    { name: 'THE SUN MEADOW', at: [[10500, 8330], [8000, 10830], [5000, 5330]], fill: 0.75, wood: 0.22, tall: [3, 17, 1], small: [14, 14, 6, 7, 8] },
   ],
 };
 /** The boardwalks over the Soak (they came from Lantern Marsh with the rest of it). */
-export const BOARDS = [[[3200, 4100], [2700, 4420], [2100, 4520], [1500, 4880], [800, 4900]], [[2100, 4520], [2150, 5200], [1750, 5650]], [[8900, 5200], [8350, 5520], [7700, 5700], [7450, 6200]]];
+export const BOARDS = [[[5330, 6830], [4500, 7370], [3500, 7530], [2500, 8130], [1330, 8170]], [[3500, 7530], [3580, 8670], [2920, 9420]], [[14830, 8670], [13920, 9200], [12830, 9500], [12420, 10330]]];
 export function offWalk(x, y) {
   let d = 9999;
   for (const w of BOARDS) for (let i = 1; i < w.length; i++) { const [ax, ay] = w[i - 1], vx = w[i][0] - ax, vy = w[i][1] - ay, t = Math.max(0, Math.min(1, ((x - ax) * vx + (y - ay) * vy) / (vx * vx + vy * vy))); d = Math.min(d, Math.hypot(x - ax - vx * t, y - ay - vy * t)); }
@@ -66,15 +66,15 @@ const offMap = (x, y) => x < 40 || y < 40 || x > W - 40 || y > H - 40;
 // ================================================================= LODESTONE
 // A beacon broke up and sank into the metal ground. A magnet finds its five pieces and drags them out, slowly:
 // three long pulls to a piece, and you stand by it while it comes. Three of them are on islands in quicksilver.
-export const NEEDLE = [4800, 3300]; // the beacon stands here
-export const POOLS = [[1900, 4300], [7800, 4500], [4800, 1150]];
+export const NEEDLE = [8000, 5500]; // the beacon stands here
+export const POOLS = [[3170, 7170], [13000, 7500], [8000, 1920]];
 export const INNER = 170, OUTER = 420;
 /** The two leaping posts of each pool: the one on the bank and the one on the islet. */
 export const POSTS = POOLS.map(([x, y]) => ({ bank: [x, y + OUTER + 80], isle: [x, y + 90] }));
-export const PIECES = [...POOLS.map(([x, y]) => [x, y - 70]), [2000, 1600], [7500, 1900]];
+export const PIECES = [...POOLS.map(([x, y]) => [x, y - 70]), [3330, 2670], [12500, 3170]];
 export const PIECE_NAMES = ['THE DISH', 'THE COIL', 'THE LAMP', 'THE STRUT', 'THE HEART'];
 export const PULL = 480, PULLS = 3; // ticks to one pull, and pulls to a piece
-export const MAGNET = [3300, 2700];
+export const MAGNET = [5500, 4500];
 export const LODE_KEEP = [[PAD.x, PAD.y, 200], [NEEDLE[0], NEEDLE[1], 300], ...POOLS.map(([x, y]) => [x, y, OUTER + 110]), ...POSTS.map(p => [p.bank[0], p.bank[1], 190]), [MAGNET[0], MAGNET[1], 190], ...PIECES.slice(3).map(([x, y]) => [x, y, 200])];
 export const LODE_SEED = 411;
 export const poolAt = (x, y) => POOLS.findIndex(([px, py]) => { const d = Math.hypot(x - px, y - py); return d > INNER && d < OUTER; });
@@ -95,6 +95,25 @@ function lodeTarget(ws, p) {
   return null;
 }
 
+export const PLATES = 5;
+function sharp(state, p) {
+  if (p.iron < PLATES && (p.ironT = (p.ironT ?? 0) + 1) >= 420) { p.iron++; p.ironT = 0; } // (the suit mends)
+  p.iron ??= PLATES;
+  if (p.ironInv > 0) { p.ironInv--; return; }
+  if (p.fling || p.untouched || p.power || state.auto) return;
+  const ci = Math.floor(p.x / CW), cj = Math.floor(p.y / CH);
+  for (let j = cj - 1; j <= cj + 1; j++) for (let i = ci - 1; i <= ci + 1; i++) {
+    const q = plantAt(LODE_SEED, LODE_KEEP, i, j);
+    if (!q?.big || Math.hypot(p.x - q.x, (p.y - q.y) * 1.5) >= 34) continue;
+    p.iron--; p.ironT = 0; p.ironInv = 60; p.zapped = (p.zapped ?? 0) + 1;
+    const d = Math.hypot(p.x - q.x, p.y - q.y) || 1;
+    p.coast = { x: (p.x - q.x) / d * 7, y: (p.y - q.y) / d * 7 };
+    if (p.iron > 0) return say(p, 'THE METAL TREE CUTS YOU');
+    p.iron = PLATES; delete p.coast; p.x = PAD.x; p.y = PAD.y + 40; p.ironInv = 120;
+    return say(p, 'YOUR SUIT GAVE OUT. YOU WAKE BY YOUR SHIP');
+  }
+}
+
 export const lodestone = {
   name: 'Lodestone', mapW: W, mapH: H, pad: PAD,
   create: () => whole({ t: 0 }),
@@ -108,6 +127,7 @@ export const lodestone = {
   },
   tick(state, ws, out) {
     whole(ws); ws.t++;
+    for (const p of out) sharp(state, p);
     for (const p of out) {
       const f = p.fling; if (!f) continue;
       f.t++;
@@ -170,8 +190,8 @@ export const lodestone = {
 // ================================================================= MOSSVALE
 // The moss is an infection. It creeps in on your ship. The curing powder holds it off: ring the ship with it,
 // heal the great tree with it, and the tree gives its glowing berries.
-export const TREE = [4800, 2900];
-export const POWDER = [7600, 3400]; // the powder beds, in the glowcap hollows
+export const TREE = [8000, 4830];
+export const POWDER = [12670, 5670]; // the powder beds, in the glowcap hollows
 export const HOLDS = 6; // pours in a full pouch
 export const RING = [0, 1, 2, 3, 4, 5].map(i => [Math.round(PAD.x + Math.cos(i * 1.047 + 0.52) * 330), Math.round(PAD.y + Math.sin(i * 1.047 + 0.52) * 250)]);
 export const ROOTS = [[TREE[0] - 250, TREE[1] + 245], [TREE[0] - 95, TREE[1] + 285], [TREE[0] + 95, TREE[1] + 285], [TREE[0] + 250, TREE[1] + 245]];

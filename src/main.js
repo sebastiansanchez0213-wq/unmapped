@@ -96,11 +96,11 @@ async function start() {
   // who comes with you: a new voyage asks; the setting, a loaded save and an alien met on the way can change it
   const chooser = new HelperPanel();
   // after taming one, you are shown who you have and asked who comes along
-  const choosing = () => session === solo && !!solo.state?.justTamed && !solo.state.dead;
+  const choosing = () => session === solo && !!solo.state?.justTamed && !solo.state.dead && prefs.botMode > 0; // (helper mode is off unless you turn it on)
   function pick(id) {
     solo.state.companion = id;
     delete solo.state.justTamed;
-    if (id !== 'none' && !prefs.botMode) { prefs.botMode = COWORKER; savePrefs(); }
+    savePrefs();
   }
   let wasDead = false;
   let showing = ''; // so the first screen gets its enter() too

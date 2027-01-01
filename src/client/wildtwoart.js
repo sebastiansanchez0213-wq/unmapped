@@ -229,7 +229,7 @@ function mossStanding(g, ws, cx, cy, clock, viewer) {
   const ctx = g.ctx, out = [], add = (x, y, c) => out.push({ y, draw: () => at(ctx, c, x, y, cx, cy) });
   growing(ctx, out, S.MOSS_SEED, S.MOSS_KEEP, MOSSY, 'ms', cx, cy, viewer);
   // the marsh's animals: boglets that hop off when you come, and mire striders out on the water
-  for (const [x, y, k] of [[2000, 4380, 20], [2500, 4700, 20], [1500, 5200, 20], [2300, 5500, 20], [8300, 5300, 20], [7900, 5950, 20], [1700, 4600, 22], [2600, 5100, 22], [8150, 5750, 22]]) {
+  for (const [x, y, k] of [[3330, 7300, 20], [4170, 7830, 20], [2500, 8670, 20], [3830, 9170, 20], [13830, 8830, 20], [13170, 9920, 20], [2830, 7670, 22], [4330, 8500, 22], [13580, 9580, 22]]) {
     if (Math.abs(x - cx - 480) > 640 || Math.abs(y - cy - 320) > 480) continue;
     const mood = Math.max(0, 1 - Math.hypot(viewer.x - x, viewer.y - y) / 320);
     out.push({ y, draw: () => stormBeast(ctx, x - cx, y + F - cy, k, clock, x % 200 < 100, mood) });
@@ -250,7 +250,18 @@ function mossStanding(g, ws, cx, cy, clock, viewer) {
   return out;
 }
 
-export const artLodestone = { paint: (g, ws, cx, cy) => metalGround(g.ctx, cx, cy - F), standing: lodeStanding };
+let me = null; // (whose suit the plates show)
+export const artLodestone = {
+  paint: (g, ws, cx, cy, clock, viewer) => { me = viewer; metalGround(g.ctx, cx, cy - F); },
+  standing: lodeStanding,
+  hud(g) {
+    if (!me || (me.iron ?? 5) >= 5) return;
+    for (let i = 0; i < 5; i++) {
+      g.ctx.fillStyle = '#14101e'; g.ctx.fillRect(312 + i * 21, 48, 18, 18);
+      g.ctx.fillStyle = i < me.iron ? '#d8e2f0' : '#4a4a5c'; g.ctx.fillRect(315 + i * 21, 51, 12, 12);
+    }
+  },
+};
 export const artMossvale = { paint: (g, ws, cx, cy) => mossGround(g.ctx, cx, cy - F), standing: mossStanding };
 
 /** For the Test world's hall and the slideshow (client/gallery). */
