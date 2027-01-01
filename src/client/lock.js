@@ -4,7 +4,7 @@
 import { drawText, textWidth } from './pixeltext.js';
 import { sfx } from './audio.js';
 
-const PRINT = '8616234ebedd9e290d72f2e4a7623e87831f7c6234974553232df04627bac337', BOX = [280, 250, 400, 130];
+const PRINT = '27313c094b98c693f743dbe8b35d9955cafd1b76a8b15dba29a054b05d32c788', BOX = [280, 250, 400, 130];
 let open = false;
 export const unlocked = () => open;
 

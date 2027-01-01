@@ -3,6 +3,7 @@
 // `big` ones are what "BIG UPDATES ONLY" keeps. Keep it to releases worth reading.
 
 export const UPDATES = [
+  { big: true, title: 'VERSION 6.20.2', text: 'The settings menu is simpler.' },
   { big: true, title: 'VERSION 6.20.1', text: 'The five new powers look much better: a big red magnet, spinning metal blades, a glowing puffball, roots that wrap around things, and ground that splits as you dig. Each one now shows a little demo before you take it.' },
   { big: true, title: 'VERSION 6.20', text: 'NEW POWERS: MAGNET BURST AND SHARD STORM ON LODESTONE, SPORE BLOOM AND ROOT SNARE ON MOSSVALE, AND BURROW ON DERMA. LODESTONE AND MOSSVALE ARE BIGGER, AND THE METAL TREES ARE SHARP NOW. A HELPER ONLY COMES ALONG IF YOU TURN ONE ON.' },
   { big: true, title: 'VERSION 6.19', text: 'A CLEARER NOTEPAD: THE JOB IN HAND STANDS OUT, AND BOXES SHOW HOW FAR YOU ARE. NEW MUSCLE GROUND ON CORONA, SHORTER ARRIVAL SPEECHES, AND NO MORE ARROW ON EMPYREAN.' },
@@ -122,4 +123,4 @@ export const UPDATES = [
   { big: true, title: 'VERSION 1.1: THE PUPPET MASTER', text: 'A FINAL BOSS, THE BIG BOSS REWORK, THE GODS, HEAVEN AND THE ARK.' },
   { big: true, title: 'VERSION 1.0: FIRST FLIGHT', text: 'THE SHIP, THE FIRST PLANETS AND PIP, IN YOUR BROWSER.' },
 ];
-export const VERSION = '6.20.1';
+export const VERSION = '6.20.2';

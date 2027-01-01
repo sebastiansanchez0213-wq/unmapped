@@ -71,15 +71,6 @@ function rows(game) {
   set('AUTOSAVE', ...onOff('autosave'));
   set('SKIP TUTORIAL', ...onOff('skipTutorial'));
   set('PLAY TIMER', ...onOff('clock')); // how long you have been playing, in real time (CRAB shows it too)
-  if (state && tamedBy(state).length) { // only those you have tamed can be chosen
-    set('HELPER', () => helperOf(state).name, d => {
-      const ids = [...tamedBy(state), 'none'], at = Math.max(0, ids.indexOf(state.companion ?? 'none'));
-      state.companion = ids[turn(at, ids.length, d)];
-
-    });
-  }
-  set('HELPER MODE', () => MODE_SHORT[prefs.botMode], d => { prefs.botMode = turn(prefs.botMode, MODE_SHORT.length, d); });
-  if (prefs.botMode === 4) set('SPECTATE SPEED', () => AUTO_NAME[prefs.botSpeed], d => { prefs.botSpeed = turn(prefs.botSpeed - 1, AUTO_NAME.length - 1, d) + 1; });
   head('CONTROLS');
   for (const [id, name] of ACTIONS) set(name, () => (listening() === id ? 'PRESS...' : keyName(id)), () => listen(id));
   head('SOUND AND PICTURE');
