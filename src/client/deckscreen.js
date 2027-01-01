@@ -112,7 +112,7 @@ export class DeckScreen {
       savePrefs();
     }
     if (pressed.has('f')) this.followNext(state);
-    if (state.landed && pressed.has('j')) this.planet.notes = !this.planet.notes;
+    if (state.landed && (pressed.has('j') || (this.planet.notes && pressed.has('escape')))) this.planet.notes = !this.planet.notes;
 
     commands.push(...moveInput(input, state, player, m => ({ x: m.x + this.cameraX, y: m.y + this.cameraY }))); // Z and C work aboard too
 
@@ -306,7 +306,6 @@ export class DeckScreen {
     Hud.prompt(g, this.promptText(state, player), player.notice);
     if (state.landed) { // the same notepad and lesson as outside
       this.planet.drawBanner(g, state);
-      if (this.planet.notes) this.planet.drawNotes(g, state);
     } else {
       if (!state.school) this.drawFlight(g, state);
       Hud.plan(g, state, me, W - 176, H - 66 - Math.trunc(D.MAP_H / 42) + 58, 42, clock);
@@ -327,6 +326,7 @@ export class DeckScreen {
     }
     if (this.dressing) this.drawWardrobePanel(ctx, g, player);
     if (this.tab >= 0) Hud.board(g, state, me, this.tab, clock, alerts);
+    if (state.landed && this.planet.notes) this.planet.drawNotes(g, state, false);
   }
 
   /** In flight: the ship's shell with the stars going by. */

@@ -1,6 +1,7 @@
 // THE PARASITE of Derma on the screen (sim/parasite.js) and what belongs to its story (sim/dermastory.js): the lump under the skin
 // and its track, the tunnel mouths, the ring of folds, the flakes, the skin on your suit. 6 pixels a dot, few flat tones.
 
+import { rounded } from './solid.js';
 import * as K from './dots.js';
 import * as W from '../sim/parasite.js';
 import * as T from '../sim/dermastory.js';
@@ -24,24 +25,24 @@ const bulge = (s, f) => picture(`parasite bulge ${s} ${f}`, 30, 18, () => { cons
 const cracks = s => picture(`parasite cracks ${s}`, 30, 20, () => { for (let k = 0; k < 7; k++) { const a = k * 0.9 + 0.3, r = 5 + s * 2.6 + (k % 3); let x = 15, y = 10; for (let i = 1; i <= 4; i++) { const u = i / 4 * r, X = 15 + Math.cos(a + (i % 2 ? 0.2 : -0.14)) * u, Y = 10 + Math.sin(a + (i % 2 ? 0.2 : -0.14)) * u * 0.62; K.line(x, y, X, Y, s > 1 ? MAW : EDGE); x = X; y = Y; } } });
 const scar = () => picture('parasite scar', 26, 12, () => { lump(13, 6, 9, 3, '#cb8f78', null, { ...FLAT, bare: 1 }); for (let k = 0; k < 5; k++) K.line(13, 6, 13 + Math.cos(k * 1.3) * 9, 6 + Math.sin(k * 1.3) * 4, LINE); });
 /** Standing up out of its hole, four hooks spread. f: how the hooks sway; g: how far they are closed; hurt: pale all over. */
-const up = (f, g, hurt = 0) => picture(`parasite up ${f} ${g} ${hurt}`, 66, 53, () => {
+const up = (f, g, hurt = 0) => rounded(picture(`parasite up ${f} ${g} ${hurt}`, 66, 53, () => {
   const p = hurt ? '#fff6ea' : PALE, b = hurt ? '#f4dccc' : BACK, x = 33, q = g * 6, s = f - 1;
   lump(x, 46, 13, 5, RIM, null, O); lump(x, 46, 10, 3.2, DEEP, null, { ...O, bare: 1, light: 0, shade: 0 });
   bar([[x - 3 + s, 25, 4], [x - 9 + s * 2 + q * 0.6, 13, 3.4], [x - 5 + s + q * 0.6, 4, 1.4]], b, null, O); bar([[x + 3 + s, 25, 4], [x + 9 + s * 2 - q * 0.6, 13, 3.4], [x + 5 + s - q * 0.6, 4, 1.4]], b, null, O);
   bar([[x, 45, 7.4], [x - 1 + s, 37, 6.6], [x + s, 28, 7.2]], p, null, O); for (let i = 0; i < 3; i++) rect(x - 5 + (i ? s : 0), 46 - i * 5, 10, 2, b);
   bar([[x - 5 + s, 26, 5], [x - 18 + s + q, 20, 4.4], [x - 26 - s + q * 1.6, 9, 3.6], [x - 21 - s + q * 1.8, 1, 1.4]], p, null, O); bar([[x + 5 + s, 26, 5], [x + 18 + s - q, 20, 4.4], [x + 26 + s - q * 1.6, 9, 3.6], [x + 21 + s - q * 1.8, 1, 1.4]], p, null, O);
   lump(x + s, 27, 8, 6, p, null, { ...O, ph: 1 }); poly([[x - 2 + s, 21], [x + 2 + s, 21], [x + 3 + s, 32], [x - 3 + s, 32]], MAW, null, { ...O, light: 0 });
-});
+}));
 export const WAYS = 16;
 /** Thrown down along the floor, one of sixteen ways; its hole is in the middle of the picture. */
-const lie = (k, hurt = 0) => picture(`parasite lie ${k} ${hurt}`, 100, 88, () => {
+const lie = (k, hurt = 0) => rounded(picture(`parasite lie ${k} ${hurt}`, 100, 88, () => {
   const a = k / WAYS * Math.PI * 2, c = Math.cos(a), s = Math.sin(a) * 0.8, p = hurt ? '#fff6ea' : PALE, b = hurt ? '#f4dccc' : BACK, at = (u, v) => [50 + c * u - Math.sin(a) * v, 44 + s * u + c * v * 0.8];
   lump(50, 44, 13, 5.4, RIM, null, { ...O, ph: 1 }); lump(50, 44, 10, 3.6, DEEP, null, { ...O, ph: 1, bare: 1, light: 0, shade: 0 });
   for (const v of [-5, 5]) bar([[...at(24, v * 0.6), 3.4], [...at(33, v * 1.6), 2.8], [...at(39, v), 1.2]], b, null, O);
   bar([[50, 44, 7], [...at(12, 1.5), 6.4], [...at(23, 0), 6.6]], p, null, O); for (let i = 0; i < 4; i++) { const [x, y] = at(5 + i * 4.4, 0), [x1, y1] = at(5 + i * 4.4, -4), [x2, y2] = at(5 + i * 4.4, 4); void x; void y; K.line(x1, y1, x2, y2, b); }
   for (const v of [-1, 1]) bar([[...at(22, v * 4), 4], [...at(29, v * 14), 3.6], [...at(38, v * 17), 3], [...at(43, v * 11), 1.2]], p, null, O);
   const [hx, hy] = at(24, 0); lump(hx, hy, 7, 5.6, p, null, { ...O, ph: 1 }); const [mx, my] = at(28, 0); lump(mx, my, 3, 2.4, MAW, null, { ...O, ph: 1, light: 0 });
-});
+}));
 const gob = f => picture(`parasite gob ${f}`, 9, 8, () => lump(4.5, 4, 2.8 + f * 0.4, 2.8, '#c8d08a', null, { ...O, rag: 0, edge: '#5c5a30' }));
 /** A roll of skin that goes all the way round: n 2 is an oval, more is squarer. */
 const roll = (w, h, rx, ry, n, thick, tones) => { for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const x = (i - w / 2) * D / rx, y = (j - h / 2) * D / ry, e = (Math.abs(x) ** n + Math.abs(y) ** n) ** (1 / n) + (K.noise(i, j, 8, 3) - 0.5) * thick * 0.5, v = (e - 1) / thick; if (Math.abs(v) > 1.25) continue; const X = Math.sign(x) * Math.abs(x) ** (n - 1), Y = Math.sign(y) * Math.abs(y) ** (n - 1), top = -v * (X * 0.5 + Y * 0.86) / (Math.hypot(X, Y) || 1); raw(i, j, Math.abs(v) > 1.05 ? LINE : mod(Math.atan2(y, x) * 9 + K.noise(i, j, 5, 4), 1) < 0.07 ? tones[3] : top > 0.4 ? tones[0] : top > -0.3 ? tones[1] : top > -0.7 ? tones[2] : tones[3]); } };

@@ -1,6 +1,7 @@
 // How the Works (sim/works.js) looks: riveted blue steel, fat pipes, glowing coolant and one great reactor, in the
 // same big square pixels as the city above; and the cutscenes, the warnings and the arrow that points the way.
 
+import { rounded } from './solid.js';
 import { VIEW_W as W, VIEW_H as H } from '../sim/space.js';
 import * as K from '../sim/works.js';
 import { SKYLINE } from '../sim/aero.js';
@@ -139,6 +140,7 @@ function person(kind) {
   if (L.hat) { R(mid - 6, 2, 12, 4, L.hat); R(mid - 8, 5, 16, 2, '#c88010'); R(mid - 2, 1, 4, 2, '#fff0a0'); }
   if (L.scarf) { const y = Math.round(3 + 15 * s); R(mid - 8, y, 16, 3, L.scarf); R(mid + 5, y + 3, 3, 8, L.scarf); R(mid - 8, y + 2, 16, 1, '#a02040'); }
   if (L.lantern) { const y = Math.round(3 + 18 * s); R(mid + 10, y - 4, 1, 4, '#101c40'); R(mid + 8, y, 5, 6, '#101c40'); R(mid + 9, y + 1, 3, 4, L.lantern); }
+  c = rounded(c);
   made.set(kind, c);
   return c;
 }

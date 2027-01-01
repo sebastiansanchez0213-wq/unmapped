@@ -6,7 +6,7 @@ const RULES = {
   Primer: [
     [['CLICK YOUR ROCKET'], "Close Pip's speech first, then click right on the rocket with the mouse. A blue ROCKET console opens."],
     [['TAKE OUT'], "Click the rocket, then CARGO & ANALYSIS, then the CARGO tab. Click the rocket detector, press TAKE OUT. Then click the analysis tool and TAKE OUT again."],
-    [['NOTEPAD'], "Press J once (the notepad disappears), then J again (it comes back)."],
+    [['NOTEPAD'], "Press J once (the notepad opens), then J again (it shuts)."],
     [['SPRINT'], "Hold SHIFT (or SPACE) while you walk east along the path, all the way to the red flag."],
     [['DETECTOR'], "Press F: your tools show. Click the rocket detector's picture. If it isn't there, it's still in the rocket's cargo."],
     [['PICK UP'], "Walk to the glowing cube east of the flag. When the arrow points at it, press E."],

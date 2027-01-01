@@ -2,6 +2,7 @@
 // broken lines of code, or get the bug and its backups into the recycle bin and empty it. It is played on this
 // player's own screen; only the result goes back to the planet.
 
+import { rounded } from './solid.js';
 import { VIEW_W, VIEW_H } from '../sim/space.js';
 import { textWidth } from './pixeltext.js';
 import { sfx } from './audio.js';
@@ -412,7 +413,7 @@ const LOOK = {
   bug: { a: '#2f5c4e', b: '#4a8068', c: '#7a4c72', d: '#a4aeb0', leg: '#1b3a38', lit: '#6cc09a', joint: '#d08c4c', jaw: '#f2efd4', low: '#aab094', hot: '#ff5a48', void: '#0b0711', edge: '#06141a' },
   copy: { a: '#7fb0a4', b: '#94c0b2', c: '#a8a8b8', d: '#8a9cb0', leg: '#5f9088', lit: '#b4dccc', joint: '#d8c890', jaw: '#e4ead8', low: '#a4b8a8', hot: '#ffd860', void: '#2c5654', edge: '#174240' },
 };
-const bugArt = (kind, f) => picture(`desktop ${kind} ${f}`, BUG_W, BUG_H, () => {
+const bugArt = (kind, f) => rounded(picture(`desktop ${kind} ${f}`, BUG_W, BUG_H, () => {
   const X = 25, B = 30, C = LOOK[kind] ?? LOOK.bug, E = C.edge;
   const leg = (pts, gap = 0) => { // gap: the piece of it that has come away from the last one
     const q = pts.slice(1).map((p, i) => { const o = pts[i]; return i + 1 === gap ? [(o[0] + p[0]) / 2 + 2, (o[1] + p[1]) / 2 + 1, ...p] : [...o, ...p]; });
@@ -438,4 +439,4 @@ const bugArt = (kind, f) => picture(`desktop ${kind} ${f}`, BUG_W, BUG_H, () => 
   for (const [i, j, w] of [[-2, 2, 1], [-2, 3, 1], [-2, 4, 1], [-1, 5, 1], [0, 6, 1], [0, 7, 1], [-1, 8, 1], [-2, 9, 1], [-1, 10, 2], [1, 11, 1], [1, 12, 1], [0, 13, 1], [-1, 14, 2], [-3, 15, 2], [-3, 16, 1], [-2, 17, 4], [1, 18, 2], [2, 19, 1], [0, 20, 2], [-1, 21, 1], [-1, 22, 1]]) { rect(X + i, j, w + 1, 1, tone(C.hot, -0.45)); rect(X + i, j, w, 1, f && j % 4 === 0 ? tone(C.hot, 0.5) : C.hot); }
   jaw(X - 12 - s, 17, 1); jaw(X + 12 + s, 17, -1);
   if (kind === 'copy') for (const j of [6, 12, 13, 20, 26]) for (let i = 0; i < BUG_W; i++) raw(i, j, null); // a poor copy: whole lines of it are missing
-});
+}));

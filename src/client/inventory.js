@@ -9,9 +9,10 @@ import { sfx } from './audio.js';
 import { itemName, itemText, bagLimit, hasRoom, kinds, LAB } from '../sim/bag.js';
 import { ITEMS } from '../sim/items.js';
 import { toolIcon } from './pauseart.js';
+import { CONSOLES, SIZES } from './packart.js';
 import { PLANETS, level, label, isDone, unlocked, maxLevel } from '../sim/starchart.js';
 
-const SIZE = { inv: [220, 396], bag: [640, 408], console: [300, 236], cargo: [560, 350], view: [560, 350], detector: [300, 150], planets: [380, 320] };
+const SIZE = { inv: [220, 396], console: [300, 236], cargo: [560, 350], view: [560, 350], planets: [380, 320], ...SIZES };
 // PlanetStyle's main colour for each planet
 const PLANET_RGB = { Primer: [86, 176, 132], Vigil: [158, 116, 196], Doodlum: [236, 232, 214], Hollowhall: [84, 46, 124], Flesheng: [170, 44, 73],
   Corona: [200, 60, 60], Gambit: [232, 224, 200], Circuitra: [24, 52, 40], Osseon: [0, 140, 186], Tempus: [214, 184, 128],
@@ -58,7 +59,7 @@ export class Inventory {
   }
 
   /** While a research page is up you stand still (in your pack you can still walk). */
-  get holds() { return this.panel === 'view' || this.panel === 'planets'; }
+  get holds() { return this.panel === 'view' || this.panel === 'planets' || this.panel === 'lab'; }
 
   say(text) { this.message = text; this.noticeT = 200; }
 
@@ -73,6 +74,7 @@ export class Inventory {
       commands.push({ type: 'bag', open: true });
     } else this.noticeT = 0;
     if (panel === 'inv') this.shown = null;
+    if (panel === 'lab') { this.labPick = null; this.message = ''; }
     if (panel === 'console') commands.push({ type: 'console' });
     if (panel === 'cargo') Object.assign(this, { tab: 'bag', bagIndex: 0, toolIndex: -1, cargoIndex: -1, picked: null, pickFromBag: true });
     if (panel === 'detector') commands.push({ type: 'detector' });
@@ -88,7 +90,7 @@ export class Inventory {
 
   /** F. */
   toggle(commands) {
-    if (this.panel === 'inv' || this.panel === 'bag') { sfx('close'); this.open(null, commands); return; }
+    if (['inv', 'bag', 'lab', 'detector'].includes(this.panel)) { sfx('close'); this.open(null, commands); return; }
     if (this.panel === 'view' || this.panel === 'console' || this.panel === 'cargo') return;
     sfx('open');
     this.open(this.hasBag ? 'bag' : 'inv', commands);
@@ -116,7 +118,7 @@ export class Inventory {
       const step = (input.pressed.has('arrowdown') || input.pressed.has('s') ? 1 : 0) - (input.pressed.has('arrowup') || input.pressed.has('w') ? 1 : 0);
       this.top = Math.max(0, Math.min(LIST_MAX, this.top + step));
     }
-    if (input.pressed.has('escape') || (input.pressed.has('e') && (this.panel === 'inv' || this.panel === 'bag'))) {
+    if (input.pressed.has('escape') || (input.pressed.has('e') && ['inv', 'bag', 'lab'].includes(this.panel))) {
       sfx('close');
       this.open(null, commands);
       return [];
@@ -135,6 +137,7 @@ export class Inventory {
   // ---- clicks, in each panel's own coordinates ----
 
   invClick(x, y, p, commands) {
+    if (inBox(x, y, 136, 6, 76, 20)) { this.open(null, commands); this.wantNotes = true; return; }
     for (let i = 0; i < p.tools.length; i++) {
       const cx = 110 + (i - 1) * 60;
       if (!inBox(x, y, cx - 20, 41, 40, 40)) continue;
@@ -142,6 +145,7 @@ export class Inventory {
       if (t !== 'bag') this.equipped = t;
       if (t === 'bag') this.open('bag', commands);
       else if (t === 'rocketfinder') this.open('detector', commands);
+      else if (t === 'liquiddetector') this.open('lab', commands);
       else this.research(0, p);
       return;
     }
@@ -156,40 +160,6 @@ export class Inventory {
   /** Where things lie in the pack: the three tools, then the bag, seven to a row. */
   toolBox(i) { return [16 + i * 62, 54]; }
   bagBox(n) { return [16 + n % 7 * 44, 152 + Math.floor(n / 7) * 44]; }
-
-  bagClick(x, y, p, commands) {
-    if (inBox(x, y, 606, 8, 26, 24)) { this.open(null, commands); return; }
-    for (let i = 0; i < p.tools.length; i++) {
-      const [bx, by] = this.toolBox(i), t = p.tools[i];
-      if (!inBox(x, y, bx, by, 56, 56)) continue;
-      if (t === 'bag') return;
-      this.equipped = t;
-      if (t === 'rocketfinder') this.open('detector', commands);
-      else { this.open(null, commands); this.research(0, p); }
-      return;
-    }
-    const list = kinds(p);
-    for (let n = 0; n < bagLimit(p); n++) {
-      const [bx, by] = this.bagBox(n);
-      if (inBox(x, y, bx, by, 40, 40)) { this.selected = n; this.message = list[n] ? '' : 'Empty place.'; }
-    }
-    const type = list[this.selected], at = p.bag.indexOf(type);
-    if (type && inBox(x, y, 344, 282, 130, 30)) {
-      if (!p.tools.includes('liquiddetector')) this.message = 'The analysis tool is in the rocket.';
-      else if (p.known.includes(type)) this.message = 'Already analysed.';
-      else if (p.analysing) this.message = `Already analysing ${nameOf(p.analysingItem)}.`;
-      else { this.message = ''; commands.push({ type: 'analyze', i: at }); }
-    } else if (type && inBox(x, y, 480, 282, 144, 30)) {
-      if (!p.tools.includes('liquiddetector')) this.message = 'The analysis tool is in the rocket.';
-      else if (p.bag.every(t => p.known.includes(t))) this.message = 'Everything in here is analysed.';
-      else { this.message = ''; commands.push({ type: 'analyze', all: true }); }
-    } else if (type && inBox(x, y, 344, 318, 88, 26)) {
-      this.message = `Dropped ${nameOf(type)}.`;
-      sfx('close');
-      commands.push({ type: 'drop', i: at });
-    } else if (inBox(x, y, 438, 318, 90, 26)) { this.open(null, commands); this.research(1, p); }
-    else if (inBox(x, y, 534, 318, 90, 26)) { this.open(null, commands); this.research(2, p); }
-  }
 
   consoleClick(x, y, p, commands) {
     if (inBox(x, y, 270, 10, 20, 20)) this.open(null, commands);
@@ -263,13 +233,6 @@ export class Inventory {
     if (inBox(x, y, 110, 40, 106, 25)) { this.mode = 1; this.pick = p.known[0] ?? null; this.page = 0; return; }
     if (inBox(x, y, 224, 40, 100, 25)) { this.mode = 2; return; }
     if (this.mode === 0) {
-      if (inBox(x, y, 205, 288, 320, 28)) {
-        if (!p.tools.includes('liquiddetector')) this.say('The analysis tool is in the rocket.');
-        else if (!this.pick) this.say('Select a specimen.');
-        else if (p.known.includes(this.pick)) this.say('Already analysed.');
-        else if (p.analysing) this.say(`Already analysing ${nameOf(p.analysingItem)}.`);
-        else { this.say('Analysing...'); commands.push({ type: 'analyze', i: p.bag.indexOf(this.pick) }); }
-      }
       kinds(p).forEach((t, n, all) => { if (inBox(x, y, ...rowAt(n, all.length))) this.pick = t; });
     } else if (this.mode === 1) {
       p.known.slice(this.page * NOTES_SHOWN, (this.page + 1) * NOTES_SHOWN).forEach((t, n) => { if (inBox(x, y, 13, 85 + n * 31, 178, 27)) this.pick = t; });
@@ -339,6 +302,8 @@ export class Inventory {
     this.box(ctx, 0, 0, PW, PH, rgb(30, 6, 17, 245));
     this.frame(ctx, 0, 0, PW - 1, PH - 1, rgb(175, 44, 73));
     this.text(ctx, 'INVENTORY', 12, 20, rgb(255, 190, 200), bold);
+    this.box(ctx, 136, 6, 76, 20, rgb(150, 34, 66));
+    this.text(ctx, 'NOTEPAD', 153, 20, '#fff', mono);
     this.text(ctx, `TOOLS ${p.tools.length} / ${P.TOOL_LIMIT}`, 12, 34, rgb(255, 190, 200), mono);
     for (let i = 0; i < P.TOOL_LIMIT; i++) {
       const cx = 110 + (i - 1) * 60;
@@ -375,72 +340,6 @@ export class Inventory {
       this.box(ctx, 8, 294, 204, 82, rgb(43, 15, 34));
       this.text(ctx, nameOf(this.shown), 13, 310, rgb(255, 207, 192), 'bold 11px monospace');
       this.wrap(ctx, p.known.includes(this.shown) ? itemText(this.shown) : 'Not analysed.', 13, 325, 30, rgb(231, 211, 219), 12, mono, 4);
-    }
-  }
-
-  bagDraw(ctx, p, state) {
-    const [W, H] = SIZE.bag, pink = rgb(255, 190, 200), pale = rgb(240, 214, 222), dim = rgb(150, 96, 114), mono = '11px monospace', bold = 'bold 14px monospace';
-    const place = (x, y, t, on, s = 56) => {
-      this.box(ctx, x, y, s, s, on ? rgb(255, 170, 190) : rgb(12, 2, 8));
-      this.box(ctx, x + 2, y + 2, s - 4, s - 4, t ? rgb(134, 108, 122) : rgb(52, 18, 34)); // (light behind a thing, so that the dark ones show)
-      if (t) this.icon(ctx, t, x + (s > 40 ? 8 : 5), y + (s > 40 ? 8 : 5), s > 40 ? 40 : 30);
-    };
-    const button = (label, x, y, w, h, on = true) => {
-      this.box(ctx, x, y, w, h, on ? rgb(150, 34, 66) : rgb(58, 24, 38));
-      this.text(ctx, label, x + Math.round((w - label.length * 7) / 2), y + h / 2 + 4, on ? '#fff' : dim, '12px monospace');
-    };
-    this.box(ctx, 0, 0, W, H, rgb(30, 6, 17, 250));
-    this.frame(ctx, 0, 0, W - 1, H - 1, rgb(175, 44, 73));
-    this.text(ctx, 'YOUR PACK', 16, 26, pink, 'bold 17px monospace');
-    button('X', 606, 8, 26, 24);
-    this.text(ctx, `TOOLS ${p.tools.length} / ${P.TOOL_LIMIT}`, 16, 47, pink, mono);
-    for (let i = 0; i < P.TOOL_LIMIT; i++) { const [x, y] = this.toolBox(i); place(x, y, p.tools[i], p.tools[i] && p.tools[i] === this.equipped); }
-    // the bag, with the places you have not earned yet shut
-    const limit = bagLimit(p), list = kinds(p);
-    this.selected = Math.max(0, Math.min(this.selected ?? 0, limit - 1));
-    this.text(ctx, `BAG ${list.length} / ${limit}`, 16, 144, pink, mono);
-    for (let n = 0; n < 21; n++) {
-      const [x, y] = this.bagBox(n), t = list[n];
-      if (n >= limit) { this.box(ctx, x, y, 40, 40, rgb(20, 6, 13)); this.box(ctx, x + 14, y + 19, 12, 3, rgb(70, 30, 46)); continue; }
-      place(x, y, t, n === this.selected, 40);
-      if (!t) continue;
-      const count = many(p, t);
-      if (!p.known.includes(t)) { this.box(ctx, x + 27, y + 3, 10, 12, rgb(255, 214, 110)); this.text(ctx, '?', x + 29, y + 13, rgb(40, 14, 24), 'bold 11px monospace'); }
-      if (count > 1) { const w = `x${count}`.length * 6 + 3; this.box(ctx, x + 38 - w, y + 26, w, 12, rgb(12, 2, 8)); this.text(ctx, `x${count}`, x + 40 - w, y + 36, '#fff', '10px monospace'); }
-      if (p.analysing > 0 && p.analysingItem === t) this.box(ctx, x + 2, y + 35, Math.round(36 * (1 - p.analysing / p.analyseOf)), 3, rgb(255, 214, 110));
-    }    // keepsakes: yours, but they take no room
-    const o = state.worlds?.Osseon;
-    const kept = !o ? [] : [o.halves > 0 && `Tide Coins x${o.halves / 2}`, o.rod && 'Fishing Rod', o.sieve && 'Sifter', o.horn && 'Grave Horn'].filter(Boolean);
-    if (kept.length) this.text(ctx, `ALSO: ${kept.join(', ')}`.slice(0, 46), 16, 300, pale, mono);
-    if (this.message) this.text(ctx, this.message.slice(0, 44), 16, 320, pink, mono);
-    // what is picked out
-    const type = list[this.selected], known = type && p.known.includes(type);
-    this.box(ctx, 344, 42, 280, 232, rgb(43, 15, 34));
-    if (!type) this.wrap(ctx, 'Pick things up out there and they land in here.', 360, 74, 34, pale, 17, '12px monospace');
-    else {
-      this.box(ctx, 356, 54, 84, 84, rgb(134, 108, 122));
-      this.icon(ctx, type, 364, 62, 68);
-      this.wrap(ctx, nameOf(type), 452, 72, 18, '#fff', 18, bold, 2);
-      this.text(ctx, known ? 'ANALYSED' : 'UNKNOWN', 452, 112, known ? rgb(150, 230, 170) : rgb(255, 214, 110), mono);
-      this.wrap(ctx, known ? itemText(type) : 'Nobody knows what this is yet. Analyse it to find out: every new find earns a ship part, and enough of them make your pack and your legs better.', 356, 158, 36, pale, 16, '12px monospace', 7);
-    }
-    const tool = p.tools.includes('liquiddetector'), left = p.bag.some(t => !p.known.includes(t));
-    button(p.analysing ? `${mmss(p.analysing)} LEFT` : 'ANALYZE', 344, 282, 130, 30, type && !known && tool && !p.analysing);
-    button(p.analyseAll ? 'DOING ALL' : 'ANALYZE ALL', 480, 282, 144, 30, tool && left && !p.analyseAll);
-    button('DROP', 344, 318, 88, 26, !!type);
-    button('NOTES', 438, 318, 90, 26);
-    button('CRAFT', 534, 318, 90, 26);
-    // what all the finds have earned
-    const n = p.known.length, next = LAB.find(([at]) => n < at), most = LAB[LAB.length - 1][0], x0 = 16, w = W - 32;
-    this.text(ctx, `FINDS ANALYSED: ${n}`, x0, 366, pink, mono);
-    const word = next ? `AT ${next[0]}: ${next[2]}` : 'EVERY REWARD EARNED';
-    this.text(ctx, word, W - 16 - word.length * 6.6, 366, rgb(255, 214, 110), mono);
-    this.box(ctx, x0, 374, w, 12, rgb(12, 2, 8));
-    this.box(ctx, x0 + 2, 376, Math.round((w - 4) * Math.min(1, n / most)), 8, rgb(255, 214, 110));
-    for (const [at] of LAB) {
-      const x = Math.min(x0 + w - 4, Math.round(x0 + w * at / most) - 2);
-      this.box(ctx, x, 371, 4, 18, n >= at ? rgb(150, 230, 170) : dim);
-      this.text(ctx, String(at), x - (at > 9 ? 5 : 1), 401, n >= at ? rgb(150, 230, 170) : dim, '10px monospace');
     }
   }
 
@@ -546,7 +445,7 @@ export class Inventory {
       const tool = P.isTool(this.picked);
       this.material(ctx, this.picked);
       this.wrap(ctx, tool ? 'A tool. It takes one of your three tool slots.' : p.known.includes(this.picked) ? itemText(this.picked) : 'Not analysed.', 205, 207, 48, soft);
-      if (!tool && !p.known.includes(this.picked)) this.text(ctx, 'Analyse it with the analysis tool, from your bag.', 205, 306, rgb(90, 120, 160));
+      if (!tool && !p.known.includes(this.picked)) this.text(ctx, 'Pick the analysis tool in your pack to scan it.', 205, 306, rgb(90, 120, 160));
     }
     if (this.noticeT > 0) this.text(ctx, this.message, 14, 342, pale);
   }
@@ -578,12 +477,7 @@ export class Inventory {
       });
       if (p.bag.length === 0) this.wrap(ctx, 'Your sample bag is empty.', 17, 110, 23, soft);
       material(p.known.includes(this.pick));
-      if (this.pick) {
-        if (p.analysing) {
-          button(`ANALYSING ${nameOf(p.analysingItem).toUpperCase()}  ${mmss(p.analysing)}`, 205, 288, 320);
-          this.box(ctx, 205, 314, Math.round(320 * (1 - p.analysing / p.analyseOf)), 4, rgb(80, 190, 255));
-        } else if (!p.known.includes(this.pick)) button(p.tools.includes('liquiddetector') ? 'ANALYZE' : 'ANALYZE (TAKE THE ANALYSIS TOOL FROM THE ROCKET)', 205, 288, 320);
-      }
+      if (this.pick && !p.known.includes(this.pick)) this.text(ctx, 'To analyse it, pick the analysis tool in your pack.', 205, 306, soft);
     } else if (this.mode === 1) {
       this.text(ctx, `Recorded: ${p.known.length}`, 15, 79, pale);
       p.known.slice(this.page * NOTES_SHOWN, (this.page + 1) * NOTES_SHOWN).forEach((t, n) => {
@@ -640,21 +534,6 @@ export class Inventory {
     }
     button(craft, 205, 288, 132);
   }
-
-  detectorDraw(ctx, p, state, player) {
-    const W = 300, H = 150;
-    this.box(ctx, 0, 0, W, H, rgb(4, 12, 26, 250));
-    this.frame(ctx, 0, 0, W - 1, H - 1, rgb(64, 150, 255));
-    this.text(ctx, 'ROCKET DETECTOR', 14, 24, '#fff');
-    const { console } = P.shipPlace(state);
-    const dx = console.x - player.x, dy = console.y - player.y, d = Math.hypot(dx, dy);
-    this.text(ctx, `Distance: ${Math.floor(d)} px`, 14, 50, rgb(140, 210, 255));
-    const cx = W / 2, cy = H - 40, radius = 30, k = radius / Math.max(1, d);
-    ctx.strokeStyle = rgb(30, 60, 100);
-    ctx.beginPath(); ctx.arc(cx, cy, radius, 0, Math.PI * 2); ctx.stroke();
-    ctx.strokeStyle = ctx.fillStyle = '#f00';
-    ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + dx * k, cy + dy * k); ctx.stroke();
-    ctx.beginPath(); ctx.arc(cx + dx * k, cy + dy * k, 3, 0, Math.PI * 2); ctx.fill();
-    this.text(ctx, 'Click or ESC to close', 14, H - 10, '#fff');
-  }
 }
+
+Object.assign(Inventory.prototype, CONSOLES); // the pack, the analysis bay and the radar: client/packart.js

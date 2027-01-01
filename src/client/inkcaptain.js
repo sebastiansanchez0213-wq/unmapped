@@ -2,6 +2,7 @@
 // bow lies upside down over his head like a shell. Under it is only the dark and the light of his eyes, and out of the
 // dark pours a beard of ink that has grown arms. Four pixels to a dot. (The fight round him is tidemotherart.js.)
 
+import { rounded } from './solid.js';
 import { tone, hash, noise, part, poly, lump, bar, line, raw, get, rect, rough, at, picture } from './dots.js';
 
 const W = 126, H = 138, LEFT = 3, HIGH = 6, D = 4, TAU = Math.PI * 2, clamp = v => Math.max(0, Math.min(1, v));
@@ -19,7 +20,7 @@ export function captain(f, mood) {
   const key = `${f} ${mood}`; let c = big.get(key); if (c) return c;
   const small = picture(`inkbeard ${key}`, W, H, () => { const was = rough(0.12); at(LEFT, HIGH, () => paint(f, mood)); rough(was); });
   c = Object.assign(document.createElement('canvas'), { width: W * D, height: H * D }); const g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(small, 0, 0, W * D, H * D);
-  big.set(key, c); return c;
+  c = rounded(c, D); big.set(key, c); return c;
 }
 
 function paint(f, mood) {

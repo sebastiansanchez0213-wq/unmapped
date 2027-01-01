@@ -35,22 +35,23 @@ import { BugDesktop } from './bugdesktop.js';
 import { sfx } from './audio.js';
 import { underClump } from './swarmart.js';
 import { hintFor } from './hints.js';
+import { sheet } from './notepaper.js';
 import { SIZES, ZOOMS } from '../sim/hover.js';
 
 const LESSON = ['WALK OVER TO PIP (WASD OR ARROWS)', 'CLICK YOUR ROCKET TO OPEN ITS CONSOLE', 'TAKE OUT THE ROCKET DETECTOR AND THE ANALYSIS TOOL',
-  'HIDE AND SHOW YOUR NOTEPAD (J, THEN J)', 'SPRINT TO THE FLAG (HOLD SHIFT OR SPACE)', 'USE THE ROCKET DETECTOR (F, THEN CLICK IT)', 'PICK UP THE CUBE (E)',
-  'OPEN YOUR PACK (F)', 'ANALYSE THE CUBE (F: CLICK IT, THEN ANALYZE)', 'HOLD E AT THE CRATE', 'GET PAST THE SPARKBOT TO THE GATE', 'TELEPORT BACK TO YOUR ROCKET (E ON THE RING)'];
+  'OPEN AND SHUT YOUR NOTEPAD (J, THEN J)', 'SPRINT TO THE FLAG (HOLD SHIFT OR SPACE)', 'USE THE ROCKET DETECTOR (F, THEN CLICK IT)', 'PICK UP THE CUBE (E)',
+  'OPEN YOUR PACK (F)', 'ANALYSE THE CUBE (F, CLICK THE ANALYSIS TOOL, SCAN)', 'HOLD E AT THE CRATE', 'GET PAST THE SPARKBOT TO THE GATE', 'TELEPORT BACK TO YOUR ROCKET (E ON THE RING)'];
 
 const SAY = [
   ["PIP: Oh! A pilot! Hello hello! I'm Pip, a Lusk, from the city of Ysmere, very far away.", 'This is PRIMER, where new pilots learn. Walk with WASD or the arrow keys, and come say hi!'],
   ["PIP: You walk like a natural! Lusk have five legs, so I'm a bit jealous. First things first: your ROCKET.", "CLICK on your rocket with the mouse. Its console opens: that's where you keep things and analyse things."],
   ["PIP: That's the console! Click CARGO & ANALYSIS. Then the CARGO tab: your rocket came packed with tools.", 'Select the ROCKET DETECTOR and press TAKE OUT. Then do the same for the ANALYSIS TOOL. (You can carry 3 tools: the bag is one.)'],
-  ["PIP: Kitted out! See the notepad in the top left? It tells you what each planet wants from you.", 'Press J to hide it, then J again to bring it back. I lose mine all the time.', 'EVERY KEY: E uses and picks up. F opens your bag. M is the map. Q is your mask, G your strings. SPACE and CLICK are your two attacks.', 'TAB turns your power on and off. SHIFT sprints. I is where you choose your attacks. Every key is in SETTINGS, then CONTROLS, and you can change any of them.', 'The tabs down the right side are your MENU, QUESTS, PLANETS and BADGES: there is a badge to earn on every planet. Stuck on a line? Press HINT under your notepad. You get one on each planet.'],
+  ["PIP: Kitted out! Your pack holds a notepad. It tells you what each planet wants from you.", 'Press J to pull it out, then J again to put it away. I lose mine all the time.', 'EVERY KEY: E uses and picks up. F opens your bag. M is the map. Q is your mask, G your strings. SPACE and CLICK are your two attacks.', 'TAB turns your power on and off. SHIFT sprints. I is where you choose your attacks. Every key is in SETTINGS, then CONTROLS, and you can change any of them.', 'The tabs down the right side are your MENU, QUESTS, PLANETS and BADGES: there is a badge to earn on every planet. Stuck on a line? Press HINT under your notepad. You get one on each planet.'],
   ['PIP: Now hold SHIFT to SPRINT. Race me to the flag!', 'Sprinting tires you out, but your breath comes back when you stop.'],
   ["PIP: Whoosh! We're far from the rocket now. Planets are BIG: it's easy to get lost.", 'Press F to see your tools, and click the ROCKET DETECTOR. It points the way home and says how far.'],
   ['PIP: Never lost again! Planets are full of things to collect. See that glowing cube? I polished it myself.', 'Walk up to it, and when the little arrow points at it, press E to pick it up.'],
   ["PIP: Got it! It's in your BAG now. Press F to look inside your pack, and F again to close it.", 'Everything you pick up goes in there.'],
-  ['PIP: Now the clever bit: your ANALYSIS TOOL. Press F, click the cube and press ANALYZE. Every new find earns you something!', "It works on in the background while you play, and tells you when it's done. Analysed things go in your DISCOVERIES (NOTES)."],
+  ['PIP: Now the clever bit: your ANALYSIS TOOL. Press F, click the tool in your pack, then press SCAN. Every new find earns you something!', "It works on in the background while you play, and tells you when it's done. Analysed things go in your DISCOVERIES (NOTES)."],
   ["PIP: Science! Some things don't open right away. That crate is stuck shut.", 'Stand next to it and HOLD E until the bar fills up. Patience, pilot!', 'Some jobs out there are slower still: you press E to start them, then stay close until they are done.'],
   ['PIP: Eek, careful! Not everything out there is friendly. A sparkbot guards the yard ahead.', "Watch where it goes and slip past it to the gate. If it zaps you, you're sent back to the start of the yard."],
   ['PIP: You did it! I was hiding behind the fence the whole time. Past the gate is a teleport ring.', 'Stand on it and press E: it zips you straight back to your rocket. Many planets have shortcuts like this!'],
@@ -69,7 +70,7 @@ export class PrimerScreen {
     deck.planet = this;
     bindPrimer((g, cx, cy, clock) => { const p = this.p0; if (!p) return; Art.ground(g, cx, cy); Art.flat(g, p, cx, cy, clock); Art.standing(g, p, cx, cy, clock).sort((a, b) => a.y - b.y).forEach(s => s.draw()); }, (g, cx, cy) => Art.ground(g, cx, cy)); // (for the TEST world: the whole place, and its bare ground)
     this.detector = false;
-    this.notes = true;
+    this.notes = false;
     this.heard = -1; // the lesson Pip has already spoken about
     this.pipLast = { x: 0, left: false, moving: false };
     this.inventory = new Inventory();
@@ -155,6 +156,13 @@ export class PrimerScreen {
     commands.push({ type: 'keys', x, y, e, shift });
   }
 
+  /** The notepad, out or away. */
+  notePad(up, commands) {
+    this.notes = up; this.choosing = false;
+    sfx(up ? 'open' : 'close');
+    commands.push({ type: 'note', shown: up });
+  }
+
   update(input, state, me) {
     const player = state.players[me];
     const p = state.primer;
@@ -181,12 +189,12 @@ export class PrimerScreen {
     // abilities: Z and C aimed with the mouse, a click on a creature locks on, 1 and 2 by a hidden one, I for the admin list
     const zm = this.zoom ?? 1;
     // a click only attacks out in the open: not with a panel, map or speech up, and not on yourself or the rocket
-    const screenUp = !!(this.talk.length || ART[state.landed]?.captures?.() || this.inventory.panel || player.choice || player.worn || this.ark.up);
+    const screenUp = !!(this.talk.length || ART[state.landed]?.captures?.() || this.inventory.panel || this.notes || player.choice || player.worn || this.ark.up);
     const onMine = player.area === 'planet' && input.clicks.some(click => {
       const c = { x: (click.x - W / 2) / zm + W / 2 + this.camera.x, y: (click.y - H / 2) / zm + H / 2 + this.camera.y }, at = P.shipPlace(state).console;
       return ART[state.landed]?.takes?.(click) || inRect(c, { x: player.x - 30, y: player.y - 30, w: 60, h: 60 }) || inRect(c, { x: at.x - 32, y: at.y - 92, w: 64, h: 98 });
     });
-    const panelUp = (!!this.inventory.panel || !!player.choice) && !moveMenuUp(); // the mouse and the number keys belong to the panel, not to what lies behind it
+    const panelUp = (!!this.inventory.panel || this.notes || !!player.choice) && !moveMenuUp(); // the mouse and the number keys belong to the panel, not to what lies behind it
     const moved = moveInput(panelUp ? { ...input, clicks: [], pressed: new Set() } : input, state, player, m => ({ x: (m.x - W / 2) / zm + W / 2 + this.camera.x, y: (m.y - H / 2) / zm + H / 2 + this.camera.y + (player.lift ?? 0) }), this.strings.seen,
       player.area === 'planet' && !ART[state.landed]?.busy?.() && !screenUp && !onMine && state.landed !== 'Doodlum');
     commands.push(...moved);
@@ -232,20 +240,17 @@ export class PrimerScreen {
       else if (pressed.has('enter') || clicks.length) { this.talk.shift(); this.typed = 0; }
       return commands;
     }
-    const hint = { x: 8 + 49, y: 92 + this.hintY, w: 70, h: 15 };
     const inv = this.inventory;
     const spent = !!p.hinted?.includes(state.landed);
-    if (!this.notes || inv.panel || spent) this.choosing = false;
-    if (this.notes && !inv.panel) { // one hint per planet: HINT, then the line you are stuck on
-      if (clicks.some(c => inRect(c, hint))) {
-        if (spent) {
-          this.talk = ["You've already used your hint on this planet."];
-          this.typed = 0;
-          sfx('deny', 50);
-        } else {
-          this.choosing = !this.choosing;
-          sfx('select', 60);
-        }
+    if (!this.notes || spent) this.choosing = false;
+    if (pressed.has('j') && !inv.panel) { this.notePad(!this.notes, commands); return commands; }
+    if (this.notes) { // the page covers the screen: you stand still and it takes the keys and clicks
+      this.keys(player, 0, 0, false, false, commands);
+      const over = box => box && clicks.some(c => inRect(c, box));
+      if (['escape', 'f', 'e'].some(k => pressed.has(k)) || over(this.closeBox)) { this.notePad(false, commands); return commands; }
+      if (over(this.hintBox)) { // one hint per planet: HINT, then the line you are stuck on
+        if (spent) { this.talk = ["You've already used your hint on this planet."]; this.typed = 0; sfx('deny', 50); }
+        else { this.choosing = !this.choosing; sfx('select', 60); }
         return commands;
       }
       const row = this.choosing && clicks.map(c => this.rowsAt.find(r => inRect(c, r))).find(Boolean);
@@ -255,18 +260,13 @@ export class PrimerScreen {
         this.talk = [`HINT: ${hintFor(state.landed, row.line)}`, 'That was your one hint for this planet.'];
         this.typed = 0;
         sfx('glint', 70);
-        return commands;
-      }
+      } else if (this.talk.length && (pressed.has('enter') || clicks.length)) { this.talk.shift(); this.typed = 0; }
+      return commands;
     }
-
-    if (pressed.has('j')) {
-      this.notes = !this.notes;
-      commands.push({ type: 'note', shown: this.notes });
-    }
-
     // an open panel takes its own keys and clicks first
     const wasOpen = !!inv.panel;
     const missed = inv.update(input, state, commands);
+    if (inv.wantNotes) { inv.wantNotes = false; this.notePad(true, commands); }
     if (inv.refused) {
       inv.refused = false;
       this.talk = ['PIP: Not yet, pilot! Finish the lessons first, then you can launch.'];
@@ -485,8 +485,7 @@ export class PrimerScreen {
       if (!player.deep && !this.inventory.panel && this.talk.length === 0) art?.hud?.(gg, state.worlds[state.landed]);
     };
     const upright = (c, gg) => { // the notepad, what people say and the question boxes stay upright, to be read
-      if (this.notes && !fighting && !this.inventory.panel && !held && !player.deep && !art?.captures?.()) this.drawNotes(gg, state); // (a full map hides it)
-      if (!this.inventory.panel && this.talk.length > 0) drawDialogue(c, this.talk[0], this.typed);
+      if (!this.notes && !this.inventory.panel && this.talk.length > 0) drawDialogue(c, this.talk[0], this.typed);
       else if (!this.inventory.panel && player.choice && state.landed !== 'Primer') this.choice.draw(gg, player.choice, player);
     };
     if (ang != null && art?.sideways) this.sidewaysUi(ctx, ang, ui); else ui(ctx, g);
@@ -495,6 +494,10 @@ export class PrimerScreen {
     if (!this.inventory.panel && !held && this.talk.length === 0) hudMoves(ctx, state, player);
     if (player.area === 'planet') ART[state.landed]?.page?.(g, state);
     if (this.inventory.panel) this.inventory.draw(ctx, state, player);
+    if (this.notes) { // over everything, with what is said on top of it
+      this.drawNotes(g, state);
+      if (this.talk.length > 0) drawDialogue(ctx, this.talk[0], this.typed);
+    }
     this.ark.draw(g, state, state.tick);
     this.overlook.draw(g, state);
   }
@@ -668,8 +671,8 @@ export class PrimerScreen {
       g.text('!', x - 2, top - 22, 2, rgb(255, 220, 90));
     }
   }
-  /** PlanetGoals' notepad: ruled paper on a spiral, at (8, 92). */
-  drawNotes(g, state) {
+  /** PlanetGoals' notepad: ruled paper on a spiral, over the whole screen. Opened from the pack, or with J. */
+  drawNotes(g, state, hints = true) {
     const p = state.primer;
     const goals = [];
     if (state.landed !== 'Primer') goals.push(...WORLDS[state.landed].objectives(state.worlds[state.landed], this.viewer, state.tick));
@@ -689,8 +692,8 @@ export class PrimerScreen {
         goals.unshift([whole ? 'YOU HAVE FINISHED UNMAPPED' : `TRUE FINISH: ARK ${Ark.count(state)}/${Ark.tubes().length}`, whole, true, true]);
       }
     }
-    // The page: what to do now, large on a marker stripe; what comes after, one short line each. What is done is only counted.
-    const W0 = 190, TW = W0 - 34, x = 8, y = 92;
+    // The page covers the screen: what to do now, large on a marker stripe; everything after it; what is done is only counted.
+    const x = 80, y = 24, W0 = W - 160, high = H - 40, TW = W0 - 96;
     const haul = goals.filter(q => q[3] === 'haul'), info = goals.filter(q => q[3] && q[3] !== 'haul'), lift = goals.filter(q => q[0].startsWith('THEN LIFT OFF'));
     const real = goals.filter(q => !q[3] && !lift.includes(q) && !q[0].startsWith('LESSONS DONE') && q[2] !== true);
     const extra = goals.filter(q => q[2] === true && !q[3] && !q[1]);
@@ -698,59 +701,86 @@ export class PrimerScreen {
     const total = lesson ? LESSON.length : real.length, have = lesson ? Math.min(p.step, LESSON.length) : real.filter(q => q[1]).length;
     const todo = [...real.filter(q => !q[1]), ...extra];
     if (!todo.length) todo.push(['LIFT OFF FROM THE PILOT SEAT', false, false, true]);
-    const wrap = (text, width, size) => {
+    const wrap = (text, size) => {
       const out = []; let line = '';
-      for (const word of text.split(' ')) { const next = line ? `${line} ${word}` : word; if (line && textWidth(next) * size > width) { out.push(line); line = word; } else line = next; }
+      for (const word of text.split(' ')) { const next = line ? `${line} ${word}` : word; if (line && textWidth(next) * size > TW) { out.push(line); line = word; } else line = next; }
       if (line) out.push(line);
       return out;
     };
     const [first, ...rest] = todo;
-    let size = 2, big = wrap(first[0], TW, 2);
-    if (big.length > 3 || big.some(l => textWidth(l) * 2 > TW)) { size = 1; big = wrap(first[0], TW, 1); }
-    big = big.slice(0, 9);
-    const step = size === 2 ? 16 : 11, stripe = big.length * step + 7;
-    const short = text => { let s = text; if (textWidth(s) <= TW) return s; while (s && textWidth(`${s}...`) > TW) s = s.slice(0, -1); return `${s.trimEnd()}...`; };
-    const next = [...rest.slice(0, 4), ...haul.slice(0, 1)], more = rest.length - Math.min(4, rest.length);
-    const high = 50 + info.length * 12 + stripe + 6 + next.length * 14 + (more > 0 ? 12 : 0) + 30;
-    g.color(60, 44, 30); g.fill(x, y + 4, W0, high - 4);
-    g.color(240, 232, 206); g.fill(x + 2, y + 6, W0 - 4, high - 8);
-    g.color(200, 70, 70); g.fill(x + 2, y + 6, W0 - 4, 4);
-    for (let k = 10; k < W0 - 6; k += 12) { g.color(40, 34, 40); g.fill(x + k, y, 3, 10); g.color(200, 200, 210); g.fill(x + k + 1, y + 1, 1, 8); }
-    g.color(220, 120, 120); g.fill(x + 14, y + 10, 1, high - 12);
-    const ink = rgb(40, 34, 60), green = rgb(40, 120, 60), faint = rgb(112, 102, 120);
-    g.text('OBJECTIVES', x + 20, y + 15, 2, ink);
-    g.text('J', x + W0 - 14, y + 17, 1, rgb(120, 110, 120));
-    if (total) { // one box to a job, filled as they are done
-      const gap = total > 12 ? 1 : 2, w = Math.max(3, Math.min(14, Math.floor((TW - gap * (total - 1)) / total)));
-      for (let k = 0; k < total; k++) { g.color(...(k < have ? [70, 150, 90] : [200, 188, 160])); g.fill(x + 20 + k * (w + gap), y + 34, w, 5); }
+    g.color(8, 6, 16, 215); g.fill(0, 0, W, H);
+    const paper = sheet(W0, high);
+    g.ctx.imageSmoothingEnabled = false;
+    g.ctx.drawImage(paper.image, x - 4, y - 4, paper.w, paper.h);
+    for (let k = 26; k < W0 - 20; k += 27) { // the spiral: bent here and there, one ring gone
+      const n = Math.floor(k / 27), off = (n * 7) % 5 - 2;
+      if (n % 11 === 7) continue;
+      g.color(40, 34, 40); g.fill(x + k + off, y - 12 + (n % 3) * 2, 6, 24); g.color(200, 200, 210); g.fill(x + k + off + 2, y - 10 + (n % 3) * 2, 2, 19);
+    }
+    const ink = rgb(44, 36, 58), green = rgb(36, 108, 54), faint = rgb(88, 76, 92), red = rgb(166, 52, 40), left = x + 64;
+    const wobble = (k, n) => ((k * 7 + n * 13) % 5) - 2;
+    const jot = (text, tx, ty, size, colour, seed) => { // word by word, none of them quite level
+      let at = tx + wobble(seed, 1);
+      text.split(' ').forEach((word, i) => { g.text(word, at, ty + Math.round(wobble(seed, i) * 0.7), size, colour); at += textWidth(`${word} `) * size; });
+    };
+    const scrawl = (x0, y0, x1, y1, thick) => { // a pen stroke
+      const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)) / 3;
+      for (let i = 0; i <= n; i++) g.fill(Math.round(x0 + (x1 - x0) * i / n), Math.round(y0 + (y1 - y0) * i / n + ((i * 5) % 7 < 2 ? 1 : 0)), thick, thick);
+    };
+    let at = left;
+    [...'OBJECTIVES'].forEach((c, i) => { g.text(c, at, y + 32 + wobble(i, 3), 4, ink); at += textWidth(c) * 4 + 4; });
+    g.color(166, 52, 40); scrawl(left - 4, y + 66, at + 10, y + 62, 3); scrawl(left + 20, y + 70, at - 30, y + 68, 2);
+    this.closeBox = { x: x + W0 - 72, y: y + 24, w: 44, h: 40 };
+    scrawl(x + W0 - 64, y + 30, x + W0 - 38, y + 56, 5); scrawl(x + W0 - 38, y + 29, x + W0 - 63, y + 57, 5);
+    if (total) { // a box for each job, crossed off by hand
+      const gap = total > 24 ? 3 : 7, w = Math.max(6, Math.min(16, Math.floor((TW - gap * (total - 1)) / total)));
+      for (let k = 0; k < total; k++) {
+        const bx = left + k * (w + gap), by = y + 80 + wobble(k, 2);
+        g.color(70, 58, 76); g.fill(bx, by, w, 2); g.fill(bx, by + w - 1, w + 1, 2); g.fill(bx - (k % 2), by, 2, w); g.fill(bx + w - 1, by + (k % 3 === 0 ? -2 : 0), 2, w + 1);
+        if (k < have) { g.color(36, 128, 60); scrawl(bx + 1, by + 1, bx + w + 3, by + w - 2, 3); scrawl(bx + w + 2, by - 3, bx, by + w - 2, 3); }
+      }
     }
     this.rowsAt = [];
-    let ry = y + 46;
-    for (const [text, done] of info) { g.text(short(text), x + 20, ry, 1, done ? green : ink); ry += 12; }
+    let ry = y + 110;
+    info.forEach(([text, done], i) => { jot(text, left, ry, 2, done ? green : ink, i + 40); ry += 22; });
+    const marker = (x0, y0, w, h, colour) => { // a highlighter, drawn in a hurry
+      g.color(...colour);
+      for (let i = 0; i < w; i += 8) { const k = i / 8; g.fill(x0 + i, y0 + wobble(k, 4), Math.min(8, w - i), h + wobble(k, 9)); }
+    };
     const mark = (top, h, goal) => {
       if (goal[3]) return;
-      this.rowsAt.push({ x: x + 16, y: top, w: W0 - 20, h, line: goal[0] });
-      if (this.choosing) { g.color(255, 214, 90, 150); g.fill(x + 16, top, W0 - 20, h - 1); g.text('?', x + W0 - 11, top + 3, 1, rgb(170, 60, 40)); }
+      this.rowsAt.push({ x: x + 44, y: top, w: W0 - 56, h, line: goal[0] });
+      if (this.choosing) { marker(x + 52, top, W0 - 80, h - 3, [255, 190, 80, 110]); g.text('?', x + W0 - 42, top + 5, 2, red); }
     };
-    g.color(255, 224, 130); g.fill(x + 16, ry - 2, W0 - 20, stripe);
-    g.color(196, 120, 40); g.fill(x + 16, ry - 2, 2, stripe);
-    mark(ry - 2, stripe, first);
-    big.forEach((line, k) => g.text(line, x + 21, ry + 2 + k * step, size, ink));
-    ry += stripe + 6;
+    const big = wrap(first[0], 3).slice(0, 5), stripe = big.length * 28 + 14;
+    big.forEach((line, k) => marker(left - 10, ry + 5 + k * 28, Math.min(TW + 16, textWidth(line) * 3 + 24), 24, [255, 205, 40, 130]));
+    mark(ry, stripe, first);
+    big.forEach((line, k) => jot(line, left, ry + 7 + k * 28, 3, ink, k + 1));
+    g.color(166, 52, 40); scrawl(left - 30, ry + 16, left - 16, ry + 20, 4); scrawl(left - 16, ry + 20, left - 28, ry + 28, 4); // "this one"
+    ry += stripe + 14;
+    const next = [...rest, ...haul], floor = y + high - 84;
+    let shown = 0;
     for (const goal of next) {
-      mark(ry - 3, 13, goal);
-      g.color(150, 138, 130); g.fill(x + 8, ry + 1, 4, 4);
-      g.text(short(goal[0]), x + 20, ry, 1, faint);
-      ry += 14;
+      const lines = wrap(goal[0], 2), h = lines.length * 19 + 9;
+      if (ry + h > floor) break;
+      mark(ry - 4, h, goal);
+      g.color(70, 58, 76); scrawl(left - 18, ry + 7 + wobble(shown, 5), left - 8, ry + 6, 3);
+      lines.forEach((line, k) => jot(line, left, ry + k * 19, 2, faint, shown * 3 + k + 5));
+      ry += h; shown++;
     }
-    if (more > 0) g.text(`+${more} MORE AFTER THESE`, x + 20, ry, 1, faint);
-    this.hintY = high - 22;
-    const bx = x + (W0 - 70) / 2, by = y + this.hintY;
+    if (next.length > shown) jot(`+${next.length - shown} MORE ON THE BACK`, left, ry, 2, faint, 99);
+    jot('J OR ESC TO PUT IT AWAY', x + W0 - 190 - textWidth('J OR ESC TO PUT IT AWAY'), y + high - 54, 1, faint, 3);
+    this.hintBox = null;
+    if (!hints) return;
     const spent = !!p.hinted?.includes(state.landed);
     const label = spent ? 'HINT USED' : this.choosing ? 'CANCEL' : 'HINT (1)';
-    if (this.choosing) g.text('CLICK A LINE FOR HELP', x + 20, by - 11, 1, rgb(170, 60, 40));
-    g.color(...(spent ? [170, 160, 150] : this.choosing ? [170, 60, 40] : [60, 110, 170])); g.fill(bx, by, 70, 15);
-    g.color(0, 0, 0, 90); g.fill(bx, by + 13, 70, 2);
-    g.text(label, bx + (70 - textWidth(label)) / 2, by + 4, 1, '#fff');
+    const box = this.hintBox = { x: left - 6, y: y + high - 76, w: 150, h: 40 };
+    // a scrap stuck on, askew
+    g.color(0, 0, 0, 60); for (let i = 0; i < box.w; i += 10) g.fill(box.x + i + 4, box.y + 4 + Math.floor(i / 40), 10, box.h);
+    g.color(...(spent ? [184, 176, 164] : this.choosing ? [236, 150, 110] : [150, 196, 230]));
+    for (let i = 0; i < box.w; i += 10) g.fill(box.x + i, box.y + Math.floor(i / 40) + wobble(i / 10, 7) * 0.5, 10, box.h + wobble(i / 10, 11));
+    g.color(214, 196, 120, 190); g.fill(box.x + 54, box.y - 7, 42, 13);
+    g.text(label, box.x + (box.w - textWidth(label) * 2) / 2, box.y + 15, 2, ink);
+    if (this.choosing) jot('CLICK A LINE FOR HELP', box.x + 170, box.y + 14, 2, red, 12);
   }
 }

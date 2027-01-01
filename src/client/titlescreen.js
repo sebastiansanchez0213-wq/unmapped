@@ -14,18 +14,14 @@ import { visit } from './visit.js';
 import { AdminMenu } from './titleadmin.js';
 import { TestMenu, TEST_LABEL } from './testmode.js';
 import { Lock, unlocked } from './lock.js';
+import { SPOTS, spaceButton } from './titlebuttons.js';
 
 const NAME = 'UNMAPPED';
 const ALL = ['PLAY', 'SETTINGS', 'TUTORIAL', 'UPDATES', 'TEST MODE']; // everything else is in the settings
 const buttons = () => (unlocked() ? ALL : ALL.slice(0, 4));
-const TONE = ['gold', 'blue', 'teal', 'green', 'gold'];
-const ICON = ['play', 'gear', 'book', 'star', 'play'];
 const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
 
-const button = i => {
-  const BUTTON = buttons(), gap = 12, w = Math.trunc((W - 32 - gap * (ALL.length - 1)) / ALL.length), x0 = W / 2 - Math.trunc((BUTTON.length * w + (BUTTON.length - 1) * gap) / 2);
-  return [x0 + i * (w + gap), H - 82, w, 52];
-};
+const button = i => SPOTS[buttons()[i]];
 const inside = (x, y, [bx, by, bw, bh]) => x >= bx && x < bx + bw && y >= by && y < by + bh;
 const letterX = i => W / 2 - NAME.length * 46 / 2 + i * 46;
 
@@ -252,7 +248,7 @@ export class TitleScreen {
       drawText(ctx, b, mid - Math.trunc(textWidth(b, 1) / 2), top + 26, 1, 'rgb(200,210,240)');
     }
     this.honours(ctx);
-    buttons().forEach((text, i) => pixelButton(ctx, button(i), text, { tone: TONE[i], icon: ICON[i], over: !this.board && inside(this.x, this.y, button(i)), scale: 2 }));
+    buttons().forEach((text, i) => spaceButton(ctx, text, !this.board && inside(this.x, this.y, button(i)), this.tick));
     if (unlocked()) { const [bx, by, bw, bh] = button(ALL.indexOf('TEST MODE')); drawText(ctx, TEST_LABEL, bx + bw / 2 - textWidth(TEST_LABEL, 1) / 2, by + bh + 8, 1, 'rgb(255,214,90)'); }
     const foot = 'POINT AT THE PLANETS.  CLICK THE SKY.';
     drawText(ctx, foot, W / 2 - Math.trunc(textWidth(foot, 1) / 2), H - 12, 1, 'rgb(160,175,220)');

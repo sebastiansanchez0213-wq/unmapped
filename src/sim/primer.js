@@ -346,7 +346,7 @@ export function primerCommand(state, player, c) {
       break;
     case 'note':
       if (p.step !== NOTE) break;
-      if (!c.shown) player.hidNotes = true;
+      if (c.shown) player.hidNotes = true;
       else if (player.hidNotes) finish(state, NOTE);
       break;
     case 'detector':

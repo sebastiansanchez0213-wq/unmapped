@@ -2,6 +2,7 @@
 // downwards into wisps; his hands float loose from the sleeves and hold the strings. Drawing only. (The fight's stage is puppetart.js.)
 // Everything is in dots on one grid: (0, 0) is the middle of the top of his face, whose middle is row 16. Pictures are made once and kept.
 
+import { rounded } from './solid.js';
 import { facePicture, hatPicture, PURPLE } from './puppetart.js';
 
 const { round, floor, abs, sin, cos, hypot, min, max, sign, ceil } = Math;
@@ -137,7 +138,7 @@ const kept = new Map();
 function pictureOf(name, turn, f, o) {
   const key = `${name} ${turn} ${f} ${o.from ?? ''}${o.u} ${o.tail} ${o.gone} ${o.slack ?? ''}`; let c = kept.get(key);
   if (c) { kept.delete(key); kept.set(key, c); return c; }
-  c = draw(name, turn, f, { ...o, gone: o.gone / 10 }); kept.set(key, c); if (kept.size > 240) kept.delete(kept.keys().next().value); return c;
+  c = rounded(draw(name, turn, f, { ...o, gone: o.gone / 10 })); kept.set(key, c); if (kept.size > 240) kept.delete(kept.keys().next().value); return c;
 }
 
 /**

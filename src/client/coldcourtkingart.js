@@ -3,6 +3,7 @@
 // point stands on the floor, so a foot that carries weight never slides. Leaning, spinning and tipping over are drawn again dot
 // by dot, a step at a time. Rules in sim/coldcourtking.js.
 
+import { rounded } from './solid.js';
 import { STAGE, FLOOR, HEARTS, HIP, NEAR, LOCK, STUCK, AIR, ALOCK, WIND, CAGE, LIFE, BAND, ROUNDS, PILES, INTRO, alive, weak } from '../sim/coldcourtking.js';
 import { INK as NIGHT, picture, rough, dot } from './coldcourtkit.js';
 import { drawMini } from './coldcourtstaffart.js';
@@ -140,7 +141,7 @@ export function fightFloor(ctx, ws, cx, cy) {
 /** Everything upright in the fight, sorted later by its feet. */
 export function fightThings(ctx, ws, cx, cy, alone = false) { // (alone: nobody else in the picture)
   const f = ws.fight, out = []; if (!f?.legs) return out;
-  const { st, s, t } = f, a = stance(f), up = (y, draw) => out.push({ y: STAGE.y + y, draw }), put = (c, x, y) => hang(ctx, c, x, y, cx, cy), mini = (x, y, pose, o = {}) => up(y, () => drawMini(ctx, { job: 'bare', k: 0, t: t + 400, x: STAGE.x + x, y: STAGE.y + y, pose, dir: 'down', ...o }, cx, cy));
+  const { st, s, t } = f, a = stance(f), up = (y, draw) => out.push({ y: STAGE.y + y, draw }), put = (c, x, y) => hang(ctx, rounded(c), x, y, cx, cy), mini = (x, y, pose, o = {}) => up(y, () => drawMini(ctx, { job: 'bare', k: 0, t: t + 400, x: STAGE.x + x, y: STAGE.y + y, pose, dir: 'down', ...o }, cx, cy));
   const gone = f.legs.reduce((m, l, k) => m | (l.gone ? 1 << k : 0), 0), Y = a.y - a.high, lay = leaning(a.lean, a.tip), rang = t - (f.rang ?? -99) < 5 ? 1 : 0, left = alive(f), melt = f.dying ? clamp((f.dying - 110) / 90, 0, 1) : 0;
   // the legs, each by itself
   if (a.legs === 'top') left.forEach((_, i) => { const q = (i / left.length + a.way / 12) * 2 * PI, x = cos(q) * 18, far = sin(q) < 0, y = sin(q) * 5 + 8, [u, v] = lay(x, y); up(f.y + (far ? -8 : 8), () => put(leg(far ? 5 : 1, -x * 0.94, a.high - v + 1, { straight: 1, side: x < 0 ? -1 : 1 }), a.x + u, Y + v)); });

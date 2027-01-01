@@ -1,3 +1,4 @@
+import { rounded } from './solid.js';
 // THE SHOK, redrawn for the web (the Java game's pictures stay in assets/flesh, unused): a plated blood worm that
 // faces left, with a ridge of bone hooks down its back, a forked tail and a mouth that opens in four toothed jaws.
 // Drawn into 120 by 54 dots, two screen pixels a dot, for any pose it is asked for (and kept). Square pixels, no circles.
@@ -172,6 +173,7 @@ export function shokFrame({ arch = 0, gape = 0.3, phase = 0, wave = 0 } = {}) {
     ctx.fillRect(i % W * PX, Math.floor(i / W) * PX, PX, PX);
   });
   if (made.size > 500) made.clear(); // never let the kept ones pile up
+  c = rounded(c, PX);
   made.set(key, c);
   return c;
 }
