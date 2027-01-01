@@ -9,7 +9,7 @@ const P = 3, { sin, cos, min, max, abs, floor, round, hypot, atan2, PI, sqrt } =
 
 // ---- small pictures: rows of letters, a pixel each ----
 const kept = new Map();
-function spr(name, rows, pal) {
+export function spr(name, rows, pal) {
   let c = kept.get(name);
   if (c) return c;
   const r = rows.split('/');
@@ -27,7 +27,7 @@ function put(ctx, c, x, y, turn = 0) {
 }
 /** Hush draws its sounds as rings that are nearly square. Where one of them is, at an angle. */
 const sq = (a, r) => { const u = cos(a), v = sin(a), k = (abs(u) ** 3.2 + abs(v) ** 3.2) ** (-1 / 3.2); return [u * k * r, v * k * r * 0.78]; };
-function hoop(ctx, x, y, r, cols, seed, { w = 9, h = 6, gap = 0.2, from = 0, to = 2 * PI, edge = '#3a2650' } = {}) {
+export function hoop(ctx, x, y, r, cols, seed, { w = 9, h = 6, gap = 0.2, from = 0, to = 2 * PI, edge = '#3a2650' } = {}) {
   if (r < 45 && to - from > 6) { w = max(3, min(w, floor(r / 9) * 3)); h = max(3, min(h, floor(r / 12) * 3)); } // small rings, small bits
   const n = max(6, round(r * (to - from) / (w * 1.25)));
   for (const pass of edge ? [0, 1] : [1]) for (let i = 0; i < n; i++) {

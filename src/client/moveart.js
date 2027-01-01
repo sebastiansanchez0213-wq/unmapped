@@ -134,7 +134,7 @@ export function moveInput(input, state, player, view, seen = [], fire = false) {
 }export const moveMenuUp = () => admin;
 
 // ---- the pictures ----
-const SOUND = { slash: ['tip', 70], dash: ['pop', 55], bolt: ['select', 45], hook: ['tip', 50], fireball: ['pop', 70], boom: ['splash', 100], impact: ['glass', 45], thunder: ['splash', 90], whip: ['tip', 100], pendulum: ['select', 60], cog: ['tip', 80], pulse: ['tip', 100], spikes: ['tip', 90], halo: ['glint', 90], stop: ['glass', 90], rewind: ['glint', 70], beam: ['select', 90], echo: ['glass', 80], aura: ['glint', 80], wisp: ['open', 40], riptide: ['splash', 80], wash: ['splash', 60], geyser: ['crumble', 60], snowball: ['open', 60], snowburst: ['crumble', 90], iceroad: ['glass', 60], quiet: ['close', 90], wornoff: ['close', 50], bell: ['swing', 60], ring: ['bell', 90], bellup: ['reel', 40], shards: ['crumble', 90], strings: ['tip', 80], snap: ['swing', 70], doll: ['pop', 70], fluff: ['tip', 40], swap: ['glint', 80], blister: ['pop', 50], blink: ['glint', 90], pop: ['splash', 90] };
+const SOUND = { slash: ['tip', 70], dash: ['pop', 55], bolt: ['select', 45], hook: ['tip', 50], fireball: ['pop', 70], boom: ['splash', 100], impact: ['glass', 45], thunder: ['splash', 90], whip: ['tip', 100], pendulum: ['select', 60], cog: ['tip', 80], pulse: ['tip', 100], spikes: ['tip', 90], halo: ['glint', 90], stop: ['glass', 90], rewind: ['glint', 70], beam: ['select', 90], echo: ['glass', 80], aura: ['glint', 80], wisp: ['open', 40], riptide: ['splash', 80], wash: ['splash', 60], geyser: ['crumble', 60], snowball: ['open', 60], snowburst: ['crumble', 90], iceroad: ['glass', 60], quiet: ['close', 90], wornoff: ['close', 50], bell: ['swing', 60], ring: ['bell', 90], bellup: ['reel', 40], shards: ['crumble', 90], strings: ['tip', 80], snap: ['swing', 70], doll: ['pop', 70], fluff: ['tip', 40], magnet: ['swing', 70], clang: ['bell', 80], ironstorm: ['tip', 80], spores: ['open', 60], roots: ['crumble', 70], burrow: ['crumble', 50], erupt: ['crumble', 95], swap: ['glint', 80], blister: ['pop', 50], blink: ['glint', 90], pop: ['splash', 90] };
 
 /** 7 by 7 pictures, one to an ability. */
 const ICONS = {
@@ -156,9 +156,9 @@ const ICONS = {
   rod: '..###../.#####./#######/#######/.#####./.......' + '/.......',
   riptide: '.....##/...###./.###..#/##..##./..##..#/###..##/.....#.', geyser: '.#.#.#./#..#..#/...#.../..###../..###../.#####./#.###.#',
   snowball: '..###../.#..##./#....##/#..####/######./.####.#/......#', iceslide: '.##..../.##..../.####../.#####./......./#######/.....#.',
-  magnet: '##...##/##...##/##...##/##...##/###.###/.#####./..###..', shards: '...#.../.#...#./..###../#.###.#/..###../.#...#./...#...',
-  spores: '..##.../.####.#/.##..../...###./#.#####/...###./.#.....', roots: '#..#..#/#..#..#/.#.#.#./.#.#.#./..###../..###../#######',
-  burrow: '..###../..###../...#.../.#.#.#./..###../#######/##.#.##',
+  magnet: '##...##/##...##/......./##...##/###.###/.#####./..###..', shards: '..##..#/.##..##/#...##./...#.../.##...#/##..##./#..##..',
+  spores: '.#...#./...#.../#.....#/..###../.#####./.#####./..###..', roots: '.##.##./#.....#/#..#..#/#..#..#/.#.#.#./.#####./#######',
+  burrow: '...#.../.#...#./..###../.##.##./###.###/#######/.......',
   quiet: '..###../..###../.#...#./#..#..#/#.#.#.#/#.....#/.#####.', bell: '...#.../..###../.#####./.#####./.#####./#######/...#...',
   strings: '......#/.....#./#...#../.#.#.../..#.#../.#...#./#......', doll: '..###../..#.#../..###../#######/..###../..#.#../.##.##.',
 };
@@ -346,7 +346,7 @@ function burn(ctx, f, x, y, clock) {
   for (let i = 0; i < 7; i++) { const t = (clock * 1.4 + i * 23) % 60; px(ctx, x + (rnd(f.n, i) - 0.5) * 80 * S + Math.sin(t * 0.2 + i) * 5, y - t * 1.3 * S, 3, `rgba(255,${200 - t * 2},80,${(1 - t / 60) * k})`); }
 }
 
-const HITS = { cloud: ['255,255,255', '170,215,250'], slash: ['255,255,255', '150,200,255'], bolt: ['224,255,232', '80,230,130'], hook: ['255,236,190', '220,160,80'], fire: ['255,240,170', '255,120,40'], water: ['232,246,255', '63,156,240'], snow: ['255,255,255', '166,185,226'], hum: ['224,204,244', '138,92,192'], gold: ['255,240,168', '216,148,44'] };
+const HITS = { cloud: ['255,255,255', '170,215,250'], slash: ['255,255,255', '150,200,255'], bolt: ['224,255,232', '80,230,130'], hook: ['255,236,190', '220,160,80'], fire: ['255,240,170', '255,120,40'], water: ['232,246,255', '63,156,240'], snow: ['255,255,255', '166,185,226'], hum: ['224,204,244', '138,92,192'], gold: ['255,240,168', '216,148,44'], steel: ['255,255,255', '143,176,218'], spore: ['251,255,208', '166,202,98'], bark: ['240,214,160', '150,104,64'] };
 function impact(ctx, f, x, y) {
   const u = f.t / f.life, [a, b] = HITS[f.col] ?? HITS.slash;
   if (f.t < 5) disc(ctx, x, y, 17 - f.t * 2, `rgba(${a},0.95)`);
@@ -714,11 +714,11 @@ function bumpAt(ctx, f, x, y, p, cx, cy) {
 // ---- the hidden items: each is a real thing, lying under something ----
 // O outline, A its colour, B light, C dark, W white, . nothing
 const ITEM_ART = {
-  magnet: ['..OOOOOO..', '.OBAAAAAO.', 'OBAOOOOAAO', 'OAO....OAO', 'OAO....OAO', 'OAO....OCO', 'OOO....OOO', 'OWO....OWO', 'OWO....OWO', 'OOO....OOO'],
-  shards: ['....OO....', '...OWBO...', '..OWBAO...', '..OBAAO.O.', '.OBAACOOWO', '.OAACOOBAO', 'OBACO.OAO.', 'OACO..OCO.', 'OCO....O..', '.O........'],
-  spores: ['...OOOO...', '..OCCCCO..', '...OOOO...', '..OBAAAO..', '.OBWAAAAO.', '.OBAAWAAO.', 'OBAAAAAACO', 'OAAWAAAACO', '.OCAAAACO.', '..OOOOOO..'],
-  roots: ['....OO....', '...OAAO...', '...OBAO...', '..OOBAOO..', '.OAOBAOAO.', '.OAOBAOAO.', 'OAO.OAAOAO', 'OCO.OAO.OO', 'OO..OCO...', '.....O....'],
-  burrow: ['....OO....', '..OOAAOO..', '.OBBAAAAO.', 'OBWOBOAOAO', 'OBAOBOAOAO', 'OAAOAOAOCO', 'OAAOAOAOCO', '.OCCCCCCO.', '..OOOOOO..', '..........'],
+  magnet: ['.OOO..OOO.', 'OWWWOOWWWO', 'OWWWOOWWCO', 'OOOO..OOOO', 'OBAO..OACO', 'OBAO..OACO', 'OBAAOOAACO', '.OBAAAACO.', '..OAAACO..', '...OOOO...'],
+  shards: ['..OOOOOO..', '.OBBBAAAO.', 'OBWBBAO.OO', 'OBWBAO..O.', 'OBBAAAO.OO', 'OBAOAAAOAO', 'OAAAOAACCO', 'OAAOAACCCO', '.OAAACCCO.', '..OOOOOO..'],
+  spores: ['..W....W..', '...OOOO...', '..OBBAAO..', '...OWWO...', '..OBAAAO..', '.OBBAAAAO.', 'OBBAWAAACO', 'OBAAAWAACO', 'OAAAAAACCO', '.OOOOOOOO.'],
+  roots: ['.OO...OO..', 'OBAO.OBAO.', '.OBAOBAO..', '..OBAAO.OO', '...OBAOOAO', '..OBAAAAO.', '.OBAOOAAO.', 'OBAO..OACO', 'OAO....OCO', '.O......O.'],
+  burrow: ['...OOOO...', '..OBBAAO..', '.OBOAOAOO.', 'OBBOAOAAAO', 'OBAOAOACAO', 'OAAOAOACCO', 'OAAOAOACCO', 'OOOOOOOOOO', '.OCO..OCO.', '..O....O..'],
   riptide: ['...OOOO...', '..OBBAAO..', '.OBWBAAAO.', '.OBAOOACO.', 'OBAOBAOACO', 'OBAOAOOACO', 'OAAAOOACCO', '.OCAAACCO.', '..OOCCOO..', '....OO....'],
   geyser: ['....WW....', '..W.WW.W..', 'OO......OO', 'OBOO..OOAO', 'OBAAOOAACO', '.OBAAAACO.', '..OOAAOO..', '...OAAO...', '..OBAACO..', '.OOOOOOOO.'],
   snowball: ['...OOOO...', '.OOBWBAOO.', '.OBWWBAAO.', 'OBWWBAAACO', 'OBBCCBAACO', 'OAACBCAACO', 'OAAACCAACO', '.OAAAACCO.', '.OOACCCOO.', '...OOOO...'],

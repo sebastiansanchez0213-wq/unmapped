@@ -366,6 +366,12 @@ export class PrimerScreen {
           const faint = o.jar && state.landed !== 'Hush' && o.area === 'planet' ? (o.jar.late && clock % 10 < 5 ? 0.7 : o.id === (me?.id ?? me) ? 0.3 : 0.08) : 1; // (out of the bottled quiet: hardly there)
           if (faint < 1) ctx.globalAlpha = faint;
           if (o.area === 'planet') { underClump(g, o, x, y, clock); ART[state.landed]?.under?.(g, o, x, y, state.worlds[state.landed]); }
+          const sunk = o.dug && o.area === 'planet' ? Math.min(1, (state.tick - o.dug) / 6) : 0; // (Burrow: down you go, and then only the ground moves)
+          if (sunk) {
+            if (sunk < 1) { ctx.save(); ctx.beginPath(); ctx.rect(x - 60, y - 90, 120, 114); ctx.clip(); drawCrewMember(ctx, o.outfit, x, y + Math.round(sunk * 18) * 3, 60, o.face, false, 0); ctx.restore(); }
+            if (faint < 1) ctx.globalAlpha = 1;
+            return;
+          }
           const size = o.hover?.on ? SIZES[o.hover.size] : 1; // hovermode: you stand on the same spot, bigger or smaller
           shadow(g, x, y + 26, 34 * size);
           if (o.bot) drawHelper(ctx, o.kind, x, y, o.face, o.moving, clock);

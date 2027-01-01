@@ -147,7 +147,7 @@ function riptide(state, f, p) {
     return;
   }
   if (f.s === 'ride') {
-    const last = f.pts.at(-1);
+    const last = (f.pts ??= [[f.x, f.y, f.t]]).at(-1); // (a game saved before there was a trail)
     let end = !here(state, p) || (p.frozen > 20);
     if (!end) {
       const kx = p.keys?.x ?? 0, ky = p.keys?.y ?? 0;
@@ -544,7 +544,8 @@ function magnet(state, f, p) {
     return;
   }
   bump(state, f, f.x, f.y);
-  for (const t of [...all(state)]) if (!t.secret && hypot(t.x - f.x, t.y - f.y) < 110 + t.r) hurt(state, p, t, f.x, f.y, 70, 'bone', 7);
+  fx(state, f, 'clang', f.x, f.y, 2);
+  for (const t of [...all(state)]) if (!t.secret && hypot(t.x - f.x, t.y - f.y) < 110 + t.r) hurt(state, p, t, f.x, f.y, 70, 'steel', 7);
 }
 function ironstorm(state, f, p) {
   if (!here(state, p)) return;
@@ -552,7 +553,7 @@ function ironstorm(state, f, p) {
   for (const t of [...all(state)]) {
     if (t.secret || hypot(t.x - f.x, t.y - f.y) > STORM.out + t.r || f.t < (f.hit[t.key] ?? 0)) continue;
     f.hit[t.key] = f.t + 24;
-    hurt(state, p, t, f.x, f.y, 26, 'bone', 3);
+    hurt(state, p, t, f.x, f.y, 26, 'steel', 3);
   }
 }
 // ---- MOSSVALE: SPORE BLOOM is a cloud that gnaws and slows; ROOT SNARE holds them where they stand ----
@@ -560,13 +561,13 @@ export const BLOOM = { r: 130, lasts: 260 }, SNARE = { r: 160, at: 12, lasts: 20
 function spores(state, f, p) {
   if (!here(state, p) || f.t % 30 !== 0) return;
   const r = min(BLOOM.r, 40 + f.t * 2);
-  for (const t of [...all(state)]) if (!t.secret && hypot(t.x - f.x, t.y - f.y) < r + t.r) { t.hold?.(10); hurt(state, p, t, f.x, f.y, 0, 'soul', 2); }
+  for (const t of [...all(state)]) if (!t.secret && hypot(t.x - f.x, t.y - f.y) < r + t.r) { t.hold?.(10); hurt(state, p, t, f.x, f.y, 0, 'spore', 2); }
 }
 function roots(state, f, p) {
   if (!here(state, p) || f.t < SNARE.at) return;
   if (f.t === SNARE.at) {
     f.caught = [];
-    for (const t of [...all(state)]) if (!t.secret && hypot(t.x - f.x, t.y - f.y) < SNARE.r + t.r) { f.caught.push([t.key, round(t.x), round(t.y), round(t.r)]); hurt(state, p, t, f.x, f.y, 0, 'bone', 4); }
+    for (const t of [...all(state)]) if (!t.secret && hypot(t.x - f.x, t.y - f.y) < SNARE.r + t.r) { f.caught.push([t.key, round(t.x), round(t.y), round(t.r)]); hurt(state, p, t, f.x, f.y, 0, 'bark', 4); }
     bump(state, f, f.x, f.y);
     return;
   }
@@ -579,12 +580,14 @@ function burrow(state, f, p) {
   const kx = p.keys?.x ?? 0, ky = p.keys?.y ?? 0, d = hypot(kx, ky);
   if (d) { if (ground(state, p.x + kx / d * DIG.speed, p.y, p)) p.x += kx / d * DIG.speed; if (ground(state, p.x, p.y + ky / d * DIG.speed, p)) p.y += ky / d * DIG.speed; }
   f.x = round(p.x); f.y = round(p.y);
+  const last = (f.pts ??= [[f.x, f.y, f.t]]).at(-1); // (a game saved before there was a trail)
+  if (hypot(f.x - last[0], f.y - last[1]) > 10) f.pts.push([f.x, f.y, f.t]);
   if (f.t < f.life - 2) return;
   f.life = f.t;
   if (f.hid) delete p.untouched;
   delete p.dug;
   bump(state, f, f.x, f.y);
-  fx(state, f, 'dust', f.x, f.y + 22, 24);
+  fx(state, f, 'erupt', f.x, f.y, 46, { pts: [...f.pts.slice(-26), [f.x, f.y, f.t]] });
   for (const t of [...all(state)]) if (!t.secret && hypot(t.x - f.x, t.y - f.y) < 120 + t.r) hurt(state, p, t, f.x, f.y, 110, 'bone', 8);
 }
 
@@ -623,7 +626,7 @@ export function castNew(state, p, id, a, base, k, slot) {
   else if (id === 'shards') put('ironstorm', { x: round(p.x), y: round(p.y), life: STORM.lasts, hit: {} });
   else if (id === 'spores') put('spores', { x: round(a.x), y: round(a.y), life: BLOOM.lasts });
   else if (id === 'roots') put('roots', { x: round(a.x), y: round(a.y), life: SNARE.lasts });
-  else if (id === 'burrow') { const hid = !p.untouched; p.untouched = true; p.dug = 1; put('burrow', { x: round(p.x), y: round(p.y), life: DIG.lasts, hid }); }
+  else if (id === 'burrow') { const hid = !p.untouched; p.untouched = true; p.dug = state.tick; put('burrow', { x: round(p.x), y: round(p.y), life: DIG.lasts, hid, pts: [[round(p.x), round(p.y), 0]] }); }
   else if (id === 'geyser') { k.wells = { n: 2, at: state.tick, until: state.tick + 90 }; well(state, p, a); }
   else if (id === 'snowball') {
     const track = add(state, { ...base, kind: 'snowtrack', life: 120, pts: [], warm: WARM.has(state.landed) }).n;

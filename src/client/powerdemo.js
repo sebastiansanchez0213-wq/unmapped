@@ -59,10 +59,34 @@ Object.assign(SHOWS, {
   },
 });
 
+Object.assign(SHOWS, {
+  magnet: {
+    loop: 130, straw: [[50, -62], [228, -40], [196, 72], [58, 78], [250, 18]],
+    act(t, s) { if (t === 12) s.press(132, 14); },
+  },
+  shards: {
+    loop: 330, straw: [[130, -50], [200, 50], [310, -30], [400, 60]],
+    act(t, s) { if (t === 12) s.press(200, 0); if (t === 50) s.keys(1, 0); if (t === 150) s.keys(0, 0); if (t === 190) s.keys(-1, 0); if (t === 290) s.keys(0, 0); },
+  },
+  spores: {
+    loop: 300, straw: [[84, -46], [196, 12], [112, 58], [214, -58]],
+    act(t, s) { if (t === 12) s.press(136, 0); },
+  },
+  roots: {
+    loop: 240, straw: [[96, -44], [176, 34], [222, -50]],
+    act(t, s) { if (t === 12) s.press(140, 0); },
+  },
+  burrow: {
+    loop: 190, straw: [[240, -40], [310, 40], [370, -20]],
+    act(t, s) { if (t === 12) { s.press(200, 0); s.keys(1, 0); } if (t === 62) s.keys(0, 0); if (t === 140) s.keys(-1, 0); if (t === 178) s.keys(0, 0); },
+  },
+});
+
+const ASIDE = { magnet: 78, spores: 78, roots: 80 }; // (these land a little way off: look between you and the place)
 /** What to watch in a showing: the thing itself, if it goes off without you. */
 export function eye(state, me, id) {
   const f = id === 'snowball' ? state.moveFx?.find(q => q.kind === id) : null, b = id === 'snowball' && !f ? state.moveFx?.find(q => q.kind === 'snowburst') : null, q = f ?? b;
-  return q ? [q.x * 0.9 + me.x * 0.1 + 20, q.y * 0.9 + me.y * 0.1 - 20] : [me.x + 30, me.y - 10 - (me.hurl ? (me.floatY ?? 0) * 0.7 : 0)];
+  return q ? [q.x * 0.9 + me.x * 0.1 + 20, q.y * 0.9 + me.y * 0.1 - 20] : [me.x + (ASIDE[id] ?? 30), me.y - (id === 'magnet' ? 22 : 10) - (me.hurl ? (me.floatY ?? 0) * 0.7 : 0)];
 }
 
 /** The controls a showing has over its player. */
@@ -74,7 +98,7 @@ function begin(id) {
   const spec = SHOWS[id], bags = (spec.straw ?? []).map(([dx, dy]) => ({ kind: 'dummy', x: AT[0] + dx, y: AT[1] + dy, hx: AT[0] + dx, hy: AT[1] + dy, vx: 0, vy: 0, hp: 60, max: 60, hurt: 0, held: 0, down: 0, last: 0, taken: 0 }));
   const ws = { clock: 0, total: 0, bags }, you = { id: 'demo', x: AT[0], y: AT[1], area: 'planet', face: 'right', keys: { x: 0, y: 0 }, kit: { slots: ['slash', id], cool: [0, 0, 0], n: 0 } };
   const state = { tick: 1, landed: 'Proving', worlds: { Proving: ws }, players: { demo: you }, primer: { drops: [], bag: [] }, hidden: { Proving: [] }, moved: {}, moveFx: [], moveN: 0 };
-  const s = { id, state, ws, you, t: 0, at: performance.now(), cam: [AT[0], AT[1]] };
+  const s = { id, state, ws, you, t: 0, at: performance.now(), cam: eye(state, you, id) };
   s.hands = hands(state, you, id, 1, c => (c.type === 'keys' ? Object.assign(you.keys, { x: c.x, y: c.y }) : movesCommand(state, you, c)));
   return s;
 }
@@ -103,7 +127,7 @@ export function drawPowerDemo(g, outfit, id, x, y, w, h) {
   for (let j = Math.floor(vy / 48); j * 48 < vy + h; j++) for (let i = Math.floor(vx / 48); i * 48 < vx + w; i++) { ctx.fillStyle = SHADES[(i + j) & 1]; ctx.fillRect(i * 48 - cx, j * 48 - cy, 48, 48); }
   const quiet = { ...state, moveFx: state.moveFx.map(f => ({ ...f, n: -f.n })) }; // (never "new", so the showing makes no sound)
   drawMoves(ctx, quiet, cx, cy, show.t, 'Proving', 'ground');
-  const list = [...standingProving(g, ws, cx, cy), { y: you.y, draw: () => drawCrewMember(ctx, outfit, Math.round(you.x - cx), Math.round(you.y - cy - (you.floatY ?? 0)), 60, you.face, false, 0) }];
+  const list = [...standingProving(g, ws, cx, cy), { y: you.y, draw: () => you.dug ? null : drawCrewMember(ctx, outfit, Math.round(you.x - cx), Math.round(you.y - cy - (you.floatY ?? 0)), 60, you.face, false, 0) }];
   list.sort((a, b) => a.y - b.y).forEach(o => o.draw());
   drawMoves(ctx, quiet, cx, cy, show.t, 'Proving', 'air');
   ctx.restore();
