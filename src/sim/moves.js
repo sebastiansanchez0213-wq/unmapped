@@ -1,5 +1,5 @@
-// Abilities. Everyone starts with a SLASH and a DASH, in two slots (keys Z and C). Beating a boss leaves one of its planet's powers
-// beside you; a planet with no boss hides one somewhere. Press 1 or 2 to swap it for one of yours, and the one you gave up stays lying there. They are aimed with the mouse; click a creature to
+// Abilities. Everyone starts with a SLASH and a DASH, in two slots (keys Z and C). Beating a boss lays out its planet's powers
+// beside you to choose one; a planet with no boss hides one somewhere. BLINK turns up once the lessons are over. Press 1 or 2 to swap it for one of yours, and the one you gave up stays lying there. They are aimed with the mouse; click a creature to
 // lock on to it. Plain state, no drawing.
 
 import { WORLDS } from './worlds.js';
@@ -8,13 +8,13 @@ import { register, propsTick } from './props.js';
 import { groundAt } from './stormloom.js';
 import { inSewer } from './works.js';
 import { BADGES } from './badges.js';
-import { NEW_MOVES, STEPS, castNew, pressAgain, tidy, shed, iceDash, bellHears, givenAway } from './movesnew.js';
+import { NEW_MOVES, STEPS, castNew, pressAgain, tidy, shed, iceDash, bellHears, givenAway, rushHit } from './movesnew.js';
 
 // id: [name, what it does, ticks before it can be used again, colour, the magic item it comes from]
 export const MOVES = {
   slash: ['SLASH', 'A quick cut toward where you aim.', 12, [235, 244, 255]],
   dash: ['DASH', 'Burst forward the way you are moving.', 25, [150, 215, 255]],
-  float: ['SKY WALK', 'Fly over anything, water and all. Press again to land.', 15, [180, 235, 255], 'THE SKY FEATHER'],
+  float: ['SKY WALK', 'Stand on a cloud and fly over anything. Click to zap from it. Press again to land.', 15, [180, 235, 255], 'THE SKY FEATHER'],
   thunder: ['THUNDER', 'Lightning falls, then leaps on.', 45, [255, 236, 90], 'THE STORM BOTTLE'],
   pulse: ['BOOMERANG', 'Throw a rib that cuts going out and coming back.', 45, [255, 92, 120], 'THE BENT RIB'], // (once the Heartbeat: the id is kept for old saves)
   blink: ['BLINK', 'Vanish and appear where you aim.', 40, [190, 150, 255], 'THE SPLIT EYE'],
@@ -48,10 +48,14 @@ export const MOVES = {
   roots: ['ROOT SNARE', 'Roots burst up and hold them where they stand.', 120, [204, 154, 100], 'THE ELDER ROOT'],
   burrow: ['BURROW', 'Dive under the ground, where nothing can touch you, and burst up.', 150, [236, 164, 138], 'THE SOFT SHELL'],
   doll: ['DOLL DOUBLE', 'A rag doll of you takes the blows. Press again to change places with it.', 60, [226, 152, 128], 'THE BUTTON DOLL'],
+  grafts: ['GRAFTS', 'Lumps of living skin. They cling to what would harm you, and mend you if you are hurt and touch one.', 200, [238, 172, 150], 'THE SEWN POUCH'],
+  scrap: ['SCRAP ARMOR', 'Plates snap onto you and take the blows. Press again and they all fly off.', 300, [158, 178, 198], 'THE DENTED PLATE'],
+  bloodrush: ['BLOOD RUSH', 'Your heart pounds: run and cut much faster. What you hit floats off in a blood bubble, and they all burst at the end.', 300, [235, 58, 74], 'THE LIVE HEART'],
+  strider: ['MINI VEINSTRIDER', 'A small purple one to ride. Fast, and it bites. Press again to get down.', 150, [178, 112, 230], 'THE REIN BONE'],
 };
 /** Still being worked on: kept out of the game (and its hidden spots) until the pictures are right. */
 export const HELD_BACK = {};
-for (const id of ['whip']) { HELD_BACK[id] = MOVES[id]; delete MOVES[id]; }
+for (const id of ['whip', 'thunder', 'pulse', 'cog', 'bell', 'magnet', 'roots']) { HELD_BACK[id] = MOVES[id]; delete MOVES[id]; } // (and the ones taken out since: old saves get a slash or dash back)
 export const MOVE_IDS = Object.keys(MOVES);
 /** A dash that does something more. They all burst forward like a dash first. */
 export const DASHES = new Set(['dash', 'slashdash', 'gustdash', 'springdash', 'echodash', 'iceslide']);
@@ -69,13 +73,15 @@ const tell = (p, text) => { p.notice = text; p.noticeId = (p.noticeId ?? 0) + 1;
 export const PASSIVE = new Set();
 /** The powers that belong to each planet. */
 export const HIDDEN = {
-  Primer: ['blink'], Stormloom: ['float', 'thunder', 'gustdash'], Corona: ['pulse', 'springdash'], Flesheng: ['grapple', 'slashdash'], Osseon: ['spikes', 'wisps'],
-  Tempus: ['pendulum', 'cog', 'echodash'], Circuitra: ['homing', 'beam'], Derma: ['echo', 'burrow'], Lodestone: ['magnet', 'shards'], Mossvale: ['spores', 'roots'], Empyrean: ['fire', 'halo', 'strings', 'doll'],
-  Fathom: ['riptide', 'geyser'], Coldcourt: ['snowball', 'iceslide'], Hush: ['quiet', 'bell'],
+  Primer: ['blink'], Stormloom: ['float', 'gustdash'], Corona: ['bloodrush', 'strider'], Flesheng: ['grapple', 'slashdash'], Osseon: ['spikes', 'wisps'],
+  Tempus: ['pendulum', 'echodash'], Circuitra: ['homing', 'beam'], Derma: ['burrow', 'grafts'], Lodestone: ['shards', 'scrap'], Mossvale: ['spores', 'springdash'], Empyrean: ['fire', 'halo', 'strings', 'doll'],
+  Fathom: ['riptide', 'geyser'], Coldcourt: ['snowball', 'iceslide'], Hush: ['quiet', 'echo'],
 };
 /** Places kept free for some of them by the planets themselves: { planet: { id: [x, y] } }. The rest are found by spots(). */
-export const KEPT = { Fathom: { riptide: [1800, 9150], geyser: [9060, 9240] }, Coldcourt: { snowball: [17620, 1560], iceslide: [4850, 5630] }, Hush: { bell: [23150, 1180], quiet: [15820, 11480] }, Empyrean: { strings: [22764, 16400], doll: [26290, 15610] } };
+export const KEPT = { Fathom: { riptide: [1800, 9150], geyser: [9060, 9240] }, Coldcourt: { snowball: [17620, 1560], iceslide: [4850, 5630] }, Hush: { echo: [23150, 1180], quiet: [15820, 11480] }, Empyrean: { strings: [22764, 16400], doll: [26290, 15610] } };
 export const RANGE = 460;
+/** Blink: your eyes shut, and at `jump` ticks, in the dark, you are there. */
+export const BLINK = { jump: 7, life: 24 };
 export function kit(player) {
   const k = (player.kit ??= { slots: ['slash', 'dash'], cool: [0, 0, 0], n: 0 });
   for (const i of [0, 1]) if (k.slots[i] === 'fork') k.slots[i] = 'bell'; // (what became of the Tuning Fork)
@@ -119,11 +125,14 @@ export function spots(state) {
   if (!ids) return null;
   const all = (state.hidden ??= {});
   let list = (all[name] ??= []);
-  // (an older save: what you already swapped at stays, what still lay hidden goes)
-  if (list.some(s => s.v !== 2 && s.holds === undefined)) list = all[name] = list.filter(s => s.v === 2 || s.holds !== undefined);
+  // (an older save: what you already swapped at stays, what still lay hidden goes, and so does anything since taken out or moved)
+  const stale = s => !MOVES[s.holds ?? s.id] || (s.holds === undefined && (s.v !== 2 || (s.boss && !s.pick) || (!s.gift && (s.id === 'blink' || !ids.includes(s.id)))));
+  if (list.some(stale)) list = all[name] = list.filter(s => !stale(s));
   const p = Object.values(state.players).find(q => q.area === 'planet');
   if (!p || (name !== 'Primer' && !world(state))) return list;
   const made = (id, x, y, more) => ({ id, x, y, v: 2, hits: 0, open: false, taken: false, ...more });
+  if (state.progress?.done.includes('Primer') && !p.puppet && !p.deep && !p.mini?.id) list = gift(state, p, list, made);
+  if (name === 'Primer') return list;
   const bosses = bossesOf(name);
   if (bosses.length) {
     if (p.puppet || p.deep || p.mini?.id) return list; // (it waits till the fight is over and you are back on your feet)
@@ -133,26 +142,47 @@ export function spots(state) {
       const had = new Set([...Object.values(state.players).flatMap(q => (q.kit ? carried(q.kit) : [])), ...list.flatMap(s => [s.id, s.holds])]);
       const left = ids.filter(id => !had.has(id));
       if (!left.length) continue;
-      const at = [[0, 90], [96, 40], [-96, 40], [0, -96], [140, 0], [-140, 0]].map(([dx, dy]) => ({ x: Math.round(p.x + dx), y: Math.round(p.y + dy) })).find(q => footing(state, { ...p, ...q }));
-      if (!at) continue;
-      const id = left[Math.floor(Math.random() * left.length)];
-      list.push(made(id, at.x, at.y, { boss: boss.name, open: true, on: 'boss' }));
-      tell(p, `THE BOSS LEFT A POWER BEHIND: ${MOVES[id][0]}. STAND BY IT AND PRESS 1 OR 2.`);
+      // all of them are laid out round you, far enough apart to choose one
+      const at = [];
+      for (const [dx, dy] of [[-110, 80], [110, 80], [0, -130], [0, 200], [-240, 0], [240, 0], [-180, 200], [180, 200], [-180, -130], [180, -130]]) {
+        const q = { x: Math.round(p.x + dx), y: Math.round(p.y + dy) };
+        if (at.length < left.length && footing(state, { ...p, ...q })) at.push(q);
+      }
+      if (at.length < left.length) continue;
+      left.forEach((id, i) => list.push(made(id, at[i].x, at[i].y, { boss: boss.name, pick: true, open: true, on: 'boss' })));
+      tell(p, left.length > 1 ? `THE BOSS LEFT ${left.length} POWERS. TAKE ONE (1 OR 2); THE REST WILL FADE.` : `THE BOSS LEFT A POWER BEHIND: ${MOVES[left[0]][0]}. STAND BY IT AND PRESS 1 OR 2.`);
     }
     return list;
   }
-  if (list.length) return list;
-  const id = ids[Math.floor(Math.random() * ids.length)];
+  if (list.some(s => !s.gift)) return list;
+  const had = list.length, id = ids[Math.floor(Math.random() * ids.length)];
   if (KEPT[name]?.[id]) list.push(made(id, ...KEPT[name][id]));
-  else if (name === 'Primer') list.push(made(id, 2420, 930));
   else {
     const from = Math.random() * 6.283, out = 1800 + Math.random() * 2400;
-    for (let n = 0; n < 240 && !list.length; n++) { // somewhere far from where you came down
+    for (let n = 0; n < 240 && list.length === had; n++) { // somewhere far from where you came down
       const a = from + n * 0.83, r = out + (n % 7) * 130 - Math.floor(n / 30) * 260, x = Math.round(p.x + Math.cos(a) * r), y = Math.round(p.y + Math.sin(a) * r);
       if (name === 'Stormloom' && !groundAt(x, y, 70)) continue;
       if ([[0, 0], [44, 0], [-44, 0], [0, 44], [0, -44]].every(([dx, dy]) => free(state, x + dx, y + dy, p))) list.push(made(id, x, y));
     }
-    if (!list.length) list.push(made(id, Math.round(p.x + 80), Math.round(p.y + 90)));
+    if (list.length === had) list.push(made(id, Math.round(p.x + 80), Math.round(p.y + 90)));
+  }
+  return list;
+}
+/** BLINK is yours to take once the lessons are over: it waits beside you, and comes along until you have taken it. */
+function gift(state, p, list, made) {
+  const all = state.hidden;
+  if (Object.values(state.players).some(q => q.kit && carried(q.kit).includes('blink'))) return list;
+  if (Object.values(all).some(l => l.some(s => s.holds === 'blink' || (s.id === 'blink' && s.holds !== undefined)))) return list; // (taken once, and set down somewhere)
+  if (list.some(s => s.gift)) return list;
+  if (state.tick < ((state.dropDue ??= {}).blink ??= state.tick + 300)) return list;
+  for (const [dx, dy] of [[0, 110], [120, 40], [-120, 40], [0, -130], [180, 120], [-180, 120]]) {
+    const q = { x: Math.round(p.x + dx), y: Math.round(p.y + dy) };
+    if (state.landed !== 'Primer' && !footing(state, { ...p, ...q })) continue;
+    for (const [planet, l] of Object.entries(all)) if (l.some(s => s.gift && s.holds === undefined)) all[planet] = l.filter(s => !(s.gift && s.holds === undefined));
+    list = all[state.landed];
+    list.push(made('blink', q.x, q.y, { gift: true, open: true, on: 'gift' }));
+    tell(p, 'YOU CAN BLINK NOW. STAND BY IT AND PRESS 1 OR 2.');
+    break;
   }
   return list;
 }
@@ -176,6 +206,7 @@ export function strike(state, p, t, x, y, push, col, dmg) {
   t.hit?.(p, crew(state), dmg ?? DAMAGE[col] ?? 3);
   add(state, { kind: 'impact', x: t.x, y: t.y - 14, life: 16, col, lift: p.lift ?? 0, on: state.landed });
   if (col !== 'hum') bellHears(state, t.x, t.y); // (a bell beside it rings)
+  if (p.rush && col !== 'hum') rushHit(state, p, t);
 }
 /** Everything within r of (x, y). */
 function blast(state, p, x, y, r, push, col) {
@@ -226,6 +257,7 @@ function use(state, p, c) {
     if (springOpen) { k.spring.n--; k.spring.until = state.tick + 50; k.cool[slot] = k.spring.n > 0 ? 0 : MOVES[id][2]; if (k.spring.n <= 0) delete k.spring; }
     else { k.spring = { n: 2, until: state.tick + 50 }; k.cool[slot] = 0; }
   } else k.cool[slot] = MOVES[id][2];
+  if (p.rush && (id === 'slash' || DASHES.has(id))) k.cool[slot] = Math.ceil(MOVES[id][2] * 0.4); // (Blood Rush)
   k.n++;
   const a = aim(state, p, c), deck = p.area === 'deck';
   const base = { x: p.x, y: p.y, who: p.id, lift: deck ? 0 : p.lift ?? 0, on: deck ? 'deck' : state.landed };
@@ -262,9 +294,10 @@ function use(state, p, c) {
     const d = Math.hypot(to[0] - sx, to[1] - sy) || 1;
     for (let far = Math.min(d, 340); far > 0; far -= 16) {
       const x = sx + (to[0] - sx) / d * far, y = sy + (to[1] - sy) / d * far;
-      if (free(state, x, y, p)) { p.x = Math.round(x); p.y = Math.round(y); break; }
+      if (free(state, x, y, p)) { to[0] = Math.round(x); to[1] = Math.round(y); break; }
+      if (far <= 16) { to[0] = sx; to[1] = sy; }
     }
-    at('blink', { sx, sy, tx: p.x, ty: p.y, life: 22 });
+    at('blink', { sx, sy, tx: Math.round(to[0]), ty: Math.round(to[1]), life: BLINK.life }); // (you arrive in the dark: step())
   } else if (id === 'whip') at('whip', { angle: Math.atan2(a.dy, a.dx), dx: a.dx, dy: a.dy, life: 20, hit: {} });
   else if (id === 'pendulum') { // one half turn (pi radians) across the front of you; click again while it swings and it stacks: faster, harder, and it keeps going round
     const ex = state.moveFx?.find(o => o.kind === 'pendulum' && o.who === p.id && o.left > 0);
@@ -315,6 +348,7 @@ function use(state, p, c) {
 export function movesCommand(state, player, c) {
   if (player.area === 'planet' && (c.type === 'move' || c.type === 'moveLock' || c.type === 'moveSee') && c.things) { register(state, c.things); tuck(state, player); }
   if (c.type === 'moveSee') return true;
+  if (c.type === 'moveZap') { zap(state, player, c); return true; }
   if (c.type === 'move') { use(state, player, c); return true; }
   if (c.type === 'moveHold') { const k = kit(player), s = c.slot ? 1 : 0; if (CHARGED.has(k.slots[s]) && k.cool[s] <= 0 && player.area === 'planet' && !player.puppet) k.charging = { slot: s, t: 0 }; return true; }
   if (c.type === 'moveAim') { if (Number.isFinite(c.ax) && Number.isFinite(c.ay)) kit(player).aim = [c.ax, c.ay]; return true; } // the mouse, while shots are out
@@ -332,6 +366,22 @@ export function movesCommand(state, player, c) {
   }
   if (c.type === 'wispSend') { sendWisps(state, player, c); return true; }
   return false;
+}
+
+/** Standing on your cloud, a click drops lightning from it: on what you clicked, and one leap on. */
+export const ZAP = { wait: 22, reach: 430 };
+function zap(state, p, c) {
+  if (p.area !== 'planet' || p.power?.kind !== 'float' || p.power.tide || p.puppet || p.deep || p.mini?.id || p.engrave) return;
+  if (state.tick - (p.zapAt ?? -999) < ZAP.wait || !Number.isFinite(c.ax) || !Number.isFinite(c.ay)) return;
+  p.zapAt = state.tick;
+  const all = targets(state), off = q => Math.hypot(q.x - c.ax, q.y - 14 - c.ay) - q.r;
+  const hit = all.filter(q => off(q) < 50 && Math.hypot(q.x - p.x, q.y - p.y) < ZAP.reach + 80).sort((a, b) => off(a) - off(b))[0];
+  const far = Math.hypot(c.ax - p.x, c.ay - p.y), k = Math.min(1, ZAP.reach / (far || 1));
+  const x = hit ? hit.x : p.x + (c.ax - p.x) * k, y = hit ? hit.y : p.y + (c.ay - p.y) * k;
+  const f = add(state, { kind: 'zap', x: Math.round(x), y: Math.round(y), who: p.id, lift: p.lift ?? 0, life: 18 });
+  blast(state, p, x, y, 34, 20, 'spark');
+  const next = targets(state).filter(q => (!hit || q.key !== hit.key) && Math.hypot(q.x - x, q.y - y) > 34 + q.r && Math.hypot(q.x - x, q.y - y) < 220).sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0];
+  if (next) { f.leap = [Math.round(next.x), Math.round(next.y)]; strike(state, p, next, x, y, 14, 'bolt'); }
 }
 
 /** SPACE with the soul lights out: all three go for what you point at (or whatever is nearest); in the sewer, one a press. */
@@ -396,7 +446,9 @@ function step(state, f) {
   if (!p) return;
   if (STEPS[f.kind]) { if (f.on === state.landed) STEPS[f.kind](state, f, p); return; }
   const found = () => (f.key && f.on === state.landed ? targets(state).find(t => t.key === f.key) : null);
-  if (f.kind === 'dash') {
+  if (f.kind === 'blink') {
+    if (f.t === BLINK.jump && p.area === 'planet' && f.on === state.landed) { p.x = f.tx; p.y = f.ty; }
+  } else if (f.kind === 'dash') {
     if (f.t <= 12) {
       if (p.area === 'planet') slide(state, p, f.dx, f.dy, 16 * (f.m ?? 1));
       f.trail.push([p.x, f.variant === 'springdash' ? p.y - Math.sin(f.t / 12 * Math.PI) * (40 + 16 * (f.m - 1) * 3) : p.y]);
@@ -668,6 +720,7 @@ function engraving(state, p) {
   const s = state.hidden?.[e.at?.[0]]?.find(q => q.id === e.at[1]), old = e.slot === 2 ? k.tog : k.slots[e.slot];
   if (!s || (s.holds ?? s.id) !== e.id || carried(k).includes(e.id)) return; // (somebody else had it first)
   s.holds = old ?? e.id;
+  if (s.boss) state.hidden[e.at[0]] = state.hidden[e.at[0]].filter(q => q === s || q.boss !== s.boss || q.holds !== undefined); // (the ones not chosen fade)
   if (e.slot === 2) k.tog = e.id;
   else k.slots[e.slot] = e.id;
   k.cool[e.slot] = 0;

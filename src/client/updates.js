@@ -3,6 +3,7 @@
 // `big` ones are what "BIG UPDATES ONLY" keeps. Keep it to releases worth reading.
 
 export const UPDATES = [
+  { big: true, title: 'VERSION 6.20.6', text: 'Powers are reshuffled: every planet has at least two, and beating a boss lets you pick one. Four new ones: Grafts, Scrap Armor, Blood Rush and the Mini Veinstrider. Sky Walk now zaps wherever you click from its cloud. Blink is yours after the lessons, and your eyes shut as you go. Thunder, Boomerang, Cog Toss, Bell Drop, Magnet Burst and Root Snare are gone. Veinstriders look like their old selves again: purple, with one eye.' },
   { big: true, title: 'VERSION 6.20.5', text: 'The sandbags are back in the final fight. Powers now come from beating bosses: each boss leaves one of its planet\'s powers behind. Planets with no boss hide one somewhere on the map.' },
   { big: true, title: 'VERSION 6.20.4', text: 'Bosses now turn in 3D, and you beat them by hitting them. Tempus\'s time rewind is faster and looks like time really running back. New title screen buttons. The ship is now two rooms: navigation and the airlock. Circuitra, Lodestone and Mossvale are bigger.' },
   { big: true, title: 'VERSION 6.20.3', text: 'Bosses look solid and 3D. The notepad is a torn page that fills the screen. Scanning has its own Analysis Bay, opened with the analysis tool. The pack, the rocket finder and the title screen buttons are all new.' },
@@ -126,4 +127,4 @@ export const UPDATES = [
   { big: true, title: 'VERSION 1.1: THE PUPPET MASTER', text: 'A FINAL BOSS, THE BIG BOSS REWORK, THE GODS, HEAVEN AND THE ARK.' },
   { big: true, title: 'VERSION 1.0: FIRST FLIGHT', text: 'THE SHIP, THE FIRST PLANETS AND PIP, IN YOUR BROWSER.' },
 ];
-export const VERSION = '6.20.5';
+export const VERSION = '6.20.6';

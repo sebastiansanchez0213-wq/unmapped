@@ -131,12 +131,14 @@ export const treeImage = (bulbs, glow, biome) => frame(`corona/tree${biome}`, 8,
 const COUNTRY_RGB = [[214, 70, 70], [178, 62, 150], [236, 150, 140], [126, 40, 96], [230, 170, 90]];
 const SEGMENT = 28.05; // (the slices' width, 33, times 0.85)
 
-/** A veinstrider from head to tail: at(d) gives [x, y, heading] that far behind the head. */
-export function worm(g, at, hue, camX, camY, head = true) {
+/** Every veinstrider is the one picture: thirty slices of it, the head first (it faces left, so each is turned half round). */
+export const veinSlice = k => frame('corona/veinstrider', 30, k);
+
+/** A veinstrider from head to tail: at(d) gives [x, y, heading] that far behind the head. */export function worm(g, at, hue, camX, camY, head = true) {
   for (let k = 29; k >= (head ? 0 : 1); k--) {
     const [x, y, a] = at(k * SEGMENT);
     if (x - camX < -80 || x - camX > VIEW_W + 80 || y - camY < -80 || y - camY > VIEW_H + 80) continue;
-    centred(g, frame(`corona/strider${hue}`, 30, k), x - camX, y - camY, k === 0 ? a : a + Math.PI); // (as the game turns them)
+    centred(g, veinSlice(k), x - camX, y - camY, a + Math.PI);
   }
 }
 /** A veinstrider with its head at route distance d: it takes the colour of the country it is heading for. */

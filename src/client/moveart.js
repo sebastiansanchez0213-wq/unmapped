@@ -15,6 +15,7 @@ import { drawPowerDemo, hasDemo } from './powerdemo.js';
 import { drawNew } from './movesnewart.js';
 import './movesworldart.js';
 import './movesnewart2.js'; // (the other seven add themselves to it)
+import { screen } from './movesnewart3.js';
 import { FOLLOWS } from '../sim/movesnew.js';
 
 const P = 3;
@@ -99,7 +100,10 @@ export function moveInput(input, state, player, view, seen = [], fire = false) {
     else if (k.lock) out.push({ type: 'moveLock', key: null });
     // and if an ability is on the click, it goes off there (not on the notepad, the tabs, the top or the slots)
     const i = [0, 1].find(n => bound(ACT[n]) === 'mouse');
-    if (fire && i !== undefined && !out.used.has(input.mouse) && c.y > 46 && c.x < 920 && !(c.x < 182 && c.y > 90 && c.y < 345))
+    const aloft = player.area === 'planet' && player.power?.kind === 'float' && !player.power.tide; // (on your cloud a click is lightning)
+    const open = fire && !out.used.has(input.mouse) && c.y > 46 && c.x < 920 && !(c.x < 182 && c.y > 90 && c.y < 345);
+    if (open && aloft && w) out.push({ type: 'moveZap', ax: Math.round(w.x), ay: Math.round(w.y) });
+    else if (open && i !== undefined)
       out.push({ type: 'move', slot: i, things: things(), ...(w ? { ax: Math.round(w.x), ay: Math.round(w.y) } : {}) });
   }
   if (pressed.has('x')) { // step through what is in reach, nearest first
@@ -134,7 +138,7 @@ export function moveInput(input, state, player, view, seen = [], fire = false) {
 }export const moveMenuUp = () => admin;
 
 // ---- the pictures ----
-const SOUND = { slash: ['tip', 70], dash: ['pop', 55], bolt: ['select', 45], hook: ['tip', 50], fireball: ['pop', 70], boom: ['splash', 100], impact: ['glass', 45], thunder: ['splash', 90], whip: ['tip', 100], pendulum: ['select', 60], cog: ['tip', 80], pulse: ['tip', 100], spikes: ['tip', 90], halo: ['glint', 90], stop: ['glass', 90], rewind: ['glint', 70], beam: ['select', 90], echo: ['glass', 80], aura: ['glint', 80], wisp: ['open', 40], riptide: ['splash', 80], wash: ['splash', 60], geyser: ['crumble', 60], snowball: ['open', 60], snowburst: ['crumble', 90], iceroad: ['glass', 60], quiet: ['close', 90], wornoff: ['close', 50], bell: ['swing', 60], ring: ['bell', 90], bellup: ['reel', 40], shards: ['crumble', 90], strings: ['tip', 80], snap: ['swing', 70], doll: ['pop', 70], fluff: ['tip', 40], magnet: ['swing', 70], clang: ['bell', 80], ironstorm: ['tip', 80], spores: ['open', 60], roots: ['crumble', 70], burrow: ['crumble', 50], erupt: ['crumble', 95], swap: ['glint', 80], blister: ['pop', 50], blink: ['glint', 90], pop: ['splash', 90] };
+const SOUND = { slash: ['tip', 70], dash: ['pop', 55], bolt: ['select', 45], hook: ['tip', 50], fireball: ['pop', 70], boom: ['splash', 100], impact: ['glass', 45], thunder: ['splash', 90], zap: ['splash', 55], graft: ['splash', 45], splat: ['glint', 90], scrap: ['glass', 70], shrapnel: ['crumble', 90], rush: ['swing', 80], bloodpop: ['splash', 90], strider: ['open', 60], whip: ['tip', 100], pendulum: ['select', 60], cog: ['tip', 80], pulse: ['tip', 100], spikes: ['tip', 90], halo: ['glint', 90], stop: ['glass', 90], rewind: ['glint', 70], beam: ['select', 90], echo: ['glass', 80], aura: ['glint', 80], wisp: ['open', 40], riptide: ['splash', 80], wash: ['splash', 60], geyser: ['crumble', 60], snowball: ['open', 60], snowburst: ['crumble', 90], iceroad: ['glass', 60], quiet: ['close', 90], wornoff: ['close', 50], bell: ['swing', 60], ring: ['bell', 90], bellup: ['reel', 40], shards: ['crumble', 90], strings: ['tip', 80], snap: ['swing', 70], doll: ['pop', 70], fluff: ['tip', 40], magnet: ['swing', 70], clang: ['bell', 80], ironstorm: ['tip', 80], spores: ['open', 60], roots: ['crumble', 70], burrow: ['crumble', 50], erupt: ['crumble', 95], swap: ['glint', 80], blister: ['pop', 50], blink: ['glint', 90], pop: ['splash', 90] };
 
 /** 7 by 7 pictures, one to an ability. */
 const ICONS = {
@@ -159,6 +163,8 @@ const ICONS = {
   magnet: '##...##/##...##/......./##...##/###.###/.#####./..###..', shards: '..##..#/.##..##/#...##./...#.../.##...#/##..##./#..##..',
   spores: '.#...#./...#.../#.....#/..###../.#####./.#####./..###..', roots: '.##.##./#.....#/#..#..#/#..#..#/.#.#.#./.#####./#######',
   burrow: '...#.../.#...#./..###../.##.##./###.###/#######/.......',
+  grafts: '..###../.#..##./#.....#/#..#..#/#.....#/.#####./#.#.#.#', scrap: '##...##/#######/.##.##./.#####./.##.##./.#####./..###..',
+  bloodrush: '.##.##./#######/#######/.#####./..###../...#.../.......', strider: '.###.../##.##../#####../.###.../...##../....##./.....##',
   quiet: '..###../..###../.#...#./#..#..#/#.#.#.#/#.....#/.#####.', bell: '...#.../..###../.#####./.#####./.#####./#######/...#...',
   strings: '......#/.....#./#...#../.#.#.../..#.#../.#...#./#......', doll: '..###../..#.#../..###../#######/..###../..#.#../.##.##.',
 };
@@ -391,6 +397,7 @@ export function drawMoves(ctx, state, cx, cy, clock, where = state.landed, layer
     else if (f.kind === 'dust') for (let i = 0; i < 6; i++) { const u = f.t / f.life; disc(ctx, x + (rnd(f.n, i) - 0.5) * (20 + u * 50), y - u * 12 * rnd(f.n, i + 3), 7 * (1 - u) + 2, `rgba(226,216,196,${0.75 * (1 - u)})`); }
   }
   for (const s of me?.puppet ? [] : state.hidden?.[where] ?? []) relic(ctx, state, s, s.x - cx, s.y - cy, clock, me);
+  screen(ctx, all, me); // (over everything in the world: the dark of a blink hides what lies there too)
   for (const p of Object.values(state.players)) if (p.area === 'planet' && where === state.landed && p.kit?.charging) { // the charge: a row of pixels that fills, and a flash when it is full
     const q = Math.min(1, p.kit.charging.t / 60), x = p.x - cx, y = p.y - cy - (p.lift ?? 0) - 74;
     for (let i = 0; i < 10; i++) px(ctx, x - 40 + i * 8, y, 6, i < q * 10 ? (q >= 1 && clock % 6 < 3 ? '#ffffff' : '#ffe060') : 'rgba(30,30,60,0.55)');
@@ -442,13 +449,31 @@ function jag(ctx, ax, ay, bx, by, seed, wide) {
 /** Four-point star. */
 const star = (ctx, x, y, r, col) => { ctx.fillStyle = col; ctx.fillRect(snap(x - r), snap(y) - 1, snap(r * 2), P); ctx.fillRect(snap(x) - 1, snap(y - r), P, snap(r * 2)); px(ctx, x, y, 6, '#fff'); };
 
+/** The cloud you stand on with Sky Walk. */
+const CLOUD = ['......OOOO............', '....OOWWWWOO..OOOO....', '..OOWWWWWWWWOOWWWWOO..', '.OWWWWWWWWWWWWWWWWWWO.', 'OWWWWWWWWWWWWWWWWWWWWO', 'OBBWWWWWWBBWWWWWWBBBBO', '.OBBBBBBBBBBBBBBBBBBO.', '..OOOBBBOOOOOOBBBOOO..', '.....OOO......OOO.....'];
+function cloudRide(ctx, x, y, clock) {
+  const ink = { O: '#6d89b4', W: '#f2f8ff', B: '#bfd8f3' }, x0 = snap(x - 11 * P), y0 = snap(y - 4 * P + Math.sin(clock * 0.09) * 2);
+  CLOUD.forEach((row, j) => { for (let i = 0; i < row.length; i++) if (ink[row[i]]) { ctx.fillStyle = ink[row[i]]; ctx.fillRect(x0 + i * P, y0 + j * P, P, P); } });
+}
+
 const POWER = {
+  zap(ctx, f, x, y, clock, cx, cy, p) { // from your cloud to where you clicked
+    const u = f.t / f.life;
+    if (p && f.t < 11) {
+      const ox = p.x - cx, oy = p.y - cy - (f.lift ?? 0) - (p.floatY ?? 0) + 40;
+      jag(ctx, ox, oy, x, y - 10, f.n + (f.t >> 1), 5);
+      if (f.leap) jag(ctx, x, y - 10, f.leap[0] - cx, f.leap[1] - cy - (f.lift ?? 0) - 14, f.n + 7 + (f.t >> 1), 3);
+    }
+    disc(ctx, x, y - 4, 24 * (1 - u), `rgba(255,246,170,${0.85 - u * 0.8})`, 0.6);
+    ring(ctx, x, y, 8 + u * 46, 5, `rgba(255,226,74,${1 - u})`, 0.6);
+  },
   aura(ctx, f, x, y, clock, cx, cy, p) {
     if (!p) return;
     const px0 = p.x - cx, py0 = p.y - cy - (f.lift ?? 0), fade = Math.min(1, (f.life - f.t) / 20);
     if (f.power === 'float') { // wind turning under you, feathers coming off
       const h = p.floatY ?? 0;
-      for (let i = 0; i < 3; i++) ring(ctx, px0, py0 + 24 - i * h / 3, 30 - i * 6 + Math.sin(clock * 0.2 + i * 2) * 4, 3, `rgba(${i ? '255,255,255' : '90,160,220'},${0.85 * fade})`, 0.3);
+      ring(ctx, px0, py0 + 30, 22 + Math.sin(clock * 0.2) * 3, 3, `rgba(90,160,220,${0.6 * fade})`, 0.3); // (where you are over)
+      cloudRide(ctx, px0, py0 + 30 - h, clock);
       for (let i = 0; i < 6; i++) { const u = (clock * 0.9 + i * 17) % 50 / 50, fx = px0 + Math.sin(i * 2.4 + clock * 0.05) * (24 + u * 20), fy = py0 - h + 10 + u * 44; line(ctx, fx - 6, fy - 3, fx + 6, fy + 3, 3, `rgba(70,120,190,${(1 - u) * fade})`); line(ctx, fx - 6, fy - 6, fx + 4, fy, 3, `rgba(255,255,255,${(1 - u) * fade})`); }
     } else if (f.power === 'veil') { // a pale shell about you, turning
       const cy0 = py0 - 14;
@@ -714,6 +739,10 @@ function bumpAt(ctx, f, x, y, p, cx, cy) {
 // ---- the hidden items: each is a real thing, lying under something ----
 // O outline, A its colour, B light, C dark, W white, . nothing
 const ITEM_ART = {
+  grafts: ['..OOOOOO..', '.OCCBBCCO.', '..OBBBBO..', '.OBWBAAAO.', 'OBWBAAAACO', 'OBAACAAACO', 'OAAAAAACCO', 'OAACAAACCO', '.OAAAACCO.', '..OOOOOO..'],
+  scrap: ['.OO....OO.', 'OBAOOOOACO', 'OBBAAAAACO', '.OBWAAWCO.', '.OBAACAAO.', '.OBACCAAO.', '.OBWAAWCO.', '..OAAACO..', '...OCCO...', '....OO....'],
+  bloodrush: ['.OOO..OOO.', 'OBBAOOAAAO', 'OBWBAAAACO', 'OBBAAAACCO', 'OBAAAAACCO', '.OAAAACCO.', '..OAAACO..', '...OACO...', '....OO....', '..........'],
+  strider: ['..OOOO....', '.OBBAAO...', 'OBAWWACO..', 'OBAOWACO..', '.OOAACO...', '...OBACO..', '....OBACO.', '.....OBACO', '......OAAO', '.......OO.'],
   magnet: ['.OOO..OOO.', 'OWWWOOWWWO', 'OWWWOOWWCO', 'OOOO..OOOO', 'OBAO..OACO', 'OBAO..OACO', 'OBAAOOAACO', '.OBAAAACO.', '..OAAACO..', '...OOOO...'],
   shards: ['..OOOOOO..', '.OBBBAAAO.', 'OBWBBAO.OO', 'OBWBAO..O.', 'OBBAAAO.OO', 'OBAOAAAOAO', 'OAAAOAACCO', 'OAAOAACCCO', '.OAAACCCO.', '..OOOOOO..'],
   spores: ['..W....W..', '...OOOO...', '..OBBAAO..', '...OWWO...', '..OBAAAO..', '.OBBAAAAO.', 'OBBAWAAACO', 'OBAAAWAACO', 'OAAAAAACCO', '.OOOOOOOO.'],
