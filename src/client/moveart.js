@@ -15,20 +15,40 @@ import { drawPowerDemo, hasDemo } from './powerdemo.js';
 import { drawNew } from './movesnewart.js';
 import './movesworldart.js';
 import './movesnewart2.js'; // (the other seven add themselves to it)
-import { screen } from './movesnewart3.js';
+import { screen, stormCloud } from './movesnewart3.js';
 import { FOLLOWS } from '../sim/movesnew.js';
 
 const P = 3;
 let admin = false, slot = 0, hover = null, heard = 0, sent = '', shown = null, cheered = '', saw = 0;
 const inside = (x, y, [bx, by, bw, bh]) => x >= bx && x < bx + bw && y >= by && y < by + bh;
 const SLOT = i => (i === 2 ? [W - 108, H - 128, 94, 56] : [W - 210 + i * 102, H - 66, 94, 56]); // (2: the on-and-off one, TAB, above the others)
-let adminScroll = 0; // how far down the list of abilities is scrolled, in pixels
-const LIST_TOP = 90, LIST_H = 482, ROW_H = 68;
-const scrollMax = () => Math.max(0, Math.ceil(MOVE_IDS.length / 3) * ROW_H + 8 - LIST_H);
-const scrollBy = d => { adminScroll = Math.max(0, Math.min(scrollMax(), adminScroll + d)); };
-if (typeof window !== 'undefined') window.addEventListener('wheel', e => { if (admin) scrollBy(Math.sign(e.deltaY) * ROW_H); }, { passive: true });
-const CELL = i => [66 + (i % 3) * 278, 96 + Math.floor(i / 3) * ROW_H - adminScroll, 270, 64];
-const SLOTPICK = i => [590 + i * 130, 52, 120, 30];
+// ---- the admin's list of powers (I): one column, each power under the planet it comes from ----
+let adminScroll = 0, adminOver = null, laid = null; // how far down it is scrolled, in pixels, and the power under the mouse
+const LIST = [170, 92, 620, 460], ROW = 50, HEAD = 28;
+function layout() {
+  if (laid) return laid;
+  const planets = Object.entries(HIDDEN).filter(([p]) => p !== 'Primer').map(([p, ids]) => [p.toUpperCase(), ids]);
+  const parts = [['YOU START WITH', ['slash', 'dash']], ['AFTER THE LESSONS', HIDDEN.Primer ?? []], ...planets];
+  parts.push(['OTHERS', MOVE_IDS.filter(id => !parts.some(([, ids]) => ids.includes(id)))]);
+  const rows = [];
+  let y = 0;
+  for (const [head, ids] of parts) {
+    const here = ids.filter(id => MOVES[id]);
+    if (!here.length) continue;
+    rows.push({ head, y });
+    y += HEAD;
+    for (const id of here) { rows.push({ id, y }); y += ROW; }
+  }
+  return laid = { rows, high: y + 4 };
+}
+const scrollMax = () => Math.max(0, layout().high - LIST[3]);
+const scrollTo = v => { adminScroll = Math.max(0, Math.min(scrollMax(), Math.round(v))); };
+const scrollBy = d => scrollTo(adminScroll + d);
+if (typeof window !== 'undefined') window.addEventListener('wheel', e => { if (admin) scrollBy(Math.sign(e.deltaY) * ROW * 2); }, { passive: true });
+const ROWBOX = r => [LIST[0] + 3, LIST[1] + r.y - adminScroll + 3, LIST[2] - 28, ROW - 10];
+const rowAt = (x, y) => (y >= LIST[1] && y < LIST[1] + LIST[3] ? layout().rows.find(r => r.id && inside(x, y, ROWBOX(r))) : undefined);
+const BAR = [LIST[0] + LIST[2] - 12, LIST[1] + 2, 12, LIST[3] - 4];
+const SLOTPICK = i => [530 + i * 134, 46, 126, 30];
 const lift = player => (player.area === 'deck' ? 86 : 0); // aboard, the boxes sit above the prompt bar and the deck's plan
 const rgb = (c, a = 1) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
 
@@ -63,17 +83,17 @@ export function moveInput(input, state, player, view, seen = [], fire = false) {
   else if (pressed.has('i')) { admin = !admin; adminScroll = 0; sfx(admin ? 'open' : 'close', 60); }
   if (admin) {
     if (pressed.has('escape')) admin = false;
-    if (pressed.has('arrowdown') || pressed.has('s')) scrollBy(ROW_H);
-    if (pressed.has('arrowup') || pressed.has('w')) scrollBy(-ROW_H);
-    for (const c of input.clicks) out.used.add(c);
-  }
-  if (admin) {
+    if (pressed.has('arrowdown') || pressed.has('s')) scrollBy(ROW);
+    if (pressed.has('arrowup') || pressed.has('w')) scrollBy(-ROW);
     if (pressed.has('1')) slot = 0;
     if (pressed.has('2')) slot = 1;
+    adminOver = input.mouse ? rowAt(input.mouse.x, input.mouse.y)?.id ?? null : null;
     for (const c of input.clicks) {
+      out.used.add(c);
       for (const i of [0, 1]) if (inside(c.x, c.y, SLOTPICK(i))) slot = i;
-      const n = c.y >= LIST_TOP && c.y <= LIST_TOP + LIST_H ? MOVE_IDS.findIndex((_, i) => inside(c.x, c.y, CELL(i))) : -1;
-      if (n >= 0) { out.push({ type: 'moveAdmin', id: MOVE_IDS[n], slot }); sfx('select', 60); }
+      if (inside(c.x, c.y, BAR)) scrollTo(scrollMax() * (c.y - BAR[1]) / BAR[3]);
+      const row = rowAt(c.x, c.y);
+      if (row) { out.push({ type: 'moveAdmin', id: row.id, slot }); sfx('select', 60); }
     }
     return out;
   }
@@ -135,10 +155,12 @@ export function moveInput(input, state, player, view, seen = [], fire = false) {
     if (pressed.has(key) || click) out.push({ type: 'move', slot: i, things: things(), ...(at && !click ? { ax: Math.round(at.x), ay: Math.round(at.y) } : {}), ...(CHARGED.has(k.slots[i]) ? { release: true } : {}) });
   }
   return out;
-}export const moveMenuUp = () => admin;
+}
+
+export const moveMenuUp = () => admin;
 
 // ---- the pictures ----
-const SOUND = { slash: ['tip', 70], dash: ['pop', 55], bolt: ['select', 45], hook: ['tip', 50], fireball: ['pop', 70], boom: ['splash', 100], impact: ['glass', 45], thunder: ['splash', 90], zap: ['splash', 55], graft: ['splash', 45], splat: ['glint', 90], scrap: ['glass', 70], shrapnel: ['crumble', 90], rush: ['swing', 80], bloodpop: ['splash', 90], strider: ['open', 60], whip: ['tip', 100], pendulum: ['select', 60], cog: ['tip', 80], pulse: ['tip', 100], spikes: ['tip', 90], halo: ['glint', 90], stop: ['glass', 90], rewind: ['glint', 70], beam: ['select', 90], echo: ['glass', 80], aura: ['glint', 80], wisp: ['open', 40], riptide: ['splash', 80], wash: ['splash', 60], geyser: ['crumble', 60], snowball: ['open', 60], snowburst: ['crumble', 90], iceroad: ['glass', 60], quiet: ['close', 90], wornoff: ['close', 50], bell: ['swing', 60], ring: ['bell', 90], bellup: ['reel', 40], shards: ['crumble', 90], strings: ['tip', 80], snap: ['swing', 70], doll: ['pop', 70], fluff: ['tip', 40], magnet: ['swing', 70], clang: ['bell', 80], ironstorm: ['tip', 80], spores: ['open', 60], roots: ['crumble', 70], burrow: ['crumble', 50], erupt: ['crumble', 95], swap: ['glint', 80], blister: ['pop', 50], blink: ['glint', 90], pop: ['splash', 90] };
+const SOUND = { slash: ['tip', 70], dash: ['pop', 55], bolt: ['select', 45], hook: ['tip', 50], fireball: ['pop', 70], boom: ['splash', 100], impact: ['glass', 45], thunder: ['splash', 90], zap: ['splash', 55], graft: ['splash', 45], splat: ['glint', 90], scrap: ['glass', 70], shrapnel: ['crumble', 90], rush: ['swing', 80], bloodpop: ['splash', 90], strider: ['open', 60], strdive: ['crumble', 55], whip: ['tip', 100], pendulum: ['select', 60], cog: ['tip', 80], pulse: ['tip', 100], spikes: ['tip', 90], halo: ['glint', 90], stop: ['glass', 90], rewind: ['glint', 70], beam: ['select', 90], echo: ['glass', 80], aura: ['glint', 80], wisp: ['open', 40], riptide: ['splash', 80], wash: ['splash', 60], geyser: ['crumble', 60], snowball: ['open', 60], snowburst: ['crumble', 90], iceroad: ['glass', 60], quiet: ['close', 90], wornoff: ['close', 50], bell: ['swing', 60], ring: ['bell', 90], bellup: ['reel', 40], shards: ['crumble', 90], strings: ['tip', 80], snap: ['swing', 70], doll: ['pop', 70], fluff: ['tip', 40], magnet: ['swing', 70], clang: ['bell', 80], ironstorm: ['tip', 80], spores: ['open', 60], roots: ['crumble', 70], burrow: ['crumble', 50], erupt: ['crumble', 95], swap: ['glint', 80], blister: ['pop', 50], blink: ['glint', 90], pop: ['splash', 90] };
 
 /** 7 by 7 pictures, one to an ability. */
 const ICONS = {
@@ -449,32 +471,16 @@ function jag(ctx, ax, ay, bx, by, seed, wide) {
 /** Four-point star. */
 const star = (ctx, x, y, r, col) => { ctx.fillStyle = col; ctx.fillRect(snap(x - r), snap(y) - 1, snap(r * 2), P); ctx.fillRect(snap(x) - 1, snap(y - r), P, snap(r * 2)); px(ctx, x, y, 6, '#fff'); };
 
-/** The cloud you stand on with Sky Walk. */
-const CLOUD = ['......OOOO............', '....OOWWWWOO..OOOO....', '..OOWWWWWWWWOOWWWWOO..', '.OWWWWWWWWWWWWWWWWWWO.', 'OWWWWWWWWWWWWWWWWWWWWO', 'OBBWWWWWWBBWWWWWWBBBBO', '.OBBBBBBBBBBBBBBBBBBO.', '..OOOBBBOOOOOOBBBOOO..', '.....OOO......OOO.....'];
-function cloudRide(ctx, x, y, clock) {
-  const ink = { O: '#6d89b4', W: '#f2f8ff', B: '#bfd8f3' }, x0 = snap(x - 11 * P), y0 = snap(y - 4 * P + Math.sin(clock * 0.09) * 2);
-  CLOUD.forEach((row, j) => { for (let i = 0; i < row.length; i++) if (ink[row[i]]) { ctx.fillStyle = ink[row[i]]; ctx.fillRect(x0 + i * P, y0 + j * P, P, P); } });
-}
-
 const POWER = {
-  zap(ctx, f, x, y, clock, cx, cy, p) { // from your cloud to where you clicked
-    const u = f.t / f.life;
-    if (p && f.t < 11) {
-      const ox = p.x - cx, oy = p.y - cy - (f.lift ?? 0) - (p.floatY ?? 0) + 40;
-      jag(ctx, ox, oy, x, y - 10, f.n + (f.t >> 1), 5);
-      if (f.leap) jag(ctx, x, y - 10, f.leap[0] - cx, f.leap[1] - cy - (f.lift ?? 0) - 14, f.n + 7 + (f.t >> 1), 3);
-    }
-    disc(ctx, x, y - 4, 24 * (1 - u), `rgba(255,246,170,${0.85 - u * 0.8})`, 0.6);
-    ring(ctx, x, y, 8 + u * 46, 5, `rgba(255,226,74,${1 - u})`, 0.6);
-  },
   aura(ctx, f, x, y, clock, cx, cy, p) {
     if (!p) return;
     const px0 = p.x - cx, py0 = p.y - cy - (f.lift ?? 0), fade = Math.min(1, (f.life - f.t) / 20);
-    if (f.power === 'float') { // wind turning under you, feathers coming off
+    if (f.power === 'float') { // a storm cloud under you, raining
       const h = p.floatY ?? 0;
-      ring(ctx, px0, py0 + 30, 22 + Math.sin(clock * 0.2) * 3, 3, `rgba(90,160,220,${0.6 * fade})`, 0.3); // (where you are over)
-      cloudRide(ctx, px0, py0 + 30 - h, clock);
-      for (let i = 0; i < 6; i++) { const u = (clock * 0.9 + i * 17) % 50 / 50, fx = px0 + Math.sin(i * 2.4 + clock * 0.05) * (24 + u * 20), fy = py0 - h + 10 + u * 44; line(ctx, fx - 6, fy - 3, fx + 6, fy + 3, 3, `rgba(70,120,190,${(1 - u) * fade})`); line(ctx, fx - 6, fy - 6, fx + 4, fy, 3, `rgba(255,255,255,${(1 - u) * fade})`); }
+      ring(ctx, px0, py0 + 30, 22 + Math.sin(clock * 0.2) * 3, 3, `rgba(40,56,110,${0.6 * fade})`, 0.3); // (where you are over)
+      ctx.globalAlpha = fade;
+      stormCloud(ctx, px0, py0 + 30 - h, clock, clock - (p.zapAt ?? -999));
+      ctx.globalAlpha = 1;
     } else if (f.power === 'veil') { // a pale shell about you, turning
       const cy0 = py0 - 14;
       disc(ctx, px0, cy0, 36, `rgba(214,196,255,${0.2 * fade})`, 1.15);
@@ -879,25 +885,35 @@ export function hudMoves(ctx, state, player) {
     for (const i of tog ? [] : [0, 1]) { const b = INTO(i); box(ctx, b, '#ffd65a'); small(ctx, `${i + 1}: REPLACE ${MOVES[k.slots[i]][0]} (${keyName(ACT[i])})`, b[0] + b[2] / 2, b[1] + 9); }
   }
   if (!admin) return;
-  box(ctx, [50, 30, W - 100, 540], '#ffd65a', 'rgba(8,6,20,0.96)');
-  drawText(ctx, 'ADMIN: ABILITIES  (I CLOSES)', 70, 58, 2, '#fff');
-  for (const i of [0, 1]) { const r = SLOTPICK(i); box(ctx, r, slot === i ? '#ffd65a' : '#4a4670'); small(ctx, `${i + 1}: ${keyName(ACT[i])} SLOT`, r[0] + r[2] / 2, r[1] + 10); }
-  const where = id => Object.keys(HIDDEN).find(p => HIDDEN[p].includes(id)) ?? 'START';
-  ctx.save(); ctx.beginPath(); ctx.rect(56, LIST_TOP, W - 112, LIST_H); ctx.clip();
-  MOVE_IDS.forEach((id, i) => {
-    const r = CELL(i), [name, about, , col] = MOVES[id], on = carried(k).indexOf(id);
-    if (r[1] + r[3] < LIST_TOP || r[1] > LIST_TOP + LIST_H) return;
-    box(ctx, r, on >= 0 ? '#ffd65a' : rgb(col, 0.7));
-    icon(ctx, id, r[0] + 26, r[1] + 34, 5);
-    drawText(ctx, name, r[0] + 52, r[1] + 8, 2, '#fff');
-    drawText(ctx, about.toUpperCase().slice(0, 36), r[0] + 52, r[1] + 34, 1, 'rgb(205,210,240)');
-    drawText(ctx, `${where(id).toUpperCase()}${on >= 0 ? on === 2 ? `  -  ON ${keyName('act3')}` : `  -  IN SLOT ${on + 1}` : PASSIVE.has(id) ? '  -  WORKS BY ITSELF' : ''}`, r[0] + 52, r[1] + 52, 1, 'rgb(150,160,210)');
-  });
+  box(ctx, [146, 30, 668, 532], '#ffd65a', 'rgba(8,6,20,0.97)');
+  drawText(ctx, 'POWERS', LIST[0], 46, 3, '#fff');
+  drawText(ctx, 'I CLOSES - WHEEL OR UP / DOWN SCROLLS', LIST[0], 74, 1, 'rgb(150,160,210)');
+  for (const i of [0, 1]) { const r = SLOTPICK(i); box(ctx, r, slot === i ? '#ffd65a' : '#4a4670', slot === i ? 'rgba(70,56,20,0.95)' : undefined); small(ctx, `${i + 1}: ${keyName(ACT[i])} SLOT`, r[0] + r[2] / 2, r[1] + 11, slot === i ? '#fff' : 'rgb(170,176,214)'); }
+  ctx.save(); ctx.beginPath(); ctx.rect(LIST[0] - 4, LIST[1], LIST[2] + 8, LIST[3]); ctx.clip();
+  for (const row of layout().rows) {
+    const y = LIST[1] + row.y - adminScroll;
+    if (y + ROW < LIST[1] || y > LIST[1] + LIST[3]) continue;
+    if (row.head) { // the planet these come from, and a rule out to the edge
+      drawText(ctx, row.head, LIST[0] + 2, y + 9, 2, '#ffd65a');
+      const from = LIST[0] + 14 + textWidth(row.head, 2);
+      ctx.fillStyle = 'rgba(255,214,90,0.3)';
+      ctx.fillRect(from, y + 15, LIST[0] + LIST[2] - 26 - from, 2);
+      continue;
+    }
+    const b = ROWBOX(row), [name, about, , col] = MOVES[row.id], on = carried(k).indexOf(row.id), over = adminOver === row.id;
+    box(ctx, b, on >= 0 ? '#ffd65a' : over ? '#fff' : rgb(col, 0.5), over ? 'rgba(48,42,90,0.97)' : 'rgba(16,13,36,0.95)');
+    ctx.fillStyle = rgb(col);
+    ctx.fillRect(b[0], b[1], 6, b[3]);
+    icon(ctx, row.id, b[0] + 30, b[1] + 20, 4);
+    drawText(ctx, name, b[0] + 54, b[1] + 6, 2, '#fff');
+    drawText(ctx, about.toUpperCase().slice(0, 88), b[0] + 54, b[1] + 27, 1, 'rgb(188,194,230)');
+    const tag = on >= 0 ? on === 2 ? `ON ${keyName('act3')}` : `IN SLOT ${on + 1}` : PASSIVE.has(row.id) ? 'WORKS BY ITSELF' : '';
+    if (tag) drawText(ctx, tag, b[0] + b[2] - 8 - textWidth(tag, 1), b[1] + 9, 1, '#ffd65a');
+  }
   ctx.restore();
-  if (scrollMax() > 0) { // a scroll bar down the right edge, and a hint
-    const tr = LIST_H - 8, bar = Math.max(30, Math.round(tr * LIST_H / (LIST_H + scrollMax())));
-    ctx.fillStyle = 'rgba(74,70,112,0.7)'; ctx.fillRect(W - 62, LIST_TOP + 4, 8, tr);
-    ctx.fillStyle = '#ffd65a'; ctx.fillRect(W - 62, LIST_TOP + 4 + Math.round((tr - bar) * adminScroll / scrollMax()), 8, bar);
-    small(ctx, 'SCROLL: WHEEL OR UP / DOWN', 500, 72, 'rgb(150,160,210)', 1);
+  if (scrollMax() > 0) { // the scroll bar
+    const tall = Math.max(36, Math.round(BAR[3] * LIST[3] / layout().high));
+    ctx.fillStyle = 'rgba(74,70,112,0.7)'; ctx.fillRect(BAR[0] + 2, BAR[1], 8, BAR[3]);
+    ctx.fillStyle = '#ffd65a'; ctx.fillRect(BAR[0] + 2, BAR[1] + Math.round((BAR[3] - tall) * adminScroll / scrollMax()), 8, tall);
   }
 }

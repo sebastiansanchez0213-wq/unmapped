@@ -20,6 +20,7 @@ import { paintNull, overNull, shadeNull } from './nullart.js';
 import { paintCircuit, standingCircuit, shadeCircuit } from './circuitart.js';
 import { paintGambit, overGambit, shadeGambit, inputGambit, hudGambit } from './gambitart.js';
 import { paintCorona, underCorona, overCorona, inputCorona, hudCorona, mapUp } from './coronaart.js';
+import { standingSpider, lookSpider } from './stiltspider.js';
 import { paintVigil, underVigil, overVigil, shadeVigil, hudVigil } from './vigilart.js';
 import { paintFlesheng, overFlesheng, shadeFlesheng, inputFlesheng, hudFlesheng, fleshMapUp } from './fleshengart.js';
 import { paintEmpyrean, shadeEmpyrean, bannerEmpyrean, hudEmpyrean, cameraEmpyrean } from './empyreanart.js';
@@ -72,7 +73,7 @@ export const ART = {
   Circuitra: { paint: paintCircuit, standing: standingCircuit, shade: shadeCircuit },
   Null: { paint: paintNull, over: overNull, shade: shadeNull },
   Gambit: { paint: wild('Gambit', paintGambit), over: overGambit, shade: shadeGambit, input: inputGambit, hud: hudGambit },
-  Corona: { paint: paintCorona, under: underCorona, over: overCorona, input: inputCorona, hud: hudCorona, captures: mapUp },
+  Corona: { paint: paintCorona, standing: standingSpider, look: lookSpider, under: underCorona, over: overCorona, input: inputCorona, hud: hudCorona, captures: mapUp },
   Vigil: { paint: paintVigil, under: underVigil, over: overVigil, shade: shadeVigil, hud: hudVigil },
   Flesheng: { paint: paintFlesheng, over: overFlesheng, shade: shadeFlesheng, input: inputFlesheng, hud: hudFlesheng, captures: fleshMapUp },
   Empyrean: {

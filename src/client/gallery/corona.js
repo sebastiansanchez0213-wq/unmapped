@@ -4,6 +4,7 @@
 import * as C from '../../sim/corona.js';
 import * as M from '../../sim/coronamap.js';
 import { ground, worm, beast, pacemaker, glint, growthImage, treeImage } from '../coronaart.js';
+import { spiderHead } from '../stiltspider.js';
 import { swarm } from '../coronalifeart.js';
 import { drawHelper } from '../helperart.js';
 import { frame } from '../gameart.js';
@@ -66,6 +67,7 @@ export default [
     animal('TWIN ORRERY', 6, 1), pose('IRISPOD, SHUT', 7, 1, 0), pose('IRISPOD, OPEN', 7, 1, 1), animal('SKITTERLEG', 8, 1, 8),
     animal('STALKCOIL', 9, 3, 10), animal('LANTERN ORRERY', 10, 3), pose('SPIRAL SENTINEL, SHUT', 11, 3, 0), pose('SPIRAL SENTINEL, OPEN', 11, 3, 1),
   ]],
+  ['THE STILT SPIDER', MUSCLE, [['STILT SPIDER', () => spiderHead(), P]]],
   ['VEINSTRIDERS', MUSCLE, [['MUSCLE VEINSTRIDER', strider(0)], ['VEIN VEINSTRIDER', strider(1)], ['SCAR VEINSTRIDER', strider(2)], ['BRUISE VEINSTRIDER', strider(3)]]],
   ['CLOTLINGS AND MARKERS', MUSCLE, [clotling('CLOTLING', false), clotling('CLOTLING, HOPPING', true), platelets('PLATELET SWARM', false), marker(0), marker(1), marker(2), marker(3)]],
 

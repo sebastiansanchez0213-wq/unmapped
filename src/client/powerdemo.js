@@ -80,6 +80,22 @@ Object.assign(SHOWS, {
     loop: 190, straw: [[240, -40], [310, 40], [370, -20]],
     act(t, s) { if (t === 12) { s.press(200, 0); s.keys(1, 0); } if (t === 62) s.keys(0, 0); if (t === 140) s.keys(-1, 0); if (t === 178) s.keys(0, 0); },
   },
+  grafts: {
+    loop: 300, straw: [[150, -40], [200, 40], [110, 60]],
+    act(t, s) { if (t === 12) s.press(140, 10); },
+  },
+  scrap: {
+    loop: 260, straw: [[120, -14], [170, 40], [200, -50]],
+    act(t, s) { if (t === 12) s.press(0, 0); if (t === 48) s.keys(1, 0); if (t === 80) s.keys(0, 0); if (t === 140) s.press(0, 0); if (t === 180) s.keys(-1, 0); if (t === 212) s.keys(0, 0); },
+  },
+  bloodrush: {
+    loop: 420, straw: [[130, 0], [210, -40], [230, 40]],
+    act(t, s) { if (t === 12) s.press(0, 0); if (t === 40) s.keys(1, 0); if (t === 56) s.keys(0, 0); if ([70, 100, 130].includes(t)) s.hit(220, 0); if (t === 200) s.keys(-1, 0); if (t === 216) s.keys(0, 0); },
+  },
+  strider: {
+    loop: 260, straw: [[210, 0], [270, 44], [150, -60]],
+    act(t, s) { if (t === 12) s.press(0, 0); if (t === 40) s.keys(1, 0); if (t === 80) s.keys(0, 0); if (t === 130) s.keys(-1, 0); if (t === 170) s.keys(0, 0); if (t === 200) s.press(0, 0); },
+  },
 });
 
 const ASIDE = { magnet: 78, spores: 78, roots: 80 }; // (these land a little way off: look between you and the place)

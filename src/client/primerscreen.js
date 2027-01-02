@@ -426,7 +426,8 @@ export class PrimerScreen {
     }
     const held = ART[state.landed]?.camera?.(state.worlds[state.landed], player); // a stage that holds the view still
     const high = !held && state.landed === 'Stormloom' ? player.lift ?? 0 : 0; // up on a cloud you are drawn that far above the spot you stand on: the view rises with you, so you stay in the middle
-    const cx = Math.round((held?.x ?? player.x) - W / 2), cy = Math.round((held?.y ?? player.y) - high - H / 2);
+    const look = held ? 0 : ART[state.landed]?.look?.(state.worlds[state.landed], player, state.tick) ?? 0; // (looking up at something very tall)
+    const cx = Math.round((held?.x ?? player.x) - W / 2), cy = Math.round((held?.y ?? player.y) - high - look - H / 2);
     this.camera = { x: cx, y: cy };
 
     // hovermode's zoom: everything on the ground is drawn bigger or smaller about the middle of the screen
@@ -491,7 +492,7 @@ export class PrimerScreen {
     if (ang != null && art?.sideways) this.sidewaysUi(ctx, ang, ui); else ui(ctx, g);
     upright(ctx, g);
     if (!this.inventory.panel && !held && this.talk.length === 0) arkHud(g, state, player);
-    if (!this.inventory.panel && !held && this.talk.length === 0) hudMoves(ctx, state, player);
+    if (!this.inventory.panel && !held && (this.talk.length === 0 || moveMenuUp())) hudMoves(ctx, state, player); // (the admin's list shows even while someone talks)
     if (player.area === 'planet') ART[state.landed]?.page?.(g, state);
     if (this.inventory.panel) this.inventory.draw(ctx, state, player);
     if (this.notes) { // over everything, with what is said on top of it

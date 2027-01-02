@@ -76,7 +76,7 @@ export function tidy(state) {
     if (p.strung && !mine(state, p, 'strings')) unstring(p);
     if (p.dug && !mine(state, p, 'burrow')) { delete p.dug; delete p.untouched; } // (dug in when the ground changed under you)
     if (p.plated && !mine(state, p, 'scrap')) doff(p);
-    if (p.rush && !mine(state, p, 'rush')) delete p.rush;
+    if ((p.rush || p.bubbled) && !mine(state, p, 'rush')) { delete p.rush; unbubble(p); }
     if (p.mounted && !mine(state, p, 'strider')) dismount(p);
     if (p.coast) {
       const c = p.coast;
@@ -107,7 +107,7 @@ function home(state, p) {
 }
 function unjar(p) { if (p.jar.hid) delete p.untouched; delete p.jar; }
 /** All of it off somebody (the Puppet Master takes your powers; you go aboard). */
-export function shed(p) { if (p.jar) unjar(p); if (p.strung) unstring(p); if (p.plated) doff(p); delete p.rush; if (p.mounted) dismount(p); delete p.hurl; delete p.coast; if (p.power?.tide) { delete p.power; delete p.floatY; } }
+export function shed(p) { if (p.jar) unjar(p); if (p.strung) unstring(p); if (p.plated) doff(p); delete p.rush; unbubble(p); if (p.mounted) dismount(p); delete p.hurl; delete p.coast; if (p.power?.tide) { delete p.power; delete p.floatY; } }
 
 // ---- RIPTIDE ----
 export const TIDE = { far: 700, wide: 40, open: 150, rip: 7 };
@@ -603,11 +603,16 @@ function burrow(state, f, p) {
 
 // ---- hearts, wherever a place keeps them ----
 /** One heart back, in whichever of them is short. False if you are whole. */
-export function mend(state, p) {
+/** The store of hearts you are short in (this planet's), if any. */
+function short(state, p) {
   const ws = state.worlds?.[state.landed] ?? {};
   const pools = [[p.worm, 'hp', () => WORM_HEARTS], [p.skin, 'hp', () => skinMost(ws)], [p.king, 'hp', () => KING_HEARTS], [p.cold, 'hp', () => COLD_HEARTS], [p.works, 'hp', () => WORKS_HEARTS], [p.fa, 'wp', () => seaMost(ws)], [p, 'vhp', () => veldtHearts(ws)]];
-  for (const [pool, field, cap] of pools) if (pool?.[field] != null && pool[field] > 0 && pool[field] < cap()) { pool[field]++; return true; }
-  return false;
+  return pools.find(([pool, field, cap]) => pool?.[field] != null && pool[field] > 0 && pool[field] < cap());
+}
+export function mend(state, p) {
+  const s = short(state, p);
+  if (s) s[0][s[1]]++;
+  return !!s;
 }
 // ---- DERMA: GRAFTS are lumps of skin. They stick where they land, go after what would harm you, and mend whoever is hurt and touches one ----
 export const GRAFT = { lasts: 720, sense: 190, most: 6, fly: 18 };
@@ -627,6 +632,14 @@ function graft(state, f, p) {
     return;
   }
   for (const q of Object.values(state.players)) if (q.area === 'planet' && !q.deep && hypot(q.x - f.x, q.y - f.y) < 34 && mend(state, q)) { fx(state, f, 'splat', q.x, q.y - 14, 30); f.life = f.t; return; }
+  delete f.hop;
+  f.z = 0;
+  const toYou = here(state, p) ? hypot(p.x - f.x, p.y - f.y) : Infinity;
+  if (toYou < GRAFT.sense + 40 && short(state, p)) { // you are hurt: it comes hopping to you
+    const x = f.x + (p.x - f.x) / (toYou || 1) * 3.4, y = f.y + (p.y - f.y) / (toYou || 1) * 3.4;
+    if (!shut(state, x, y, p)) { f.x = r1(x); f.y = r1(y); f.hop = 1; f.z = round(abs(sin(f.t * 0.22)) * 20); }
+    return;
+  }
   let best = null, near = GRAFT.sense;
   for (const t of all(state)) if (foe(t)) { const e = hypot(t.x - f.x, t.y - f.y) - t.r; if (e < near) { near = e; best = t; } }
   if (!best) return;
@@ -636,7 +649,8 @@ function graft(state, f, p) {
 }
 // ---- LODESTONE: SCRAP ARMOR snaps plates onto you; each takes a blow, and then they all fly off at once ----
 export const SCRAP = { lasts: 480, plates: 6, up: 14 };
-function doff(p) { if (p.plated?.hid && !p.dug) delete p.untouched; delete p.plated; }
+function doff(p) { if (p.plated?.hid && !p.dug && !p.bubbled) delete p.untouched; delete p.plated; }
+function unbubble(p) { if (p.bubbled?.hid && !p.dug && !p.plated) delete p.untouched; delete p.bubbled; }
 function scrap(state, f, p) {
   if (!here(state, p)) { f.life = f.t; doff(p); return; }
   f.x = round(p.x); f.y = round(p.y); f.lift = p.lift ?? 0;
@@ -672,7 +686,7 @@ function hasten(state, f, p, more, most) {
   return go;
 }
 // ---- CORONA: BLOOD RUSH. Your heart pounds, you run and cut much faster, and what you hit goes up in a blood bubble until it ends ----
-export const RUSH = { lasts: 360, more: 0.75, rise: 38 };
+export const RUSH = { lasts: 360, more: 0.75, rise: 38, grace: 30 };
 /** A blow struck in the rush: it is shut in a bubble and begins to rise. */
 export function rushHit(state, p, t) {
   const f = mine(state, p, 'rush');
@@ -683,6 +697,14 @@ function rush(state, f, p) {
   if (!here(state, p)) { f.life = f.t; delete p.rush; return; }
   hasten(state, f, p, RUSH.more, 7);
   f.x = round(p.x); f.y = round(p.y); f.lift = p.lift ?? 0;
+  if (f.shield) { // the bubble about you takes the first thing to reach you, and throws back all that is near
+    const close = (t, d) => foe(t) && !f.held.some(h => h.key === t.key) && hypot(t.x - p.x, t.y - p.y) < t.r + d;
+    if ([...all(state)].some(t => close(t, 34))) {
+      f.shield = 0; f.popped = f.t;
+      for (const t of [...all(state)]) if (close(t, 110)) { const d = hypot(t.x - p.x, t.y - p.y) || 1; t.push?.((t.x - p.x) / d * 60, (t.y - p.y) / d * 60); }
+      fx(state, f, 'bloodpop', p.x, p.y - 4, 60, { r: 34, fall: 0 });
+    }
+  } else if (p.bubbled && f.t > f.popped + RUSH.grace) unbubble(p);
   for (const h of f.held) {
     const t = find(state, h.key);
     if (!t) { h.gone = 1; continue; }
@@ -697,10 +719,11 @@ function rush(state, f, p) {
 function burst(state, f, p) {
   f.life = f.t;
   delete p.rush;
+  unbubble(p);
   for (const h of f.held) {
     const t = find(state, h.key);
     if (!t) continue;
-    fx(state, f, 'bloodpop', t.x, t.y - 14, 34, { r: h.r, fall: h.moved ? round(h.y - t.y) : 0 });
+    fx(state, f, 'bloodpop', t.x, t.y - 14, 60, { r: h.r, fall: h.moved ? round(h.y - t.y) : 0 });
     if (h.moved) move(state, t, h.x, h.y, p);
     hurt(state, p, t, t.x, t.y - 30, 0, 'blood', 8);
   }
@@ -729,6 +752,7 @@ function getDown(state, f, p) {
   f.life = f.t;
   dismount(p);
   fx(state, f, 'dust', f.x, f.y + 16, 20);
+  fx(state, f, 'strdive', f.x, f.y, 28, { a: f.a, trail: f.trail.slice() });
   const s = p.kit?.slots.indexOf('strider');
   if (s >= 0) p.kit.cool[s] = max(p.kit.cool[s], 150);
 }
@@ -778,7 +802,7 @@ export function castNew(state, p, id, a, base, k, slot) {
     return;
   }
   if (id === 'scrap') { p.plated = { hid: !p.untouched }; p.untouched = true; put('scrap', { x: round(p.x), y: round(p.y), life: SCRAP.lasts, plates: SCRAP.plates, hit: {}, clank: 0 }); return; }
-  if (id === 'bloodrush') { p.rush = true; put('rush', { x: round(p.x), y: round(p.y), life: RUSH.lasts, held: [], px: p.x, py: p.y }); return; }
+  if (id === 'bloodrush') { p.rush = true; p.bubbled = { hid: !p.untouched }; p.untouched = true; put('rush', { x: round(p.x), y: round(p.y), life: RUSH.lasts, held: [], px: p.x, py: p.y, shield: 1 }); return; }
   if (id === 'strider') { p.mounted = true; put('strider', { x: round(p.x), y: round(p.y), life: MOUNT.lasts, trail: [[round(p.x), round(p.y)]], a: r1(atan2(a.dy, a.dx)), hit: {}, px: p.x, py: p.y }); return; }
   if (id === 'riptide') { const dx = d ? kx / d : a.dx, dy = d ? ky / d : a.dy; delete p.coast; turnTo(p, dx, dy); put('riptide', { s: 'tear', a: atan2(dy, dx), v: 4, len: 0, life: 420, pts: [], riders: {}, left: {}, hit: {} }); }
   else if (id === 'magnet') put('magnet', { x: round(a.x), y: round(a.y), life: 70 });

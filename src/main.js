@@ -27,6 +27,7 @@ import { openSlides } from './client/slides.js';
 import { setMode, COWORKER, SPECTATOR, AUTO_SPEED } from './sim/autoplay.js';
 import { LobbyPanel } from './client/lobbypanel.js';
 import { HoverPanel } from './client/hoverpanel.js';
+import { moveMenuUp } from './client/moveart.js';
 import { UpdatesTab } from './client/updatestab.js';
 import { SongPanel } from './client/songpanel.js';
 import { ART } from './client/worldart.js';
@@ -385,7 +386,7 @@ function tabsFor(state) {
         const typing = hover.typing(); // hovermode's search box takes the letters
         const book = typing ? { input, commands: [] } : { input: blocked ? noInput : updates.update(input), commands: [] };
         const raw = typing ? book.input : songs.update(book.input, hoverIsOn()); // admin mode's SOUNDTRACKS tab (K)
-        const hovering = session.me === HOST_ID ? hover.update(raw, state, session.me) : { input: raw, commands: [] };
+        const hovering = session.me === HOST_ID && !moveMenuUp() ? hover.update(raw, state, session.me) : { input: raw, commands: [] };
         const own = hovering.input;
         const free = blocked ? noInput : guide.filter(side.filter(own, tabsFor(state), state)); // (the tabs get their clicks first)
         const pipSays = guide.update(own, state, session.me, screens);
@@ -513,7 +514,7 @@ function tabsFor(state) {
         screenFor(session.state).draw(ctx, session.state, session.me, lobby?.code);
         guide.draw(ctx, session.state, session.me, deck);
         if (tabsFor(session.state)) side.draw(ctx);
-        if (session.me === HOST_ID) hover.draw(ctx, session.state, session.me);
+        if (session.me === HOST_ID && !moveMenuUp()) hover.draw(ctx, session.state, session.me); // (the admin's list of powers has the screen to itself)
         songs.draw(ctx, hoverIsOn());
         cinema.draw(ctx);
         drawRecall(ctx, session.state);

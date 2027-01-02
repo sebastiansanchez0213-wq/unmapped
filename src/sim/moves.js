@@ -29,7 +29,7 @@ export const MOVES = {
   echodash: ['ECHO DASH', 'Dash, and a moment later your purple echo dashes back along the same path.', 40, [196, 140, 255], 'THE REPEATING BELL'],
   slashdash: ['SLASH DASH', 'Dash in a red blur, and cut everything you pass through.', 28, [255, 110, 120], 'THE RAZOR WIND'],
   whip: ['ARTERY WHIP', 'A long red whip. It cracks hardest at the tip.', 30, [255, 110, 130], 'THE ARTERY'],
-  pendulum: ['PENDULUM', 'A brass weight swings a half circle across the front of you. Click again while it swings to stack: it goes faster, hits harder and keeps going round.', 8, [190, 160, 255], 'THE BRASS BOB'],
+  pendulum: ['PENDULUM', 'A brass weight swings round you. Click again while it swings: faster, harder, longer.', 8, [190, 160, 255], 'THE BRASS BOB'],
   cog: ['COG TOSS', 'Throw a brass cog out in front of you. It spins, cuts what it passes, and comes back to you, cutting on the way home too.', 44, [236, 200, 110], 'THE LOOSE COG'],
   gustdash: ['GUST DASH', 'Dash, and throw everything near you aside.', 30, [200, 235, 255], 'THE WINDCALLER'],
   springdash: ['SPRING DASH', 'Bounce forward. Press again in the air: two more bounces, each one farther.', 30, [200, 255, 190], 'THE COILED STEM'],
@@ -48,9 +48,9 @@ export const MOVES = {
   roots: ['ROOT SNARE', 'Roots burst up and hold them where they stand.', 120, [204, 154, 100], 'THE ELDER ROOT'],
   burrow: ['BURROW', 'Dive under the ground, where nothing can touch you, and burst up.', 150, [236, 164, 138], 'THE SOFT SHELL'],
   doll: ['DOLL DOUBLE', 'A rag doll of you takes the blows. Press again to change places with it.', 60, [226, 152, 128], 'THE BUTTON DOLL'],
-  grafts: ['GRAFTS', 'Lumps of living skin. They cling to what would harm you, and mend you if you are hurt and touch one.', 200, [238, 172, 150], 'THE SEWN POUCH'],
+  grafts: ['GRAFTS', 'Lumps of living skin. They bite what would harm you, and mend you when you are hurt.', 200, [238, 172, 150], 'THE SEWN POUCH'],
   scrap: ['SCRAP ARMOR', 'Plates snap onto you and take the blows. Press again and they all fly off.', 300, [158, 178, 198], 'THE DENTED PLATE'],
-  bloodrush: ['BLOOD RUSH', 'Your heart pounds: run and cut much faster. What you hit floats off in a blood bubble, and they all burst at the end.', 300, [235, 58, 74], 'THE LIVE HEART'],
+  bloodrush: ['BLOOD RUSH', 'Your heart pounds: run and cut much faster, and a blood bubble takes one blow for you.', 300, [235, 58, 74], 'THE LIVE HEART'],
   strider: ['MINI VEINSTRIDER', 'A small purple one to ride. Fast, and it bites. Press again to get down.', 150, [178, 112, 230], 'THE REIN BONE'],
 };
 /** Still being worked on: kept out of the game (and its hidden spots) until the pictures are right. */
@@ -378,7 +378,7 @@ function zap(state, p, c) {
   const hit = all.filter(q => off(q) < 50 && Math.hypot(q.x - p.x, q.y - p.y) < ZAP.reach + 80).sort((a, b) => off(a) - off(b))[0];
   const far = Math.hypot(c.ax - p.x, c.ay - p.y), k = Math.min(1, ZAP.reach / (far || 1));
   const x = hit ? hit.x : p.x + (c.ax - p.x) * k, y = hit ? hit.y : p.y + (c.ay - p.y) * k;
-  const f = add(state, { kind: 'zap', x: Math.round(x), y: Math.round(y), who: p.id, lift: p.lift ?? 0, life: 18 });
+  const f = add(state, { kind: 'zap', x: Math.round(x), y: Math.round(y), who: p.id, lift: p.lift ?? 0, life: 48 }); // (the bolt is quick; the burn stays a while)
   blast(state, p, x, y, 34, 20, 'spark');
   const next = targets(state).filter(q => (!hit || q.key !== hit.key) && Math.hypot(q.x - x, q.y - y) > 34 + q.r && Math.hypot(q.x - x, q.y - y) < 220).sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0];
   if (next) { f.leap = [Math.round(next.x), Math.round(next.y)]; strike(state, p, next, x, y, 14, 'bolt'); }
