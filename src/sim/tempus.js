@@ -17,6 +17,7 @@ export const PAD = { x: MW / 2 + 5, y: MH / 2 + 5, down: MH / 2 + 5 };
 export { STONE, RIVER, DUNES, VISITABLE, BIOME_NAME, biomeAt };
 export const PLANTS = [['tockcoil', 'TOCKCOIL'], ['echo_lantern', 'ECHO LANTERN'], ['gnomon_spine', 'GNOMON SPINE']];
 const SEED = 90317, SAMPLE = 10, HISTORY = 150, MAX_HOLD = 1500;
+export const REWIND_SAMPLE = SAMPLE; // (ticks between the places remembered)
 const KIND_SPEED = [1.0, 0.75, 0.5, 1.5, 2.0, 1.25, 0.6];
 export const SCALES = [0.6, 0.8, 1.0, 1.25, 1.5];
 
@@ -331,8 +332,9 @@ function visit(ws, player) {
 function rewind(state, ws, player) {
   const t = mine(ws, player);
   player.rewinding = t.rewind > 0;
-  if (t.rewind > 0) { // stepping back, one frame every other tick
-    t.rewind = Math.max(0, t.rewind - 0.5);
+  if (t.rewind > 0) { // stepping back: gently, then in a rush, then gently again
+    const gone = Math.max(0.05, Math.min(0.95, 1 - t.rewind / t.from));
+    t.rewind = Math.max(0, t.rewind - 0.6 - 3.4 * Math.sin(Math.PI * gone));
     const at = t.rewind <= 0 ? 0 : Math.max(0, t.rewind) / SAMPLE;
     const back = (t.from / SAMPLE) - at; // samples gone back so far
     const i = t.hist.length - 1 - back, a = t.hist[Math.max(0, Math.floor(i))], b = t.hist[Math.max(0, Math.ceil(i))];

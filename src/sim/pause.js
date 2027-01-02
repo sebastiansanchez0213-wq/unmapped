@@ -1,11 +1,12 @@
 // THE PAUSE (PauseBoss.java): a spider as big as a house with a clock on its back. It comes whenever time is
-// frozen. Every attack shows where it will land. When it tires it lowers itself: hold E where its shadow fell to
-// wind its clock back; a long stretch of winding, over as many visits as it takes, brings it to midnight. One hit and
+// frozen. Every attack shows where it will land. When it tires it lowers itself: hit its heart (E) where its shadow
+// fell: every blow turns its clock back, and over as many visits as it takes that brings it to midnight. One hit and
 // you are down, unless you roll (tap SHIFT) through it. No drawing, no input; the state is plain data.
 
+import { pressed } from './blows.js';
 import { nextRandom } from './rng.js';
 
-export const ARENA = 470, WIND_TOTAL = 1200, DEATH_LEN = 200;
+export const ARENA = 470, WIND_TOTAL = 1200, DEATH_LEN = 200, BLOW = 80; // (fifteen blows to midnight)
 export const INTRO = 0, IDLE = 1, ATTACK = 2, DESCEND = 3, EXPOSED = 4, RISE = 5, DYING = 6;
 export const A_PENDULUM = 0, A_HANDS = 1, A_GEARS = 2, A_HOUR = 3, A_GAZE = 4, A_PAST = 5;
 export const H_GEAR = 0, H_GAZE = 1, H_PEND = 2, H_ECHO = 3;
@@ -234,11 +235,8 @@ export function update(state, b, wind, fighters, down) {
     }
   } else if (b.state === EXPOSED) {
     b.drop = 1;
-    b.winding = fighters.some(p => p.keys?.e && !down.has(p.id) && Math.hypot(p.x - b.coreX, p.y - b.coreY) < 110);
-    if (b.winding) {
-      b.hz = []; // nothing can touch you while you wind its clock
-      wind.v++;
-      if (wind.v % 60 === 0) { b.shake = Math.max(b.shake, 10); b.hit = 8; } // an hour has gone back
+    for (const p of fighters) if (pressed(b, p) && !down.has(p.id) && Math.hypot(p.x - b.coreX, p.y - b.coreY) < 110) { wind.v = Math.min(WIND_TOTAL, wind.v + BLOW); b.shake = Math.max(b.shake, 10); b.hit = 8; } // each blow turns its clock back
+    {
       if (wind.v >= WIND_TOTAL) {
         Object.assign(b, { card: 'MIDNIGHT', cardT: 180, shake: 40, eyeX: b.coreX, eyeY: b.coreY, hz: [] });
         go(b, DYING);

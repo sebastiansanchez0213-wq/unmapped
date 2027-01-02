@@ -64,10 +64,10 @@ function still(player) {
 
 /** Floating on the bridge: where a new game starts. */
 export function startOnBridge(state, player) {
-  const at = D.deckLayout(state.aboard.layout).stations[D.BRIDGE];
+  const at = D.deckLayout(state.aboard.layout).seat;
   still(player);
-  Object.assign(player, { area: 'deck', x: at.x + (((player.id - 1) % 5) * 60) - (player.id > 1 ? 120 : 0), y: at.y + 50, face: 'down' });
-  tell(player, 'ZERO G: PUSH OFF WALLS (WASD / ARROWS).  TO FLY, FIND THE PILOT SEAT IN NAVIGATION.');
+  Object.assign(player, { area: 'deck', x: at.x - 160 + ((player.id - 1) % 5) * 45, y: at.y + 70, face: 'down' });
+  tell(player, 'ZERO G: PUSH OFF WALLS (WASD / ARROWS).  TO FLY, TAKE THE PILOT SEAT.');
 }
 
 /** Out of the pilot seat and onto the deck. */
@@ -75,7 +75,7 @@ export function goAboard(state, player) {
   const seat = D.deckLayout(state.aboard.layout).seat;
   still(player);
   Object.assign(player, { area: 'deck', x: seat.x + 60, y: seat.y + ((player.id % 5) - 1) * 36, face: 'down' });
-  tell(player, 'ZERO G: PUSH OFF WALLS    E GRAB / USE    TAB STATUS    F FOLLOW A DUTY    PILOT SEAT TO FLY');
+  tell(player, 'ZERO G: PUSH OFF WALLS    E GRAB / USE    PILOT SEAT TO FLY');
 }
 
 // ---- what is in reach ----
@@ -114,7 +114,7 @@ export function hurtNear(state, player) {
 export function nearStation(state, player) {
   const spots = D.deckLayout(state.aboard.layout).spots;
   let near = -1;
-  for (let i = 0; i <= D.HULL; i++) {
+  for (const i of [D.NAV]) { // the one console the ship still has
     if (dist(player, spots[i]) < (i < 10 ? REACH : 85) && (near < 0 || dist(player, spots[i]) < dist(player, spots[near]))) near = i;
   }
   return near;
@@ -392,7 +392,7 @@ function use(state, player) {
   const s = nearStation(state, player);
   if (s === D.REACTOR) did(state, 'reactor');
   if (s === D.STORE) did(state, 'crate');
-  if (s < 0) return tell(player, crop >= 0 ? `NOT RIPE YET: ${a.crop[crop]}%.` : 'WALK UP TO A CONSOLE FIRST.');
+  if (s < 0) return tell(player, crop >= 0 ? `NOT RIPE YET: ${a.crop[crop]}%.` : 'NOTHING TO USE HERE.');
   if (S.jobAt(a, s) >= 0) return; // the duty is a game on the player's own screen
   if (s < 10) service(state, player, s);
   else useRoom(state, player, s);
@@ -489,34 +489,6 @@ const SALVAGE = ['SUPPLY CRATE', 'FUEL CELL', 'WATER BAG', 'COOLANT CAN', 'SCRAP
 export { SALVAGE };
 
 /** Loose supplies adrift on the deck, worth going to find. */
-function salvage(state, aboardNow) {
-  const a = state.aboard, g = state.systems, deck = D.deckLayout(a.layout);
-  if (a.salvage) a.salvage = a.salvage.filter(s => D.roomAt(deck, s.x, s.y) >= 0); // (an old save: from a ship with other rooms)
-  const loose = () => {
-    const pool = nextRandom(state) < 0.5 ? deck.sides : deck.mains;
-    const r = pool[Math.floor(nextRandom(state) * pool.length)];
-    a.salvage.push({ x: r.x + 60 + Math.floor(nextRandom(state) * (r.w - 120)), y: r.y + 90 + Math.floor(nextRandom(state) * (r.h - 130)), kind: Math.floor(nextRandom(state) * SALVAGE.length) });
-  };
-  if (!a.salvage) {
-    a.salvage = [];
-    for (let i = 0; i < 3; i++) loose();
-  }
-  if (a.salvage.length < 4 && ++a.salvageWait > 5400) { a.salvageWait = 0; loose(); }
-  for (let i = a.salvage.length - 1; i >= 0; i--) {
-    const s = a.salvage[i];
-    const player = aboardNow.find(p => dist(p, s) <= 50);
-    if (!player) continue;
-    if (s.kind === 0 && g.supplyCrates >= 8) { tell(player, 'THE HOLD IS FULL: LEAVE THAT CRATE FOR LATER.'); continue; }
-    if (s.kind === 0) g.supplyCrates++;
-    else if (s.kind === 1) g.fuel = Math.min(100, g.fuel + 15);
-    else if (s.kind === 2) a.water = Math.min(100, a.water + 20);
-    else if (s.kind === 3) a.coolant = Math.min(100, a.coolant + 20);
-    else a.parts = Math.min(S.MAX_PARTS, a.parts + 2);
-    tell(player, `SALVAGED A ${SALVAGE[s.kind]}.`);
-    a.salvage.splice(i, 1);
-  }
-}
-
 /** A door shuts itself a few seconds after everyone has left it. With nobody on deck, every door is shut. */
 function closeDoors(state, aboardNow) {
   const a = state.aboard, doors = D.deckLayout(a.layout).doors;
@@ -533,12 +505,12 @@ function closeDoors(state, aboardNow) {
   if (changed) S.doorsChanged(a);
 }
 
-/** Somehow inside a wall (an old save, from a ship with other rooms): back to the bridge. */
+/** Somehow inside a wall (an old save, from a ship with other rooms): back to navigation. */
 function backAboard(state, player) {
   const deck = D.deckLayout(state.aboard.layout), { x, y } = player;
   if (D.roomAt(deck, x, y) >= 0 || deck.doors.some(d => D.inside(d, -30, x, y)) || (state.landed && inPassage(state, x, y))) return;
-  const at = deck.stations[D.BRIDGE];
-  Object.assign(player, { x: at.x, y: at.y + 60, vx: 0, vy: 0, through: null });
+  const at = deck.seat;
+  Object.assign(player, { x: at.x - 120, y: at.y + 60, vx: 0, vy: 0, through: null });
 }
 
 export function tickCrew(state) {
@@ -569,6 +541,5 @@ export function tickCrew(state) {
     if (!player.bot) perils(state, player);
   }
   const still_ = Object.values(state.players).filter(p => p.area === 'deck');
-  salvage(state, still_);
   closeDoors(state, still_);
 }

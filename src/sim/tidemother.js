@@ -13,17 +13,16 @@ import { nextRandom } from './rng.js';
 import { gain, spend } from './bag.js';
 import { mouthward, washed, INNER } from './seacave.js';
 
+import { pressed } from './blows.js';
+
 export const ARENA = 520, RISE = 150, SURFACE = 600, DEATH = 180, HITS = 3;
 /** How worked up he is, 0 to 3: it quickens his attacks. */
 export const anger = hits => [0, 1, 2][Math.min(2, hits)];
 /** What takes each of his three lives, in order, when he floats spent. */
-export const TASKS = ['rope', 'keg', 'gun'];
+export const TASKS = ['blows', 'blows', 'blows'];
+export const BLOWS = 4, BLOW_REACH = 190; // (blows by hand to take a life, and from how near)
 export const ROPE_NEAR = 80, ROPE_FAR = 340, KEG_GRAB = 80, KEG_HIT = 140, GUN_REACH = 120, FUSE = 165;
-const TOLD = {
-  rope: 'HE FLOATS, SPENT. RIDE ONE WHOLE CIRCLE ROUND HIM TO ROPE HIS ARMS',
-  keg: 'HE FLOATS, SPENT. TAKE THE POWDER KEG (E) AND TOW IT INTO HIM',
-  gun: 'HE FLOATS, SPENT. GET TO HIS OWN CANNON AND HOLD E TO FIRE IT',
-};
+const TOLD = { blows: 'HE FLOATS, SPENT. GET CLOSE AND HIT HIM (E)' };
 export const ARM_LEN = 360, ARM_HALF = 34, ARM_LIE = 26, BALL_R = 66, BALL_BOOM = 22, SWEEP_WARN = 80, SWEEP_HALF = 28;
 export const INK_FLY = 46, INK_R = 84, INK_LIFE = 720, JAWS = 130, JUNK_R = 32;
 export const CHAIN_HALF = 210, CHAIN_WARN = 50, CHAIN_W = 22, KEG_FUSE = 66, KEG_ARM = 240, KEG_W = 30;
@@ -64,8 +63,8 @@ export function strike(ws, player) {
   f.hits++;
   player.zapped = (player.zapped ?? 0) + 1;
   const done = TASKS[f.hits - 1];
-  Object.assign(f, { t: 0, state: f.hits >= HITS ? 'death' : 'dive', arms: [], balls: [], pools: [], junk: [], chains: [], kegs: [], aim: null, task: null, keg: null, wound: null, fuse: 0, fired: done === 'gun' });
-  const how = done === 'rope' ? 'THE ROPE BITES TIGHT' : done === 'keg' ? 'THE KEG GOES UP' : 'HIS OWN SHOT TAKES HIM';
+  Object.assign(f, { t: 0, state: f.hits >= HITS ? 'death' : 'dive', arms: [], balls: [], pools: [], junk: [], chains: [], kegs: [], aim: null, task: null, keg: null, wound: null, fuse: 0, fired: false });
+  const how = 'THAT ONE HURT';
   say(player, f.hits >= HITS ? `${how}. THAT WAS HIS LAST!` : `${how} (${f.hits}/${HITS}). HE DIVES`);
 }
 
@@ -268,28 +267,14 @@ export function tickTide(state, ws, out) {
   if (ws.tide) f.vx = tenth((f.vx ?? 0) * 0.85 + (f.x - wasX) * 0.15); // which way he is leaning
 }
 
-/** One tick of whatever takes his life this time. Gives the player who has just done it. */
+/** While he floats spent: your blows on him. Gives the player who lands the one that takes a life. */
 function task(f, inside) {
-  if (f.task === 'rope') { // wound[id]: [angle last seen, how far round, where they were]
-    for (const p of inside) {
-      const d = Math.hypot(p.x - f.x, p.y - f.y), a = Math.atan2(p.y - f.y, p.x - f.x);
-      if (p.frozen > 0 || d < ROPE_NEAR || d > ROPE_FAR) { delete f.wound[p.id]; continue; }
-      const [was, round] = f.wound[p.id] ?? [a, 0];
-      const now = thousandth(round + Math.atan2(Math.sin(a - was), Math.cos(a - was)));
-      f.wound[p.id] = [thousandth(a), now, Math.round(p.x), Math.round(p.y)];
-      if (Math.abs(now) >= Math.PI * 2) return p;
-    }
-  } else if (f.task === 'keg') {
-    const k = f.keg, holder = k.by === null ? null : inside.find(p => p.id === k.by && !(p.frozen > 0));
-    if (!holder) { k.by = null; return null; }
-    const d = Math.hypot(holder.x - k.x, holder.y - k.y); // it trails behind on its line
-    if (d > 60) { k.x = tenth(k.x + (holder.x - k.x) / d * (d - 60)); k.y = tenth(k.y + (holder.y - k.y) / d * (d - 60)); }
-    if (Math.hypot(k.x - f.x, k.y - f.y) < KEG_HIT) return holder;
-  } else if (f.task === 'gun') {
-    const gunner = inside.find(p => !(p.frozen > 0) && p.keys?.e && Math.hypot(p.x - f.gun[0], p.y - f.gun[1]) < GUN_REACH);
-    f.fuse = gunner ? f.fuse + 1 : Math.max(0, f.fuse - 2);
-    if (f.fuse >= FUSE) return gunner;
+  for (const p of inside) if (pressed(f, p) && !(p.frozen > 0) && Math.hypot(p.x - f.x, p.y - f.y) < BLOW_REACH) {
+    f.fuse++;
+    f.wince = 10;
+    if (f.fuse >= BLOWS) return p;
   }
+  if (f.wince > 0) f.wince--;
   return null;
 }
 

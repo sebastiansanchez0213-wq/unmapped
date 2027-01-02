@@ -3,6 +3,8 @@
 // point stands on the floor, so a foot that carries weight never slides. Leaning, spinning and tipping over are drawn again dot
 // by dot, a step at a time. Rules in sim/coldcourtking.js.
 
+import { crownBody } from './bosses3d.js';
+import { toYou } from './model3d.js';
 import { rounded } from './solid.js';
 import { STAGE, FLOOR, HEARTS, HIP, NEAR, LOCK, STUCK, AIR, ALOCK, WIND, CAGE, LIFE, BAND, ROUNDS, PILES, INTRO, alive, weak } from '../sim/coldcourtking.js';
 import { INK as NIGHT, picture, rough, dot } from './coldcourtkit.js';
@@ -160,7 +162,7 @@ export function fightThings(ctx, ws, cx, cy, alone = false) { // (alone: nobody 
   f.legs.forEach(l => { if (l.gone && t - l.broke < 110) up(l.y - 4, () => put(sm('bits'), l.x / Z, l.y / Z)); });
   // the crown, and him on it
   const off = f.dying > 6; up(f.y + (a.tip ? 0 : 60), () => {
-    put(crown({ lean: a.lean, tip: a.tip, way: a.way, gone: a.way < 0 ? gone : 0, empty: off ? 1 : 0, rang }), a.x, Y);
+    hang(ctx, crownBody({ yaw: toYou('crown', STAGE.x + a.x * Z - cx, STAGE.y + Y * Z - cy, 0.04), way: a.way, lean: a.lean, tip: a.tip, gone: a.way < 0 ? gone : 0, empty: off ? 1 : 0, rang, hips: HIP, near: NEAR }), a.x, Y, cx, cy);
     if (st === 'spin') for (let i = 0; i < 4; i++) dots(ctx, a.x + (t * 3 + i * 17) % 57 - 32, Y - 14 + i * 7, 7, 1, S0, cx, cy); // so fast that it leaves lines
     if (off) return; const [u, v] = lay(...SEAT); drawMini(ctx, { job: 'king', k: 1, x: STAGE.x + (a.x + round(u)) * Z, y: STAGE.y + (Y + round(v) + (a.tip > 40 ? 6 : 1)) * Z, pose: a.pose, dir: a.way >= 0 ? ['down', 'left', 'up', 'right'][(a.way >> 1) % 4] : 'down', t: t + 400 }, cx, cy, false);
   });

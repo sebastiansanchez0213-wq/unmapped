@@ -1,10 +1,11 @@
 // How the Shokking looks (sim/shokking.js): the shok (shokart.js), much bigger, squashed and stretched by what it
 // is doing, with its blood marks, its ring and the bait stake that calls it.
 
+import { serpent } from './bosses3d.js';
+import { facing } from './model3d.js';
 import { VIEW_W, VIEW_H } from '../sim/space.js';
 import * as K from '../sim/shokking.js';
 import { rgb } from './g.js';
-import { shokFrame, swing, slither } from './shokart.js';
 import { picture, part, poly, lump, bar, line, dot, rect, tone, hash } from './dots.js';
 
 const SW = 560, SH = 252; // a shok's 240 by 108 made bigger: even stood on end it fits the 640 of the screen
@@ -316,17 +317,6 @@ function spatter(g, x, y, p, n, reach, colour) {
   }
 }
 
-/** Its crown: three great horns and a brow plate of old gold, grown out of its head and swept back. */
-const crown = () => picture('shokking crown', 24, 18, () => {
-  const E = { rag: 0, edge: '#3c1808' }, ringed = (x, y, c) => ((x + y * 2) % 6 === 0 ? tone(c, -0.3) : c);
-  bar([[14, 13, 2.6], [18, 10, 1.8], [22.5, 9, 0.5]], '#a06c20', ringed, E);
-  bar([[5, 13, 2.8], [2.5, 8, 2], [3, 4, 1.2], [5.5, 2, 0.4]], '#c08c2c', ringed, E);
-  bar([[11, 13, 3.4], [11.5, 7, 2.5], [14, 3, 1.5], [18.5, 1.5, 0.4]], '#d8a438', ringed, E);
-  poly([[1, 15], [3, 11], [7, 13], [10, 10], [13, 13], [17, 11], [21, 15], [19, 17], [14, 15], [10, 17], [6, 15], [3, 17]], '#b88028', (x, y, c) => (x % 5 === 0 ? tone(c, -0.3) : c), E);
-  for (const [x, y] of [[5, 2], [18, 1], [22, 9]]) dot(x, y, '#fff0c0');
-  for (const [x, y] of [[6, 14], [10, 13], [15, 14]]) { rect(x, y, 2, 1, '#f4d478'); dot(x, y + 1, '#8c1c2c'); }
-});
-
 let faced = Math.PI; // the way it last turned to
 /** The creature itself, over the ground and the walkers behind it. */
 export function paintKing(g, ws, camX, camY, clock, viewer) {
@@ -338,7 +328,7 @@ export function paintKing(g, ws, camX, camY, clock, viewer) {
   if (k.state === 'roll' && k.t - (k.from ?? 0) > K.AIM) return wheel(g, k, x, y, clock);
   const up = k.state === 'rise' ? clamp(k.t / K.RISE) : 1;
   const sunk = k.state === 'death' ? clamp((k.t / K.DEATH - 0.5) * 2) : 0; // it slides back under at the very end
-  const move = limbs(k, clock), image = shokFrame({ gape: move.gape });
+  const move = limbs(k, clock);
   const b = body(k, clock);
   if (up >= 1) { // its weight on the ground
     shadow(g, x, y + FOOT - 40, SW * 0.28 * b.sx, 13, Math.round(96 * (1 - sunk)));
@@ -350,34 +340,31 @@ export function paintKing(g, ws, camX, camY, clock, viewer) {
     if (k.state === 'rise') faced = Math.PI;
     else if (k.state === 'tongue' && k.lick) faced = k.lick.a;
     else if (k.state === 'aim' || k.state === 'leap') faced = Math.atan2(k.ty - k.fy, k.tx - k.fx);
-    const lie = swing('shokking', faced), middle = SH / 2 - FOOT;
+    const middle = SH / 2 - FOOT;
     // see-through while you are behind it
     const hidden = viewer && Math.hypot(viewer.x - k.x, viewer.y - (k.y - middle)) < SW * 0.34;
     const flash = k.pain > 0 && k.pain % 8 < 4;
     ctx.save();
     ctx.globalAlpha = (hidden ? 0.62 : 1) * (flash ? 0.55 : 1) * (1 - sunk * 0.6);
     ctx.imageSmoothingEnabled = false;
-    ctx.translate(x + b.dx, y - middle + b.dy); // (its middle: it turns about this)
-    ctx.rotate(lie.angle + b.tilt);
-    const grown = 0.35 + 0.65 * shown; // it swells up out of the blood, and shrinks back under (turned any way)
-    ctx.scale((lie.mirror ? -b.sx : b.sx) * grown, b.sy * grown);
+    const grown = 0.35 + 0.65 * shown; // it swells up out of the blood, and shrinks back under
+    const still = k.state === 'stranded' || k.state === 'death', beat = still ? 0 : Math.floor(clock / (move.wave > 0.8 ? 6 : 10)) % 8;
+    const seen = serpent(Math.round(move.gape * 3) / 3, beat, still ? 0 : Math.round((move.wave ?? 0) * 2) / 2, facing('shokking', Math.atan2(Math.cos(faced), Math.sin(faced)), 0.09), k.state === 'death' ? Math.round(clamp(k.t / 60) ** 2 * 5) : 0); // (its crown falls off at the end)
+    ctx.translate(x + b.dx, y + b.dy + 14);
+    ctx.rotate(b.tilt);
+    ctx.scale(b.sx * grown, b.sy * grown);
     ctx.globalAlpha *= Math.min(1, shown * 1.4);
-    slither(ctx, image, SW, SH, { clock, wave: move.wave ?? 0, rate: move.wave > 0.8 ? 0.17 : 0.1, bend: k.state === 'stranded' || k.state === 'death' ? 0 : lie.bend });
-    // its crown, on its head, so there is no mistaking which shok this is; it rides the body
-    if (up > 0.9 && sunk === 0) {
-      const cx = -138, cy = -SH * 0.22 + (k.state === 'death' ? clamp(k.t / 60) ** 2 * 200 : 0); // and falls off at the end
-      ctx.drawImage(crown(), cx - 44, cy - 50, 88, 68);
-    }
+    ctx.drawImage(seen, -seen.width * 2, -seen.foot * 4, seen.width * 4, seen.height * 4);
     ctx.restore();
     if (flash) spatter(g, x, y - SH * 0.3, 1 - k.pain / K.PAIN, 14, SW * 0.34, [240, 30, 44]);
   }
   if (k.thud > 0) spatter(g, x, y + FOOT - 16, 1 - k.thud / K.THUD, 26, SW * 0.56, [150, 100, 84]);
   if (k.state === 'death') for (let i = 0; i < 2; i++) spatter(g, x, y + FOOT - 20, (k.t / 46 + i / 2) % 1, 16, SW * 0.52, [190, 14, 26]);
   if (k.state === 'stranded') {
-    const words = k.mood === 2 ? 'LOOK OUT!' : k.cut > 0 ? 'CUTTING...' : 'HOLD E';
+    const words = k.mood === 2 ? 'LOOK OUT!' : 'HIT IT (E)';
     g.label(words, x, y + 62, 2, k.mood === 2 ? rgb(255, 120, 100) : '#fff');
     g.color(20, 6, 8, 220); block(g, x - 80, y + 78, 160, 12);
-    g.color(255, 224, 130); block(g, x - 76, y + 80, Math.max(0, 152 * k.cut / K.CUT), 8);
+    g.color(255, 224, 130); block(g, x - 76, y + 80, Math.max(0, 152 * Math.min(1, k.cut / K.BLOWS)), 8);
   }
 }
 

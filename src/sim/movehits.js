@@ -79,7 +79,7 @@ export function enemies(state) {
   (ws.bugs ?? []).forEach((b, k) => { if (!b.dead) add(b.x, b.y, 24, 'g' + k, bar(b, 1, 16), (p, out, dmg) => { if (!wound(state, b, dmg, 16)) return; debug(ws, b, p); }, { pull: (x, y) => { b.x = x; b.y = y; } }); });
 
   // ---- the big ones: lives of 30 to 70 points each ----
-  const boss = (x, y, r, key, o, lives, each, take) => { const per = each * 3; add(x, y, r, key, { ...bar(o, lives, per), boss: true }, (p, out, dmg) => { if (wound(state, o, dmg, per, 40)) take(p, out); }); }; // (bosses are meant to be very hard)
+  const boss = (x, y, r, key, o, lives, each, take, open = 1) => { const per = each * 3; add(x, y, r, key, { ...bar(o, lives, per), boss: true }, (p, out, dmg) => { if (wound(state, o, dmg * open, per, 40)) take(p, out); }); }; // (open: while it lies spent, a blow counts for more) // (bosses are meant to be very hard)
   const s = ws.shok;
   if (s && s.state !== 'diving') boss(s.x, s.y, 120, 'sh', s, 3 - (s.cuts ?? 0), 30, p => {
     s.cuts = (s.cuts ?? 0) + 1;
@@ -103,7 +103,7 @@ export function enemies(state) {
     for (const q of out) say(q, `A DEEP CUT! ${k.hits}/${SHOK_HITS}`);
     Object.assign(k, { young: [], lick: null, isles: null, cut: 0, todo: 1 });
     set(k, 'brood');
-  });
+  }, k.state === 'stranded' ? 3 : 1);
   const spark = state.landed === 'Primer' ? state.primer.king : null;
   if (spark && spark.s !== 'dying') boss(spark.x, spark.y, 80, 'sp', spark, CUTS - spark.cuts, 40, p => {
     spark.cuts++;
@@ -111,7 +111,7 @@ export function enemies(state) {
     say(p, spark.cuts >= CUTS ? 'THE LAST STRING!' : `SNIP! ${CUTS - spark.cuts} STRINGS LEFT`);
   });
   const tide = ws.tide;
-  if (tide && !['dive', 'death'].includes(tide.state)) boss(tide.x, tide.y, 160, 'ti', tide, Tide.HITS - tide.hits, 50, p => Tide.strike(ws, p));
+  if (tide && !['dive', 'death'].includes(tide.state)) boss(tide.x, tide.y, 160, 'ti', tide, Tide.HITS - tide.hits, 50, p => Tide.strike(ws, p), tide.state === 'surface' ? 3 : 1);
   const maw = ws.fight;
   if (maw && !['intro', 'sink', 'death'].includes(maw.state)) boss(maw.state === 'stuck' ? maw.sx : maw.mx, maw.state === 'stuck' ? maw.sy : maw.my, 180, 'mw', maw, SHARDS - maw.hits, 70, p => {
     maw.hits++;

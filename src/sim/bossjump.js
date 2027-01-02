@@ -64,7 +64,7 @@ const JUMPS = {
     King.summon(ws, me, out);
     if (!end) return;
     Object.assign(ws.king, { state: 'stranded', t: 0, x, y: y - 150, tx: x, ty: y - 150, hits: King.HITS - 1 });
-    note(out, 'ONE CUT LEFT: HOLD E');
+    note(out, 'ONE CUT LEFT: HIT IT (E)');
   },
 
   king(state, ws, out, me, end) {
@@ -99,8 +99,8 @@ const JUMPS = {
     ws.tide.out = Cave.washed(cave);
     if (!end) return;
     Object.assign(ws.tide, { state: 'surface', t: 0, hits: Tide.HITS - 1, x: cave.x, y: cave.y });
-    put(out, ws.tide.gun[0], ws.tide.gun[1] + 40);
-    note(out, 'ONE LIFE LEFT: HOLD E AT HIS CANNON');
+    put(out, cave.x - 20, cave.y + 120);
+    note(out, 'ONE LIFE LEFT: HIT HIM (E)');
   },
 
   pause(state, ws, out, me, end) {
@@ -115,7 +115,7 @@ const JUMPS = {
     ws.clockBack = Pause.WIND_TOTAL - 100;
     const b = ws.freeze.boss;
     Object.assign(b, { state: Pause.EXPOSED, t: 0, step: 0, drop: 1, coreX: me.x + 60, coreY: me.y, eyeX: me.x + 60, eyeY: me.y });
-    note(out, 'NEARLY MIDNIGHT: HOLD E AT ITS HEART');
+    note(out, 'NEARLY MIDNIGHT: HIT ITS HEART (E)');
   },
 
   puppet(state, ws, out, me, end) {

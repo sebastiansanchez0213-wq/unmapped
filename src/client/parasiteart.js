@@ -1,6 +1,8 @@
 // THE PARASITE of Derma on the screen (sim/parasite.js) and what belongs to its story (sim/dermastory.js): the lump under the skin
 // and its track, the tunnel mouths, the ring of folds, the flakes, the skin on your suit. 6 pixels a dot, few flat tones.
 
+import { wormUp } from './bosses3d.js';
+import { toYou, view, ball, limb, tones } from './model3d.js';
 import { rounded } from './solid.js';
 import * as K from './dots.js';
 import * as W from '../sim/parasite.js';
@@ -35,14 +37,23 @@ const up = (f, g, hurt = 0) => rounded(picture(`parasite up ${f} ${g} ${hurt}`, 
 }));
 export const WAYS = 16;
 /** Thrown down along the floor, one of sixteen ways; its hole is in the middle of the picture. */
-const lie = (k, hurt = 0) => rounded(picture(`parasite lie ${k} ${hurt}`, 100, 88, () => {
-  const a = k / WAYS * Math.PI * 2, c = Math.cos(a), s = Math.sin(a) * 0.8, p = hurt ? '#fff6ea' : PALE, b = hurt ? '#f4dccc' : BACK, at = (u, v) => [50 + c * u - Math.sin(a) * v, 44 + s * u + c * v * 0.8];
-  lump(50, 44, 13, 5.4, RIM, null, { ...O, ph: 1 }); lump(50, 44, 10, 3.6, DEEP, null, { ...O, ph: 1, bare: 1, light: 0, shade: 0 });
-  for (const v of [-5, 5]) bar([[...at(24, v * 0.6), 3.4], [...at(33, v * 1.6), 2.8], [...at(39, v), 1.2]], b, null, O);
-  bar([[50, 44, 7], [...at(12, 1.5), 6.4], [...at(23, 0), 6.6]], p, null, O); for (let i = 0; i < 4; i++) { const [x, y] = at(5 + i * 4.4, 0), [x1, y1] = at(5 + i * 4.4, -4), [x2, y2] = at(5 + i * 4.4, 4); void x; void y; K.line(x1, y1, x2, y2, b); }
-  for (const v of [-1, 1]) bar([[...at(22, v * 4), 4], [...at(29, v * 14), 3.6], [...at(38, v * 17), 3], [...at(43, v * 11), 1.2]], p, null, O);
-  const [hx, hy] = at(24, 0); lump(hx, hy, 7, 5.6, p, null, { ...O, ph: 1 }); const [mx, my] = at(28, 0); lump(mx, my, 3, 2.4, MAW, null, { ...O, ph: 1, light: 0 });
-}));
+const lying = new Map();
+/** Stretched out on the ground, head toward the k-th of the ways: a body with four jaws, out of its own hole. */
+function lie(k, hurt = 0) {
+  const key = `${k} ${hurt}`; let c = lying.get(key); if (c) return c;
+  const a = k / WAYS * Math.PI * 2, pale = tones(hurt ? '#fff6ea' : PALE), back = tones(hurt ? '#f4dccc' : BACK), crease = [pale[1], pale[2], pale[3], pale[3]], parts = [];
+  for (let i = 0; i < 30; i++) { const q = i / 30 * Math.PI * 2; parts.push(ball(Math.cos(q) * 12, 0, Math.sin(q) * 12, 3.2, 2.8, 3.2, tones(RIM), 'rim')); }
+  parts.push(ball(0, -1, 0, 11, 1.2, 11, tones(DEEP), 'hole'));
+  for (const p of limb([[0, 0, -2, 6], [0, 5, 10, 6.6], [0, 6, 23, 6.8]], pale, 'body')) parts.push({ ...p, skin: (x, y, z) => [((z % 4.6) + 4.6) % 4.6 < 1 ? crease : pale] });
+  for (const s of [-1, 1]) {
+    parts.push(...limb([[s * 4, 5, 22, 4.2], [s * 13, 7, 29, 3.7], [s * 17, 6, 37, 3], [s * 11, 4, 43, 1.2]], pale, `jaw${s}`));
+    parts.push(...limb([[s * 3, 9, 24, 3.4], [s * 8, 12, 32, 2.8], [s * 5, 9, 39, 1.2]], back, `fang${s}`));
+    for (let i = 0; i < 4; i++) parts.push(...limb([[s * 4, 9, 4 + i * 5, 1.6], [s * 7, 12, 2 + i * 5, 0.6]], back, `hook${s}${i}`));
+  }
+  parts.push(ball(0, 5.5, 24, 7.4, 6.4, 6.4, pale, 'head'), ball(0, 6, 29.5, 3.6, 3.4, 3, tones(MAW), 'maw'));
+  c = view(parts, Math.atan2(Math.cos(a), Math.sin(a)), { W: 100, H: 88, foot: 44, edge: '#6a4238', pitch: 0.9 });
+  lying.set(key, c); return c;
+}
 const gob = f => picture(`parasite gob ${f}`, 9, 8, () => lump(4.5, 4, 2.8 + f * 0.4, 2.8, '#c8d08a', null, { ...O, rag: 0, edge: '#5c5a30' }));
 /** A roll of skin that goes all the way round: n 2 is an oval, more is squarer. */
 const roll = (w, h, rx, ry, n, thick, tones) => { for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const x = (i - w / 2) * D / rx, y = (j - h / 2) * D / ry, e = (Math.abs(x) ** n + Math.abs(y) ** n) ** (1 / n) + (K.noise(i, j, 8, 3) - 0.5) * thick * 0.5, v = (e - 1) / thick; if (Math.abs(v) > 1.25) continue; const X = Math.sign(x) * Math.abs(x) ** (n - 1), Y = Math.sign(y) * Math.abs(y) ** (n - 1), top = -v * (X * 0.5 + Y * 0.86) / (Math.hypot(X, Y) || 1); raw(i, j, Math.abs(v) > 1.05 ? LINE : mod(Math.atan2(y, x) * 9 + K.noise(i, j, 5, 4), 1) < 0.07 ? tones[3] : top > 0.4 ? tones[0] : top > -0.3 ? tones[1] : top > -0.7 ? tones[2] : tones[3]); } };
@@ -109,14 +120,14 @@ function rim(ctx, x, y, r, c) { for (let k = 0; k < 14; k++) { const a = k / 14 
 export function fightThings(ctx, ws, cx, cy, clock) {
   const f = ws.worm, out = [], x = f.x + A.x, y = f.y + A.y, hurt = f.hurt !== undefined && f.t - f.hurt < 7 ? 1 : 0, sway = [0, 1, 2, 1][Math.floor(clock / 10) % 4];
   const rise = (c, deep) => { const h = Math.max(1, c.height - Math.round(deep / D)); ctx.imageSmoothingEnabled = false; ctx.drawImage(c, 0, 0, c.width, h, snap(x - c.width * D / 2) - cx, snap(y + 42) - h * D - cy, c.width * D, h * D); }; // coming up, going down
-  if (f.dying) { const s = f.dying, sh = s < 90 ? (s % 6 < 3 ? 6 : -6) : 0; out.push({ id: 'worm', y, draw: () => { const c = up(sway, s < 120 ? 1 : 0, s < 90 && s % 8 < 4 ? 1 : 0); ctx.save(); ctx.translate(sh, 0); rise(c, Math.max(0, s - 110) * 3); ctx.restore(); if (s > 210) put(ctx, scar(), x, y, cx, cy); } }); return out; }
+  if (f.dying) { const s = f.dying, sh = s < 90 ? (s % 6 < 3 ? 6 : -6) : 0; out.push({ id: 'worm', y, draw: () => { const c = wormUp(sway, s < 120 ? 1 : 0, s < 90 && s % 8 < 4 ? 1 : 0, toYou('worm', x - cx, y - cy)); ctx.save(); ctx.translate(sh, 0); rise(c, Math.max(0, s - 110) * 3); ctx.restore(); if (s > 210) put(ctx, scar(), x, y, cx, cy); } }); return out; }
   if (f.t < 0) return out;
   if (f.st === 'lie' || f.st === 'stun') out.push({ id: 'worm', y: y + Math.max(0, Math.sin(f.a) * 90), draw: () => put(ctx, lie(mod(Math.round(f.a / (Math.PI * 2) * WAYS), WAYS), hurt), x, y, cx, cy) });
   else if (['up', 'stuck', 'spit', 'hold'].includes(f.st)) out.push({ id: 'worm', y, draw: () => {
-    const g = f.st === 'hold' || (f.st === 'up' && f.s > W.AIM) || (f.st === 'spit' && f.s % 30 > 20) ? 1 : 0; rise(up(sway, g, hurt), f.s < 8 ? (8 - f.s) * 42 : 0);
+    const g = f.st === 'hold' || (f.st === 'up' && f.s > W.AIM) || (f.st === 'spit' && f.s % 30 > 20) ? 1 : 0; rise(wormUp(sway, g, hurt, toYou('worm', x - cx, y - cy)), f.s < 8 ? (8 - f.s) * 42 : 0);
     const p = f.grab?.at; if (p) for (const [c, w] of [[EDGE, 24], [LIGHT, 12]]) for (let k = 0; k <= 30; k++) { const u = k / 30; box(ctx, c, snap(x + (p[0] - x) * u) - w / 2 - cx, snap(y - 116 + (p[1] - y + 110) * u + Math.sin(u * 3.14) * 24) - w / 2 - cy, w, w); } // your skin, stretched
   } });
-  else if (f.st === 'dive' && f.s < 22) out.push({ id: 'worm', y, draw: () => rise(up(1, 1), f.s * 18) });
+  else if (f.st === 'dive' && f.s < 22) out.push({ id: 'worm', y, draw: () => rise(wormUp(1, 1, 0, toYou('worm', x - cx, y - cy)), f.s * 18) });
   for (const q of f.gobs) out.push({ y: q.y + A.y + 8, draw: () => { box(ctx, '#b67866', q.x + A.x - cx - 9, q.y + A.y - cy + 12, 18, 6); put(ctx, gob(Math.floor(clock / 5) % 2), q.x + A.x, q.y + A.y - 8, cx, cy); } });
   return out;
 }
@@ -127,7 +138,7 @@ export function fightHud(g, ws, p) {
   if (f.t < -20) return;
   const max = W.LIFE[f.phase] * (1 + (f.crowd - 1) * 0.4); g.label('THE PARASITE', 480, 50, 2, '#ffe9d8'); box(c, EDGE, 324, 66, 312, 18); box(c, '#a07a74', 330, 72, 300, 6); box(c, '#e8485c', 330, 72, Math.round(300 * Math.max(0, f.hp) / max / 6) * 6, 6);
   for (let i = 0; i < 3; i++) { box(c, EDGE, 645 + i * 18, 69, 12, 12); box(c, i < f.phase || f.dying ? '#a07a74' : '#e8485c', 648 + i * 18, 72, 6, 6); }
-  const word = f.grab?.id === p.id ? `E, E, E: TEAR FREE (${f.grab.left})` : p.worm.pull >= 0 && f.holes[p.worm.pull] && !f.holes[p.worm.pull].gone ? 'HOLD E: PULL IT SHUT' : p.worm.down > 0 ? 'DOWN. REST A MOMENT' : '';
+  const word = f.grab?.id === p.id ? `E, E, E: TEAR FREE (${f.grab.left})` : p.worm.pull >= 0 && f.holes[p.worm.pull] && !f.holes[p.worm.pull].gone ? 'E: HIT IT SHUT' : p.worm.down > 0 ? 'DOWN. REST A MOMENT' : '';
   if (word) g.label(word, 480, 566, 2, '#fff2d0');
 }
 export const poses = { up, lie, bulge, cracks, hole, ring, flake, pore, gob, scar };

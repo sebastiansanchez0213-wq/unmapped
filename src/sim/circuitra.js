@@ -8,7 +8,7 @@ import { JavaRandom, nextRandom } from './rng.js';
 import { airlockRoom, farSideUp } from './deck.js';
 import { ask } from './choice.js';
 
-export const CELL = 10, CX = 1000, CY = 700, MW = CELL * CX, MH = CELL * CY;
+export const CELL = 10, CX = 1600, CY = 700, MW = CELL * CX, MH = CELL * CY;
 const PAD_Y = 2500;
 export const PAD = { x: 3000, y: PAD_Y, down: MH - PAD_Y };
 export const Y = (ws, y) => (ws.flip ? MH - y : y);
@@ -53,6 +53,7 @@ export const beachCell = (x, y) => {
 const COUNTRY = [
   [3000, 2350, 4], [3150, 1450, 4], [2850, 480, 4], [7700, 700, 4], [6100, 3400, 4], [1500, 2700, 3], [450, 2150, 3], [7600, 2200, 3], [9300, 3700, 3],
   [250, 450, 1], [1300, 850, 1], [4700, 3200, 1], [9100, 2100, 1], [4350, 350, 4], [4950, 1200, 4], [9450, 650, 0], [6300, 550, 0], [6050, 1950, 0], [3000, 3500, 0], [7700, 3650, 0],
+  [10800, 900, 4], [11500, 2700, 3], [12900, 1300, 1], [13900, 3300, 0], [14600, 600, 4], [10500, 3900, 0], [12200, 4200, 0], [15300, 2300, 3], [12000, 2000, 4], [15200, 3900, 1],
 ];
 export function regionAt(x, y) {
   if (SHORE[Math.max(0, Math.min(CX - 1, Math.floor(x / CELL)))] * CELL - y < 170 + noise(x / 260, 7.5, 72) * 200) return 0;
@@ -79,7 +80,7 @@ const TPAD = [[TERM[0] + 150, TERM[1] + 90], [CORE[0] - 200, CORE[1] + 90], [MEM
   .map(([x, y]) => landCell(Math.trunc(x / CELL), Math.trunc(y / CELL)));
 
 /** The coolant lakes: middle and half size. */
-export const LAKES = [[3690, 2760, 250, 150], [620, 1330, 270, 170], [5600, 2500, 370, 210], [7300, 1300, 300, 180], [9300, 1700, 300, 190], [3900, 3300, 300, 170], [8320, 3200, 340, 200], [5650, 560, 270, 150], [420, 3200, 250, 170], [1850, 400, 210, 120]];
+export const LAKES = [[3690, 2760, 250, 150], [620, 1330, 270, 170], [5600, 2500, 370, 210], [7300, 1300, 300, 180], [9300, 1700, 300, 190], [3900, 3300, 300, 170], [8320, 3200, 340, 200], [5650, 560, 270, 150], [420, 3200, 250, 170], [1850, 400, 210, 120], [11200, 2000, 330, 190], [13200, 2900, 380, 210], [14400, 1600, 260, 160], [12300, 600, 280, 150], [10900, 3600, 300, 170], [15000, 3000, 300, 180]];
 /** How far inside a lake a spot is, in px or so (unmirrored); below 0 it is dry. */
 export function lakeAt(x, y) {
   let best = -999;
@@ -150,7 +151,7 @@ export function giants() {
   const stand = (k, v, x, y) => { const o = { k, v, x: Math.round(x / 4) * 4, y: Math.round(y / 4) * 4 }; bigs.push(o); const key = Math.floor(o.x / PEN) * 100 + Math.floor(o.y / PEN); if (!pens.has(key)) pens.set(key, []); pens.get(key).push(o); };
   for (const [k, v, x, y] of NEAR_PAD) stand(k, v, x, y);
   const r = (a, b, s) => hash(a, b, s) / 0x7fffffff;
-  for (let j = 0; j < 9; j++) for (let i = 0; i < 17; i++) { // stands of three to six, and bare ground between them
+  for (let j = 0; j < 9; j++) for (let i = 0; i < 27; i++) { // stands of three to six, and bare ground between them
     const cx = 300 + i * 590 + r(i, j, 201) * 300, cy = 340 + j * 530 + r(i, j, 202) * 260;
     if (r(i, j, 203) > 0.66 || Math.hypot(cx - PAD.x, cy - PAD.y) < 560) continue;
     const many = 1 + Math.floor(r(i, j, 204) * 3);
@@ -181,7 +182,7 @@ const FOOT = 24;
 const inGiant = (ws, x, y) => giantsIn(x - 220, Y(ws, y) - 220, x + 220, Y(ws, y) + 220).some(o => { const f = Y(ws, o.y), [w, d] = BIG[o.k][o.v]; return Math.abs(o.x - x) < w * 2 + 6 && y + FOOT > f - d * 4 && y + FOOT < f + 4; });
 const inLake = (ws, x, y) => lakeAt(x, Y(ws, y + FOOT)) > 0 || pipes(ws).some(([a, b]) => x > a - 184 && x < a + 48 && y + FOOT > b - 40 && y + FOOT < b + 6);
 
-export const SERVERS = [[2300, 1300], [3800, 1500], [1000, 1500], [5200, 1400], [2200, 600], [4000, 400], [6500, 1200], [8200, 2200], [7400, 3800], [2000, 3600], [5200, 3200], [9000, 600]]
+export const SERVERS = [[2300, 1300], [3800, 1500], [1000, 1500], [5200, 1400], [2200, 600], [4000, 400], [6500, 1200], [8200, 2200], [7400, 3800], [2000, 3600], [5200, 3200], [9000, 600], [10900, 1500], [12600, 2300], [13800, 900], [15100, 1900]]
   .flatMap(([cx, cy]) => [0, 1, 2, 3].map(k => [cx + k * 80, cy + (k % 2) * 6]))
   .filter(([x, y]) => !seaCell(Math.trunc(x / CELL), Math.trunc(y / CELL)));
 
@@ -294,11 +295,11 @@ export function powered(ws) {
 }
 
 const NESTS = [[6200, 1500], [7600, 2600], [8800, 3600], [1500, 3200], [4500, 3600], [6000, 4200], [MEM[0], MEM[1] + 200], [ANT[0] + 500, ANT[1] + 600],
-  [2400, 1400], [3900, 1600], [1100, 1600], [CORE[0] + 200, CORE[1] - 200], [5200, 1500], [2300, 700], [4000, 600], [3000, 1300]];
-const SNAKES = [[6500, 2000], [7800, 3000], [8800, 1500], [1500, 3500], [5000, 3800], [7000, 4000], [9000, 4200], [2200, 1700], [3900, 1100], [1300, 1200], [4800, 1700], [2700, 1200], [3500, 700], [5300, 900]];
+  [2400, 1400], [3900, 1600], [1100, 1600], [CORE[0] + 200, CORE[1] - 200], [5200, 1500], [2300, 700], [4000, 600], [3000, 1300], [10600, 2300], [11900, 3300], [13400, 1900], [14800, 2700], [12800, 800], [15200, 1000]];
+const SNAKES = [[6500, 2000], [7800, 3000], [8800, 1500], [1500, 3500], [5000, 3800], [7000, 4000], [9000, 4200], [2200, 1700], [3900, 1100], [1300, 1200], [4800, 1700], [2700, 1200], [3500, 700], [5300, 900], [10700, 1200], [12100, 2700], [13600, 3500], [14700, 2000], [11400, 4000]];
 export const MOTHS = (() => {
   const list = [];
-  for (let k = 0; k < 15; k++) {
+  for (let k = 0; k < 24; k++) {
     const c = 40 + k * 65, x = c * CELL, y = SHORE[Math.min(CX - 1, c)] * CELL - 90;
     if (Math.hypot(x - 3000, y - 2000) < 400) continue;
     for (let m = 0; m < 6; m++) list.push([x + hash(k, m, 1) % 80 - 40, y + hash(k, m, 2) % 50 - 25, hash(k, m, 3) % 600 / 100]);
@@ -584,6 +585,7 @@ function simon(state, ws, out) {
 
 export const circuitra = {
   name: 'Circuitra',
+  mapWater: (ws, x, y) => isSea(ws, x, y), // (the M map paints it)
   mapW: MW,
   mapH: MH,
   pad: PAD,

@@ -501,12 +501,25 @@ function every(a, key, each, apply) {
   }
 }
 
+const CHORES = false; // the ship is two rooms now: its breakdowns, duties, crops and gauges are switched off
+
+/** Nothing aboard breaks or runs out, and there is nothing to look after. */
+function keepWell(state) {
+  const a = state.aboard, g = state.systems;
+  damageControl(state);
+  for (const k of ['oxygen', 'power', 'hull', 'shield', 'crewHealth', 'fuel']) g[k] = 100;
+  a.job.fill(0);
+  a.crop.fill(0);
+  a.salvage = [];
+}
+
 export function tickShip(state, s) {
   const a = state.aboard, g = state.systems;
   // (older saves have no clocks)
   a.age ??= new Array(10).fill(0);
   a.jobAge ??= new Array(JOB_SLOTS).fill(0);
   a.fireAge ??= 0;
+  if (!CHORES) return keepWell(state);
   if (state.auto) damageControl(state);
   a.stepT += s;
   every(a, 'stepT', 0.5, () => hazardStep(state));

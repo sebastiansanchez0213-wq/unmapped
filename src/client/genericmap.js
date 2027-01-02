@@ -17,7 +17,7 @@ const pictures = new Map();
 /** The newer planets have a true miniature of themselves, baked once: assets/maps/<name>.png (2 dots to a pixel). */
 const minis = new Map();
 function mini(name) {
-  if (!NEWS[name] && !['Empyrean', 'Circuitra', 'Derma'].includes(name)) return null;
+  if (!NEWS[name] && !['Empyrean', 'Derma'].includes(name)) return null;
   if (!minis.has(name)) minis.set(name, Object.assign(new Image(), { src: `assets/maps/${name.toLowerCase()}.png` }));
   const i = minis.get(name);
   return i.complete && i.naturalWidth ? { canvas: i, w: i.naturalWidth * 2, h: i.naturalHeight * 2, sc: i.naturalWidth * 2 / WORLDS[name].mapW } : null;
@@ -35,7 +35,7 @@ function picture(name, ws, zone = null) {
   const wall = (x, y) => { probe.x = x; probe.y = y; try { return !!spec.solid(ws, x, y, probe); } catch { return false; } };
   for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) blocked[j * w + i] = wall(x0 + (i + 0.5) * sx, y0 + (j + 0.5) * sy) ? 1 : 0;
   for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
-    const k = j * w + i, n = fbm(i, j, 7, 91) - 0.5, r = hash(i, j, 92), ground = zone?.ground(x0 + (i + 0.5) * sx, y0 + (j + 0.5) * sy) ?? ground0;
+    const k = j * w + i, n = fbm(i, j, 7, 91) - 0.5, r = hash(i, j, 92), ground = spec.mapWater?.(ws, x0 + (i + 0.5) * sx, y0 + (j + 0.5) * sy) ? [24, 62, 84] : zone?.ground(x0 + (i + 0.5) * sx, y0 + (j + 0.5) * sy) ?? ground0;
     const near = !blocked[k] && ((i > 0 && blocked[k - 1]) || (i < w - 1 && blocked[k + 1]) || (j > 0 && blocked[k - w]) || (j < h - 1 && blocked[k + w]));
     let c = blocked[k] ? dark.map(v => v * (0.85 + n * 0.4 + (r > 0.95 ? 0.15 : 0))) : ground.map(v => v * (1 + n * 0.28) + (r > 0.96 ? 14 : r < 0.03 ? -12 : 0));
     if (near) c = c.map(v => v * 0.75); // the rim where the ground meets a wall

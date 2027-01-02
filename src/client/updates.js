@@ -3,6 +3,7 @@
 // `big` ones are what "BIG UPDATES ONLY" keeps. Keep it to releases worth reading.
 
 export const UPDATES = [
+  { big: true, title: 'VERSION 6.20.4', text: 'Bosses now turn in 3D, and you beat them by hitting them. Tempus\'s time rewind is faster and looks like time really running back. New title screen buttons. The ship is now two rooms: navigation and the airlock. Circuitra, Lodestone and Mossvale are bigger.' },
   { big: true, title: 'VERSION 6.20.3', text: 'Bosses look solid and 3D. The notepad is a torn page that fills the screen. Scanning has its own Analysis Bay, opened with the analysis tool. The pack, the rocket finder and the title screen buttons are all new.' },
   { big: true, title: 'VERSION 6.20.2', text: 'The settings menu is simpler.' },
   { big: true, title: 'VERSION 6.20.1', text: 'The five new powers look much better: a big red magnet, spinning metal blades, a glowing puffball, roots that wrap around things, and ground that splits as you dig. Each one now shows a little demo before you take it.' },
@@ -124,4 +125,4 @@ export const UPDATES = [
   { big: true, title: 'VERSION 1.1: THE PUPPET MASTER', text: 'A FINAL BOSS, THE BIG BOSS REWORK, THE GODS, HEAVEN AND THE ARK.' },
   { big: true, title: 'VERSION 1.0: FIRST FLIGHT', text: 'THE SHIP, THE FIRST PLANETS AND PIP, IN YOUR BROWSER.' },
 ];
-export const VERSION = '6.20.3';
+export const VERSION = '6.20.4';

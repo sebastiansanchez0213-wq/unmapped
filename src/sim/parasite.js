@@ -1,7 +1,7 @@
 // THE PARASITE of Derma (dermastory.js): a long pale blind thing with four hooks round its mouth. It lived under the skin.
 // The cure is in the navel, its four tunnels are shut, and it comes up. Three ways it fights:
 //   0  it runs under the floor as a lump, bursts out where the ground swells, and throws itself down in a line. Then it lies there
-//   1  holes open and it spits out of them. Pull them shut (hold E): out of the last one it comes up, and sticks fast (twice)
+//   1  holes open and it spits out of them. Hit them shut (E): out of the last one it comes up, and sticks fast (twice)
 //   2  it goes for the skin on your suit and holds on. Tear free (E, E, E) and it falls over
 // (x, y) of everything counts from the middle of the ARENA. No drawing, no input.
 
@@ -51,7 +51,7 @@ function blow(f, here, dmg, under = false) { // (under: a power, through the flo
   f.hits++; f.shake++; f.gobs = [];
   if (f.grab) f.grab = null;
   for (const p of here) { if (f.phase === 1 && f.round) p.worm.hp = Math.min(HEARTS, p.worm.hp + 1); if (p.worm.down > 1) p.worm.down = 1; }
-  if (f.phase === 0) { f.phase = 1; f.hp = Math.round(LIFE[1] * more(f)); dig(f, 4); set(f, 'dive'); return all(here, 'IT TEARS HOLES IN THE SKIN! HOLD E AT A HOLE TO PULL IT SHUT'); }
+  if (f.phase === 0) { f.phase = 1; f.hp = Math.round(LIFE[1] * more(f)); dig(f, 4); set(f, 'dive'); return all(here, 'IT TEARS HOLES IN THE SKIN! HIT A HOLE (E) TO SHUT IT'); }
   if (f.phase === 1 && !f.round) { f.round = 1; f.hp = Math.round(LIFE[1] * more(f)); dig(f, 5); set(f, 'dive'); return all(here, 'IT PULLS LOOSE. SHUT THE HOLES ONCE MORE'); }
   if (f.phase === 1) { f.phase = 2; f.hp = Math.round(LIFE[2] * more(f)); f.holes = []; set(f, 'dive'); return all(here, 'NOWHERE LEFT TO HIDE. NOW IT WANTS ITS SKIN BACK: YOURS'); }
   f.dying = 1; all(here, 'IT LETS GO');
@@ -132,7 +132,7 @@ export function tick(ws, out) {
     if (down && !w.lock) {
       if (weak(f).some(q => Math.hypot(x - q[0], y - q[1]) < q[2])) { if (!(w.wait > 0)) { w.wait = w.held ? 13 : 8; blow(f, here, 5); if (f.dying) return null; } w.held = down; continue; }
       const k = f.holes.findIndex(h => !h.gone && Math.hypot(x - h.x, y - h.y) < 84);
-      if (k >= 0 && openHoles(f).length > 1 && !(f.k === k && ['peek', 'spit'].includes(f.st))) { const h = f.holes[k]; w.pull = k; if (++h.k >= HOLD) { h.gone = true; f.shake++; const n = openHoles(f).length; all(here, n > 1 ? `SHUT! ${n - 1} MORE` : 'ONLY ONE HOLE LEFT'); } }
+      if (k >= 0 && openHoles(f).length > 1 && !(f.k === k && ['peek', 'spit'].includes(f.st))) { const h = f.holes[k]; w.pull = k; h.k += w.held ? 0 : Math.ceil(HOLD / 3); if (h.k >= HOLD) { h.gone = true; f.shake++; const n = openHoles(f).length; all(here, n > 1 ? `SHUT! ${n - 1} MORE` : 'ONLY ONE HOLE LEFT'); } }
     }
     w.held = down;
   }

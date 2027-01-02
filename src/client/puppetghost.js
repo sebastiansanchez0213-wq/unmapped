@@ -3,6 +3,7 @@
 // Everything is in dots on one grid: (0, 0) is the middle of the top of his face, whose middle is row 16. Pictures are made once and kept.
 
 import { rounded } from './solid.js';
+import { turned, view, ball, drum, limb, tones } from './model3d.js';
 import { facePicture, hatPicture, PURPLE } from './puppetart.js';
 
 const { round, floor, abs, sin, cos, hypot, min, max, sign, ceil } = Math;
@@ -138,17 +139,119 @@ const kept = new Map();
 function pictureOf(name, turn, f, o) {
   const key = `${name} ${turn} ${f} ${o.from ?? ''}${o.u} ${o.tail} ${o.gone} ${o.slack ?? ''}`; let c = kept.get(key);
   if (c) { kept.delete(key); kept.set(key, c); return c; }
-  c = rounded(draw(name, turn, f, { ...o, gone: o.gone / 10 })); kept.set(key, c); if (kept.size > 240) kept.delete(kept.keys().next().value); return c;
+  c = rounded(draw(name, turn, f, { ...o, gone: o.gone / 10 })); c.key = key; kept.set(key, c); if (kept.size > 240) kept.delete(kept.keys().next().value); return c;
 }
 
+// ---- him as a body, for when he is out on the boards: the same poses made of solid parts, seen from whichever side you are ----
+const SHELL = new Map(), SKY = 96, PITCH = 0.2, CP = cos(PITCH), SP = sin(PITCH), FOOT3 = 130;
+const up = y => (SKY - y) / CP; // from a dot's height on the sheet to a height in the model
+const T = { cloth: ['#7a34a8', '#4f1a74', '#37105a', '#220838'], collar: ['#9a4cc4', '#6c2a92', '#4c1a6c', '#2e0c46'], hand: ['#b684e0', '#8e52be', '#693494', '#45206a'], hat: ['#563084', '#2a1042', '#1c0830', '#10021c'], hood: ['#6a2a90', '#46186a', '#32104e', '#200834'],
+  wood: tones('#ce925c'), leg: tones('#96623c'), dress: [tones('#a81a62'), tones('#5c2280')], gold: tones('#ffe696'), pink: ['#ffd6ea', '#ff3c96', '#c42870', '#8c1a50'], card: tones('#e6dcc0'), red: tones('#b01840'), dark: tones('#14041e'), wisp: ['#9a62c8', '#70389c', '#522478', '#361250'] };
+const solidBall = (x, y, z, r, t, id) => ball(x, up(y), z, r, r / 1, r, t, id);
+const join = (pts, t, id) => limb(pts.map(([x, y, z, r]) => [x, up(y), z, r]), t, id);
+/** His mask: a curved shell, each dot of the drawn face a bead on it. */
+function maskShell(cracks, flash, dim, look, glare, lean) {
+  const key = `${cracks} ${flash} ${dim} ${look} ${glare} ${lean}`; let list = SHELL.get(key); if (list) return list;
+  const m = document.createElement('canvas'); m.width = 25; m.height = 32;
+  const g = m.getContext('2d', { willReadFrequently: true }); g.drawImage(facePicture('split', PURPLE, cracks, flash), 0, 0);
+  const dot = (i, j, w, h, col) => { g.fillStyle = col; g.fillRect(i, j, w, h); };
+  dot(12, 6, 1, 25, '#22083a'); const eye = dim ? '#8c2860' : '#ff3c96'; dot(6 + look, 12, 2, dim ? 1 : 2, eye); dot(17 + look, 13, 2, dim ? 1 : 2, eye);
+  if (!dim) { dot(6 + look, 12, 1, 1, '#ffd6ea'); dot(17 + look, 13, 1, 1, '#ffd6ea'); }
+  if (glare) { dot(5 + look, 11, 1, 1, '#ff3c96'); dot(19 + look, 12, 1, 1, '#ff3c96'); }
+  const d = g.getImageData(0, 0, 25, 32).data; list = [];
+  for (let j = 0; j < 32; j++) for (let i = 0; i < 25; i++) {
+    const q = (j * 25 + i) * 4; if (d[q + 3] < 128) continue;
+    const hex = `#${[0, 1, 2].map(k => d[q + k].toString(16).padStart(2, '0')).join('')}`, ax = (i - 11.5) / 13.5, ay = (j - 15) / 19;
+    const z = 3 + 9 * Math.sqrt(max(0.05, 1 - ax * ax)) + 2 * max(0, 1 - ay * ay), set = tones(hex);
+    const p = ball(i - 12 + lean, up(j + 0.5), z, 1.15, 1.15, 1.15, set, 'mask'); p.skin = () => [set, ax * 0.9, -ay * 0.45, 1]; list.push(p);
+  }
+  SHELL.set(key, list); return list;
+}
+function body(name, turn, f, { tail, gone, slack, from, u, cracks, flash, dim, look, bare }) {
+  const A = POSES[name], B = from ? POSES[from] : A, k = from ? u / 4 : 1, on = v => (turn < 0 ? [-v[0], v[1]] : v), side = i => (turn < 0 ? 1 - i : i);
+  const get = (P, i) => { const v = P[side(i) ? 'R' : 'L']; return P === A || from ? on(v) : v; };
+  const beat = f / FRAMES * Math.PI * 2, still = A.limp || A.flat ? 0.3 : 1, parts = [], add = (...p) => parts.push(...p.flat());
+  const lean = round(mix(B.lean ?? 0, A.lean ?? 0, k)) * turn;
+  const hands = [0, 1].map(i => { const v = both(get(B, i), get(A, i), k), work = A.dolls && !A.limp ? max(0, sin(beat + i * Math.PI)) * -6 : 0; if (slack?.[i]) { v[0] = (i ? 1 : -1) * 27; v[1] = 60; } return [v[0] + sin(beat + i * 2) * 1.2 * still, v[1] + work + cos(beat + i * 2) * 1.5 * still]; });
+  const HZ = hands.map((h, i) => (slack?.[i] ? 2 : A.flat ? 8 : 13)); // how far forward his hands float
+  // head: the hood behind, the mask in front, the hat on top
+  add(ball(lean, up(15), -1, 10.5, 14 / CP, 10, T.hood, 'hood'), maskShell(cracks, flash, dim, look, A.glare, lean), join([[lean + 0.5, 13, 13, 1.3], [lean + 0.5, 18, 17, 1.5]], T.collar, 'mask')); // (and a nose)
+  if (!bare && gone < 0.9) {
+    const hx = lean; add(drum(hx, up(3), up(-15), 1, 10, 9, T.hat, 'hat'), drum(hx, up(-12), up(-16), 1, 11.6, 10.5, T.hat, 'hat'), drum(hx, up(6), up(2.5), 1, 13, 12, T.hat, 'brim'), drum(hx, up(-6), up(-8), 1, 10.4, 9.4, T.collar, 'band'));
+    for (const s of [-1, 1]) add(join([[hx + s * 11, 5, 1, 2.2], [hx + s * 14, 1, 1, 0.6]], T.hat, 'brim'));
+  }
+  // chest and collar
+  if (gone < 0.97 && !A.bare) {
+    add(ball(0, up(33), -1, 13, 11, 9, T.cloth, 'chest'), ball(0, up(41), -1, 10, 10, 8, T.cloth, 'chest'));
+    for (const s of [-1, 1]) {
+      for (const [tx, ty, tz, r] of [[15, 18, 2, 4.5], [27, 25, -1, 5], [23, 38, 3, 4.5], [12, 44, 5, 4]]) add(join([[s * 6, 31, 2, r], [s * tx, ty, tz, 0.6]], T.cloth, `spike${s}${ty}`));
+      for (const [tx, ty] of [[14, 20], [12, 28], [5, 34]]) add(join([[s * 2, 27, 8, 2.8], [s * tx, ty, 7, 0.6]], T.collar, `lapel${s}`));
+    }
+    add(ball(0.5, up(37), 12, 2.8, 3.6, 2, T.pink, 'heart'), ball(0.5, up(34), 11.5, 1.8, 1.8, 1.5, T.pink, 'heart'));
+  }
+  // the tail: curling round behind him and back as it goes
+  const b = on(both(B.bend, A.bend, k)), e = on(both(B.end, A.end, k)), short = tail / 6, spine = bend([0, 36], b, e), root = min(1, short * (1 - gone * 0.9));
+  const at = v => { const w = v * root, [x, y] = spine(w), c = sin(beat - w * 4.6) * 9 * w * w * still; return A.flat ? [x, y + c * 0.4, -2] : abs(e[0]) > 50 ? [x, y + c, -2 - w * 8] : [x + c, y, sin(w * 3.4 + beat) * 11 * w]; };
+  if (!A.none && root > 0.12) {
+    const N = 12, whole = 0.62 - gone * 0.5;
+    add(join(Array.from({ length: N + 1 }, (_, i) => { const v = i / N * whole, [x, y, z] = at(v); return [x, y, z, mix(11.5, 2.5, v ** 0.8)]; }), T.cloth, 'tail'));
+    for (const [v, s] of [[0.14, -1], [0.22, 1], [0.38, -1], [0.46, 1]]) { if (v > whole) continue; const [x, y, z] = at(v), [x2, y2, z2] = at(v + 0.16); add(join([[x + s * 5, y, z, 3.5], [x2 + s * 13, y2, z2, 0.5]], T.cloth, `torn${v}`)); }
+    for (let i = 0; i < 34; i++) { const v = whole + (1 - whole) * hash(i, 2), [x, y, z] = at(v), p = (f / FRAMES + hash(i, 1)) % 1, r = max(0.6, (1 - v) * 7 * (1 - p)); add(solidBall(x + (hash(i, 3) - 0.5) * 12 * (v + p * 0.5), y - p * 5, z + (hash(i, 4) - 0.5) * 12, r, i % 3 ? T.wisp : T.cloth, 'wisp')); }
+  }
+  // arms in wide sleeves, then the hands loose beyond them
+  const tips = [[], []];
+  hands.forEach((h, i) => {
+    const s = i ? 1 : -1, z = HZ[i];
+    if (!A.none && gone <= 0.85) {
+      const a = h[0] * s < -8 ? [-s * 7, 27] : [s * 15, 30], d = hypot(h[0] - a[0], h[1] - a[1]) || 1, w = both(a, h, max(0.2, 1 - 11 / d)), m = [mix(a[0], w[0], 0.55) + s * 5, mix(a[1], w[1], 0.55) - 3], path = bend(a, m, w);
+      add(join([0, 0.25, 0.5, 0.75, 1].map(v => { const [x, y] = path(v); return [x, y, mix(1, z - 3, v), 3.6 + v * 2.6]; }), T.cloth, `arm${i}`));
+      const [ax, ay] = path(0.8), g = hypot(w[0] - ax, w[1] - ay) || 1, ux = (w[0] - ax) / g, uy = (w[1] - ay) / g;
+      for (const q of [-5, 0.5, 6]) add(join([[w[0] - uy * q * 0.8, w[1] + ux * q * 0.8, z - 3, 2.6], [w[0] + ux * 6 - uy * q, w[1] + uy * 6 + ux * q + 2, z - 3, 0.5]], T.cloth, `cuff${i}`));
+    }
+    if (gone > 0.75) return;
+    const way = slack?.[i] ? 'down' : (from && k < 0.5 ? B : A).way[side(i)], dir = way === 'up' ? [0, -1] : way === 'out' ? [s, 0] : [0, 1], [x, y] = h, id = `hand${i}`;
+    add(solidBall(x, y, z, 3.4, T.hand, id));
+    for (const q of [-1, 0, 1]) { const px = x + (dir[1] ? q * 2.4 : dir[0] * 3), py = y + (dir[1] ? dir[1] * 3 : q * 2.4), tip = [px + dir[0] * 4 + (dir[1] ? q * 0.6 : 0), py + dir[1] * (q ? 4 : 5)]; add(join([[px, py, z + 1, 1.3], [tip[0], tip[1], z + 2, 0.8]], T.hand, id)); tips[i].push([tip[0], tip[1], z + 2]); }
+    add(join([[x - s * 2, y, z, 1.4], [x - s * 5, y + dir[1] * 2 + (dir[1] ? 0 : 3), z + 2, 0.8]], T.hand, id));
+    if (slack?.[i]) tips[i].forEach(([tx, ty, tz], q) => add(join([[tx, ty, tz, 0.55], [tx + sin(beat + q) * 2, ty + 6 + q * 3, tz, 0.55]], T.gold, 'string')));
+  });
+  // the little ones he works
+  if (A.dolls && !from && tail >= 6 && gone <= 0.75) tips.forEach((t, i) => {
+    const raised = max(0, sin(beat + i * Math.PI)), wag = round(sin(beat * 2 + i)), limp = A.limp, x = hands[i][0] + (limp ? (i ? 5 : -5) : 0), y = (limp ? 80 : 90) - raised * 4, l = limp ? 0 : raised * 5 + wag, r = limp ? 0 : (1 - raised) * 4 - wag, kick = limp ? 0 : raised * 2, z = HZ[i] + 2, id = `doll${i}`;
+    for (const s of [-1, 1]) add(join([[x + s * 2, y - 6, z, 1.2], [x + s * (2 + kick), y, z + (s > 0 ? kick : 0), 1.2]], T.leg, `${id}leg`));
+    add(solidBall(x, y - 7.5, z, 3.8, T.dress[i], id), solidBall(x, y - 11, z, 2.8, T.dress[i], id), solidBall(x, y - 16, z, 3.8, T.wood, `${id}head`));
+    for (const s of [-1, 1]) add(solidBall(x + s * 1.4, y - 16.5, z + 3.6, 0.75, T.dark, `${id}eye`), join([[x + s * 2, y - 11, z, 0.9], [x + s * 6, y - 10 - (s < 0 ? l : r), z + 1, 0.9]], T.wood, `${id}arm`));
+    const ties = [[x - 6, y - 11 - l, z + 1], [x, y - 20, z], [x + 6, y - 11 - r, z + 1]];
+    t.slice().sort((p, q) => p[0] - q[0]).forEach(([tx, ty, tz], q) => add(join([[tx, ty, tz, 0.5], [ties[q][0], ties[q][1], ties[q][2], 0.5]], T.gold, 'string')));
+  });
+  if (A.cards && gone <= 0.75) hands.forEach(([x, y], i) => { for (const q of [-1, 0, 1]) { const cx = x + q * 6.5, cy = y - 11 - (q ? 0 : 2), z = HZ[i] + 1 - abs(q) * 2; add(ball(cx, up(cy), z, 2.9, 4.2, 1.2, T.card, `card${i}${q}`), ball(cx, up(cy), z + 1.3, 1.1, 1.4, 0.6, T.red, `pip${i}${q}`)); } });
+  return { parts, hands: hands.map((h, i) => [h[0], h[1], HZ[i]]), tips };
+}
+/** His body from one side, and where the ends of his hands come to in that picture, in dots of the flat sheet. */
+function seenFrom(key, yaw, name, turn, f, o) {
+  let made = null; const make = () => made ??= body(name, turn, f, o);
+  const picture_ = turned(`ghost3 ${key}`, yaw, a => view(make().parts, a, { W, H, foot: FOOT3, edge: '#10021a', pitch: PITCH }));
+  const angle = round(yaw / STEP) * STEP, cy = cos(angle), sy = sin(angle), of = make();
+  const on = ([x, y, z]) => [x * cy + z * sy, FOOT3 - (SP * sy * x + CP * up(y) - SP * cy * z) - OY];
+  return { picture: picture_, hands: of.hands.map(on), tips: of.tips.map(t => t.map(on)) };
+}
+const STEP = Math.PI / 12;
 /**
  * Him: the middle of his face at (x, y), s pixels to a dot. pose: see POSES; turn: 1 to the right, -1 to the left; age: ticks since he took the pose
  * (with `from`, he comes out of that one). Gives back { hands, tips }: where his hands and fingers are, in pixels.
  */
-export function ghost(g, x, y, s, pose = 'stand', { clock = 0, turn = 1, from = null, age = 99, tail = 6, gone = 0, slack = null, cracks = 0, hurt = 0, bare = false, head = true, body = true, dim = false, quick = 4 } = {}) {
+export function ghost(g, x, y, s, pose = 'stand', { clock = 0, turn = 1, from = null, age = 99, tail = 6, gone = 0, slack = null, cracks = 0, hurt = 0, bare = false, head = true, body = true, dim = false, quick = 4, yaw = null } = {}) {
   const u = min(4, floor(age / quick)), going = from && from !== pose && u < 4 ? from : null, f = floor(clock / EVERY) % FRAMES, ctx = g.ctx;
   const c = pictureOf(pose, turn, ((f % FRAMES) + FRAMES) % FRAMES, { from: going, u: going ? u : 4, tail, gone: round(gone * 10), slack: slack?.map(v => (v ? 1 : 0)) });
   const left = round(x - s / 2), top = round(y - 16 * s), smooth = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false;
+  if (yaw !== null && body) { // out on the boards: a body, seen from where you are
+    const flash = hurt % 6 > 2, look = c.glare ? turn : round(sin(clock * 0.03));
+    const o = { tail: round(tail), gone: round(gone * 10) / 10, slack, from: going, u: going ? u : 4, cracks, flash, dim, look, bare };
+    const seen = seenFrom(`${c.key} ${cracks} ${flash} ${dim} ${look} ${bare}`, yaw, pose, turn, f, o);
+    ctx.drawImage(seen.picture, left + s / 2 - OX * s, top - OY * s, W * s, H * s); ctx.imageSmoothingEnabled = smooth;
+    const at = ([a, b]) => [left + s / 2 + a * s, top + b * s];
+    return { hands: seen.hands.map(at), tips: seen.tips.map(t => t.map(at)) };
+  }
   if (body) ctx.drawImage(c, left - OX * s, top - OY * s, W * s, H * s);
   if (head) {
     const hx = left + (c.lean - 12) * s, dot = (i, j, w, h) => ctx.fillRect(hx + i * s, top + j * s, w * s, h * s), face = facePicture('split', PURPLE, cracks, hurt % 6 > 2);

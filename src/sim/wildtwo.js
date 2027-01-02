@@ -3,7 +3,7 @@
 
 import { hash, noise } from './smallplanet.js';
 
-export const W = 16000, H = 12000, PAD = { x: 8000, y: 10500 };
+export const W = 24000, H = 17000, PAD = { x: 8000, y: 10500 };
 
 const say = (p, text) => { p.notice = text; p.noticeId = (p.noticeId ?? 0) + 1; };
 const tell = (p, ...lines) => { p.talk = { n: (p.talk?.n ?? 0) + 1, lines }; };
@@ -18,16 +18,16 @@ export const CW = 108, CH = 72;
 // at: where its patches are; fill: how much of the ground is grown; wood: how many trees; small/tall: what grows
 export const AREAS = {
   411: [
-    { name: 'THE METAL WOODS', at: [[4830, 4500], [11170, 9670], [8000, 8670]], fill: 0.9, wood: 0.9, tall: [0, 1, 2, 3, 14, 15], small: [4, 5, 10, 4] },
-    { name: 'THE REED FLATS', at: [[2830, 8670], [12670, 3330]], fill: 0.88, wood: 0.22, tall: [1, 14, 16], small: [6, 6, 7, 6, 11] },
-    { name: 'THE FLOWER BEDS', at: [[13000, 9170], [3000, 2500], [8000, 10830]], fill: 0.8, wood: 0.3, tall: [0, 15, 16], small: [9, 9, 8, 11, 5] },
-    { name: 'THE SHARD BARRENS', at: [[8000, 3170], [11330, 6000], [1500, 5500]], fill: 0.3, wood: 0.75, tall: [0, 3, 14, 16, 17], small: [12, 12, 13, 13, 11] },
+    { name: 'THE METAL WOODS', at: [[4830, 4500], [11170, 9670], [8000, 8670], [19000, 4000], [13000, 15000]], fill: 0.9, wood: 0.9, tall: [0, 1, 2, 3, 14, 15], small: [4, 5, 10, 4] },
+    { name: 'THE REED FLATS', at: [[2830, 8670], [12670, 3330], [20500, 11000], [4000, 14500]], fill: 0.88, wood: 0.22, tall: [1, 14, 16], small: [6, 6, 7, 6, 11] },
+    { name: 'THE FLOWER BEDS', at: [[13000, 9170], [3000, 2500], [8000, 10830], [22000, 2000], [19000, 15500]], fill: 0.8, wood: 0.3, tall: [0, 15, 16], small: [9, 9, 8, 11, 5] },
+    { name: 'THE SHARD BARRENS', at: [[8000, 3170], [11330, 6000], [1500, 5500], [18500, 8000], [9000, 14500]], fill: 0.3, wood: 0.75, tall: [0, 3, 14, 16, 17], small: [12, 12, 13, 13, 11] },
   ],
   733: [
-    { name: 'THE MOSSWOOD', at: [[8000, 7830], [4170, 3000], [12000, 2500]], fill: 0.9, wood: 0.92, tall: [0, 1, 2, 3, 16, 17], small: [4, 5, 6, 11] },
-    { name: 'THE SOAK', at: [[3330, 7670], [13670, 9330]], fill: 0.72, wood: 0.6, tall: [-1, -1, -2, 2], small: [-3, -3, 13, 15, 5] },
-    { name: 'THE GLOWCAP HOLLOWS', at: [[12670, 5670], [2500, 4330], [8000, 2830]], fill: 0.72, wood: 0.5, tall: [12, 18, 16], small: [9, 9, 10, 12, 4] },
-    { name: 'THE SUN MEADOW', at: [[10500, 8330], [8000, 10830], [5000, 5330]], fill: 0.75, wood: 0.22, tall: [3, 17, 1], small: [14, 14, 6, 7, 8] },
+    { name: 'THE MOSSWOOD', at: [[8000, 7830], [4170, 3000], [12000, 2500], [20000, 5000], [6000, 14500]], fill: 0.9, wood: 0.92, tall: [0, 1, 2, 3, 16, 17], small: [4, 5, 6, 11] },
+    { name: 'THE SOAK', at: [[3330, 7670], [13670, 9330], [21000, 12500], [12000, 15000]], fill: 0.72, wood: 0.6, tall: [-1, -1, -2, 2], small: [-3, -3, 13, 15, 5] },
+    { name: 'THE GLOWCAP HOLLOWS', at: [[12670, 5670], [2500, 4330], [8000, 2830], [22000, 8500], [17000, 14000]], fill: 0.72, wood: 0.5, tall: [12, 18, 16], small: [9, 9, 10, 12, 4] },
+    { name: 'THE SUN MEADOW', at: [[10500, 8330], [8000, 10830], [5000, 5330], [18000, 2000], [1500, 13000]], fill: 0.75, wood: 0.22, tall: [3, 17, 1], small: [14, 14, 6, 7, 8] },
   ],
 };
 /** The boardwalks over the Soak (they came from Lantern Marsh with the rest of it). */

@@ -2,6 +2,7 @@
 // the time belt, drawn as the game draws them. The spider's walking legs are worked out here: they are
 // only looks.
 
+import { tapeFilm, backClock } from './rewindfx.js';
 import { VIEW_W as W, VIEW_H as H } from '../sim/space.js';
 import * as B from '../sim/pause.js';
 import * as T from '../sim/tempustime.js';
@@ -370,7 +371,7 @@ export function skyTime(g, ws, camX, camY, player) {
     g.ctx.drawImage(sheet, 0, 0);
     g.ctx.globalAlpha = 1;
     if (b.state === B.EXPOSED) {
-      const s = b.winding ? 'WINDING...' : 'HOLD E';
+      const s = 'HIT IT (E)';
       const sx = Math.round(ex - Math.cos(legs.facing) * 46), sy = Math.round(ey - Math.sin(legs.facing) * 28 - 86);
       g.shadowed(s, sx - textWidth(s), sy, 2, rgb(255, 230, 120));
     }
@@ -432,8 +433,9 @@ function timeFilm(g, ws) {
     }
     words(`TIME SLOWED  ${Math.floor(belt.slow / 50) + 1}`, [255, 230, 170]);
   } else if (belt.back) {
-    g.color(40, 90, 220, 70); g.fill(0, 0, W, H);
-    words('TIME RUNNING BACK', [200, 225, 255]);
+    const beat = Math.floor(performance.now() / 20);
+    tapeFilm(g.ctx, beat, 0.6);
+    backClock(g.ctx, beat, 'TIME RUNNING BACK');
   }
 }
 

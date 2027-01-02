@@ -6,11 +6,12 @@
 //   BLOOD TIDE  the shore floods. Be standing on one of the knots of meat when it does.
 //   BURROW      it goes under and tunnels after you, then comes up where the ground swells.
 // After burrowing it lies stranded and can be cut. Four cuts end it. Plain JSON in ws.king.
+import { pressed } from './blows.js';
 import * as L from './fleshland.js';
 import { nextRandom } from './rng.js';
 import { gain } from './bag.js';
 
-export const RISE = 150, BURST_R = 170, CUT = 90, STRANDED = 380, DEATH = 170, REACH = 230, HITS = 4;
+export const RISE = 150, BURST_R = 170, BLOWS = 4, STRANDED = 380, DEATH = 170, REACH = 230, HITS = 4;
 export const THUD = 28, PAIN = 36; // how long a landing and a cut show on it
 // the wheel: how long it takes aim, when the aim is fixed, how far it may roll each way, and how big it is
 export const AIM = 46, LOCK = 30, FIELD_W = 520, FIELD_H = 300, WHEEL_R = 92;
@@ -186,7 +187,7 @@ export function tickKing(state, ws, out, kill, shove) {
       if (--k.leaps > 0) return go(k, 'burrow');
       k.cut = 0;
       go(k, 'stranded');
-      for (const p of here) say(p, 'THE SHOKKING IS STRANDED! CUT IT (HOLD E). BACK OFF WHEN IT SHAKES');
+      for (const p of here) say(p, 'THE SHOKKING IS STRANDED! HIT IT (E). BACK OFF WHEN IT SHAKES');
     }
   } else if (k.state === 'stranded') {
     const phase = k.t % 170, lashing = phase >= 140;
@@ -195,10 +196,9 @@ export function tickKing(state, ws, out, kill, shove) {
     for (const p of here) {
       const d = near(p, k);
       if (lashing && d < REACH + 30 && !(p.frozen > 0)) { shove(p, p.x - k.x || 1, p.y - k.y || 1); k.cut = 0; }
-      else if (!lashing && d <= REACH && p.keys?.e) cutter = p;
+      if (pressed(k, p) && !lashing && d <= REACH) { cutter = p; k.cut += 1; k.pain = 12; }
     }
-    k.cut = cutter ? k.cut + 1 : Math.max(0, k.cut - 2);
-    if (k.cut >= CUT) {
+    if (cutter && k.cut >= BLOWS) {
       k.cut = 0;
       k.mood = 0;
       k.pain = PAIN;

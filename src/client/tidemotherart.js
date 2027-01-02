@@ -6,7 +6,8 @@
 import { VIEW_W, VIEW_H } from '../sim/space.js';
 import * as T from '../sim/tidemother.js';
 import { rgb } from './g.js';
-import { captain, kegBlast, EYES, BLAST } from './inkcaptain.js';
+import { captain, kegBlast, eyeSpots, BLAST } from './inkcaptain.js';
+import { toYou } from './model3d.js';
 export { captain };
 
 const S = 5, F = 4, K = 0.75; // an arm is drawn on a plan, kept at K of that in F px blocks
@@ -417,7 +418,7 @@ export function drawTide(g, f, ox, oy, clock) {
     g.color(1, 3, 14, 90);
     for (const [rx, ry] of [[270, 80], [220, 60], [170, 40]]) block(g, x - rx, y + 80 - ry / 2, rx * 2, ry);
     wake(g, x, y + 80, f.vx ?? 0, clock);
-    swaying(g, captain(Math.floor(clock / 7) % 4, moodOf(f)), x + shake, y + 90, up, motion(f, clock), clock);
+    swaying(g, captain(Math.floor(clock / 7) % 4, moodOf(f), toYou('inkbeard', x, y - 200, 0.03)), x + shake, y + 90, up, motion(f, clock), clock);
   }
   foam(g, x, y + 80, 200, clock);
   if (f.state === 'whirl' && f.t > 20) snapper(g, mx, my + 80, clock);
@@ -463,55 +464,19 @@ export function drawTide(g, f, ox, oy, clock) {
 
 /** The rope, the powder keg or the cannon: whatever takes his life this time, and how far along it is. */
 function taskArt(g, f, x, y, ox, oy, clock) {
-  const gold = [255, 214, 90], white = [255, 255, 255];
-  const words = { rope: 'CIRCLE HIM!', keg: f.keg?.by === null ? 'E: TAKE THE KEG' : 'TOW IT INTO HIM!', gun: 'HOLD E AT THE CANNON' }[f.task];
-  if (words) g.label(words, x, y + 116, 2, rgb(255, 255, 190));
-  if (f.task === 'rope') {
-    const mid = (T.ROPE_NEAR + T.ROPE_FAR) / 2;
-    for (let i = 0; i < 48; i++) { // where to ride
-      const a = i / 48 * Math.PI * 2 - clock * 0.01;
-      g.color(255, 255, 255, 110); block(g, x + Math.cos(a) * mid - 4, y + Math.sin(a) * mid - 4, 8, 8);
-    }
-    for (const [angle, round, px, py] of Object.values(f.wound ?? {})) {
-      const r = Math.hypot(px - ox - x, py - oy - y), n = Math.ceil(Math.abs(round) * 24);
-      for (let i = 0; i <= n; i++) { // the rope paid out behind you
-        const a = angle - round * i / Math.max(1, n);
-        g.color(60, 36, 16); knob(g, x + Math.cos(a) * r, y + Math.sin(a) * r, 12);
-        g.color(...(i % 3 ? [196, 150, 90] : gold)); knob(g, x + Math.cos(a) * r, y + Math.sin(a) * r, 6);
-      }
-    }
-  } else if (f.task === 'keg' && f.keg) {
-    const kx = f.keg.x - ox, ky = f.keg.y - oy + Math.round(Math.sin(clock * 0.1) * 3);
-    g.color(20, 10, 4); g.fill(kx - 26, ky - 32, 52, 60);
-    g.color(150, 96, 48); g.fill(kx - 22, ky - 28, 44, 52);
-    g.color(186, 128, 66); g.fill(kx - 14, ky - 28, 10, 52);
-    g.color(60, 64, 76); g.fill(kx - 24, ky - 18, 48, 8); g.fill(kx - 24, ky + 8, 48, 8);
-    g.color(236, 60, 40); g.fill(kx - 8, ky - 8, 16, 14);
-    g.color(...(clock % 8 < 4 ? gold : white)); g.fill(kx + 6, ky - 44, 8, 8);
-    g.color(220, 200, 160); g.fill(kx + 2, ky - 38, 6, 10);
-    if (f.keg.by === null) { g.color(...white, 200); for (let i = 0; i < 4; i++) g.fill(kx - 5, ky - 78 + i * 6 + (clock % 20 < 10 ? 0 : 4), 10 - i * 2, 6); }
-  } else if (f.task === 'gun' && f.gun) {
-    const gx = f.gun[0] - ox, gy = f.gun[1] - oy, d = Math.hypot(x - gx, y - gy) || 1, ux = (x - gx) / d, uy = (y - gy) / d;
-    g.color(20, 10, 4); g.fill(gx - 46, gy - 14, 92, 40);
-    g.color(120, 76, 38); g.fill(gx - 42, gy - 10, 84, 32);
-    for (const side of [-1, 1]) { g.color(20, 10, 4); knob(g, gx + side * 40, gy + 22, 32); g.color(150, 112, 60); knob(g, gx + side * 40, gy + 22, 16); }
-    for (let k = 0; k <= 9; k++) { g.color(6, 8, 14); knob(g, gx + ux * k * 9, gy - 8 + uy * k * 9, 42 - k); }
-    for (let k = 0; k <= 9; k++) { g.color(...(k === 9 || k === 4 ? [184, 140, 56] : [56, 64, 82])); knob(g, gx + ux * k * 9, gy - 8 + uy * k * 9, 32 - k); }
-    if (f.fuse > 0) { g.color(...(clock % 6 < 3 ? gold : white)); knob(g, gx - ux * 20 + (clock % 5) - 2, gy - 8 - uy * 20, 10 + clock % 3 * 3); }
-    g.color(20, 12, 6, 230); g.fill(gx - 52, gy + 46, 104, 12);
-    g.color(...gold); g.fill(gx - 50, gy + 48, Math.round(100 * Math.min(1, f.fuse / T.FUSE)), 8);
-    g.label('FIRE', gx, gy + 66, 2, rgb(255, 224, 130));
-  }
+  if (f.task !== 'blows') return;
+  g.label('HIT HIM (E)', x, y + 116, 2, rgb(255, 255, 190));
+  g.color(20, 12, 6, 230); g.fill(x - 62, y + 140, 124, 12);
+  g.color(255, 214, 90); g.fill(x - 60, y + 142, Math.round(120 * Math.min(1, f.fuse / T.BLOWS)), 8);
 }
-
 /** Over the dark: the captain's eyes burning, and where the next blow lands. */
 export function glowTide(g, f, ox, oy, clock) {
   warnings(g, f, ox, oy, clock);
   const up = risen(f);
   if (up < 0.56 || f.state === 'surface') return;
   const shake = f.state === 'death' ? (clock % 4 < 2 ? 10 : -10) : 0;
-  const { lean, bob } = motion(f, clock), mood = moodOf(f), image = captain(0, mood);
-  for (const [ex, ey] of EYES[mood]) { // (the eyes sway with the rest of him)
+  const { lean, bob } = motion(f, clock), mood = moodOf(f), yaw = toYou('inkbeard', f.x - ox, f.y - oy - 200, 0.03), image = captain(0, mood, yaw);
+  for (const [ex, ey] of eyeSpots(mood, yaw)) { // (the eyes sway with the rest of him)
     const k = 1 - ey * 4 / image.height, x = Math.round(f.x - ox + shake - image.width / 2 + lean * k * k + ex * 4), y = Math.round(f.y - oy + 90 + bob - image.height * up + ey * 4);
     g.color(255, 170, 20, 45); g.fill(x - 28, y - 12, 56, 24);
     g.color(255, 190, 30, 90); g.fill(x - 20, y - 8, 40, 16);

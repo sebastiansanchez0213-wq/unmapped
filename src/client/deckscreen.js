@@ -102,16 +102,6 @@ export class DeckScreen {
       if (close) this.tab = -1;
       return commands;
     }
-    if (pressed.has('tab')) {
-      this.tab = 0;
-      still();
-      return commands;
-    }
-    if (pressed.has('q') || input.clicks.some(c => inRect(c, Hud.sideTabRect(prefs.sidebar)))) { // the sidebar tab
-      prefs.sidebar = !prefs.sidebar;
-      savePrefs();
-    }
-    if (pressed.has('f')) this.followNext(state);
     if (state.landed && (pressed.has('j') || (this.planet.notes && pressed.has('escape')))) this.planet.notes = !this.planet.notes;
 
     commands.push(...moveInput(input, state, player, m => ({ x: m.x + this.cameraX, y: m.y + this.cameraY }))); // Z and C work aboard too
@@ -264,11 +254,10 @@ export class DeckScreen {
     const clock = state.tick;
     const g = new G(ctx);
     ctx.imageSmoothingEnabled = false;
-    // in flight the view stops at the deck's edges and leaves room for the side panel; on the ground it is
-    // centred on you, as it is outside. It eases from one to the other as the ground comes in.
+    // in flight the view stops at the deck's edges; on the ground it is centred on you, as it is outside. It eases from one to the other as the ground comes in.
     this.touchdown = state.landed ? Math.min(1, this.touchdown + 0.012) : 0;
     const k = this.touchdown * this.touchdown * (3 - 2 * this.touchdown);
-    const flyX = Math.max(-Hud.SIDE, Math.min(D.MAP_W - W, player.x - PLAYER_X));
+    const flyX = Math.max(0, Math.min(D.MAP_W - W, player.x - W / 2));
     const flyY = Math.max(0, Math.min(D.MAP_H - H, player.y - H / 2));
     const cx = Math.round(flyX + (player.x - W / 2 - flyX) * k);
     const cy = Math.round(flyY + (player.y - H / 2 - flyY) * k);
@@ -308,9 +297,6 @@ export class DeckScreen {
       this.planet.drawBanner(g, state);
     } else {
       if (!state.school) this.drawFlight(g, state);
-      Hud.plan(g, state, me, W - 176, H - 66 - Math.trunc(D.MAP_H / 42) + 58, 42, clock);
-      if (prefs.sidebar) Hud.sidePanel(g, state, clock, this.hallName(deck, player), this.roomName(deck, player), alerts, this.tracked(state), code);
-      Hud.sideTab(g, prefs.sidebar, alerts);
     }
 
     if (player.area === 'deck' && !this.game && this.tab < 0) hudMoves(ctx, state, player);
@@ -353,19 +339,6 @@ export class DeckScreen {
     if (s >= 0) return `E: ${C.actionName(state, s)}`;
     if (state.landed) return 'WALK: WASD / ARROWS  (SHIFT: FASTER)';
     return C.braced(state, player) ? 'PUSH OFF (SHIFT: HARDER)' : 'FLOATING...';
-  }
-
-  hallName(deck, p) {
-    const m = deck.mains.findIndex(r => D.inside(r, 0, p.x, p.y));
-    if (m >= 0) return D.MAIN_NAME[m];
-    return p.x < deck.mains[1].x ? 'STERN' : p.x < deck.mains[2].x ? 'MIDSHIPS' : 'BOW';
-  }
-
-  roomName(deck, p) {
-    const side = deck.sides.findIndex(r => D.inside(r, 0, p.x, p.y));
-    if (side >= 0) return D.SIDE_NAME[side];
-    const bay = D.bayAt(deck, p.x, p.y);
-    return bay >= 0 ? D.ROOM[bay] : deck.mains.some(r => D.inside(r, 0, p.x, p.y)) ? 'PASSAGE' : 'DOORWAY';
   }
 
   /** What the ship is doing out there, in the corner. */

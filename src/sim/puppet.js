@@ -18,16 +18,16 @@ export const FLOOR = { x0: -440, x1: 440, y0: -90, y1: 270 }; // where you can s
 const WIDE = { x0: -450, x1: 450, y0: -250, y1: 260 }; // the memories have the whole screen
 export const MEMORIES = ['pause', 'shokking', 'maw', 'bug', 'inkbeard'];
 export const CURTAIN = { x: DOOR[0], y: DOOR[1] }; // the door of the Grand Theatre, where you wake him
-export const HEARTS = 3, STRING_TICKS = 100, INTRO = 170;
+export const HEARTS = 3, STRING_BLOWS = 3, INTRO = 170; // (blows to break a string)
 // The opening cutscene: first the worlds on their strings, then he comes down and takes your powers, then he looms.
 export const PROLOGUE = 660, CINE = PROLOGUE + 540 + 420;
 // The weakness: three sandbags hang over the stage. Pull the rope at a peg (E) and its bag comes down that line. It
 // takes a moment to fall, so pull before whoever you want is under it. A bag is hauled up again after a while.
 export const PEGS = [-280, 0, 280], PEG_Y = 200, HANG_Y = -250, FALL = 24, BAG_HIT = 55, RELOAD = 220;
 export const HELPER_HP = 3;// The acts, in order. `kind` says what is on the stage; for a duel, `set` is which of his own attacks he uses.
-const LEAD = 'LEAD HIM UNDER A SANDBAG, THEN PULL ITS ROPE (E)';
+const LEAD = 'WHEN HE COMES CLOSE, HIT HIM (E)';
 export const PHASES = [
-  { kind: 'troupe', name: 'MIRTH AND WOE', hp: HELPER_HP * 2, line: 'The curtain stirs. Meet my helpers. They love to hold things.', hint: 'PULL A ROPE (E) AS A MASK PASSES UNDER ITS SANDBAG' },
+  { kind: 'troupe', name: 'MIRTH AND WOE', hp: HELPER_HP * 2, line: 'The curtain stirs. Meet my helpers. They love to hold things.', hint: 'GET CLOSE TO A MASK AND HIT IT (E)' },
   { kind: 'duel', set: 0, name: 'THE PUPPET MASTER STEPS OUT', hp: 3, line: 'You broke them. Very well. I will end you MYSELF.', hint: LEAD },
   { kind: 'pause', name: 'BACK ON TEMPUS: THE PAUSE', hp: 3, line: 'Remember the day time stopped?', hint: '' },
   { kind: 'shokking', name: 'BACK ON FLESHENG: THE SHOKKING', hp: 3, line: 'Remember what swam in the blood?', hint: '' },
@@ -36,7 +36,7 @@ export const PHASES = [
   { kind: 'duel', set: 2, name: 'THE PUPPET MASTER', hp: 3, line: 'No little doll walks off my stage.', hint: LEAD },
   { kind: 'bug', name: 'BACK ON CIRCUITRA: THE BUG', hp: 1, line: 'Remember what was eating the machine?', hint: '' },
   { kind: 'inkbeard', name: 'BACK ON THE ACID SEA: CAPTAIN INKBEARD', hp: 3, line: 'Remember the captain who would not drown?', hint: '' },
-  { kind: 'finale', name: 'THE PUPPET MASTER', hp: 5, line: 'No more memories. Now YOU dance.', hint: 'CUT THE FOUR STRINGS (HOLD E)' },
+  { kind: 'finale', name: 'THE PUPPET MASTER', hp: 5, line: 'No more memories. Now YOU dance.', hint: 'HIT THE FOUR STRINGS (E)' },
 ];export const MASK = { x: 0, y: -150 }; // where his face comes out of the curtains, from the middle
 export const MOUTH = 48; // its mouth, from there
 export const kind = b => PHASES[b.phase].kind;
@@ -70,7 +70,7 @@ export function startPhase(ws, phase) {
   const act = PHASES[phase].kind;
   const intro = act === 'duel' ? 120 : INTRO;
   const roped = act === 'troupe' || act === 'duel';
-  Object.assign(b, { bags: roped ? PEGS.map(() => ({ s: 'up', t: 0, y: 0 })) : null, me: act === 'duel' ? { x: 0, y: MASK.y, s: 'enter', t: 0, tx: 0, ty: 0 } : null, phase, hp: PHASES[phase].hp, t: -intro, haz: [], open: 0, spot: [0, -20], burst: null, did: null, caught: null, cut: STRINGS.map(() => false), held: STRINGS.map(() => 0) });
+  Object.assign(b, { bags: null, me: act === 'duel' ? { x: 0, y: MASK.y, s: 'enter', t: 0, tx: 0, ty: 0 } : null, phase, hp: PHASES[phase].hp, t: -intro, haz: [], open: 0, spot: [0, -20], burst: null, did: null, caught: null, cut: STRINGS.map(() => false), held: STRINGS.map(() => 0) });
   // the memories run the real fights: the Pause with a third of its clock already wound, the Soulmaw
   b.real = act === 'pause' ? Object.assign(Pause.spawn(ARENA.x, ARENA.y), { state: Pause.IDLE }) : null;
   b.wind = Pause.WIND_TOTAL / 3;
@@ -246,6 +246,11 @@ export function puppetTarget(ws, player) {
     const i = STRINGS.findIndex((s, k) => !b.cut[k] && dist(player, at(s)) <= 75);
     return i < 0 ? null : { string: i, ...at(STRINGS[i]) };
   }
+  if (b.helpers) { // the two masks: hit them
+    const k = b.helpers.findIndex(h => h.hp > 0 && dist(player, at([h.x, h.y])) <= 110);
+    if (k >= 0) return { helper: k, ...at([b.helpers[k].x, b.helpers[k].y]) };
+  }
+  if (b.me) return b.me.s !== 'rest' && b.me.s !== 'enter' && dist(player, at([b.me.x, b.me.y])) <= 95 ? { strike: true, ...at([b.me.x, b.me.y]) } : null;
   return b.open > 0 && dist(player, at(b.spot)) <= 85 ? { strike: true, ...at(b.spot) } : null;
 }
 
@@ -256,6 +261,8 @@ export function puppetUse(state, ws, player, out) {
   else if (t.struggle) player.puppet.grip.t -= STRUGGLE;
   else if (t.rope !== undefined) Object.assign(ws.puppet.bags[t.rope], { s: 'fall', t: 0, y: ws.puppet.me ? Math.round(ws.puppet.me.y) : -60 });
   else if (t.strike) strike(state, ws, out);
+  else if (t.helper !== undefined) hitHelper(ws, Object.values(state.players).filter(c => c.puppet), t.helper);
+  else if (t.string !== undefined) hitString(ws, Object.values(state.players).filter(c => c.puppet), t.string);
   else if (t.core) {
     const f = ws.puppet.maw;
     f.hits++;
@@ -729,9 +736,42 @@ function hunt(state, ws, b, p) {
   b.next = attack(state, b, p, k, f) + 12;
 }
 
+/** A blow on one of the masks. True if that was the last of them, and he comes out. */
+function hitHelper(ws, cast, k) {
+  const b = ws.puppet, helper = b.helpers[k];
+  helper.hp--;
+  helper.hurt = 30;
+  b.hp--;
+  if (helper.hp <= 0) {
+    for (const a of helper.tent) Object.assign(a, { s: 'rest', t: 0, who: null });
+    line(ws, `${HELPERS[k]} IS BROKEN!`, 150);
+  }
+  for (const c of cast) say(c, helper.hp > 0 ? `${HELPERS[k]} IS HIT! (${helper.hp} LEFT)` : `${HELPERS[k]} FALLS APART`);
+  if (b.hp > 0) return false;
+  for (const c of cast) { c.puppet.hp = HEARTS; delete c.puppet.grip; }
+  startPhase(ws, b.phase + 1);
+  return true;
+}
+/** A blow on one of the four strings that hold him up. */
+function hitString(ws, cast, i) {
+  const b = ws.puppet;
+  b.hurt = 14;
+  if (++b.held[i] < STRING_BLOWS) return;
+  b.cut[i] = true;
+  b.haz = [];
+  b.t = 0;
+  b.hurt = 40;
+  b.next = 60;
+  const left = b.cut.filter(c => !c).length;
+  for (const c of cast) say(c, left ? `A STRING SNAPS! (${left} LEFT)` : 'THE LAST STRING SNAPS: HE FALLS');
+  if (!left) { b.spot = [0, 40]; line(ws, 'NO! Without them I... STRIKE HIM (E)', 200); }
+  else line(ws, ['That one was HOPE. Keep it.', 'You cut what I gave you!', 'Stop. STOP. Dance for me!'][3 - left] ?? '', 160);
+}
+
 /** The bags: falling, striking, and hauled up again. True if one of them ended the act. */
 function bags(state, ws, cast, out) {
   const b = ws.puppet;
+  if (!b.bags) return false;
   for (const [i, bag] of b.bags.entries()) {
     if (bag.s === 'up') continue;
     bag.t++;
@@ -754,20 +794,7 @@ function bags(state, ws, cast, out) {
     }
     const k = b.helpers.findIndex(h => h.hp > 0 && Math.abs(h.x - PEGS[i]) <= BAG_HIT);
     if (k < 0) { miss(); continue; }
-    const helper = b.helpers[k];
-    helper.hp--;
-    helper.hurt = 30;
-    b.hp--;
-    if (helper.hp <= 0) {
-      for (const a of helper.tent) Object.assign(a, { s: 'rest', t: 0, who: null });
-      line(ws, `${HELPERS[k]} IS BROKEN!`, 150);
-    }
-    for (const c of cast) say(c, helper.hp > 0 ? `${HELPERS[k]} IS HIT! (${helper.hp} LEFT)` : `${HELPERS[k]} FALLS APART`);
-    if (b.hp <= 0) { // both gone: he comes out
-      for (const c of cast) { c.puppet.hp = HEARTS; delete c.puppet.grip; }
-      startPhase(ws, b.phase + 1);
-      return true;
-    }
+    if (hitHelper(ws, cast, k)) return true;
   }
   return false;
 }
@@ -807,21 +834,6 @@ export function puppetTick(state, ws, out) {
     if (bags(state, ws, cast, out)) return;
   } else if (b.cut.includes(false)) {
     jest(state, b, p, ALL);
-    STRINGS.forEach((s, i) => {
-      if (b.cut[i]) return;
-      const cutter = cast.find(c => c.keys?.e && !c.puppet.grip && dist(c, at(s)) <= 75);
-      if (!cutter) { b.held[i] = Math.max(0, b.held[i] - 1); return; }
-      if (++b.held[i] < STRING_TICKS) return;
-      b.cut[i] = true;
-      b.haz = [];
-      b.t = 0;
-      b.hurt = 40;
-      b.next = 60;
-      const left = b.cut.filter(c => !c).length;
-      for (const c of cast) say(c, left ? `A STRING SNAPS! (${left} LEFT)` : 'THE LAST STRING SNAPS: HE FALLS');
-      if (!left) { b.spot = [0, 40]; line(ws, 'NO! Without them I... STRIKE HIM (E)', 200); }
-      else line(ws, ['That one was HOPE. Keep it.', 'You cut what I gave you!', 'Stop. STOP. Dance for me!'][3 - left] ?? '', 160);
-    });
   } else { // fallen: he lies open, then gathers himself and lashes out
     const turn = b.t % 460;
     if (turn < 200 || b.helpless) b.open = Math.max(1, 200 - turn); // (skipped to the end: he cannot get up)

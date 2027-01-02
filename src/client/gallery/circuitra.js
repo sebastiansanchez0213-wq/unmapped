@@ -36,7 +36,6 @@ export default [
   ]],
   ['THE BUG IN THE VAULT', BOARD, [
     bug('THE BUG', {}), bug('THE BUG, STUNNED', { stunT: 200 }), bug('BUG COPY', { copy: true }),
-    desk('BACKUP ZIP', { backups: [{ x: 300, y: 100, binned: false }] }, [268, 80, 64, 46]), desk('RECYCLE BIN', {}, [496, 264, 72, 76]), desk('RECYCLE BIN, FULL', { binHasBug: true, stunT: 60 }, [494, 256, 76, 100], { n: 4, every: 6 }),
     desk('ERROR WINDOW', { popups: [{ x: 100, y: 100, w: 118, h: 54, open: true, text: 'ERROR 0X0F' }] }, [100, 100, 122, 58]), desk('WINDOW ABOUT TO OPEN', { popups: [{ x: 100, y: 100, w: 118, h: 54, open: false }] }, [100, 100, 118, 54], { n: 2, every: 8 }),
     desk('CAPTCHA WINDOW', { captcha: { word: 'qzxv', typed: 'q', t: 220 } }, [150, 150, 304, 92]), desk('YOUR MOUSE ARROW', { mx: 300, my: 100 }, [299, 99, 26, 38]),
     desk('GHOST MOUSE ARROW', { ghostOn: true, gx: 300, gy: 100, trail: Array.from({ length: 150 }, () => [300, 100]) }, [299, 99, 18, 26]),

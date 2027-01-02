@@ -1,5 +1,5 @@
-// THE BUG (BugDesktop.java): the boss inside Circuitra's vault. You are the mouse on an old desktop. Fix the three
-// broken lines of code, or get the bug and its backups into the recycle bin and empty it. It is played on this
+// THE BUG (BugDesktop.java): the boss inside Circuitra's vault. You are the mouse on an old desktop. Click the bug
+// until it is dead: its tricks get nastier as it weakens, and the broken code heals as it does. It is played on this
 // player's own screen; only the result goes back to the planet.
 
 import { rounded } from './solid.js';
@@ -9,7 +9,7 @@ import { sfx } from './audio.js';
 import { rgb } from './g.js';
 import { picture, tone, rect, raw, line } from './dots.js';
 
-const W = 600, H = 400;
+const W = 600, H = 400, HITS = 24; // (clicks on it to kill it)
 const CODE_X = 24, CODE_Y = 40, CODE_W = 300, CODE_H = 196, BIN_X = 532, BIN_Y = 300;
 const CODE = ['void heartbeat() {', '  int pulse = 0;', '  while (alive) {', '    pulse = pluse + 1;', '    if (pulse > 60) rest();', '    retrun pulse;', '  }', '  sytem.wake(ROOT);', '}'];
 const BUG_LINE = [3, 5, 7], WRONG = ['pluse', 'retrun', 'sytem'], RIGHT = ['pulse', 'return', 'system'];
@@ -22,8 +22,8 @@ export class BugDesktop {
     Object.assign(this, {
       t: 0, lives: 7, captcha: null, mirror: 0, hurtCool: 0, clicks: 0, clickT: 0, stunT: 0, typing: -1, typed: '', shake: 0, endT: 0, won: false, lost: false,
       fixed: [false, false, false], mx: W / 2, my: H / 2, bx: 420, by: 140, bvx: 0, bvy: 0, dragging: false, binHasBug: false,
-      backups: [{ x: 470, y: 60, binned: false }], dragBackup: -1, glitches: [], trail: [], ghostOn: false, gx: -100, gy: -100,
-      msg: 'YOU ARE THE MOUSE. DELETE THE BUG!', msgT: 200, wasDown: false,
+      backups: [], dragBackup: -1, hits: 0, glitches: [], trail: [], ghostOn: false, gx: -100, gy: -100,
+      msg: 'YOU ARE THE MOUSE. HIT THE BUG!', msgT: 200, wasDown: false,
       popups: [], copies: [], specials: 0, nextSpecial: 300, bot: false,
     });
     sfx('glint', 90);
@@ -31,19 +31,20 @@ export class BugDesktop {
 
   say(text) { this.msg = text; this.msgT = 150; }
   win(text) { this.won = true; this.msg = text; this.msgT = 999; sfx('victory', 100); }
-  backupsLeft() { return this.backups.filter(b => !b.binned).length; }
 
-  emptyBin() {
-    sfx('crumble', 90);
-    this.backups = this.backups.filter(b => !b.binned);
-    if (!this.binHasBug) return this.say('BACKUPS DELETED');
-    if (this.backupsLeft() > 0) {
-      const b = this.backups.shift();
-      Object.assign(this, { binHasBug: false, stunT: 0, bx: b.x, by: b.y });
-      sfx('roar', 80);
-      return this.say('RESTORED FROM BACKUP.ZIP! BIN THE BACKUPS FIRST');
-    }
-    this.win('THE BUG IS DELETED. THE RECYCLE BIN IS EMPTY.');
+  /** A blow: it flinches off, and a line of the heart's code heals with every third of it. */
+  hitBug(mx, my) {
+    this.hits++;
+    this.stunT = 30;
+    this.shake = 8;
+    this.bvx = (this.bx - mx) * 0.25 + (Math.random() - 0.5) * 6;
+    this.bvy = (this.by - my) * 0.25 + (Math.random() - 0.5) * 6;
+    sfx('hit', 60);
+    this.fixed = this.fixed.map((_, i) => this.hits >= (i + 1) * HITS / 3);
+    this.ghostOn = this.hits >= HITS / 3;
+    if (this.hits >= HITS) return this.win('SEGMENTATION FAULT. THE BUG IS DELETED.');
+    if (this.hits % (HITS / 4) === 0) this.special();
+    this.say(`HIT! ${HITS - this.hits} TO GO`);
   }
 
   /**
@@ -114,21 +115,12 @@ export class BugDesktop {
     const at = (x, y) => ({ x: x * VIEW_W / W, y: y * VIEW_H / H });
     const input = { held: new Set(), pressed: new Set(), clicks: [], downs: [], mouse: { ...at(8, 8), down: false, inside: true } };
     this.bot = true; // (auto play is not hurt by the bug's tricks, as nothing is in the second round)
-    const i = this.fixed.indexOf(false);
     const pop = this.popups.find(p => p.open);
     if (this.captcha && this.t % 6 === 0) { input.pressed.add(this.captcha.word[this.captcha.typed.length]); return input; }
-    if (pop && !this.won && !this.lost && this.t % 8 === 0) { // the error windows first: their X
-      const x = at(pop.x + pop.w - 8, pop.y + 8);
-      input.downs.push(x);
-      Object.assign(input.mouse, x);
-      return input;
-    }
-    if (this.won || this.lost || i < 0 || this.t % 8) return input;
-    if (this.typing !== i) {
-      const line = at(CODE_X + 60, lineY(BUG_LINE[i]) + 3);
-      input.downs.push(line);
-      Object.assign(input.mouse, line);
-    } else input.pressed.add(this.typed.length < RIGHT[i].length ? RIGHT[i][this.typed.length] : 'enter');
+    if (this.won || this.lost || this.t % 8) return input;
+    const x = pop ? at(pop.x + pop.w - 8, pop.y + 8) : at(this.bx, this.by); // the error windows first, then the bug
+    input.downs.push(x);
+    Object.assign(input.mouse, x);
     return input;
   }
 
@@ -184,55 +176,13 @@ export class BugDesktop {
       else sfx('deny', 50);
     }
     if (press && pop < 0) {
-      if ((this.binHasBug || this.backups.some(b => b.binned)) && mx > BIN_X - 34 && mx < BIN_X + 34 && my > BIN_Y + 40 && my < BIN_Y + 56) {
-        this.emptyBin();
-        return undefined;
-      }
-      for (let i = 0; i < 3; i++) {
-        if (!this.fixed[i] && mx > CODE_X + 6 && mx < CODE_X + CODE_W - 6 && Math.abs(my - lineY(BUG_LINE[i]) - 3) < 7) { this.typing = i; this.typed = ''; sfx('select', 60); }
-      }
-      this.backups.forEach((b, i) => { if (!b.binned && Math.abs(mx - b.x) < 20 && Math.abs(my - b.y) < 22) this.dragBackup = i; });
       const copy = this.copies.findIndex(c => Math.abs(mx - c.x) < 44 && Math.abs(my - c.y) < 38);
-      if (this.dragBackup < 0 && copy >= 0) {
+      if (copy >= 0) {
         this.copies.splice(copy, 1);
         sfx('hit', 60);
         this.say(this.copies.length ? 'A COPY POPPED' : 'ALL THE COPIES ARE GONE');
-      } else if (this.dragBackup < 0 && !this.binHasBug && Math.abs(mx - this.bx) < 48 && Math.abs(my - this.by) < 42) {
-        if (this.stunT > 0) this.dragging = true;
-        else {
-          this.clicks++;
-          this.clickT = 90;
-          sfx('hit', 60);
-          this.bvx += (this.bx - mx) * 0.08;
-          this.bvy += (this.by - my) * 0.08;
-          if (this.clicks >= 6) { this.stunT = 300; this.clicks = 0; this.ghostOn = true; this.copies = []; this.mirror = 0; sfx('slam', 80); this.say('STUNNED! DRAG IT TO THE RECYCLE BIN'); }
-          else this.say(`CLICK ${6 - this.clicks} MORE TIMES, FAST!`);
-        }
-      }
+      } else if (Math.abs(mx - this.bx) < 48 && Math.abs(my - this.by) < 42) this.hitBug(mx, my);
     }
-    if (this.dragBackup >= 0) {
-      const b = this.backups[this.dragBackup];
-      b.x = mx;
-      b.y = my;
-      if (release || !input.mouse.down) {
-        if (overBin(mx, my)) { b.binned = true; sfx('pickup', 70); this.say('BACKUP IN THE BIN'); }
-        this.dragBackup = -1;
-      }
-    }
-    if (this.dragging) {
-      this.bx = mx;
-      this.by = my;
-      if (release || !input.mouse.down) {
-        this.dragging = false;
-        if (overBin(mx, my)) {
-          this.binHasBug = true;
-          sfx('slam', 90);
-          this.say(this.backupsLeft() > 0 ? 'IN THE BIN! BUT A BACKUP.ZIP IS STILL OUT. BIN IT TOO, THEN EMPTY' : 'IN THE BIN! CLICK EMPTY, QUICK!');
-          this.stunT = Math.max(this.stunT, 600);
-        }
-      }
-    }
-
     if (this.binHasBug) {
       if (--this.stunT <= 0) { Object.assign(this, { binHasBug: false, bx: BIN_X, by: BIN_Y - 40, bvy: -4 }); sfx('roar', 80); this.say('IT CLIMBED OUT OF THE BIN!'); }
     } else if (!this.dragging) {
@@ -246,11 +196,6 @@ export class BugDesktop {
         const v = Math.hypot(this.bvx, this.bvy);
         if (v > speed) { this.bvx *= speed / v; this.bvy *= speed / v; }
         if (this.t % 150 === 0) this.glitches.push({ x: this.bx, y: this.by, life: 240 });
-        if (this.t % 1800 === 900 && this.backupsLeft() < 1) {
-          this.backups.push({ x: 40 + Math.random() * 500, y: 260 + Math.random() * 60, binned: false });
-          this.say('THE BUG MADE A BACKUP!');
-          sfx('blip', 70);
-        }
       }
       this.bx = Math.max(50, Math.min(W - 50, this.bx + this.bvx));
       this.by = Math.max(50, Math.min(H - 60, this.by + this.bvy));
@@ -300,16 +245,10 @@ export class BugDesktop {
       }
       g.text(line.toUpperCase(), CODE_X + 10 + sx, lineY(i) + sy, 1, colour);
     });
-    g.text('CLICK A RED LINE TO FIX IT', CODE_X + 10 + sx, CODE_Y + CODE_H - 14 + sy, 1, rgb(150, 200, 190));
-    // the recycle bin
-    const binned = this.binHasBug || this.backups.some(b => b.binned);
-    g.color(200, 210, 220); g.fill(BIN_X - 22, BIN_Y - 26, 44, 52);
-    g.color(150, 160, 170);
-    for (let k = 0; k < 4; k++) g.fill(BIN_X - 16 + k * 10, BIN_Y - 20, 4, 42);
-    g.color(120, 130, 140); g.fill(BIN_X - 26, BIN_Y - 32, 52, 7);
-    if (binned) { g.color(60, 200, 80); g.fill(BIN_X - 20, BIN_Y - 36 - (this.binHasBug ? Math.trunc(Math.abs(Math.sin(t * 0.3) * 6)) : 0), 40, 8); }
-    g.shadowed('RECYCLE BIN', BIN_X - 33, BIN_Y + 30, 1, '#fff');
-    if (binned) { g.color(190, 60, 60); g.fill(BIN_X - 34, BIN_Y + 40, 68, 16); g.text('EMPTY', BIN_X - 14, BIN_Y + 45, 1, '#fff'); }
+    g.text(`HIT THE BUG: ${Math.max(0, HITS - this.hits)}`, CODE_X + 10 + sx, CODE_Y + CODE_H - 14 + sy, 1, rgb(150, 200, 190));
+    // how much of it is left
+    g.color(20, 12, 20); g.fill(W - 200, 12, 180, 14);
+    g.color(236, 70, 90); g.fill(W - 197, 15, Math.round(174 * Math.max(0, HITS - this.hits) / HITS), 8);
     for (const b of this.backups) {
       if (b.binned) continue;
       g.color(240, 220, 120); g.fill(b.x - 14, b.y - 18, 28, 30);

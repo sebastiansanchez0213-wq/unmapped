@@ -1,6 +1,7 @@
 // The Puppet Master: his great stage on the map, the fight (his theatre and the three worlds he throws you back to),
 // its warnings and attacks, and heaven's gates for afterwards. Nothing in it is round, and everything has a dark outline.
 
+import { toYou } from './model3d.js';
 import { VIEW_W as W, VIEW_H as H } from '../sim/space.js';
 import * as P from '../sim/puppet.js';
 import { hash } from '../sim/smallplanet.js';
@@ -457,7 +458,7 @@ function oldBoss(g, b, act, clock) {
     BugDesktop.prototype.drawBug.call({ stunT: open ? 1 : 0, t: clock }, g, 0, 0);
     g.ctx.restore();
   } else {
-    const image = captain(Math.floor(clock / 14) % 4, open ? 0 : f.n >= 2 ? 2 : 1), w = image.width * 0.5, h = image.height * 0.5;
+    const image = captain(Math.floor(clock / 14) % 4, open ? 0 : f.n >= 2 ? 2 : 1, toYou('inkmemory', x, y, 0.04)), w = image.width * 0.5, h = image.height * 0.5;
     const bob = open ? 26 : Math.round(Math.sin(clock * 0.05) * 6);
     g.ctx.imageSmoothingEnabled = false;
     g.ctx.globalAlpha = hurt ? 0.5 : 1;
@@ -700,7 +701,7 @@ function boss(g, b, clock) {
     backstage(g, SLIT);
     curtains(g, b, clock, SLIT);
     if (tail > 4) diamond(g, x, snap(MY + me.y + 74), 56, 11, [0, 0, 0, 120]);
-    const at = ghost(g, x, y, CHEST, pose, { clock, turn, from: m.from, age: clock - m.since, tail, hurt: b.hurt, cracks: P.PHASES[b.phase].set, dim: pose === 'dazed', quick: pose === 'lunge' ? 2 : 4 });
+    const at = ghost(g, x, y, CHEST, pose, { clock, turn, from: m.from, age: clock - m.since, tail, hurt: b.hurt, cracks: P.PHASES[b.phase].set, dim: pose === 'dazed', quick: pose === 'lunge' ? 2 : 4, yaw: toYou('puppet', x, y + 40 * CHEST, 0.05) });
     m.reach = at.tips[turn < 0 ? 0 : 1];
     if (me.s === 'rest') g.label('DAZED', x, MY + me.y + 84, 2, rgb(255, 236, 170));
     return;
@@ -714,7 +715,7 @@ function boss(g, b, clock) {
     return;
   }
   const hx = snap(MX + shake), hy = snap(MY + P.MASK.y + RISE + bob);
-  const { hands } = ghost(g, hx, hy, S, down ? 'pull' : 'hung', { clock, cracks: 3, hurt: b.hurt, slack: down ? null : [b.cut[0], b.cut[1]] });
+  const { hands } = ghost(g, hx, hy, S, down ? 'pull' : 'hung', { clock, cracks: 3, hurt: b.hurt, slack: down ? null : [b.cut[0], b.cut[1]], yaw: toYou('puppet', hx, hy + 40 * S, 0.04) });
   P.STRINGS.forEach(([x, y], i) => { // the strings that hold him up
     const ax = MX + x, ay = MY + y, way = x < 0 ? -1 : 1, fx = i < 2 ? hands[i][0] : hx + way * 40, fy = i < 2 ? hands[i][1] - 16 : hy + 96; // two by his hands, two by his tail
     if (down) return;
@@ -732,9 +733,9 @@ function boss(g, b, clock) {
     diamond(g, ax, ay, 8, 8, [90, 40, 20]);
     if (b.held[i] > 0) {
       g.color(0, 0, 0, 180); g.fill(ax - 24, ay - 30, 48, 8);
-      g.color(150, 255, 160); g.fill(ax - 23, ay - 29, 46 * b.held[i] / P.STRING_TICKS, 6);
+      g.color(150, 255, 160); g.fill(ax - 23, ay - 29, 46 * b.held[i] / P.STRING_BLOWS, 6);
     }
-    if (b.t >= 0) g.label('HOLD E', ax, ay + 22, 1, rgb(255, 236, 170));
+    if (b.t >= 0) g.label('HIT IT (E)', ax, ay + 22, 1, rgb(255, 236, 170));
   });
 }
 // ---- MIRTH and WOE and their tentacles ----

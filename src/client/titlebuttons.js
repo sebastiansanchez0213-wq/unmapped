@@ -1,86 +1,106 @@
-// The title screen's buttons, each a thing from space: a rocket, a satellite, an asteroid, a comet. Square dots.
+// The title screen's buttons, each a plain little thing hung in space: a lamp module, a satellite, a crate, a radio relay. They
+// sway, so that you see their sides; pointed at, they swing round further and light up.
 
 import { drawText, textWidth } from './pixeltext.js';
+import { view, ball, box, rod, tones } from './model3d.js';
 
 const D = 4;
 /** Where each one floats (they are not in a row, and are not meant to be). */
-export const SPOTS = { PLAY: [96, 486, 300, 80], SETTINGS: [414, 538, 232, 56], TUTORIAL: [556, 450, 208, 72], UPDATES: [676, 546, 224, 56], 'TEST MODE': [398, 468, 148, 40] };
+export const SPOTS = { PLAY: [92, 478, 272, 96], SETTINGS: [420, 532, 240, 72], TUTORIAL: [576, 432, 216, 84], UPDATES: [722, 530, 176, 84], 'TEST MODE': [56, 410, 150, 44] };
 
 const rnd = (a, b = 0) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
-const shade = (hex, k) => `rgb(${[1, 3, 5].map(i => Math.max(0, Math.min(255, Math.round(parseInt(hex.slice(i, i + 2), 16) * k)))).join(',')})`;
+const T = Object.fromEntries(Object.entries({ hull: '#d9672c', hullLit: '#f4844a', seam: '#a8481f', cream: '#e8dcc0', shade: '#bfae8c', iron: '#6c7288', rib: '#50566c', glass: '#6fe3ff', shine: '#d8f8ff',
+  sat: '#5d68ac', satLit: '#7c8ad8', satSeam: '#444c86', panel: '#2b4a9a', panelLit: '#3f66c4', glint: '#5f86d8', cell: '#162458', foil: '#c89a3c', foilLit: '#eccb6a', red: '#ff6a4e', out: '#5a2c34', on: '#8aff9a',
+  wood: '#8a7040', woodLit: '#ac9056', grain: '#766036', plank: '#55431f', teal: '#25929e', tealLit: '#3fc0c8', tealSeam: '#176470', dark: '#141020', gold: '#c9a024', plate: '#3c341c', plateLit: '#6a5a2c' }).map(([n, v]) => [n, tones(v)]));
 
-/** A lump of one colour from its shape: dark edge, lit from above, shaded below. */
-function body(g, w, h, is, colour) {
-  for (let j = -1; j <= h; j++) for (let i = -1; i <= w; i++) {
-    if (!is(i, j)) { if (is(i - 1, j) || is(i + 1, j) || is(i, j - 1) || is(i, j + 1)) { g.fillStyle = '#07060e'; g.fillRect(i, j, 1, 1); } continue; }
-    const k = !is(i, j - 1) ? 1.5 : !is(i, j - 2) ? 1.25 : !is(i, j + 1) ? 0.5 : !is(i, j + 2) || !is(i + 1, j) ? 0.68 : rnd(i, j) > 0.93 ? 0.9 : 1;
-    g.fillStyle = shade(colour, k); g.fillRect(i, j, 1, 1);
-  }
-}
-const box = (g, c, x, y, w = 1, h = 1) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
+/** The same part, painted dot by dot by f(x, y, z). */
+const tex = (part, f) => Object.assign(part, { skin: (x, y, z) => [f(x, y, z)] });
+const near = (v, w, r = 0.6) => Math.abs(v - w) < r;
+const speck = (x, y, often = 0.9) => rnd(Math.floor(x), Math.floor(y)) > often;
+const every = (v, n, w = 1) => (((v % n) + n) % n) < w;
 
-const SHAPES = {
-  PLAY(g, w, h, over, t) { // a rocket, lying on its side
-    const mid = h / 2;
-    for (let k = 0; k < (over ? 9 : 5); k++) { const len = 2 + rnd(k, Math.floor(t / 4)) * (over ? 7 : 4), y = 7 + k % 6; box(g, k % 3 ? '#ffb030' : '#fff0a0', 5 - len, y, len, 1); }
-    body(g, w, h, (i, j) => (i >= 5 && i < 10 && j >= 6 && j < 14), '#6c7288'); // the nozzle
-    body(g, w, h, (i, j) => (i >= 10 && i < 24 && ((j >= 0 && j < 3 && i < 15 + j * 4) || (j >= 17 && j < h && i < 15 + (h - 1 - j) * 4))), '#3f63c8'); // fins
-    body(g, w, h, (i, j) => (i >= 10 && i < 58 && j >= 3 && j < 17) || (i >= 58 && Math.abs(j + 0.5 - mid) < 7 * Math.sqrt(Math.max(0, 1 - (i - 58) / 16))), over ? '#f4703c' : '#d9572c');
-    box(g, '#f4ecd8', 15, 4, 3, 12); box(g, '#f4ecd8', 20, 4, 1, 12);
-    box(g, '#07060e', 57, 6, 8, 8); box(g, '#6fe3ff', 58, 7, 6, 6); box(g, '#e8fcff', 59, 8, 2, 2); // the porthole
-    return { x: 37, y: mid, scale: 4 };
-  },
-  SETTINGS(g, w, h, over, t) { // a satellite
-    for (const x of [0, 45]) {
-      body(g, w, h, (i, j) => i >= x && i < x + 13 && j >= 2 && j < h - 2, '#2b4a9a');
-      for (let i = x + 4; i < x + 13; i += 4) box(g, '#0c1638', i, 2, 1, h - 4);
-      box(g, '#0c1638', x, 6, 13, 1);
-      box(g, '#9fd0ff', x + 1 + (Math.floor(t / 10) % 3) * 4, 3, 2, 2);
+/** Each: [width, height in dots, how its parts are made, where the word goes (dots from the middle) and how big]. */
+const THINGS = {
+  PLAY: [76, 44, (over, beat) => {
+    const hull = over ? T.hullLit : T.hull;
+    const p = [tex(box(0, 0, 0, 22, 10, 8, hull, 'body'), (x, y) => {
+      const port = Math.hypot(Math.abs(x) - 17.5, y);
+      if (port < 2.4) return y > 0.6 && Math.abs(x) < 17.5 ? T.shine : T.glass;
+      if (port < 3.8) return T.iron;
+      if (near(Math.abs(y), 8.4, 0.8) && (near(Math.abs(x), 12.5, 0.8) || near(Math.abs(x), 20.4, 0.8))) return T.cream; // rivets
+      if (near(Math.abs(x), 14, 0.6) || near(y, 6.2, 0.6)) return T.seam; // where the plates meet
+      if (y < -6) return every(x + y, 6, 3) ? T.cream : T.seam; // a striped skirt
+      return speck(x, y) ? T.seam : hull;
+    }), tex(box(0, 11, 0, 17, 1, 6, T.cream, 'lid'), x => (every(x, 4) ? T.rib : T.cream))];
+    for (const s of [-1, 1]) {
+      p.push(tex(box(s * 24.5, 0, 0, 2.5, 7, 6, T.iron, `cap${s}`), (x, y) => (near(Math.abs(y), 5, 0.7) && near(Math.abs(x), 24.5, 0.7) ? T.cream : every(y, 4) ? T.rib : T.iron)));
+      p.push(tex(box(s * 28.5, 0, 0, 1.5, 4, 3.5, T.cream, `end${s}`), (x, y) => (Math.abs(y) < 1.8 ? T.dark : T.shade)));
     }
-    box(g, '#8a92ac', 13, 6, 3, 2); box(g, '#8a92ac', 42, 6, 3, 2);
-    body(g, w, h, (i, j) => i >= 15 && i < 43 && j >= 0 && j < h && Math.min(i - 15, 42 - i) + Math.min(j, h - 1 - j) >= 2, over ? '#7c8ad8' : '#5d68ac');
-    box(g, Math.floor(t / 18) % 2 ? '#ff6a4e' : '#6a2a24', 39, 2, 2, 2);
-    return { x: 29, y: h / 2, scale: 2 };
-  },
-  TUTORIAL(g, w, h, over) { // an asteroid
-    const is = (i, j) => {
-      const u = (i + 0.5 - w / 2) / (w / 2), v = (j + 0.5 - h / 2) / (h / 2), a = Math.atan2(v, u);
-      const lump = 0.86 + rnd(Math.floor((a + 4) * 3), 5) * 0.2 + rnd(Math.floor((a + 4) * 9), 6) * 0.06;
-      return Math.abs(u) ** 2.6 + Math.abs(v) ** 2.6 < lump ** 2.6;
-    };
-    body(g, w, h, is, over ? '#a8886c' : '#87705c');
-    for (const [x, y, s] of [[7, 5, 4], [40, 11, 5], [36, 3, 3], [12, 13, 3]]) { box(g, '#4a3c34', x, y, s, s - 1); box(g, '#c2a488', x, y + s - 1, s, 1); box(g, '#2e2520', x, y, s - 1, 1); }
-    return { x: w / 2, y: h / 2, scale: 2 };
-  },
-  UPDATES(g, w, h, over, t) { // a comet
-    for (let k = 0; k < 46; k++) {
-      const u = (rnd(k, 1) + t * (0.006 + rnd(k, 2) * 0.006)) % 1, x = 32 + u * 23, spread = (rnd(k, 3) - 0.5) * (h - 3) * (1 - u * 0.75), s = u < 0.35 ? 3 : u < 0.7 ? 2 : 1;
-      box(g, u < 0.3 ? '#bff8ff' : u < 0.65 ? '#4fc4d8' : '#22607c', Math.round(x), Math.round(h / 2 + spread), s, s);
+    p.push(...rod([-12, 12, 0], [-15, 17, 0], 0.9, 0.9, T.iron, 'aerial'), ball(-15, 17, 0, 1.9, 1.9, 1.9, T.cream, 'tip'), ball(13, 12.6, 2, 2, 2, 2, beat % 2 || over ? T.on : T.out, 'lamp'));
+    return p;
+  }, [0, 2], 4],
+  SETTINGS: [80, 38, (over, beat) => {
+    const body = over ? T.satLit : T.sat, panel = over ? T.panelLit : T.panel;
+    const p = [tex(box(0, 0, 0, 20, 8, 7, body, 'body'), (x, y) => {
+      if (y < -5) return speck(x * 1.3, y * 2, 0.6) ? T.foilLit : T.foil; // gold foil round its belly
+      if (near(Math.abs(y), 6, 0.7) && near(Math.abs(x), 18.2, 0.7)) return T.cream;
+      if (near(y, 5, 0.6) || near(y, -4.4, 0.6) || near(Math.abs(x), 16.5, 0.5)) return T.satSeam;
+      return speck(x, y) ? T.satSeam : body;
+    }), tex(box(0, 8.6, 0, 15, 1, 5, T.iron, 'lid'), x => (every(x, 5) ? T.dark : T.iron))];
+    for (const s of [-1, 1]) {
+      p.push(box(s * 22, 0, 0, 3, 1, 1, T.iron, 'arm'));
+      for (let i = 0; i < 3; i++) for (const y of [-4, 4]) {
+        const lit = (i + (y > 0) + beat) % 9 === 0;
+        p.push(tex(box(s * (26.5 + i * 3.6), y, 0, 1.5, 3.4, 1, panel, `panel${s}${i}${y}`), (x, v) => (lit ? T.glass : near(v, y, 0.45) ? T.cell : every(x + v, 5) ? T.glint : panel)));
+      }
     }
-    body(g, w, h, (i, j) => { const u = (i + 0.5 - 19) / 19, v = (j + 0.5 - h / 2) / (h / 2); return Math.abs(u) ** 3.2 + Math.abs(v) ** 3.2 < 1; }, over ? '#3fc0c8' : '#25929e');
-    return { x: 19, y: h / 2, scale: 2 };
-  },
-  'TEST MODE'(g, w, h, over) { // a hatch nobody should open
-    const is = (i, j) => i >= 0 && i < w && j >= 0 && j < h && Math.min(i, w - 1 - i) + Math.min(j, h - 1 - j) >= 2;
-    body(g, w, h, is, '#c9a024');
-    for (let j = 1; j < h - 1; j++) for (let i = 1; i < w - 1; i++) if (((i + j) >> 2) % 2) box(g, '#1c180c', i, j, 1, 1);
-    body(g, w, h, (i, j) => i >= 3 && i < w - 3 && j >= 2 && j < h - 2, over ? '#6a5a2c' : '#3c341c');
-    return { x: w / 2, y: h / 2, scale: 1 };
-  },
+    p.push(ball(16, 9.5, 2, 1.7, 1.7, 1.7, beat % 2 ? T.red : T.out, 'lamp'), ...rod([-14, 9, 0], [-17, 14, 0], 0.9, 0.9, T.iron, 'aerial'), ball(-17, 14, 0, 1.7, 1.7, 1.7, T.cream, 'tip'));
+    return p;
+  }, [0, 1], 3],
+  TUTORIAL: [60, 38, over => {
+    const wood = over ? T.woodLit : T.wood;
+    const planks = (x, y) => (every(y, 6) ? T.plank : Math.hypot(x + 12, y - 4) < 1.7 || Math.hypot(x - 9, y + 6) < 1.3 ? T.plank : rnd(Math.floor(x / 5), Math.floor(y * 1.3)) > 0.74 ? T.grain : wood);
+    const p = [tex(box(0, -1, 0, 23, 9, 8, wood, 'body'), planks), tex(box(0, 9.2, 0, 24, 1.4, 9, wood, 'lid'), (x, y, z) => (every(x, 8) ? T.plank : speck(x, z * 2, 0.82) ? T.grain : wood))];
+    for (const s of [-1, 1]) {
+      const strap = (x, y) => (every(y, 5) && near(x, s * 20.5, 0.7) ? T.cream : T.iron);
+      p.push(tex(box(s * 20.5, -1, 8.4, 1.5, 9, 0.5, T.iron, `strap${s}`), strap), box(s * 20.5, 10.8, 0, 1.5, 0.4, 9.2, T.iron, `strap${s}`));
+      p.push(box(s * 20.5, 8.2, 9.2, 2.5, 2, 0.5, T.cream, `clasp${s}`), box(s * 21.6, -8, 8.9, 2.4, 2.4, 0.5, T.rib, `corner${s}`));
+    }
+    return p;
+  }, [0, 3], 3],
+  UPDATES: [48, 52, (over, beat) => {
+    const teal = over ? T.tealLit : T.teal;
+    const p = [tex(box(0, -3, 0, 19, 9, 7, teal, 'body'), (x, y) => {
+      const u = y + 3;
+      if (near(Math.abs(u), 7.5, 0.7) && near(Math.abs(x), 17.4, 0.7)) return T.cream;
+      if (u < -4 && u > -8 && Math.abs(x) < 12) return every(x, 2) && every(u, 2) ? T.dark : teal; // the speaker
+      if (u > 4.5 && u < 7 && x > -15 && x < -5 && every(x, 4, 2)) return (Math.floor((x + 16) / 4) + beat) % 3 === 0 ? T.foilLit : T.out; // its little lights
+      if ((near(Math.abs(x), 15.6, 0.5) && Math.abs(u) < 6) || (near(Math.abs(u), 6, 0.5) && Math.abs(x) < 16)) return T.tealSeam;
+      return speck(x, y) ? T.tealSeam : teal;
+    }), tex(box(0, 7, 0, 15, 1, 5, T.iron, 'lid'), x => (every(x, 4) ? T.dark : T.iron))];
+    p.push(...rod([7, 8, 0], [9, 13, 0], 1.2, 1.2, T.iron, 'stalk'), tex(ball(9, 15, 0, 7.5, 6.5, 2, T.cream, 'dish'), (x, y) => (Math.floor(Math.hypot((x - 9) / 7.5, (y - 15) / 6.5) * 3.6) % 2 ? T.shade : T.cream)));
+    p.push(...rod([9, 15, 2], [9, 15, 6], 0.7, 0.7, T.iron, 'horn'), ball(9, 15, 6, 1.6, 1.6, 1.6, T.red, 'point'), ball(-11, 8.8, 2, 2, 2, 2, beat % 2 || over ? T.on : T.out, 'lamp'));
+    return p;
+  }, [0, 4], 3],
+  'TEST MODE': [46, 22, over => [box(0, 0, 0, 18, 5.5, 4, T.gold, 'frame'), ...[-14, -7, 0, 7, 14].map(x => box(x, 0, 4.2, 1.6, 5.5, 0.4, T.dark, 'stripe')), box(0, 0, 5, 15, 3.4, 0.8, over ? T.plateLit : T.plate, 'plate')], [0, 1], 1],
 };
 
-const sheets = {};
+const kept = new Map();
+function picture(name, over, yaw, beat) {
+  const key = `${name} ${over} ${yaw} ${beat}`; let c = kept.get(key); if (c) return c;
+  const [w, h, parts] = THINGS[name];
+  c = view(parts(over, beat), yaw * 0.06, { W: w, H: h, foot: Math.round(h / 2), thick: 2, pitch: 0.34 });
+  kept.set(key, c); if (kept.size > 400) kept.delete(kept.keys().next().value);
+  return c;
+}
 /** Draws the button called `name` in its place. */
 export function spaceButton(ctx, name, over, tick) {
-  const [x, y, w, h] = SPOTS[name], W = Math.round(w / D), H = Math.round(h / D);
-  const c = sheets[name] ??= Object.assign(document.createElement('canvas'), { width: W + 24, height: H + 4 });
-  const g = c.getContext('2d');
-  g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, c.width, c.height); g.translate(12, 2);
-  const at = SHAPES[name](g, W, H, over, tick);
-  const lift = Math.round(Math.sin(tick * 0.035 + x) * 3) - (over ? 4 : 0);
+  const [x, y, w, h] = SPOTS[name], [W, H, , word, size] = THINGS[name];
+  const yaw = Math.round(Math.sin(tick * 0.014 + x) * (over ? 7 : 4)), beat = Math.floor(tick / (name === 'PLAY' ? 5 : 12)) % 9;
+  const lift = Math.round(Math.sin(tick * 0.035 + x) * 3) - (over ? 4 : 0), cx = x + w / 2, cy = y + h / 2 + lift;
   ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(c, x - 12 * D, y - 2 * D + lift, c.width * D, c.height * D);
-  const tx = x + Math.round(at.x * D - textWidth(name, at.scale) / 2), ty = y + Math.round(at.y * D - 3.5 * at.scale) + lift;
-  drawText(ctx, name, tx + at.scale, ty + at.scale, at.scale, '#10080c');
-  drawText(ctx, name, tx, ty, at.scale, over ? '#fff6c0' : '#fff');
+  ctx.drawImage(picture(name, over, yaw, beat), Math.round(cx - W * D / 2), Math.round(cy - H * D / 2), W * D, H * D);
+  const tx = Math.round(cx + word[0] * D - textWidth(name, size) / 2), ty = Math.round(cy + word[1] * D - 3.5 * size);
+  for (const [i, j] of [[-1, 0], [1, 0], [0, -1], [0, 1], [1, 1], [-1, 1], [1, -1], [-1, -1]]) drawText(ctx, name, tx + i * size, ty + j * size, size, '#10080c'); // ringed, to be read on anything
+  drawText(ctx, name, tx, ty, size, over ? '#fff6c0' : '#fff');
 }

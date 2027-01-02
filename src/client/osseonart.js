@@ -1,7 +1,6 @@
 // How Osseon looks: the ground of the game's own painter, its cities and every building, the Ray Hall, the
 // Lacunari, the ring of bones and the Soulmaw (all the game's own pictures), and a map.
 
-import { solid } from './solid.js';
 import { textWidth } from './pixeltext.js';
 import { VIEW_W as W, VIEW_H as H } from '../sim/space.js';
 import * as O from '../sim/osseon.js';
@@ -243,7 +242,7 @@ export function drawFight(g, f, ox, oy, clock) {
     const a = Math.PI * 2 * k / 72;
     spike(g, rx + Math.cos(a) * O.ARENA - ox, ry + Math.sin(a) * O.ARENA - oy, k, risen);
   }
-  const swarm = big => solid(g, f.mx - ox, f.my - oy, 520, 520, () => drawCloud(g, f.mx - ox, f.my - oy, big, clock));
+  const swarm = big => drawCloud(g, f.mx - ox, f.my - oy, big, clock);
   const shard = (x, y, rise) => drawShard(g, x - ox, y - oy, Math.round(x * 7 + y * 13), rise, clock); // its shape goes by the spot
   const m = f.marks;
   if (f.state === 'attack') {
@@ -298,9 +297,9 @@ export function drawFight(g, f, ox, oy, clock) {
     }
     g.label(O.ATTACK_NAME[f.attack], rx - ox, ry - oy - O.ARENA - 70, 1, rgb(255, 200, 120));
   } else if (f.state === 'shadow') zone(g, f.sx - ox, f.sy - oy, 92, true, f.t / 60, f.t);
-  else if (f.state === 'stuck') solid(g, f.sx - ox, f.sy - oy, 520, 520, () => drawSpent(g, f.sx - ox, f.sy - oy, f.t, clock));
+  else if (f.state === 'stuck') drawSpent(g, f.sx - ox, f.sy - oy, f.t, clock);
   else if (f.state === 'sink') { // struck: the heap lifts off again
-    solid(g, f.sx - ox, f.sy - oy, 520, 520, () => drawCloud(g, f.sx - ox, f.sy - oy, true, clock));
+    drawCloud(g, f.sx - ox, f.sy - oy, true, clock);
     spray(g, f.sx - ox, f.sy - oy, 18, 1, f.t % 8);
   } else if (f.state === 'death') {
     drawBurstApart(g, f.sx - ox, f.sy - oy, f.t, clock);

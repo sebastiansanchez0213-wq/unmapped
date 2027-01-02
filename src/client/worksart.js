@@ -1,6 +1,8 @@
 // How the Works (sim/works.js) looks: riveted blue steel, fat pipes, glowing coolant and one great reactor, in the
 // same big square pixels as the city above; and the cutscenes, the warnings and the arrow that points the way.
 
+import { stormBoss } from './bosses3d.js';
+import { toYou } from './model3d.js';
 import { rounded } from './solid.js';
 import { VIEW_W as W, VIEW_H as H } from '../sim/space.js';
 import * as K from '../sim/works.js';
@@ -148,6 +150,14 @@ function drawPerson(ctx, kind, x, y, clock, k = 0, shadow = true) {
   const c = person(kind.replace(/\d+$/, '')), lift = P * (3 + Math.round(Math.sin(clock * 0.06 + k)));
   if (shadow) fill(ctx, x - c.width, y - 2 * P, c.width * 2, 3 * P, 'rgba(0,8,30,0.35)');
   ctx.drawImage(c, snap(x) - (c.width >> 1) * P, snap(y) - lift - c.height * P, c.width * P, c.height * P);
+}
+
+/** A boss of the storm, seen from whichever side you are on. It stands where drawPerson would put it. */
+function drawStorm(ctx, b, x, y, clock, shadow) {
+  const kind = K.BOSSES[b.id].look, flat = person(kind), lift = P * (3 + Math.round(Math.sin(clock * 0.06 + 1)));
+  const c = stormBoss(kind, LOOKS[kind], toYou(`storm${b.n}`, x, y));
+  if (shadow) fill(ctx, x - flat.width, y - 2 * P, flat.width * 2, 3 * P, 'rgba(0,8,30,0.35)');
+  ctx.drawImage(c, snap(x) - (c.width >> 1) * P, snap(y) - lift - (c.height - 7) * P, c.width * P, c.height * P);
 }
 
 /** The floor, walls, water and pipes, under everyone. */
@@ -433,7 +443,7 @@ export function standingFight(g, ws, cx, cy, clock) {
   for (const b of w.bosses) add(`boss${b.n}`, b.x, b.y, (x, y) => {
     if (b.dash?.wait > 0) for (let k = 1; k < 16; k++) fill(ctx, x + b.dash.vx * 34 * k / 16 - 8, y + b.dash.vy * 34 * k / 16 - 8, 16, 16, clock % 10 < 5 ? '#ff4050' : '#ffc0c0');
     ctx.globalAlpha = b.fade > 0 ? 0.08 : b.fake ? 0.5 + Math.sin(clock * 0.4) * 0.2 : b.hurt % 4 > 1 ? 0.35 : b.t < 0 ? 0.5 : 1;
-    drawPerson(ctx, K.BOSSES[b.id].look, x + (b.dash?.wait > 0 ? (clock % 4 - 2) * 3 : 0), y, b.hold > 0 || b.open > 0 ? 0 : clock, 1, !b.fake);
+    drawStorm(ctx, b, x + (b.dash?.wait > 0 ? (clock % 4 - 2) * 3 : 0), y, b.hold > 0 || b.open > 0 ? 0 : clock, !b.fake);
     ctx.globalAlpha = 1;
     if (b.reel > 0) { for (let k = 0; k < 4; k++) { const an = clock * 0.18 + k * 1.57; fill(ctx, x + Math.cos(an) * 80 - 8, y - 300 + Math.sin(an) * 22 - 8, 16, 16, '#ffffff'); } g.label('REELING! HIT HIM NOW', x, y + 24, 1, '#ffffff'); }
     if (b.open > 0) { for (let k = 0; k < 4; k++) { const an = clock * 0.12 + k * 1.57; fill(ctx, x + Math.cos(an) * 90 - 8, y - 300 + Math.sin(an) * 24 - 8, 16, 16, '#ffe040'); } g.label('WINDED! HIT HIM NOW', x, y + 24, 1, '#ffe890'); }

@@ -147,7 +147,7 @@ const blit = (ctx, c, x, y) => { ctx.imageSmoothingEnabled = false; ctx.drawImag
 
 /** Draws walled room n of the deck with its corner at (x, y) on the screen. */
 export function room(ctx, deck, n, x, y) {
-  const r = deck.walled[n], w = r.w / DOT, h = r.h / DOT, k = n < 3 ? 'passage' : n === 3 ? D.NAV : n < 9 ? n + 6 : n === 9 ? 0 : n - 8;
+  const r = deck.walled[n], w = r.w / DOT, h = r.h / DOT, k = n === 0 ? D.AIRLOCK : D.NAV;
   const c = picture(`shiproom ${n} ${deck.up}`, w, h, () => {
     const across = deck.doors.filter(d => d.w > d.h && (d.a === n || d.b === n)), low = d => d.y + d.h / 2 > r.y + r.h / 2, along = d => (d.x + d.w / 2 - r.x) / DOT;
     paint(k, w, h, across.filter(d => !low(d)).map(along), across.filter(low).map(along), deck.up, n);
@@ -230,18 +230,16 @@ const wing = () => picture('shipshell wing', 90, 30, () => { poly([[2, 28], [24,
 
 /** The ship round its rooms: engines at the stern, a blunt nose, patched white plating with an orange line. */
 export function shell(g, deck, cx, cy, clock, burn, W, H) {
-  const ctx = g.ctx, stern = deck.rooms[D.REACTOR], bow = deck.rooms[D.NAV];
+  const ctx = g.ctx, stern = deck.sides[D.AIRLOCK - 10], bow = deck.rooms[D.NAV];
   const seen = (x, y, w, h) => x < W && y < H && x + w > 0 && y + h > 0;
   const put = (c, x, y, flip = false) => { const w = c.width * DOT, h = c.height * DOT; if (!seen(x, y, w, h)) return; if (!flip) return blit(ctx, c, x, y); ctx.save(); ctx.translate(round(x), round(y) + h); ctx.scale(1, -1); blit(ctx, c, 0, 0); ctx.restore(); };
-  for (const [k, v] of [[0, 40], [1, 226], [2, 412]]) {
+  for (const [k, v] of [[0, 40], [1, 256]]) {
     const x = stern.x - cx - 152, y = stern.y - cy + v;
     if (burn > 0 && x > -260) for (let n = 0; n < 9; n++) { const long = (5 + (n * 7 + floor(clock / 4) * 5 + k * 3) % 9) * burn, thin = abs(n - 4); g.color(thin < 2 ? '#fff0c0' : thin < 3 ? '#f8c050' : '#e06830'); g.fill(x + 4 - max(1, round(long - thin * 1.6)) * 4, y + 34 + n * 4, max(1, round(long - thin * 1.6)) * 4, 4); }
     put(engine(), x, y);
   }
   put(nose(110), bow.x + bow.w + 36 - cx, bow.y - cy);
-  const cool = deck.rooms[D.COOLANT], fuel = deck.rooms[D.FUEL], life = deck.rooms[D.LIFE];
-  for (const r of [cool, fuel]) { const above = r.y + r.h / 2 < D.MAP_H / 2; put(wing(), r.x + 40 - cx, above ? r.y - 152 - cy : r.y + r.h + 32 - cy, !above); }
-  { const above = life.y + life.h / 2 < D.MAP_H / 2; put(mast(), life.x + 180 - cx, above ? life.y - 172 - cy : life.y + life.h + 36 - cy, !above); }
+  for (const above of [true, false]) put(wing(), bow.x + 50 - cx, above ? bow.y - 152 - cy : bow.y + bow.h + 32 - cy, !above);
   const around = out => deck.walled.map(r => [r.x - cx - out, r.y - cy - out, r.w + out * 2, r.h + out * 2]).filter(q => seen(...q));
   g.color(EDGE); for (const [x, y, w, h] of around(48)) g.fill(x, y, w, h + 12);
   g.color(GREY); for (const [x, y, w, h] of around(44)) g.fill(x, y, w, h + 12);

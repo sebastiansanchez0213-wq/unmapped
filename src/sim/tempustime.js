@@ -109,7 +109,7 @@ export function startFight(state, ws, player, out, ring, home) {
   for (const p of out) say(p, 'HALF WAY HOME, TIME STOPS.');
   if (!ws.hinted) {
     ws.hinted = true;
-    for (const p of out) tell(p, 'THE PAUSE steps into the square. While it stands here no time can pass, and nobody goes home.', 'When it tires, HOLD E to wind its clock back. Tap SHIFT to roll.');
+    for (const p of out) tell(p, 'THE PAUSE steps into the square. While it stands here no time can pass, and nobody goes home.', 'When it tires, HIT its heart (E or your powers) to wind its clock back. Tap SHIFT to roll.');
   }
 }
 

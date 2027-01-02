@@ -14,6 +14,7 @@ import { timeGround, flatTimeland, standingTimeland, airTimeland } from './timel
 import { RAMP } from './timeground.js';
 import { timeSwitch } from './timeswitch.js';
 import { stamp } from './dots.js';
+import { rewindFx } from './rewindfx.js';
 
 // ---- the world ----
 
@@ -77,12 +78,7 @@ export function shadeTempus(g, ws, x, y, clock, player) {
       g.label(best >= 1 ? 'YOUR PLANT HAS FRUITED' : 'YOUR PLANT GROWS', W / 2, 88, 1, rgb(255, 240, 200));
     }
   }
-  if (!t || t.rewind <= 0) return;
-  g.color(40, 90, 220, 90);
-  g.fill(0, 0, W, H);
-  g.color(200, 225, 255, 60);
-  for (let k = 0; k < 40; k++) g.fill((k * 193 + clock * 7) % W, (k * 277 + clock * 13) % H, 2, 6);
-  g.label(`REWINDING ${Math.ceil(t.rewind / 50)}s`, W / 2, 40, 2, '#fff');
+  rewindFx(g.ctx, t, player, clock, last.camX, last.camY);
 }
 
 // ---- the map ----

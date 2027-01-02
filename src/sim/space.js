@@ -16,12 +16,11 @@ import { helperOf } from './helpers.js';
 import { setAutoplay, tickAutoplay } from './autoplay.js';
 import { recallTick } from './sparkking.js';
 import { tickWork } from './work.js';
-import { createAboard, resetSystems, tickShip, breakOut, die, sheltered, BREACH } from './shipsim.js';
+import { createAboard, resetSystems, tickShip, die, sheltered } from './shipsim.js';
 import { BUILT, land, tickLanded, primerCommand } from './primer.js';
 import { EVENT, CLIENT_DOES, did, canSkip } from './school.js';
 import { hoverCommand } from './hover.js';
-import { ignite, fix, doorsChanged, FIRE } from './shipsim.js';
-import { GREEN, STORE } from './deck.js';
+import { doorsChanged } from './shipsim.js';
 
 export const TICK_MS = 20; // Greenfoot ran act() 50 times a second
 export const VIEW_W = 960;
@@ -127,24 +126,13 @@ export function createSchoolState(outfit, seed) {
   return state;
 }
 
-/** Sets the scene for the job in hand. */
-function beginJob(state) {
-  const e = EVENT[state.school.step], a = state.aboard, g = state.systems;
-  if (e === 'fire') { fix(a, GREEN); a.fire = {}; ignite(a, GREEN); }
-  if (e === 'breach') { a.fault[STORE] = BREACH; a.hole[STORE] = 100; }
-  if (e === 'crate') { g.power = Math.max(g.power, 60); g.supplyCrates = Math.min(g.supplyCrates, 6); }
-}
-
 function tickSchool(state) {
   const s = state.school;
   if (!s) return;
   if (s.done > 0) {
-    if (++s.done > 60 && s.step < EVENT.length - 1) { s.step++; s.done = 0; beginJob(state); }
+    if (++s.done > 60 && s.step < EVENT.length - 1) { s.step++; s.done = 0; }
     return;
   }
-  const a = state.aboard;
-  if (EVENT[s.step] === 'fire' && a.fault[GREEN] !== FIRE && Object.keys(a.fire).length === 0) did(state, 'fire');
-  if (EVENT[s.step] === 'breach' && a.fault[STORE] !== BREACH) did(state, 'breach');
   if (state.ship.speed >= 20) did(state, 'fast');
   if (state.ship.speed < 8) did(state, 'slow');
 }
@@ -277,12 +265,8 @@ function applyCommand(state, c, events) {
       if (!state.school) return;
       if (CLIENT_DOES.includes(c.did)) did(state, c.did);
       if (c.skip && canSkip(state.school)) {
-        state.aboard.fire = {};
-        fix(state.aboard, GREEN);
-        fix(state.aboard, STORE);
         doorsChanged(state.aboard);
         state.school.step++;
-        beginJob(state);
       }
       return;
     case 'board':
@@ -505,8 +489,7 @@ function checkAsteroidField(state) {
     text = `ASTEROID IMPACT - SHIELDS ABSORBED THE HIT (${sys.shield}%)`;
   } else {
     sys.hull = Math.max(0, sys.hull - 12);
-    breakOut(state, BREACH);
-    text = 'ASTEROID IMPACT - HULL BREACHED. SEAL IT ABOARD THE SHIP';
+    text = 'ASTEROID IMPACT - THE HULL TOOK IT';
   }
   state.notice = { text, ticks: 180 };
 }
