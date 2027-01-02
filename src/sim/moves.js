@@ -1,13 +1,13 @@
-// Abilities. Everyone starts with a SLASH and a DASH, in two slots (keys Z and C). Three more lie hidden on the planets: walk to one and
-// press 1 or 2 to swap it for one of yours, and the one you gave up stays lying there. They are aimed with the mouse; click a creature to
+// Abilities. Everyone starts with a SLASH and a DASH, in two slots (keys Z and C). Beating a boss leaves one of its planet's powers
+// beside you; a planet with no boss hides one somewhere. Press 1 or 2 to swap it for one of yours, and the one you gave up stays lying there. They are aimed with the mouse; click a creature to
 // lock on to it. Plain state, no drawing.
 
 import { WORLDS } from './worlds.js';
 import { targets } from './movehits.js';
 import { register, propsTick } from './props.js';
 import { groundAt } from './stormloom.js';
-import { shipPlace } from './primer.js';
 import { inSewer } from './works.js';
+import { BADGES } from './badges.js';
 import { NEW_MOVES, STEPS, castNew, pressAgain, tidy, shed, iceDash, bellHears, givenAway } from './movesnew.js';
 
 // id: [name, what it does, ticks before it can be used again, colour, the magic item it comes from]
@@ -67,7 +67,7 @@ const unaura = (state, p) => { if (state.moveFx?.some(f => f.kind === 'aura' && 
 const tell = (p, text) => { p.notice = text; p.noticeId = (p.noticeId ?? 0) + 1; };
 /** These take no slot: once found they are with you always. */
 export const PASSIVE = new Set();
-/** Where the hidden ones lie: two to a planet. */
+/** The powers that belong to each planet. */
 export const HIDDEN = {
   Primer: ['blink'], Stormloom: ['float', 'thunder', 'gustdash'], Corona: ['pulse', 'springdash'], Flesheng: ['grapple', 'slashdash'], Osseon: ['spikes', 'wisps'],
   Tempus: ['pendulum', 'cog', 'echodash'], Circuitra: ['homing', 'beam'], Derma: ['echo', 'burrow'], Lodestone: ['magnet', 'shards'], Mossvale: ['spores', 'roots'], Empyrean: ['fire', 'halo', 'strings', 'doll'],
@@ -111,35 +111,49 @@ function tuck(state, p) {
     if (near) Object.assign(s, { on: near[0], x: near[1].x, y: near[1].y });
   }
 }
+/** The bosses of a planet: the ones its badges are for. */
+const bossesOf = name => BADGES.filter(b => b.planet === name && b.foe.startsWith('BOSS:'));
+/** A planet with a boss gives one of its powers for each boss beaten; one without hides a single power somewhere. */
 export function spots(state) {
-  const name = state.landed, list = HIDDEN[name];
-  if (!list) return null;
+  const name = state.landed, ids = HIDDEN[name];
+  if (!ids) return null;
   const all = (state.hidden ??= {});
-  if (all[name]?.length === list.length && all[name].every((s, k) => s.id === list[k])) return byShip(state, all[name]);
+  let list = (all[name] ??= []);
+  // (an older save: what you already swapped at stays, what still lay hidden goes)
+  if (list.some(s => s.v !== 2 && s.holds === undefined)) list = all[name] = list.filter(s => s.v === 2 || s.holds !== undefined);
   const p = Object.values(state.players).find(q => q.area === 'planet');
-  if (!p || (name !== 'Primer' && !world(state))) return null;
-  for (const s of all[name] ?? []) if (s.id === 'fork') s.id = 'bell';
-  const had = all[name] ?? []; // (a save from before some of these were hidden here keeps the ones it had)
-  all[name] = list.map((id, k) => {
-    const old = had.find(s => s.id === id);
-    if (old && (name !== 'Empyrean' || (old.open && free(state, old.x, old.y, p)))) return old; // (the city there was built anew: what still lay hidden in the old one is laid out again)
-    const made = (x, y) => ({ id, x, y, hits: 0, open: false, taken: false });
-    if (KEPT[name]?.[id]) return made(...KEPT[name][id]);
-    if (name === 'Primer') return made(2420, 930);
-    for (let n = 0; n < 240; n++) { // far from the landing place, and off in a different direction each
-      const a = k * 2.9 + n * 0.83 + name.length, r = 2600 + k * 700 + (n % 7) * 130 - Math.floor(n / 30) * 280, x = Math.round(p.x + Math.cos(a) * r), y = Math.round(p.y + Math.sin(a) * r);
-      if (name === 'Stormloom' && !groundAt(x, y, 70)) continue; // (never out over the drop)
-      if (free(state, x, y, p) && free(state, x + 44, y, p) && free(state, x - 44, y, p) && free(state, x, y + 44, p)) return made(x, y);
+  if (!p || (name !== 'Primer' && !world(state))) return list;
+  const made = (id, x, y, more) => ({ id, x, y, v: 2, hits: 0, open: false, taken: false, ...more });
+  const bosses = bossesOf(name);
+  if (bosses.length) {
+    if (p.puppet || p.deep || p.mini?.id) return list; // (it waits till the fight is over and you are back on your feet)
+    for (const boss of bosses) {
+      if (list.some(s => s.boss === boss.name) || !boss.has(state)) continue;
+      if (state.tick < ((state.dropDue ??= {})[boss.name] ??= state.tick + 300)) continue; // (once the new badge has had its say)
+      const had = new Set([...Object.values(state.players).flatMap(q => (q.kit ? carried(q.kit) : [])), ...list.flatMap(s => [s.id, s.holds])]);
+      const left = ids.filter(id => !had.has(id));
+      if (!left.length) continue;
+      const at = [[0, 90], [96, 40], [-96, 40], [0, -96], [140, 0], [-140, 0]].map(([dx, dy]) => ({ x: Math.round(p.x + dx), y: Math.round(p.y + dy) })).find(q => footing(state, { ...p, ...q }));
+      if (!at) continue;
+      const id = left[Math.floor(Math.random() * left.length)];
+      list.push(made(id, at.x, at.y, { boss: boss.name, open: true, on: 'boss' }));
+      tell(p, `THE BOSS LEFT A POWER BEHIND: ${MOVES[id][0]}. STAND BY IT AND PRESS 1 OR 2.`);
     }
-    for (let r = 2400; r > 200; r -= 60) for (let a = 0; a < 6.28; a += 0.21) { const x = Math.round(p.x + Math.cos(a + k * 2.9) * r), y = Math.round(p.y + Math.sin(a + k * 2.9) * r); if (free(state, x, y, p) && (name !== 'Stormloom' || groundAt(x, y, 70))) return made(x, y); }
-    return made(Math.round(p.x + 80 + k * 70), Math.round(p.y + 90));
-  });
-  return byShip(state, all[name]);
-}
-/** For now the grapple lies out in the open beside the ship. */
-function byShip(state, list) {
-  const s = state.landed === 'Flesheng' && list.find(q => q.id === 'grapple');
-  if (s && s.on !== 'ship') { const c = shipPlace(state).console; Object.assign(s, { x: c.x - 100, y: c.y + 50, open: true, on: 'ship' }); }
+    return list;
+  }
+  if (list.length) return list;
+  const id = ids[Math.floor(Math.random() * ids.length)];
+  if (KEPT[name]?.[id]) list.push(made(id, ...KEPT[name][id]));
+  else if (name === 'Primer') list.push(made(id, 2420, 930));
+  else {
+    const from = Math.random() * 6.283, out = 1800 + Math.random() * 2400;
+    for (let n = 0; n < 240 && !list.length; n++) { // somewhere far from where you came down
+      const a = from + n * 0.83, r = out + (n % 7) * 130 - Math.floor(n / 30) * 260, x = Math.round(p.x + Math.cos(a) * r), y = Math.round(p.y + Math.sin(a) * r);
+      if (name === 'Stormloom' && !groundAt(x, y, 70)) continue;
+      if ([[0, 0], [44, 0], [-44, 0], [0, 44], [0, -44]].every(([dx, dy]) => free(state, x + dx, y + dy, p))) list.push(made(id, x, y));
+    }
+    if (!list.length) list.push(made(id, Math.round(p.x + 80), Math.round(p.y + 90)));
+  }
   return list;
 }
 /** An uncovered item within reach. */

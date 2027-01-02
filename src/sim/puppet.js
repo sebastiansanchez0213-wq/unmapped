@@ -25,9 +25,9 @@ export const PROLOGUE = 660, CINE = PROLOGUE + 540 + 420;
 // takes a moment to fall, so pull before whoever you want is under it. A bag is hauled up again after a while.
 export const PEGS = [-280, 0, 280], PEG_Y = 200, HANG_Y = -250, FALL = 24, BAG_HIT = 55, RELOAD = 220;
 export const HELPER_HP = 3;// The acts, in order. `kind` says what is on the stage; for a duel, `set` is which of his own attacks he uses.
-const LEAD = 'WHEN HE COMES CLOSE, HIT HIM (E)';
+const LEAD = 'LEAD HIM UNDER A SANDBAG, THEN PULL ITS ROPE (E)';
 export const PHASES = [
-  { kind: 'troupe', name: 'MIRTH AND WOE', hp: HELPER_HP * 2, line: 'The curtain stirs. Meet my helpers. They love to hold things.', hint: 'GET CLOSE TO A MASK AND HIT IT (E)' },
+  { kind: 'troupe', name: 'MIRTH AND WOE', hp: HELPER_HP * 2, line: 'The curtain stirs. Meet my helpers. They love to hold things.', hint: 'PULL A ROPE (E) AS A MASK PASSES UNDER ITS SANDBAG' },
   { kind: 'duel', set: 0, name: 'THE PUPPET MASTER STEPS OUT', hp: 3, line: 'You broke them. Very well. I will end you MYSELF.', hint: LEAD },
   { kind: 'pause', name: 'BACK ON TEMPUS: THE PAUSE', hp: 3, line: 'Remember the day time stopped?', hint: '' },
   { kind: 'shokking', name: 'BACK ON FLESHENG: THE SHOKKING', hp: 3, line: 'Remember what swam in the blood?', hint: '' },
@@ -70,7 +70,7 @@ export function startPhase(ws, phase) {
   const act = PHASES[phase].kind;
   const intro = act === 'duel' ? 120 : INTRO;
   const roped = act === 'troupe' || act === 'duel';
-  Object.assign(b, { bags: null, me: act === 'duel' ? { x: 0, y: MASK.y, s: 'enter', t: 0, tx: 0, ty: 0 } : null, phase, hp: PHASES[phase].hp, t: -intro, haz: [], open: 0, spot: [0, -20], burst: null, did: null, caught: null, cut: STRINGS.map(() => false), held: STRINGS.map(() => 0) });
+  Object.assign(b, { bags: roped ? PEGS.map(() => ({ s: 'up', t: 0, y: 0 })) : null, me: act === 'duel' ? { x: 0, y: MASK.y, s: 'enter', t: 0, tx: 0, ty: 0 } : null, phase, hp: PHASES[phase].hp, t: -intro, haz: [], open: 0, spot: [0, -20], burst: null, did: null, caught: null, cut: STRINGS.map(() => false), held: STRINGS.map(() => 0) });
   // the memories run the real fights: the Pause with a third of its clock already wound, the Soulmaw
   b.real = act === 'pause' ? Object.assign(Pause.spawn(ARENA.x, ARENA.y), { state: Pause.IDLE }) : null;
   b.wind = Pause.WIND_TOTAL / 3;
@@ -246,11 +246,6 @@ export function puppetTarget(ws, player) {
     const i = STRINGS.findIndex((s, k) => !b.cut[k] && dist(player, at(s)) <= 75);
     return i < 0 ? null : { string: i, ...at(STRINGS[i]) };
   }
-  if (b.helpers) { // the two masks: hit them
-    const k = b.helpers.findIndex(h => h.hp > 0 && dist(player, at([h.x, h.y])) <= 110);
-    if (k >= 0) return { helper: k, ...at([b.helpers[k].x, b.helpers[k].y]) };
-  }
-  if (b.me) return b.me.s !== 'rest' && b.me.s !== 'enter' && dist(player, at([b.me.x, b.me.y])) <= 95 ? { strike: true, ...at([b.me.x, b.me.y]) } : null;
   return b.open > 0 && dist(player, at(b.spot)) <= 85 ? { strike: true, ...at(b.spot) } : null;
 }
 
@@ -261,7 +256,6 @@ export function puppetUse(state, ws, player, out) {
   else if (t.struggle) player.puppet.grip.t -= STRUGGLE;
   else if (t.rope !== undefined) Object.assign(ws.puppet.bags[t.rope], { s: 'fall', t: 0, y: ws.puppet.me ? Math.round(ws.puppet.me.y) : -60 });
   else if (t.strike) strike(state, ws, out);
-  else if (t.helper !== undefined) hitHelper(ws, Object.values(state.players).filter(c => c.puppet), t.helper);
   else if (t.string !== undefined) hitString(ws, Object.values(state.players).filter(c => c.puppet), t.string);
   else if (t.core) {
     const f = ws.puppet.maw;

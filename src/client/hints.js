@@ -165,7 +165,7 @@ const RULES = {
     [['INTO THE COSTUME STORE'], "Press E at its door, in the north of the costume quarter. Hold E at each of the three dummies inside."],
     [['BELL HOUSE'], "Pull with E while the knot hangs low and gold. Four good pulls."],
     [['GREAT HALL'], "Walk up the main street to the end. When his strings let you go, press E at the door."],
-    [['PUPPET MASTER'], "Dodge what is marked on the floor and mash E if a hand has you. Hit the masks, and him, with E when you are close; at the end hit his four strings."],
+    [['PUPPET MASTER'], "Dodge what is marked on the floor and mash E if a hand has you. Drop the sandbags on the masks, and on him: pull a rope (E) just before they pass under it. At the end hit his four strings."],
     [['DOOR OPENS', 'FORGE OPENS', 'WALL OPENS', 'STORE OPENS'], "Each gate opens when the jobs of its quarter are done. One plain job at a time."],
     [['PATCHES'], "Look behind the crate the shears can cut, in the little yard of pins, behind the big door in the north, by the wall in the east, and in the far south, past South Square."],
     [['CUT FREE BY HAND'], "Every hanging doll has a string. Stand by it and hold E. It mends one of your hearts."],
